@@ -1,0 +1,1 @@
+{ "parent": "minecraft:block/cube_column", "textures": { "end": "arcanum:block/stripped_silverwood_log", "side": "arcanum:block/stripped_silverwood_log" } }

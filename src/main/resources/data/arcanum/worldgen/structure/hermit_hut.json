@@ -1,0 +1,8 @@
+{
+  "type": "arcanum:place_of_power",
+  "kind": "hermit_hut",
+  "biomes": "#arcanum:has_hermit_hut",
+  "step": "surface_structures",
+  "spawn_overrides": {},
+  "terrain_adaptation": "beard_thin"
+}

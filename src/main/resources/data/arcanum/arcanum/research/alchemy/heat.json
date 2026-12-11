@@ -1,0 +1,10 @@
+{
+  "tab": "arcanum:alchemy",
+  "position": [2, 2],
+  "icon": { "item": "minecraft:campfire" },
+  "parents": ["arcanum:alchemy/crucible"],
+  "stages": [
+    { "requirements": [ { "type": "points", "category": "arcanum:alchemy", "kind": "observation", "amount": 3 } ],
+      "pages": ["arcanum:alchemy/heat/1"] }
+  ]
+}

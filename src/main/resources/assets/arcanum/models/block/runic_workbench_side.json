@@ -1,0 +1,11 @@
+{
+  "parent": "minecraft:block/block",
+  "loader": "neoforge:obj",
+  "model": "arcanum:models/block/runic_workbench_side.obj",
+  "flip_v": true,
+  "emissive_ambient": true,
+  "textures": {
+    "baked": "arcanum:block/baked/runic_workbench_side",
+    "particle": "arcanum:block/dark_planks"
+  }
+}

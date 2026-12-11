@@ -1,0 +1,10 @@
+{
+  "tab": "arcanum:basics",
+  "position": [4, 0],
+  "icon": { "item": "minecraft:amethyst_shard" },
+  "parents": ["arcanum:basics/monocle"],
+  "stages": [
+    { "requirements": [ { "type": "points", "category": "arcanum:basics", "kind": "observation", "amount": 5 } ],
+      "pages": ["arcanum:basics/essences/1"] }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:artifacts/sigils_master",
+  "ether": 40,
+  "crystals": { "arcanum:ignis": 2, "arcanum:tempestas": 1 },
+  "pattern": [" X ", "XPX", " X "],
+  "key": { "X": { "item": "minecraft:lightning_rod" }, "P": { "item": "arcanum:parchment" } },
+  "result": { "id": "arcanum:sigil_chain_lightning" }
+}

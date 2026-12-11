@@ -1,0 +1,12 @@
+{
+  "tab": "arcanum:alchemy",
+  "position": [4, 6],
+  "icon": { "item": "arcanum:essence_tube" },
+  "parents": ["arcanum:alchemy/essence_jars"],
+  "stages": [
+    { "requirements": [ { "type": "points", "category": "arcanum:alchemy", "kind": "observation", "amount": 5 } ],
+      "pages": ["arcanum:alchemy/essence_tubes/1", { "recipe": "arcanum:runic/essence_tube" },
+                "arcanum:alchemy/essence_tubes/2", { "recipe": "arcanum:runic/essence_valve" }, { "recipe": "arcanum:runic/filter_tube" },
+                "arcanum:alchemy/essence_tubes/3", { "recipe": "arcanum:runic/suction_pump" }] }
+  ]
+}

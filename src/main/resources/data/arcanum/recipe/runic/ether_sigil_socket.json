@@ -1,0 +1,32 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:artifacts/sigil_sockets",
+  "ether": 50,
+  "crystals": {
+    "arcanum:ordo": 3,
+    "arcanum:potentia": 2
+  },
+  "pattern": [
+    "EAE",
+    "AFA",
+    "EAE"
+  ],
+  "key": {
+    "E": {
+      "item": "arcanum:ether_steel_ingot"
+    },
+    "F": {
+      "item": "arcanum:star_fragment"
+    },
+    "A": {
+      "type": "neoforge:components",
+      "items": "arcanum:essence_crystal",
+      "components": {
+        "arcanum:essence": "arcanum:ordo"
+      }
+    }
+  },
+  "result": {
+    "id": "arcanum:ether_sigil_socket"
+  }
+}

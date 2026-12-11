@@ -1,0 +1,29 @@
+{
+  "tab": "arcanum:basics",
+  "position": [
+    1,
+    3
+  ],
+  "icon": {
+    "item": "arcanum:node_stone"
+  },
+  "parents": [
+    "arcanum:basics/observation"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "points",
+          "category": "arcanum:basics",
+          "kind": "observation",
+          "amount": 3
+        }
+      ],
+      "pages": [
+        "arcanum:basics/places_of_power/1",
+        "arcanum:basics/places_of_power/2"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "type": "arcanum:altar",
+  "research": "arcanum:golems/collector",
+  "center": { "item": "arcanum:empty_core" },
+  "components": [ { "item": "minecraft:hopper" }, { "item": "minecraft:chest" },
+                  { "item": "minecraft:ender_pearl" }, { "type": "neoforge:components", "items": "arcanum:essence_crystal", "components": { "arcanum:essence": "arcanum:vacuum" } } ],
+  "essences": { "arcanum:mens": 12, "arcanum:vacuum": 10, "arcanum:motus": 8 },
+  "difficulty": 4,
+  "result": { "id": "arcanum:collector_core" }
+}

@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "fading=false": {
+      "model": "arcanum:block/ether_bridge"
+    },
+    "fading=true": {
+      "model": "arcanum:block/ether_bridge_fading"
+    }
+  }
+}

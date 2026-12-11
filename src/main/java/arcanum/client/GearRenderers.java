@@ -1,0 +1,269 @@
+package arcanum.client;
+
+import arcanum.ArcanumMod;
+import arcanum.core.Reg;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.HumanoidArm;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ModelEvent;
+import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
+import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
+import net.neoforged.neoforge.registries.DeferredItem;
+import software.bernie.geckolib.animatable.GeoAnimatable;
+import software.bernie.geckolib.animatable.GeoItem;
+import software.bernie.geckolib.cache.object.BakedGeoModel;
+import software.bernie.geckolib.model.GeoModel;
+import software.bernie.geckolib.renderer.GeoArmorRenderer;
+import software.bernie.geckolib.renderer.GeoItemRenderer;
+import software.bernie.geckolib.renderer.GeoRenderer;
+import software.bernie.geckolib.renderer.layer.GeoRenderLayer;
+
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Оружие, инструменты и броня на GeckoLib (п. 4.51). Геометрия {@code geo/item|armor/<имя>.geo.json}, ключевые кадры
+ * {@code animations/item|armor/…} — из {@code tools/GenGeo.py}; текстура {@code textures/geo/<имя>.png} и слой
+ * свечения {@code _glow} (как у мобов, {@code RenderType.eyes}) — из GenArt.
+ * <ul>
+ *   <li>оружие и инструменты: 3D-модель в руке, на земле и в рамке; в инвентаре — прежний спрайт
+ *       ({@code neoforge:separate_transforms} в модели предмета);</li>
+ *   <li>броня: кости {@code armorHead … armorLeftBoot} GeckoLib повторяют позу ванильной модели (игрок, стойка,
+ *       зомби). У {@code armorBody} две ветви: {@code chest_plate} видна с кирасой, {@code belt} — с поножами
+ *       (GeckoLib для поножей показывает только ноги, а пояс нужен на туловище).</li>
+ * </ul>
+ */
+@EventBusSubscriber(modid = ArcanumMod.ID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
+public final class GearRenderers {
+    private GearRenderers() {}
+
+    static ResourceLocation texture(String name) {
+        return ArcanumMod.rl("textures/geo/" + name + ".png");
+    }
+
+    /** Пути без «умолчаний» GeckoLib: текстуры снаряжения лежат в textures/geo, вне атласа блоков. */
+    static final class Model<T extends GeoAnimatable> extends GeoModel<T> {
+        private final ResourceLocation geo, tex, anim;
+        private final boolean armor;
+
+        Model(String kind, String name) {
+            this.armor = kind.equals("armor");
+            this.geo = ArcanumMod.rl("geo/" + kind + "/" + name + ".geo.json");
+            this.tex = texture(name);
+            this.anim = ArcanumMod.rl("animations/" + kind + "/" + name + ".animation.json");
+        }
+
+        @Override
+        public ResourceLocation getModelResource(T animatable) {
+            return geo;
+        }
+
+        @Override
+        public ResourceLocation getTextureResource(T animatable) {
+            return tex;
+        }
+
+        @Override
+        public ResourceLocation getAnimationResource(T animatable) {
+            return anim;
+        }
+
+        /** Висящие детали брони — на физике (п. 4.73): повороты костей phys_* после анимаций. */
+        @Override
+        public void setCustomAnimations(T animatable, long instanceId, software.bernie.geckolib.animation.AnimationState<T> state) {
+            if (armor && state.getData(software.bernie.geckolib.constant.DataTickets.ENTITY) instanceof LivingEntity e) {
+                ArmorPhysics.apply(this, e, state.getPartialTick());
+            }
+        }
+    }
+
+    /** Светящиеся части (руны, камни, кольца знаков) — та же модель с текстурой _glow в полную яркость. */
+    static final class Glow<T extends GeoAnimatable> extends GeoRenderLayer<T> {
+        private final ResourceLocation texture;
+
+        Glow(GeoRenderer<T> renderer, ResourceLocation texture) {
+            super(renderer);
+            this.texture = texture;
+        }
+
+        @Override
+        public void render(PoseStack pose, T animatable, BakedGeoModel model, RenderType renderType, MultiBufferSource buffers,
+                           VertexConsumer buffer, float partialTick, int light, int overlay) {
+            RenderType glow = RenderType.eyes(texture);
+            getRenderer().reRender(model, pose, buffers, animatable, glow, buffers.getBuffer(glow), partialTick, 0xF00000,
+                    OverlayTexture.NO_OVERLAY, -1);
+        }
+    }
+
+    static boolean hasGlow(String name) {
+        return Minecraft.getInstance().getResourceManager().getResource(texture(name + "_glow")).isPresent();
+    }
+
+    public static final class ItemRenderer<T extends Item & GeoAnimatable> extends GeoItemRenderer<T> {
+        public ItemRenderer(String name) {
+            super(new Model<>("item", name));
+            if (hasGlow(name)) addRenderLayer(new Glow<>(this, texture(name + "_glow")));
+        }
+    }
+
+    public static final class ArmorRenderer<T extends Item & GeoItem> extends GeoArmorRenderer<T> {
+        public ArmorRenderer(String name) {
+            super(new Model<>("armor", name));
+            if (hasGlow(name)) addRenderLayer(new Glow<>(this, texture(name + "_glow")));
+            addRenderLayer(new FaceShade<>(this));
+        }
+
+        /**
+         * Тонкие руки (п. 4.63, 4.65): широкая рука — x −8…−4 (правая), тонкая — −7…−4. Кость руки брони сужается до 3/4
+         * вокруг плеча (x = −5) и сдвигается к телу на 1,25 · (1 − 3/4) = 0,3125: внутренний край наплечника (−3,75)
+         * остаётся на месте и по-прежнему закрывает стык шеи и плеча, наружный ложится на тонкую руку. Сдвиг кости
+         * GeckoLib положителен по x Minecraft (рендер брони зеркалит x дважды), к телу у правой руки — «+».
+         * Рендерер один на всех, поэтому у широких рук масштаб явно возвращается к 1. {@code -PnoSlimFit} — отключить
+         * (для сравнения в сцене armor).
+         */
+        @Override
+        protected void applyBaseTransformations(net.minecraft.client.model.HumanoidModel<?> baseModel) {
+            super.applyBaseTransformations(baseModel);
+            boolean slim = ArmorFit.slimArms(getCurrentEntity()) && !Boolean.getBoolean("arcanum.noSlimFit");
+            float s = slim ? 0.75f : 1f, shift = slim ? 1.25f * (1f - 0.75f) : 0f;
+            if (rightArm != null) {
+                rightArm.updateScale(s, 1f, 1f);
+                rightArm.updatePosition(rightArm.getPosX() + shift, rightArm.getPosY(), rightArm.getPosZ());
+            }
+            if (leftArm != null) {
+                leftArm.updateScale(s, 1f, 1f);
+                leftArm.updatePosition(leftArm.getPosX() - shift, leftArm.getPosY(), leftArm.getPosZ());
+            }
+        }
+
+        @Override
+        protected void applyBoneVisibilityBySlot(EquipmentSlot slot) {
+            super.applyBoneVisibilityBySlot(slot);
+            if (slot == EquipmentSlot.LEGS && body != null) setBoneVisible(body, true);
+            getGeoModel().getBone("chest_plate").ifPresent(b -> b.setHidden(slot != EquipmentSlot.CHEST));
+            getGeoModel().getBone("belt").ifPresent(b -> b.setHidden(slot != EquipmentSlot.LEGS));
+            // тень капюшона рисует только слой FaceShade — полупрозрачно; здесь «вырезающий» рендер сделал бы её чёрной
+            getGeoModel().getBone("face_shade").ifPresent(b -> b.setHidden(true));
+        }
+    }
+
+    /**
+     * Тень открытого капюшона на лице (п. 4.72): кость {@code face_shade} — пластина перед лицом с полупрозрачной
+     * текстурой (у козырька гуще, к низу тает). Броня рисуется «вырезающим» рендером, где полупрозрачность невозможна,
+     * поэтому слой отдельно перерисовывает модель полупрозрачным рендером, спрятав всё, кроме тени.
+     */
+    static final class FaceShade<T extends Item & GeoItem> extends GeoRenderLayer<T> {
+        FaceShade(GeoRenderer<T> renderer) {
+            super(renderer);
+        }
+
+        @Override
+        public void render(PoseStack pose, T animatable, BakedGeoModel model, RenderType renderType, MultiBufferSource buffers,
+                           VertexConsumer buffer, float partialTick, int light, int overlay) {
+            if (!(getRenderer() instanceof ArmorRenderer<?> armor) || armor.getCurrentSlot() != EquipmentSlot.HEAD) return;
+            var shade = model.getBone("face_shade").orElse(null);
+            if (shade == null) return;
+            var hood = model.getBone("hood").orElse(null);
+            boolean hidden = hood != null && hood.isHidden(), kids = hood != null && hood.isHidingChildren();
+            if (hood != null) hood.setHidden(true);
+            shade.setHidden(false);
+            RenderType type = RenderType.entityTranslucent(getTextureResource(animatable));
+            getRenderer().reRender(model, pose, buffers, animatable, type, buffers.getBuffer(type), partialTick, light, overlay, -1);
+            shade.setHidden(true);
+            if (hood != null) {
+                hood.setHidden(hidden);
+                hood.setChildrenHidden(kids);
+            }
+        }
+    }
+
+    static final List<DeferredItem<? extends Item>> TOOLS = List.of(Reg.ETHER_STEEL_SWORD, Reg.ETHER_STEEL_PICKAXE,
+            Reg.ETHER_STEEL_AXE, Reg.ETHER_STEEL_SHOVEL, Reg.VOID_SWORD, Reg.VOID_PICKAXE, Reg.VOID_AXE, Reg.VOID_SHOVEL);
+
+    @SubscribeEvent
+    static void onAdditionalModels(ModelEvent.RegisterAdditional event) {
+        StaffRenderer.registerModels(event);
+    }
+
+    @SubscribeEvent
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    static void onClientExtensions(RegisterClientExtensionsEvent event) {
+        for (var item : TOOLS) {
+            String name = item.getId().getPath();
+            boolean sword = name.endsWith("_sword");
+            event.registerItem(new IClientItemExtensions() {
+                private GeoItemRenderer renderer;
+
+                @Override
+                public BlockEntityWithoutLevelRenderer getCustomRenderer() {
+                    if (renderer == null) renderer = new ItemRenderer(name);
+                    return renderer;
+                }
+
+                // как держат и бьют (п. 4.52): наготове от третьего лица, широкий удар от первого
+                @Override
+                public HumanoidModel.ArmPose getArmPose(LivingEntity entity, InteractionHand hand, ItemStack stack) {
+                    return HandAnimations.BLADE.getValue();
+                }
+
+                @Override
+                public boolean applyForgeHandTransform(PoseStack pose, LocalPlayer player, HumanoidArm arm, ItemStack stack,
+                                                       float partial, float equip, float swing) {
+                    return HandAnimations.weaponHand(pose, player, arm, stack, partial, equip, swing, sword);
+                }
+            }, item.get());
+        }
+        // Посох (п. 4.52): 3D-модель, наклон по позе и аура — StaffRenderer; позы рук — HandAnimations.
+        event.registerItem(new IClientItemExtensions() {
+            private StaffRenderer renderer;
+
+            @Override
+            public BlockEntityWithoutLevelRenderer getCustomRenderer() {
+                if (renderer == null) renderer = new StaffRenderer();
+                return renderer;
+            }
+
+            @Override
+            public HumanoidModel.ArmPose getArmPose(LivingEntity entity, InteractionHand hand, ItemStack stack) {
+                boolean held = entity.isUsingItem() && entity.getUsedItemHand() == hand;
+                return (held ? HandAnimations.STAFF_CHANNEL : HandAnimations.STAFF).getValue();
+            }
+
+            @Override
+            public boolean applyForgeHandTransform(PoseStack pose, LocalPlayer player, HumanoidArm arm, ItemStack stack,
+                                                   float partial, float equip, float swing) {
+                return HandAnimations.staffHand(pose, player, arm, stack, partial, equip, swing);
+            }
+        }, Reg.STAFF.get());
+        for (var set : Map.of("ether_steel_armor", Reg.ETHER_STEEL_ARMOR_ITEMS, "void_armor", Reg.VOID_ARMOR_ITEMS).entrySet()) {
+            for (var item : set.getValue().values()) {
+                event.registerItem(new IClientItemExtensions() {
+                    private GeoArmorRenderer renderer;
+
+                    @Override
+                    public HumanoidModel<?> getHumanoidArmorModel(LivingEntity entity, ItemStack stack, EquipmentSlot slot, HumanoidModel<?> original) {
+                        if (renderer == null) renderer = new ArmorRenderer(set.getKey());
+                        renderer.prepForRender(entity, stack, slot, original);
+                        return renderer;
+                    }
+                }, item.get());
+            }
+        }
+    }
+}

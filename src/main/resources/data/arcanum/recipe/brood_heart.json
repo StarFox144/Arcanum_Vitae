@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [ { "item": "arcanum:caustic_drop" }, { "item": "arcanum:mire_knot" }, { "item": "arcanum:brood_seed" },
+                   { "item": "minecraft:slime_ball" } ],
+  "result": { "id": "arcanum:brood_heart", "count": 1 }
+}

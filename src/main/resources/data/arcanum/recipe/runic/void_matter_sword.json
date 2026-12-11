@@ -1,0 +1,25 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:forbidden/void_tools",
+  "ether": 45,
+  "crystals": {
+    "arcanum:vacuum": 1,
+    "arcanum:telum": 1
+  },
+  "pattern": [
+    " V ",
+    " V ",
+    " S "
+  ],
+  "key": {
+    "V": {
+      "item": "arcanum:void_matter_ingot"
+    },
+    "S": {
+      "tag": "c:rods/wooden"
+    }
+  },
+  "result": {
+    "id": "arcanum:void_matter_sword"
+  }
+}

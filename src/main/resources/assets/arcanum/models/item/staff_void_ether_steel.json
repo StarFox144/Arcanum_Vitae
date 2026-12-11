@@ -1,0 +1,19 @@
+{
+  "loader": "neoforge:separate_transforms",
+  "gui_light": "front",
+  "base": {
+    "parent": "minecraft:builtin/entity",
+    "textures": {
+      "particle": "arcanum:item/staff_shaft_void"
+    }
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "minecraft:item/handheld",
+      "textures": {
+        "layer0": "arcanum:item/staff_icon_void_ether_steel",
+        "layer1": "arcanum:item/staff_icon_core_ether_steel"
+      }
+    }
+  }
+}

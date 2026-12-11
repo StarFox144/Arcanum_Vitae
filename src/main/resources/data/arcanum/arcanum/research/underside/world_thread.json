@@ -1,0 +1,10 @@
+{
+  "tab": "arcanum:underside",
+  "position": [26, 3],
+  "icon": { "item": "arcanum:world_thread" },
+  "parents": ["arcanum:underside/world_weaver"],
+  "stages": [
+    { "requirements": [ { "type": "item", "item": "arcanum:world_thread", "amount": 1 } ],
+      "pages": ["arcanum:underside/world_thread/1", "arcanum:underside/world_thread/2"] }
+  ]
+}

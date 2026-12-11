@@ -1,0 +1,13 @@
+{
+  "tab": "arcanum:artifacts",
+  "position": [8, 0],
+  "icon": { "item": "arcanum:sigil_stasis" },
+  "parents": ["arcanum:artifacts/sigils", "arcanum:basics/adept"],
+  "stages": [
+    { "requirements": [ { "type": "weave", "anchors": ["arcanum:ordo", "arcanum:ventus", "arcanum:terra"], "radius": 4 } ],
+      "pages": ["arcanum:artifacts/sigils_adept/1",
+                { "recipe": "arcanum:runic/sigil_exchange" }, { "recipe": "arcanum:runic/sigil_stasis" },
+                "arcanum:artifacts/sigils_adept/2",
+                { "recipe": "arcanum:runic/sigil_wind_step" }, { "recipe": "arcanum:runic/sigil_ward" }] }
+  ]
+}

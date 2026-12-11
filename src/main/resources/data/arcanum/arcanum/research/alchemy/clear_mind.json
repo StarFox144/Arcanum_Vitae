@@ -1,0 +1,10 @@
+{
+  "tab": "arcanum:alchemy",
+  "position": [6, 6],
+  "icon": { "item": "arcanum:clear_mind_draught" },
+  "parents": ["arcanum:basics/warp", "arcanum:alchemy/purification"],
+  "stages": [
+    { "requirements": [ { "type": "weave", "anchors": ["arcanum:mens", "arcanum:aqua"], "radius": 3 } ],
+      "pages": ["arcanum:alchemy/clear_mind/1", { "recipe": "arcanum:crucible/clear_mind" }] }
+  ]
+}

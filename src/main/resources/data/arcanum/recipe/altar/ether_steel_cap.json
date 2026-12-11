@@ -1,0 +1,9 @@
+{
+  "type": "arcanum:altar",
+  "research": "arcanum:artifacts/ether_steel_parts",
+  "center": { "item": "arcanum:starsilver_cap" },
+  "components": [ { "item": "arcanum:ether_steel_ingot" }, { "item": "arcanum:ether_steel_ingot" } ],
+  "essences": { "arcanum:magia": 12, "arcanum:ordo": 10, "arcanum:potentia": 6 },
+  "difficulty": 6,
+  "result": { "id": "arcanum:ether_steel_cap" }
+}

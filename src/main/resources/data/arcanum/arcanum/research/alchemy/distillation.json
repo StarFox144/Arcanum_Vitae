@@ -1,0 +1,11 @@
+{
+  "tab": "arcanum:alchemy",
+  "position": [2, 4],
+  "icon": { "item": "arcanum:distiller" },
+  "parents": ["arcanum:basics/adept", "arcanum:alchemy/solution"],
+  "stages": [
+    { "requirements": [ { "type": "points", "category": "arcanum:alchemy", "kind": "observation", "amount": 6 } ],
+      "pages": ["arcanum:alchemy/distillation/1", { "recipe": "arcanum:runic/distiller" },
+                "arcanum:alchemy/distillation/2", { "recipe": "arcanum:runic/filter_column" }] }
+  ]
+}

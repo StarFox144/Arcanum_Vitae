@@ -1,0 +1,14 @@
+{
+  "structures": [
+    {
+      "structure": "arcanum:hermit_hut",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "spacing": 32,
+    "separation": 12,
+    "salt": 17031701
+  }
+}

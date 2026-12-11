@@ -1,0 +1,11 @@
+{
+  "parent": "minecraft:block/block",
+  "loader": "neoforge:obj",
+  "model": "arcanum:models/block/beam_emitter.obj",
+  "flip_v": true,
+  "emissive_ambient": true,
+  "textures": {
+    "baked": "arcanum:block/baked/beam_emitter",
+    "particle": "arcanum:block/beam_emitter"
+  }
+}

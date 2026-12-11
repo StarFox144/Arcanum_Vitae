@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "facing=down": { "model": "arcanum:block/terra_shardite", "x": 180 },
+    "facing=east": { "model": "arcanum:block/terra_shardite", "x": 90, "y": 90 },
+    "facing=north": { "model": "arcanum:block/terra_shardite", "x": 90 },
+    "facing=south": { "model": "arcanum:block/terra_shardite", "x": 90, "y": 180 },
+    "facing=up": { "model": "arcanum:block/terra_shardite" },
+    "facing=west": { "model": "arcanum:block/terra_shardite", "x": 90, "y": 270 }
+  }
+}

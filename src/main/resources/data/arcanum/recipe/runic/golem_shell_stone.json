@@ -1,0 +1,9 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:golems/golemancy",
+  "ether": 30,
+  "crystals": { "arcanum:machina": 1 },
+  "pattern": [" M ", "MDM", "M M"],
+  "key": { "M": { "item": "minecraft:stone" }, "D": { "item": "arcanum:insight_dust" } },
+  "result": { "id": "arcanum:golem_shell_stone" }
+}

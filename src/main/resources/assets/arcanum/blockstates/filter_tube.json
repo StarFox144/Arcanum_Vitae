@@ -1,0 +1,9 @@
+{ "multipart": [
+    { "apply": { "model": "arcanum:block/filter_tube_core" } },
+    { "when": { "north": "true" }, "apply": { "model": "arcanum:block/essence_tube_arm_north" } },
+    { "when": { "south": "true" }, "apply": { "model": "arcanum:block/essence_tube_arm_south" } },
+    { "when": { "east": "true" }, "apply": { "model": "arcanum:block/essence_tube_arm_east" } },
+    { "when": { "west": "true" }, "apply": { "model": "arcanum:block/essence_tube_arm_west" } },
+    { "when": { "up": "true" }, "apply": { "model": "arcanum:block/essence_tube_arm_up" } },
+    { "when": { "down": "true" }, "apply": { "model": "arcanum:block/essence_tube_arm_down" } }
+] }

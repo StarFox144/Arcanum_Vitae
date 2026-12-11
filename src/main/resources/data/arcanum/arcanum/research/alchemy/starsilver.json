@@ -1,0 +1,10 @@
+{
+  "tab": "arcanum:alchemy",
+  "position": [6, 4],
+  "icon": { "item": "arcanum:starsilver_ingot" },
+  "parents": ["arcanum:alchemy/essence_crystals", "arcanum:basics/adept"],
+  "stages": [
+    { "requirements": [ { "type": "essence", "essence": "arcanum:magia" } ],
+      "pages": ["arcanum:alchemy/starsilver/1", { "recipe": "arcanum:crucible/starsilver_ingot" }] }
+  ]
+}

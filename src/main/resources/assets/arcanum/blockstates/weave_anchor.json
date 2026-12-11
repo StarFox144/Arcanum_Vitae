@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "lit=false": {
+      "model": "arcanum:block/weave_anchor"
+    },
+    "lit=true": {
+      "model": "arcanum:block/weave_anchor_lit"
+    }
+  }
+}

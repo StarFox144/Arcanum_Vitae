@@ -1,0 +1,38 @@
+{
+  "tab": "arcanum:underside",
+  "position": [
+    17,
+    9
+  ],
+  "icon": {
+    "item": "arcanum:silent_cap"
+  },
+  "parents": [
+    "arcanum:underside/silent_choir"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "item",
+          "item": "arcanum:silent_shard",
+          "amount": 1
+        },
+        {
+          "type": "weave",
+          "anchors": [
+            "arcanum:vacuum",
+            "arcanum:magia"
+          ],
+          "radius": 4
+        }
+      ],
+      "pages": [
+        "arcanum:underside/silent_cap/1",
+        {
+          "recipe": "arcanum:altar/silent_cap"
+        }
+      ]
+    }
+  ]
+}

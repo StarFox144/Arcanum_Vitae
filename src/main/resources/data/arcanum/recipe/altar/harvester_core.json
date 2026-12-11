@@ -1,0 +1,10 @@
+{
+  "type": "arcanum:altar",
+  "research": "arcanum:golems/harvester",
+  "center": { "item": "arcanum:empty_core" },
+  "components": [ { "item": "minecraft:wheat" }, { "item": "minecraft:wheat_seeds" },
+                  { "tag": "minecraft:hoes" }, { "type": "neoforge:components", "items": "arcanum:essence_crystal", "components": { "arcanum:essence": "arcanum:herba" } } ],
+  "essences": { "arcanum:mens": 12, "arcanum:herba": 10, "arcanum:motus": 8 },
+  "difficulty": 5,
+  "result": { "id": "arcanum:harvester_core" }
+}

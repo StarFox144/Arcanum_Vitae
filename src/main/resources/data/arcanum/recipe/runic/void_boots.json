@@ -1,0 +1,21 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:forbidden/void_attire",
+  "ether": 45,
+  "crystals": {
+    "arcanum:vacuum": 1,
+    "arcanum:tutela": 1
+  },
+  "pattern": [
+    "V V",
+    "V V"
+  ],
+  "key": {
+    "V": {
+      "item": "arcanum:void_matter_ingot"
+    }
+  },
+  "result": {
+    "id": "arcanum:void_boots"
+  }
+}

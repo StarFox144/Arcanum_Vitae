@@ -1,0 +1,9 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:artifacts/staff_upgrades",
+  "ether": 10,
+  "crystals": { "arcanum:ignis": 1 },
+  "pattern": [" G ", "G G"],
+  "key": { "G": { "tag": "c:ingots/gold" } },
+  "result": { "id": "arcanum:gold_cap" }
+}

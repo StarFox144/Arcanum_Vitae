@@ -1,0 +1,110 @@
+{
+ "_comment": "Движущиеся детали модели (п. 4.53): пишет tools/GenArt.py, рисует arcanum.client.DeviceFx. Координаты — пиксели модели.",
+ "fx": [
+  {
+   "kind": "spin",
+   "sprite": "arcanum:block/arcane_gold",
+   "from": [
+    1.75,
+    5.5,
+    1.75
+   ],
+   "to": [
+    2.75,
+    7,
+    2.75
+   ],
+   "rot45": true,
+   "glow": true
+  },
+  {
+   "kind": "spin",
+   "sprite": "arcanum:block/arcane_gold",
+   "from": [
+    13.25,
+    5.5,
+    1.75
+   ],
+   "to": [
+    14.25,
+    7,
+    2.75
+   ],
+   "rot45": true,
+   "glow": true
+  },
+  {
+   "kind": "spin",
+   "sprite": "arcanum:block/arcane_gold",
+   "from": [
+    1.75,
+    5.5,
+    13.25
+   ],
+   "to": [
+    2.75,
+    7,
+    14.25
+   ],
+   "rot45": true,
+   "glow": true
+  },
+  {
+   "kind": "spin",
+   "sprite": "arcanum:block/arcane_gold",
+   "from": [
+    13.25,
+    5.5,
+    13.25
+   ],
+   "to": [
+    14.25,
+    7,
+    14.25
+   ],
+   "rot45": true,
+   "glow": true
+  },
+  {
+   "kind": "ring",
+   "sprite": "arcanum:block/arcane_gold",
+   "y": 13.5,
+   "r": 6.5,
+   "t": 0.5,
+   "c": [
+    8,
+    8
+   ]
+  },
+  {
+   "kind": "mote",
+   "sprite": "arcanum:block/arcane_gold",
+   "from": [
+    2.5,
+    16.0,
+    3.0
+   ],
+   "to": [
+    3.5,
+    17.0,
+    4.0
+   ],
+   "rot45": true
+  },
+  {
+   "kind": "mote",
+   "sprite": "arcanum:block/arcane_gold",
+   "from": [
+    13.0,
+    17.0,
+    5.5
+   ],
+   "to": [
+    13.5,
+    17.5,
+    6.0
+   ],
+   "rot45": false
+  }
+ ]
+}

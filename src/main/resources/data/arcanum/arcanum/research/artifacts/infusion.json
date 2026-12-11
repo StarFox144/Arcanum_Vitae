@@ -1,0 +1,11 @@
+{
+  "tab": "arcanum:artifacts",
+  "position": [8, 6],
+  "icon": { "item": "minecraft:iron_sword" },
+  "parents": ["arcanum:artifacts/altar"],
+  "stages": [
+    { "requirements": [ { "type": "weave", "anchors": ["arcanum:telum", "arcanum:magia"], "radius": 4 } ],
+      "pages": ["arcanum:artifacts/infusion/1", { "recipe": "arcanum:altar/aether_edge" },
+                { "recipe": "arcanum:altar/warding" }, { "recipe": "arcanum:altar/tireless" }, "arcanum:artifacts/infusion/2"] }
+  ]
+}

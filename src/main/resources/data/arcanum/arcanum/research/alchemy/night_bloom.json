@@ -1,0 +1,26 @@
+{
+  "tab": "arcanum:alchemy",
+  "position": [
+    7,
+    -2
+  ],
+  "icon": {
+    "item": "arcanum:night_bloom"
+  },
+  "parents": [
+    "arcanum:alchemy/fertilizer"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "scan",
+          "target": "arcanum:night_bloom"
+        }
+      ],
+      "pages": [
+        "arcanum:alchemy/night_bloom/1"
+      ]
+    }
+  ]
+}

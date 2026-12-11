@@ -1,0 +1,10 @@
+{
+  "tab": "arcanum:underside",
+  "position": [14, 4],
+  "icon": { "item": "arcanum:steadfast_masonry_rune" },
+  "parents": ["arcanum:underside/underside"],
+  "stages": [
+    { "requirements": [ { "type": "item", "item": "arcanum:labyrinth_heart", "amount": 1 } ],
+      "pages": ["arcanum:underside/labyrinths/1", "arcanum:underside/labyrinths/2", "arcanum:underside/labyrinths/3"] }
+  ]
+}

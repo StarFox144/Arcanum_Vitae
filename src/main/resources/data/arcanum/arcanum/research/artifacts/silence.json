@@ -1,0 +1,12 @@
+{
+  "tab": "arcanum:artifacts",
+  "position": [10, 4],
+  "icon": { "item": "arcanum:silent_dust" },
+  "parents": ["arcanum:basics/master", "arcanum:artifacts/infusion"],
+  "stages": [
+    { "requirements": [ { "type": "item", "item": "arcanum:silent_dust", "amount": 1 },
+                        { "type": "weave", "anchors": ["arcanum:vacuum", "arcanum:ordo"], "radius": 5 } ],
+      "pages": ["arcanum:artifacts/silence/1", "arcanum:artifacts/silence/2", { "recipe": "arcanum:altar/silence" },
+                "arcanum:artifacts/silence/3"] }
+  ]
+}

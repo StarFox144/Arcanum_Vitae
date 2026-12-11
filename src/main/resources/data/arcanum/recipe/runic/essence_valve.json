@@ -1,0 +1,8 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:alchemy/essence_tubes",
+  "ether": 5,
+  "pattern": ["L", "T"],
+  "key": { "L": { "item": "minecraft:lever" }, "T": { "item": "arcanum:essence_tube" } },
+  "result": { "id": "arcanum:essence_valve" }
+}

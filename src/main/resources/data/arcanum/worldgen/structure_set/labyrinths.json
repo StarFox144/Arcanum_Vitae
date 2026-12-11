@@ -1,0 +1,16 @@
+{
+  "structures": [
+    {
+      "structure": "arcanum:labyrinth",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "spacing": 16,
+    "separation": 9,
+    "salt": 18021818,
+    "frequency": 0.5,
+    "frequency_reduction_method": "default"
+  }
+}

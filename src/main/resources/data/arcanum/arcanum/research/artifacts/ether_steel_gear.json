@@ -1,0 +1,16 @@
+{
+  "tab": "arcanum:artifacts",
+  "position": [10, 6],
+  "icon": { "item": "arcanum:ether_steel_pickaxe" },
+  "parents": ["arcanum:alchemy/ether_steel"],
+  "stages": [
+    { "requirements": [ { "type": "craft", "item": "arcanum:ether_steel_ingot" } ],
+      "pages": ["arcanum:artifacts/ether_steel_gear/1",
+                { "recipe": "arcanum:runic/ether_steel_pickaxe" }, { "recipe": "arcanum:runic/ether_steel_axe" },
+                { "recipe": "arcanum:runic/ether_steel_shovel" }, { "recipe": "arcanum:runic/ether_steel_sword" },
+                "arcanum:artifacts/ether_steel_gear/2",
+                { "recipe": "arcanum:runic/ether_steel_helmet" }, { "recipe": "arcanum:runic/ether_steel_chestplate" },
+                { "recipe": "arcanum:runic/ether_steel_leggings" }, { "recipe": "arcanum:runic/ether_steel_boots" },
+                "arcanum:artifacts/ether_steel_gear/3", { "recipe": "arcanum:runic/golem_shell_ether_steel" }] }
+  ]
+}

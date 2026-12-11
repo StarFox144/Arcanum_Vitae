@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "arcanum:block/lock_pedestal"
+    }
+  }
+}

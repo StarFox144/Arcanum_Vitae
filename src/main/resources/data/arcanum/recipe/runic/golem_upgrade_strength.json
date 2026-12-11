@@ -1,0 +1,9 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:golems/upgrades",
+  "ether": 30,
+  "crystals": { "arcanum:potentia": 1, "arcanum:machina": 1 },
+  "pattern": [" A ", "BDB", " A "],
+  "key": { "A": { "item": "minecraft:piston" }, "B": { "tag": "c:ingots/iron" }, "D": { "item": "arcanum:insight_dust" } },
+  "result": { "id": "arcanum:golem_upgrade_strength" }
+}

@@ -1,0 +1,41 @@
+{
+  "tab": "arcanum:artifacts",
+  "position": [
+    12,
+    -2
+  ],
+  "icon": {
+    "item": "arcanum:sigil_wind_blades"
+  },
+  "parents": [
+    "arcanum:artifacts/sigils_elements"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "weave",
+          "anchors": [
+            "arcanum:potentia",
+            "arcanum:saxum",
+            "arcanum:vacuum"
+          ],
+          "radius": 4
+        }
+      ],
+      "pages": [
+        "arcanum:artifacts/sigils_battle/1",
+        {
+          "recipe": "arcanum:runic/sigil_wind_blades"
+        },
+        {
+          "recipe": "arcanum:runic/sigil_quake"
+        },
+        "arcanum:artifacts/sigils_battle/2",
+        {
+          "recipe": "arcanum:runic/sigil_drain"
+        }
+      ]
+    }
+  ]
+}

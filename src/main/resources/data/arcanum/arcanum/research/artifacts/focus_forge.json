@@ -1,0 +1,11 @@
+{
+  "tab": "arcanum:artifacts",
+  "position": [12, 2],
+  "icon": { "item": "arcanum:focus_forge" },
+  "parents": ["arcanum:artifacts/ether_steel_parts", "arcanum:artifacts/sigils"],
+  "stages": [
+    { "requirements": [ { "type": "weave", "anchors": ["arcanum:magia", "arcanum:ordo", "arcanum:sensus"], "radius": 5 } ],
+      "pages": ["arcanum:artifacts/focus_forge/1", { "recipe": "arcanum:runic/focus_forge" },
+                "arcanum:artifacts/focus_forge/2", "arcanum:artifacts/focus_forge/3"] }
+  ]
+}

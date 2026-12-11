@@ -1,0 +1,25 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:artifacts/sigils_battle",
+  "ether": 25,
+  "crystals": {
+    "arcanum:ventus": 2,
+    "arcanum:telum": 1
+  },
+  "pattern": [
+    "F F",
+    " P ",
+    "F F"
+  ],
+  "key": {
+    "F": {
+      "item": "minecraft:feather"
+    },
+    "P": {
+      "item": "arcanum:parchment"
+    }
+  },
+  "result": {
+    "id": "arcanum:sigil_wind_blades"
+  }
+}

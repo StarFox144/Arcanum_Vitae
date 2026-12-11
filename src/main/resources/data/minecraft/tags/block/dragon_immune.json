@@ -1,0 +1,18 @@
+{
+  "replace": false,
+  "values": [
+    "arcanum:steadfast_masonry",
+    "arcanum:steadfast_masonry_rune",
+    "arcanum:trap_rune",
+    "arcanum:labyrinth_heart",
+    "arcanum:loss_chest",
+    "arcanum:underside_portal",
+    "arcanum:labyrinth_mirror",
+    "arcanum:beam_emitter",
+    "arcanum:beam_receiver",
+    "arcanum:lock_pedestal",
+    "arcanum:vault_seal",
+    "arcanum:weave_anchor",
+    "arcanum:weave_node"
+  ]
+}

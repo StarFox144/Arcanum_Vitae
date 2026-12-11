@@ -1,0 +1,706 @@
+package arcanum.client;
+
+import arcanum.ArcanumMod;
+import arcanum.content.CrucibleBlock;
+import arcanum.content.CrucibleBlockEntity;
+import arcanum.content.WideTable;
+import arcanum.core.Reg;
+import arcanum.essence.Essences;
+import arcanum.logistics.DistillerBlockEntity;
+import arcanum.logistics.EssenceJarBlock;
+import arcanum.logistics.EssenceJarBlockEntity;
+import arcanum.logistics.FilterColumnBlockEntity;
+import arcanum.logistics.SiphonBlockEntity;
+import arcanum.ritual.PedestalBlockEntity;
+import arcanum.ritual.RitualMatrixBlockEntity;
+import arcanum.staff.AuralStandBlockEntity;
+import arcanum.ward.AbsorberTotemBlockEntity;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
+import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
+
+import java.io.Reader;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
+import java.util.function.Supplier;
+
+/**
+ * Живые устройства и столы (п. 4.53): движущиеся детали поверх запечённых моделей и частицы.
+ * <ul>
+ *   <li>общие детали — из {@code fx/<модель>.json} (их пишет GenArt и убирает из неподвижной модели): искры кружат
+ *       вокруг устройства и покачиваются, кольца знаков вращаются, кристаллы и ядра крутятся и парят;</li>
+ *   <li>свои детали у каждого устройства (гироскоп Матрицы, волшебное письмо на столе, голограмма рун на верстаке,
+ *       пар в сифоне, струйки Скверны у тотема…), их скорость и яркость зависят от состояния (кипит, работает,
+ *       идёт ритуал, полон);</li>
+ *   <li>частицы — раз в тик, пока устройство рисуется (то есть видно): пар, пламя, руны, эссенция, Скверна.</li>
+ * </ul>
+ * Координаты — пиксели модели (0…16, у широких столов x до 32 — вторая половина справа), как в GenArt.
+ */
+@EventBusSubscriber(modid = ArcanumMod.ID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
+public final class DeviceFx {
+    private DeviceFx() {}
+
+    static final ResourceLocation WHITE = ResourceLocation.withDefaultNamespace("textures/misc/white.png");
+    static final ResourceLocation VIOLET = ArcanumMod.rl("block/arcane_violet"), CYAN = ArcanumMod.rl("block/arcane_cyan"),
+            GOLD = ArcanumMod.rl("block/arcane_gold"), BRASS = ArcanumMod.rl("block/crucible_brass");
+    static final int FULL = 0xF000F0;
+    /** п. 4.76: ореол (мягкий свет) и рунный круг — свои текстуры, рисуются аддитивно (RenderType.eyes). */
+    static final ResourceLocation HALO = ArcanumMod.rl("textures/fx/halo.png"), RUNE_CIRCLE = ArcanumMod.rl("textures/fx/rune_circle.png");
+
+    // ---------- детали из fx/<модель>.json ----------
+
+    record Part(String kind, ResourceLocation sprite, float[] from, float[] to, boolean rot45, boolean glow,
+                float y, float r, float t, float cx, float cz) {}
+
+    private static final Map<String, List<Part>> PARTS = new HashMap<>();
+
+    static List<Part> parts(String model) {
+        return PARTS.computeIfAbsent(model, DeviceFx::load);
+    }
+
+    private static List<Part> load(String model) {
+        var res = Minecraft.getInstance().getResourceManager().getResource(ArcanumMod.rl("fx/" + model + ".json"));
+        if (res.isEmpty()) return List.of();
+        List<Part> out = new ArrayList<>();
+        try (Reader reader = res.get().openAsReader()) {
+            JsonObject root = JsonParser.parseReader(reader).getAsJsonObject();
+            for (JsonElement el : root.getAsJsonArray("fx")) {
+                JsonObject o = el.getAsJsonObject();
+                String kind = o.get("kind").getAsString();
+                ResourceLocation sprite = ResourceLocation.parse(o.get("sprite").getAsString());
+                if (kind.equals("ring")) {
+                    var c = o.getAsJsonArray("c");
+                    out.add(new Part(kind, sprite, null, null, false, true, o.get("y").getAsFloat(), o.get("r").getAsFloat(),
+                            o.get("t").getAsFloat(), c.get(0).getAsFloat(), c.get(1).getAsFloat()));
+                } else {
+                    out.add(new Part(kind, sprite, vec(o, "from"), vec(o, "to"), o.get("rot45").getAsBoolean(),
+                            !o.has("glow") || o.get("glow").getAsBoolean(), 0, 0, 0, 0, 0));
+                }
+            }
+        } catch (Exception e) {
+            ArcanumMod.LOG.warn("fx/{}.json: {}", model, e.toString());
+        }
+        return out;
+    }
+
+    private static float[] vec(JsonObject o, String key) {
+        var a = o.getAsJsonArray(key);
+        return new float[]{a.get(0).getAsFloat(), a.get(1).getAsFloat(), a.get(2).getAsFloat()};
+    }
+
+    @SubscribeEvent
+    static void onReload(RegisterClientReloadListenersEvent event) {
+        event.registerReloadListener((ResourceManagerReloadListener) rm -> PARTS.clear());
+    }
+
+    // ---------- кадр: поза в пикселях модели, время, свет ----------
+
+    public static final class F {
+        final PoseStack pose;
+        final MultiBufferSource buffers;
+        final int light;
+        /** Секунды (с долей тика) и сдвиг фазы, чтобы соседние устройства не двигались в такт. */
+        final float t;
+        final Level level;
+        final BlockPos pos;
+        /** Поворот модели по горизонтали (градусы, как y в blockstate). */
+        final float yRot;
+
+        F(PoseStack pose, MultiBufferSource buffers, int light, Level level, BlockPos pos, float partial, float yRot) {
+            this.pose = pose;
+            this.buffers = buffers;
+            this.light = light;
+            this.level = level;
+            this.pos = pos;
+            this.yRot = yRot;
+            this.t = (level.getGameTime() + partial) / 20f + (Mth.murmurHash3Mixer((int) pos.asLong()) & 1023) / 97f;
+        }
+
+        static TextureAtlasSprite sprite(ResourceLocation id) {
+            return Minecraft.getInstance().getTextureAtlas(TextureAtlas.LOCATION_BLOCKS).apply(id);
+        }
+
+        /** Брусок с текстурой из атласа блоков: центр, полуразмеры, поворот вокруг своей вертикали. */
+        void box(ResourceLocation sprite, float cx, float cy, float cz, float hx, float hy, float hz, float spinY, boolean glow) {
+            if (hx <= 0.01f || hy <= 0.01f) return;
+            TextureAtlasSprite s = sprite(sprite);
+            pose.pushPose();
+            pose.translate(cx, cy, cz);
+            if (spinY != 0f) pose.mulPose(Axis.YP.rotationDegrees(spinY));
+            cube(pose.last(), buffers.getBuffer(RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS)), -hx, -hy, -hz, hx, hy, hz,
+                    s.getU0(), s.getV0(), s.getU1(), s.getV1(), -1, glow ? FULL : light);
+            pose.popPose();
+        }
+
+        /** Светящийся полупрозрачный брусок цвета argb (эссенция, ореол, пар). */
+        void tint(int argb, float cx, float cy, float cz, float hx, float hy, float hz, float spinY) {
+            if (hx <= 0.01f || hy <= 0.01f || (argb >>> 24) == 0) return;
+            pose.pushPose();
+            pose.translate(cx, cy, cz);
+            if (spinY != 0f) pose.mulPose(Axis.YP.rotationDegrees(spinY));
+            cube(pose.last(), buffers.getBuffer(RenderType.entityTranslucentEmissive(WHITE)), -hx, -hy, -hz, hx, hy, hz, 0, 0, 1, 1, argb, FULL);
+            pose.popPose();
+        }
+
+        /** Искра-знак: светящийся кубик с гранями «искры» нужного цвета, повёрнутый на 45° и крутящийся. */
+        void mote(ResourceLocation sprite, float x, float y, float z, float size) {
+            box(sprite, x, y, z, size / 2, size / 2, size / 2, 45f + t * 90f, true);
+        }
+
+        /** Квадратная рамка (как arcane_ring) в плоскости xz вокруг текущего начала координат. */
+        void squareRing(ResourceLocation sprite, float r, float th, boolean glow) {
+            float h = th / 2;
+            box(sprite, 0, 0, -r + h, r, h, h, 0, glow);
+            box(sprite, 0, 0, r - h, r, h, h, 0, glow);
+            box(sprite, -r + h, 0, 0, h, h, r - th, 0, glow);
+            box(sprite, r - h, 0, 0, h, h, r - th, 0, glow);
+        }
+
+        /**
+         * Ореол (п. 4.76): мягкий свет, обращённый к камере, — цвет прибавляется к фону (как свечение в темноте).
+         * k — сила 0…1 (яркость — в самом цвете: смешивание сложением), size — радиус в пикселях модели.
+         */
+        void halo(int rgb, float k, float x, float y, float z, float size) {
+            if (k <= 0.01f || size <= 0.01f) return;
+            pose.pushPose();
+            pose.translate(x, y, z);
+            pose.mulPose(Axis.YP.rotationDegrees(yRot)); // снять поворот широкого стола — к камере
+            pose.mulPose(Minecraft.getInstance().getEntityRenderDispatcher().cameraOrientation());
+            flat(pose.last(), buffers.getBuffer(RenderType.eyes(HALO)), size, scaled(rgb, k));
+            pose.popPose();
+        }
+
+        /** Рунный круг на полу (п. 4.76): плоскость xz на высоте y, повёрнут на deg; r — радиус в пикселях. */
+        void circle(int rgb, float k, float cx, float y, float cz, float r, float deg) {
+            if (k <= 0.01f) return;
+            pose.pushPose();
+            pose.translate(cx, y, cz);
+            pose.mulPose(Axis.YP.rotationDegrees(deg));
+            pose.mulPose(Axis.XP.rotationDegrees(90));
+            flat(pose.last(), buffers.getBuffer(RenderType.eyes(RUNE_CIRCLE)), r, scaled(rgb, k));
+            pose.popPose();
+        }
+
+        /** Огонёк (аддитивная частица) в пикселях модели. */
+        void glow(int rgb, float x, float y, float z, double vx, double vy, double vz, float size) {
+            Vec3 p = world(x, y, z);
+            MagicLight.glow((net.minecraft.client.multiplayer.ClientLevel) level, rgb, p.x, p.y, p.z, vx, vy, vz, size);
+        }
+
+        /** Пиксели модели → мир (с поворотом широких столов). */
+        Vec3 world(float x, float y, float z) {
+            float dx = x - 8, dz = z - 8, a = yRot * Mth.DEG_TO_RAD;
+            float wx = dx * Mth.cos(a) - dz * Mth.sin(a), wz = dx * Mth.sin(a) + dz * Mth.cos(a);
+            return new Vec3(pos.getX() + (wx + 8) / 16.0, pos.getY() + y / 16.0, pos.getZ() + (wz + 8) / 16.0);
+        }
+
+        void particle(ParticleOptions type, float x, float y, float z, double vx, double vy, double vz) {
+            Vec3 p = world(x, y, z);
+            level.addParticle(type, p.x, p.y, p.z, vx, vy, vz);
+        }
+    }
+
+    /** Цвет, умноженный на силу (для сложения цветов яркость — в самом цвете). */
+    static int scaled(int rgb, float k) {
+        k = Mth.clamp(k, 0f, 1f);
+        int r = (int) (((rgb >> 16) & 255) * k), g = (int) (((rgb >> 8) & 255) * k), b = (int) ((rgb & 255) * k);
+        return 0xFF000000 | (r << 16) | (g << 8) | b;
+    }
+
+    /** Квадрат 2s×2s в плоскости xy (обе стороны) с полной текстурой. */
+    static void flat(PoseStack.Pose p, VertexConsumer vc, float s, int argb) {
+        quad(p, vc, argb, FULL, 0, 0, 1, 0, 0, 1, 1, -s, s, 0, -s, -s, 0, s, -s, 0, s, s, 0);
+        quad(p, vc, argb, FULL, 0, 0, -1, 0, 0, 1, 1, s, s, 0, s, -s, 0, -s, -s, 0, -s, s, 0);
+    }
+
+    static void cube(PoseStack.Pose p, VertexConsumer vc, float x0, float y0, float z0, float x1, float y1, float z1,
+                     float u0, float v0, float u1, float v1, int argb, int light) {
+        quad(p, vc, argb, light, 0, 1, 0, u0, v0, u1, v1, x0, y1, z0, x0, y1, z1, x1, y1, z1, x1, y1, z0);
+        quad(p, vc, argb, light, 0, -1, 0, u0, v0, u1, v1, x0, y0, z1, x0, y0, z0, x1, y0, z0, x1, y0, z1);
+        quad(p, vc, argb, light, 0, 0, -1, u0, v0, u1, v1, x1, y1, z0, x1, y0, z0, x0, y0, z0, x0, y1, z0);
+        quad(p, vc, argb, light, 0, 0, 1, u0, v0, u1, v1, x0, y1, z1, x0, y0, z1, x1, y0, z1, x1, y1, z1);
+        quad(p, vc, argb, light, -1, 0, 0, u0, v0, u1, v1, x0, y1, z0, x0, y0, z0, x0, y0, z1, x0, y1, z1);
+        quad(p, vc, argb, light, 1, 0, 0, u0, v0, u1, v1, x1, y1, z1, x1, y0, z1, x1, y0, z0, x1, y1, z0);
+    }
+
+    private static void quad(PoseStack.Pose p, VertexConsumer vc, int argb, int light, float nx, float ny, float nz,
+                             float u0, float v0, float u1, float v1, float... v) {
+        float[][] uv = {{u0, v0}, {u0, v1}, {u1, v1}, {u1, v0}};
+        for (int i = 0; i < 4; i++) {
+            vc.addVertex(p, v[i * 3], v[i * 3 + 1], v[i * 3 + 2]).setColor(argb).setUv(uv[i][0], uv[i][1])
+                    .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(p, nx, ny, nz);
+        }
+    }
+
+    // ---------- общие детали: искры кружат, кольца вращаются, кристаллы крутятся ----------
+
+    /** speed — темп (1 — покой, больше — устройство работает). */
+    static void animateParts(F f, String model, float speed) {
+        List<Part> parts = parts(model);
+        for (int i = 0; i < parts.size(); i++) {
+            Part p = parts.get(i);
+            switch (p.kind()) {
+                case "mote" -> {
+                    float cx = (p.from()[0] + p.to()[0]) / 2, cy = (p.from()[1] + p.to()[1]) / 2, cz = (p.from()[2] + p.to()[2]) / 2;
+                    float size = p.to()[0] - p.from()[0];
+                    float r = Mth.sqrt((cx - 8) * (cx - 8) + (cz - 8) * (cz - 8));
+                    float dir = i % 2 == 0 ? 1 : -1;
+                    float a = (float) Math.atan2(cz - 8, cx - 8) + dir * f.t * speed * Mth.TWO_PI / 11f;
+                    float y = cy + Mth.sin(f.t * 1.3f * speed + i * 1.7f) * 0.9f;
+                    f.mote(p.sprite(), 8 + r * Mth.cos(a), y, 8 + r * Mth.sin(a), size);
+                }
+                case "ring" -> {
+                    f.pose.pushPose();
+                    f.pose.translate(p.cx(), p.y() + p.t() / 2 + Mth.sin(f.t * 0.9f + i) * 0.35f, p.cz());
+                    f.pose.mulPose(Axis.YP.rotationDegrees(f.t * 18f * speed * (i % 2 == 0 ? 1 : -1)));
+                    f.squareRing(p.sprite(), p.r(), p.t(), true);
+                    f.pose.popPose();
+                }
+                case "spin" -> {
+                    float cx = (p.from()[0] + p.to()[0]) / 2, cy = (p.from()[1] + p.to()[1]) / 2, cz = (p.from()[2] + p.to()[2]) / 2;
+                    float hx = (p.to()[0] - p.from()[0]) / 2, hy = (p.to()[1] - p.from()[1]) / 2, hz = (p.to()[2] - p.from()[2]) / 2;
+                    float bob = Mth.sin(f.t * 1.1f * speed + i * 0.9f) * 0.45f;
+                    f.box(p.sprite(), cx, cy + bob, cz, hx, hy, hz, (p.rot45() ? 45f : 0f) + f.t * 28f * speed, p.glow());
+                }
+                default -> {}
+            }
+        }
+    }
+
+    /** Искры, поднимающиеся спиралью от (cx, y0, cz) на высоту h; n штук, период в секундах. */
+    static void spiral(F f, ResourceLocation sprite, float cx, float y0, float cz, float r, float h, int n, float period, float size) {
+        for (int i = 0; i < n; i++) {
+            float p = ((f.t / period + (float) i / n) % 1f + 1f) % 1f;
+            float a = p * 5f + i * Mth.TWO_PI / n;
+            float s = size * Mth.sin(p * Mth.PI);
+            f.mote(sprite, cx + r * Mth.cos(a), y0 + p * h, cz + r * Mth.sin(a), s);
+        }
+    }
+
+    /** Кольцо из n знаков на высоте y радиуса r, вращается (угловая скорость — оборотов в секунду). */
+    static void glyphRing(F f, ResourceLocation sprite, float cx, float y, float cz, float r, int n, float rps, float size) {
+        for (int i = 0; i < n; i++) {
+            float a = f.t * rps * Mth.TWO_PI + i * Mth.TWO_PI / n;
+            f.mote(sprite, cx + r * Mth.cos(a), y + Mth.sin(f.t * 2f + i) * 0.2f, cz + r * Mth.sin(a), size);
+        }
+    }
+
+    static int argb(int alpha, int rgb) {
+        return (alpha << 24) | (rgb & 0xFFFFFF);
+    }
+
+    // ---------- устройства ----------
+
+    static void crucible(CrucibleBlockEntity be, F f) {
+        BlockState state = be.getBlockState();
+        boolean boiling = state.getValue(CrucibleBlock.BOILING);
+        animateParts(f, "crucible", boiling ? 1.8f : 1f);
+        int level = state.getValue(CrucibleBlock.LEVEL);
+        if (level > 0) { // п. 4.76: свет над жидкостью — вода голубая, раствор эссенций лиловый, кипит — дышит
+            float surface = 6 + level * 3, pulse = 0.5f + 0.5f * Mth.sin(f.t * (boiling ? 5f : 1.6f));
+            boolean essences = be.total() > 0;
+            f.halo(essences ? 0xB070F0 : 0x4AA0E0, (essences ? 0.32f : 0.14f) + (boiling ? 0.16f : 0.06f) * pulse, 8, surface + 1.2f, 8, 9f);
+            if (essences && boiling) {
+                f.circle(0xB070F0, 0.32f + 0.12f * pulse, 8, 0.15f, 8, 22f, f.t * 14f);
+                f.circle(0xE0C0FF, 0.2f, 8, 0.2f, 8, 13f, -f.t * 26f);
+            }
+        }
+        if (be.total() > 0 && state.getValue(CrucibleBlock.LEVEL) > 0) {
+            float surface = 6 + state.getValue(CrucibleBlock.LEVEL) * 3;
+            // растворённые эссенции поднимаются над котлом фиолетовой дымкой
+            spiral(f, VIOLET, 8, surface, 8, 2.2f, 10, 4, boiling ? 1.6f : 2.6f, 0.8f);
+        }
+    }
+
+    static void crucibleTick(CrucibleBlockEntity be, F f, RandomSource rnd) {
+        BlockState state = be.getBlockState();
+        if (be.total() <= 0 || state.getValue(CrucibleBlock.LEVEL) == 0 || rnd.nextInt(4) != 0) return;
+        float surface = 6 + state.getValue(CrucibleBlock.LEVEL) * 3;
+        f.particle(Reg.ESSENCE_PARTICLE.get(), 5 + rnd.nextFloat() * 6, surface + 0.5f, 5 + rnd.nextFloat() * 6, 0, 0.03, 0);
+        f.glow(rnd.nextBoolean() ? 0xB070F0 : 0xE0C0FF, 5 + rnd.nextFloat() * 6, surface + 1, 5 + rnd.nextFloat() * 6, 0, 0.02 + rnd.nextDouble() * 0.02, 0, 0.8f);
+    }
+
+    static void jar(EssenceJarBlockEntity be, F f) {
+        if (be.amount() <= 0 || be.essence() == null) return;
+        int color = Essences.color(f.level.registryAccess(), be.essence());
+        float top = 0.8f + be.getBlockState().getValue(EssenceJarBlock.FILL) * 1.05f;
+        f.halo(color, 0.2f + 0.03f * be.getBlockState().getValue(EssenceJarBlock.FILL) + 0.06f * Mth.sin(f.t * 1.4f), 8, top * 0.6f + 1.5f, 8, 8f);
+        // над жидкостью кружат две капли эссенции её цвета, ядро светлее
+        for (int i = 0; i < 2; i++) {
+            float a = f.t * 1.6f + i * Mth.PI;
+            float x = 8 + 1.7f * Mth.cos(a), z = 8 + 1.7f * Mth.sin(a), y = top + 1.3f + Mth.sin(f.t * 2.3f + i * 2) * 0.5f;
+            f.tint(argb(0x90, color), x, y, z, 0.45f, 0.45f, 0.45f, f.t * 120f);
+            f.tint(argb(0xF0, mix(color, 0xFFFFFF, 0.5f)), x, y, z, 0.22f, 0.22f, 0.22f, f.t * 120f);
+        }
+    }
+
+    static void pedestal(PedestalBlockEntity be, F f) {
+        boolean item = !be.item().isEmpty();
+        animateParts(f, "altar_pedestal", item ? 1.6f : 1f);
+        if (item) {
+            spiral(f, GOLD, 8, 12.5f, 8, 3.2f, 9, 3, 2.4f, 0.6f);
+            float pulse = 0.5f + 0.5f * Mth.sin(f.t * 2f);
+            f.halo(0xFFD870, 0.26f + 0.1f * pulse, 8, 18f, 8, 7f);
+            f.circle(0xFFD870, 0.24f, 8, 0.15f, 8, 14f, f.t * 20f);
+        }
+    }
+
+    static void pedestalTick(PedestalBlockEntity be, F f, RandomSource rnd) {
+        if (be.item().isEmpty() || rnd.nextInt(5) != 0) return;
+        // руны слетаются к предмету на пьедестале (частица летит от точки (x+dx…) к (x…))
+        f.particle(Reg.RUNE_PARTICLE.get(), 8, 17, 8, (rnd.nextDouble() - 0.5) * 1.6, rnd.nextDouble() * 0.6 + 0.2, (rnd.nextDouble() - 0.5) * 1.6);
+        float a = rnd.nextFloat() * Mth.TWO_PI;
+        f.glow(0xFFD870, 8 + 5 * Mth.cos(a), 13, 8 + 5 * Mth.sin(a), -Mth.cos(a) * 0.01, 0.03, -Mth.sin(a) * 0.01, 0.7f);
+    }
+
+    static void matrix(RitualMatrixBlockEntity be, F f) {
+        var phase = be.phase();
+        boolean running = phase == RitualMatrixBlockEntity.Phase.RUNNING;
+        boolean waiting = phase != RitualMatrixBlockEntity.Phase.IDLE && !running;
+        float speed = running ? 1.6f + 2.4f * be.progress() : waiting ? 1.1f : 0.45f;
+        animateParts(f, "ritual_matrix", speed);
+        // гироскоп: две латунные рамки вокруг кристалла вращаются по разным осям
+        for (int k = 0; k < 2; k++) {
+            f.pose.pushPose();
+            f.pose.translate(8, 8, 8);
+            if (k == 0) {
+                f.pose.mulPose(Axis.YP.rotationDegrees(f.t * 40f * speed));
+                f.pose.mulPose(Axis.XP.rotationDegrees(90));
+            } else {
+                f.pose.mulPose(Axis.XP.rotationDegrees(f.t * 55f * speed));
+                f.pose.mulPose(Axis.ZP.rotationDegrees(90));
+            }
+            f.squareRing(BRASS, k == 0 ? 4.6f : 3.9f, 0.5f, false);
+            f.pose.popPose();
+        }
+        // ореол кристалла дышит; во время ритуала — ярче и чаще
+        float pulse = 0.5f + 0.5f * Mth.sin(f.t * (running ? 6f : 2f));
+        int alpha = (int) ((running ? 70 : 34) + 30 * pulse);
+        f.tint(argb(alpha, 0xC49CFF), 8, 8, 8, 2.9f + 0.3f * pulse, 4.6f, 2.9f + 0.3f * pulse, 45f + f.t * 12f * speed);
+        f.halo(0xC49CFF, (running ? 0.5f + 0.3f * be.progress() : 0.22f) + 0.12f * pulse, 8, 8, 8, running ? 13f : 9f);
+        if (running || waiting) { // п. 4.76: рунный круг вокруг матрицы — ярче и быстрее с ходом ритуала
+            float k = running ? 0.4f + 0.45f * be.progress() : 0.22f;
+            f.circle(0xC49CFF, k, 8, 0.15f, 8, 34f, f.t * (running ? 24f : 8f));
+            f.circle(0xFFD870, k * 0.7f, 8, 0.2f, 8, 20f, -f.t * (running ? 40f : 12f));
+        }
+        // круг ритуала на плите: знаки бегут по краю
+        if (running || waiting) {
+            glyphRing(f, VIOLET, 8, 1.9f, 8, 4.4f, 8, running ? 0.35f : 0.12f, 0.6f);
+            glyphRing(f, GOLD, 8, 2.1f, 8, 2.7f, 4, running ? -0.5f : -0.18f, 0.45f);
+        }
+    }
+
+    static void matrixTick(RitualMatrixBlockEntity be, F f, RandomSource rnd) {
+        var phase = be.phase();
+        if (phase == RitualMatrixBlockEntity.Phase.IDLE) return;
+        Vec3 c = Vec3.atCenterOf(be.getBlockPos());
+        int n = 0;
+        // эссенции тянутся нитями от банок к кристаллу
+        for (BlockPos src : be.sources()) {
+            if (n++ >= 8) break;
+            if (rnd.nextInt(phase == RitualMatrixBlockEntity.Phase.RUNNING ? 2 : 5) != 0) continue;
+            Vec3 from = Vec3.atCenterOf(src).add(0, 0.3, 0);
+            double k = 0.3 + rnd.nextDouble() * 0.7;
+            f.level.addParticle(Reg.RUNE_PARTICLE.get(), c.x, c.y, c.z, (from.x - c.x) * k, (from.y - c.y) * k, (from.z - c.z) * k);
+        }
+        if (phase == RitualMatrixBlockEntity.Phase.RUNNING && rnd.nextInt(3) == 0) {
+            f.particle(Reg.ESSENCE_PARTICLE.get(), 8 + (rnd.nextFloat() - 0.5f) * 6, 8, 8 + (rnd.nextFloat() - 0.5f) * 6, 0, 0.02, 0);
+        }
+        if (phase == RitualMatrixBlockEntity.Phase.RUNNING) { // огоньки поднимаются с рунного круга
+            float a = rnd.nextFloat() * Mth.TWO_PI, rr = 10 + rnd.nextFloat() * 22;
+            f.glow(rnd.nextBoolean() ? 0xC49CFF : 0xFFD870, 8 + rr * Mth.cos(a), 0.5f, 8 + rr * Mth.sin(a), 0, 0.03 + rnd.nextDouble() * 0.03, 0, 0.9f);
+        }
+    }
+
+    static void forge(F f) {
+        animateParts(f, "focus_forge", 1f);
+        // линза на кронштейне светится и дышит
+        float pulse = 0.5f + 0.5f * Mth.sin(f.t * 2.2f);
+        f.tint(argb((int) (40 + 40 * pulse), 0xF0CC5A), 8, 15, 8, 2f, 0.9f, 2f, 45f + f.t * 28f);
+        f.halo(0xF0CC5A, 0.32f + 0.14f * pulse, 8, 15, 8, 8f);
+    }
+
+    static void forgeTick(F f, RandomSource rnd) {
+        if (rnd.nextInt(8) != 0) return;
+        f.particle(Reg.RUNE_PARTICLE.get(), 8, 11, 8, (rnd.nextDouble() - 0.5) * 0.8, rnd.nextDouble() * 0.4 + 0.2, (rnd.nextDouble() - 0.5) * 0.8);
+        f.glow(0xF0CC5A, 6 + rnd.nextFloat() * 4, 15, 6 + rnd.nextFloat() * 4, 0, 0.015, 0, 0.6f);
+    }
+
+    static void filter(FilterColumnBlockEntity be, F f) {
+        float fill = (float) Math.min(1.0, Math.max(0.0, be.fill()));
+        animateParts(f, "filter_column", 0.8f + 1.4f * fill);
+        f.halo(0x7FE0FF, 0.08f + 0.22f * fill, 8, 8, 8, 7f);
+    }
+
+    static void filterTick(FilterColumnBlockEntity be, F f, RandomSource rnd) {
+        if (!be.filters() || rnd.nextInt(5) != 0) return;
+        f.particle(Reg.ESSENCE_PARTICLE.get(), 7 + rnd.nextFloat() * 2, 5 + rnd.nextFloat() * 6, 7 + rnd.nextFloat() * 2, 0, 0.015, 0);
+    }
+
+    static void ward(F f) {
+        animateParts(f, "purity_ward", 1f);
+        f.pose.pushPose();
+        f.pose.translate(8, 12.5f + Mth.sin(f.t * 1.3f) * 0.4f, 8);
+        f.pose.mulPose(Axis.YP.rotationDegrees(-f.t * 30f + 45f));
+        f.squareRing(CYAN, 3.2f, 0.4f, true);
+        f.pose.popPose();
+        float pulse = 0.5f + 0.5f * Mth.sin(f.t * 1.5f);
+        f.halo(0x9CF0FF, 0.24f + 0.1f * pulse, 8, 13, 8, 8f);
+        f.circle(0x9CF0FF, 0.13f + 0.05f * pulse, 8, 0.15f, 8, 24f, -f.t * 10f);
+    }
+
+    static void totem(AbsorberTotemBlockEntity be, F f) {
+        float load = Math.min(1f, be.stored() / 500f);
+        animateParts(f, "absorber_totem", 1f + 2f * load);
+        if (be.stored() <= 0) return;
+        f.halo(0x8A3AC0, 0.1f + 0.2f * load, 8, 14, 8, 9f);
+        // струйки Скверны закручиваются и уходят в тотем
+        int n = 3 + (int) (load * 4);
+        for (int i = 0; i < n; i++) {
+            float p = ((f.t / 2.6f + (float) i / n) % 1f + 1f) % 1f;
+            float r = 2.5f + 9f * (1 - p), a = i * Mth.TWO_PI / n + p * 4f;
+            float s = 0.75f * Mth.sin(p * Mth.PI);
+            f.tint(argb((int) (200 * Mth.sin(p * Mth.PI)), 0x3A1450), 8 + r * Mth.cos(a), 19 - p * 9, 8 + r * Mth.sin(a), s, s, s, f.t * 90f);
+        }
+    }
+
+    static void totemTick(AbsorberTotemBlockEntity be, F f, RandomSource rnd) {
+        if (be.stored() <= 0 || rnd.nextInt(4) != 0) return;
+        float a = rnd.nextFloat() * Mth.TWO_PI, r = 18f;
+        float x = 8 + r * Mth.cos(a), z = 8 + r * Mth.sin(a);
+        f.particle(Reg.CORRUPTION_PARTICLE.get(), x, 10 + rnd.nextFloat() * 8, z, -Mth.cos(a) * 0.05, -0.01, -Mth.sin(a) * 0.05);
+    }
+
+    static void aural(AuralStandBlockEntity be, F f) {
+        boolean staff = !be.staff().isEmpty();
+        animateParts(f, "aural_stand", staff ? 1.5f : 1f);
+        if (staff) {
+            spiral(f, CYAN, 8, 4, 8, 3f, 20, 3, 3f, 0.55f);
+            f.halo(0x7FE0FF, 0.18f + 0.06f * Mth.sin(f.t * 1.7f), 8, 22, 8, 7f);
+            f.circle(0x7FE0FF, 0.2f, 8, 0.15f, 8, 13f, f.t * 16f);
+        }
+    }
+
+    static void auralTick(AuralStandBlockEntity be, F f, RandomSource rnd) {
+        if (be.staff().isEmpty() || rnd.nextInt(7) != 0) return;
+        f.particle(Reg.ESSENCE_PARTICLE.get(), 6 + rnd.nextFloat() * 4, 10 + rnd.nextFloat() * 14, 6 + rnd.nextFloat() * 4, 0, 0.02, 0);
+        f.glow(0x7FE0FF, 6 + rnd.nextFloat() * 4, 8 + rnd.nextFloat() * 16, 6 + rnd.nextFloat() * 4, 0, 0.015, 0, 0.6f);
+    }
+
+    static void lamp(F f) {
+        animateParts(f, "ether_lamp", 1f);
+        float pulse = 0.5f + 0.5f * Mth.sin(f.t * 1.8f);
+        f.tint(argb((int) (38 + 32 * pulse), 0x66D4E4), 8, 6.6f, 8, 1.9f + 0.25f * pulse, 3.1f, 1.9f + 0.25f * pulse, 45f + f.t * 28f);
+        f.halo(0x66D4E4, 0.45f + 0.15f * pulse, 8, 6.6f, 8, 12f);
+    }
+
+    static void lampTick(F f, RandomSource rnd) {
+        if (rnd.nextInt(6) == 0) f.glow(0x9CF0FF, 6 + rnd.nextFloat() * 4, 4 + rnd.nextFloat() * 6, 6 + rnd.nextFloat() * 4, 0, 0, 0, 0.5f);
+        if (rnd.nextInt(14) != 0) return;
+        f.particle(Reg.ESSENCE_PARTICLE.get(), 8, 16.5f, 8, (rnd.nextDouble() - 0.5) * 0.02, 0.015, (rnd.nextDouble() - 0.5) * 0.02);
+    }
+
+    static void distiller(DistillerBlockEntity be, F f) {
+        boolean working = be.status() == DistillerBlockEntity.Status.WORKING;
+        animateParts(f, "distiller", working ? 1.8f : 1f);
+        if (working) {
+            // колба-приёмник наполняется: светится и дышит
+            float pulse = 0.5f + 0.5f * Mth.sin(f.t * 4f);
+            f.tint(argb((int) (40 + 50 * pulse), 0xC49CFF), 13, 6.85f, 12.8f, 2.25f, 1.9f, 2.25f, 0);
+            f.halo(0xC49CFF, 0.2f + 0.14f * pulse, 13, 6.85f, 12.8f, 6f);
+            f.halo(0xFF8A3A, 0.3f + 0.12f * Mth.sin(f.t * 9f), 8, 2.5f, 0.5f, 6f); // отсвет топки
+        }
+    }
+
+    static void distillerTick(DistillerBlockEntity be, F f, RandomSource rnd) {
+        if (be.status() != DistillerBlockEntity.Status.WORKING) return;
+        if (rnd.nextInt(3) == 0) f.particle(ParticleTypes.WHITE_SMOKE, 7.5f, 18.2f, 7.5f, 0, 0.03, 0);
+        if (rnd.nextInt(3) == 0) f.particle(ParticleTypes.SMALL_FLAME, 5.5f + rnd.nextFloat() * 5, 1.5f + rnd.nextFloat() * 2, -0.3f, 0, 0.005, 0);
+        if (rnd.nextInt(6) == 0) f.particle(ParticleTypes.BUBBLE_POP, 13, 8.6f, 12.8f, 0, 0.01, 0);
+    }
+
+    static void siphon(SiphonBlockEntity be, F f) {
+        boolean working = be.status() == SiphonBlockEntity.Status.WORKING;
+        float period = working ? 1.4f : 3.5f;
+        f.halo(working ? 0xE0D0FF : 0xC8C8D8, working ? 0.26f : 0.1f, 8, 8, 8, 6f);
+        // пар клубится в колбе: светлые клочья поднимаются по спирали
+        for (int i = 0; i < 5; i++) {
+            float p = ((f.t / period + i / 5f) % 1f + 1f) % 1f;
+            float a = p * 6f + i * 1.3f, r = 1.9f - 0.6f * p;
+            float s = 0.55f * Mth.sin(p * Mth.PI) + 0.1f;
+            f.tint(argb((int) (150 * Mth.sin(p * Mth.PI)), working ? 0xE0D0FF : 0xC8C8D8), 8 + r * Mth.cos(a), 4.5f + p * 7.5f,
+                    8 + r * Mth.sin(a), s, s, s, f.t * 60f);
+        }
+    }
+
+    static void siphonTick(SiphonBlockEntity be, F f, RandomSource rnd) {
+        if (be.status() != SiphonBlockEntity.Status.WORKING || rnd.nextInt(5) != 0) return;
+        f.particle(ParticleTypes.WHITE_SMOKE, 8, 15.4f, 8, 0, 0.02, 0);
+    }
+
+    /** Стол исследований: шар на карнизе крутится, над раскрытой книгой поднимаются знаки, по пергаменту пишет руна. */
+    static void researchTable(arcanum.weave.ResearchTableBlockEntity be, F f) {
+        animateParts(f, "research_table", 1f);
+        spiral(f, CYAN, 16 + 4.5f, 14.8f, 6f, 1.6f, 7f, 3, 2.4f, 0.6f);
+        f.halo(0x7FE0FF, 0.16f + 0.06f * Mth.sin(f.t * 1.3f), 16 + 4.5f, 16f, 6f, 6f);
+        if (!be.parchment().isEmpty() && !be.quill().isEmpty() && be.ink() > 0) {
+            float line0 = (float) Math.floor(f.t / 2.2f) % 4f, q0 = (f.t / 2.2f) % 1f;
+            f.halo(0x7FE0FF, 0.3f, 3.5f + q0 * 10.5f, 14.8f, 4f + line0 * 2.3f, 2.5f);
+            // волшебное письмо: светящаяся точка ведёт строку по листу, за ней тает след
+            float line = (float) Math.floor(f.t / 2.2f) % 4f, q = (f.t / 2.2f) % 1f;
+            for (int k = 0; k < 7; k++) {
+                float qk = q - k * 0.035f;
+                if (qk < 0) continue;
+                float x = 3.5f + qk * 10.5f, z = 4f + line * 2.3f + Mth.sin(qk * 40f) * 0.25f;
+                float s = k == 0 ? 0.55f : 0.32f * (1 - k / 8f);
+                f.mote(CYAN, x, 14.45f + (k == 0 ? 0.25f : 0f), z, s);
+            }
+        }
+    }
+
+    static void researchTableTick(arcanum.weave.ResearchTableBlockEntity be, F f, RandomSource rnd) {
+        if (rnd.nextInt(10) == 0) f.particle(ParticleTypes.SMOKE, 16 + 12.75f, 18f, 2.75f, 0, 0.01, 0);
+        if (rnd.nextInt(9) == 0) {
+            Vec3 at = f.world(16 + 4.5f, 15.5f, 6);
+            f.level.addParticle(Reg.RUNE_PARTICLE.get(), at.x, at.y, at.z, (rnd.nextDouble() - 0.5) * 0.6, 0.5 + rnd.nextDouble() * 0.4, (rnd.nextDouble() - 0.5) * 0.6);
+        }
+    }
+
+    /** Рунический верстак: руна над стыком столешницы крутится, вокруг неё — два кольца знаков навстречу. */
+    static void workbench(F f) {
+        animateParts(f, "runic_workbench", 1f);
+        glyphRing(f, CYAN, 15.25f, 16.4f, 7.75f, 4.2f, 6, 0.12f, 0.55f);
+        glyphRing(f, VIOLET, 15.25f, 17.4f, 7.75f, 2.6f, 4, -0.2f, 0.4f);
+        f.halo(0x7FE0FF, 0.24f + 0.08f * Mth.sin(f.t * 1.9f), 15.25f, 18.25f, 7.75f, 7f);
+    }
+
+    static void workbenchTick(F f, RandomSource rnd) {
+        if (rnd.nextInt(8) != 0) return;
+        Vec3 c = f.world(15.25f, 18.25f, 7.75f);
+        f.level.addParticle(Reg.RUNE_PARTICLE.get(), c.x, c.y, c.z, (rnd.nextDouble() - 0.5) * 1.4, -0.2 - rnd.nextDouble() * 0.2, (rnd.nextDouble() - 0.5) * 1.4);
+    }
+
+    static int mix(int a, int b, float k) {
+        int r = (int) Mth.lerp(k, (a >> 16) & 255, (b >> 16) & 255), g = (int) Mth.lerp(k, (a >> 8) & 255, (b >> 8) & 255),
+                bl = (int) Mth.lerp(k, a & 255, b & 255);
+        return (r << 16) | (g << 8) | bl;
+    }
+
+    // ---------- рендер: кадр в пикселях модели, частицы раз в тик ----------
+
+    @FunctionalInterface
+    interface Draw<T> {
+        void draw(T be, F f);
+    }
+
+    @FunctionalInterface
+    interface Tick<T> {
+        void tick(T be, F f, RandomSource rnd);
+    }
+
+    private static final Map<BlockEntity, Long> LAST_TICK = new WeakHashMap<>();
+
+    /** Вызов из рендера устройства: детали — в каждом кадре, частицы — раз в игровой тик. */
+    static <T extends BlockEntity> void render(T be, float partial, PoseStack pose, MultiBufferSource buffers, int light,
+                                               Draw<T> draw, Tick<T> tick) {
+        Level level = be.getLevel();
+        if (level == null) return;
+        float yRot = 0f;
+        BlockState state = be.getBlockState();
+        if (state.hasProperty(WideTable.FACING)) yRot = switch (state.getValue(WideTable.FACING)) {
+            case EAST -> 90f;
+            case SOUTH -> 180f;
+            case WEST -> 270f;
+            default -> 0f;
+        };
+        pose.pushPose();
+        pose.translate(0.5f, 0f, 0.5f);
+        pose.mulPose(Axis.YP.rotationDegrees(-yRot));
+        pose.translate(-0.5f, 0f, -0.5f);
+        pose.scale(1 / 16f, 1 / 16f, 1 / 16f);
+        F f = new F(pose, buffers, light, level, be.getBlockPos(), partial, yRot);
+        draw.draw(be, f);
+        pose.popPose();
+        if (tick != null && !Minecraft.getInstance().isPaused()) {
+            long now = level.getGameTime();
+            Long last = LAST_TICK.put(be, now);
+            if (last == null || last != now) tick.tick(be, f, level.getRandom());
+        }
+    }
+
+    /** Рендер устройства без своего рендера: только движущиеся детали и частицы. */
+    static final class Renderer<T extends BlockEntity> implements BlockEntityRenderer<T> {
+        private final Draw<T> draw;
+        private final Tick<T> tick;
+
+        Renderer(Draw<T> draw, Tick<T> tick) {
+            this.draw = draw;
+            this.tick = tick;
+        }
+
+        @Override
+        public void render(T be, float partialTick, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
+            DeviceFx.render(be, partialTick, pose, buffers, light, draw, tick);
+        }
+
+        @Override
+        public AABB getRenderBoundingBox(T be) {
+            BlockPos p = be.getBlockPos();
+            return new AABB(p.getX() - 1.5, p.getY(), p.getZ() - 1.5, p.getX() + 2.5, p.getY() + 2.5, p.getZ() + 2.5);
+        }
+    }
+
+    private static <T extends BlockEntity> void reg(EntityRenderersEvent.RegisterRenderers event, Supplier<? extends BlockEntityType<? extends T>> type,
+                                                    Draw<T> draw, Tick<T> tick) {
+        @SuppressWarnings("unchecked")
+        BlockEntityType<T> t = (BlockEntityType<T>) type.get();
+        event.registerBlockEntityRenderer(t, ctx -> new Renderer<>(draw, tick));
+    }
+
+    @SubscribeEvent
+    static void onRenderers(EntityRenderersEvent.RegisterRenderers event) {
+        reg(event, Reg.CRUCIBLE_BE, DeviceFx::crucible, DeviceFx::crucibleTick);
+        reg(event, Reg.ESSENCE_JAR_BE, DeviceFx::jar, null);
+        reg(event, Reg.RITUAL_MATRIX_BE, DeviceFx::matrix, DeviceFx::matrixTick);
+        reg(event, Reg.FOCUS_FORGE_BE, (be, f) -> forge(f), (be, f, rnd) -> forgeTick(f, rnd));
+        reg(event, Reg.FILTER_COLUMN_BE, DeviceFx::filter, DeviceFx::filterTick);
+        reg(event, Reg.PURITY_WARD_BE, (be, f) -> ward(f), null);
+        reg(event, Reg.ABSORBER_TOTEM_BE, DeviceFx::totem, DeviceFx::totemTick);
+        reg(event, Reg.ETHER_LAMP_BE, (be, f) -> lamp(f), (be, f, rnd) -> lampTick(f, rnd));
+        reg(event, Reg.DISTILLER_BE, DeviceFx::distiller, DeviceFx::distillerTick);
+        reg(event, Reg.SIPHON_BE, DeviceFx::siphon, DeviceFx::siphonTick);
+        reg(event, Reg.RESEARCH_TABLE_BE, DeviceFx::researchTable, DeviceFx::researchTableTick);
+        reg(event, Reg.RUNIC_WORKBENCH_BE, (be, f) -> workbench(f), (be, f, rnd) -> workbenchTick(f, rnd));
+    }
+}

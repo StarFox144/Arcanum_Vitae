@@ -1,0 +1,31 @@
+{
+  "tab": "arcanum:alchemy",
+  "position": [
+    7,
+    5
+  ],
+  "icon": {
+    "item": "arcanum:star_fragment"
+  },
+  "parents": [
+    "arcanum:alchemy/starsilver"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "item",
+          "item": "arcanum:star_fragment",
+          "amount": 1
+        }
+      ],
+      "pages": [
+        "arcanum:alchemy/star_ore/1",
+        {
+          "recipe": "arcanum:crucible/starsilver_from_stars"
+        },
+        "arcanum:alchemy/star_ore/2"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "lit=false": {
+      "model": "arcanum:block/trap_rune"
+    },
+    "lit=true": {
+      "model": "arcanum:block/trap_rune_lit"
+    }
+  }
+}

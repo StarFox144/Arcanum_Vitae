@@ -1,0 +1,10 @@
+{
+  "tab": "arcanum:underside",
+  "position": [5, 4],
+  "icon": { "item": "arcanum:threshold_heart" },
+  "parents": ["arcanum:underside/threshold"],
+  "stages": [
+    { "requirements": [ { "type": "item", "item": "arcanum:threshold_heart", "amount": 1 } ],
+      "pages": ["arcanum:underside/threshold_passed/1"] }
+  ]
+}

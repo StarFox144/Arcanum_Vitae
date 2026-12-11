@@ -1,0 +1,10 @@
+{
+  "type": "arcanum:altar",
+  "research": "arcanum:artifacts/starsilver_parts",
+  "center": { "item": "arcanum:silverwood_shaft" },
+  "components": [ { "item": "arcanum:starsilver_ingot" }, { "item": "arcanum:starsilver_ingot" },
+                  { "item": "arcanum:starsilver_ingot" }, { "item": "arcanum:starsilver_ingot" } ],
+  "essences": { "arcanum:magia": 10, "arcanum:potentia": 6, "arcanum:metallum": 6 },
+  "difficulty": 5,
+  "result": { "id": "arcanum:starsilver_shaft" }
+}

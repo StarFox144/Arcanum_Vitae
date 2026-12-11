@@ -1,0 +1,10 @@
+{
+  "tab": "arcanum:underside",
+  "position": [23, 0],
+  "icon": { "item": "arcanum:corruption_core" },
+  "parents": ["arcanum:underside/mother_chamber"],
+  "stages": [
+    { "requirements": [ { "type": "scan", "target": "entity:arcanum:mother_of_slime" } ],
+      "pages": ["arcanum:underside/mother_of_slime/1", { "entity": "arcanum:mother_of_slime" }, "arcanum:underside/mother_of_slime/2"] }
+  ]
+}

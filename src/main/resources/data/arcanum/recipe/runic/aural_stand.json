@@ -1,0 +1,9 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:artifacts/aural_stand",
+  "crystals": { "arcanum:ordo": 1 },
+  "pattern": [" A ", "GSG", "BBB"],
+  "key": { "A": { "item": "minecraft:amethyst_shard" }, "G": { "tag": "c:ingots/gold" },
+           "S": { "item": "minecraft:stick" }, "B": { "item": "minecraft:stone_bricks" } },
+  "result": { "id": "arcanum:aural_stand" }
+}

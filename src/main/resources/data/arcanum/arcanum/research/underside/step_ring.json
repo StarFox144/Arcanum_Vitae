@@ -1,0 +1,30 @@
+{
+  "tab": "arcanum:underside",
+  "position": [
+    11,
+    7
+  ],
+  "icon": {
+    "item": "arcanum:step_ring"
+  },
+  "parents": [
+    "arcanum:underside/underside"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "item",
+          "item": "arcanum:ether_stone",
+          "amount": 1
+        }
+      ],
+      "pages": [
+        "arcanum:underside/step_ring/1",
+        {
+          "recipe": "arcanum:runic/step_ring"
+        }
+      ]
+    }
+  ]
+}

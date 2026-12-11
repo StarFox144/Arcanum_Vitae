@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "loader": "neoforge:obj",
+  "model": "arcanum:models/block/ritual_matrix.obj",
+  "flip_v": true,
+  "emissive_ambient": false,
+  "textures": {
+    "baked": "arcanum:block/baked/ritual_matrix",
+    "particle": "arcanum:block/ritual_matrix"
+  },
+  "render_type": "minecraft:cutout"
+}

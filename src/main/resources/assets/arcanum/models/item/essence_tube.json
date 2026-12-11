@@ -1,0 +1,38 @@
+{
+  "parent": "minecraft:block/block",
+  "loader": "neoforge:obj",
+  "model": "arcanum:models/item/essence_tube.obj",
+  "flip_v": true,
+  "emissive_ambient": true,
+  "textures": {
+    "baked": "arcanum:item/baked/essence_tube",
+    "particle": "arcanum:block/essence_tube"
+  },
+  "display": {
+    "gui": {
+      "rotation": [
+        30,
+        225,
+        0
+      ],
+      "scale": [
+        0.9,
+        0.9,
+        0.9
+      ]
+    },
+    "ground": {
+      "translation": [
+        0,
+        3,
+        0
+      ],
+      "scale": [
+        0.4,
+        0.4,
+        0.4
+      ]
+    }
+  },
+  "render_type": "minecraft:translucent"
+}

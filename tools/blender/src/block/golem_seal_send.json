@@ -1,0 +1,1 @@
+{ "parent": "arcanum:block/golem_seal", "textures": { "rune": "arcanum:block/golem_seal_rune_send" } }

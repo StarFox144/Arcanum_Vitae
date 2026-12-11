@@ -1,0 +1,12 @@
+{
+  "tab": "arcanum:alchemy",
+  "position": [8, 2],
+  "icon": { "item": "arcanum:absorber_totem" },
+  "parents": ["arcanum:alchemy/purification", "arcanum:artifacts/altar"],
+  "stages": [
+    { "requirements": [ { "type": "weave", "anchors": ["arcanum:chaos", "arcanum:vita", "arcanum:ordo"], "radius": 4 } ],
+      "pages": ["arcanum:alchemy/absorber_totem/1", { "recipe": "arcanum:runic/absorber_totem" },
+                "arcanum:alchemy/absorber_totem/2", "arcanum:alchemy/absorber_totem/3",
+                { "recipe": "arcanum:altar/totem_discharge" }] }
+  ]
+}

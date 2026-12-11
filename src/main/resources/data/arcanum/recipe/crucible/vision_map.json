@@ -1,0 +1,15 @@
+{
+  "type": "arcanum:crucible",
+  "research": "arcanum:basics/vision_map",
+  "catalyst": {
+    "item": "minecraft:map"
+  },
+  "essences": {
+    "arcanum:mens": 6,
+    "arcanum:umbra": 4,
+    "arcanum:iter": 4
+  },
+  "result": {
+    "id": "arcanum:vision_map"
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:artifacts/sigil_meteor",
+  "ether": 45,
+  "crystals": {
+    "arcanum:lux": 2,
+    "arcanum:ignis": 2,
+    "arcanum:potentia": 1
+  },
+  "pattern": [
+    " M ",
+    "FPF",
+    " M "
+  ],
+  "key": {
+    "M": {
+      "item": "minecraft:magma_block"
+    },
+    "F": {
+      "item": "minecraft:fire_charge"
+    },
+    "P": {
+      "item": "arcanum:parchment"
+    }
+  },
+  "result": {
+    "id": "arcanum:sigil_meteor"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "parent": "minecraft:block/block",
+  "loader": "neoforge:obj",
+  "model": "arcanum:models/block/golem_seal_receive.obj",
+  "flip_v": true,
+  "emissive_ambient": true,
+  "textures": {
+    "baked": "arcanum:block/baked/golem_seal_receive",
+    "t0": "arcanum:block/golem_seal_rune_receive",
+    "particle": "arcanum:block/golem_seal_plate"
+  },
+  "render_type": "minecraft:cutout"
+}

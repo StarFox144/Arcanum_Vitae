@@ -1,0 +1,25 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:artifacts/sigils_elements",
+  "ether": 30,
+  "crystals": {
+    "arcanum:terra": 2,
+    "arcanum:saxum": 1
+  },
+  "pattern": [
+    " D ",
+    "DPD",
+    " D "
+  ],
+  "key": {
+    "D": {
+      "item": "minecraft:pointed_dripstone"
+    },
+    "P": {
+      "item": "arcanum:parchment"
+    }
+  },
+  "result": {
+    "id": "arcanum:sigil_stone_spikes"
+  }
+}

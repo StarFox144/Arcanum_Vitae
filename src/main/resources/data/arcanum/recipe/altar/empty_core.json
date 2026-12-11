@@ -1,0 +1,10 @@
+{
+  "type": "arcanum:altar",
+  "research": "arcanum:artifacts/binding",
+  "center": { "item": "arcanum:starsilver_ingot" },
+  "components": [ { "item": "arcanum:insight_dust" }, { "item": "arcanum:insight_dust" },
+                  { "item": "arcanum:ordo_shard" }, { "item": "arcanum:ordo_shard" } ],
+  "essences": { "arcanum:mens": 12, "arcanum:anima": 10, "arcanum:ordo": 8 },
+  "difficulty": 6,
+  "result": { "id": "arcanum:empty_core" }
+}

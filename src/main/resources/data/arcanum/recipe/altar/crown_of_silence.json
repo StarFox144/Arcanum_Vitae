@@ -1,0 +1,11 @@
+{
+  "type": "arcanum:altar",
+  "research": "arcanum:underside/crown_of_silence",
+  "center": { "item": "arcanum:world_thread" },
+  "components": [ { "item": "arcanum:silent_shard" }, { "item": "arcanum:silent_shard" }, { "item": "arcanum:silent_shard" },
+                  { "item": "arcanum:ether_steel_ingot" }, { "item": "arcanum:ether_steel_ingot" },
+                  { "item": "minecraft:gold_block" } ],
+  "essences": { "arcanum:mens": 40, "arcanum:vacuum": 30, "arcanum:ordo": 30, "arcanum:magia": 20 },
+  "difficulty": 16,
+  "result": { "id": "arcanum:crown_of_silence" }
+}

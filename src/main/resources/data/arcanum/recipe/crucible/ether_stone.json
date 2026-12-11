@@ -1,0 +1,16 @@
+{
+  "type": "arcanum:crucible",
+  "research": "arcanum:underside/underside_key",
+  "catalyst": {
+    "item": "minecraft:obsidian"
+  },
+  "essences": {
+    "arcanum:saxum": 8,
+    "arcanum:alienum": 6,
+    "arcanum:magia": 4
+  },
+  "result": {
+    "id": "arcanum:ether_stone",
+    "count": 2
+  }
+}

@@ -1,0 +1,7 @@
+{ "type": "minecraft:entity",
+  "pools": [
+    { "rolls": 1, "entries": [ { "type": "minecraft:item", "name": "minecraft:slime_ball",
+        "functions": [ { "function": "minecraft:set_count", "count": { "type": "minecraft:uniform", "min": 0, "max": 2 } } ] } ],
+      "conditions": [ { "condition": "minecraft:entity_properties", "entity": "this",
+                        "predicate": { "type_specific": { "type": "minecraft:slime", "size": 1 } } } ] },
+    { "rolls": 1, "entries": [ { "type": "minecraft:item", "name": "arcanum:corruption_slag" } ], "conditions": [ { "condition": "minecraft:killed_by_player" }, { "condition": "minecraft:random_chance", "chance": 0.2 } ] } ] }

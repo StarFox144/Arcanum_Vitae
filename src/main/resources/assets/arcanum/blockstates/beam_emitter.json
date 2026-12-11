@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "arcanum:block/beam_emitter"
+    },
+    "facing=east": {
+      "model": "arcanum:block/beam_emitter",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "arcanum:block/beam_emitter",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "arcanum:block/beam_emitter",
+      "y": 270
+    }
+  }
+}

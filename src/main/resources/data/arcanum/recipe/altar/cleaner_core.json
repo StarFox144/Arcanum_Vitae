@@ -1,0 +1,9 @@
+{
+  "type": "arcanum:altar",
+  "research": "arcanum:golems/cleaner",
+  "center": { "item": "arcanum:empty_core" },
+  "components": [ { "item": "arcanum:purifying_salt" }, { "item": "arcanum:purifying_salt" }, { "item": "arcanum:purity_flower" }, { "type": "neoforge:components", "items": "arcanum:essence_crystal", "components": { "arcanum:essence": "arcanum:ordo" } } ],
+  "essences": { "arcanum:mens": 12, "arcanum:ordo": 10, "arcanum:lux": 8 },
+  "difficulty": 6,
+  "result": { "id": "arcanum:cleaner_core" }
+}

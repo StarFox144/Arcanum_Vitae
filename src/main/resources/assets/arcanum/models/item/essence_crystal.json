@@ -1,0 +1,260 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "arcanum:item/essence_crystal"
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "arcanum:essence": 0.007812
+      },
+      "model": "arcanum:item/essence_crystal_ignis"
+    },
+    {
+      "predicate": {
+        "arcanum:essence": 0.023438
+      },
+      "model": "arcanum:item/essence_crystal_aqua"
+    },
+    {
+      "predicate": {
+        "arcanum:essence": 0.039062
+      },
+      "model": "arcanum:item/essence_crystal_terra"
+    },
+    {
+      "predicate": {
+        "arcanum:essence": 0.054688
+      },
+      "model": "arcanum:item/essence_crystal_ventus"
+    },
+    {
+      "predicate": {
+        "arcanum:essence": 0.070312
+      },
+      "model": "arcanum:item/essence_crystal_ordo"
+    },
+    {
+      "predicate": {
+        "arcanum:essence": 0.085938
+      },
+      "model": "arcanum:item/essence_crystal_chaos"
+    },
+    {
+      "predicate": {
+        "arcanum:essence": 0.101562
+      },
+      "model": "arcanum:item/essence_crystal_vita"
+    },
+    {
+      "predicate": {
+        "arcanum:essence": 0.117188
+      },
+      "model": "arcanum:item/essence_crystal_lux"
+    },
+    {
+      "predicate": {
+        "arcanum:essence": 0.132812
+      },
+      "model": "arcanum:item/essence_crystal_gelum"
+    },
+    {
+      "predicate": {
+        "arcanum:essence": 0.148438
+      },
+      "model": "arcanum:item/essence_crystal_saxum"
+    },
+    {
+      "predicate": {
+        "arcanum:essence": 0.164062
+      },
+      "model": "arcanum:item/essence_crystal_motus"
+    },
+    {
+      "predicate": {
+        "arcanum:essence": 0.179688
+      },
+      "model": "arcanum:item/essence_crystal_vacuum"
+    },
+    {
+      "predicate": {
+        "arcanum:essence": 0.195312
+      },
+      "model": "arcanum:item/essence_crystal_venenum"
+    },
+    {
+      "predicate": {
+        "arcanum:essence": 0.210938
+      },
+      "model": "arcanum:item/essence_crystal_potentia"
+    },
+    {
+      "predicate": {
+        "arcanum:essence": 0.226562
+      },
+      "model": "arcanum:item/essence_crystal_cinis"
+    },
+    {
+      "predicate": {
+        "arcanum:essence": 0.242188
+      },
+      "model": "arcanum:item/essence_crystal_vapor"
+    },
+    {
+      "predicate": {
+        "arcanum:essence": 0.257812
+      },
+      "model": "arcanum:item/essence_crystal_pulvis"
+    },
+    {
+      "predicate": {
+        "arcanum:essence": 0.273438
+      },
+      "model": "arcanum:item/essence_crystal_tempestas"
+    },
+    {
+      "predicate": {
+        "arcanum:essence": 0.289062
+      },
+      "model": "arcanum:item/essence_crystal_herba"
+    },
+    {
+      "predicate": {
+        "arcanum:essence": 0.304688
+      },
+      "model": "arcanum:item/essence_crystal_bestia"
+    },
+    {
+      "predicate": {
+        "arcanum:essence": 0.320312
+      },
+      "model": "arcanum:item/essence_crystal_metallum"
+    },
+    {
+      "predicate": {
+        "arcanum:essence": 0.335938
+      },
+      "model": "arcanum:item/essence_crystal_vitrum"
+    },
+    {
+      "predicate": {
+        "arcanum:essence": 0.351562
+      },
+      "model": "arcanum:item/essence_crystal_mors"
+    },
+    {
+      "predicate": {
+        "arcanum:essence": 0.367188
+      },
+      "model": "arcanum:item/essence_crystal_umbra"
+    },
+    {
+      "predicate": {
+        "arcanum:essence": 0.382812
+      },
+      "model": "arcanum:item/essence_crystal_mens"
+    },
+    {
+      "predicate": {
+        "arcanum:essence": 0.398438
+      },
+      "model": "arcanum:item/essence_crystal_machina"
+    },
+    {
+      "predicate": {
+        "arcanum:essence": 0.414062
+      },
+      "model": "arcanum:item/essence_crystal_fames"
+    },
+    {
+      "predicate": {
+        "arcanum:essence": 0.429688
+      },
+      "model": "arcanum:item/essence_crystal_tutela"
+    },
+    {
+      "predicate": {
+        "arcanum:essence": 0.445312
+      },
+      "model": "arcanum:item/essence_crystal_telum"
+    },
+    {
+      "predicate": {
+        "arcanum:essence": 0.460938
+      },
+      "model": "arcanum:item/essence_crystal_iter"
+    },
+    {
+      "predicate": {
+        "arcanum:essence": 0.476562
+      },
+      "model": "arcanum:item/essence_crystal_magia"
+    },
+    {
+      "predicate": {
+        "arcanum:essence": 0.492188
+      },
+      "model": "arcanum:item/essence_crystal_homo"
+    },
+    {
+      "predicate": {
+        "arcanum:essence": 0.507812
+      },
+      "model": "arcanum:item/essence_crystal_faber"
+    },
+    {
+      "predicate": {
+        "arcanum:essence": 0.523438
+      },
+      "model": "arcanum:item/essence_crystal_anima"
+    },
+    {
+      "predicate": {
+        "arcanum:essence": 0.539062
+      },
+      "model": "arcanum:item/essence_crystal_larva"
+    },
+    {
+      "predicate": {
+        "arcanum:essence": 0.554688
+      },
+      "model": "arcanum:item/essence_crystal_corruptio"
+    },
+    {
+      "predicate": {
+        "arcanum:essence": 0.570312
+      },
+      "model": "arcanum:item/essence_crystal_alienum"
+    },
+    {
+      "predicate": {
+        "arcanum:essence": 0.585938
+      },
+      "model": "arcanum:item/essence_crystal_tempus"
+    },
+    {
+      "predicate": {
+        "arcanum:essence": 0.601562
+      },
+      "model": "arcanum:item/essence_crystal_avaritia"
+    },
+    {
+      "predicate": {
+        "arcanum:essence": 0.617188
+      },
+      "model": "arcanum:item/essence_crystal_sensus"
+    },
+    {
+      "predicate": {
+        "arcanum:essence": 0.632812
+      },
+      "model": "arcanum:item/essence_crystal_esca"
+    },
+    {
+      "predicate": {
+        "arcanum:essence": 0.648438
+      },
+      "model": "arcanum:item/essence_crystal_pannus"
+    }
+  ]
+}

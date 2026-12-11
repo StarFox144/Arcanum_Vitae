@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "arcanum:block/trap_rune",
+    "side": "arcanum:block/steadfast_masonry",
+    "bottom": "arcanum:block/steadfast_masonry"
+  }
+}

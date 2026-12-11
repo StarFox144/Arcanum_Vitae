@@ -1,0 +1,9 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:artifacts/sigil_lantern",
+  "ether": 10,
+  "crystals": { "arcanum:ordo": 1, "arcanum:ignis": 1 },
+  "pattern": [" T ", "TPT", " T "],
+  "key": { "T": { "item": "minecraft:torch" }, "P": { "item": "minecraft:paper" } },
+  "result": { "id": "arcanum:sigil_lantern" }
+}

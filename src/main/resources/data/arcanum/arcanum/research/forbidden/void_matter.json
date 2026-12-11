@@ -1,0 +1,40 @@
+{
+  "tab": "arcanum:forbidden",
+  "position": [
+    1,
+    0
+  ],
+  "icon": {
+    "item": "arcanum:void_matter_ingot"
+  },
+  "parents": [
+    "arcanum:forbidden/forbidden_knowledge"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "points",
+          "category": "arcanum:forbidden",
+          "kind": "forbidden",
+          "amount": 6
+        },
+        {
+          "type": "warp",
+          "amount": 20,
+          "max": 80
+        }
+      ],
+      "pages": [
+        "arcanum:forbidden/void_matter/1",
+        {
+          "recipe": "arcanum:crucible/void_matter_ingot"
+        },
+        "arcanum:forbidden/void_matter/2",
+        {
+          "recipe": "arcanum:altar/void_shaft"
+        }
+      ]
+    }
+  ]
+}

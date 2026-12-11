@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "loader": "neoforge:obj",
+  "model": "arcanum:models/block/ether_lamp.obj",
+  "flip_v": true,
+  "emissive_ambient": false,
+  "textures": {
+    "baked": "arcanum:block/baked/ether_lamp",
+    "particle": "arcanum:block/ether_lamp_core"
+  },
+  "render_type": "minecraft:translucent"
+}

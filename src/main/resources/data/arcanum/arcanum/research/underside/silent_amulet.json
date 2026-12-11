@@ -1,0 +1,11 @@
+{
+  "tab": "arcanum:underside",
+  "position": [11, 1],
+  "icon": { "item": "arcanum:silent_amulet" },
+  "parents": ["arcanum:underside/underside", "arcanum:artifacts/silence"],
+  "stages": [
+    { "requirements": [ { "type": "item", "item": "arcanum:silent_dust", "amount": 1 },
+                        { "type": "weave", "anchors": ["arcanum:vacuum", "arcanum:mens"], "radius": 5 } ],
+      "pages": ["arcanum:underside/silent_amulet/1", { "recipe": "arcanum:altar/silent_amulet" }, "arcanum:underside/silent_amulet/2"] }
+  ]
+}

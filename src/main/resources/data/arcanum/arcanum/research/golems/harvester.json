@@ -1,0 +1,11 @@
+{
+  "tab": "arcanum:golems",
+  "position": [5, 2],
+  "icon": { "item": "arcanum:harvester_core" },
+  "parents": ["arcanum:golems/golemancy"],
+  "stages": [
+    { "requirements": [ { "type": "item", "item": "minecraft:wheat", "amount": 16 },
+                        { "type": "weave", "anchors": ["arcanum:herba", "arcanum:machina"], "radius": 4 } ],
+      "pages": ["arcanum:golems/harvester/1", { "recipe": "arcanum:altar/harvester_core" }] }
+  ]
+}

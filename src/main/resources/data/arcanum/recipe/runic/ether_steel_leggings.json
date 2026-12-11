@@ -1,0 +1,9 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:artifacts/ether_steel_gear",
+  "ether": 40,
+  "crystals": { "arcanum:metallum": 1, "arcanum:tutela": 1 },
+  "pattern": ["EEE", "E E", "E E"],
+  "key": { "E": { "item": "arcanum:ether_steel_ingot" } },
+  "result": { "id": "arcanum:ether_steel_leggings" }
+}

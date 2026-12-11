@@ -1,0 +1,10 @@
+{
+  "tab": "arcanum:basics",
+  "position": [4, 4],
+  "icon": { "item": "minecraft:ender_pearl" },
+  "parents": ["arcanum:basics/aura"],
+  "stages": [
+    { "requirements": [ { "type": "scan", "target": "entity:arcanum:aura_node" } ],
+      "pages": ["arcanum:basics/nodes/1", "arcanum:basics/nodes/2"] }
+  ]
+}

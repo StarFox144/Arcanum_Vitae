@@ -1,0 +1,10 @@
+{
+  "type": "arcanum:altar",
+  "research": "arcanum:golems/porter",
+  "center": { "item": "arcanum:empty_core" },
+  "components": [ { "item": "minecraft:chest" }, { "item": "minecraft:lead" }, { "item": "minecraft:minecart" },
+                  { "type": "neoforge:components", "items": "arcanum:essence_crystal", "components": { "arcanum:essence": "arcanum:iter" } } ],
+  "essences": { "arcanum:mens": 12, "arcanum:iter": 10, "arcanum:motus": 8 },
+  "difficulty": 5,
+  "result": { "id": "arcanum:porter_core" }
+}

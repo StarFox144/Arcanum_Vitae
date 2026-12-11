@@ -1,0 +1,16 @@
+{
+  "type": "arcanum:crucible",
+  "research": "arcanum:alchemy/star_ore",
+  "catalyst": {
+    "item": "arcanum:star_fragment"
+  },
+  "essences": {
+    "arcanum:metallum": 2,
+    "arcanum:lux": 2,
+    "arcanum:magia": 1
+  },
+  "result": {
+    "id": "arcanum:starsilver_ingot",
+    "count": 2
+  }
+}

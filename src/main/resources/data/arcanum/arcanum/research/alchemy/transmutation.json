@@ -1,0 +1,36 @@
+{
+  "tab": "arcanum:alchemy",
+  "position": [
+    5,
+    -2
+  ],
+  "icon": {
+    "item": "arcanum:quicksilver"
+  },
+  "parents": [
+    "arcanum:alchemy/essence_crystals"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "item",
+          "item": "arcanum:quicksilver",
+          "amount": 1
+        }
+      ],
+      "pages": [
+        "arcanum:alchemy/transmutation/1",
+        {
+          "recipe": "arcanum:crucible/transmute_iron"
+        },
+        {
+          "recipe": "arcanum:crucible/transmute_copper"
+        },
+        {
+          "recipe": "arcanum:crucible/transmute_gold"
+        }
+      ]
+    }
+  ]
+}

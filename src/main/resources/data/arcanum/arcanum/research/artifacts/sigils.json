@@ -1,0 +1,13 @@
+{
+  "tab": "arcanum:artifacts",
+  "position": [6, 0],
+  "icon": { "item": "arcanum:sigil_spark" },
+  "parents": ["arcanum:artifacts/aural_stand", "arcanum:basics/weaving"],
+  "stages": [
+    { "requirements": [
+        { "type": "craft", "item": "arcanum:aural_stand" },
+        { "type": "weave", "anchors": ["arcanum:ignis", "arcanum:terra"], "radius": 3 } ],
+      "pages": ["arcanum:artifacts/sigils/1", { "recipe": "arcanum:runic/sigil_spark" }, { "recipe": "arcanum:runic/sigil_gust" },
+                "arcanum:artifacts/sigils/2"] }
+  ]
+}

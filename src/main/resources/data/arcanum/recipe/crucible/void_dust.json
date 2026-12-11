@@ -1,0 +1,7 @@
+{
+  "type": "arcanum:crucible",
+  "research": "arcanum:underside/underside_key",
+  "catalyst": { "item": "arcanum:silent_dust" },
+  "essences": { "arcanum:vacuum": 10, "arcanum:umbra": 6 },
+  "result": { "id": "arcanum:void_dust" }
+}

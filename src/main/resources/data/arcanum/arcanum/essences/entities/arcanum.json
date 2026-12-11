@@ -1,0 +1,13 @@
+{
+  "entries": [
+    { "target": "arcanum:corrupted_beast", "essences": { "arcanum:bestia": 3, "arcanum:corruptio": 2, "arcanum:mors": 1 } },
+    { "target": "arcanum:whisperer", "essences": { "arcanum:umbra": 3, "arcanum:mens": 2, "arcanum:corruptio": 2 } },
+    { "target": "arcanum:creeping_slime", "essences": { "arcanum:venenum": 2, "arcanum:corruptio": 2, "arcanum:aqua": 1 } },
+    { "target": "arcanum:tumor", "essences": { "arcanum:corruptio": 4, "arcanum:vita": 2, "arcanum:mors": 2 } },
+    { "target": "arcanum:ether_moth", "essences": {"arcanum:lux": 2, "arcanum:ventus": 2, "arcanum:bestia": 1} },
+    { "target": "arcanum:shardback", "essences": {"arcanum:saxum": 2, "arcanum:bestia": 2, "arcanum:vitrum": 1} },
+    { "target": "arcanum:storm_wisp", "essences": {"arcanum:tempestas": 3, "arcanum:ventus": 2, "arcanum:ignis": 1} },
+    { "target": "arcanum:grove_keeper", "essences": {"arcanum:herba": 3, "arcanum:vita": 2, "arcanum:anima": 1, "arcanum:terra": 1} },
+    { "target": "arcanum:void_ray", "essences": {"arcanum:vacuum": 2, "arcanum:alienum": 2, "arcanum:bestia": 1, "arcanum:motus": 1} }
+  ]
+}

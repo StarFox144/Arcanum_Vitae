@@ -1,0 +1,28 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:artifacts/sigil_vortex",
+  "ether": 45,
+  "crystals": {
+    "arcanum:chaos": 2,
+    "arcanum:vacuum": 1
+  },
+  "pattern": [
+    " E ",
+    "OPO",
+    " E "
+  ],
+  "key": {
+    "E": {
+      "item": "minecraft:ender_pearl"
+    },
+    "O": {
+      "item": "minecraft:crying_obsidian"
+    },
+    "P": {
+      "item": "arcanum:parchment"
+    }
+  },
+  "result": {
+    "id": "arcanum:sigil_vortex"
+  }
+}

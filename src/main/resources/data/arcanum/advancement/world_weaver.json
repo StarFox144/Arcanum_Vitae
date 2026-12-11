@@ -1,0 +1,20 @@
+{
+  "parent": "arcanum:root",
+  "display": {
+    "icon": {
+      "id": "arcanum:world_thread"
+    },
+    "title": {
+      "translate": "advancements.arcanum.world_weaver.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.world_weaver.description"
+    },
+    "frame": "challenge"
+  },
+  "criteria": {
+    "defeated": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

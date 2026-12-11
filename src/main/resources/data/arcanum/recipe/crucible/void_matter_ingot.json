@@ -1,0 +1,15 @@
+{
+  "type": "arcanum:crucible",
+  "research": "arcanum:forbidden/void_matter",
+  "catalyst": {
+    "item": "arcanum:ether_steel_ingot"
+  },
+  "essences": {
+    "arcanum:corruptio": 8,
+    "arcanum:vacuum": 8,
+    "arcanum:alienum": 4
+  },
+  "result": {
+    "id": "arcanum:void_matter_ingot"
+  }
+}

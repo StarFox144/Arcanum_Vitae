@@ -1,0 +1,29 @@
+{
+  "tab": "arcanum:underside",
+  "position": [
+    8,
+    7
+  ],
+  "icon": {
+    "item": "arcanum:void_dust"
+  },
+  "parents": [
+    "arcanum:underside/underside"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "scan",
+          "target": "entity:arcanum:void_ray"
+        }
+      ],
+      "pages": [
+        "arcanum:underside/void_ray/1",
+        {
+          "entity": "arcanum:void_ray"
+        }
+      ]
+    }
+  ]
+}

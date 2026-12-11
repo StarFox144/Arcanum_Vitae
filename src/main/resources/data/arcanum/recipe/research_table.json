@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": ["BI", "PP", "PP"],
+  "key": { "B": { "item": "minecraft:book" }, "I": { "item": "minecraft:ink_sac" }, "P": { "tag": "minecraft:planks" } },
+  "result": { "id": "arcanum:research_table" }
+}

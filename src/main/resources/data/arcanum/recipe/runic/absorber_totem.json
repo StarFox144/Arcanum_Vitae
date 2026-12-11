@@ -1,0 +1,10 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:alchemy/absorber_totem",
+  "ether": 50,
+  "crystals": { "arcanum:ordo": 2, "arcanum:terra": 1 },
+  "pattern": ["SFS", "GLG", "SLS"],
+  "key": { "S": { "item": "arcanum:purifying_salt" }, "F": { "item": "arcanum:purity_flower" },
+           "G": { "item": "arcanum:starsilver_ingot" }, "L": { "tag": "arcanum:silverwood_logs" } },
+  "result": { "id": "arcanum:absorber_totem" }
+}

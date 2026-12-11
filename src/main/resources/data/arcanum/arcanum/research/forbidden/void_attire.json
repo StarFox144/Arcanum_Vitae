@@ -1,0 +1,41 @@
+{
+  "tab": "arcanum:forbidden",
+  "position": [
+    4,
+    1
+  ],
+  "icon": {
+    "item": "arcanum:void_chestplate"
+  },
+  "parents": [
+    "arcanum:forbidden/void_matter"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "points",
+          "category": "arcanum:forbidden",
+          "kind": "forbidden",
+          "amount": 6
+        }
+      ],
+      "pages": [
+        "arcanum:forbidden/void_attire/1",
+        {
+          "recipe": "arcanum:runic/void_helmet"
+        },
+        {
+          "recipe": "arcanum:runic/void_chestplate"
+        },
+        {
+          "recipe": "arcanum:runic/void_leggings"
+        },
+        {
+          "recipe": "arcanum:runic/void_boots"
+        },
+        "arcanum:forbidden/void_attire/2"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "type": "arcanum:crucible",
+  "research": "arcanum:alchemy/purification",
+  "catalyst": { "tag": "c:dusts/salt" },
+  "essences": { "arcanum:ordo": 10, "arcanum:lux": 5 },
+  "result": { "id": "arcanum:purifying_salt", "count": 4 }
+}

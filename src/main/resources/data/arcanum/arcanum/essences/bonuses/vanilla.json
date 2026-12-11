@@ -1,0 +1,19 @@
+{
+  "_comment": "Тег-бонусы (PLAN v1.1, п. 3.3): прибавляются к составу, рассчитанному по рецептам. Ручные составы не меняются. Бонусы с нескольких тегов складываются.",
+  "entries": [
+    { "target": "#minecraft:swords", "essences": { "arcanum:telum": 2 } },
+    { "target": "#minecraft:axes", "essences": { "arcanum:telum": 1, "arcanum:faber": 1 } },
+    { "target": "#minecraft:pickaxes", "essences": { "arcanum:faber": 2 } },
+    { "target": "#minecraft:shovels", "essences": { "arcanum:faber": 2 } },
+    { "target": "#minecraft:hoes", "essences": { "arcanum:faber": 1, "arcanum:herba": 1 } },
+    { "target": "#minecraft:head_armor", "essences": { "arcanum:tutela": 2 } },
+    { "target": "#minecraft:chest_armor", "essences": { "arcanum:tutela": 3 } },
+    { "target": "#minecraft:leg_armor", "essences": { "arcanum:tutela": 2 } },
+    { "target": "#minecraft:foot_armor", "essences": { "arcanum:tutela": 2 } },
+    { "target": "minecraft:shield", "essences": { "arcanum:tutela": 2 } },
+    { "target": "minecraft:bow", "essences": { "arcanum:telum": 2 } },
+    { "target": "minecraft:crossbow", "essences": { "arcanum:telum": 2, "arcanum:machina": 1 } },
+    { "target": "minecraft:shears", "essences": { "arcanum:faber": 1 } },
+    { "target": "minecraft:fishing_rod", "essences": { "arcanum:faber": 1 } }
+  ]
+}

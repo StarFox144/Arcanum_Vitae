@@ -1,0 +1,10 @@
+{
+  "tab": "arcanum:alchemy",
+  "position": [2, 6],
+  "icon": { "item": "arcanum:siphon" },
+  "parents": ["arcanum:alchemy/distillation", "arcanum:alchemy/essence_tubes"],
+  "stages": [
+    { "requirements": [ { "type": "weave", "anchors": ["arcanum:aqua", "arcanum:metallum"], "radius": 3 } ],
+      "pages": ["arcanum:alchemy/siphon/1", { "recipe": "arcanum:runic/siphon" }] }
+  ]
+}

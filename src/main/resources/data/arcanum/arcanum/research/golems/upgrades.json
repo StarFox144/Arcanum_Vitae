@@ -1,0 +1,10 @@
+{
+  "tab": "arcanum:golems",
+  "position": [2, 8],
+  "icon": { "item": "arcanum:golem_upgrade_speed" },
+  "parents": ["arcanum:golems/golemancy"],
+  "stages": [
+    { "requirements": [ { "type": "weave", "anchors": ["arcanum:machina", "arcanum:potentia", "arcanum:sensus"], "radius": 5 } ],
+      "pages": ["arcanum:golems/upgrades/1", "arcanum:golems/upgrades/2", { "recipe": "arcanum:runic/golem_upgrade_speed" }, { "recipe": "arcanum:runic/golem_upgrade_strength" }, { "recipe": "arcanum:runic/golem_upgrade_vision" }, { "recipe": "arcanum:runic/golem_upgrade_fire_resistance" }, { "recipe": "arcanum:runic/golem_upgrade_swimming" }, { "recipe": "arcanum:runic/golem_upgrade_luck" }, { "recipe": "arcanum:runic/golem_upgrade_silk_touch" }, { "recipe": "arcanum:runic/golem_upgrade_silence" }, { "recipe": "arcanum:runic/golem_upgrade_self_repair" }, "arcanum:golems/upgrades/3"] }
+  ]
+}

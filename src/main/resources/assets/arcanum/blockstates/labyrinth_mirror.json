@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "slash=true": {
+      "model": "arcanum:block/labyrinth_mirror_slash"
+    },
+    "slash=false": {
+      "model": "arcanum:block/labyrinth_mirror_backslash"
+    }
+  }
+}

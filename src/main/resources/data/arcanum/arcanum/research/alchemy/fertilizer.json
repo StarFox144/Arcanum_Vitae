@@ -1,0 +1,13 @@
+{
+  "tab": "arcanum:alchemy",
+  "position": [6, 0],
+  "icon": { "item": "arcanum:alchemical_fertilizer" },
+  "parents": ["arcanum:alchemy/essence_crystals"],
+  "stages": [
+    { "requirements": [
+        { "type": "essence", "essence": "arcanum:vita" },
+        { "type": "essence", "essence": "arcanum:herba" },
+        { "type": "points", "category": "arcanum:alchemy", "kind": "observation", "amount": 3 } ],
+      "pages": ["arcanum:alchemy/fertilizer/1", { "recipe": "arcanum:crucible/alchemical_fertilizer" }] }
+  ]
+}

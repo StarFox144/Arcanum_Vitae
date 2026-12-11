@@ -1,0 +1,10 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:alchemy/essence_tubes",
+  "ether": 30,
+  "crystals": { "arcanum:ventus": 2 },
+  "pattern": ["CPC", "TST", "CPC"],
+  "key": { "C": { "tag": "c:ingots/copper" }, "P": { "item": "minecraft:piston" },
+           "T": { "item": "arcanum:essence_tube" }, "S": { "item": "arcanum:starsilver_ingot" } },
+  "result": { "id": "arcanum:suction_pump" }
+}

@@ -1,0 +1,11 @@
+{
+  "type": "arcanum:underside",
+  "generator": {
+    "type": "minecraft:noise",
+    "settings": "arcanum:underside",
+    "biome_source": {
+      "type": "minecraft:fixed",
+      "biome": "arcanum:underside"
+    }
+  }
+}

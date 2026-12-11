@@ -1,0 +1,41 @@
+{
+  "tab": "arcanum:artifacts",
+  "position": [
+    12,
+    -4
+  ],
+  "icon": {
+    "item": "arcanum:sigil_ether_bridge"
+  },
+  "parents": [
+    "arcanum:artifacts/sigils_elements"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "weave",
+          "anchors": [
+            "arcanum:motus",
+            "arcanum:saxum",
+            "arcanum:lux"
+          ],
+          "radius": 4
+        }
+      ],
+      "pages": [
+        "arcanum:artifacts/sigils_wayfarer/1",
+        {
+          "recipe": "arcanum:runic/sigil_ore_sense"
+        },
+        {
+          "recipe": "arcanum:runic/sigil_levitate"
+        },
+        "arcanum:artifacts/sigils_wayfarer/2",
+        {
+          "recipe": "arcanum:runic/sigil_ether_bridge"
+        }
+      ]
+    }
+  ]
+}

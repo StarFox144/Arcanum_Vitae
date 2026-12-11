@@ -1,0 +1,11 @@
+{
+  "tab": "arcanum:artifacts",
+  "position": [6, 4],
+  "icon": { "item": "arcanum:ritual_matrix" },
+  "parents": ["arcanum:artifacts/silverwood", "arcanum:alchemy/starsilver"],
+  "stages": [
+    { "requirements": [ { "type": "weave", "anchors": ["arcanum:ordo", "arcanum:chaos", "arcanum:lux"], "radius": 4 } ],
+      "pages": ["arcanum:artifacts/altar/1", { "recipe": "arcanum:runic/ritual_matrix" }, { "recipe": "arcanum:runic/altar_pedestal" },
+                "arcanum:artifacts/altar/2", "arcanum:artifacts/altar/3", "arcanum:artifacts/altar/4"] }
+  ]
+}

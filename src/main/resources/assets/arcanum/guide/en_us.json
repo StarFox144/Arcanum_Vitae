@@ -1,0 +1,642 @@
+{
+  "title": "Arcanist's Guide",
+  "subtitle": "Arcanum Vitae",
+  "intro": "The Wanderer's Journal teaches a little at a time and asks for proof. This book asks for nothing: everything is here, from the first pinch of dust to the last thread of the world. Open it whenever you are lost.",
+  "contents": "Contents",
+  "help": "Turn pages with the mouse wheel or the **← →** keys. The bookmark at the top and **Home** lead to the contents, **Esc** or **E** closes the book.",
+  "chapters": [
+    {
+      "id": "welcome",
+      "icon": "arcanum:guide_book",
+      "title": "The Magic of This World",
+      "content": [
+        "The world is full of power: every chunk holds **ether**, every thing holds **essences**. A mage learns to see them, dissolve them, weave them and spend them. But all magic leaves a trace — **Blight** in the world and **Warp** in the mind.",
+        {
+          "h": "Five Circles"
+        },
+        "**Tier 0 \"Awakening\"** — Monocle, journal, crucible, essence crystals. Gate: \"Apprentice's Threshold\".",
+        "**Tier 1 \"Apprentice\"** — runic workbench, staff, sigils, Weaving. Gate: \"The Adept's Threshold\".",
+        "**Tier 2 \"Adept\"** — altar, distillation, Starsilver, protection from Blight. Gate: \"Threshold of the Master\".",
+        "**Tier 3 \"Master\"** — golems, Focus Forge, Ether Steel, Node Core. Gate: the Guardian of the Threshold.",
+        "**Tier 4** — the Underside, labyrinths, bosses and the Weaver of Worlds.",
+        {
+          "tip": "The Wanderer's Journal keeps your knowledge: entries open when their conditions are met. This guide is a reference: read it when the journal is silent."
+        }
+      ]
+    },
+    {
+      "id": "first_steps",
+      "icon": "arcanum:monocle",
+      "title": "First Steps",
+      "content": [
+        {
+          "items": [
+            "arcanum:monocle",
+            "arcanum:journal",
+            "arcanum:insight_dust"
+          ]
+        },
+        "**Monocle of Insight** — a glass pane in the middle of a crafting table with four gold nuggets around it in a cross. Wear it in the helmet slot or in the head socket of the Accessories tab.",
+        "**Wanderer's Journal** — a book and a gold nugget. **Insight Dust** — redstone, lapis and flint (two portions).",
+        {
+          "h": "Studying"
+        },
+        "Hover over an item and hold **Shift** for about a second — the Monocle shows its essences and studies it. For a block or a creature, look at it for a second and a half.",
+        "Every new thing gives **Observation** points to the tab closest to its main essence. **Theory** points are given for understanding: new essences, nodes, finished entries.",
+        "In the journal, pick an entry and press \"Research\" once its conditions are met. Neighbouring entries appear next.",
+        {
+          "tip": "The Monocle also shows the chunk's aura in the corner of the screen: \"Ether 132/150 · Blight 4\"."
+        }
+      ]
+    },
+    {
+      "id": "essences",
+      "icon": "arcanum:essence_crystal",
+      "title": "Essences",
+      "content": [
+        "There are **42** essences: six primal and thirty-six compound. The primal ones are known from the start:",
+        "**Flame** — heat (coal, lava). **Water** — flow (ice, kelp). **Earth** — foundation (dirt, gravel). **Air** — lightness (feathers, glass). **Order** — precision (quartz, ingots, books). **Chaos** — decay (gunpowder, flint).",
+        {
+          "h": "Compounds"
+        },
+        "Each compound is exactly two others: Life = Earth + Water, Light = Air + Flame, Cold = Water + Order, Stone = Earth + Order, Void = Air + Chaos, Energy = Flame + Order… Higher levels are built from lower ones.",
+        "When you meet an essence whose parts you don't know, you **notice** it. It opens by itself as soon as your knowledge catches up — even in a chain.",
+        {
+          "tip": "The Monocle shows unknown essences as \"???\". Study everything: every discovery is Theory."
+        }
+      ]
+    },
+    {
+      "id": "aura",
+      "icon": "arcanum:node_stone",
+      "title": "Aura and Nodes of Power",
+      "content": [
+        "Every chunk holds **ether**. The second number in the Monocle is the **base**: forests and plains about 150, jungles 250, mushroom islands 400, deserts 80, the Nether 120, the End 60.",
+        "A drained chunk recovers by itself — about four minutes from zero to 90%. Neighbouring chunks share ether. Pumping above one and a half bases turns into Blight.",
+        {
+          "h": "Nodes of Power"
+        },
+        "Clots of essences in the air, visible only through the Monocle. An ordinary node raises the chunk's base by half, a **Bright** one doubles it, a **Faint** one adds a fifth. The first study of each node type gives 5 Theory.",
+        "A Faint node does not recover by itself — feed it an essence crystal of an essence it holds.",
+        "A staff can **drain** essences from a node: with the Monocle, look at the node (up to 6 blocks) and hold RMB — one unit per second goes to your pool.",
+        {
+          "tip": "A node drained to zero may die and spill Blight. Don't drink nodes dry."
+        }
+      ]
+    },
+    {
+      "id": "crucible",
+      "icon": "arcanum:insight_dust",
+      "title": "The Crucible",
+      "content": [
+        "Sprinkle a cauldron with **Insight Dust** — it becomes a Crucible. Fill it with water and put fire, lava (faster) or a magma block (slower, but forever) under it. Water boils at 70°.",
+        "An item thrown into a boiling crucible dissolves and its essences go into the **solution**. The Monocle shows its contents.",
+        "To make a thing you need a **catalyst** that absorbs the right essences. If there isn't enough, it waits in the crucible.",
+        {
+          "h": "Essence Crystals"
+        },
+        {
+          "items": [
+            "arcanum:ignis_shard",
+            "arcanum:essence_crystal",
+            "arcanum:alchemical_fertilizer"
+          ]
+        },
+        "Catalyst — any Shardite shard; the solution needs 8 of the essence and 2 Order. Crystals are recipe material, staff cores and node food. Alchemical fertilizer: bone meal, Life 6 and Plant 4.",
+        {
+          "h": "Careful"
+        },
+        "A crucible holds **500** units. The excess spills as Blight. Shift + RMB with an empty hand drains the solution — half of it also becomes Blight. A dry crucible on fire burns.",
+        {
+          "tip": "Hoppers and dispensers can feed a crucible — it checks the knowledge of whoever made it."
+        }
+      ]
+    },
+    {
+      "id": "weaving",
+      "icon": "arcanum:research_table",
+      "title": "Weaving",
+      "content": [
+        "From tier 1 on, entries are not opened by reading alone — they must be **woven** at a **Researcher's Table**. Put parchment and a quill with ink on the table, then RMB it with an empty hand.",
+        {
+          "items": [
+            "arcanum:research_table",
+            "arcanum:parchment",
+            "arcanum:quill"
+          ]
+        },
+        "A field of hexagons holds **anchors** — essences to join into one network. Neighbouring cells are linked if one essence is a parent of the other (or they are the same).",
+        "Example: Water and Metal link through Cold and Order — Water → Cold → Order → Metal. LMB places an essence, RMB removes it. Dark cells are voids.",
+        {
+          "h": "Elegance and Insight"
+        },
+        "An attempt costs parchment and one ink per cell. A short network is elegant, +1 Theory. A ring of six related cells (\"resonance\") raises the chance of **insight**, which opens the entry's stage at once. A hint costs 1 Theory.",
+        {
+          "tip": "Distorted cells turn an essence into its parent and cloud the mind, but grant Forbidden knowledge."
+        }
+      ]
+    },
+    {
+      "id": "staff",
+      "icon": "arcanum:staff",
+      "title": "The Staff",
+      "content": [
+        "**Runic Workbench** — a 3×3 grid, six crystal slots and a staff slot: recipes are paid with its ether. A staff is assembled in the middle column: cap, core, shaft.",
+        {
+          "items": [
+            "arcanum:runic_workbench",
+            "arcanum:oak_shaft",
+            "arcanum:copper_cap",
+            "arcanum:aural_stand"
+          ]
+        },
+        {
+          "h": "Shafts — capacity"
+        },
+        "Oak 25 · Bone 50 · **Silverwood** 75 (charges itself in hand) · Starsilver 120 · Ether Steel 250 (no backlash) · Void Matter 500 · Weaver's 1000.",
+        {
+          "h": "Caps — savings"
+        },
+        "Copper 0% · Gold 10% · Starsilver 20% · Ether Steel 30% and a modifier slot · Silent 40%, a slot and sigils without Blight.",
+        {
+          "h": "Cores"
+        },
+        "A primal essence crystal: sigils of its essence cost a quarter less and are 15% stronger. Balanced — all sigils −10%. A **Node Core** charges the staff by itself: 1 ether per second.",
+        {
+          "h": "Charging"
+        },
+        "**Aural Stand**: RMB with the staff — 2 ether per second from the chunk's aura. The **Ether Battery** holds 500 and tops up the staff in hand.",
+        {
+          "tip": "RMB — cast the sigil, R or Shift + wheel — switch. From tier 2, a staff draws missing ether from the aura (each unit leaves 0.2 Blight); if the aura is empty too — backlash and Warp."
+        }
+      ]
+    },
+    {
+      "id": "sigils",
+      "icon": "arcanum:sigil_spark",
+      "title": "Sigils",
+      "content": [
+        "A sigil is a staff spell. The wax seal on its icon is its tier: **copper** — Apprentice, **silver** — Adept, **gold** — Master. Costs below are base costs, without discounts.",
+        {
+          "h": "Apprentice"
+        },
+        {
+          "items": [
+            "arcanum:sigil_spark",
+            "arcanum:sigil_rift",
+            "arcanum:sigil_gust",
+            "arcanum:sigil_lantern",
+            "arcanum:sigil_growth"
+          ]
+        },
+        "**Spark** (2) — a fiery projectile. **Rift** (1) — mines a block up to 8 away, like an iron pickaxe. **Gust** (3) — throws creatures back in a cone and puts out fire. **Lantern** (2) — places a wisp light up to 16 away. **Growth** (3) — crops, saplings and berries near the targeted point grow.",
+        {
+          "h": "Adept"
+        },
+        {
+          "items": [
+            "arcanum:sigil_exchange",
+            "arcanum:sigil_stasis",
+            "arcanum:sigil_wind_step",
+            "arcanum:sigil_ward",
+            "arcanum:sigil_frost_lance",
+            "arcanum:sigil_mend",
+            "arcanum:sigil_stone_spikes",
+            "arcanum:sigil_wind_blades",
+            "arcanum:sigil_quake",
+            "arcanum:sigil_drain",
+            "arcanum:sigil_ore_sense",
+            "arcanum:sigil_levitate",
+            "arcanum:sigil_ether_bridge"
+          ]
+        },
+        "**Exchange** (1/block) — swaps blocks of one kind for the off-hand block. **Stasis** (5/s, hold RMB) — a mob freezes. **Wind Step** (8) — a dash of 10 blocks, no fall damage for 3 seconds. **Ward** (4/s, hold RMB) — a shield stops projectiles.",
+        "**Frost Lance** (6) — a beam up to 20 blocks: 5 damage, Slowness II, water freezes. **Mend** (8) — +6 health, cures Poison and Wither, burns undead nearby. **Stone Spikes** (7) — a wave of eight spikes along the ground: 5 damage and a knock-up.",
+        "**Wind Blades** (6) — a fan of wind crescents: 5 damage to all in the way. **Quake** (7) — strike the ground: a wave around you throws foes up. **Drain** (4/s, hold RMB) — pulls life from the target and heals you. **Deep Sense** (6) — ores around glow through stone. **Levitation** (3/s, hold RMB) — rise, let go to drift down gently. **Ether Bridge** (½ per plate) — a glowing bridge the way you look, melts after 20 seconds.",
+        {
+          "h": "Master"
+        },
+        {
+          "items": [
+            "arcanum:sigil_chain_lightning",
+            "arcanum:sigil_raise",
+            "arcanum:sigil_transfer",
+            "arcanum:sigil_vortex",
+            "arcanum:sigil_meteor"
+          ]
+        },
+        "**Chain Lightning** (10) — lightning jumps across five targets. **Raise** (1/block) — a pillar of the off-hand block. **Transfer** (30) — to your Travel Anchor, from any dimension. **Vortex** (14) — pulls foes and loot to a point for 4 seconds, then collapses. **Starfall** (18) — a burning stone falls from the sky onto the targeted point: up to 10 damage and fire.",
+        {
+          "tip": "Area sigils never touch players or other people's pets. Near a Silent node, sigils fall silent."
+        }
+      ]
+    },
+    {
+      "id": "sigil_table",
+      "icon": "arcanum:sigil_table",
+      "title": "Sigil Table and Focus Forge",
+      "content": [
+        {
+          "items": [
+            "arcanum:sigil_table",
+            "arcanum:brass_sigil_socket",
+            "arcanum:star_sigil_socket",
+            "arcanum:ether_sigil_socket",
+            "arcanum:focus_forge"
+          ]
+        },
+        "**Sigil Table**: RMB it with a staff in hand and the staff lies in the middle of the rune circle, its sockets around the rim. Drag a sigil into a free socket (Shift+click — into the first free one); take one out and it keeps its modifiers. **Right-click a sigil** to make it active.",
+        "On the right is the sigil's card: tier, how it spends ether, its cost in this staff, cooldown, affinity with the core. When you close the table, the staff returns to your hand.",
+        {
+          "h": "Sockets"
+        },
+        "A new staff has 3 sockets. **Sigil sockets** add one each: brass up to 5, star up to 7, ether up to 10. Fit them with the \"+ socket\" button at the table or Shift+RMB with the staff and the socket in the off hand.",
+        {
+          "h": "Modifiers"
+        },
+        "**Focus Forge**: a sigil + an essence crystal of the modifier + 20 aura ether. Up to three per sigil; two work in a staff (three with an Ether Steel or Silent cap).",
+        "**Power** (Energy) +30% power, up to ×3 · **Widen** (Journey) — wider · **Economy** (Order) −15% cost · **Precision** (Sense) — further · **Silence** (Void) — no sound · **Luck** (Greed) and **Silk** (Cloth) — for Rift and Exchange."
+      ]
+    },
+    {
+      "id": "alchemy_devices",
+      "icon": "arcanum:distiller",
+      "title": "Distillation and Tubes",
+      "content": [
+        {
+          "items": [
+            "arcanum:distiller",
+            "arcanum:essence_jar",
+            "arcanum:filter_column",
+            "arcanum:essence_tube",
+            "arcanum:suction_pump",
+            "arcanum:siphon"
+          ]
+        },
+        "A **Distiller** splits an item into essences every 3 seconds (1 aura ether per item) and hands them to adjacent **Essence Jars** — up to 250 units of one essence. Shift + RMB labels a jar; a broken jar keeps its contents.",
+        "A twentieth goes to Blight. A **Filter Column** on top cuts waste to a hundredth and collects Blight Slag.",
+        {
+          "h": "Draw"
+        },
+        "Essence flows through **tubes** towards the strongest draw: an empty jar draws 32, a labelled jar 48 (tubes sort by themselves), a Matrix during a ritual 64. Each tube weakens the draw by 1.",
+        "A **valve** closes with redstone, a **filter tube** passes one essence, a **suction pump** adds 32, a **siphon** pours crucible solution into a distiller."
+      ]
+    },
+    {
+      "id": "altar",
+      "icon": "arcanum:ritual_matrix",
+      "title": "The Ritual Altar",
+      "content": [
+        {
+          "items": [
+            "arcanum:ritual_matrix",
+            "arcanum:altar_pedestal",
+            "arcanum:starsilver_ingot"
+          ]
+        },
+        "In the centre is a pedestal with the base, two blocks above it the **Matrix**, and around it at the same height, 2–5 blocks away, outer pedestals with components. A ritual starts with RMB on the Matrix with a staff (25 ether) and draws essences from jars within 12 blocks.",
+        {
+          "h": "Stability"
+        },
+        "10, plus 2 for each pair of pedestals exactly opposite each other, minus 3 for a pedestal without a pair, plus stabilizers (candles, skulls, Order Shardite), minus difficulty and Blight. When low, mishaps happen: scattering, spills, strikes, visions, summons, devouring, catastrophe.",
+        {
+          "h": "What the altar makes"
+        },
+        "A **Starsilver** cap and shaft (the ingot is iron in a crucible with Magic and Light), **\"Binding\"** — the Empty Core for golems, the Underside Key, the Silent Amulet.",
+        "**Infusion**: the item in the centre, two crystals and a Starsilver ingot around it. **Aether Edge** — a sword +2 damage, **Warding Weave** — armour +1, **Tireless** — tools. Edged and tireless items repair from aura ether."
+      ]
+    },
+    {
+      "id": "corruption",
+      "icon": "arcanum:corrupted_grass_block",
+      "title": "Blight",
+      "content": [
+        "Everything spilled, burnt and drained stays in the chunk as **Blight**. It builds up and flows to cleaner neighbours. The danger is its share of the aura base:",
+        "up to 10% — clean · **Spots** (up to a third) — sparks, slower ether · **Contamination** (up to 60%) — grass and leaves spoil · **Rot** (up to the base) — blighted blocks infect their neighbours, water turns murky · above that — a **Breach**.",
+        {
+          "h": "Creatures"
+        },
+        "In Rot, animals turn into corrupted beasts. Creeping slimes come at night. Where Blight is thickest, **Whisperers** roam — invisible without the Monocle, their blow clouds the mind.",
+        {
+          "h": "Breach"
+        },
+        "The chunk becomes a **Blight Wasteland**: a purple sky, **Tumors** that spawn slime, and a \"Wound\" that multiplies its neighbours' Blight.",
+        {
+          "tip": "Keep alchemy away from home and start cleaning early: blighted blocks release Blight by themselves."
+        }
+      ]
+    },
+    {
+      "id": "purification",
+      "icon": "arcanum:purity_flower",
+      "title": "Purification",
+      "content": [
+        {
+          "items": [
+            "arcanum:purity_flower",
+            "arcanum:purifying_salt",
+            "arcanum:absorber_totem",
+            "arcanum:purity_ward",
+            "arcanum:node_core"
+          ]
+        },
+        "A **Purity Flower** grows on ordinary soil and slowly absorbs its chunk's Blight. **Purifying Salt** (crucible, catalyst — salt) restores a blighted block: RMB it with salt.",
+        "An **Absorber Totem** takes 0.5 Blight per second from a 3×3 chunk area and holds up to 500. A full one bursts after 5 minutes — discharge it on the altar. A **Ward of Purity** keeps neighbours' Blight out of its chunk.",
+        {
+          "h": "Silence and the Node Core"
+        },
+        "Silent nodes smother magic within 8 blocks; striking them yields **Silent Dust**. A sword with Silence (altar) destroys a node of power and extracts its **Node Core**.",
+        "The **Purification Ritual** burns a Node Core and removes 70% of Blight in the 3×3 chunks around the altar, restoring the Wasteland's biome."
+      ]
+    },
+    {
+      "id": "warp",
+      "icon": "arcanum:clear_mind_draught",
+      "title": "Warp",
+      "content": [
+        "Magic leaves a mark on the mind. Three layers: **temporary** (backlashes, ritual visions) fades by itself — one unit per 5 minutes; **sticky** (forbidden crafting) is removed only by the Clear Mind Draught; **permanent** never fades.",
+        "The stronger the Warp, the more often things happen: from 5 — whispers and shadows, from 15 — visions and mind hunger, from 30 — insights with Forbidden knowledge, from 50 — blind fury and the Lapse.",
+        {
+          "h": "Protection"
+        },
+        {
+          "items": [
+            "arcanum:clear_mind_draught",
+            "arcanum:silent_amulet",
+            "arcanum:crown_of_silence"
+          ]
+        },
+        "**Clear Mind Draught**: a bottle in a crucible with Mind 6, Order 4, Light 4 and Water 2 — removes 5 sticky. The **Silent Amulet** halves temporary Warp and removes the Underside's background. The **Crown of Silence** cancels events entirely and makes sigils 30% stronger.",
+        {
+          "tip": "Your Warp is shown at the bottom right of the journal and in the Monocle."
+        }
+      ]
+    },
+    {
+      "id": "golems",
+      "icon": "arcanum:golem_staff",
+      "title": "Golems",
+      "content": [
+        {
+          "items": [
+            "arcanum:golem_shell_clay",
+            "arcanum:empty_core",
+            "arcanum:harvester_core",
+            "arcanum:golem_staff",
+            "arcanum:golem_seal_send"
+          ]
+        },
+        "A golem is an **Empty Shell** (runic workbench) + a core from the altar on an **Empty Core** + a spark of Insight Dust. RMB the shell with the core, then with the Dust. It works in a 21×21 square around its home and carries loot to the chest at home. It eats 1 ether per minute from the aura.",
+        {
+          "h": "Bodies"
+        },
+        "Straw 10 HP, fast, 1 slot · Clay 20 HP, 2 slots · Wood 18 HP, climbs · Stone 35 HP, armour 6 · Iron 50 HP, armour 10, 4 slots · Starsilver 40 HP, fast, 6 slots · Ether Steel 80 HP, armour 14, 8 slots, three upgrades.",
+        {
+          "h": "Cores"
+        },
+        "**Harvester** — crops, **Collector** — items on the ground, **Guard** — hostile mobs, **Porter** — by seals, **Lumberjack** — trees, **Shepherd** — the herd, **Alchemist** — feeds the crucible, **Cleaner** — blighted blocks with salt.",
+        {
+          "h": "Seals and upgrades"
+        },
+        "Send, receive, request and zone seals stick to chests; dye sets the channel. The **Golem Staff** configures them and binds a golem to a channel. Upgrades (up to two): Speed, Strength, Vision, Fire Resistance, Swimming, Luck, Silk, Silence, Self-Repair.",
+        {
+          "tip": "Shift+RMB by the owner takes a golem apart into its shell and core."
+        }
+      ]
+    },
+    {
+      "id": "gear",
+      "icon": "arcanum:ether_steel_sword",
+      "title": "Gear and Utilities",
+      "content": [
+        {
+          "items": [
+            "arcanum:ether_steel_pickaxe",
+            "arcanum:ether_steel_axe",
+            "arcanum:ether_steel_shovel",
+            "arcanum:ether_steel_sword",
+            "arcanum:ether_steel_helmet",
+            "arcanum:ether_steel_boots"
+          ]
+        },
+        "**Ether Steel** — Starsilver in a crucible with Metal, Magic, Energy and Order. The pickaxe on RMB highlights ores through walls for 10 seconds (10 ether), the axe with Shift fells a whole tree, the shovel digs 3×3, the sword strikes a wave every fifth hit. The helmet has a built-in Monocle, the boots step up a full block.",
+        {
+          "h": "Accessories"
+        },
+        "The second tab above the inventory: head, neck and two ring sockets. The Monocle, Crown, amulets and Ring of Steps also work from the inventory, and worn ones show on your character.",
+        {
+          "items": [
+            "arcanum:reserve_amulet",
+            "arcanum:step_ring",
+            "arcanum:ether_lamp",
+            "arcanum:bottomless_bag",
+            "arcanum:vision_map",
+            "arcanum:ether_battery"
+          ]
+        },
+        "**Reserve Amulet** — +100 staff capacity. **Ring of Steps** — night vision in the Underside. **Ether Lamp** — no monsters spawn within 16 blocks. **Bottomless Bag** — your personal 54 slots from anywhere. **Map of Visions** — the way to the nearest structure of the mod at Warp 5 or more."
+      ]
+    },
+    {
+      "id": "world",
+      "icon": "arcanum:ignis_shardite",
+      "title": "Gifts of the Earth",
+      "content": [
+        {
+          "items": [
+            "arcanum:ignis_shardite",
+            "arcanum:salt_ore",
+            "arcanum:star_ore",
+            "arcanum:mercury_stone",
+            "arcanum:silverwood_sapling",
+            "arcanum:night_bloom"
+          ]
+        },
+        "**Shardite** grows on cave walls: by lava — Flame, by water — Water, high up — Air, deep down — Chaos, elsewhere — Earth or Order. A shard gives 4 of its essence and is a catalyst for crystals.",
+        "**Salt ore** — under deserts and by the sea. **Star ore** — deep (−64…−20) where the aura is strong: a shard gives two Starsilver ingots. **Mercury stone** gives Quicksilver — in a crucible it takes the shape of a metal.",
+        "**Silverwood** grows in forests with an aura base of 170 or more. **Night Bloom** glows at night and gives Light and Magic. **Corpse Flower** sprouts on blighted grass.",
+        {
+          "h": "Places of Power"
+        },
+        "**Hermit's Hut** — a crucible and scraps of someone's journal. **Stone Circle** — a node of power in the middle. **Sunken Observatory** — star charts. **Mad Mage's Crypt** — rune traps, Whisperers and forbidden scrolls."
+      ]
+    },
+    {
+      "id": "creatures",
+      "icon": "arcanum:ventus_shard",
+      "title": "Wild Creatures",
+      "content": [
+        {
+          "items": [
+            "arcanum:ether_moth_spawn_egg",
+            "arcanum:shardback_spawn_egg",
+            "arcanum:storm_wisp_spawn_egg",
+            "arcanum:grove_keeper_spawn_egg",
+            "arcanum:void_ray_spawn_egg"
+          ]
+        },
+        "**Ether Moth**: over forests and meadows at night; flies to aura nodes and lanterns, sheds glowing dust. Peaceful.",
+        "**Shardback**: in caves (Y −40…60); its shell carries a Shardite druse of the local element. Strike it and it hides (damage ×0.2), then charges. Drops shards of its element.",
+        "**Storm Wisp**: in thunderstorms and at night high in the mountains. Strikes with lightning from afar (harder when you are wet); the bolt jumps to a neighbour.",
+        "**Grove Keeper**: in forests with Silverwood. Tends saplings; angered by felling trees nearby: slams from above and snares with roots.",
+        {
+          "tip": "Study all five with the Monocle: the entries «Wild Creatures» and «Void Ray»."
+        }
+      ]
+    },
+    {
+      "id": "threshold",
+      "icon": "arcanum:threshold_heart",
+      "title": "Gates and the Guardian of the Threshold",
+      "content": [
+        {
+          "h": "Tier gates"
+        },
+        "**Apprentice's Threshold** — 12 studied things, 6 compound essences and three essence crystals as an offering. **The Adept's Threshold** — study a node of power and carry a staff of 50 capacity or more. **Threshold of the Master** — perform \"Binding\" and make an Absorber Totem or a Ward of Purity.",
+        {
+          "h": "Guardian of the Threshold"
+        },
+        {
+          "items": [
+            "arcanum:threshold_core",
+            "arcanum:threshold_heart",
+            "arcanum:underside_key",
+            "arcanum:ether_stone"
+          ]
+        },
+        "Round arenas — **Thresholds** — stand here and there in the mountains: the wreck of an ancient gate, anchor pillars and broken columns. Approach the Core and the Guardian wakes — a stone construct with a portal arch on its back and a blazing core in its chest.",
+        "**Phase 1.** A fist slam sends a ring wave across the floor (jump). The Threshold Chain drags back those who flee. **Gatekeepers** come in pairs: while they stand near, the Guardian takes up to half less damage — strike them from behind, from the front they raise their shields.",
+        "**Phase 2** (below 60%). Invulnerable while the anchor crystals on the pillars stand; the floor runes flare one by one; the core sweeps a beam around the floor — jump.",
+        "**Phase 3** (below a quarter). Sheds its armour — less defence, but faster: it lunges, slams a double wave and brings the vault down — step off the marks.",
+        "Drop — the **Heart of the Threshold** for the **Underside Key** (altar) and 20 Theory.",
+        {
+          "tip": "If everyone leaves the arena, the fight resets. The Map of Visions shows where the nearest Threshold is."
+        }
+      ]
+    },
+    {
+      "id": "underside",
+      "icon": "arcanum:underside_key",
+      "title": "The Underside",
+      "content": [
+        "The Key opens a portal for 60 seconds in any closed vertical frame of **Ether Stone** (crucible: obsidian with Stone, Underside and Magic) — up to 21×21, corners not needed. The Key is not used up.",
+        "The Underside is floating islands in purple fog, with no sky. Aura 600, ether recovers three times faster, Blight builds twice as fast. Without a Silent Amulet the air clouds the mind.",
+        "**Void Rays** glide between the islands: leave them be and they leave you be; strike one and it dives, knocks you back and wraps you in Darkness.",
+        {
+          "h": "Labyrinths"
+        },
+        {
+          "items": [
+            "arcanum:steadfast_masonry",
+            "arcanum:lock_pedestal",
+            "arcanum:labyrinth_mirror",
+            "arcanum:labyrinth_heart"
+          ]
+        },
+        "9×9 rooms of **Steadfast Masonry**. Traps with runes in the floor, treasuries in dead ends and puzzles: **\"Silence\"**, **\"Essence Lock\"** (crystals of two essences and a link between them) and **\"Hall of Mirrors\"** (prisms guide a beam to the Receiver).",
+        "The farthest room is an arena with the **Labyrinth Heart**, which wakes a boss. The Key remembers its labyrinth; an hour after it is cleared, it finds a new one.",
+        {
+          "tip": "Died in the Underside? Your things wait in a Chest of Losses by the entrance, and the Key stays with you."
+        }
+      ]
+    },
+    {
+      "id": "bosses",
+      "icon": "arcanum:world_thread",
+      "title": "Lords of the Underside",
+      "content": [
+        {
+          "h": "Daughters of the Mother"
+        },
+        "Labyrinth arenas are guarded by the **daughters of the Mother** — maidens of jelly with 160 health. All of them lash with a whip-like arm; the **Caustic** one hurls acid globs, the **Mire** one drags you in, the **Fertile** one gives birth to slimes. Each drops her own piece: a **Caustic Drop**, a **Mire Knot**, a **Brood Seed**.",
+        {
+          "items": [
+            "arcanum:caustic_drop",
+            "arcanum:mire_knot",
+            "arcanum:brood_seed",
+            "arcanum:brood_heart"
+          ]
+        },
+        {
+          "h": "Mother of Slime"
+        },
+        "Three pieces and a slimeball make a **Brood Heart**. Right-click an Ether Stone frame with it for a portal to the **Mother's Chamber**, a grotto on an Underside island; place the Heart in the **Cradle** on the throne. 500 health: lash, globs, **embrace** (strike her from within — 30 damage and you are free), from 60% — brood (children heal her) and diving under the floor, from 30% — a rain of slime. She fears Flame and Light. Drop — a jar of Blight essence and the **Core of Corruption**.",
+        {
+          "h": "Voices of the Choir"
+        },
+        "Above some labyrinth arenas a single **voice of the Choir** sings, 170 health. The **Silencer** snuffs out sigils and sends a wave of silence across the floor (jump the ring), the **Herald** shrieks in a cone and whispers Warp, the **Healer** mends itself, hides in a sanctuary and sings a lullaby. Strike their notes to deflect them. Each drops its echo: of **silence**, **whisper**, **hymn**.",
+        {
+          "items": [
+            "arcanum:hush_echo",
+            "arcanum:whisper_echo",
+            "arcanum:hymn_echo",
+            "arcanum:choir_bell"
+          ]
+        },
+        {
+          "h": "The Silent Choir"
+        },
+        "Three echoes and an amethyst shard make a **Choir Bell**: right-click an Ether Stone frame for a portal to the **Choir Cathedral**; ring it at the **Lectern**. Three figures of 180: they fall silent only in order — the Herald's vision gives the hint. Every 20 seconds a **chorus**: rings of sound across the floor — jump. Drop — Silent Shards.",
+        {
+          "h": "Weaver of Worlds"
+        },
+        "The **Heart of the Underside** is an arena above the middle of the world, reached with the Key and Shift; the Great Loom stands at its north edge. The **Great Ritual** (Core of Corruption, Silent Shards) calls the Weaver: 800 health.",
+        "**All fight long:** threads cross the arena at shin height, so jump them. The **shuttle** flies at the farthest player and returns; strike it back and it wounds the Weaver and breaks its weaving. Golden **snares** light up under your feet: step out of the circle within a second and a half.",
+        "**60%**: a Weaving field with a shield; link three pairs of anchors with link crystals. **Warp** stripes lie across the arena: stand between them.",
+        "**30%**: echoes of the earlier bosses and **rifts**, which pull you in and, right at the rift, deal damage and Warp.",
+        {
+          "items": [
+            "arcanum:world_thread",
+            "arcanum:crown_of_silence",
+            "arcanum:silent_shard"
+          ]
+        },
+        "The reward is the **Thread of Creation**. From it — the **Crown of Silence** and the Weaver's shaft."
+      ]
+    },
+    {
+      "id": "forbidden",
+      "icon": "arcanum:forbidden_scroll",
+      "title": "The Forbidden",
+      "content": [
+        "When permanent Warp reaches 10, the **\"Forbidden\"** tab opens in the journal. Its entries are paid with Forbidden knowledge and leave another +1 permanent.",
+        {
+          "items": [
+            "arcanum:void_matter_ingot",
+            "arcanum:void_shaft",
+            "arcanum:void_matter_sword",
+            "arcanum:void_chestplate",
+            "arcanum:silent_cap",
+            "arcanum:weaver_shaft"
+          ]
+        },
+        "**Void Matter** — Ether Steel in a crucible with Blight, Void and Underside. A shaft of 500 ether that eats the Blight around it. Tools that repair themselves. **Void Attire** — an open hood and a mantle with an ankle-length cape: the cape sways, sparks smoulder at the hem, a trail of shadows follows you. +30% damage at night, −50% damage taken in the Underside, but +3 permanent on first wearing.",
+        "**Silent Cap** — −40% ether, sigils without Blight. **Weaver's Staff** — the Weaver's shaft, 1000 ether.",
+        {
+          "h": "Lapse and Call"
+        },
+        "From Warp 50 the mind lapses: 30 seconds of sleep on an islet of the Underside. From 80 you are called — lines not written by your hand appear in the journal."
+      ]
+    },
+    {
+      "id": "controls",
+      "icon": "arcanum:journal",
+      "title": "Controls and Advice",
+      "content": [
+        {
+          "h": "Keys"
+        },
+        "**RMB with a staff** — cast · **R** — next sigil, **Shift + R** — previous · **Shift + wheel** — switch sigil · **Shift + RMB with a staff** — insert a sigil or socket from the off hand; with an empty off hand — take out the active one.",
+        "**Shift over an item** with the Monocle — study it and see its essences · **look for 1.5 seconds** — study a block or creature · tabs above the inventory — Accessories.",
+        {
+          "h": "Advice"
+        },
+        "Build crucibles and distillers in different chunks: each has its own aura and Blight. Put your altar in a Stone Circle — there is a node of power there. Charge your staff in advance: from tier 2 it draws missing ether from the aura, and each such unit is Blight.",
+        "JEI or EMI will show crucible recipes if installed.",
+        {
+          "tip": "Lost this guide? A book and an amethyst shard on a crafting table make a new one."
+        }
+      ]
+    }
+  ]
+}

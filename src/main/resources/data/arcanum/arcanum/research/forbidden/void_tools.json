@@ -1,0 +1,40 @@
+{
+  "tab": "arcanum:forbidden",
+  "position": [
+    4,
+    -1
+  ],
+  "icon": {
+    "item": "arcanum:void_matter_pickaxe"
+  },
+  "parents": [
+    "arcanum:forbidden/void_matter"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "points",
+          "category": "arcanum:forbidden",
+          "kind": "forbidden",
+          "amount": 4
+        }
+      ],
+      "pages": [
+        "arcanum:forbidden/void_tools/1",
+        {
+          "recipe": "arcanum:runic/void_matter_pickaxe"
+        },
+        {
+          "recipe": "arcanum:runic/void_matter_axe"
+        },
+        {
+          "recipe": "arcanum:runic/void_matter_shovel"
+        },
+        {
+          "recipe": "arcanum:runic/void_matter_sword"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:golems/upgrades",
+  "ether": 30,
+  "crystals": { "arcanum:avaritia": 1, "arcanum:machina": 1 },
+  "pattern": [" A ", "BDB", " A "],
+  "key": { "A": { "tag": "c:gems/emerald" }, "B": { "tag": "c:gems/lapis" }, "D": { "item": "arcanum:insight_dust" } },
+  "result": { "id": "arcanum:golem_upgrade_luck" }
+}

@@ -1,0 +1,35 @@
+{
+  "feature": "arcanum:ore_star",
+  "placement": [
+    {
+      "type": "minecraft:count",
+      "count": {
+        "type": "minecraft:uniform",
+        "min_inclusive": 2,
+        "max_inclusive": 3
+      }
+    },
+    {
+      "type": "minecraft:in_square"
+    },
+    {
+      "type": "minecraft:height_range",
+      "height": {
+        "type": "minecraft:uniform",
+        "min_inclusive": {
+          "absolute": -64
+        },
+        "max_inclusive": {
+          "absolute": -20
+        }
+      }
+    },
+    {
+      "type": "arcanum:aura_base",
+      "min_base": 180
+    },
+    {
+      "type": "minecraft:biome"
+    }
+  ]
+}

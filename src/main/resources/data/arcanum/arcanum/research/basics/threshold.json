@@ -1,0 +1,14 @@
+{
+  "tab": "arcanum:basics",
+  "position": [8, 0],
+  "icon": { "item": "minecraft:ender_eye" },
+  "parents": ["arcanum:basics/composites", "arcanum:alchemy/essence_crystals"],
+  "stages": [
+    { "requirements": [
+        { "type": "scan_count", "amount": 12 },
+        { "type": "essence_count", "tier": 2, "amount": 6 },
+        { "type": "item", "item": "arcanum:essence_crystal", "amount": 3, "consume": true } ],
+      "pages": ["arcanum:basics/threshold/1"] }
+  ],
+  "rewards": { "points": { "arcanum:basics": { "theory": 5 } } }
+}

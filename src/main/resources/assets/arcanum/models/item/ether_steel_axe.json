@@ -1,0 +1,123 @@
+{
+  "loader": "neoforge:separate_transforms",
+  "gui_light": "front",
+  "base": {
+    "parent": "minecraft:builtin/entity",
+    "textures": {
+      "particle": "arcanum:item/ether_steel_axe"
+    },
+    "display": {
+      "thirdperson_righthand": {
+        "rotation": [
+          -10.0,
+          -90.0,
+          0.0
+        ],
+        "translation": [
+          0.0,
+          -1.975,
+          1.92
+        ],
+        "scale": [
+          0.578,
+          0.578,
+          0.578
+        ]
+      },
+      "thirdperson_lefthand": {
+        "rotation": [
+          -10.0,
+          90.0,
+          -0.0
+        ],
+        "translation": [
+          -0.0,
+          -1.975,
+          1.92
+        ],
+        "scale": [
+          0.578,
+          0.578,
+          0.578
+        ]
+      },
+      "firstperson_righthand": {
+        "rotation": [
+          20.0,
+          -90.0,
+          0.0
+        ],
+        "translation": [
+          1.13,
+          -1.507,
+          -0.276
+        ],
+        "scale": [
+          0.4624,
+          0.4624,
+          0.4624
+        ]
+      },
+      "firstperson_lefthand": {
+        "rotation": [
+          20.0,
+          90.0,
+          -0.0
+        ],
+        "translation": [
+          -1.13,
+          -1.507,
+          -0.276
+        ],
+        "scale": [
+          0.4624,
+          0.4624,
+          0.4624
+        ]
+      },
+      "ground": {
+        "rotation": [
+          -0.0,
+          -0.0,
+          -45.0
+        ],
+        "translation": [
+          -2.4,
+          -0.7,
+          0.0
+        ],
+        "scale": [
+          0.34,
+          0.34,
+          0.34
+        ]
+      },
+      "fixed": {
+        "rotation": [
+          -180.0,
+          0.0,
+          135.0
+        ],
+        "translation": [
+          4.8,
+          -5.4,
+          0.0
+        ],
+        "scale": [
+          0.68,
+          0.68,
+          0.68
+        ]
+      }
+    }
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "minecraft:item/handheld",
+      "textures": {
+        "layer0": "arcanum:item/ether_steel_axe"
+      }
+    }
+  },
+  "_comment": "Пишет tools/GenArt.py (п. 4.51, 4.56): геометрия geo/item, анимации animations/item, текстура textures/geo."
+}

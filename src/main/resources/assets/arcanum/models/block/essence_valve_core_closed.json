@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "loader": "neoforge:obj",
+  "model": "arcanum:models/block/essence_valve_core_closed.obj",
+  "flip_v": true,
+  "emissive_ambient": true,
+  "textures": {
+    "baked": "arcanum:block/baked/essence_valve_core_closed",
+    "particle": "arcanum:block/essence_valve_closed"
+  },
+  "render_type": "minecraft:translucent"
+}

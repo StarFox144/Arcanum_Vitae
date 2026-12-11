@@ -1,0 +1,30 @@
+{
+  "type": "arcanum:altar",
+  "research": "arcanum:forbidden/void_matter",
+  "center": {
+    "item": "arcanum:ether_steel_shaft"
+  },
+  "components": [
+    {
+      "item": "arcanum:void_matter_ingot"
+    },
+    {
+      "item": "arcanum:void_matter_ingot"
+    },
+    {
+      "item": "arcanum:void_matter_ingot"
+    },
+    {
+      "item": "arcanum:void_matter_ingot"
+    }
+  ],
+  "essences": {
+    "arcanum:corruptio": 20,
+    "arcanum:vacuum": 16,
+    "arcanum:magia": 12
+  },
+  "difficulty": 12,
+  "result": {
+    "id": "arcanum:void_shaft"
+  }
+}

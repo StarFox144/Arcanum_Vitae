@@ -1,0 +1,34 @@
+{
+  "tab": "arcanum:artifacts",
+  "position": [
+    12,
+    0
+  ],
+  "icon": {
+    "item": "arcanum:sigil_vortex"
+  },
+  "parents": [
+    "arcanum:artifacts/sigils_master"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "weave",
+          "anchors": [
+            "arcanum:vacuum",
+            "arcanum:motus",
+            "arcanum:potentia"
+          ],
+          "radius": 5
+        }
+      ],
+      "pages": [
+        "arcanum:artifacts/sigil_vortex/1",
+        {
+          "recipe": "arcanum:runic/sigil_vortex"
+        }
+      ]
+    }
+  ]
+}

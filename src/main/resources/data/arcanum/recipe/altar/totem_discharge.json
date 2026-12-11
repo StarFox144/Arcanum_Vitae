@@ -1,0 +1,10 @@
+{
+  "type": "arcanum:altar",
+  "research": "arcanum:alchemy/absorber_totem",
+  "center": { "item": "arcanum:absorber_totem" },
+  "components": [ { "item": "arcanum:purifying_salt" }, { "item": "arcanum:purifying_salt" } ],
+  "essences": { "arcanum:ordo": 10, "arcanum:lux": 6 },
+  "difficulty": 4,
+  "result": { "id": "arcanum:absorber_totem" },
+  "discharge": true
+}

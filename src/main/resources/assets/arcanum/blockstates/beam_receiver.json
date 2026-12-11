@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "lit=false": {
+      "model": "arcanum:block/beam_receiver"
+    },
+    "lit=true": {
+      "model": "arcanum:block/beam_receiver_lit"
+    }
+  }
+}

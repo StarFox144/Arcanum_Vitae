@@ -1,0 +1,13 @@
+{
+  "tab": "arcanum:basics",
+  "position": [4, 6],
+  "icon": { "item": "arcanum:corruption_slag" },
+  "parents": ["arcanum:basics/blight"],
+  "hidden": true,
+  "stages": [
+    { "requirements": [ { "type": "scan", "target": "entity:#arcanum:corrupted_mobs" } ],
+      "pages": ["arcanum:basics/corrupted_mobs/1", "arcanum:basics/corrupted_mobs/2",
+                { "entity": "arcanum:corrupted_beast" }, { "entity": "arcanum:whisperer" },
+                { "entity": "arcanum:tumor" }, { "entity": "arcanum:creeping_slime" }] }
+  ]
+}

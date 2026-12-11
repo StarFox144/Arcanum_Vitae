@@ -1,0 +1,1271 @@
+package arcanum.core;
+
+import arcanum.ArcanumMod;
+import arcanum.aura.AuraNode;
+import arcanum.aura.ChunkAura;
+import arcanum.aura.CorruptedBlocks;
+import arcanum.aura.NodeFeature;
+import arcanum.aura.PurifyingSaltItem;
+import arcanum.runic.RunicRecipe;
+import arcanum.runic.RunicWorkbenchBlock;
+import arcanum.runic.RunicWorkbenchBlockEntity;
+import arcanum.runic.RunicWorkbenchMenu;
+import arcanum.staff.AuralStandBlock;
+import arcanum.staff.AuralStandBlockEntity;
+import arcanum.staff.SigilItem;
+import arcanum.staff.SparkProjectile;
+import arcanum.staff.StaffData;
+import arcanum.staff.StaffItem;
+import arcanum.staff.StaffPartItem;
+import arcanum.staff.StaffParts;
+import arcanum.staff.WispLight;
+import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.item.BlockItem;
+import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.level.levelgen.feature.Feature;
+import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
+import arcanum.content.CrucibleBlock;
+import arcanum.content.CrucibleBlockEntity;
+import arcanum.content.CrucibleRecipe;
+import arcanum.content.EssenceCrystalItem;
+import arcanum.content.FertilizerItem;
+import arcanum.content.InsightDustItem;
+import arcanum.content.JournalItem;
+import arcanum.content.MonocleItem;
+import arcanum.essence.Essence;
+import arcanum.research.PlayerKnowledge;
+import net.minecraft.core.Registry;
+import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.RecipeSerializer;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.attachment.AttachmentType;
+import net.neoforged.neoforge.registries.DeferredBlock;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredItem;
+import net.neoforged.neoforge.registries.DeferredRegister;
+import net.neoforged.neoforge.registries.NeoForgeRegistries;
+
+import arcanum.ritual.AltarRecipe;
+import arcanum.ritual.PedestalBlock;
+import arcanum.ritual.PedestalBlockEntity;
+import arcanum.ritual.RitualMatrixBlock;
+import arcanum.ritual.RitualMatrixBlockEntity;
+import arcanum.logistics.DistillerBlock;
+import arcanum.logistics.DistillerBlockEntity;
+import arcanum.logistics.EssenceJarBlock;
+import arcanum.logistics.EssenceJarBlockEntity;
+import arcanum.logistics.EssenceJarItem;
+import arcanum.logistics.FilterColumnBlock;
+import arcanum.logistics.FilterColumnBlockEntity;
+import arcanum.logistics.JarData;
+import arcanum.logistics.FilterTubeBlock;
+import arcanum.logistics.PumpBlock;
+import arcanum.logistics.PumpBlockEntity;
+import arcanum.logistics.SiphonBlock;
+import arcanum.logistics.SiphonBlockEntity;
+import arcanum.logistics.TubeBlock;
+import arcanum.logistics.TubeBlockEntity;
+import arcanum.logistics.ValveBlock;
+import arcanum.ward.AbsorberTotemBlock;
+import arcanum.ward.AbsorberTotemBlockEntity;
+import arcanum.ward.AbsorberTotemItem;
+import arcanum.ward.PurityWardBlock;
+import arcanum.ward.PurityWardBlockEntity;
+import arcanum.world.AuraBaseFilter;
+import arcanum.world.Silverwood;
+import arcanum.world.SilverwoodLog;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.FlowerPotBlock;
+import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.block.RotatedPillarBlock;
+import net.minecraft.world.level.block.SaplingBlock;
+import net.minecraft.world.level.levelgen.placement.PlacementModifierType;
+import net.minecraft.world.level.material.MapColor;
+import arcanum.world.SharditeBlock;
+import arcanum.world.SharditeFeature;
+import arcanum.world.logic.SharditeMath;
+import net.minecraft.util.valueproviders.UniformInt;
+import net.minecraft.world.level.block.DropExperienceBlock;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.function.Supplier;
+
+/** Все регистрации мода в одном месте. */
+public final class Reg {
+    private Reg() {}
+
+    public static final ResourceKey<Registry<Essence>> ESSENCE_KEY = ResourceKey.createRegistryKey(ArcanumMod.rl("essence"));
+
+    public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(ArcanumMod.ID);
+    public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(ArcanumMod.ID);
+    public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES = DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, ArcanumMod.ID);
+    public static final DeferredRegister<AttachmentType<?>> ATTACHMENTS = DeferredRegister.create(NeoForgeRegistries.ATTACHMENT_TYPES, ArcanumMod.ID);
+    public static final DeferredRegister<DataComponentType<?>> COMPONENTS = DeferredRegister.create(Registries.DATA_COMPONENT_TYPE, ArcanumMod.ID);
+    public static final DeferredRegister<RecipeType<?>> RECIPE_TYPES = DeferredRegister.create(Registries.RECIPE_TYPE, ArcanumMod.ID);
+    public static final DeferredRegister<RecipeSerializer<?>> RECIPE_SERIALIZERS = DeferredRegister.create(Registries.RECIPE_SERIALIZER, ArcanumMod.ID);
+    public static final DeferredRegister<net.minecraft.sounds.SoundEvent> SOUNDS = DeferredRegister.create(Registries.SOUND_EVENT, ArcanumMod.ID);
+    // Звуки (tools/GenSounds.py — синтезированные заглушки до вехи «Арт»)
+    public static final DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> MUSIC_WASTELAND = SOUNDS.register("music.blight_wasteland",
+            () -> net.minecraft.sounds.SoundEvent.createVariableRangeEvent(ArcanumMod.rl("music.blight_wasteland")));
+    public static final DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> WHISPERER_AMBIENT = SOUNDS.register("entity.whisperer.ambient",
+            () -> net.minecraft.sounds.SoundEvent.createVariableRangeEvent(ArcanumMod.rl("entity.whisperer.ambient")));
+    public static final DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> TUMOR_PULSE = SOUNDS.register("entity.tumor.pulse",
+            () -> net.minecraft.sounds.SoundEvent.createVariableRangeEvent(ArcanumMod.rl("entity.tumor.pulse")));
+    /** Тема боя со Стражем Порога (19: «музыкальная тема»). */
+    public static final DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> MUSIC_THRESHOLD = SOUNDS.register("music.threshold_guardian",
+            () -> net.minecraft.sounds.SoundEvent.createVariableRangeEvent(ArcanumMod.rl("music.threshold_guardian")));
+    /** Темы боёв на аренах лабиринтов (19.2–19.3). */
+    public static final DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> MUSIC_MOTHER = SOUNDS.register("music.mother_of_slime",
+            () -> net.minecraft.sounds.SoundEvent.createVariableRangeEvent(ArcanumMod.rl("music.mother_of_slime")));
+    public static final DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> MUSIC_CHOIR = SOUNDS.register("music.silent_choir",
+            () -> net.minecraft.sounds.SoundEvent.createVariableRangeEvent(ArcanumMod.rl("music.silent_choir")));
+    public static final DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> MUSIC_WEAVER = SOUNDS.register("music.world_weaver",
+            () -> net.minecraft.sounds.SoundEvent.createVariableRangeEvent(ArcanumMod.rl("music.world_weaver")));
+    /** Свои звуки (веха «Арт», п. 4.39): синтез — tools/GenSounds.py, файлы и субтитры — sounds.json. */
+    public static final java.util.Map<String, DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent>> SFX =
+            new java.util.LinkedHashMap<>();
+
+    static {
+        for (String name : java.util.List.of(
+            "block.crucible.bubble",
+            "block.crucible.craft",
+            "block.crucible.flux",
+            "item.monocle.scan",
+            "research.unlock",
+            "weave.place",
+            "weave.complete",
+            "staff.cast",
+            "staff.fizzle",
+            "ritual.start",
+            "ritual.success",
+            "ritual.fail",
+            "entity.aura_node.hum",
+            "entity.aura_node.drain",
+            "corruption.spread",
+            "corruption.breach",
+            "entity.golem.step",
+            "entity.golem.hurt",
+            "entity.golem.death",
+            "entity.golem.activate",
+            "entity.corrupted_beast.ambient",
+            "entity.corrupted_beast.hurt",
+            "entity.corrupted_beast.death",
+            "entity.whisperer.hurt",
+            "entity.whisperer.death",
+            "entity.tumor.hurt",
+            "entity.tumor.death",
+            // существа мира (п. 4.75)
+            "entity.ether_moth.hurt",
+            "entity.ether_moth.death",
+            "entity.shardback.ambient",
+            "entity.shardback.hurt",
+            "entity.shardback.death",
+            "entity.shardback.hide",
+            "entity.storm_wisp.ambient",
+            "entity.storm_wisp.charge",
+            "entity.storm_wisp.zap",
+            "entity.storm_wisp.hurt",
+            "entity.storm_wisp.death",
+            "entity.grove_keeper.ambient",
+            "entity.grove_keeper.hurt",
+            "entity.grove_keeper.death",
+            "entity.grove_keeper.snare",
+            "entity.void_ray.ambient",
+            "entity.void_ray.hurt",
+            "entity.void_ray.death",
+            "entity.void_ray.dive",
+            "block.underside_portal.open",
+            "block.trap_rune.trigger",
+            "block.lock_pedestal.solve",
+            "block.mirror.turn",
+            "warp.whisper",
+            "block.focus_forge.imbue",
+            "block.distiller.drip",
+            // отклик мира и интерфейс (п. 4.55)
+            "fx.slam",
+            "fx.impact",
+            "fx.boss_death",
+            "ui.click",
+            "ui.page",
+            "ui.open"))
+            SFX.put(name, SOUNDS.register(name, () -> net.minecraft.sounds.SoundEvent.createVariableRangeEvent(ArcanumMod.rl(name))));
+    }
+
+    /** Звук мода по имени события из sounds.json. */
+    public static net.minecraft.sounds.SoundEvent sfx(String name) {
+        var holder = SFX.get(name);
+        if (holder == null) throw new IllegalArgumentException("нет звука " + name);
+        return holder.get();
+    }
+
+    public static final DeferredRegister<CreativeModeTab> TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, ArcanumMod.ID);
+    public static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(Registries.ENTITY_TYPE, ArcanumMod.ID);
+    public static final DeferredRegister<Feature<?>> FEATURES = DeferredRegister.create(Registries.FEATURE, ArcanumMod.ID);
+
+    // Сущности: узел силы (раздел 7.3) — без хитбокса столкновений, только для взгляда через Монокль.
+    public static final Supplier<EntityType<AuraNode>> AURA_NODE = ENTITIES.register("aura_node",
+            () -> EntityType.Builder.<AuraNode>of(AuraNode::new, MobCategory.MISC)
+                    .sized(0.75f, 0.75f).clientTrackingRange(8).updateInterval(20).fireImmune()
+                    .build(ArcanumMod.ID + ":aura_node"));
+
+    // Порченые мобы (13.4)
+    public static final Supplier<EntityType<arcanum.mob.CorruptedBeast>> CORRUPTED_BEAST = ENTITIES.register("corrupted_beast",
+            () -> EntityType.Builder.<arcanum.mob.CorruptedBeast>of(arcanum.mob.CorruptedBeast::new, MobCategory.MONSTER)
+                    .sized(0.9f, 1.4f).eyeHeight(1.3f).clientTrackingRange(10).build(ArcanumMod.ID + ":corrupted_beast"));
+    public static final Supplier<EntityType<arcanum.mob.Whisperer>> WHISPERER = ENTITIES.register("whisperer",
+            () -> EntityType.Builder.<arcanum.mob.Whisperer>of(arcanum.mob.Whisperer::new, MobCategory.MONSTER)
+                    .sized(0.6f, 1.95f).eyeHeight(1.74f).clientTrackingRange(8).build(ArcanumMod.ID + ":whisperer"));
+    public static final Supplier<EntityType<arcanum.mob.Tumor>> TUMOR = ENTITIES.register("tumor",
+            () -> EntityType.Builder.<arcanum.mob.Tumor>of(arcanum.mob.Tumor::new, MobCategory.MONSTER)
+                    .sized(1.25f, 1.25f).eyeHeight(1f).clientTrackingRange(10).build(ArcanumMod.ID + ":tumor"));
+    public static final Supplier<EntityType<arcanum.mob.CreepingSlime>> CREEPING_SLIME = ENTITIES.register("creeping_slime",
+            () -> EntityType.Builder.<arcanum.mob.CreepingSlime>of(arcanum.mob.CreepingSlime::new, MobCategory.MONSTER)
+                    .sized(0.52f, 0.52f).eyeHeight(0.325f).clientTrackingRange(10).build(ArcanumMod.ID + ":creeping_slime"));
+
+    // Существа мира (п. 4.75)
+    public static final Supplier<EntityType<arcanum.mob.EtherMoth>> ETHER_MOTH = ENTITIES.register("ether_moth",
+            () -> EntityType.Builder.<arcanum.mob.EtherMoth>of(arcanum.mob.EtherMoth::new, MobCategory.AMBIENT)
+                    .sized(0.7f, 0.55f).eyeHeight(0.4f).clientTrackingRange(8).build(ArcanumMod.ID + ":ether_moth"));
+    public static final Supplier<EntityType<arcanum.mob.Shardback>> SHARDBACK = ENTITIES.register("shardback",
+            () -> EntityType.Builder.<arcanum.mob.Shardback>of(arcanum.mob.Shardback::new, MobCategory.MONSTER)
+                    .sized(1.0f, 1.0f).eyeHeight(0.55f).clientTrackingRange(10).build(ArcanumMod.ID + ":shardback"));
+    public static final Supplier<EntityType<arcanum.mob.StormWisp>> STORM_WISP = ENTITIES.register("storm_wisp",
+            () -> EntityType.Builder.<arcanum.mob.StormWisp>of(arcanum.mob.StormWisp::new, MobCategory.MONSTER)
+                    .sized(0.8f, 1.15f).eyeHeight(0.8f).fireImmune().clientTrackingRange(10).build(ArcanumMod.ID + ":storm_wisp"));
+    public static final Supplier<EntityType<arcanum.mob.GroveKeeper>> GROVE_KEEPER = ENTITIES.register("grove_keeper",
+            () -> EntityType.Builder.<arcanum.mob.GroveKeeper>of(arcanum.mob.GroveKeeper::new, MobCategory.CREATURE)
+                    .sized(1.4f, 2.9f).eyeHeight(2.3f).clientTrackingRange(10).build(ArcanumMod.ID + ":grove_keeper"));
+    public static final Supplier<EntityType<arcanum.mob.VoidRay>> VOID_RAY = ENTITIES.register("void_ray",
+            () -> EntityType.Builder.<arcanum.mob.VoidRay>of(arcanum.mob.VoidRay::new, MobCategory.CREATURE)
+                    .sized(2.2f, 0.6f).eyeHeight(0.35f).clientTrackingRange(12).build(ArcanumMod.ID + ":void_ray"));
+
+    // Генерация мира
+    public static final Supplier<NodeFeature> NODE_FEATURE = FEATURES.register("aura_node",
+            () -> new NodeFeature(NoneFeatureConfiguration.CODEC));
+
+    // ---------- Тир 1: посохи, стойка, рунический верстак, печати (веха 0.4) ----------
+    public static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, ArcanumMod.ID);
+
+    /** Свои частицы (веха «Арт», п. 4.38): искра эссенции, спора Скверны, руна. Клиентская часть — client.ArcanumParticles. */
+    public static final DeferredRegister<net.minecraft.core.particles.ParticleType<?>> PARTICLES =
+            DeferredRegister.create(Registries.PARTICLE_TYPE, ArcanumMod.ID);
+    public static final Supplier<net.minecraft.core.particles.SimpleParticleType> ESSENCE_PARTICLE =
+            PARTICLES.register("essence", () -> new net.minecraft.core.particles.SimpleParticleType(false));
+    public static final Supplier<net.minecraft.core.particles.SimpleParticleType> CORRUPTION_PARTICLE =
+            PARTICLES.register("corruption", () -> new net.minecraft.core.particles.SimpleParticleType(false));
+    public static final Supplier<net.minecraft.core.particles.SimpleParticleType> RUNE_PARTICLE =
+            PARTICLES.register("rune", () -> new net.minecraft.core.particles.SimpleParticleType(false));
+    /** Частицы отклика мира (п. 4.55): цветные, цвет — в ColorParticleOption. */
+    public static final Supplier<net.minecraft.core.particles.ParticleType<net.minecraft.core.particles.ColorParticleOption>> SPARK_FX = colorParticle("spark"),
+            GLYPH_FX = colorParticle("glyph"), RING_FX = colorParticle("ring"), PUFF_FX = colorParticle("puff"),
+            CIRCLE_FX = colorParticle("circle"),
+            // п. 4.74: разряд молнии (ломаная с ответвлениями) и прямой луч — от точки на (dx, dy, dz)
+            BOLT_FX = colorParticle("bolt"), BEAM_FX = colorParticle("beam"),
+            // п. 4.76: мягкий огонёк, рисуется аддитивно — светится в темноте (устройства, блоки, отклик создания)
+            GLOW_FX = colorParticle("glow"),
+            // п. 4.80: серп Клинков ветра и камень Звездопада — летят сами от точки на (dx, dy, dz)
+            CRESCENT_FX = colorParticle("crescent"), METEOR_FX = colorParticle("meteor");
+
+    private static Supplier<net.minecraft.core.particles.ParticleType<net.minecraft.core.particles.ColorParticleOption>> colorParticle(String name) {
+        return PARTICLES.register(name, () -> new net.minecraft.core.particles.ParticleType<net.minecraft.core.particles.ColorParticleOption>(false) {
+            @Override
+            public com.mojang.serialization.MapCodec<net.minecraft.core.particles.ColorParticleOption> codec() {
+                return net.minecraft.core.particles.ColorParticleOption.codec(this);
+            }
+
+            @Override
+            public net.minecraft.network.codec.StreamCodec<? super net.minecraft.network.RegistryFriendlyByteBuf, net.minecraft.core.particles.ColorParticleOption> streamCodec() {
+                return net.minecraft.core.particles.ColorParticleOption.streamCodec(this);
+            }
+        });
+    }
+
+    public static final DeferredBlock<RunicWorkbenchBlock> RUNIC_WORKBENCH = BLOCKS.register("runic_workbench",
+            () -> new RunicWorkbenchBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.CRAFTING_TABLE)));
+    public static final DeferredBlock<AuralStandBlock> AURAL_STAND = BLOCKS.register("aural_stand",
+            () -> new AuralStandBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.STONE_BRICKS).noOcclusion()));
+    public static final DeferredItem<BlockItem> RUNIC_WORKBENCH_ITEM = ITEMS.registerSimpleBlockItem(RUNIC_WORKBENCH);
+    public static final DeferredItem<BlockItem> AURAL_STAND_ITEM = ITEMS.registerSimpleBlockItem(AURAL_STAND);
+
+    public static final DeferredItem<StaffItem> STAFF = ITEMS.register("staff",
+            () -> new StaffItem(new Item.Properties().stacksTo(1)));
+    public static final DeferredItem<StaffPartItem> OAK_SHAFT = ITEMS.register("oak_shaft",
+            () -> new StaffPartItem("tooltip.arcanum.oak_shaft", new Item.Properties()));
+    public static final DeferredItem<StaffPartItem> BONE_SHAFT = ITEMS.register("bone_shaft",
+            () -> new StaffPartItem("tooltip.arcanum.bone_shaft", new Item.Properties()));
+    public static final DeferredItem<StaffPartItem> COPPER_CAP = ITEMS.register("copper_cap",
+            () -> new StaffPartItem("tooltip.arcanum.copper_cap", new Item.Properties()));
+    public static final DeferredItem<StaffPartItem> GOLD_CAP = ITEMS.register("gold_cap",
+            () -> new StaffPartItem("tooltip.arcanum.gold_cap", new Item.Properties()));
+    public static final DeferredItem<StaffPartItem> BALANCED_CORE = ITEMS.register("balanced_core",
+            () -> new StaffPartItem("tooltip.arcanum.balanced_core", new Item.Properties()));
+    public static final DeferredItem<SigilItem> SIGIL_SPARK = ITEMS.register("sigil_spark",
+            () -> new SigilItem(StaffParts.Sigil.SPARK, new Item.Properties().stacksTo(16)));
+    public static final DeferredItem<SigilItem> SIGIL_RIFT = ITEMS.register("sigil_rift",
+            () -> new SigilItem(StaffParts.Sigil.RIFT, new Item.Properties().stacksTo(16)));
+    public static final DeferredItem<SigilItem> SIGIL_GUST = ITEMS.register("sigil_gust",
+            () -> new SigilItem(StaffParts.Sigil.GUST, new Item.Properties().stacksTo(16)));
+    public static final DeferredItem<SigilItem> SIGIL_LANTERN = ITEMS.register("sigil_lantern",
+            () -> new SigilItem(StaffParts.Sigil.LANTERN, new Item.Properties().stacksTo(16)));
+    /** Печати тиров 2–3 (8.3): Замена, Стазис, Шаг ветра, Оберег, Цепь молний, Возведение, Перенос; стихийные (п. 4.68). */
+    public static final Map<StaffParts.Sigil, DeferredItem<SigilItem>> ADV_SIGILS = new java.util.EnumMap<>(StaffParts.Sigil.class);
+
+    static {
+        for (StaffParts.Sigil s : StaffParts.Sigil.values()) {
+            if (s.ordinal() <= StaffParts.Sigil.LANTERN.ordinal()) continue;
+            ADV_SIGILS.put(s, ITEMS.register("sigil_" + s.id, () -> new SigilItem(s, new Item.Properties().stacksTo(16))));
+        }
+    }
+
+    public static final DeferredRegister<net.minecraft.world.effect.MobEffect> MOB_EFFECTS =
+            DeferredRegister.create(Registries.MOB_EFFECT, ArcanumMod.ID);
+    public static final DeferredHolder<net.minecraft.world.effect.MobEffect, arcanum.staff.StasisEffect> STASIS =
+            MOB_EFFECTS.register("stasis", arcanum.staff.StasisEffect::new);
+    // ---------- Страж Порога и Ключ Изнанки (гейт тира 3, разделы 19.1 и 11.5) ----------
+    public static final Supplier<EntityType<arcanum.boss.ThresholdGuardian>> THRESHOLD_GUARDIAN = ENTITIES.register("threshold_guardian",
+            () -> EntityType.Builder.<arcanum.boss.ThresholdGuardian>of(arcanum.boss.ThresholdGuardian::new, MobCategory.MONSTER)
+                    .sized(1.6f, 3.6f).eyeHeight(3.2f).clientTrackingRange(12).fireImmune().build(ArcanumMod.ID + ":threshold_guardian"));
+    public static final Supplier<EntityType<arcanum.boss.ThresholdSentinel>> THRESHOLD_SENTINEL = ENTITIES.register("threshold_sentinel",
+            () -> EntityType.Builder.<arcanum.boss.ThresholdSentinel>of(arcanum.boss.ThresholdSentinel::new, MobCategory.MONSTER)
+                    .sized(0.9f, 1.9f).eyeHeight(1.6f).clientTrackingRange(10).build(ArcanumMod.ID + ":threshold_sentinel"));
+    public static final Supplier<EntityType<arcanum.boss.RuneAnchor>> RUNE_ANCHOR = ENTITIES.register("rune_anchor",
+            () -> EntityType.Builder.<arcanum.boss.RuneAnchor>of(arcanum.boss.RuneAnchor::new, MobCategory.MISC)
+                    .sized(1.0f, 1.6f).clientTrackingRange(12).fireImmune().build(ArcanumMod.ID + ":rune_anchor"));
+    public static final DeferredBlock<arcanum.boss.ThresholdCoreBlock> THRESHOLD_CORE = BLOCKS.register("threshold_core",
+            () -> new arcanum.boss.ThresholdCoreBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.REINFORCED_DEEPSLATE)
+                    .strength(-1f, 3600000f).noLootTable().lightLevel(s -> s.getValue(arcanum.boss.ThresholdCoreBlock.DORMANT) ? 3 : 12)));
+    public static final DeferredItem<BlockItem> THRESHOLD_CORE_ITEM = ITEMS.registerSimpleBlockItem(THRESHOLD_CORE);
+    public static final Supplier<BlockEntityType<arcanum.boss.ThresholdCoreBlockEntity>> THRESHOLD_CORE_BE = BLOCK_ENTITIES.register("threshold_core",
+            () -> BlockEntityType.Builder.of(arcanum.boss.ThresholdCoreBlockEntity::new, THRESHOLD_CORE.get()).build(null));
+    /** Сердце Порога — дроп Стража, часть Ключа Изнанки. */
+    public static final DeferredItem<Item> THRESHOLD_HEART = ITEMS.register("threshold_heart",
+            () -> new Item(new Item.Properties().rarity(net.minecraft.world.item.Rarity.RARE).fireResistant()));
+    /** Пустотная пыль (11.5) — тигель из Безмолвной пыли. */
+    public static final DeferredItem<Item> VOID_DUST = ITEMS.registerSimpleItem("void_dust");
+    /** Ключ Изнанки (18.1, 11.5): открывает портал в Изнанку из рамки Эфирного камня. */
+    public static final DeferredItem<arcanum.underside.UndersideKeyItem> UNDERSIDE_KEY = ITEMS.register("underside_key",
+            () -> new arcanum.underside.UndersideKeyItem(new Item.Properties().stacksTo(1).rarity(net.minecraft.world.item.Rarity.EPIC).fireResistant()));
+    /** Эфирный камень (18.1) — рамка портала Изнанки. */
+    public static final DeferredBlock<Block> ETHER_STONE = BLOCKS.register("ether_stone",
+            () -> new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.POLISHED_BLACKSTONE).lightLevel(s -> 4)));
+    public static final DeferredItem<BlockItem> ETHER_STONE_ITEM = ITEMS.registerSimpleBlockItem(ETHER_STONE);
+    /** п. 4.80: плита Эфирного моста — без предмета и добычи, тает сама. */
+    public static final DeferredBlock<arcanum.staff.EtherBridgeBlock> ETHER_BRIDGE = BLOCKS.register("ether_bridge",
+            () -> new arcanum.staff.EtherBridgeBlock(BlockBehaviour.Properties.of().mapColor(net.minecraft.world.level.material.MapColor.COLOR_LIGHT_BLUE)
+                    .strength(0.3f).sound(net.minecraft.world.level.block.SoundType.AMETHYST).lightLevel(s -> 7).noOcclusion().noLootTable()
+                    .isValidSpawn((s, l, p, t) -> false).isRedstoneConductor((s, l, p) -> false).isSuffocating((s, l, p) -> false)
+                    .isViewBlocking((s, l, p) -> false).emissiveRendering((s, l, p) -> true)
+                    .pushReaction(net.minecraft.world.level.material.PushReaction.DESTROY)));
+    public static final DeferredBlock<arcanum.underside.UndersidePortalBlock> UNDERSIDE_PORTAL = BLOCKS.register("underside_portal",
+            () -> new arcanum.underside.UndersidePortalBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.NETHER_PORTAL)
+                    .noCollission().strength(-1f).lightLevel(s -> 11).noLootTable()));
+    public static final Supplier<BlockEntityType<arcanum.underside.UndersidePortalBlockEntity>> UNDERSIDE_PORTAL_BE = BLOCK_ENTITIES.register("underside_portal",
+            () -> BlockEntityType.Builder.of(arcanum.underside.UndersidePortalBlockEntity::new, UNDERSIDE_PORTAL.get()).build(null));
+    /** Лабиринты Изнанки (18.2): Незыблемая кладка, руны, ловушки, Сердце лабиринта и Сундук потерь (18.3). */
+    public static final DeferredBlock<Block> STEADFAST_MASONRY = BLOCKS.register("steadfast_masonry",
+            () -> new Block(steadfast(0)));
+    public static final DeferredBlock<Block> STEADFAST_RUNE = BLOCKS.register("steadfast_masonry_rune",
+            () -> new Block(steadfast(7)));
+    public static final DeferredBlock<arcanum.underside.TrapRuneBlock> TRAP_RUNE = BLOCKS.register("trap_rune",
+            () -> new arcanum.underside.TrapRuneBlock(steadfast(0).lightLevel(s -> s.getValue(arcanum.underside.TrapRuneBlock.LIT) ? 9 : 0)));
+    public static final DeferredBlock<arcanum.underside.LabyrinthHeartBlock> LABYRINTH_HEART = BLOCKS.register("labyrinth_heart",
+            () -> new arcanum.underside.LabyrinthHeartBlock(steadfast(0).noOcclusion()
+                    .lightLevel(s -> s.getValue(arcanum.underside.LabyrinthHeartBlock.PHASE) == arcanum.underside.LabyrinthHeartBlock.Phase.DORMANT ? 5 : 13)));
+    public static final DeferredBlock<arcanum.underside.LossChestBlock> LOSS_CHEST = BLOCKS.register("loss_chest",
+            () -> new arcanum.underside.LossChestBlock(steadfast(3).noOcclusion().sound(net.minecraft.world.level.block.SoundType.WOOD)));
+    public static final DeferredItem<BlockItem> STEADFAST_MASONRY_ITEM = ITEMS.registerSimpleBlockItem(STEADFAST_MASONRY);
+    public static final DeferredItem<BlockItem> STEADFAST_RUNE_ITEM = ITEMS.registerSimpleBlockItem(STEADFAST_RUNE);
+    public static final DeferredItem<BlockItem> TRAP_RUNE_ITEM = ITEMS.registerSimpleBlockItem(TRAP_RUNE);
+    public static final DeferredItem<BlockItem> LABYRINTH_HEART_ITEM = ITEMS.registerSimpleBlockItem(LABYRINTH_HEART);
+    public static final Supplier<BlockEntityType<arcanum.underside.LabyrinthHeartBlockEntity>> LABYRINTH_HEART_BE = BLOCK_ENTITIES.register("labyrinth_heart",
+            () -> BlockEntityType.Builder.of(arcanum.underside.LabyrinthHeartBlockEntity::new, LABYRINTH_HEART.get()).build(null));
+    public static final Supplier<BlockEntityType<arcanum.underside.LossChestBlockEntity>> LOSS_CHEST_BE = BLOCK_ENTITIES.register("loss_chest",
+            () -> BlockEntityType.Builder.of(arcanum.underside.LossChestBlockEntity::new, LOSS_CHEST.get()).build(null));
+    public static final DeferredRegister<net.minecraft.world.level.levelgen.structure.StructureType<?>> STRUCTURE_TYPES =
+            DeferredRegister.create(Registries.STRUCTURE_TYPE, ArcanumMod.ID);
+    public static final DeferredRegister<net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType> STRUCTURE_PIECES =
+            DeferredRegister.create(Registries.STRUCTURE_PIECE, ArcanumMod.ID);
+    public static final Supplier<net.minecraft.world.level.levelgen.structure.StructureType<arcanum.underside.LabyrinthStructure>> LABYRINTH_STRUCTURE =
+            STRUCTURE_TYPES.register("labyrinth", () -> () -> arcanum.underside.LabyrinthStructure.CODEC);
+    public static final Supplier<net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType> LABYRINTH_ROOM_PIECE =
+            STRUCTURE_PIECES.register("labyrinth_room",
+                    () -> (net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType.ContextlessType) arcanum.underside.LabyrinthRoomPiece::new);
+
+    // ---------- Боссы тира 4 и головоломки лабиринтов (19.2–19.3, 18.4) ----------
+    /** п. 4.82: Матерь Слизи — дева из студня ростом 3.4 блока; её дочери — мини-боссы лабиринтов; сгусток слизи. */
+    public static final Supplier<EntityType<arcanum.boss.MotherOfSlime>> MOTHER_OF_SLIME = ENTITIES.register("mother_of_slime",
+            () -> EntityType.Builder.<arcanum.boss.MotherOfSlime>of(arcanum.boss.MotherOfSlime::new, MobCategory.MONSTER)
+                    .sized(1.4f, 3.4f).eyeHeight(2.9f).passengerAttachments(1.05f).clientTrackingRange(12).build(ArcanumMod.ID + ":mother_of_slime"));
+    public static final Supplier<EntityType<arcanum.boss.SlimeDaughter>> SLIME_DAUGHTER = ENTITIES.register("slime_daughter",
+            () -> EntityType.Builder.<arcanum.boss.SlimeDaughter>of(arcanum.boss.SlimeDaughter::new, MobCategory.MONSTER)
+                    .sized(0.95f, 2.3f).eyeHeight(1.95f).clientTrackingRange(12).build(ArcanumMod.ID + ":slime_daughter"));
+    public static final Supplier<EntityType<arcanum.boss.SlimeGlob>> SLIME_GLOB = ENTITIES.register("slime_glob",
+            () -> EntityType.Builder.<arcanum.boss.SlimeGlob>of(arcanum.boss.SlimeGlob::new, MobCategory.MISC)
+                    .sized(0.4f, 0.4f).clientTrackingRange(8).updateInterval(5).build(ArcanumMod.ID + ":slime_glob"));
+    /** Колыбель Матери на троне чертога: неразрушима, без предмета. */
+    public static final DeferredBlock<arcanum.underside.MotherCradleBlock> MOTHER_CRADLE = BLOCKS.register("mother_cradle",
+            () -> new arcanum.underside.MotherCradleBlock(BlockBehaviour.Properties.of().mapColor(net.minecraft.world.level.material.MapColor.COLOR_LIGHT_GREEN)
+                    .strength(-1f, 3600000f).noLootTable().noOcclusion().lightLevel(s -> 9)
+                    .sound(net.minecraft.world.level.block.SoundType.SLIME_BLOCK).pushReaction(net.minecraft.world.level.material.PushReaction.BLOCK)));
+    public static final Supplier<EntityType<arcanum.boss.ChoirSinger>> CHOIR_SINGER = ENTITIES.register("choir_singer",
+            () -> EntityType.Builder.<arcanum.boss.ChoirSinger>of(arcanum.boss.ChoirSinger::new, MobCategory.MONSTER)
+                    .sized(0.9f, 2.6f).eyeHeight(2.25f).clientTrackingRange(12).fireImmune().build(ArcanumMod.ID + ":choir_singer"));
+    /** п. 4.85: нота Хора — светящийся сгусток звука; Аналой Хора в Соборе. */
+    public static final Supplier<EntityType<arcanum.boss.ChoirNote>> CHOIR_NOTE = ENTITIES.register("choir_note",
+            () -> EntityType.Builder.<arcanum.boss.ChoirNote>of(arcanum.boss.ChoirNote::new, MobCategory.MISC)
+                    .sized(0.5f, 0.5f).clientTrackingRange(8).updateInterval(2).build(ArcanumMod.ID + ":choir_note"));
+    public static final DeferredBlock<arcanum.underside.ChoirLecternBlock> CHOIR_LECTERN = BLOCKS.register("choir_lectern",
+            () -> new arcanum.underside.ChoirLecternBlock(BlockBehaviour.Properties.of().mapColor(net.minecraft.world.level.material.MapColor.TERRACOTTA_WHITE)
+                    .strength(-1f, 3600000f).noLootTable().noOcclusion().lightLevel(s -> 7)
+                    .sound(net.minecraft.world.level.block.SoundType.AMETHYST).pushReaction(net.minecraft.world.level.material.PushReaction.BLOCK)));
+    public static final DeferredBlock<arcanum.underside.CorruptedOozeBlock> CORRUPTED_OOZE = BLOCKS.register("corrupted_ooze",
+            () -> new arcanum.underside.CorruptedOozeBlock(BlockBehaviour.Properties.of().mapColor(net.minecraft.world.level.material.MapColor.COLOR_PURPLE)
+                    .instabreak().noLootTable().noOcclusion().speedFactor(0.4f).jumpFactor(0.5f).replaceable()
+                    .sound(net.minecraft.world.level.block.SoundType.SLIME_BLOCK).pushReaction(net.minecraft.world.level.material.PushReaction.DESTROY)));
+    public static final DeferredBlock<arcanum.underside.MirrorBlock> MIRROR = BLOCKS.register("labyrinth_mirror",
+            () -> new arcanum.underside.MirrorBlock(steadfast(0).noOcclusion().sound(net.minecraft.world.level.block.SoundType.AMETHYST)));
+    public static final DeferredBlock<arcanum.underside.BeamEmitterBlock> BEAM_EMITTER = BLOCKS.register("beam_emitter",
+            () -> new arcanum.underside.BeamEmitterBlock(steadfast(10)));
+    public static final DeferredBlock<arcanum.underside.BeamReceiverBlock> BEAM_RECEIVER = BLOCKS.register("beam_receiver",
+            () -> new arcanum.underside.BeamReceiverBlock(steadfast(0).lightLevel(s -> s.getValue(arcanum.underside.BeamReceiverBlock.LIT) ? 13 : 2)));
+    public static final DeferredBlock<arcanum.underside.LockPedestalBlock> LOCK_PEDESTAL = BLOCKS.register("lock_pedestal",
+            () -> new arcanum.underside.LockPedestalBlock(steadfast(4).noOcclusion()));
+    public static final DeferredBlock<Block> VAULT_SEAL = BLOCKS.register("vault_seal", () -> new Block(steadfast(5)));
+    public static final DeferredItem<BlockItem> MIRROR_ITEM = ITEMS.registerSimpleBlockItem(MIRROR);
+    public static final DeferredItem<BlockItem> BEAM_EMITTER_ITEM = ITEMS.registerSimpleBlockItem(BEAM_EMITTER);
+    public static final DeferredItem<BlockItem> BEAM_RECEIVER_ITEM = ITEMS.registerSimpleBlockItem(BEAM_RECEIVER);
+    public static final DeferredItem<BlockItem> LOCK_PEDESTAL_ITEM = ITEMS.registerSimpleBlockItem(LOCK_PEDESTAL);
+    public static final DeferredItem<BlockItem> VAULT_SEAL_ITEM = ITEMS.registerSimpleBlockItem(VAULT_SEAL);
+    public static final Supplier<BlockEntityType<arcanum.underside.BeamEmitterBlockEntity>> BEAM_EMITTER_BE = BLOCK_ENTITIES.register("beam_emitter",
+            () -> BlockEntityType.Builder.of(arcanum.underside.BeamEmitterBlockEntity::new, BEAM_EMITTER.get()).build(null));
+    public static final Supplier<BlockEntityType<arcanum.underside.LockPedestalBlockEntity>> LOCK_PEDESTAL_BE = BLOCK_ENTITIES.register("lock_pedestal",
+            () -> BlockEntityType.Builder.of(arcanum.underside.LockPedestalBlockEntity::new, LOCK_PEDESTAL.get()).build(null));
+    /** Дроп боссов (19.2–19.3) и Безмолвный амулет (15, 20.3). */
+    public static final DeferredItem<Item> CORRUPTION_CORE = ITEMS.register("corruption_core",
+            () -> new Item(new Item.Properties().rarity(net.minecraft.world.item.Rarity.EPIC).fireResistant()));
+    public static final DeferredItem<Item> SILENT_SHARD = ITEMS.register("silent_shard",
+            () -> new Item(new Item.Properties().rarity(net.minecraft.world.item.Rarity.RARE)));
+    public static final DeferredItem<Item> SILENT_AMULET = ITEMS.register("silent_amulet",
+            () -> new arcanum.warp.SilentAmuletItem(new Item.Properties().stacksTo(1).rarity(net.minecraft.world.item.Rarity.RARE)));
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> MOTHER_OF_SLIME_EGG = ITEMS.register("mother_of_slime_spawn_egg",
+            () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(MOTHER_OF_SLIME, 0x3A2A48, 0x8E5AC8, new Item.Properties()));
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> SLIME_DAUGHTER_EGG = ITEMS.register("slime_daughter_spawn_egg",
+            () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(SLIME_DAUGHTER, 0x6A9A3A, 0xE070B0, new Item.Properties()));
+    /** п. 4.82: части Сердца Выводка — по одной с каждой дочери — и само Сердце, ключ к Чертогу Матери. */
+    public static final DeferredItem<Item> CAUSTIC_DROP = ITEMS.register("caustic_drop",
+            () -> new Item(new Item.Properties().rarity(net.minecraft.world.item.Rarity.RARE)));
+    public static final DeferredItem<Item> MIRE_KNOT = ITEMS.register("mire_knot",
+            () -> new Item(new Item.Properties().rarity(net.minecraft.world.item.Rarity.RARE)));
+    public static final DeferredItem<Item> BROOD_SEED = ITEMS.register("brood_seed",
+            () -> new Item(new Item.Properties().rarity(net.minecraft.world.item.Rarity.RARE)));
+    public static final DeferredItem<arcanum.underside.BroodHeartItem> BROOD_HEART = ITEMS.register("brood_heart",
+            () -> new arcanum.underside.BroodHeartItem(new Item.Properties().stacksTo(16).rarity(net.minecraft.world.item.Rarity.EPIC).fireResistant()));
+    /** п. 4.85: Отзвуки — по одному с каждого голоса-солиста — и Колокольчик Хора, ключ к Собору. */
+    public static final DeferredItem<Item> HUSH_ECHO = ITEMS.register("hush_echo",
+            () -> new Item(new Item.Properties().rarity(net.minecraft.world.item.Rarity.RARE)));
+    public static final DeferredItem<Item> WHISPER_ECHO = ITEMS.register("whisper_echo",
+            () -> new Item(new Item.Properties().rarity(net.minecraft.world.item.Rarity.RARE)));
+    public static final DeferredItem<Item> HYMN_ECHO = ITEMS.register("hymn_echo",
+            () -> new Item(new Item.Properties().rarity(net.minecraft.world.item.Rarity.RARE)));
+    public static final DeferredItem<arcanum.underside.ChoirBellItem> CHOIR_BELL = ITEMS.register("choir_bell",
+            () -> new arcanum.underside.ChoirBellItem(new Item.Properties().stacksTo(16).rarity(net.minecraft.world.item.Rarity.EPIC)));
+
+    // ---------- Финал: Сердце Изнанки и Ткач Миров (19.4), Корона Безмолвия (20.3) ----------
+    public static final Supplier<EntityType<arcanum.boss.WorldWeaver>> WORLD_WEAVER = ENTITIES.register("world_weaver",
+            () -> EntityType.Builder.<arcanum.boss.WorldWeaver>of(arcanum.boss.WorldWeaver::new, MobCategory.MONSTER)
+                    .sized(1.2f, 3.8f).eyeHeight(3.35f).clientTrackingRange(16).fireImmune().build(ArcanumMod.ID + ":world_weaver"));
+    /** п. 4.87: челнок Ткача — летит в дальнего и возвращается; отбитый ударом бьёт Ткача. */
+    public static final Supplier<EntityType<arcanum.boss.WeaverShuttle>> WEAVER_SHUTTLE = ENTITIES.register("weaver_shuttle",
+            () -> EntityType.Builder.<arcanum.boss.WeaverShuttle>of(arcanum.boss.WeaverShuttle::new, MobCategory.MISC)
+                    .sized(0.6f, 0.6f).clientTrackingRange(10).updateInterval(1).fireImmune().build(ArcanumMod.ID + ":weaver_shuttle"));
+    public static final DeferredBlock<arcanum.underside.WeaveCellBlock> WEAVE_ANCHOR = BLOCKS.register("weave_anchor",
+            () -> new arcanum.underside.WeaveCellBlock(steadfast(0).lightLevel(s -> s.getValue(arcanum.underside.WeaveCellBlock.LIT) ? 14 : 8)));
+    public static final DeferredBlock<arcanum.underside.WeaveCellBlock> WEAVE_NODE = BLOCKS.register("weave_node",
+            () -> new arcanum.underside.WeaveCellBlock(steadfast(0).lightLevel(s -> s.getValue(arcanum.underside.WeaveCellBlock.LIT) ? 14 : 4)));
+    public static final DeferredItem<BlockItem> WEAVE_ANCHOR_ITEM = ITEMS.registerSimpleBlockItem(WEAVE_ANCHOR);
+    public static final DeferredItem<BlockItem> WEAVE_NODE_ITEM = ITEMS.registerSimpleBlockItem(WEAVE_NODE);
+    public static final DeferredItem<Item> WORLD_THREAD = ITEMS.register("world_thread",
+            () -> new Item(new Item.Properties().rarity(net.minecraft.world.item.Rarity.EPIC).fireResistant()));
+    public static final DeferredItem<arcanum.warp.CrownOfSilenceItem> CROWN_OF_SILENCE = ITEMS.register("crown_of_silence",
+            () -> new arcanum.warp.CrownOfSilenceItem(new Item.Properties().stacksTo(1).rarity(net.minecraft.world.item.Rarity.EPIC).fireResistant()));
+
+    // ---------- Мир, раздел 17: руды, растения, места силы ----------
+    /** Звёздная руда (17.1): Y −64…−20, только в чанках с базой ауры от 200. */
+    public static final DeferredBlock<Block> STAR_ORE = BLOCKS.register("star_ore",
+            () -> new net.minecraft.world.level.block.DropExperienceBlock(net.minecraft.util.valueproviders.UniformInt.of(3, 7),
+                    BlockBehaviour.Properties.ofFullCopy(Blocks.DEEPSLATE_DIAMOND_ORE).lightLevel(s -> 3)));
+    /** Ртутный камень (17.1): Y −30…30, даёт Ртуть для трансмутации. */
+    public static final DeferredBlock<Block> MERCURY_STONE = BLOCKS.register("mercury_stone",
+            () -> new net.minecraft.world.level.block.DropExperienceBlock(net.minecraft.util.valueproviders.UniformInt.of(1, 3),
+                    BlockBehaviour.Properties.ofFullCopy(Blocks.REDSTONE_ORE).lightLevel(s -> 0)));
+    public static final DeferredBlock<arcanum.world.WorldFinds.NightBloom> NIGHT_BLOOM = BLOCKS.register("night_bloom",
+            () -> new arcanum.world.WorldFinds.NightBloom(BlockBehaviour.Properties.ofFullCopy(Blocks.DANDELION).randomTicks()
+                    .lightLevel(s -> s.getValue(arcanum.world.WorldFinds.NightBloom.LIT) ? 9 : 0)));
+    public static final DeferredBlock<arcanum.world.WorldFinds.CorpseFlower> CORPSE_FLOWER = BLOCKS.register("corpse_flower",
+            () -> new arcanum.world.WorldFinds.CorpseFlower(BlockBehaviour.Properties.ofFullCopy(Blocks.WITHER_ROSE)));
+    public static final DeferredBlock<arcanum.world.PlacesOfPower.NodeStoneBlock> NODE_STONE = BLOCKS.register("node_stone",
+            () -> new arcanum.world.PlacesOfPower.NodeStoneBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.CHISELED_STONE_BRICKS).lightLevel(s -> 6)));
+    public static final DeferredItem<BlockItem> STAR_ORE_ITEM = ITEMS.registerSimpleBlockItem(STAR_ORE);
+    public static final DeferredItem<BlockItem> MERCURY_STONE_ITEM = ITEMS.registerSimpleBlockItem(MERCURY_STONE);
+    public static final DeferredItem<BlockItem> NIGHT_BLOOM_ITEM = ITEMS.registerSimpleBlockItem(NIGHT_BLOOM);
+    public static final DeferredItem<BlockItem> CORPSE_FLOWER_ITEM = ITEMS.registerSimpleBlockItem(CORPSE_FLOWER);
+    public static final DeferredItem<BlockItem> NODE_STONE_ITEM = ITEMS.registerSimpleBlockItem(NODE_STONE);
+    public static final Supplier<BlockEntityType<arcanum.world.PlacesOfPower.NodeStoneBlockEntity>> NODE_STONE_BE = BLOCK_ENTITIES.register("node_stone",
+            () -> BlockEntityType.Builder.of(arcanum.world.PlacesOfPower.NodeStoneBlockEntity::new, NODE_STONE.get()).build(null));
+    public static final DeferredItem<Item> STAR_FRAGMENT = ITEMS.register("star_fragment",
+            () -> new Item(new Item.Properties().rarity(net.minecraft.world.item.Rarity.UNCOMMON)));
+    public static final DeferredItem<Item> QUICKSILVER = ITEMS.registerSimpleItem("quicksilver");
+    public static final DeferredItem<arcanum.world.WorldFinds.LoreItem> JOURNAL_SCRAPS = ITEMS.register("journal_scraps",
+            () -> new arcanum.world.WorldFinds.LoreItem(arcanum.world.WorldFinds.Lore.SCRAPS, new Item.Properties()));
+    public static final DeferredItem<arcanum.world.WorldFinds.LoreItem> STAR_CHART = ITEMS.register("star_chart",
+            () -> new arcanum.world.WorldFinds.LoreItem(arcanum.world.WorldFinds.Lore.STAR_CHART, new Item.Properties().rarity(net.minecraft.world.item.Rarity.UNCOMMON)));
+    public static final DeferredItem<arcanum.world.WorldFinds.LoreItem> FORBIDDEN_SCROLL = ITEMS.register("forbidden_scroll",
+            () -> new arcanum.world.WorldFinds.LoreItem(arcanum.world.WorldFinds.Lore.FORBIDDEN_SCROLL, new Item.Properties().rarity(net.minecraft.world.item.Rarity.RARE)));
+    public static final Supplier<net.minecraft.world.level.levelgen.structure.StructureType<arcanum.world.PlacesOfPower.MagicStructure>> MAGIC_STRUCTURE =
+            STRUCTURE_TYPES.register("place_of_power", () -> () -> arcanum.world.PlacesOfPower.MagicStructure.CODEC);
+    public static final Supplier<net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType> MAGIC_PIECE =
+            STRUCTURE_PIECES.register("place_of_power",
+                    () -> (net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType.ContextlessType) arcanum.world.PlacesOfPower.MagicPiece::new);
+
+    /** Незыблемая кладка (18.3): не ломается, не взрывается, не двигается поршнями. */
+    private static BlockBehaviour.Properties steadfast(int light) {
+        return BlockBehaviour.Properties.ofFullCopy(Blocks.DEEPSLATE_BRICKS).strength(-1f, 3600000f).noLootTable()
+                .pushReaction(net.minecraft.world.level.material.PushReaction.BLOCK).lightLevel(s -> light);
+    }
+
+    /** Камень и мох Изнанки — земля её островов. */
+    public static final DeferredBlock<Block> UNDERSIDE_STONE = BLOCKS.register("underside_stone",
+            () -> new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.END_STONE)));
+    public static final DeferredBlock<Block> UNDERSIDE_MOSS = BLOCKS.register("underside_moss",
+            () -> new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.MOSS_BLOCK).lightLevel(s -> 2)));
+    public static final DeferredItem<BlockItem> UNDERSIDE_STONE_ITEM = ITEMS.registerSimpleBlockItem(UNDERSIDE_STONE);
+    public static final DeferredItem<BlockItem> UNDERSIDE_MOSS_ITEM = ITEMS.registerSimpleBlockItem(UNDERSIDE_MOSS);
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> THRESHOLD_GUARDIAN_EGG = ITEMS.register("threshold_guardian_spawn_egg",
+            () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(THRESHOLD_GUARDIAN, 0x2A2A34, 0xB060E8, new Item.Properties()));
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> THRESHOLD_SENTINEL_EGG = ITEMS.register("threshold_sentinel_spawn_egg",
+            () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(THRESHOLD_SENTINEL, 0x3A3A44, 0x7FE0FF, new Item.Properties()));
+
+    /** Якорь перемещения — цель печати «Перенос». */
+    public static final DeferredBlock<arcanum.staff.TravelAnchorBlock> TRAVEL_ANCHOR = BLOCKS.register("travel_anchor",
+            () -> new arcanum.staff.TravelAnchorBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.CRYING_OBSIDIAN).lightLevel(s -> 10)));
+    public static final DeferredItem<BlockItem> TRAVEL_ANCHOR_ITEM = ITEMS.registerSimpleBlockItem(TRAVEL_ANCHOR);
+
+    public static final Supplier<BlockEntityType<RunicWorkbenchBlockEntity>> RUNIC_WORKBENCH_BE = BLOCK_ENTITIES.register("runic_workbench",
+            () -> BlockEntityType.Builder.of(RunicWorkbenchBlockEntity::new, RUNIC_WORKBENCH.get()).build(null));
+    public static final Supplier<BlockEntityType<AuralStandBlockEntity>> AURAL_STAND_BE = BLOCK_ENTITIES.register("aural_stand",
+            () -> BlockEntityType.Builder.of(AuralStandBlockEntity::new, AURAL_STAND.get()).build(null));
+
+    public static final Supplier<EntityType<SparkProjectile>> SPARK = ENTITIES.register("spark",
+            () -> EntityType.Builder.<SparkProjectile>of(SparkProjectile::new, MobCategory.MISC)
+                    .sized(0.3f, 0.3f).clientTrackingRange(4).updateInterval(10).build(ArcanumMod.ID + ":spark"));
+    public static final Supplier<EntityType<WispLight>> WISP = ENTITIES.register("wisp",
+            () -> EntityType.Builder.<WispLight>of(WispLight::new, MobCategory.MISC)
+                    .sized(0.4f, 0.4f).clientTrackingRange(8).updateInterval(100).fireImmune().build(ArcanumMod.ID + ":wisp"));
+
+    public static final Supplier<MenuType<RunicWorkbenchMenu>> RUNIC_MENU = MENUS.register("runic_workbench",
+            () -> IMenuTypeExtension.create(RunicWorkbenchMenu::new));
+
+    // ---------- Скверна и очищение (веха 0.6) ----------
+    public static final DeferredBlock<CorruptedBlocks.Grass> CORRUPTED_GRASS = BLOCKS.register("corrupted_grass_block",
+            () -> new CorruptedBlocks.Grass(BlockBehaviour.Properties.ofFullCopy(Blocks.GRASS_BLOCK).randomTicks()));
+    public static final DeferredBlock<CorruptedBlocks.Leaves> CORRUPTED_LEAVES = BLOCKS.register("corrupted_leaves",
+            () -> new CorruptedBlocks.Leaves(BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_LEAVES).randomTicks()));
+    public static final DeferredBlock<CorruptedBlocks.Log> CORRUPTED_LOG = BLOCKS.register("corrupted_log",
+            () -> new CorruptedBlocks.Log(BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_LOG).randomTicks()));
+    public static final DeferredBlock<CorruptedBlocks.PurityFlower> PURITY_FLOWER = BLOCKS.register("purity_flower",
+            () -> new CorruptedBlocks.PurityFlower(BlockBehaviour.Properties.ofFullCopy(Blocks.DANDELION).randomTicks()));
+    public static final DeferredItem<BlockItem> CORRUPTED_GRASS_ITEM = ITEMS.registerSimpleBlockItem(CORRUPTED_GRASS);
+    public static final DeferredItem<BlockItem> CORRUPTED_LEAVES_ITEM = ITEMS.registerSimpleBlockItem(CORRUPTED_LEAVES);
+    public static final DeferredItem<BlockItem> CORRUPTED_LOG_ITEM = ITEMS.registerSimpleBlockItem(CORRUPTED_LOG);
+    public static final DeferredItem<BlockItem> PURITY_FLOWER_ITEM = ITEMS.registerSimpleBlockItem(PURITY_FLOWER);
+    public static final DeferredItem<PurifyingSaltItem> PURIFYING_SALT = ITEMS.register("purifying_salt",
+            () -> new PurifyingSaltItem(new Item.Properties()));
+
+    // ---------- Мир: руды (веха 1.0, раздел 17.1) ----------
+    /** Кластеры Шардита по первичным эссенциям: ключ — короткое имя эссенции ({@code ignis}). */
+    public static final Map<String, DeferredBlock<SharditeBlock>> SHARDITE = new LinkedHashMap<>();
+    public static final Map<String, DeferredItem<BlockItem>> SHARDITE_ITEMS = new LinkedHashMap<>();
+    /** Осколки Шардита — основной ресурс тира 0–1 и катализатор кристаллов эссенций. */
+    public static final Map<String, DeferredItem<Item>> SHARDS = new LinkedHashMap<>();
+
+    static {
+        for (String essence : SharditeMath.PRIMARY) {
+            DeferredBlock<SharditeBlock> block = BLOCKS.register(essence + "_shardite",
+                    () -> new SharditeBlock(essence, BlockBehaviour.Properties.ofFullCopy(Blocks.AMETHYST_CLUSTER)
+                            .lightLevel(s -> 4)));
+            SHARDITE.put(essence, block);
+            SHARDITE_ITEMS.put(essence, ITEMS.registerSimpleBlockItem(block));
+            SHARDS.put(essence, ITEMS.registerSimpleItem(essence + "_shard"));
+        }
+    }
+
+    public static final Supplier<SharditeFeature> SHARDITE_FEATURE = FEATURES.register("shardite",
+            () -> new SharditeFeature(NoneFeatureConfiguration.CODEC));
+
+    public static final DeferredBlock<DropExperienceBlock> SALT_ORE = BLOCKS.register("salt_ore",
+            () -> new DropExperienceBlock(UniformInt.of(0, 2), BlockBehaviour.Properties.ofFullCopy(Blocks.COAL_ORE)));
+    public static final DeferredBlock<DropExperienceBlock> DEEPSLATE_SALT_ORE = BLOCKS.register("deepslate_salt_ore",
+            () -> new DropExperienceBlock(UniformInt.of(0, 2), BlockBehaviour.Properties.ofFullCopy(Blocks.DEEPSLATE_COAL_ORE)));
+    public static final DeferredItem<BlockItem> SALT_ORE_ITEM = ITEMS.registerSimpleBlockItem(SALT_ORE);
+    public static final DeferredItem<BlockItem> DEEPSLATE_SALT_ORE_ITEM = ITEMS.registerSimpleBlockItem(DEEPSLATE_SALT_ORE);
+    /** Соль из соляной руды — катализатор Очищающей соли (9.6). */
+    public static final DeferredItem<Item> SALT = ITEMS.registerSimpleItem("salt");
+
+    // ---------- Мир: Серебрянник (веха 1.0, раздел 17.2) ----------
+    public static final DeferredRegister<PlacementModifierType<?>> PLACEMENT_MODIFIERS =
+            DeferredRegister.create(Registries.PLACEMENT_MODIFIER_TYPE, ArcanumMod.ID);
+    public static final Supplier<PlacementModifierType<AuraBaseFilter>> AURA_BASE_FILTER =
+            PLACEMENT_MODIFIERS.register("aura_base", () -> () -> AuraBaseFilter.CODEC);
+
+    public static final DeferredBlock<SilverwoodLog> SILVERWOOD_LOG = BLOCKS.register("silverwood_log",
+            () -> new SilverwoodLog(BlockBehaviour.Properties.ofFullCopy(Blocks.BIRCH_LOG).mapColor(MapColor.METAL)));
+    public static final DeferredBlock<SilverwoodLog> SILVERWOOD_WOOD = BLOCKS.register("silverwood_wood",
+            () -> new SilverwoodLog(BlockBehaviour.Properties.ofFullCopy(Blocks.BIRCH_WOOD).mapColor(MapColor.METAL)));
+    public static final DeferredBlock<RotatedPillarBlock> STRIPPED_SILVERWOOD_LOG = BLOCKS.register("stripped_silverwood_log",
+            () -> new RotatedPillarBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.STRIPPED_BIRCH_LOG)));
+    public static final DeferredBlock<RotatedPillarBlock> STRIPPED_SILVERWOOD_WOOD = BLOCKS.register("stripped_silverwood_wood",
+            () -> new RotatedPillarBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.STRIPPED_BIRCH_WOOD)));
+    public static final DeferredBlock<Block> SILVERWOOD_PLANKS = BLOCKS.register("silverwood_planks",
+            () -> new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.BIRCH_PLANKS)));
+    public static final DeferredBlock<LeavesBlock> SILVERWOOD_LEAVES = BLOCKS.register("silverwood_leaves",
+            () -> new LeavesBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.BIRCH_LEAVES)));
+    public static final DeferredBlock<SaplingBlock> SILVERWOOD_SAPLING = BLOCKS.register("silverwood_sapling",
+            () -> new SaplingBlock(Silverwood.GROWER, BlockBehaviour.Properties.ofFullCopy(Blocks.BIRCH_SAPLING)));
+    public static final DeferredBlock<FlowerPotBlock> POTTED_SILVERWOOD_SAPLING = BLOCKS.register("potted_silverwood_sapling",
+            () -> new FlowerPotBlock(() -> (FlowerPotBlock) Blocks.FLOWER_POT, SILVERWOOD_SAPLING,
+                    BlockBehaviour.Properties.ofFullCopy(Blocks.POTTED_BIRCH_SAPLING)));
+    public static final DeferredItem<BlockItem> SILVERWOOD_LOG_ITEM = ITEMS.registerSimpleBlockItem(SILVERWOOD_LOG);
+    public static final DeferredItem<BlockItem> SILVERWOOD_WOOD_ITEM = ITEMS.registerSimpleBlockItem(SILVERWOOD_WOOD);
+    public static final DeferredItem<BlockItem> STRIPPED_SILVERWOOD_LOG_ITEM = ITEMS.registerSimpleBlockItem(STRIPPED_SILVERWOOD_LOG);
+    public static final DeferredItem<BlockItem> STRIPPED_SILVERWOOD_WOOD_ITEM = ITEMS.registerSimpleBlockItem(STRIPPED_SILVERWOOD_WOOD);
+    public static final DeferredItem<BlockItem> SILVERWOOD_PLANKS_ITEM = ITEMS.registerSimpleBlockItem(SILVERWOOD_PLANKS);
+    public static final DeferredItem<BlockItem> SILVERWOOD_LEAVES_ITEM = ITEMS.registerSimpleBlockItem(SILVERWOOD_LEAVES);
+    public static final DeferredItem<BlockItem> SILVERWOOD_SAPLING_ITEM = ITEMS.registerSimpleBlockItem(SILVERWOOD_SAPLING);
+    // ---------- Дистилляция и банки (веха 1.0, раздел 12) ----------
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<JarData>> JAR_DATA =
+            COMPONENTS.register("jar", () -> DataComponentType.<JarData>builder()
+                    .persistent(JarData.CODEC).networkSynchronized(JarData.STREAM_CODEC).build());
+    public static final DeferredBlock<EssenceJarBlock> ESSENCE_JAR = BLOCKS.register("essence_jar",
+            () -> new EssenceJarBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.GLASS).strength(0.5f)));
+    public static final DeferredBlock<DistillerBlock> DISTILLER = BLOCKS.register("distiller",
+            () -> new DistillerBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.COPPER_BLOCK).noOcclusion()));
+    public static final DeferredBlock<FilterColumnBlock> FILTER_COLUMN = BLOCKS.register("filter_column",
+            () -> new FilterColumnBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.COPPER_BLOCK).noOcclusion()));
+    public static final DeferredItem<EssenceJarItem> ESSENCE_JAR_ITEM = ITEMS.register("essence_jar",
+            () -> new EssenceJarItem(ESSENCE_JAR.get(), new Item.Properties().stacksTo(16)));
+    public static final DeferredItem<BlockItem> DISTILLER_ITEM = ITEMS.registerSimpleBlockItem(DISTILLER);
+    public static final DeferredItem<BlockItem> FILTER_COLUMN_ITEM = ITEMS.registerSimpleBlockItem(FILTER_COLUMN);
+    /** Шлак Скверны — вычищается из фильтр-колонны; в тигле даёт эссенцию Скверны. */
+    public static final DeferredItem<Item> CORRUPTION_SLAG = ITEMS.registerSimpleItem("corruption_slag");
+    public static final Supplier<BlockEntityType<EssenceJarBlockEntity>> ESSENCE_JAR_BE = BLOCK_ENTITIES.register("essence_jar",
+            () -> BlockEntityType.Builder.of(EssenceJarBlockEntity::new, ESSENCE_JAR.get()).build(null));
+    public static final Supplier<BlockEntityType<DistillerBlockEntity>> DISTILLER_BE = BLOCK_ENTITIES.register("distiller",
+            () -> BlockEntityType.Builder.of(DistillerBlockEntity::new, DISTILLER.get()).build(null));
+    public static final Supplier<BlockEntityType<FilterColumnBlockEntity>> FILTER_COLUMN_BE = BLOCK_ENTITIES.register("filter_column",
+            () -> BlockEntityType.Builder.of(FilterColumnBlockEntity::new, FILTER_COLUMN.get()).build(null));
+
+    // Яйца призыва порченых мобов (для творческого режима и проверки)
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> CORRUPTED_BEAST_EGG = ITEMS.register("corrupted_beast_spawn_egg",
+            () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(CORRUPTED_BEAST, 0x4A2A5A, 0x9A3BC0, new Item.Properties()));
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> WHISPERER_EGG = ITEMS.register("whisperer_spawn_egg",
+            () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(WHISPERER, 0x1A1A24, 0xE8E8FF, new Item.Properties()));
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> CREEPING_SLIME_EGG = ITEMS.register("creeping_slime_spawn_egg",
+            () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(CREEPING_SLIME, 0x6A2A8A, 0xC060F0, new Item.Properties()));
+
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> TUMOR_EGG = ITEMS.register("tumor_spawn_egg",
+            () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(TUMOR, 0x5A1A4A, 0xD04080, new Item.Properties()));
+    // существа мира (п. 4.75)
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> ETHER_MOTH_EGG = ITEMS.register("ether_moth_spawn_egg",
+            () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(ETHER_MOTH, 0x8C7658, 0xFFE290, new Item.Properties()));
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> SHARDBACK_EGG = ITEMS.register("shardback_spawn_egg",
+            () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(SHARDBACK, 0x443E38, 0x8ABA4A, new Item.Properties()));
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> STORM_WISP_EGG = ITEMS.register("storm_wisp_spawn_egg",
+            () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(STORM_WISP, 0x2A3042, 0x9AD8FF, new Item.Properties()));
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> GROVE_KEEPER_EGG = ITEMS.register("grove_keeper_spawn_egg",
+            () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(GROVE_KEEPER, 0x7E8490, 0x6E9C94, new Item.Properties()));
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> VOID_RAY_EGG = ITEMS.register("void_ray_spawn_egg",
+            () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(VOID_RAY, 0x24183A, 0xC8A8FF, new Item.Properties()));
+
+    /** Безмолвная пыль (7.3): откалывается от Безмолвного узла; ресурс анти-магических вещей. */
+    public static final DeferredItem<Item> SILENT_DUST = ITEMS.registerSimpleItem("silent_dust");
+    /** Ядро узла (7.3, тир 3): из обычного или яркого узла, разрушенного Безмолвным оружием. */
+    public static final DeferredItem<Item> NODE_CORE = ITEMS.register("node_core",
+            () -> new Item(new Item.Properties().stacksTo(16).rarity(net.minecraft.world.item.Rarity.UNCOMMON)));
+
+    /** Наложенные алтарём свойства (11.5): «Эфирная заточка» и др. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<arcanum.infusion.InfusionData>> INFUSIONS =
+            COMPONENTS.register("infusions", () -> DataComponentType.<arcanum.infusion.InfusionData>builder()
+                    .persistent(arcanum.infusion.InfusionData.CODEC).networkSynchronized(arcanum.infusion.InfusionData.STREAM_CODEC).build());
+
+    // ---------- Плетение (веха 0.5, раздел 6) ----------
+    public static final DeferredBlock<arcanum.weave.ResearchTableBlock> RESEARCH_TABLE = BLOCKS.register("research_table",
+            () -> new arcanum.weave.ResearchTableBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_PLANKS).noOcclusion()));
+    public static final DeferredItem<BlockItem> RESEARCH_TABLE_ITEM = ITEMS.registerSimpleBlockItem(RESEARCH_TABLE);
+    public static final Supplier<BlockEntityType<arcanum.weave.ResearchTableBlockEntity>> RESEARCH_TABLE_BE = BLOCK_ENTITIES.register("research_table",
+            () -> BlockEntityType.Builder.of(arcanum.weave.ResearchTableBlockEntity::new, RESEARCH_TABLE.get()).build(null));
+    /** Пергамент — 1 на попытку Плетения (6.3). */
+    public static final DeferredItem<Item> PARCHMENT = ITEMS.registerSimpleItem("parchment");
+    /** Перо с чернилами — прочность 100, 1 за каждую выложенную клетку (6.3). */
+    public static final DeferredItem<Item> QUILL = ITEMS.register("quill", () -> new Item(new Item.Properties().durability(100)));
+
+    // ---------- Трубки, насос и сифон (веха 1.0, раздел 12.2–12.3) ----------
+    public static final DeferredBlock<TubeBlock> TUBE = BLOCKS.register("essence_tube",
+            () -> new TubeBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.COPPER_BLOCK).strength(1f).noOcclusion()));
+    public static final DeferredBlock<ValveBlock> VALVE = BLOCKS.register("essence_valve",
+            () -> new ValveBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.COPPER_BLOCK).strength(1f).noOcclusion()));
+    public static final DeferredBlock<FilterTubeBlock> FILTER_TUBE = BLOCKS.register("filter_tube",
+            () -> new FilterTubeBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.COPPER_BLOCK).strength(1f).noOcclusion()));
+    public static final DeferredBlock<PumpBlock> PUMP = BLOCKS.register("suction_pump",
+            () -> new PumpBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.COPPER_BLOCK)));
+    public static final DeferredBlock<SiphonBlock> SIPHON = BLOCKS.register("siphon",
+            () -> new SiphonBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.COPPER_BLOCK).noOcclusion()));
+    public static final DeferredItem<BlockItem> TUBE_ITEM = ITEMS.registerSimpleBlockItem(TUBE);
+    public static final DeferredItem<BlockItem> VALVE_ITEM = ITEMS.registerSimpleBlockItem(VALVE);
+    public static final DeferredItem<BlockItem> FILTER_TUBE_ITEM = ITEMS.registerSimpleBlockItem(FILTER_TUBE);
+    public static final DeferredItem<BlockItem> PUMP_ITEM = ITEMS.registerSimpleBlockItem(PUMP);
+    public static final DeferredItem<BlockItem> SIPHON_ITEM = ITEMS.registerSimpleBlockItem(SIPHON);
+    public static final Supplier<BlockEntityType<TubeBlockEntity>> TUBE_BE = BLOCK_ENTITIES.register("essence_tube",
+            () -> BlockEntityType.Builder.of(TubeBlockEntity::new, TUBE.get(), VALVE.get(), FILTER_TUBE.get()).build(null));
+    public static final Supplier<BlockEntityType<PumpBlockEntity>> PUMP_BE = BLOCK_ENTITIES.register("suction_pump",
+            () -> BlockEntityType.Builder.of(PumpBlockEntity::new, PUMP.get()).build(null));
+    public static final Supplier<BlockEntityType<SiphonBlockEntity>> SIPHON_BE = BLOCK_ENTITIES.register("siphon",
+            () -> BlockEntityType.Builder.of(SiphonBlockEntity::new, SIPHON.get()).build(null));
+
+    // ---------- Ритуальный алтарь и Звёздное серебро (веха 1.0, разделы 11 и 8.1) ----------
+    public static final DeferredBlock<RitualMatrixBlock> RITUAL_MATRIX = BLOCKS.register("ritual_matrix",
+            () -> new RitualMatrixBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.AMETHYST_BLOCK).noOcclusion().lightLevel(s -> 9)));
+    public static final DeferredBlock<PedestalBlock> PEDESTAL = BLOCKS.register("altar_pedestal",
+            () -> new PedestalBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.STONE_BRICKS).noOcclusion()));
+    public static final DeferredItem<BlockItem> RITUAL_MATRIX_ITEM = ITEMS.registerSimpleBlockItem(RITUAL_MATRIX);
+    public static final DeferredItem<BlockItem> PEDESTAL_ITEM = ITEMS.registerSimpleBlockItem(PEDESTAL);
+    public static final Supplier<BlockEntityType<RitualMatrixBlockEntity>> RITUAL_MATRIX_BE = BLOCK_ENTITIES.register("ritual_matrix",
+            () -> BlockEntityType.Builder.of(RitualMatrixBlockEntity::new, RITUAL_MATRIX.get()).build(null));
+    public static final Supplier<BlockEntityType<PedestalBlockEntity>> PEDESTAL_BE = BLOCK_ENTITIES.register("altar_pedestal",
+            () -> BlockEntityType.Builder.of(PedestalBlockEntity::new, PEDESTAL.get()).build(null));
+    public static final Supplier<RecipeType<AltarRecipe>> ALTAR_TYPE = RECIPE_TYPES.register("altar",
+            () -> RecipeType.simple(ArcanumMod.rl("altar")));
+    public static final Supplier<RecipeSerializer<AltarRecipe>> ALTAR_SERIALIZER = RECIPE_SERIALIZERS.register("altar",
+            AltarRecipe.Serializer::new);
+    /** Звёздное серебро (9.6, 17.1): материал тира 2 — варится в тигле из железа с Магией, Металлом и Светом. */
+    public static final DeferredItem<Item> STARSILVER_INGOT = ITEMS.registerSimpleItem("starsilver_ingot");
+    public static final DeferredItem<StaffPartItem> STARSILVER_SHAFT = ITEMS.register("starsilver_shaft",
+            () -> new StaffPartItem("tooltip.arcanum.starsilver_shaft", new Item.Properties()));
+    public static final DeferredItem<StaffPartItem> STARSILVER_CAP = ITEMS.register("starsilver_cap",
+            () -> new StaffPartItem("tooltip.arcanum.starsilver_cap", new Item.Properties()));
+
+    // ---------- Эфирная сталь (веха 2.0, тир 3: разделы 8.1, 16.2, 20.1–20.2) ----------
+    public static final DeferredRegister<net.minecraft.world.item.ArmorMaterial> ARMOR_MATERIALS =
+            DeferredRegister.create(Registries.ARMOR_MATERIAL, ArcanumMod.ID);
+    /** Слиток варится в тигле из Звёздного серебра (8.1–20.1 не говорят как — п. 4.22 плана). */
+    public static final DeferredItem<Item> ETHER_STEEL_INGOT = ITEMS.register("ether_steel_ingot",
+            () -> new Item(new Item.Properties().rarity(net.minecraft.world.item.Rarity.UNCOMMON)));
+    public static final DeferredItem<StaffPartItem> ETHER_STEEL_SHAFT = ITEMS.register("ether_steel_shaft",
+            () -> new StaffPartItem("tooltip.arcanum.ether_steel_shaft", new Item.Properties()));
+    public static final DeferredItem<StaffPartItem> ETHER_STEEL_CAP = ITEMS.register("ether_steel_cap",
+            () -> new StaffPartItem("tooltip.arcanum.ether_steel_cap", new Item.Properties()));
+    // ---------- Фокус-кузня и Эфирная батарея (тир 3, разделы 8.2–8.3) ----------
+    /** Модификаторы печати (id SigilMod). */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<java.util.List<String>>> SIGIL_MODS =
+            COMPONENTS.register("sigil_mods", () -> DataComponentType.<java.util.List<String>>builder()
+                    .persistent(com.mojang.serialization.Codec.STRING.listOf())
+                    .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.STRING_UTF8.apply(net.minecraft.network.codec.ByteBufCodecs.list())).build());
+    /** Запас Эфирной батареи. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Float>> STORED_ETHER =
+            COMPONENTS.register("stored_ether", () -> DataComponentType.<Float>builder()
+                    .persistent(com.mojang.serialization.Codec.FLOAT).networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.FLOAT).build());
+    public static final DeferredBlock<arcanum.staff.FocusForgeBlock> FOCUS_FORGE = BLOCKS.register("focus_forge",
+            () -> new arcanum.staff.FocusForgeBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.SMITHING_TABLE).strength(3f).lightLevel(s -> 5)));
+    public static final DeferredItem<BlockItem> FOCUS_FORGE_ITEM = ITEMS.registerSimpleBlockItem(FOCUS_FORGE);
+    public static final Supplier<BlockEntityType<arcanum.staff.FocusForgeBlockEntity>> FOCUS_FORGE_BE = BLOCK_ENTITIES.register("focus_forge",
+            () -> BlockEntityType.Builder.of(arcanum.staff.FocusForgeBlockEntity::new, FOCUS_FORGE.get()).build(null));
+    public static final Supplier<MenuType<arcanum.staff.FocusForgeMenu>> FOCUS_FORGE_MENU = MENUS.register("focus_forge",
+            () -> IMenuTypeExtension.create(arcanum.staff.FocusForgeMenu::new));
+    /** Стол печатей (п. 4.68): вставлять, вынимать и выбирать печати посоха в окне. */
+    public static final DeferredBlock<arcanum.staff.SigilTableBlock> SIGIL_TABLE = BLOCKS.register("sigil_table",
+            () -> new arcanum.staff.SigilTableBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.LECTERN).strength(2.5f).noOcclusion().lightLevel(s -> 4)));
+    public static final DeferredItem<BlockItem> SIGIL_TABLE_ITEM = ITEMS.registerSimpleBlockItem(SIGIL_TABLE);
+    public static final Supplier<MenuType<arcanum.staff.SigilTableMenu>> SIGIL_TABLE_MENU = MENUS.register("sigil_table",
+            () -> IMenuTypeExtension.create(arcanum.staff.SigilTableMenu::new));
+    public static final DeferredItem<arcanum.staff.EtherBatteryItem> ETHER_BATTERY = ITEMS.register("ether_battery",
+            () -> new arcanum.staff.EtherBatteryItem(new Item.Properties().stacksTo(1)));
+    // Гнёзда печатей (п. 4.61): +1 гнездо посоху — латунное до 5, звёздное до 7, эфирное до 10.
+    public static final DeferredItem<arcanum.staff.SigilSocketItem> BRASS_SOCKET = ITEMS.register("brass_sigil_socket",
+            () -> new arcanum.staff.SigilSocketItem(5, new Item.Properties()));
+    public static final DeferredItem<arcanum.staff.SigilSocketItem> STAR_SOCKET = ITEMS.register("star_sigil_socket",
+            () -> new arcanum.staff.SigilSocketItem(7, new Item.Properties()));
+    public static final DeferredItem<arcanum.staff.SigilSocketItem> ETHER_SOCKET = ITEMS.register("ether_sigil_socket",
+            () -> new arcanum.staff.SigilSocketItem(10, new Item.Properties().rarity(net.minecraft.world.item.Rarity.UNCOMMON)));
+
+    /** Счётчик ударов меча Эфирной стали до волны. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> STRIKES =
+            COMPONENTS.register("strikes", () -> DataComponentType.<Integer>builder()
+                    .persistent(com.mojang.serialization.Codec.INT).networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.VAR_INT).build());
+    public static final DeferredItem<arcanum.gear.EtherTools.Pickaxe> ETHER_STEEL_PICKAXE = ITEMS.register("ether_steel_pickaxe",
+            () -> new arcanum.gear.EtherTools.Pickaxe(new Item.Properties()));
+    public static final DeferredItem<arcanum.gear.EtherTools.Axe> ETHER_STEEL_AXE = ITEMS.register("ether_steel_axe",
+            () -> new arcanum.gear.EtherTools.Axe(new Item.Properties()));
+    public static final DeferredItem<arcanum.gear.EtherTools.Shovel> ETHER_STEEL_SHOVEL = ITEMS.register("ether_steel_shovel",
+            () -> new arcanum.gear.EtherTools.Shovel(new Item.Properties()));
+    public static final DeferredItem<arcanum.gear.EtherTools.Sword> ETHER_STEEL_SWORD = ITEMS.register("ether_steel_sword",
+            () -> new arcanum.gear.EtherTools.Sword(new Item.Properties()));
+    /** Латы: защита как у алмаза (3/6/8/3, прочность 2), чары 18. */
+    public static final DeferredHolder<net.minecraft.world.item.ArmorMaterial, net.minecraft.world.item.ArmorMaterial> ETHER_STEEL_ARMOR =
+            ARMOR_MATERIALS.register("ether_steel", () -> new net.minecraft.world.item.ArmorMaterial(
+                    net.minecraft.Util.make(new java.util.EnumMap<>(net.minecraft.world.item.ArmorItem.Type.class), m -> {
+                        m.put(net.minecraft.world.item.ArmorItem.Type.BOOTS, 3);
+                        m.put(net.minecraft.world.item.ArmorItem.Type.LEGGINGS, 6);
+                        m.put(net.minecraft.world.item.ArmorItem.Type.CHESTPLATE, 8);
+                        m.put(net.minecraft.world.item.ArmorItem.Type.HELMET, 3);
+                        m.put(net.minecraft.world.item.ArmorItem.Type.BODY, 11);
+                    }), 18, net.minecraft.sounds.SoundEvents.ARMOR_EQUIP_NETHERITE,
+                    () -> net.minecraft.world.item.crafting.Ingredient.of(ETHER_STEEL_INGOT.get()),
+                    java.util.List.of(new net.minecraft.world.item.ArmorMaterial.Layer(ArcanumMod.rl("ether_steel"))), 2.0f, 0.0f));
+    public static final Map<net.minecraft.world.item.ArmorItem.Type, DeferredItem<arcanum.gear.EtherArmorItem>> ETHER_STEEL_ARMOR_ITEMS =
+            new java.util.EnumMap<>(net.minecraft.world.item.ArmorItem.Type.class);
+
+    static {
+        for (var type : new net.minecraft.world.item.ArmorItem.Type[]{net.minecraft.world.item.ArmorItem.Type.HELMET,
+                net.minecraft.world.item.ArmorItem.Type.CHESTPLATE, net.minecraft.world.item.ArmorItem.Type.LEGGINGS,
+                net.minecraft.world.item.ArmorItem.Type.BOOTS}) {
+            ETHER_STEEL_ARMOR_ITEMS.put(type, ITEMS.register("ether_steel_" + type.getName(),
+                    () -> new arcanum.gear.EtherArmorItem(ETHER_STEEL_ARMOR, type,
+                            new Item.Properties().durability(type.getDurability(35)))));
+        }
+    }
+
+    // ---------- Пустотная материя и детали посоха тира 4 (8.1, 20.1–20.2) ----------
+    public static final DeferredItem<Item> VOID_MATTER_INGOT = ITEMS.register("void_matter_ingot",
+            () -> new Item(new Item.Properties().rarity(net.minecraft.world.item.Rarity.RARE).fireResistant()));
+    public static final DeferredItem<StaffPartItem> VOID_SHAFT = ITEMS.register("void_shaft",
+            () -> new StaffPartItem("tooltip.arcanum.void_shaft", new Item.Properties().fireResistant()));
+    public static final DeferredItem<StaffPartItem> WEAVER_SHAFT = ITEMS.register("weaver_shaft",
+            () -> new StaffPartItem("tooltip.arcanum.weaver_shaft", new Item.Properties().rarity(net.minecraft.world.item.Rarity.EPIC).fireResistant()));
+    public static final DeferredItem<StaffPartItem> SILENT_CAP = ITEMS.register("silent_cap",
+            () -> new StaffPartItem("tooltip.arcanum.silent_cap", new Item.Properties().rarity(net.minecraft.world.item.Rarity.RARE)));
+    public static final DeferredItem<arcanum.gear.VoidGear.Pickaxe> VOID_PICKAXE = ITEMS.register("void_matter_pickaxe",
+            () -> new arcanum.gear.VoidGear.Pickaxe(new Item.Properties()));
+    public static final DeferredItem<arcanum.gear.VoidGear.Axe> VOID_AXE = ITEMS.register("void_matter_axe",
+            () -> new arcanum.gear.VoidGear.Axe(new Item.Properties()));
+    public static final DeferredItem<arcanum.gear.VoidGear.Shovel> VOID_SHOVEL = ITEMS.register("void_matter_shovel",
+            () -> new arcanum.gear.VoidGear.Shovel(new Item.Properties()));
+    public static final DeferredItem<arcanum.gear.VoidGear.Sword> VOID_SWORD = ITEMS.register("void_matter_sword",
+            () -> new arcanum.gear.VoidGear.Sword(new Item.Properties()));
+    /** Облачение Пустоты: как незерит (3/6/8/3, прочность 3, отбрасывание 0.1), чары 15. */
+    public static final DeferredHolder<net.minecraft.world.item.ArmorMaterial, net.minecraft.world.item.ArmorMaterial> VOID_ARMOR =
+            ARMOR_MATERIALS.register("void", () -> new net.minecraft.world.item.ArmorMaterial(
+                    net.minecraft.Util.make(new java.util.EnumMap<>(net.minecraft.world.item.ArmorItem.Type.class), m -> {
+                        m.put(net.minecraft.world.item.ArmorItem.Type.BOOTS, 3);
+                        m.put(net.minecraft.world.item.ArmorItem.Type.LEGGINGS, 6);
+                        m.put(net.minecraft.world.item.ArmorItem.Type.CHESTPLATE, 8);
+                        m.put(net.minecraft.world.item.ArmorItem.Type.HELMET, 3);
+                        m.put(net.minecraft.world.item.ArmorItem.Type.BODY, 11);
+                    }), 15, net.minecraft.sounds.SoundEvents.ARMOR_EQUIP_NETHERITE,
+                    () -> net.minecraft.world.item.crafting.Ingredient.of(VOID_MATTER_INGOT.get()),
+                    java.util.List.of(new net.minecraft.world.item.ArmorMaterial.Layer(ArcanumMod.rl("void"))), 3.0f, 0.1f));
+    public static final Map<net.minecraft.world.item.ArmorItem.Type, DeferredItem<arcanum.gear.VoidGear.Armor>> VOID_ARMOR_ITEMS =
+            new java.util.EnumMap<>(net.minecraft.world.item.ArmorItem.Type.class);
+
+    static {
+        for (var type : new net.minecraft.world.item.ArmorItem.Type[]{net.minecraft.world.item.ArmorItem.Type.HELMET,
+                net.minecraft.world.item.ArmorItem.Type.CHESTPLATE, net.minecraft.world.item.ArmorItem.Type.LEGGINGS,
+                net.minecraft.world.item.ArmorItem.Type.BOOTS}) {
+            VOID_ARMOR_ITEMS.put(type, ITEMS.register("void_" + type.getName(),
+                    () -> new arcanum.gear.VoidGear.Armor(VOID_ARMOR, type, new Item.Properties().durability(type.getDurability(37)))));
+        }
+    }
+
+    // ---------- Безделушки и утилиты (20.3–20.4) ----------
+    public static final DeferredItem<arcanum.gear.Utilities.ReserveAmulet> RESERVE_AMULET = ITEMS.register("reserve_amulet",
+            () -> new arcanum.gear.Utilities.ReserveAmulet(new Item.Properties().stacksTo(1)));
+    public static final DeferredItem<arcanum.gear.Utilities.StepRing> STEP_RING = ITEMS.register("step_ring",
+            () -> new arcanum.gear.Utilities.StepRing(new Item.Properties().stacksTo(1)));
+    public static final DeferredItem<arcanum.gear.Utilities.VisionMap> VISION_MAP = ITEMS.register("vision_map",
+            () -> new arcanum.gear.Utilities.VisionMap(new Item.Properties().stacksTo(1)));
+    public static final DeferredItem<arcanum.gear.Utilities.BottomlessBag> BOTTOMLESS_BAG = ITEMS.register("bottomless_bag",
+            () -> new arcanum.gear.Utilities.BottomlessBag(new Item.Properties().stacksTo(1)));
+    public static final DeferredBlock<arcanum.gear.Utilities.EtherLampBlock> ETHER_LAMP = BLOCKS.register("ether_lamp",
+            () -> new arcanum.gear.Utilities.EtherLampBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.SEA_LANTERN).lightLevel(s -> 15)));
+    public static final DeferredItem<BlockItem> ETHER_LAMP_ITEM = ITEMS.registerSimpleBlockItem(ETHER_LAMP);
+    public static final Supplier<BlockEntityType<arcanum.gear.Utilities.EtherLampBlockEntity>> ETHER_LAMP_BE = BLOCK_ENTITIES.register("ether_lamp",
+            () -> BlockEntityType.Builder.of(arcanum.gear.Utilities.EtherLampBlockEntity::new, ETHER_LAMP.get()).build(null));
+
+    // ---------- Защита от Скверны и «Связывание» (веха 1.0, разделы 15 и 2.3) ----------
+    /** Сколько Скверны держит Тотем-поглотитель; переносится вместе с предметом. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Float>> ABSORBED =
+            COMPONENTS.register("absorbed", () -> DataComponentType.<Float>builder()
+                    .persistent(com.mojang.serialization.Codec.FLOAT)
+                    .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.FLOAT).build());
+    public static final DeferredBlock<AbsorberTotemBlock> ABSORBER_TOTEM = BLOCKS.register("absorber_totem",
+            () -> new AbsorberTotemBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.POLISHED_DEEPSLATE).noOcclusion()));
+    public static final DeferredBlock<PurityWardBlock> PURITY_WARD = BLOCKS.register("purity_ward",
+            () -> new PurityWardBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.CALCITE).noOcclusion().lightLevel(s -> 7)));
+    public static final DeferredItem<AbsorberTotemItem> ABSORBER_TOTEM_ITEM = ITEMS.register("absorber_totem",
+            () -> new AbsorberTotemItem(ABSORBER_TOTEM.get(), new Item.Properties().stacksTo(1)));
+    public static final DeferredItem<BlockItem> PURITY_WARD_ITEM = ITEMS.registerSimpleBlockItem(PURITY_WARD);
+    public static final Supplier<BlockEntityType<AbsorberTotemBlockEntity>> ABSORBER_TOTEM_BE = BLOCK_ENTITIES.register("absorber_totem",
+            () -> BlockEntityType.Builder.of(AbsorberTotemBlockEntity::new, ABSORBER_TOTEM.get()).build(null));
+    public static final Supplier<BlockEntityType<PurityWardBlockEntity>> PURITY_WARD_BE = BLOCK_ENTITIES.register("purity_ward",
+            () -> BlockEntityType.Builder.of(PurityWardBlockEntity::new, PURITY_WARD.get()).build(null));
+    /** Зелье «Ясный разум» (15): −5 липкого Помутнения. */
+    public static final DeferredItem<arcanum.warp.ClearMindItem> CLEAR_MIND = ITEMS.register("clear_mind_draught",
+            () -> new arcanum.warp.ClearMindItem(new Item.Properties().stacksTo(16)));
+    /** Пустое ядро — итог ритуала «Связывание» (гейт тира 2), заготовка ядер големов тира 3 (11.5, 16.1). */
+    public static final DeferredItem<Item> EMPTY_CORE = ITEMS.registerSimpleItem("empty_core");
+
+    /** Древко тира 2 (8.1): ёмкость 75, в руке медленно заряжается от ауры. */
+    public static final DeferredItem<StaffPartItem> SILVERWOOD_SHAFT = ITEMS.register("silverwood_shaft",
+            () -> new StaffPartItem("tooltip.arcanum.silverwood_shaft", new Item.Properties()));
+
+    // ---------- Големы (веха 2.0, раздел 16) ----------
+    public static final Supplier<EntityType<arcanum.golem.GolemEntity>> GOLEM = ENTITIES.register("golem",
+            () -> EntityType.Builder.<arcanum.golem.GolemEntity>of(arcanum.golem.GolemEntity::new, MobCategory.MISC)
+                    .sized(0.8f, 1.5f).eyeHeight(1.25f).clientTrackingRange(10).build(ArcanumMod.ID + ":golem"));
+    /** Пустые оболочки — по одной на материал тела (16.2). */
+    public static final Map<arcanum.golem.GolemMaterial, DeferredBlock<arcanum.golem.GolemShellBlock>> GOLEM_SHELLS =
+            new java.util.EnumMap<>(arcanum.golem.GolemMaterial.class);
+    public static final Map<arcanum.golem.GolemMaterial, DeferredItem<BlockItem>> GOLEM_SHELL_ITEMS =
+            new java.util.EnumMap<>(arcanum.golem.GolemMaterial.class);
+    /** Ядра поведения (16.3) — делаются на алтаре из Пустого ядра. */
+    public static final Map<arcanum.golem.GolemCore, DeferredItem<arcanum.golem.GolemCoreItem>> GOLEM_CORES =
+            new java.util.EnumMap<>(arcanum.golem.GolemCore.class);
+
+    static {
+        for (arcanum.golem.GolemMaterial m : arcanum.golem.GolemMaterial.values()) {
+            Block like = switch (m) {
+                case STRAW -> Blocks.HAY_BLOCK;
+                case CLAY -> Blocks.CLAY;
+                case WOOD -> Blocks.OAK_PLANKS;
+                case STONE -> Blocks.STONE;
+                case IRON, STARSILVER, ETHER_STEEL -> Blocks.IRON_BLOCK;
+            };
+            DeferredBlock<arcanum.golem.GolemShellBlock> block = BLOCKS.register("golem_shell_" + m.id,
+                    () -> new arcanum.golem.GolemShellBlock(m, BlockBehaviour.Properties.ofFullCopy(like).noOcclusion()));
+            GOLEM_SHELLS.put(m, block);
+            GOLEM_SHELL_ITEMS.put(m, ITEMS.registerSimpleBlockItem(block));
+        }
+        for (arcanum.golem.GolemCore c : arcanum.golem.GolemCore.values()) {
+            GOLEM_CORES.put(c, ITEMS.register(c.id + "_core",
+                    () -> new arcanum.golem.GolemCoreItem(c, new Item.Properties().stacksTo(16))));
+        }
+    }
+
+    /** Печати-метки (16.4): отправка, приём, запрос, зона. */
+    public static final Map<arcanum.golem.SealKind, DeferredBlock<arcanum.golem.GolemSealBlock>> GOLEM_SEALS =
+            new java.util.EnumMap<>(arcanum.golem.SealKind.class);
+    public static final Map<arcanum.golem.SealKind, DeferredItem<BlockItem>> GOLEM_SEAL_ITEMS =
+            new java.util.EnumMap<>(arcanum.golem.SealKind.class);
+
+    static {
+        for (arcanum.golem.SealKind k : arcanum.golem.SealKind.values()) {
+            DeferredBlock<arcanum.golem.GolemSealBlock> block = BLOCKS.register("golem_seal_" + k.id,
+                    () -> new arcanum.golem.GolemSealBlock(k, BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_PRESSURE_PLATE)
+                            .noOcclusion().strength(0.3f)));
+            GOLEM_SEALS.put(k, block);
+            GOLEM_SEAL_ITEMS.put(k, ITEMS.registerSimpleBlockItem(block));
+        }
+    }
+
+    public static final Supplier<BlockEntityType<arcanum.golem.GolemSealBlockEntity>> GOLEM_SEAL_BE = BLOCK_ENTITIES.register("golem_seal",
+            () -> BlockEntityType.Builder.of(arcanum.golem.GolemSealBlockEntity::new,
+                    GOLEM_SEALS.values().stream().map(DeferredBlock::get).toArray(Block[]::new)).build(null));
+    public static final Supplier<MenuType<arcanum.golem.SealMenu>> SEAL_MENU = MENUS.register("golem_seal",
+            () -> IMenuTypeExtension.create(arcanum.golem.SealMenu::new));
+    /** Канал «Посоха голема» (0–15, цвет красителя). */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> GOLEM_CHANNEL =
+            COMPONENTS.register("golem_channel", () -> DataComponentType.<Integer>builder()
+                    .persistent(com.mojang.serialization.Codec.intRange(0, 15))
+                    .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.VAR_INT).build());
+    public static final DeferredItem<arcanum.golem.GolemStaffItem> GOLEM_STAFF = ITEMS.register("golem_staff",
+            () -> new arcanum.golem.GolemStaffItem(new Item.Properties().stacksTo(1)));
+    /** Улучшения големов (16.5). */
+    public static final Map<arcanum.golem.GolemUpgrade, DeferredItem<arcanum.golem.GolemUpgradeItem>> GOLEM_UPGRADES =
+            new java.util.EnumMap<>(arcanum.golem.GolemUpgrade.class);
+
+    static {
+        for (arcanum.golem.GolemUpgrade u : arcanum.golem.GolemUpgrade.values()) {
+            GOLEM_UPGRADES.put(u, ITEMS.register("golem_upgrade_" + u.id,
+                    () -> new arcanum.golem.GolemUpgradeItem(u, new Item.Properties().stacksTo(16))));
+        }
+    }
+
+    // Блоки
+    public static final DeferredBlock<CrucibleBlock> CRUCIBLE = BLOCKS.register("crucible",
+            () -> new CrucibleBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.CAULDRON)));
+
+    // Предметы
+    public static final DeferredItem<MonocleItem> MONOCLE = ITEMS.register("monocle",
+            () -> new MonocleItem(new Item.Properties().stacksTo(1)));
+    public static final DeferredItem<JournalItem> JOURNAL = ITEMS.register("journal",
+            () -> new JournalItem(new Item.Properties().stacksTo(1)));
+    /** Путеводитель арканиста (п. 4.69): справочник обо всём моде. */
+    public static final DeferredItem<arcanum.content.GuideBookItem> GUIDE_BOOK = ITEMS.register("guide_book",
+            () -> new arcanum.content.GuideBookItem(new Item.Properties().stacksTo(1)));
+    public static final DeferredItem<InsightDustItem> INSIGHT_DUST = ITEMS.register("insight_dust",
+            () -> new InsightDustItem(new Item.Properties()));
+    public static final DeferredItem<EssenceCrystalItem> ESSENCE_CRYSTAL = ITEMS.register("essence_crystal",
+            () -> new EssenceCrystalItem(new Item.Properties()));
+    public static final DeferredItem<FertilizerItem> FERTILIZER = ITEMS.register("alchemical_fertilizer",
+            () -> new FertilizerItem(new Item.Properties()));
+
+    // Блок-сущности
+    public static final Supplier<BlockEntityType<CrucibleBlockEntity>> CRUCIBLE_BE = BLOCK_ENTITIES.register("crucible",
+            () -> BlockEntityType.Builder.of(CrucibleBlockEntity::new, CRUCIBLE.get()).build(null));
+
+    // Attachments
+    /** Свой Якорь перемещения игрока (переживает смерть). */
+    public static final Supplier<AttachmentType<net.minecraft.core.GlobalPos>> ANCHOR = ATTACHMENTS.register("anchor",
+            () -> AttachmentType.builder(() -> net.minecraft.core.GlobalPos.of(net.minecraft.world.level.Level.OVERWORLD, net.minecraft.core.BlockPos.ZERO))
+                    .serialize(net.minecraft.core.GlobalPos.CODEC).copyOnDeath().build());
+    /** Откуда вошли в Изнанку — туда и вернёт портал (переживает смерть). */
+    public static final Supplier<AttachmentType<net.minecraft.core.GlobalPos>> UNDERSIDE_RETURN = ATTACHMENTS.register("underside_return",
+            () -> AttachmentType.builder(() -> net.minecraft.core.GlobalPos.of(net.minecraft.world.level.Level.OVERWORLD, net.minecraft.core.BlockPos.ZERO))
+                    .serialize(net.minecraft.core.GlobalPos.CODEC).copyOnDeath().build());
+    /** Где игрок вошёл в Изнанку (вход лабиринта или площадка) — там встаёт Сундук потерь. */
+    public static final Supplier<AttachmentType<net.minecraft.core.GlobalPos>> UNDERSIDE_ANCHOR = ATTACHMENTS.register("underside_anchor",
+            () -> AttachmentType.builder(() -> net.minecraft.core.GlobalPos.of(net.minecraft.world.level.Level.OVERWORLD, net.minecraft.core.BlockPos.ZERO))
+                    .serialize(net.minecraft.core.GlobalPos.CODEC).copyOnDeath().build());
+    /** Ключи Изнанки, сохранённые при смерти в Изнанке, — вернутся при возрождении. */
+    /** Сон Провала (14.2): откуда исчез игрок и когда проснётся. */
+    public static final Supplier<AttachmentType<arcanum.warp.Lapse.Dream>> WARP_DREAM = ATTACHMENTS.register("warp_dream",
+            () -> AttachmentType.builder(() -> new arcanum.warp.Lapse.Dream(net.minecraft.core.GlobalPos.of(net.minecraft.world.level.Level.OVERWORLD,
+                    net.minecraft.core.BlockPos.ZERO), 0f, 0f, 0L)).serialize(arcanum.warp.Lapse.Dream.CODEC).build());
+    /** Бездонный мешок (20.4): 54 слота, привязан к игроку — переживает смерть, как Сундук Края. */
+    public static final Supplier<AttachmentType<java.util.List<ItemStack>>> BAG_CONTENTS = ATTACHMENTS.register("bag_contents",
+            () -> AttachmentType.<java.util.List<ItemStack>>builder(() -> java.util.List.of())
+                    .serialize(ItemStack.OPTIONAL_CODEC.listOf()).copyOnDeath().build());
+    /** Аксессуары игрока (п. 4.63): голова, шея, два кольца — вкладка рядом с бронёй. */
+    public static final Supplier<AttachmentType<arcanum.accessory.Accessories.Handler>> ACCESSORIES = ATTACHMENTS.register("accessories",
+            () -> AttachmentType.serializable(arcanum.accessory.Accessories.Handler::new).build());
+    public static final Supplier<MenuType<arcanum.accessory.AccessoryMenu>> ACCESSORY_MENU = MENUS.register("accessories",
+            () -> IMenuTypeExtension.create(arcanum.accessory.AccessoryMenu::new));
+    /** Надевал ли игрок Облачение Пустоты (+3 постоянного Помутнения — один раз, 20.2). */
+    public static final Supplier<AttachmentType<Boolean>> VOID_WORN = ATTACHMENTS.register("void_worn",
+            () -> AttachmentType.builder(() -> false).serialize(com.mojang.serialization.Codec.BOOL).copyOnDeath().build());
+    public static final Supplier<AttachmentType<java.util.List<ItemStack>>> UNDERSIDE_KEPT = ATTACHMENTS.register("underside_kept",
+            () -> AttachmentType.<java.util.List<ItemStack>>builder(() -> java.util.List.of())
+                    .serialize(ItemStack.OPTIONAL_CODEC.listOf()).copyOnDeath().build());
+    public static final Supplier<AttachmentType<PlayerKnowledge>> KNOWLEDGE = ATTACHMENTS.register("knowledge",
+            () -> AttachmentType.builder(PlayerKnowledge::new).serialize(PlayerKnowledge.CODEC).copyOnDeath().build());
+    public static final Supplier<AttachmentType<ChunkAura>> CHUNK_AURA = ATTACHMENTS.register("chunk_aura",
+            () -> AttachmentType.builder(() -> ChunkAura.DEFAULT).serialize(ChunkAura.CODEC).build());
+
+    // Data Components
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<ResourceLocation>> ESSENCE_COMPONENT =
+            COMPONENTS.register("essence", () -> DataComponentType.<ResourceLocation>builder()
+                    .persistent(ResourceLocation.CODEC).networkSynchronized(ResourceLocation.STREAM_CODEC).build());
+    /** Лабиринт, который помнит Ключ Изнанки: чанк начала структуры. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Long>> KEY_LABYRINTH =
+            COMPONENTS.register("labyrinth", () -> DataComponentType.<Long>builder()
+                    .persistent(com.mojang.serialization.Codec.LONG).networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.VAR_LONG).build());
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<StaffData>> STAFF_DATA =
+            COMPONENTS.register("staff", () -> DataComponentType.<StaffData>builder()
+                    .persistent(StaffData.CODEC).networkSynchronized(StaffData.STREAM_CODEC).build());
+
+    // Рецепты
+    public static final Supplier<RecipeType<CrucibleRecipe>> CRUCIBLE_TYPE = RECIPE_TYPES.register("crucible",
+            () -> RecipeType.simple(ArcanumMod.rl("crucible")));
+    public static final Supplier<RecipeSerializer<CrucibleRecipe>> CRUCIBLE_SERIALIZER = RECIPE_SERIALIZERS.register("crucible",
+            CrucibleRecipe.Serializer::new);
+    public static final Supplier<RecipeType<RunicRecipe>> RUNIC_TYPE = RECIPE_TYPES.register("runic",
+            () -> RecipeType.simple(ArcanumMod.rl("runic")));
+    public static final Supplier<RecipeSerializer<RunicRecipe>> RUNIC_SERIALIZER = RECIPE_SERIALIZERS.register("runic",
+            RunicRecipe.Serializer::new);
+
+    // Вкладка творческого режима
+    public static final Supplier<CreativeModeTab> TAB = TABS.register("main", () -> CreativeModeTab.builder()
+            .title(Component.translatable("itemGroup.arcanum"))
+            .icon(() -> new ItemStack(MONOCLE.get()))
+            .displayItems((params, out) -> {
+                out.accept(MONOCLE.get());
+                out.accept(GUIDE_BOOK.get());
+                out.accept(JOURNAL.get());
+                out.accept(INSIGHT_DUST.get());
+                out.accept(FERTILIZER.get());
+                out.accept(RUNIC_WORKBENCH_ITEM.get());
+                out.accept(RESEARCH_TABLE_ITEM.get());
+                out.accept(PARCHMENT.get());
+                out.accept(QUILL.get());
+                out.accept(AURAL_STAND_ITEM.get());
+                out.accept(OAK_SHAFT.get());
+                out.accept(BONE_SHAFT.get());
+                out.accept(COPPER_CAP.get());
+                out.accept(GOLD_CAP.get());
+                out.accept(BALANCED_CORE.get());
+                out.accept(StaffItem.assemble(StaffParts.Shaft.OAK, StaffParts.Cap.COPPER, "arcanum:ignis", 25f));
+                out.accept(StaffItem.assemble(StaffParts.Shaft.BONE, StaffParts.Cap.GOLD, StaffParts.BALANCED, 50f));
+                out.accept(SIGIL_TABLE_ITEM.get());
+                out.accept(SIGIL_SPARK.get());
+                out.accept(SIGIL_RIFT.get());
+                out.accept(SIGIL_GUST.get());
+                out.accept(SIGIL_LANTERN.get());
+                ADV_SIGILS.values().forEach(i -> out.accept(i.get()));
+                out.accept(BRASS_SOCKET.get());
+                out.accept(STAR_SOCKET.get());
+                out.accept(ETHER_SOCKET.get());
+                out.accept(TRAVEL_ANCHOR_ITEM.get());
+                out.accept(THRESHOLD_CORE_ITEM.get());
+                out.accept(THRESHOLD_HEART.get());
+                out.accept(VOID_DUST.get());
+                out.accept(UNDERSIDE_KEY.get());
+                out.accept(ETHER_STONE_ITEM.get());
+                out.accept(UNDERSIDE_STONE_ITEM.get());
+                out.accept(UNDERSIDE_MOSS_ITEM.get());
+                out.accept(STEADFAST_MASONRY_ITEM.get());
+                out.accept(STEADFAST_RUNE_ITEM.get());
+                out.accept(TRAP_RUNE_ITEM.get());
+                out.accept(LABYRINTH_HEART_ITEM.get());
+                out.accept(LOCK_PEDESTAL_ITEM.get());
+                out.accept(MIRROR_ITEM.get());
+                out.accept(BEAM_EMITTER_ITEM.get());
+                out.accept(BEAM_RECEIVER_ITEM.get());
+                out.accept(VAULT_SEAL_ITEM.get());
+                out.accept(MOTHER_OF_SLIME_EGG.get());
+                out.accept(SLIME_DAUGHTER_EGG.get());
+                out.accept(CAUSTIC_DROP.get());
+                out.accept(MIRE_KNOT.get());
+                out.accept(BROOD_SEED.get());
+                out.accept(BROOD_HEART.get());
+                out.accept(HUSH_ECHO.get());
+                out.accept(WHISPER_ECHO.get());
+                out.accept(HYMN_ECHO.get());
+                out.accept(CHOIR_BELL.get());
+                out.accept(CORRUPTION_CORE.get());
+                out.accept(SILENT_SHARD.get());
+                out.accept(SILENT_AMULET.get());
+                out.accept(WEAVE_ANCHOR_ITEM.get());
+                out.accept(WEAVE_NODE_ITEM.get());
+                out.accept(WORLD_THREAD.get());
+                out.accept(CROWN_OF_SILENCE.get());
+                out.accept(VOID_MATTER_INGOT.get());
+                out.accept(VOID_SHAFT.get());
+                out.accept(WEAVER_SHAFT.get());
+                out.accept(SILENT_CAP.get());
+                out.accept(RESERVE_AMULET.get());
+                out.accept(STEP_RING.get());
+                out.accept(VISION_MAP.get());
+                out.accept(BOTTOMLESS_BAG.get());
+                out.accept(ETHER_LAMP_ITEM.get());
+                out.accept(STAR_ORE_ITEM.get());
+                out.accept(MERCURY_STONE_ITEM.get());
+                out.accept(STAR_FRAGMENT.get());
+                out.accept(QUICKSILVER.get());
+                out.accept(NIGHT_BLOOM_ITEM.get());
+                out.accept(CORPSE_FLOWER_ITEM.get());
+                out.accept(NODE_STONE_ITEM.get());
+                out.accept(JOURNAL_SCRAPS.get());
+                out.accept(STAR_CHART.get());
+                out.accept(FORBIDDEN_SCROLL.get());
+                out.accept(VOID_PICKAXE.get());
+                out.accept(VOID_AXE.get());
+                out.accept(VOID_SHOVEL.get());
+                out.accept(VOID_SWORD.get());
+                for (var t : VOID_ARMOR_ITEMS.values()) out.accept(t.get());
+                out.accept(StaffItem.assemble(StaffParts.Shaft.WEAVER, StaffParts.Cap.SILENT, StaffParts.BALANCED, 1000f));
+                out.accept(THRESHOLD_GUARDIAN_EGG.get());
+                out.accept(THRESHOLD_SENTINEL_EGG.get());
+                out.accept(PURITY_FLOWER_ITEM.get());
+                out.accept(PURIFYING_SALT.get());
+                out.accept(CORRUPTED_GRASS_ITEM.get());
+                out.accept(CORRUPTED_LEAVES_ITEM.get());
+                out.accept(CORRUPTED_LOG_ITEM.get());
+                SHARDITE_ITEMS.values().forEach(i -> out.accept(i.get()));
+                SHARDS.values().forEach(i -> out.accept(i.get()));
+                out.accept(SALT_ORE_ITEM.get());
+                out.accept(DEEPSLATE_SALT_ORE_ITEM.get());
+                out.accept(SALT.get());
+                out.accept(SILVERWOOD_SAPLING_ITEM.get());
+                out.accept(SILVERWOOD_LOG_ITEM.get());
+                out.accept(SILVERWOOD_WOOD_ITEM.get());
+                out.accept(STRIPPED_SILVERWOOD_LOG_ITEM.get());
+                out.accept(STRIPPED_SILVERWOOD_WOOD_ITEM.get());
+                out.accept(SILVERWOOD_PLANKS_ITEM.get());
+                out.accept(SILVERWOOD_LEAVES_ITEM.get());
+                out.accept(SILVERWOOD_SHAFT.get());
+                out.accept(DISTILLER_ITEM.get());
+                out.accept(FILTER_COLUMN_ITEM.get());
+                out.accept(ESSENCE_JAR_ITEM.get());
+                out.accept(CORRUPTION_SLAG.get());
+                out.accept(TUBE_ITEM.get());
+                out.accept(VALVE_ITEM.get());
+                out.accept(FILTER_TUBE_ITEM.get());
+                out.accept(PUMP_ITEM.get());
+                out.accept(SIPHON_ITEM.get());
+                out.accept(STARSILVER_INGOT.get());
+                out.accept(RITUAL_MATRIX_ITEM.get());
+                out.accept(PEDESTAL_ITEM.get());
+                out.accept(STARSILVER_SHAFT.get());
+                out.accept(STARSILVER_CAP.get());
+                out.accept(ETHER_STEEL_INGOT.get());
+                out.accept(FOCUS_FORGE_ITEM.get());
+                out.accept(ETHER_BATTERY.get());
+                out.accept(ETHER_STEEL_SHAFT.get());
+                out.accept(ETHER_STEEL_CAP.get());
+                out.accept(StaffItem.assemble(StaffParts.Shaft.ETHER_STEEL, StaffParts.Cap.ETHER_STEEL, StaffParts.BALANCED, 250f));
+                out.accept(ETHER_STEEL_PICKAXE.get());
+                out.accept(ETHER_STEEL_AXE.get());
+                out.accept(ETHER_STEEL_SHOVEL.get());
+                out.accept(ETHER_STEEL_SWORD.get());
+                ETHER_STEEL_ARMOR_ITEMS.values().forEach(i -> out.accept(i.get()));
+                out.accept(StaffItem.assemble(StaffParts.Shaft.STARSILVER, StaffParts.Cap.STARSILVER, StaffParts.BALANCED, 120f));
+                out.accept(StaffItem.assemble(StaffParts.Shaft.SILVERWOOD, StaffParts.Cap.GOLD, StaffParts.BALANCED, 75f));
+                out.accept(ABSORBER_TOTEM_ITEM.get());
+                out.accept(PURITY_WARD_ITEM.get());
+                out.accept(EMPTY_CORE.get());
+                out.accept(CLEAR_MIND.get());
+                out.accept(CORRUPTED_BEAST_EGG.get());
+                out.accept(WHISPERER_EGG.get());
+                out.accept(CREEPING_SLIME_EGG.get());
+                out.accept(TUMOR_EGG.get());
+                out.accept(ETHER_MOTH_EGG.get());
+                out.accept(SHARDBACK_EGG.get());
+                out.accept(STORM_WISP_EGG.get());
+                out.accept(GROVE_KEEPER_EGG.get());
+                out.accept(VOID_RAY_EGG.get());
+                out.accept(SILENT_DUST.get());
+                out.accept(NODE_CORE.get());
+                GOLEM_SHELL_ITEMS.values().forEach(i -> out.accept(i.get()));
+                GOLEM_CORES.values().forEach(i -> out.accept(i.get()));
+                out.accept(GOLEM_STAFF.get());
+                GOLEM_SEAL_ITEMS.values().forEach(i -> out.accept(i.get()));
+                GOLEM_UPGRADES.values().forEach(i -> out.accept(i.get()));
+                params.holders().lookup(ESSENCE_KEY).ifPresent(lookup -> lookup.listElementIds()
+                        .map(ResourceKey::location).sorted()
+                        .forEach(id -> out.accept(EssenceCrystalItem.of(id))));
+            })
+            .build());
+
+    public static void register(IEventBus bus) {
+        PARTICLES.register(bus);
+        ARMOR_MATERIALS.register(bus);
+        MOB_EFFECTS.register(bus);
+        BLOCKS.register(bus);
+        ITEMS.register(bus);
+        BLOCK_ENTITIES.register(bus);
+        ATTACHMENTS.register(bus);
+        COMPONENTS.register(bus);
+        RECIPE_TYPES.register(bus);
+        RECIPE_SERIALIZERS.register(bus);
+        SOUNDS.register(bus);
+        TABS.register(bus);
+        ENTITIES.register(bus);
+        FEATURES.register(bus);
+        STRUCTURE_TYPES.register(bus);
+        STRUCTURE_PIECES.register(bus);
+        MENUS.register(bus);
+        PLACEMENT_MODIFIERS.register(bus);
+    }
+}

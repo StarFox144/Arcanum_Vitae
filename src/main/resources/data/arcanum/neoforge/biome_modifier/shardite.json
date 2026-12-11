@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#minecraft:is_overworld",
+  "features": "arcanum:shardite",
+  "step": "underground_decoration"
+}

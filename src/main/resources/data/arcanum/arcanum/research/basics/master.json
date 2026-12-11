@@ -1,0 +1,13 @@
+{
+  "tab": "arcanum:basics",
+  "position": [8, 4],
+  "icon": { "item": "arcanum:empty_core" },
+  "parents": ["arcanum:basics/adept", "arcanum:artifacts/binding"],
+  "stages": [
+    { "requirements": [
+        { "type": "craft", "item": "arcanum:empty_core" },
+        { "type": "craft", "item": "#arcanum:blight_protection" } ],
+      "pages": ["arcanum:basics/master/1"] }
+  ],
+  "rewards": { "points": { "arcanum:basics": { "theory": 5 } } }
+}

@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [ { "item": "arcanum:hush_echo" }, { "item": "arcanum:whisper_echo" }, { "item": "arcanum:hymn_echo" },
+                   { "item": "minecraft:amethyst_shard" } ],
+  "result": { "id": "arcanum:choir_bell", "count": 1 }
+}

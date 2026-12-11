@@ -1,0 +1,11 @@
+{
+  "tab": "arcanum:golems",
+  "position": [5, 6],
+  "icon": { "item": "arcanum:guard_core" },
+  "parents": ["arcanum:golems/golemancy"],
+  "stages": [
+    { "requirements": [ { "type": "craft", "item": "minecraft:shield" },
+                        { "type": "weave", "anchors": ["arcanum:telum", "arcanum:tutela", "arcanum:machina"], "radius": 5 } ],
+      "pages": ["arcanum:golems/guard/1", { "recipe": "arcanum:altar/guard_core" }] }
+  ]
+}

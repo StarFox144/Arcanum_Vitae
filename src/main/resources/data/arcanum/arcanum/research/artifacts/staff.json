@@ -1,0 +1,14 @@
+{
+  "tab": "arcanum:artifacts",
+  "position": [2, 0],
+  "icon": { "item": "arcanum:oak_shaft" },
+  "parents": ["arcanum:artifacts/runic_workbench"],
+  "stages": [
+    { "requirements": [
+        { "type": "craft", "item": "arcanum:runic_workbench" },
+        { "type": "points", "category": "arcanum:artifacts", "kind": "observation", "amount": 3 } ],
+      "pages": ["arcanum:artifacts/staff/1", { "recipe": "arcanum:runic/oak_shaft" }, { "recipe": "arcanum:runic/copper_cap" },
+                "arcanum:artifacts/staff/2"] }
+  ],
+  "rewards": { "points": { "arcanum:artifacts": { "theory": 2 } } }
+}

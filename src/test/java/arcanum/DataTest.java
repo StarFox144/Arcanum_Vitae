@@ -1,0 +1,1143 @@
+package arcanum;
+
+import arcanum.essence.logic.EssenceTree;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.stream.Stream;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * Data-тесты (раздел 26 плана): проверяют сами JSON-файлы мода, без запуска игры.
+ * Ловят битые ссылки между эссенциями, записями журнала, рецептами и переводами.
+ */
+class DataTest {
+    private static final Path DATA = Path.of("src/main/resources/data/arcanum");
+    private static final Path ASSETS = Path.of("src/main/resources/assets/arcanum");
+
+    private static final Map<String, JsonObject> essences = new TreeMap<>();
+    private static final Map<String, JsonObject> research = new TreeMap<>();
+    private static final Map<String, JsonObject> crucibleRecipes = new TreeMap<>();
+    /** Имена существ из ENTITIES.register("…") в Reg.java и русский перевод — для страниц бестиария. */
+    private static final Set<String> ENTITY_IDS = new HashSet<>();
+    private static JsonObject RU;
+
+    @BeforeAll
+    static void load() throws IOException {
+        read(DATA.resolve("arcanum/essence"), essences);
+        read(DATA.resolve("arcanum/research"), research);
+        read(DATA.resolve("recipe/crucible"), crucibleRecipes);
+        var m = java.util.regex.Pattern.compile("\\bENTITIES\\.register\\(\"([a-z_]+)\"")
+                .matcher(Files.readString(Path.of("src/main/java/arcanum/core/Reg.java"), StandardCharsets.UTF_8));
+        while (m.find()) ENTITY_IDS.add(m.group(1));
+        RU = json(ASSETS.resolve("lang/ru_ru.json"));
+    }
+
+    private static void read(Path dir, Map<String, JsonObject> into) throws IOException {
+        try (Stream<Path> files = Files.walk(dir)) {
+            for (Path p : files.filter(f -> f.toString().endsWith(".json")).toList()) {
+                String rel = dir.relativize(p).toString().replace('\\', '/');
+                into.put("arcanum:" + rel.substring(0, rel.length() - 5), json(p));
+            }
+        }
+    }
+
+    private static JsonObject json(Path p) throws IOException {
+        return JsonParser.parseString(Files.readString(p, StandardCharsets.UTF_8)).getAsJsonObject();
+    }
+
+    private static EssenceTree tree() {
+        Map<String, List<String>> parents = new HashMap<>();
+        essences.forEach((id, obj) -> {
+            List<String> ps = new ArrayList<>();
+            obj.getAsJsonArray("parents").forEach(e -> ps.add(e.getAsString()));
+            parents.put(id, ps);
+        });
+        return new EssenceTree(parents);
+    }
+
+    @Test
+    void essenceTreeIsValid() {
+        EssenceTree tree = tree();
+        assertEquals(List.of(), tree.validate());
+        assertEquals(42, essences.size());
+        Map<Integer, Integer> byTier = new TreeMap<>();
+        for (String id : tree.ids()) byTier.merge(tree.tier(id), 1, Integer::sum);
+        // 6 первичных + 12 + 13 + 11, глубина дерева не больше 4 (раздел 3.3 плана).
+        assertEquals(Map.of(1, 6, 2, 12, 3, 13, 4, 11), byTier);
+        essences.forEach((id, obj) -> assertEquals(tree.tier(id), obj.get("tier").getAsInt(), "tier у " + id));
+    }
+
+    @Test
+    void essenceColorsAreUnique() {
+        Set<String> colors = new HashSet<>();
+        essences.forEach((id, obj) -> assertTrue(colors.add(obj.get("color").getAsString()), "цвет повторяется: " + id));
+    }
+
+    @Test
+    void compositionsReferenceKnownEssences() throws IOException {
+        for (String kind : List.of("items", "entities", "bonuses")) {
+            Set<String> targets = new HashSet<>();
+            List<JsonElement> entries = new ArrayList<>();
+            try (Stream<Path> files = Files.list(DATA.resolve("arcanum/essences/" + kind))) {
+                for (Path p : files.filter(f -> f.toString().endsWith(".json")).toList()) json(p).getAsJsonArray("entries").forEach(entries::add);
+            }
+            for (JsonElement el : entries) {
+                JsonObject entry = el.getAsJsonObject();
+                String target = entry.get("target").getAsString();
+                assertTrue(targets.add(target), "состав назначен дважды: " + target);
+                JsonObject ess = entry.getAsJsonObject("essences");
+                assertTrue(ess.size() >= 1 && ess.size() <= 6, target);
+                for (var e : ess.entrySet()) {
+                    assertTrue(essences.containsKey(e.getKey()), target + " → неизвестная эссенция " + e.getKey());
+                    int amount = e.getValue().getAsInt();
+                    assertTrue(amount >= 1 && amount <= 64, target);
+                }
+            }
+        }
+    }
+
+    @Test
+    void researchGraphIsConsistent() {
+        Set<String> positions = new HashSet<>();
+        research.forEach((id, obj) -> {
+            obj.getAsJsonArray("parents").forEach(p ->
+                    assertTrue(research.containsKey(p.getAsString()), id + " → нет родителя " + p.getAsString()));
+            String tab = obj.get("tab").getAsString();
+            assertTrue(id.startsWith(tab + "/"), id + " лежит не в папке своей вкладки");
+            assertTrue(positions.add(tab + obj.getAsJsonArray("position")), id + ": позиция занята другой записью");
+            for (JsonElement st : obj.getAsJsonArray("stages")) {
+                for (JsonElement r : st.getAsJsonObject().getAsJsonArray("requirements")) {
+                    JsonObject req = r.getAsJsonObject();
+                    if (req.get("type").getAsString().equals("essence")) {
+                        assertTrue(essences.containsKey(req.get("essence").getAsString()), id);
+                    }
+                    if (req.get("type").getAsString().equals("weave")) {
+                        // Плетение (6.4): 2–5 якорей из известных эссенций, напрямую не родственных (иначе задача в одну пару), радиус 3–5.
+                        List<String> anchors = new ArrayList<>();
+                        req.getAsJsonArray("anchors").forEach(a -> anchors.add(a.getAsString()));
+                        assertTrue(anchors.size() >= 2 && anchors.size() <= 5, id + ": якорей должно быть 2–5");
+                        EssenceTree t = tree();
+                        for (String a : anchors) {
+                            assertTrue(essences.containsKey(a), id + " → неизвестный якорь " + a);
+                            for (String b : anchors) if (!a.equals(b)) assertTrue(!t.related(a, b), id + ": якоря " + a + " и " + b + " родственны напрямую");
+                        }
+                        int radius = req.has("radius") ? req.get("radius").getAsInt() : 3;
+                        assertTrue(radius >= 3 && radius <= 5, id + ": радиус поля 3–5");
+                    }
+                }
+            }
+        });
+        // Нет циклов по родителям: от любой записи можно дойти до корня.
+        for (String id : research.keySet()) {
+            Set<String> seen = new HashSet<>();
+            List<String> stack = new ArrayList<>(List.of(id));
+            while (!stack.isEmpty()) {
+                String cur = stack.remove(stack.size() - 1);
+                research.get(cur).getAsJsonArray("parents").forEach(p -> {
+                    assertTrue(!p.getAsString().equals(id), "цикл в записях: " + id);
+                    if (seen.add(p.getAsString())) stack.add(p.getAsString());
+                });
+            }
+        }
+    }
+
+    @Test
+    void crucibleRecipesAreSound() {
+        assertTrue(crucibleRecipes.size() >= 43);
+        crucibleRecipes.forEach((id, obj) -> {
+            assertEquals("arcanum:crucible", obj.get("type").getAsString());
+            // Каждый рецепт привязан к существующему исследованию (раздел 26 плана).
+            assertTrue(research.containsKey(obj.get("research").getAsString()), id + " → нет записи");
+            int total = 0;
+            for (var e : obj.getAsJsonObject("essences").entrySet()) {
+                assertTrue(essences.containsKey(e.getKey()), id + " → неизвестная эссенция " + e.getKey());
+                total += e.getValue().getAsInt();
+            }
+            assertTrue(total > 0 && total <= 500, id + ": стоимость должна помещаться в тигель");
+        });
+    }
+
+    /** Рецепты рунического верстака: записи и эссенции существуют, символы шаблона описаны в key, результат — предмет мода с переводом. */
+    @Test
+    void runicRecipesAreSound() throws IOException {
+        Map<String, JsonObject> runic = new TreeMap<>();
+        read(DATA.resolve("recipe/runic"), runic);
+        JsonObject ru = json(ASSETS.resolve("lang/ru_ru.json"));
+        assertTrue(runic.size() >= 10, "ожидались рецепты тира 1");
+        runic.forEach((id, r) -> {
+            if (r.has("research")) assertTrue(research.containsKey(r.get("research").getAsString()), id + " → нет записи " + r.get("research"));
+            if (r.has("crystals")) {
+                for (var e : r.getAsJsonObject("crystals").entrySet()) {
+                    assertTrue(essences.containsKey(e.getKey()), id + " → неизвестная эссенция " + e.getKey());
+                    assertTrue(e.getValue().getAsInt() > 0, id);
+                }
+            }
+            double ether = r.has("ether") ? r.get("ether").getAsDouble() : 0;
+            assertTrue(ether >= 0 && ether <= 50, id + ": эфир рецепта тира 1 должен помещаться в посох (≤ 50)");
+            JsonObject key = r.getAsJsonObject("key");
+            for (JsonElement row : r.getAsJsonArray("pattern")) {
+                for (char c : row.getAsString().toCharArray()) {
+                    assertTrue(c == ' ' || key.has(String.valueOf(c)), id + ": символ '" + c + "' не описан в key");
+                }
+            }
+            String result = r.getAsJsonObject("result").get("id").getAsString();
+            String path = result.substring(result.indexOf(':') + 1);
+            assertTrue(ru.has("item.arcanum." + path) || ru.has("block.arcanum." + path), id + " → нет перевода результата " + result);
+        });
+    }
+
+    /** Рецепты алтаря (11.5): запись существует, сложность 1–20, не больше 12 компонентов, эссенции известны. */
+    @Test
+    void altarRecipesAreSound() throws IOException {
+        Map<String, JsonObject> altar = new TreeMap<>();
+        read(DATA.resolve("recipe/altar"), altar);
+        JsonObject ru = json(ASSETS.resolve("lang/ru_ru.json"));
+        assertTrue(altar.size() >= 2, "ожидались рецепты алтаря");
+        altar.forEach((id, r) -> {
+            assertTrue(r.has("research") && research.containsKey(r.get("research").getAsString()), id + " → нет записи " + r.get("research"));
+            int difficulty = r.get("difficulty").getAsInt();
+            assertTrue(difficulty >= 1 && difficulty <= 20, id + ": сложность вне 1–20");
+            assertTrue(r.has("center"), id + ": нет основы");
+            int components = r.has("components") ? r.getAsJsonArray("components").size() : 0;
+            assertTrue(components <= 12, id + ": больше 12 внешних пьедесталов");
+            int units = 0;
+            for (var e : r.getAsJsonObject("essences").entrySet()) {
+                assertTrue(essences.containsKey(e.getKey()), id + " → неизвестная эссенция " + e.getKey());
+                units += e.getValue().getAsInt();
+            }
+            assertTrue(units > 0, id + ": ритуал без эссенций");
+            if (r.has("effect")) {
+                // Ритуал-действие (Очищение): предмета нет, у действия должно быть название.
+                String eff = r.get("effect").getAsString();
+                assertTrue(ru.has("ritual_effect.arcanum." + eff.substring(eff.indexOf(':') + 1)), id + " → нет перевода действия " + eff);
+                assertTrue(!r.has("result"), id + ": у ритуала-действия результата быть не должно");
+                return;
+            }
+            if (r.has("infusion")) {
+                // Наложение свойств (11.5): результат — сам центр со свойством; свойство должно иметь название и описание.
+                String inf = r.get("infusion").getAsString();
+                String key = "infusion.arcanum." + inf.substring(inf.indexOf(':') + 1);
+                assertTrue(ru.has(key) && ru.has(key + ".desc"), id + " → нет перевода свойства " + inf);
+                assertTrue(!r.has("result"), id + ": у наложения свойств результата быть не должно");
+                for (JsonElement c : r.getAsJsonArray("components")) {
+                    JsonObject o = c.getAsJsonObject();
+                    if (o.has("components") && o.getAsJsonObject("components").has("arcanum:essence")) {
+                        String ess = o.getAsJsonObject("components").get("arcanum:essence").getAsString();
+                        assertTrue(essences.containsKey(ess), id + " → кристалл неизвестной эссенции " + ess);
+                    }
+                }
+                return;
+            }
+            String result = r.getAsJsonObject("result").get("id").getAsString();
+            String path = result.substring(result.indexOf(':') + 1);
+            assertTrue(ru.has("item.arcanum." + path) || ru.has("block.arcanum." + path), id + " → нет перевода результата " + result);
+        });
+    }
+
+    /** База ауры по биомам: значения в пределах таблицы 7.1, цели — id или #тег. */
+    @Test
+    void auraBiomesAreSane() throws IOException {
+        JsonObject file = json(DATA.resolve("arcanum/aura_biomes/vanilla.json"));
+        Set<String> targets = new HashSet<>();
+        for (JsonElement el : file.getAsJsonArray("entries")) {
+            JsonObject e = el.getAsJsonObject();
+            String target = e.get("target").getAsString();
+            assertTrue(targets.add(target), "биом назначен дважды: " + target);
+            assertTrue(target.replace("#", "").contains(":"), "цель без namespace: " + target);
+            double base = e.get("base").getAsDouble();
+            assertTrue(base >= 50 && base <= 500, target + ": база вне 50…500");
+        }
+    }
+
+    /** Цепочка генерации узлов: модификатор биомов → placed_feature → configured_feature. */
+    @Test
+    void nodeWorldgenIsLinked() throws IOException {
+        Path mods = DATA.resolve("neoforge/biome_modifier");
+        int count = 0;
+        try (Stream<Path> files = Files.list(mods)) {
+            for (Path p : files.toList()) {
+                JsonObject mod = json(p);
+                if (mod.get("type").getAsString().equals("neoforge:add_spawns")) { // спавн существ мира (п. 4.75)
+                    for (JsonElement sp : mod.getAsJsonArray("spawners")) {
+                        String type = sp.getAsJsonObject().get("type").getAsString();
+                        assertTrue(Files.exists(DATA.resolve("loot_table/entities/" + type.substring("arcanum:".length()) + ".json")),
+                                p.getFileName() + " → нет моба (дропа) " + type);
+                    }
+                    String biomes = mod.get("biomes").getAsString();
+                    if (biomes.startsWith("#arcanum:")) {
+                        assertTrue(Files.exists(DATA.resolve("tags/worldgen/biome/" + biomes.substring("#arcanum:".length()) + ".json")),
+                                "нет тега " + biomes);
+                    }
+                    continue;
+                }
+                String placed = mod.get("features").getAsString();
+                Path placedFile = DATA.resolve("worldgen/placed_feature/" + placed.substring("arcanum:".length()) + ".json");
+                assertTrue(Files.exists(placedFile), p.getFileName() + " → нет " + placed);
+                String configured = json(placedFile).get("feature").getAsString();
+                assertTrue(Files.exists(DATA.resolve("worldgen/configured_feature/" + configured.substring("arcanum:".length()) + ".json")),
+                        placed + " → нет " + configured);
+                String biomes = mod.get("biomes").getAsString();
+                if (biomes.startsWith("#arcanum:")) {
+                    assertTrue(Files.exists(DATA.resolve("tags/worldgen/biome/" + biomes.substring("#arcanum:".length()) + ".json")),
+                            "нет тега " + biomes);
+                }
+                count++;
+            }
+        }
+        assertTrue(count >= 2, "ожидались модификаторы биомов для узлов");
+    }
+
+    /** {"recipe": id} должен указывать на файл рецепта мода, {"recipes": запись} — на запись, к которой привязаны рецепты тигля. */
+    @Test
+    void recipePagesPointToRealData() {
+        int pages = 0;
+        for (var en : research.entrySet()) {
+            for (JsonElement st : en.getValue().getAsJsonArray("stages")) {
+                for (JsonElement p : st.getAsJsonObject().getAsJsonArray("pages")) {
+                    if (p.isJsonPrimitive()) continue;
+                    JsonObject page = p.getAsJsonObject();
+                    pages++;
+                    if (page.has("recipe")) {
+                        String id = page.get("recipe").getAsString();
+                        assertTrue(id.startsWith("arcanum:"), en.getKey() + ": проверяются только рецепты мода, " + id);
+                        Path file = DATA.resolve("recipe/" + id.substring("arcanum:".length()) + ".json");
+                        assertTrue(Files.exists(file), en.getKey() + " → нет рецепта " + id);
+                    } else if (page.has("recipes")) {
+                        String target = page.get("recipes").getAsString();
+                        assertTrue(research.containsKey(target), en.getKey() + " → нет записи " + target);
+                        boolean any = crucibleRecipes.values().stream()
+                                .anyMatch(r -> r.has("research") && r.get("research").getAsString().equals(target));
+                        assertTrue(any, en.getKey() + " → к записи " + target + " не привязан ни один рецепт тигля");
+                    } else if (page.has("entity")) {
+                        // Страница бестиария (п. 4.43): существо мода с названием в обоих языках.
+                        String id = page.get("entity").getAsString();
+                        assertTrue(id.startsWith("arcanum:"), en.getKey() + ": бестиарий — только существа мода, " + id);
+                        String name = id.substring("arcanum:".length());
+                        assertTrue(ENTITY_IDS.contains(name), en.getKey() + " → нет существа " + id);
+                        assertTrue(RU.has("entity.arcanum." + name), en.getKey() + " → нет названия " + id);
+                    } else {
+                        assertTrue(page.has("text"), en.getKey() + ": неизвестный тип страницы " + page);
+                    }
+                }
+            }
+        }
+        assertTrue(pages >= 5, "страниц-рецептов меньше ожидаемого: " + pages);
+    }
+
+    @Test
+    void translationsAreComplete() throws IOException {
+        JsonObject ru = json(ASSETS.resolve("lang/ru_ru.json"));
+        JsonObject en = json(ASSETS.resolve("lang/en_us.json"));
+        assertEquals(ru.keySet(), en.keySet(), "ключи ru_ru и en_us должны совпадать");
+        for (String id : essences.keySet()) {
+            assertTrue(ru.has("essence.arcanum." + id.substring("arcanum:".length())), "нет названия эссенции " + id);
+        }
+        Set<String> tabs = new HashSet<>();
+        research.forEach((id, obj) -> {
+            String key = "research.arcanum." + id.substring("arcanum:".length()).replace('/', '.');
+            assertTrue(ru.has(key), "нет заголовка " + key);
+            assertTrue(ru.has(key + ".desc"), "нет описания " + key);
+            tabs.add(obj.get("tab").getAsString());
+            for (JsonElement st : obj.getAsJsonArray("stages")) {
+                st.getAsJsonObject().getAsJsonArray("pages").forEach(p -> {
+                    if (!p.isJsonPrimitive()) return; // страницы-рецепты проверяет recipePagesPointToRealData
+                    String page = "journal.arcanum." + p.getAsString().substring("arcanum:".length()).replace('/', '.');
+                    assertTrue(ru.has(page), "нет текста страницы " + page);
+                });
+            }
+        });
+        for (String tab : tabs) assertTrue(ru.has("research.tab.arcanum." + tab.substring("arcanum:".length())), tab);
+    }
+
+    /**
+     * Ресурсы ссылаются только на существующие файлы: состояния блоков → модели, модели → родители и текстуры.
+     * У каждого блока с loot-таблицей есть состояние и название. Нужен, пока текстуры — заглушки (п. 4.5 плана):
+     * при замене арта сломанная ссылка показала бы в игре чёрно-фиолетовый куб без единой ошибки сборки.
+     */
+    @Test
+    void modelsAndTexturesExist() throws IOException {
+        JsonObject ru = json(ASSETS.resolve("lang/ru_ru.json"));
+        int checked = 0;
+        try (Stream<Path> files = Files.list(ASSETS.resolve("blockstates"))) {
+            for (Path p : files.toList()) {
+                List<String> models = new ArrayList<>();
+                collect(json(p), "model", models);
+                assertTrue(!models.isEmpty(), p.getFileName() + ": нет моделей");
+                for (String m : models) {
+                    if (m.startsWith("arcanum:")) assertTrue(Files.exists(modelFile(m)), p.getFileName() + " → нет модели " + m);
+                }
+                checked++;
+            }
+        }
+        for (String dir : new String[]{"models/block", "models/item"}) {
+            try (Stream<Path> files = Files.list(ASSETS.resolve(dir))) {
+                for (Path p : files.filter(f -> f.toString().endsWith(".json")).toList()) {
+                    JsonObject model = json(p);
+                    if (model.has("parent") && model.get("parent").getAsString().startsWith("arcanum:")) {
+                        String parent = model.get("parent").getAsString();
+                        assertTrue(Files.exists(modelFile(parent)), p.getFileName() + " → нет родителя " + parent);
+                    }
+                    if (!model.has("textures")) continue;
+                    for (var t : model.getAsJsonObject("textures").entrySet()) {
+                        String tex = t.getValue().getAsString();
+                        if (!tex.startsWith("arcanum:")) continue;
+                        Path png = ASSETS.resolve("textures/" + tex.substring("arcanum:".length()) + ".png");
+                        assertTrue(Files.exists(png), p.getFileName() + " → нет текстуры " + tex);
+                    }
+                    checked++;
+                }
+            }
+        }
+        try (Stream<Path> files = Files.list(DATA.resolve("loot_table/blocks"))) {
+            for (Path p : files.toList()) {
+                String name = p.getFileName().toString().replace(".json", "");
+                assertTrue(Files.exists(ASSETS.resolve("blockstates/" + name + ".json")), "у блока " + name + " нет состояния");
+                assertTrue(ru.has("block.arcanum." + name), "у блока " + name + " нет названия");
+            }
+        }
+        assertTrue(checked > 40, "проверено подозрительно мало файлов: " + checked);
+    }
+
+
+    /**
+     * Знаки эссенций (веха «Арт», п. 4.33): у каждой эссенции мода есть клетка в атласе, порядок совпадает
+     * с {@code EssenceArt.ORDER}, клетки не пустые, а шрифт {@code arcanum:essences} отдаёт клетке i символ U+E000+i.
+     */
+    @Test
+    void essenceIconsCoverAllEssences() throws IOException {
+        Set<String> ids = new HashSet<>();
+        essences.keySet().forEach(id -> ids.add(id.substring("arcanum:".length())));
+        assertEquals(ids, new HashSet<>(arcanum.essence.EssenceArt.ORDER), "знаки и эссенции не совпадают");
+        assertEquals(ids.size(), arcanum.essence.EssenceArt.ORDER.size(), "в порядке знаков есть повтор");
+        int cell = arcanum.essence.EssenceArt.CELL, cols = arcanum.essence.EssenceArt.COLUMNS;
+        var atlas = javax.imageio.ImageIO.read(ASSETS.resolve("textures/font/essences.png").toFile());
+        int k = atlas.getWidth() / (cell * cols);  // п. 4.43: атлас может быть вдвое плотнее (Scale2x), размер в шрифте прежний
+        assertTrue(k >= 1 && atlas.getWidth() == cell * cols * k, "ширина атласа " + atlas.getWidth());
+        assertEquals(cell * arcanum.essence.EssenceArt.ROWS * k, atlas.getHeight());
+        for (int i = 0; i <= arcanum.essence.EssenceArt.UNKNOWN; i++) {
+            int opaque = 0;
+            for (int y = 0; y < cell * k; y++)
+                for (int x = 0; x < cell * k; x++) if ((atlas.getRGB((i % cols) * cell * k + x, (i / cols) * cell * k + y) >>> 24) > 0) opaque++;
+            assertTrue(opaque >= 12 * k * k, "клетка " + i + " почти пустая: " + opaque);
+        }
+        var provider = json(ASSETS.resolve("font/essences.json")).getAsJsonArray("providers").get(0).getAsJsonObject();
+        assertEquals("arcanum:font/essences.png", provider.get("file").getAsString());
+        assertEquals(cell, provider.get("height").getAsInt(), "высота знака в шрифте должна совпадать с клеткой — без масштаба");
+        var rows = provider.getAsJsonArray("chars");
+        assertEquals(arcanum.essence.EssenceArt.ROWS, rows.size());
+        for (int r = 0; r < rows.size(); r++) {
+            String row = rows.get(r).getAsString();
+            assertEquals(cols, row.length());
+            for (int c = 0; c < cols; c++) {
+                int i = r * cols + c;
+                char expected = i <= arcanum.essence.EssenceArt.UNKNOWN ? arcanum.essence.EssenceArt.glyph(i) : '\0';
+                assertEquals(expected, row.charAt(c), "клетка " + i);
+            }
+        }
+    }
+
+    /**
+     * Веха «Арт», п. 4.34: грань модели не берёт UV за краями спрайта. Деталь, вылезающая за блок (ручки тигля),
+     * без явного UV считает его по координатам, выходит за 0…16 и рисует пиксели соседнего спрайта атласа.
+     * Ещё — манифест tools/art_manifest.txt: всё, что пишет GenArt, на месте, упразднённые заглушки удалены.
+     */
+    /**
+     * Модели из Blender (п. 4.44, загрузчик neoforge:obj): OBJ и MTL на месте, у каждого материала есть текстура
+     * в JSON-модели, грани — треугольники или четырёхугольники (больше игра молча обрезает), вершины — около блока,
+     * UV — внутри спрайта.
+     */
+    @Test
+    void objModelsAreValid() throws IOException {
+        int models = 0;
+        List<Map.Entry<String, JsonObject>> found = new ArrayList<>();
+        // броня из OBJ (models/armor) с п. 4.51 — на GeckoLib, её проверяет gearGeoModelsMatchAnimations
+        for (String dir : new String[]{"models/block", "models/item"}) {
+            try (Stream<Path> files = Files.list(ASSETS.resolve(dir))) {
+                for (Path p : files.filter(f -> f.toString().endsWith(".json")).toList()) {
+                    JsonObject model = json(p);
+                    // OBJ — сама модель или её основа в neoforge:separate_transforms (оружие: 3D в руке, значок в GUI)
+                    if (model.has("base") && model.get("base").isJsonObject()) found.add(Map.entry(p.getFileName() + "#base", model.getAsJsonObject("base")));
+                    // посохи — neoforge:composite из OBJ-частей (древко, навершие, сердечник)
+                    if (model.has("children") && model.get("children").isJsonObject())
+                        for (var ch : model.getAsJsonObject("children").entrySet())
+                            if (ch.getValue().isJsonObject()) found.add(Map.entry(p.getFileName() + "#" + ch.getKey(), ch.getValue().getAsJsonObject()));
+                    found.add(Map.entry(p.getFileName().toString(), model));
+                }
+            }
+        }
+        for (var entry : found) {
+            {
+                JsonObject model = entry.getValue();
+                if (!model.has("loader") || !model.get("loader").getAsString().equals("neoforge:obj")) continue;
+                models++;
+                String name = entry.getKey();
+                assertTrue(model.has("flip_v") && model.get("flip_v").getAsBoolean(), name + ": развёртка Blender требует flip_v");
+                String obj = model.get("model").getAsString();
+                assertTrue(obj.startsWith("arcanum:"), name + ": " + obj);
+                Path objFile = ASSETS.resolve(obj.substring("arcanum:".length()));
+                assertTrue(Files.exists(objFile), name + " → нет " + obj);
+                List<String> lines = Files.readAllLines(objFile, StandardCharsets.UTF_8);
+                String lib = lines.stream().filter(l -> l.startsWith("mtllib ")).findFirst().orElseThrow().substring(7).trim();
+                Path mtl = objFile.resolveSibling(lib);
+                assertTrue(Files.exists(mtl), name + " → нет " + lib);
+                Map<String, String> maps = new HashMap<>();
+                String current = null;
+                for (String l : Files.readAllLines(mtl, StandardCharsets.UTF_8)) {
+                    if (l.startsWith("newmtl ")) current = l.substring(7).trim();
+                    if (l.startsWith("map_Kd ")) maps.put(current, l.substring(7).trim());
+                }
+                JsonObject tex = model.getAsJsonObject("textures");
+                for (String l : lines) {
+                    String[] t = l.trim().split("\s+");
+                    switch (t[0]) {
+                        case "usemtl" -> {
+                            String map = maps.get(t[1]);
+                            assertNotNull(map, name + ": материал " + t[1] + " не описан в " + lib);
+                            assertTrue(map.startsWith("#") && tex.has(map.substring(1)), name + ": нет текстуры " + map);
+                        }
+                        case "f" -> assertTrue(t.length == 4 || t.length == 5, name + ": грань из " + (t.length - 1) + " вершин");
+                        case "v" -> {
+                            for (int i = 1; i <= 3; i++) {
+                                double c = Double.parseDouble(t[i]);
+                                // как у JSON-моделей: −16…32
+                                assertTrue(c >= -1.0 && c <= 2.0, name + ": вершина далеко за блоком " + l);
+                            }
+                        }
+                        case "vt" -> {
+                            for (int i = 1; i <= 2; i++) {
+                                double c = Double.parseDouble(t[i]);
+                                assertTrue(c >= -1e-4 && c <= 1 + 1e-4, name + ": UV вне спрайта " + l);
+                            }
+                        }
+                        default -> {}
+                    }
+                }
+            }
+        }
+        assertTrue(models >= 4, "ожидались модели тигля из Blender");
+    }
+
+    @Test
+    void modelUvStaysInsideSprite() throws IOException {
+        int faces = 0;
+        try (Stream<Path> files = Files.list(ASSETS.resolve("models/block"))) {
+            for (Path p : files.filter(f -> f.toString().endsWith(".json")).toList()) {
+                JsonObject model = json(p);
+                if (!model.has("elements")) continue;
+                for (JsonElement el : model.getAsJsonArray("elements")) {
+                    JsonObject e = el.getAsJsonObject();
+                    var from = e.getAsJsonArray("from");
+                    var to = e.getAsJsonArray("to");
+                    double x0 = from.get(0).getAsDouble(), y0 = from.get(1).getAsDouble(), z0 = from.get(2).getAsDouble();
+                    double x1 = to.get(0).getAsDouble(), y1 = to.get(1).getAsDouble(), z1 = to.get(2).getAsDouble();
+                    for (var f : e.getAsJsonObject("faces").entrySet()) {
+                        JsonObject face = f.getValue().getAsJsonObject();
+                        double[] uv;
+                        if (face.has("uv")) {
+                            var a = face.getAsJsonArray("uv");
+                            uv = new double[]{a.get(0).getAsDouble(), a.get(1).getAsDouble(), a.get(2).getAsDouble(), a.get(3).getAsDouble()};
+                        } else {
+                            uv = switch (f.getKey()) {
+                                case "down" -> new double[]{x0, 16 - z1, x1, 16 - z0};
+                                case "up" -> new double[]{x0, z0, x1, z1};
+                                case "north" -> new double[]{16 - x1, 16 - y1, 16 - x0, 16 - y0};
+                                case "south" -> new double[]{x0, 16 - y1, x1, 16 - y0};
+                                case "west" -> new double[]{z0, 16 - y1, z1, 16 - y0};
+                                default -> new double[]{16 - z1, 16 - y1, 16 - z0, 16 - y0};
+                            };
+                        }
+                        for (double v : uv)
+                            assertTrue(v >= -1e-6 && v <= 16 + 1e-6, p.getFileName() + ": грань " + f.getKey() + " берёт UV за спрайтом: "
+                                    + java.util.Arrays.toString(uv));
+                        faces++;
+                    }
+                }
+            }
+        }
+        assertTrue(faces > 5, "проверено подозрительно мало граней: " + faces); // многие модели теперь OBJ (п. 4.44)
+        List<String> manifest = Files.readAllLines(Path.of("tools/art_manifest.txt"), StandardCharsets.UTF_8);
+        int owned = 0;
+        for (String line : manifest) {
+            if (line.isBlank() || line.startsWith("#")) continue;
+            Path png = ASSETS.resolve("textures/" + line.trim() + ".png");
+            if (Files.exists(png)) owned++;
+        }
+        assertTrue(owned > 40, "текстур арта подозрительно мало: " + owned);
+    }
+
+    /**
+     * Веха «Арт», п. 4.36: посох — в инвентаре плоские слои, в руке и на стойке 3D-модель (neoforge:separate_transforms).
+     * Переопределения покрывают все сочетания древка и навершия (7 × 5, кроме «по умолчанию»). С п. 4.52 3D-модель
+     * рисует StaffRenderer (основа — builtin/entity): для каждого сочетания должна быть модель staff3d_<древко>_<навершие>.
+     */
+    @Test
+    void staffModelsCoverAllCombos() throws IOException {
+        JsonObject root = json(ASSETS.resolve("models/item/staff.json"));
+        assertEquals("neoforge:separate_transforms", root.get("loader").getAsString());
+        int shafts = arcanum.staff.StaffParts.Shaft.values().length, caps = arcanum.staff.StaffParts.Cap.values().length;
+        var overrides = root.getAsJsonArray("overrides");
+        assertEquals(shafts * caps - 1, overrides.size(), "переопределений посоха");
+        for (JsonElement o : overrides) {
+            String model = o.getAsJsonObject().get("model").getAsString();
+            JsonObject combo = json(modelFile(model));
+            String base = combo.getAsJsonObject("base").get("parent").getAsString();
+            assertEquals("minecraft:builtin/entity", base, model + ": 3D рисует StaffRenderer");
+            assertTrue(combo.getAsJsonObject("perspectives").has("gui"), model + ": в инвентаре должен быть плоский значок");
+        }
+        for (var shaft : arcanum.staff.StaffParts.Shaft.values())
+            for (var cap : arcanum.staff.StaffParts.Cap.values()) {
+                String m = "arcanum:item/staff3d_" + shaft.id + "_" + cap.id;
+                assertTrue(Files.exists(modelFile(m)), "нет 3D-модели посоха " + m);
+            }
+        JsonObject monocle = json(ASSETS.resolve("models/item/monocle.json"));
+        assertTrue(monocle.getAsJsonObject("perspectives").has("head"), "Монокль на голове — своя 3D-модель");
+    }
+
+    /**
+     * Снаряжение без «сыплющихся» пикселей (п. 4.66). GeckoLib раскладывает развёртку коробки по размерам, округлённым
+     * вниз, а GenArt красит острова по округлённым вверх: у деталей в долю пикселя грани брали цвет на стыке текселей
+     * и в прозрачных углах. Поэтому у всех кубов geo-моделей — развёртка по граням, а текстуры снаряжения — по сетке
+     * пикселей модели (каждый блок 2×2 текселя одного цвета).
+     */
+    @Test
+    void gearHasFaceUvAndWholePixels() throws IOException {
+        for (String kind : new String[]{"item", "armor", "entity"}) {
+            try (Stream<Path> files = Files.list(ASSETS.resolve("geo/" + kind))) {
+                for (Path f : files.filter(p -> p.toString().endsWith(".geo.json")).toList()) {
+                    var geo = json(f).getAsJsonArray("minecraft:geometry").get(0).getAsJsonObject();
+                    for (var b : geo.getAsJsonArray("bones")) {
+                        var cubes = b.getAsJsonObject().getAsJsonArray("cubes");
+                        if (cubes == null) continue;
+                        for (var c : cubes) {
+                            assertTrue(c.getAsJsonObject().get("uv").isJsonObject(), f.getFileName() + ": развёртка коробки у куба " + c);
+                            assertFalse(c.getAsJsonObject().has("mirror"), f.getFileName() + ": mirror не нужен при развёртке по граням");
+                        }
+                    }
+                }
+            }
+        }
+        try (Stream<Path> files = Files.list(ASSETS.resolve("textures/geo"))) {
+            for (Path f : files.filter(p -> p.toString().endsWith(".png")).toList()) {
+                var img = javax.imageio.ImageIO.read(f.toFile());
+                int mixed = 0;
+                for (int y = 0; y + 1 < img.getHeight(); y += 2)
+                    for (int x = 0; x + 1 < img.getWidth(); x += 2) {
+                        int c = img.getRGB(x, y);
+                        if (img.getRGB(x + 1, y) != c || img.getRGB(x, y + 1) != c || img.getRGB(x + 1, y + 1) != c) mixed++;
+                    }
+                assertEquals(0, mixed, f.getFileName() + ": детали мельче пикселя модели");
+            }
+        }
+    }
+
+    /**
+     * Аксессуары (п. 4.63): у каждого вида гнезда (голова, шея, кольцо) есть тег с предметами мода, у каждого
+     * предмета из тега — модель, у гнезда — силуэт 16×16 для пустой клетки.
+     */
+    /**
+     * Путеводитель арканиста (п. 4.69): текст на обоих языках с одинаковыми главами в одном порядке; у каждой главы есть
+     * заголовок и содержимое; блоки — абзацы, {"h"}, {"items"} или {"tip"}; предметы мода из глав и значков существуют
+     * (у них есть модель и название); выделение ** парное.
+     */
+    @Test
+    void guideBookIsComplete() throws IOException {
+        JsonObject ru = json(ASSETS.resolve("guide/ru_ru.json"));
+        JsonObject en = json(ASSETS.resolve("guide/en_us.json"));
+        JsonObject names = json(ASSETS.resolve("lang/en_us.json"));
+        List<String> ruIds = new ArrayList<>(), enIds = new ArrayList<>();
+        for (JsonObject book : List.of(ru, en)) {
+            for (String key : new String[]{"title", "subtitle", "intro", "contents", "help"}) assertTrue(book.has(key), "нет " + key);
+            List<String> ids = book == ru ? ruIds : enIds;
+            for (JsonElement ce : book.getAsJsonArray("chapters")) {
+                JsonObject c = ce.getAsJsonObject();
+                String id = c.get("id").getAsString();
+                ids.add(id);
+                List<String> items = new ArrayList<>(List.of(c.get("icon").getAsString()));
+                assertFalse(c.get("title").getAsString().isBlank(), id + ": пустой заголовок");
+                assertTrue(c.getAsJsonArray("content").size() > 0, id + ": пустая глава");
+                for (JsonElement b : c.getAsJsonArray("content")) {
+                    String text;
+                    if (b.isJsonPrimitive()) {
+                        text = b.getAsString();
+                    } else {
+                        JsonObject o = b.getAsJsonObject();
+                        assertTrue(o.size() == 1 && (o.has("h") || o.has("tip") || o.has("items")), id + ": неизвестный блок " + o);
+                        if (o.has("items")) {
+                            o.getAsJsonArray("items").forEach(i -> items.add(i.getAsString()));
+                            continue;
+                        }
+                        text = o.has("h") ? o.get("h").getAsString() : o.get("tip").getAsString();
+                    }
+                    assertEquals(0, text.split("\\*\\*", -1).length % 2 - 1, id + ": непарное ** в «" + text + "»");
+                }
+                for (String item : items) {
+                    if (!item.startsWith("arcanum:")) continue;
+                    String name = item.substring("arcanum:".length());
+                    assertTrue(Files.exists(ASSETS.resolve("models/item/" + name + ".json")), id + ": нет предмета " + item);
+                    assertTrue(names.has("item.arcanum." + name) || names.has("block.arcanum." + name), id + ": нет названия " + item);
+                }
+            }
+        }
+        assertEquals(ruIds, enIds, "главы путеводителя на двух языках должны совпадать");
+        assertTrue(ruIds.size() >= 20, "глав: " + ruIds.size());
+    }
+
+    @Test
+    void accessorySlotsHaveTagsAndIcons() throws IOException {
+        for (String kind : new String[]{"head", "neck", "ring"}) { // Accessories.Kind (класс тянет Minecraft)
+            var tag = json(DATA.resolve("tags/item/accessories/" + kind + ".json")).getAsJsonArray("values");
+            assertTrue(tag.size() > 0, "пустой тег гнезда " + kind);
+            for (var v : tag) {
+                String id = v.getAsString();
+                assertTrue(id.startsWith("arcanum:"), id);
+                assertTrue(Files.exists(ASSETS.resolve("models/item/" + id.substring(8) + ".json")), "нет модели у " + id);
+            }
+            var icon = javax.imageio.ImageIO.read(ASSETS.resolve("textures/gui/accessory_" + kind + ".png").toFile());
+            assertEquals(16, icon.getWidth(), kind);
+            assertEquals(16, icon.getHeight(), kind);
+        }
+    }
+
+    /**
+     * Кристалл эссенции (п. 4.62): на каждую эссенцию мода — переопределение модели по свойству arcanum:essence с порогом
+     * посередине между номерами (номер + 1) / 64 соседних эссенций; у модели два слоя — кристалл (красится) и метка
+     * со знаком; метки — 32×32 и не пустые. Знаки в атласе — клетки 18×18 (вдвое плотнее шрифта).
+     */
+    @Test
+    void essenceCrystalsCarryTheirGlyph() throws IOException {
+        var order = arcanum.essence.EssenceArt.ORDER;
+        var overrides = json(ASSETS.resolve("models/item/essence_crystal.json")).getAsJsonArray("overrides");
+        assertEquals(order.size(), overrides.size(), "переопределений кристалла");
+        assertTrue(order.size() + 1 < 64, "номера меток не помещаются в 0…1");
+        for (int i = 0; i < order.size(); i++) {
+            var o = overrides.get(i).getAsJsonObject();
+            float at = o.getAsJsonObject("predicate").get("arcanum:essence").getAsFloat();
+            assertTrue(at > i / 64f && at < (i + 1) / 64f + 1e-6f, "порог у " + order.get(i) + ": " + at);
+            String model = o.get("model").getAsString();
+            assertEquals("arcanum:item/essence_crystal_" + order.get(i), model);
+            var textures = json(ASSETS.resolve("models/item/essence_crystal_" + order.get(i) + ".json")).getAsJsonObject("textures");
+            assertEquals("arcanum:item/essence_crystal", textures.get("layer0").getAsString());
+            String badge = textures.get("layer1").getAsString();
+            var img = javax.imageio.ImageIO.read(ASSETS.resolve("textures/" + badge.substring("arcanum:".length()) + ".png").toFile());
+            assertEquals(32, img.getWidth(), badge);
+            assertEquals(32, img.getHeight(), badge);
+            int opaque = 0;
+            for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) if ((img.getRGB(x, y) >>> 24) > 0) opaque++;
+            assertTrue(opaque > 100 && opaque < 400, badge + ": метка в углу, а не на весь значок (" + opaque + ")");
+        }
+        var atlas = javax.imageio.ImageIO.read(ASSETS.resolve("textures/font/essences.png").toFile());
+        assertEquals(arcanum.essence.EssenceArt.CELL * arcanum.essence.EssenceArt.COLUMNS * 2, atlas.getWidth(), "клетки знаков 18×18");
+    }
+
+    /**
+     * Значки из 3D-моделей (п. 4.56, tools/GenIcons.py): у посоха в инвентаре — тело и сердечник своего сочетания,
+     * у оружия и инструментов — значок, отрисованный из модели (анимированный). Модели в руке крупнее прежних.
+     */
+    @Test
+    void gearIconsComeFromModels() throws IOException {
+        for (var shaft : arcanum.staff.StaffParts.Shaft.values())
+            for (var cap : arcanum.staff.StaffParts.Cap.values()) {
+                String model = shaft.id.equals("oak") && cap.id.equals("copper") ? "staff" : "staff_" + shaft.id + "_" + cap.id;
+                JsonObject gui = json(ASSETS.resolve("models/item/" + model + ".json")).getAsJsonObject("perspectives")
+                        .getAsJsonObject("gui").getAsJsonObject("textures");
+                assertEquals("arcanum:item/staff_icon_" + shaft.id + "_" + cap.id, gui.get("layer0").getAsString(), model);
+                assertEquals("arcanum:item/staff_icon_core_" + cap.id, gui.get("layer1").getAsString(), model + ": сердечник — слой 1");
+            }
+        for (String prefix : List.of("ether_steel", "void_matter"))
+            for (String kind : List.of("sword", "pickaxe", "axe", "shovel")) {
+                String name = prefix + "_" + kind;
+                JsonObject m = json(ASSETS.resolve("models/item/" + name + ".json"));
+                assertTrue(Files.exists(ASSETS.resolve("textures/item/" + name + ".png.mcmeta")), name + ": значок из модели анимирован");
+                // Хват как у ванильных, размер чуть больше (п. 4.58): рукоять (начало координат модели) — в середине
+                // ванильного кулака (0, −2, 2), длина в руке — от 1 до 1.35 ванильного спрайта (19.8 × 0.85 пикселя).
+                double length = geoLength(ASSETS.resolve("geo/item/" + name + ".geo.json"));
+                JsonObject tp = m.getAsJsonObject("base").getAsJsonObject("display").getAsJsonObject("thirdperson_righthand");
+                var t = tp.getAsJsonArray("translation");
+                assertEquals(0, t.get(0).getAsDouble(), 0.2, name + ": рукоять в кулаке (x)");
+                assertEquals(-2, t.get(1).getAsDouble(), 0.2, name + ": рукоять в кулаке (вперёд)");
+                assertEquals(2, t.get(2).getAsDouble(), 0.2, name + ": рукоять в кулаке (вверх)");
+                double ratio = length * tp.getAsJsonArray("scale").get(0).getAsDouble() / (19.8 * 0.85);
+                assertTrue(ratio >= 1.0 && ratio <= 1.35, name + ": в руке " + ratio + " ванильного — нужно чуть больше ванильного");
+            }
+    }
+
+    /** Длина модели GeckoLib по y (пиксели): от нижней грани самого нижнего куба до верхней самого верхнего. */
+    private static double geoLength(Path geo) throws IOException {
+        double lo = Double.MAX_VALUE, hi = -Double.MAX_VALUE;
+        for (JsonElement b : json(geo).getAsJsonArray("minecraft:geometry").get(0).getAsJsonObject().getAsJsonArray("bones")) {
+            if (!b.getAsJsonObject().has("cubes")) continue;
+            for (JsonElement c : b.getAsJsonObject().getAsJsonArray("cubes")) {
+                double y = c.getAsJsonObject().getAsJsonArray("origin").get(1).getAsDouble();
+                lo = Math.min(lo, y);
+                hi = Math.max(hi, y + c.getAsJsonObject().getAsJsonArray("size").get(1).getAsDouble());
+            }
+        }
+        return hi - lo;
+    }
+
+    /** Анимированные значки (п. 4.56): полоса из квадратных кадров, у каждого — .mcmeta с frametime. */
+    @Test
+    void animatedItemTexturesAreValid() throws IOException {
+        int animated = 0;
+        try (Stream<Path> files = Files.list(ASSETS.resolve("textures/item"))) {
+            for (Path meta : files.filter(p -> p.toString().endsWith(".png.mcmeta")).toList()) {
+                Path png = meta.resolveSibling(meta.getFileName().toString().replace(".mcmeta", ""));
+                assertTrue(Files.exists(png), meta.getFileName() + ": нет картинки");
+                var img = javax.imageio.ImageIO.read(png.toFile());
+                assertTrue(img.getHeight() % img.getWidth() == 0 && img.getHeight() / img.getWidth() >= 2,
+                        png.getFileName() + ": не полоса квадратных кадров " + img.getWidth() + "×" + img.getHeight());
+                int frametime = json(meta).getAsJsonObject("animation").get("frametime").getAsInt();
+                assertTrue(frametime >= 1, meta.getFileName() + ": frametime");
+                animated++;
+            }
+        }
+        assertTrue(animated >= 100, "анимированных значков подозрительно мало: " + animated);
+    }
+
+    /**
+     * Веха «Арт», п. 4.37: модели мобов (models/entity/*.json для JsonEntityModels). Развёртка каждого куба лежит
+     * внутри текстуры и не налезает на чужую, текстура с тем же именем есть и нужного размера.
+     */
+    @Test
+    void entityModelsFitTextures() throws IOException {
+        int models = 0;
+        try (Stream<Path> files = Files.list(ASSETS.resolve("models/entity"))) {
+            for (Path p : files.toList()) {
+                JsonObject model = json(p);
+                int tw = model.getAsJsonArray("texture").get(0).getAsInt(), th = model.getAsJsonArray("texture").get(1).getAsInt();
+                boolean[][] used = new boolean[th][tw];
+                List<JsonObject> parts = new ArrayList<>();
+                model.getAsJsonArray("parts").forEach(e -> parts.add(e.getAsJsonObject()));
+                for (int i = 0; i < parts.size(); i++) {
+                    JsonObject part = parts.get(i);
+                    part.getAsJsonArray("children").forEach(e -> parts.add(e.getAsJsonObject()));
+                    for (JsonElement c : part.getAsJsonArray("cubes")) {
+                        JsonObject cube = c.getAsJsonObject();
+                        int u = cube.getAsJsonArray("uv").get(0).getAsInt(), v = cube.getAsJsonArray("uv").get(1).getAsInt();
+                        var size = cube.getAsJsonArray("size");
+                        int w = (int) Math.ceil(size.get(0).getAsDouble()), h = (int) Math.ceil(size.get(1).getAsDouble()),
+                                d = (int) Math.ceil(size.get(2).getAsDouble());
+                        int uw = 2 * (w + d), uh = d + h;
+                        assertTrue(u + uw <= tw && v + uh <= th, p.getFileName() + ": развёртка " + part.get("name").getAsString() + " за текстурой");
+                        for (int y = v; y < v + uh; y++)
+                            for (int x = u; x < u + uw; x++) {
+                                assertTrue(!used[y][x], p.getFileName() + ": развёртки налезают у " + part.get("name").getAsString());
+                                used[y][x] = true;
+                            }
+                    }
+                }
+                String name = p.getFileName().toString().replace(".json", "");
+                // у голема и Стража модель общая на несколько окрасов: проверяется первый
+                String tex = name.equals("golem") ? "golem_iron" : name.equals("threshold_guardian") ? "construct_guardian"
+                        : name.equals("threshold_sentinel") ? "construct_sentinel" // у привратника — своя модель (п. 4.86)
+                        : name.equals("shardback") ? "shardback_terra" : name; // у Друзника окрас — по стихии (п. 4.75)
+                Path png = ASSETS.resolve("textures/entity/" + tex + ".png");
+                assertTrue(Files.exists(png), name + ": нет текстуры " + png.getFileName());
+                var img = javax.imageio.ImageIO.read(png.toFile());
+                // Текстура может быть плотнее заявленной (п. 4.42: мобы — вдвое), но кратно и с тем же соотношением сторон.
+                int k = img.getWidth() / tw;
+                assertTrue(k >= 1 && img.getWidth() == tw * k && img.getHeight() == th * k, name + ": текстура " + img.getWidth() + "×"
+                        + img.getHeight() + " не кратна " + tw + "×" + th);
+                models++;
+            }
+        }
+        assertEquals(20, models, "исходников существ: голем и девятнадцать существ на GeckoLib (боссы, порченые мобы — п. 4.54, существа мира — п. 4.75, три дочери Матери — п. 4.83, три голоса Хора — п. 4.85, привратник — п. 4.86)");
+    }
+
+    /**
+     * Боссы на GeckoLib (п. 4.50): у каждой анимации все кости есть в модели, у костей — существующие родители,
+     * голову анимации не трогают (её поворачивает взгляд, хореография — у neck), текстура и слой _glow на месте.
+     * Ошибка здесь в игре даёт не крах, а молча неподвижного или разобранного на части босса.
+     */
+    /**
+     * Магический свет (п. 4.76): у блоков со светящимся слоем есть текстура слоя с анимацией «дыхания», слой — в полную
+     * яркость (neoforge_data) и чуть больше блока (иначе совпадёт с гранью основы и замерцает); ореол, рунный круг
+     * и огонёк на месте.
+     */
+    @Test
+    void magicLightAssetsExist() throws IOException {
+        int glowing = 0;
+        try (Stream<Path> files = Files.list(ASSETS.resolve("models/block"))) {
+            for (Path p : files.filter(f -> f.toString().endsWith(".json")).toList()) {
+                JsonObject m = json(p);
+                if (!m.has("elements") || !m.has("textures") || !m.getAsJsonObject("textures").has("glow")) continue;
+                String tex = m.getAsJsonObject("textures").get("glow").getAsString().replace("arcanum:", "");
+                assertTrue(Files.exists(ASSETS.resolve("textures/" + tex + ".png")), p.getFileName() + ": нет " + tex);
+                assertTrue(Files.exists(ASSETS.resolve("textures/" + tex + ".png.mcmeta")), p.getFileName() + ": слой не анимирован");
+                JsonObject layer = m.getAsJsonArray("elements").get(1).getAsJsonObject();
+                assertEquals(15, layer.getAsJsonObject("neoforge_data").get("block_light").getAsInt(), p.getFileName() + ": слой не светится");
+                assertTrue(layer.getAsJsonArray("from").get(0).getAsDouble() < 0, p.getFileName() + ": слой совпадает с гранью основы");
+                glowing++;
+            }
+        }
+        assertTrue(glowing >= 8, "блоков со светящимся слоем: " + glowing);
+        for (String t : new String[]{"fx/halo", "fx/rune_circle", "particle/glow_0"})
+            assertTrue(Files.exists(ASSETS.resolve("textures/" + t + ".png")), "нет текстуры " + t);
+        assertTrue(Files.exists(ASSETS.resolve("particles/glow.json")), "нет описания частицы glow");
+    }
+
+    /** Пары «существо, окрасы» — больше десяти, Map.of столько не берёт. */
+    private static Map<String, String[]> skins(Object... kv) {
+        Map<String, String[]> m = new java.util.LinkedHashMap<>();
+        for (int i = 0; i < kv.length; i += 2) m.put((String) kv[i], (String[]) kv[i + 1]);
+        return m;
+    }
+
+    @Test
+    void bossGeoModelsMatchAnimations() throws IOException {
+        // существо → окрасы (первый — основной); действия и причуды — как BossAnims.SPECS
+        Map<String, String[]> textures = skins(
+                "threshold_guardian", new String[]{"construct_guardian"}, "threshold_sentinel", new String[]{"construct_sentinel"},
+                "mother_of_slime", new String[]{"mother_of_slime"}, "choir_silencer", new String[]{"choir_silencer"},
+                "choir_herald", new String[]{"choir_herald"}, "choir_healer", new String[]{"choir_healer"},
+                "slime_daughter_caustic", new String[]{"slime_daughter_caustic"}, "slime_daughter_mire", new String[]{"slime_daughter_mire"},
+                "slime_daughter_brood", new String[]{"slime_daughter_brood"},
+                "world_weaver", new String[]{"world_weaver"},
+                "corrupted_beast", new String[]{"corrupted_beast", "corrupted_beast_ash", "corrupted_beast_blight"},
+                "whisperer", new String[]{"whisperer", "whisperer_violet"}, "tumor", new String[]{"tumor"},
+                "creeping_slime", new String[]{"creeping_slime"},
+                // существа мира (п. 4.75); у Друзника окрас по стихии — первый для проверки свечения
+                "ether_moth", new String[]{"ether_moth", "ether_moth_azure", "ether_moth_violet"},
+                "shardback", new String[]{"shardback_terra", "shardback_ignis", "shardback_aqua", "shardback_ventus", "shardback_ordo", "shardback_chaos"},
+                "storm_wisp", new String[]{"storm_wisp", "storm_wisp_violet"},
+                "grove_keeper", new String[]{"grove_keeper", "grove_keeper_oak", "grove_keeper_autumn"},
+                "void_ray", new String[]{"void_ray", "void_ray_abyss"});
+        assertEquals(arcanum.boss.BossAnims.SPECS.keySet(), textures.keySet(), "существа на GeckoLib");
+        for (var e : textures.entrySet()) {
+            String boss = e.getKey();
+            var spec = arcanum.boss.BossAnims.SPECS.get(boss);
+            JsonObject geometry = json(ASSETS.resolve("geo/entity/" + boss + ".geo.json"))
+                    .getAsJsonArray("minecraft:geometry").get(0).getAsJsonObject();
+            Set<String> bones = new HashSet<>();
+            for (JsonElement b : geometry.getAsJsonArray("bones")) bones.add(b.getAsJsonObject().get("name").getAsString());
+            for (JsonElement b : geometry.getAsJsonArray("bones")) {
+                JsonObject bone = b.getAsJsonObject();
+                if (bone.has("parent")) assertTrue(bones.contains(bone.get("parent").getAsString()),
+                        boss + ": у кости " + bone.get("name").getAsString() + " нет родителя");
+            }
+            JsonObject anims = json(ASSETS.resolve("animations/entity/" + boss + ".animation.json")).getAsJsonObject("animations");
+            List<String> need = new ArrayList<>(List.of("ambient", "idle", "death", "hurt"));
+            if (spec.walks()) need.add("walk");
+            need.addAll(spec.actions());
+            need.addAll(spec.fidgets());
+            for (String must : need)
+                assertTrue(anims.has("animation." + arcanum.boss.BossAnims.animName(boss) + "." + must), boss + ": нет анимации " + must);
+            for (var a : anims.entrySet()) {
+                assertTrue(a.getKey().startsWith("animation." + arcanum.boss.BossAnims.animName(boss) + "."), boss + ": чужая анимация " + a.getKey());
+                for (String bone : a.getValue().getAsJsonObject().getAsJsonObject("bones").keySet()) {
+                    assertTrue(bones.contains(bone), a.getKey() + ": нет кости " + bone);
+                    assertTrue(!bone.equals("head"), a.getKey() + ": голову поворачивает взгляд — анимировать neck");
+                }
+            }
+            for (String tex : e.getValue())
+                assertTrue(Files.exists(ASSETS.resolve("textures/entity/" + tex + ".png")), boss + ": нет текстуры " + tex);
+            assertTrue(Files.exists(ASSETS.resolve("textures/entity/" + e.getValue()[0] + "_glow.png")), boss + ": нет свечения");
+        }
+    }
+
+    /**
+     * Живые устройства (п. 4.53): fx/<модель>.json от GenArt — движущиеся детали, которые рисует DeviceFx. Тип —
+     * mote, ring или spin, текстура есть, координаты около блока (у широких столов — до двух блоков).
+     * Устройства, для которых DeviceFx ищет детали, свой файл имеют.
+     */
+    @Test
+    void deviceFxFilesAreValid() throws IOException {
+        for (String model : new String[]{"crucible", "altar_pedestal", "ritual_matrix", "focus_forge", "filter_column",
+                "research_table", "runic_workbench", "ether_lamp", "distiller", "aural_stand", "purity_ward", "absorber_totem"}) {
+            Path p = ASSETS.resolve("fx/" + model + ".json");
+            assertTrue(Files.exists(p), "нет fx/" + model + ".json");
+            var fx = json(p).getAsJsonArray("fx");
+            assertTrue(fx.size() > 0, model + ": пусто");
+            for (JsonElement el : fx) {
+                JsonObject o = el.getAsJsonObject();
+                String kind = o.get("kind").getAsString();
+                assertTrue(Set.of("mote", "ring", "spin").contains(kind), model + ": тип " + kind);
+                String sprite = o.get("sprite").getAsString();
+                assertTrue(sprite.startsWith("arcanum:block/"), model + ": " + sprite);
+                assertTrue(Files.exists(ASSETS.resolve("textures/" + sprite.substring("arcanum:".length()) + ".png")), model + ": нет " + sprite);
+                for (String key : new String[]{"from", "to"}) {
+                    if (!o.has(key)) continue;
+                    for (JsonElement v : o.getAsJsonArray(key)) {
+                        double d = v.getAsDouble();
+                        assertTrue(d >= -8 && d <= 34, model + ": координата " + d);
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Оружие, инструменты и броня на GeckoLib (п. 4.51): модель, петля idle с костями из модели, у костей —
+     * существующие родители, текстура и _glow; у брони — все кости, которые GeckoLib сопоставляет с позой игрока,
+     * и ветви chest_plate и belt; у оружия модель предмета — 3D (builtin/entity) везде, кроме инвентаря.
+     */
+    @Test
+    void gearGeoModelsMatchAnimations() throws IOException {
+        List<String> tools = new ArrayList<>();
+        for (String set : new String[]{"ether_steel", "void_matter"})
+            for (String kind : new String[]{"sword", "pickaxe", "axe", "shovel"}) tools.add(set + "_" + kind);
+        Map<String, String> all = new TreeMap<>();
+        for (String t : tools) all.put(t, "item");
+        all.put("ether_steel_armor", "armor");
+        all.put("void_armor", "armor");
+        for (var e : all.entrySet()) {
+            String name = e.getKey(), kind = e.getValue();
+            JsonObject geometry = json(ASSETS.resolve("geo/" + kind + "/" + name + ".geo.json"))
+                    .getAsJsonArray("minecraft:geometry").get(0).getAsJsonObject();
+            Set<String> bones = new HashSet<>();
+            for (JsonElement b : geometry.getAsJsonArray("bones")) bones.add(b.getAsJsonObject().get("name").getAsString());
+            for (JsonElement b : geometry.getAsJsonArray("bones")) {
+                JsonObject bone = b.getAsJsonObject();
+                if (bone.has("parent")) assertTrue(bones.contains(bone.get("parent").getAsString()),
+                        name + ": у кости " + bone.get("name").getAsString() + " нет родителя");
+            }
+            JsonObject anims = json(ASSETS.resolve("animations/" + kind + "/" + name + ".animation.json")).getAsJsonObject("animations");
+            JsonObject idle = anims.getAsJsonObject("animation." + name + ".idle");
+            assertNotNull(idle, name + ": нет петли idle");
+            for (String bone : idle.getAsJsonObject("bones").keySet()) assertTrue(bones.contains(bone), name + ": нет кости " + bone);
+            for (String suffix : new String[]{"", "_glow"})
+                assertTrue(Files.exists(ASSETS.resolve("textures/geo/" + name + suffix + ".png")), name + ": нет текстуры " + suffix);
+            if (kind.equals("armor")) {
+                for (String b : new String[]{"armorHead", "armorBody", "armorRightArm", "armorLeftArm", "armorRightLeg",
+                        "armorLeftLeg", "armorRightBoot", "armorLeftBoot", "chest_plate", "belt"})
+                    assertTrue(bones.contains(b), name + ": нет кости " + b);
+                // п. 4.59: на ходу — своя петля (GearAnims.registerArmor), кости — из этой же модели
+                JsonObject walk = anims.getAsJsonObject("animation." + name + ".walk");
+                assertNotNull(walk, name + ": нет петли walk");
+                for (String bone : walk.getAsJsonObject("bones").keySet()) assertTrue(bones.contains(bone), name + ": walk — нет кости " + bone);
+                assertTrue(bones.size() >= 30, name + ": костей " + bones.size() + " — броня должна быть подробной");
+            } else {
+                JsonObject model = json(ASSETS.resolve("models/item/" + name + ".json"));
+                assertEquals("neoforge:separate_transforms", model.get("loader").getAsString(), name);
+                assertEquals("minecraft:builtin/entity", model.getAsJsonObject("base").get("parent").getAsString(), name);
+                String sprite = model.getAsJsonObject("perspectives").getAsJsonObject("gui").getAsJsonObject("textures")
+                        .get("layer0").getAsString();
+                assertTrue(Files.exists(ASSETS.resolve("textures/" + sprite.substring("arcanum:".length()) + ".png")), name + ": нет значка");
+            }
+        }
+    }
+
+    /**
+     * Элементы моделей мода (блоки и предметы) такие, какие игра принимает: поворот только 0, ±22.5, ±45 и границы
+     * −16…32. Ошибка здесь не ломает сборку, а молча даёт куб «нет модели» в игре (п. 4.42: так было с книгой на столе).
+     */
+    @Test
+    void modelElementsAreValid() throws IOException {
+        int checked = 0;
+        for (String dir : new String[]{"models/block", "models/item"}) {
+            try (Stream<Path> files = Files.list(ASSETS.resolve(dir))) {
+                for (Path p : files.filter(f -> f.toString().endsWith(".json")).toList()) {
+                    JsonObject model = json(p);
+                    if (!model.has("elements")) continue;
+                    for (JsonElement el : model.getAsJsonArray("elements")) {
+                        JsonObject e = el.getAsJsonObject();
+                        for (String key : new String[]{"from", "to"}) {
+                            for (JsonElement v : e.getAsJsonArray(key)) {
+                                double d = v.getAsDouble();
+                                assertTrue(d >= -16 && d <= 32, p.getFileName() + ": " + key + " за границами −16…32: " + d);
+                            }
+                        }
+                        int faces = e.getAsJsonObject("faces").size();
+                        assertTrue(faces >= 1 && faces <= 6, p.getFileName() + ": у элемента " + faces + " граней (нужно 1…6)");
+                        if (e.has("rotation")) {
+                            double a = e.getAsJsonObject("rotation").get("angle").getAsDouble();
+                            assertTrue(a == 0 || Math.abs(a) == 22.5 || Math.abs(a) == 45, p.getFileName() + ": недопустимый поворот " + a);
+                        }
+                        checked++;
+                    }
+                }
+            }
+        }
+        assertTrue(checked > 5, "проверено подозрительно мало элементов: " + checked); // многие модели теперь OBJ (п. 4.44)
+    }
+
+    /** sounds.json ссылается только на существующие .ogg, у субтитров есть перевод (звуки — из tools/GenSounds.py). */
+    @Test
+    void soundsExist() throws IOException {
+        JsonObject sounds = json(ASSETS.resolve("sounds.json"));
+        JsonObject ru = json(ASSETS.resolve("lang/ru_ru.json"));
+        assertTrue(sounds.size() >= 3, "ожидались звуки мода");
+        sounds.entrySet().forEach(e -> {
+            JsonObject ev = e.getValue().getAsJsonObject();
+            if (ev.has("subtitle")) assertTrue(ru.has(ev.get("subtitle").getAsString()), e.getKey() + " → нет перевода субтитра");
+            for (JsonElement s : ev.getAsJsonArray("sounds")) {
+                String name = s.isJsonPrimitive() ? s.getAsString() : s.getAsJsonObject().get("name").getAsString();
+                Path ogg = ASSETS.resolve("sounds/" + name.substring(name.indexOf(':') + 1) + ".ogg");
+                assertTrue(Files.exists(ogg), e.getKey() + " → нет файла " + ogg);
+            }
+        });
+    }
+
+    /** Каждый звук, который код берёт через {@code sfx("…")}, объявлен в Reg и есть в sounds.json (иначе — исключение в игре). */
+    @Test
+    void usedSoundsAreDeclared() throws IOException {
+        JsonObject sounds = json(ASSETS.resolve("sounds.json"));
+        String reg = Files.readString(Path.of("src/main/java/arcanum/core/Reg.java"), StandardCharsets.UTF_8);
+        var call = java.util.regex.Pattern.compile("sfx\\(\"([a-z0-9_.]+)\"\\)");
+        Set<String> used = new HashSet<>();
+        try (Stream<Path> files = Files.walk(Path.of("src/main/java"))) {
+            for (Path f : files.filter(p -> p.toString().endsWith(".java")).toList()) {
+                var m = call.matcher(Files.readString(f, StandardCharsets.UTF_8));
+                while (m.find()) used.add(m.group(1));
+            }
+        }
+        assertTrue(used.contains("fx.slam") && used.contains("ui.click"), "не найдены вызовы звуков отклика мира: " + used);
+        for (String name : used) {
+            assertTrue(sounds.has(name), "sounds.json: нет звука " + name);
+            assertTrue(reg.contains("\"" + name + "\""), "Reg: звук " + name + " не зарегистрирован");
+        }
+    }
+
+    /** Описания частиц (particles/*.json) ссылаются только на существующие кадры textures/particle (п. 4.55). */
+    @Test
+    void particleDescriptionsPointToSprites() throws IOException {
+        int frames = 0;
+        try (Stream<Path> files = Files.list(ASSETS.resolve("particles"))) {
+            for (Path f : files.toList()) {
+                for (JsonElement t : json(f).getAsJsonArray("textures")) {
+                    String id = t.getAsString();
+                    Path png = ASSETS.resolve("textures/particle/" + id.substring(id.indexOf(':') + 1) + ".png");
+                    assertTrue(Files.exists(png), f.getFileName() + " → нет кадра " + png);
+                    frames++;
+                }
+            }
+        }
+        for (String fx : List.of("spark", "glyph", "ring", "puff"))
+            assertTrue(Files.exists(ASSETS.resolve("particles/" + fx + ".json")), "нет частицы отклика мира " + fx);
+        assertTrue(frames >= 28, "кадров частиц подозрительно мало: " + frames);
+    }
+
+    private static Path modelFile(String arcanumId) {
+        return ASSETS.resolve("models/" + arcanumId.substring("arcanum:".length()) + ".json");
+    }
+
+    private static void collect(JsonElement el, String key, List<String> out) {
+        if (el.isJsonObject()) {
+            for (var e : el.getAsJsonObject().entrySet()) {
+                if (e.getKey().equals(key) && e.getValue().isJsonPrimitive()) out.add(e.getValue().getAsString());
+                else collect(e.getValue(), key, out);
+            }
+        } else if (el.isJsonArray()) {
+            el.getAsJsonArray().forEach(x -> collect(x, key, out));
+        }
+    }
+}

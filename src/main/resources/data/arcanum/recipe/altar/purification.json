@@ -1,0 +1,11 @@
+{
+  "type": "arcanum:altar",
+  "research": "arcanum:alchemy/purification_ritual",
+  "center": { "item": "arcanum:node_core" },
+  "components": [ { "item": "arcanum:purifying_salt" }, { "item": "arcanum:purifying_salt" },
+                  { "item": "arcanum:purifying_salt" }, { "item": "arcanum:purifying_salt" },
+                  { "item": "arcanum:purity_flower" }, { "item": "arcanum:purity_flower" } ],
+  "essences": { "arcanum:ordo": 20, "arcanum:lux": 20, "arcanum:vita": 10 },
+  "difficulty": 10,
+  "effect": "arcanum:purification"
+}

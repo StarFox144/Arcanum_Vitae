@@ -1,0 +1,11 @@
+{
+  "tab": "arcanum:artifacts",
+  "position": [8, 4],
+  "icon": { "item": "arcanum:starsilver_shaft" },
+  "parents": ["arcanum:artifacts/altar"],
+  "stages": [
+    { "requirements": [],
+      "pages": ["arcanum:artifacts/starsilver_parts/1", { "recipe": "arcanum:altar/starsilver_cap" },
+                { "recipe": "arcanum:altar/starsilver_shaft" }] }
+  ]
+}

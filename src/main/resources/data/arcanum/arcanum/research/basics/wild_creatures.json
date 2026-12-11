@@ -1,0 +1,39 @@
+{
+  "tab": "arcanum:basics",
+  "position": [
+    0,
+    4
+  ],
+  "icon": {
+    "item": "arcanum:ventus_shard"
+  },
+  "parents": [
+    "arcanum:basics/shardite"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "scan",
+          "target": "entity:#arcanum:wild_creatures"
+        }
+      ],
+      "pages": [
+        "arcanum:basics/wild_creatures/1",
+        {
+          "entity": "arcanum:ether_moth"
+        },
+        {
+          "entity": "arcanum:shardback"
+        },
+        "arcanum:basics/wild_creatures/2",
+        {
+          "entity": "arcanum:storm_wisp"
+        },
+        {
+          "entity": "arcanum:grove_keeper"
+        }
+      ]
+    }
+  ]
+}

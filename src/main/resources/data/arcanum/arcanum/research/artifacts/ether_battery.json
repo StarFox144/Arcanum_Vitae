@@ -1,0 +1,10 @@
+{
+  "tab": "arcanum:artifacts",
+  "position": [12, 6],
+  "icon": { "item": "arcanum:ether_battery" },
+  "parents": ["arcanum:artifacts/ether_steel_parts", "arcanum:artifacts/aural_stand"],
+  "stages": [
+    { "requirements": [ { "type": "craft", "item": "arcanum:ether_steel_ingot" } ],
+      "pages": ["arcanum:artifacts/ether_battery/1", { "recipe": "arcanum:runic/ether_battery" }] }
+  ]
+}

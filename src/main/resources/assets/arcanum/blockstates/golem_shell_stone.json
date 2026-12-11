@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "arcanum:block/golem_shell_stone" },
+    "facing=east": { "model": "arcanum:block/golem_shell_stone", "y": 90 },
+    "facing=south": { "model": "arcanum:block/golem_shell_stone", "y": 180 },
+    "facing=west": { "model": "arcanum:block/golem_shell_stone", "y": 270 }
+  }
+}

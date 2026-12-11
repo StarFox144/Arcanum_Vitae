@@ -1,0 +1,13 @@
+{
+  "parent": "minecraft:block/block",
+  "loader": "neoforge:obj",
+  "model": "arcanum:models/block/essence_jar_2.obj",
+  "flip_v": true,
+  "emissive_ambient": true,
+  "textures": {
+    "baked": "arcanum:block/baked/essence_jar_2",
+    "t0": "arcanum:block/essence_jar_liquid",
+    "particle": "arcanum:block/essence_jar_glass"
+  },
+  "render_type": "minecraft:translucent"
+}

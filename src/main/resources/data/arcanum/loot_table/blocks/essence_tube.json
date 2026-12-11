@@ -1,0 +1,3 @@
+{ "type": "minecraft:block",
+  "pools": [ { "rolls": 1, "entries": [ { "type": "minecraft:item", "name": "arcanum:essence_tube" } ],
+               "conditions": [ { "condition": "minecraft:survives_explosion" } ] } ] }

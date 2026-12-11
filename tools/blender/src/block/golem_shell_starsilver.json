@@ -1,0 +1,7 @@
+{
+  "parent": "arcanum:block/golem_shell",
+  "textures": {
+    "all": "arcanum:block/golem_shell_starsilver",
+    "particle": "arcanum:block/golem_shell_starsilver"
+  }
+}

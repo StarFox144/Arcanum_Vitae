@@ -1,0 +1,25 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:artifacts/sigils_wayfarer",
+  "ether": 25,
+  "crystals": {
+    "arcanum:iter": 2,
+    "arcanum:ordo": 1
+  },
+  "pattern": [
+    "G G",
+    "GPG",
+    "G G"
+  ],
+  "key": {
+    "G": {
+      "item": "minecraft:glass"
+    },
+    "P": {
+      "item": "arcanum:parchment"
+    }
+  },
+  "result": {
+    "id": "arcanum:sigil_ether_bridge"
+  }
+}

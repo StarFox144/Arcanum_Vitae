@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "loader": "neoforge:obj",
+  "model": "arcanum:models/block/siphon.obj",
+  "flip_v": true,
+  "emissive_ambient": false,
+  "textures": {
+    "baked": "arcanum:block/baked/siphon",
+    "particle": "arcanum:block/siphon_top"
+  },
+  "render_type": "minecraft:translucent"
+}

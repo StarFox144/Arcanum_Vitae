@@ -1,0 +1,7 @@
+{
+  "type": "arcanum:crucible",
+  "research": "arcanum:alchemy/purification",
+  "catalyst": { "tag": "minecraft:small_flowers" },
+  "essences": { "arcanum:vita": 6, "arcanum:lux": 4, "arcanum:ordo": 2 },
+  "result": { "id": "arcanum:purity_flower" }
+}

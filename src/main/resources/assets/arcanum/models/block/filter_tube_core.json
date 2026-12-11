@@ -1,0 +1,13 @@
+{
+  "parent": "minecraft:block/block",
+  "loader": "neoforge:obj",
+  "model": "arcanum:models/block/filter_tube_core.obj",
+  "flip_v": true,
+  "emissive_ambient": true,
+  "textures": {
+    "baked": "arcanum:block/baked/filter_tube_core",
+    "t0": "arcanum:block/filter_tube_band",
+    "particle": "arcanum:block/essence_tube"
+  },
+  "render_type": "minecraft:translucent"
+}

@@ -1,0 +1,12 @@
+{
+  "tab": "arcanum:underside",
+  "position": [20, 3],
+  "icon": { "item": "arcanum:ritual_matrix" },
+  "parents": ["arcanum:underside/mother_of_slime", "arcanum:underside/silent_choir"],
+  "stages": [
+    { "requirements": [ { "type": "item", "item": "arcanum:corruption_core", "amount": 1 },
+                        { "type": "item", "item": "arcanum:silent_shard", "amount": 1 } ],
+      "pages": ["arcanum:underside/world_heart/1", "arcanum:underside/world_heart/2", { "recipe": "arcanum:altar/great_ritual" },
+                "arcanum:underside/world_heart/3"] }
+  ]
+}

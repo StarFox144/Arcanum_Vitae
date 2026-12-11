@@ -1,0 +1,9 @@
+{
+  "type": "arcanum:altar",
+  "research": "arcanum:golems/alchemist",
+  "center": { "item": "arcanum:empty_core" },
+  "components": [ { "item": "minecraft:cauldron" }, { "item": "minecraft:glass_bottle" }, { "item": "arcanum:insight_dust" }, { "type": "neoforge:components", "items": "arcanum:essence_crystal", "components": { "arcanum:essence": "arcanum:aqua" } } ],
+  "essences": { "arcanum:mens": 12, "arcanum:aqua": 10, "arcanum:magia": 8 },
+  "difficulty": 6,
+  "result": { "id": "arcanum:alchemist_core" }
+}

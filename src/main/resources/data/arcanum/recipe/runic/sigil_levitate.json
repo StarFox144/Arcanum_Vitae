@@ -1,0 +1,25 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:artifacts/sigils_wayfarer",
+  "ether": 25,
+  "crystals": {
+    "arcanum:motus": 2,
+    "arcanum:ventus": 1
+  },
+  "pattern": [
+    "M M",
+    " P ",
+    " M "
+  ],
+  "key": {
+    "M": {
+      "item": "minecraft:phantom_membrane"
+    },
+    "P": {
+      "item": "arcanum:parchment"
+    }
+  },
+  "result": {
+    "id": "arcanum:sigil_levitate"
+  }
+}

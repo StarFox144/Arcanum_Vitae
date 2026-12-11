@@ -1,0 +1,9 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:artifacts/staff_upgrades",
+  "ether": 15,
+  "crystals": { "arcanum:ordo": 1 },
+  "pattern": ["  B", " B ", "B  "],
+  "key": { "B": { "item": "minecraft:bone" } },
+  "result": { "id": "arcanum:bone_shaft" }
+}

@@ -1,0 +1,10 @@
+{
+  "tab": "arcanum:golems",
+  "position": [5, 8],
+  "icon": { "item": "arcanum:shepherd_core" },
+  "parents": ["arcanum:golems/golemancy"],
+  "stages": [
+    { "requirements": [ { "type": "weave", "anchors": ["arcanum:bestia", "arcanum:mens"], "radius": 4 } ],
+      "pages": ["arcanum:golems/shepherd/1", { "recipe": "arcanum:altar/shepherd_core" }, "arcanum:golems/shepherd/2"] }
+  ]
+}

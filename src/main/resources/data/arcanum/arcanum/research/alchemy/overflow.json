@@ -1,0 +1,10 @@
+{
+  "tab": "arcanum:alchemy",
+  "position": [4, 2],
+  "icon": { "item": "minecraft:purple_stained_glass" },
+  "parents": ["arcanum:alchemy/crucible"],
+  "stages": [
+    { "requirements": [ { "type": "points", "category": "arcanum:alchemy", "kind": "observation", "amount": 2 } ],
+      "pages": ["arcanum:alchemy/overflow/1"] }
+  ]
+}

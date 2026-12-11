@@ -1,0 +1,10 @@
+{
+  "tab": "arcanum:artifacts",
+  "position": [4, 0],
+  "icon": { "item": "arcanum:aural_stand" },
+  "parents": ["arcanum:artifacts/staff"],
+  "stages": [
+    { "requirements": [ { "type": "craft", "item": "arcanum:staff" } ],
+      "pages": ["arcanum:artifacts/aural_stand/1", { "recipe": "arcanum:runic/aural_stand" }] }
+  ]
+}

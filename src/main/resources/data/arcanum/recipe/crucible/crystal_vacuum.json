@@ -1,0 +1,7 @@
+{
+  "type": "arcanum:crucible",
+  "research": "arcanum:alchemy/essence_crystals",
+  "catalyst": { "tag": "arcanum:crystal_catalysts" },
+  "essences": { "arcanum:vacuum": 8, "arcanum:ordo": 2 },
+  "result": { "id": "arcanum:essence_crystal", "components": { "arcanum:essence": "arcanum:vacuum" } }
+}

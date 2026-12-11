@@ -1,0 +1,11 @@
+{
+  "tab": "arcanum:alchemy",
+  "position": [8, 6],
+  "icon": { "item": "arcanum:ether_steel_ingot" },
+  "parents": ["arcanum:alchemy/starsilver", "arcanum:basics/master"],
+  "stages": [
+    { "requirements": [ { "type": "item", "item": "arcanum:starsilver_ingot", "amount": 4 },
+                        { "type": "weave", "anchors": ["arcanum:metallum", "arcanum:magia", "arcanum:tempus"], "radius": 5 } ],
+      "pages": ["arcanum:alchemy/ether_steel/1", { "recipe": "arcanum:crucible/ether_steel_ingot" }, "arcanum:alchemy/ether_steel/2"] }
+  ]
+}

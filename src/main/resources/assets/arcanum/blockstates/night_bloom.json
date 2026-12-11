@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "lit=false": {
+      "model": "arcanum:block/night_bloom"
+    },
+    "lit=true": {
+      "model": "arcanum:block/night_bloom_lit"
+    }
+  }
+}

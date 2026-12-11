@@ -1,0 +1,11 @@
+{
+  "tab": "arcanum:basics",
+  "position": [6, 6],
+  "icon": { "item": "minecraft:ender_eye" },
+  "parents": ["arcanum:basics/adept"],
+  "hidden": true,
+  "stages": [
+    { "requirements": [ { "type": "warp", "amount": 1 } ],
+      "pages": ["arcanum:basics/warp/1", "arcanum:basics/warp/2", "arcanum:basics/warp/3"] }
+  ]
+}

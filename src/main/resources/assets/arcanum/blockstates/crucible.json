@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "level=0": { "model": "arcanum:block/crucible" },
+    "level=1": { "model": "arcanum:block/crucible_level1" },
+    "level=2": { "model": "arcanum:block/crucible_level2" },
+    "level=3": { "model": "arcanum:block/crucible_full" }
+  }
+}

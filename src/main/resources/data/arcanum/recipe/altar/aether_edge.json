@@ -1,0 +1,9 @@
+{
+  "type": "arcanum:altar",
+  "research": "arcanum:artifacts/infusion",
+  "center": { "tag": "minecraft:swords" },
+  "components": [ { "type": "neoforge:components", "items": "arcanum:essence_crystal", "components": { "arcanum:essence": "arcanum:telum" } }, { "type": "neoforge:components", "items": "arcanum:essence_crystal", "components": { "arcanum:essence": "arcanum:telum" } }, { "item": "arcanum:starsilver_ingot" } ],
+  "essences": { "arcanum:telum": 15, "arcanum:magia": 8 },
+  "difficulty": 8,
+  "infusion": "arcanum:aether_edge"
+}

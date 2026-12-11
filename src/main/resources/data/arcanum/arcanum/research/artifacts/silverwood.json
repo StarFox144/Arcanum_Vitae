@@ -1,0 +1,10 @@
+{
+  "tab": "arcanum:artifacts",
+  "position": [4, 4],
+  "icon": { "item": "arcanum:silverwood_sapling" },
+  "parents": ["arcanum:basics/adept"],
+  "stages": [
+    { "requirements": [ { "type": "scan", "target": "#arcanum:silverwood_logs" } ],
+      "pages": ["arcanum:artifacts/silverwood/1", { "recipe": "arcanum:runic/silverwood_shaft" }, "arcanum:artifacts/silverwood/2"] }
+  ]
+}

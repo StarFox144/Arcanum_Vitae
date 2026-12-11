@@ -1,0 +1,11 @@
+{
+  "tab": "arcanum:artifacts",
+  "position": [0, 0],
+  "icon": { "item": "arcanum:runic_workbench" },
+  "parents": ["arcanum:basics/threshold"],
+  "stages": [
+    { "requirements": [
+        { "type": "points", "category": "arcanum:artifacts", "kind": "observation", "amount": 3 } ],
+      "pages": ["arcanum:artifacts/runic_workbench/1", { "recipe": "arcanum:runic_workbench" }] }
+  ]
+}

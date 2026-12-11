@@ -1,0 +1,13 @@
+{
+  "tab": "arcanum:golems",
+  "position": [8, 4],
+  "icon": { "item": "arcanum:golem_seal_send" },
+  "parents": ["arcanum:golems/golemancy"],
+  "stages": [
+    { "requirements": [ { "type": "craft", "item": "arcanum:parchment" },
+                        { "type": "weave", "anchors": ["arcanum:iter", "arcanum:faber"], "radius": 4 } ],
+      "pages": ["arcanum:golems/seals/1", "arcanum:golems/seals/2", { "recipe": "arcanum:runic/golem_staff" },
+                "arcanum:golems/seals/3", { "recipe": "arcanum:runic/golem_seal_send" }, { "recipe": "arcanum:runic/golem_seal_receive" },
+                { "recipe": "arcanum:runic/golem_seal_request" }, { "recipe": "arcanum:runic/golem_seal_zone" }] }
+  ]
+}

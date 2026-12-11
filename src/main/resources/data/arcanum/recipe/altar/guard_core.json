@@ -1,0 +1,10 @@
+{
+  "type": "arcanum:altar",
+  "research": "arcanum:golems/guard",
+  "center": { "item": "arcanum:empty_core" },
+  "components": [ { "item": "minecraft:iron_sword" }, { "item": "minecraft:shield" },
+                  { "item": "minecraft:bone" }, { "type": "neoforge:components", "items": "arcanum:essence_crystal", "components": { "arcanum:essence": "arcanum:telum" } } ],
+  "essences": { "arcanum:mens": 12, "arcanum:telum": 10, "arcanum:tutela": 8 },
+  "difficulty": 6,
+  "result": { "id": "arcanum:guard_core" }
+}

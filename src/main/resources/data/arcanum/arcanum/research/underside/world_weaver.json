@@ -1,0 +1,10 @@
+{
+  "tab": "arcanum:underside",
+  "position": [23, 3],
+  "icon": { "item": "arcanum:weave_anchor" },
+  "parents": ["arcanum:underside/world_heart"],
+  "stages": [
+    { "requirements": [ { "type": "scan", "target": "entity:arcanum:world_weaver" } ],
+      "pages": ["arcanum:underside/world_weaver/1", { "entity": "arcanum:world_weaver" }, "arcanum:underside/world_weaver/2", "arcanum:underside/world_weaver/3"] }
+  ]
+}

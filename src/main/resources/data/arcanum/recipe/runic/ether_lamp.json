@@ -1,0 +1,28 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:artifacts/ether_lamp",
+  "ether": 30,
+  "crystals": {
+    "arcanum:lux": 2,
+    "arcanum:tutela": 1
+  },
+  "pattern": [
+    "SGS",
+    "GLG",
+    "SGS"
+  ],
+  "key": {
+    "S": {
+      "item": "arcanum:starsilver_ingot"
+    },
+    "G": {
+      "item": "minecraft:glass"
+    },
+    "L": {
+      "item": "minecraft:glowstone"
+    }
+  },
+  "result": {
+    "id": "arcanum:ether_lamp"
+  }
+}

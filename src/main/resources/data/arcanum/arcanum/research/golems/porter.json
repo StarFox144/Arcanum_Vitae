@@ -1,0 +1,10 @@
+{
+  "tab": "arcanum:golems",
+  "position": [11, 4],
+  "icon": { "item": "arcanum:porter_core" },
+  "parents": ["arcanum:golems/seals"],
+  "stages": [
+    { "requirements": [ { "type": "weave", "anchors": ["arcanum:iter", "arcanum:avaritia"], "radius": 4 } ],
+      "pages": ["arcanum:golems/porter/1", { "recipe": "arcanum:altar/porter_core" }, "arcanum:golems/porter/2"] }
+  ]
+}

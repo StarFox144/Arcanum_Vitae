@@ -1,0 +1,10 @@
+{
+  "tab": "arcanum:basics",
+  "position": [2, 6],
+  "icon": { "item": "arcanum:corrupted_grass_block" },
+  "parents": ["arcanum:basics/aura"],
+  "stages": [
+    { "requirements": [ { "type": "scan", "target": "#arcanum:corrupted" } ],
+      "pages": ["arcanum:basics/blight/1", "arcanum:basics/blight/2", "arcanum:basics/blight/3"] }
+  ]
+}

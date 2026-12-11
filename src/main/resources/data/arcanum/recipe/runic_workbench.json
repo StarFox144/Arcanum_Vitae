@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": ["DAD", "GCG"],
+  "key": {
+    "D": { "item": "arcanum:insight_dust" },
+    "A": { "item": "minecraft:amethyst_shard" },
+    "G": { "tag": "c:ingots/gold" },
+    "C": { "item": "minecraft:crafting_table" }
+  },
+  "result": { "id": "arcanum:runic_workbench" }
+}

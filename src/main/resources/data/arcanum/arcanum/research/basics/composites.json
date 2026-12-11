@@ -1,0 +1,11 @@
+{
+  "tab": "arcanum:basics",
+  "position": [6, 0],
+  "icon": { "item": "minecraft:wheat_seeds" },
+  "parents": ["arcanum:basics/essences"],
+  "stages": [
+    { "requirements": [ { "type": "essence_count", "tier": 2, "amount": 3 } ],
+      "pages": ["arcanum:basics/composites/1", "arcanum:basics/composites/2"] }
+  ],
+  "rewards": { "points": { "arcanum:basics": { "theory": 1 } } }
+}

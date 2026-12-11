@@ -1,0 +1,9 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:artifacts/altar",
+  "ether": 50,
+  "crystals": { "arcanum:ordo": 2, "arcanum:magia": 1 },
+  "pattern": [" S ", "SDS", " S "],
+  "key": { "S": { "item": "arcanum:starsilver_ingot" }, "D": { "tag": "c:gems/diamond" } },
+  "result": { "id": "arcanum:ritual_matrix" }
+}

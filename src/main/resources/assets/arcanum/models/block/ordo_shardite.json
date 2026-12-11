@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "loader": "neoforge:obj",
+  "model": "arcanum:models/block/ordo_shardite.obj",
+  "flip_v": true,
+  "emissive_ambient": false,
+  "textures": {
+    "baked": "arcanum:block/baked/ordo_shardite",
+    "particle": "arcanum:block/ordo_shardite_crystal"
+  },
+  "render_type": "minecraft:cutout"
+}

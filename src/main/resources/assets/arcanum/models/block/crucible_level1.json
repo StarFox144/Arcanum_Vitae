@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "loader": "neoforge:obj",
+  "model": "arcanum:models/block/crucible_level1.obj",
+  "flip_v": true,
+  "emissive_ambient": true,
+  "textures": {
+    "baked": "arcanum:block/baked/crucible_level1",
+    "t0": "minecraft:block/water_still",
+    "particle": "arcanum:block/crucible_side"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:golems/seals",
+  "ether": 20,
+  "crystals": { "arcanum:mens": 1, "arcanum:ordo": 1 },
+  "pattern": ["  C", " S ", "S  "],
+  "key": { "C": { "item": "minecraft:clay" }, "S": { "tag": "c:rods/wooden" } },
+  "result": { "id": "arcanum:golem_staff" }
+}

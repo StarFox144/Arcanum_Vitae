@@ -1,0 +1,8 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:alchemy/essence_tubes",
+  "ether": 5,
+  "pattern": ["CGC"],
+  "key": { "C": { "tag": "c:ingots/copper" }, "G": { "item": "minecraft:glass_pane" } },
+  "result": { "id": "arcanum:essence_tube", "count": 6 }
+}

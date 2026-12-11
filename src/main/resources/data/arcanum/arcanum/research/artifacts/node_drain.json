@@ -1,0 +1,10 @@
+{
+  "tab": "arcanum:artifacts",
+  "position": [2, 2],
+  "icon": { "item": "minecraft:ender_eye" },
+  "parents": ["arcanum:artifacts/staff", "arcanum:basics/nodes"],
+  "stages": [
+    { "requirements": [ { "type": "scan", "target": "entity:arcanum:aura_node" } ],
+      "pages": ["arcanum:artifacts/node_drain/1"] }
+  ]
+}

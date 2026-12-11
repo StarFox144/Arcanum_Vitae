@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "loader": "neoforge:obj",
+  "model": "arcanum:models/block/filter_column_clogged.obj",
+  "flip_v": true,
+  "emissive_ambient": false,
+  "textures": {
+    "baked": "arcanum:block/baked/filter_column_clogged",
+    "particle": "arcanum:block/filter_column_top"
+  },
+  "render_type": "minecraft:translucent"
+}

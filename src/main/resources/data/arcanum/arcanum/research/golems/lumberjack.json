@@ -1,0 +1,10 @@
+{
+  "tab": "arcanum:golems",
+  "position": [5, 0],
+  "icon": { "item": "arcanum:lumberjack_core" },
+  "parents": ["arcanum:golems/golemancy"],
+  "stages": [
+    { "requirements": [ { "type": "weave", "anchors": ["arcanum:herba", "arcanum:telum"], "radius": 4 } ],
+      "pages": ["arcanum:golems/lumberjack/1", { "recipe": "arcanum:altar/lumberjack_core" }, "arcanum:golems/lumberjack/2"] }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:artifacts/sigils_master",
+  "ether": 40,
+  "crystals": { "arcanum:chaos": 2, "arcanum:iter": 1 },
+  "pattern": [" X ", "XPX", " X "],
+  "key": { "X": { "item": "minecraft:ender_pearl" }, "P": { "item": "arcanum:parchment" } },
+  "result": { "id": "arcanum:sigil_transfer" }
+}

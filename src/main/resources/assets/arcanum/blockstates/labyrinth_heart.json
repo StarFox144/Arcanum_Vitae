@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "phase=dormant": {
+      "model": "arcanum:block/labyrinth_heart_dormant"
+    },
+    "phase=awake": {
+      "model": "arcanum:block/labyrinth_heart_awake"
+    },
+    "phase=passed": {
+      "model": "arcanum:block/labyrinth_heart_passed"
+    }
+  }
+}

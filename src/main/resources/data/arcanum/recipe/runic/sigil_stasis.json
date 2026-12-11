@@ -1,0 +1,9 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:artifacts/sigils_adept",
+  "ether": 30,
+  "crystals": { "arcanum:aqua": 2, "arcanum:ordo": 1 },
+  "pattern": [" X ", "XPX", " X "],
+  "key": { "X": { "item": "minecraft:packed_ice" }, "P": { "item": "arcanum:parchment" } },
+  "result": { "id": "arcanum:sigil_stasis" }
+}

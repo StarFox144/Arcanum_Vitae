@@ -1,0 +1,7 @@
+{
+  "tab": "arcanum:basics",
+  "position": [0, 0],
+  "icon": { "item": "arcanum:journal" },
+  "parents": [],
+  "stages": [ { "requirements": [], "pages": ["arcanum:basics/awakening/1", { "recipe": "arcanum:monocle" }, { "recipe": "arcanum:journal" }] } ]
+}

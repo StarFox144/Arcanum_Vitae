@@ -1,0 +1,28 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:artifacts/sigils_battle",
+  "ether": 30,
+  "crystals": {
+    "arcanum:mors": 2,
+    "arcanum:vita": 1
+  },
+  "pattern": [
+    " S ",
+    "MPM",
+    " S "
+  ],
+  "key": {
+    "S": {
+      "item": "minecraft:fermented_spider_eye"
+    },
+    "M": {
+      "item": "minecraft:glistering_melon_slice"
+    },
+    "P": {
+      "item": "arcanum:parchment"
+    }
+  },
+  "result": {
+    "id": "arcanum:sigil_drain"
+  }
+}

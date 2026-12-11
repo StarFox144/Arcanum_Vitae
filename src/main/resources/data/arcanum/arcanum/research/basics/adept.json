@@ -1,0 +1,13 @@
+{
+  "tab": "arcanum:basics",
+  "position": [6, 4],
+  "icon": { "item": "minecraft:amethyst_cluster" },
+  "parents": ["arcanum:basics/nodes", "arcanum:artifacts/staff_upgrades"],
+  "stages": [
+    { "requirements": [
+        { "type": "scan", "target": "entity:arcanum:aura_node" },
+        { "type": "staff_capacity", "amount": 50 } ],
+      "pages": ["arcanum:basics/adept/1"] }
+  ],
+  "rewards": { "points": { "arcanum:basics": { "theory": 5 } } }
+}

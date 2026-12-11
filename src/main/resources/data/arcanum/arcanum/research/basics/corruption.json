@@ -1,0 +1,10 @@
+{
+  "tab": "arcanum:basics",
+  "position": [4, 2],
+  "icon": { "item": "minecraft:purple_dye" },
+  "parents": ["arcanum:basics/essences"],
+  "stages": [
+    { "requirements": [ { "type": "points", "category": "arcanum:basics", "kind": "theory", "amount": 2 } ],
+      "pages": ["arcanum:basics/corruption/1"] }
+  ]
+}

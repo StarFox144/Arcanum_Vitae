@@ -1,0 +1,12 @@
+{
+  "type": "arcanum:altar",
+  "research": "arcanum:underside/world_heart",
+  "center": { "item": "arcanum:corruption_core" },
+  "components": [ { "item": "arcanum:silent_shard" }, { "item": "arcanum:silent_shard" },
+                  { "item": "arcanum:node_core" }, { "item": "arcanum:node_core" },
+                  { "item": "arcanum:void_dust" }, { "item": "arcanum:void_dust" },
+                  { "item": "arcanum:void_dust" }, { "item": "arcanum:void_dust" } ],
+  "essences": { "arcanum:alienum": 60, "arcanum:vacuum": 40, "arcanum:magia": 40, "arcanum:mens": 30 },
+  "difficulty": 18,
+  "effect": "arcanum:great_ritual"
+}

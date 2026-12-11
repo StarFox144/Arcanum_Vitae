@@ -1,0 +1,7 @@
+{ "variants": {
+    "facing=north": { "model": "arcanum:block/suction_pump" },
+    "facing=east": { "model": "arcanum:block/suction_pump", "y": 90 },
+    "facing=south": { "model": "arcanum:block/suction_pump", "y": 180 },
+    "facing=west": { "model": "arcanum:block/suction_pump", "y": 270 },
+    "facing=up": { "model": "arcanum:block/suction_pump", "x": 270 },
+    "facing=down": { "model": "arcanum:block/suction_pump", "x": 90 } } }

@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "loader": "neoforge:obj",
+  "model": "arcanum:models/block/ventus_shardite.obj",
+  "flip_v": true,
+  "emissive_ambient": false,
+  "textures": {
+    "baked": "arcanum:block/baked/ventus_shardite",
+    "particle": "arcanum:block/ventus_shardite_crystal"
+  },
+  "render_type": "minecraft:cutout"
+}

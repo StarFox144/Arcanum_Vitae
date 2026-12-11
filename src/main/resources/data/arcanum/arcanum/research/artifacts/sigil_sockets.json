@@ -1,0 +1,59 @@
+{
+  "tab": "arcanum:artifacts",
+  "position": [
+    8,
+    -2
+  ],
+  "icon": {
+    "item": "arcanum:star_sigil_socket"
+  },
+  "parents": [
+    "arcanum:artifacts/sigils"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "craft",
+          "item": "arcanum:staff"
+        }
+      ],
+      "pages": [
+        "arcanum:artifacts/sigil_sockets/1",
+        {
+          "recipe": "arcanum:runic/brass_sigil_socket"
+        }
+      ]
+    },
+    {
+      "requirements": [
+        {
+          "type": "item",
+          "item": "arcanum:starsilver_ingot",
+          "amount": 4
+        }
+      ],
+      "pages": [
+        "arcanum:artifacts/sigil_sockets/2",
+        {
+          "recipe": "arcanum:runic/star_sigil_socket"
+        }
+      ]
+    },
+    {
+      "requirements": [
+        {
+          "type": "item",
+          "item": "arcanum:ether_steel_ingot",
+          "amount": 4
+        }
+      ],
+      "pages": [
+        "arcanum:artifacts/sigil_sockets/3",
+        {
+          "recipe": "arcanum:runic/ether_sigil_socket"
+        }
+      ]
+    }
+  ]
+}

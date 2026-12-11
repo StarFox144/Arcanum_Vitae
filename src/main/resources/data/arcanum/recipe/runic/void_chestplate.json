@@ -1,0 +1,25 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:forbidden/void_attire",
+  "ether": 50,
+  "crystals": {
+    "arcanum:corruptio": 1,
+    "arcanum:tutela": 1
+  },
+  "pattern": [
+    "V V",
+    "VCV",
+    "VVV"
+  ],
+  "key": {
+    "V": {
+      "item": "arcanum:void_matter_ingot"
+    },
+    "C": {
+      "item": "arcanum:corruption_core"
+    }
+  },
+  "result": {
+    "id": "arcanum:void_chestplate"
+  }
+}

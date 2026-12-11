@@ -1,0 +1,15 @@
+{
+  "loader": "neoforge:separate_transforms",
+  "gui_light": "front",
+  "base": {
+    "parent": "minecraft:item/generated",
+    "textures": {
+      "layer0": "arcanum:item/silent_amulet"
+    }
+  },
+  "perspectives": {
+    "head": {
+      "parent": "arcanum:item/silent_amulet_worn"
+    }
+  }
+}

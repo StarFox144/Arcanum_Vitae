@@ -1,0 +1,14 @@
+{
+  "structures": [
+    {
+      "structure": "arcanum:stone_circle",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "spacing": 36,
+    "separation": 14,
+    "salt": 17031702
+  }
+}

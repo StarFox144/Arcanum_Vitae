@@ -1,0 +1,21 @@
+{
+  "display": {
+    "icon": {
+      "id": "arcanum:journal"
+    },
+    "title": {
+      "translate": "advancements.arcanum.root.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.root.description"
+    },
+    "background": "minecraft:textures/block/deepslate_tiles.png",
+    "show_toast": false,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "tick": {
+      "trigger": "minecraft:tick"
+    }
+  }
+}

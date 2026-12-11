@@ -1,0 +1,50 @@
+{
+ "_comment": "Движущиеся детали модели (п. 4.53): пишет tools/GenArt.py, рисует arcanum.client.DeviceFx. Координаты — пиксели модели.",
+ "fx": [
+  {
+   "kind": "mote",
+   "sprite": "arcanum:block/arcane_violet",
+   "from": [
+    0.25,
+    16.0,
+    0.4
+   ],
+   "to": [
+    1.25,
+    17.0,
+    1.4
+   ],
+   "rot45": true
+  },
+  {
+   "kind": "mote",
+   "sprite": "arcanum:block/arcane_violet",
+   "from": [
+    15.25,
+    17.0,
+    2.9
+   ],
+   "to": [
+    15.75,
+    17.5,
+    3.4
+   ],
+   "rot45": false
+  },
+  {
+   "kind": "mote",
+   "sprite": "arcanum:block/arcane_violet",
+   "from": [
+    8.0,
+    18.0,
+    14.3
+   ],
+   "to": [
+    9.0,
+    19.0,
+    15.3
+   ],
+   "rot45": true
+  }
+ ]
+}

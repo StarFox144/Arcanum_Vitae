@@ -1,0 +1,34 @@
+{
+  "tab": "arcanum:artifacts",
+  "position": [
+    4,
+    -2
+  ],
+  "icon": {
+    "item": "arcanum:sigil_growth"
+  },
+  "parents": [
+    "arcanum:artifacts/sigils"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "weave",
+          "anchors": [
+            "arcanum:herba",
+            "arcanum:aqua",
+            "arcanum:ignis"
+          ],
+          "radius": 3
+        }
+      ],
+      "pages": [
+        "arcanum:artifacts/sigil_growth/1",
+        {
+          "recipe": "arcanum:runic/sigil_growth"
+        }
+      ]
+    }
+  ]
+}

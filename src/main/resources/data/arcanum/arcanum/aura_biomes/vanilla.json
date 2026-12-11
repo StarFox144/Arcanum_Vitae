@@ -1,0 +1,11 @@
+{
+  "_comment": "База ауры по биомам (раздел 7.1 плана). Биому без записи достаётся 150 (леса, равнины). Побеждает запись с наибольшим priority; при равенстве точный id биома сильнее тега. К базе добавляется шум ±30 % и множитель aura.baseMultiplier из конфига.",
+  "entries": [
+    { "target": "#c:is_mushroom", "base": 400, "priority": 20 },
+    { "target": "#minecraft:is_jungle", "base": 250, "priority": 10 },
+    { "target": "#c:is_desert", "base": 80, "priority": 10 },
+    { "target": "#minecraft:is_badlands", "base": 80, "priority": 10 },
+    { "target": "#minecraft:is_nether", "base": 120, "priority": 5 },
+    { "target": "#minecraft:is_end", "base": 60, "priority": 5 }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "type": "arcanum:crucible",
+  "research": "arcanum:alchemy/starsilver",
+  "catalyst": { "tag": "c:ingots/iron" },
+  "essences": { "arcanum:magia": 4, "arcanum:metallum": 4, "arcanum:lux": 2 },
+  "result": { "id": "arcanum:starsilver_ingot" }
+}

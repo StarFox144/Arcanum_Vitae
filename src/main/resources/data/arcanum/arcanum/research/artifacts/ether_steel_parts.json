@@ -1,0 +1,11 @@
+{
+  "tab": "arcanum:artifacts",
+  "position": [10, 2],
+  "icon": { "item": "arcanum:ether_steel_cap" },
+  "parents": ["arcanum:artifacts/starsilver_parts", "arcanum:alchemy/ether_steel"],
+  "stages": [
+    { "requirements": [ { "type": "craft", "item": "arcanum:ether_steel_ingot" } ],
+      "pages": ["arcanum:artifacts/ether_steel_parts/1", { "recipe": "arcanum:altar/ether_steel_cap" },
+                { "recipe": "arcanum:altar/ether_steel_shaft" }] }
+  ]
+}

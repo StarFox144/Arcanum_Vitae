@@ -1,0 +1,9 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:golems/upgrades",
+  "ether": 30,
+  "crystals": { "arcanum:pannus": 1, "arcanum:machina": 1 },
+  "pattern": [" A ", "BDB", " A "],
+  "key": { "A": { "item": "minecraft:string" }, "B": { "tag": "minecraft:wool" }, "D": { "item": "arcanum:insight_dust" } },
+  "result": { "id": "arcanum:golem_upgrade_silk_touch" }
+}

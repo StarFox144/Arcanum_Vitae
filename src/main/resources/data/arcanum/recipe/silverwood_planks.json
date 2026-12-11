@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "group": "planks",
+  "ingredients": [ { "tag": "arcanum:silverwood_logs" } ],
+  "result": { "count": 4, "id": "arcanum:silverwood_planks" }
+}

@@ -1,0 +1,13 @@
+{
+  "tab": "arcanum:artifacts",
+  "position": [10, 0],
+  "icon": { "item": "arcanum:sigil_chain_lightning" },
+  "parents": ["arcanum:artifacts/sigils_adept", "arcanum:basics/master"],
+  "stages": [
+    { "requirements": [ { "type": "weave", "anchors": ["arcanum:potentia", "arcanum:iter", "arcanum:vacuum"], "radius": 5 } ],
+      "pages": ["arcanum:artifacts/sigils_master/1",
+                { "recipe": "arcanum:runic/sigil_chain_lightning" }, { "recipe": "arcanum:runic/sigil_raise" },
+                "arcanum:artifacts/sigils_master/2",
+                { "recipe": "arcanum:runic/sigil_transfer" }, { "recipe": "arcanum:runic/travel_anchor" }] }
+  ]
+}

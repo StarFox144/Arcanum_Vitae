@@ -1,0 +1,3449 @@
+package arcanum.client;
+
+import arcanum.ArcanumMod;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+
+/**
+ * Только для разработки: с {@code -Darcanum.debugScreen=weave} (gradlew runClient -PdebugScreen=weave) после входа
+ * в мир открывает экран Плетения с пробным полем и сохраняет снимок в run/screenshots — так GUI проверяется без рук.
+ * Без свойства ничего не делает.
+ */
+@EventBusSubscriber(modid = ArcanumMod.ID, value = Dist.CLIENT)
+public final class DebugShots {
+    private DebugShots() {}
+
+    private static final String SCREEN = System.getProperty("arcanum.debugScreen", "");
+    private static int ticks;
+    private static boolean done;
+
+    /** Снимки отклика мира по времени: имя → момент (мс); снимаются сразу после кадра, а не в тике (п. 4.55). */
+    private static final java.util.Map<String, Long> fxQueue = new java.util.LinkedHashMap<>();
+
+    @SubscribeEvent
+    static void onFrame(net.neoforged.neoforge.client.event.RenderFrameEvent.Post event) {
+        if (fxQueue.isEmpty()) return;
+        long now = net.minecraft.Util.getMillis();
+        var it = fxQueue.entrySet().iterator();
+        while (it.hasNext()) {
+            var e = it.next();
+            if (now < e.getValue()) continue;
+            ArcanumMod.LOG.info("Arcanum debug: fx shot {} at +{} ms, trauma {}, ore marks {}", e.getKey(), now - WorldFx.lastPlayed,
+                    String.format("%.2f", WorldFx.trauma()), OreSight.count());
+            shot(Minecraft.getInstance(), e.getKey());
+            it.remove();
+            break;
+        }
+    }
+
+    @SubscribeEvent
+    static void onTick(ClientTickEvent.Post event) {
+        if (SCREEN.isEmpty() || done) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null) return;
+        ticks++;
+        if (ticks == 60 && SCREEN.equals("weave")) WeaveScreen.openDemo(mc.player.blockPosition());
+        if (ticks == 60 && SCREEN.equals("mobs")) showMobs(mc);
+        if (ticks == 60 && SCREEN.equals("breach")) showBreach(mc);
+        if (ticks == 60 && SCREEN.equals("golems")) showGolems(mc);
+        if (ticks == 60 && SCREEN.startsWith("seal")) showSeals(mc, SCREEN.equals("seal_menu"));
+        if (ticks == 60 && SCREEN.equals("ores")) showOres(mc);
+        if (ticks == 60 && SCREEN.equals("forge")) showForge(mc);
+        // Путеводитель арканиста (п. 4.69): титул с оглавлением, оглавление, главы с предметами и советом, конец книги.
+        if (SCREEN.equals("guide")) {
+            String[][] plan = {{"title", ""}, {"contents", "#1"}, {"staff", "staff"}, {"sigils", "sigils"}, {"golems", "golems"},
+                    {"underside", "underside"}, {"end", "#end"}};
+            int step = (ticks - 60) / 45, phase = (ticks - 60) % 45;
+            if (ticks == 60) mc.setScreen(GuideScreen.at(0));
+            if (step >= 0 && step < plan.length && mc.screen instanceof GuideScreen gs) {
+                if (phase == 0 && step > 0) {
+                    String to = plan[step][1];
+                    gs.show(to.equals("#1") ? 1 : to.equals("#end") ? gs.spreads() - 1 : gs.spreadOf(to));
+                }
+                if (phase == 30) shot(mc, "guide_" + plan[step][0]);
+                if (step == 0 && phase == 1) ArcanumMod.LOG.info("Arcanum debug: guide pages {}, spreads {}", gs.pageCount(), gs.spreads());
+            }
+            if (step == plan.length) finish("guide");
+            return;
+        }
+        // Стол печатей (п. 4.68): окно с посохом, затем — с печатью-дублем на курсоре, затем сам стол в мире.
+        if (SCREEN.equals("sigil_table")) {
+            if (ticks == 60) sigilTable(mc, 0);
+            if (ticks == 110) shot(mc, "sigil_table");
+            if (ticks == 120) sigilTable(mc, 1);
+            if (ticks == 160) shot(mc, "sigil_table_carry");
+            if (ticks == 170) sigilTable(mc, 2);
+            if (ticks == 230) shot(mc, "sigil_table_block");
+            if (ticks == 240) sigilTable(mc, 3);
+            if (ticks == 290) {
+                shot(mc, "sigil_table_side");
+                done = true;
+            }
+            return;
+        }
+        if (ticks == 60 && SCREEN.equals("boss")) showBoss(mc);
+        if (ticks == 60 && SCREEN.equals("bosses")) showBosses(mc);
+        if (ticks == 60 && SCREEN.equals("locate")) locateThreshold(mc);
+        boolean labyrinth = SCREEN.startsWith("labyrinth") || SCREEN.equals("weaver_portal");
+        if (ticks == 60 && (SCREEN.equals("portal") || SCREEN.startsWith("underside") || labyrinth)) {
+            showPortal(mc, SCREEN.startsWith("underside") || labyrinth);
+        }
+        if (ticks == 300 && (SCREEN.startsWith("underside") || labyrinth)) undersideArrived(mc);
+        // Обход лабиринта: зритель с ночным зрением в комнатах разных типов, снимок через 80 тиков после переноса.
+        if (SCREEN.equals("labyrinth_tour") && ticks >= 400) {
+            int step = (ticks - 400) / 120, phase = (ticks - 400) % 120;
+            if (phase == 0 && step < TOUR.length) tourStep(mc, TOUR[step]);
+            if (phase == 80 && step < TOUR.length) {
+                Screenshot.grab(mc.gameDirectory, mc.getMainRenderTarget(),
+                        msg -> ArcanumMod.LOG.info("Arcanum debug: screenshot tour {} — {}", TOUR[step].id, msg.getString()));
+                if (step == TOUR.length - 1) done = true;
+            }
+            return;
+        }
+        // Места силы в настоящем мире: найти каждое, долететь, проверить ключевой блок, снять.
+        if (SCREEN.equals("places") && ticks >= 100) {
+            int step = (ticks - 100) / 900, phase = (ticks - 100) % 900;
+            var kinds = arcanum.world.PlacesOfPower.Kind.values();
+            if (step >= kinds.length) {
+                done = true;
+                return;
+            }
+            if (phase == 0) placeStep(mc, kinds[step], false);
+            if (phase == 500) placeStep(mc, kinds[step], true);
+            if (phase == 840) placeStep(mc, kinds[step], true);
+            if (phase == 860) shot(mc, kinds[step].id);
+            return;
+        }
+        // Безделушки и утилиты: лампы ночью, посох с Амулетом запаса, Карта Видений, Бездонный мешок.
+        if (SCREEN.equals("utilities")) {
+            if (ticks == 60) utilityStep(mc, 0);
+            if (ticks == 100) utilityStep(mc, 1);
+            if (ticks == 160) shot(mc, "items");
+            if (ticks == 180) utilityStep(mc, 2);
+            if (ticks == 220) {
+                shot(mc, "bag");
+                done = true;
+            }
+            return;
+        }
+        // Запретное: снаряжение Пустоты и Посох Ткача, вкладка журнала, чужая пометка после Зова, сон Провала.
+        if (SCREEN.equals("forbidden")) {
+            if (ticks == 60) forbiddenStep(mc, 0);
+            if (ticks == 140) shot(mc, "gear");
+            if (ticks == 160) mc.setScreen(JournalScreen.demo(arcanum.research.ResearchLogic.FORBIDDEN_TAB, null));
+            if (ticks == 200) shot(mc, "journal");
+            if (ticks == 220) openAlienPage(mc);
+            if (ticks == 260) shot(mc, "alien");
+            if (ticks == 280) {
+                mc.setScreen(null);
+                forbiddenStep(mc, 1);
+            }
+            if (ticks == 400) shot(mc, "lapse");
+            if (ticks == 420) forbiddenStep(mc, 2);
+            if (ticks == 460) {
+                shot(mc, "woke");
+                done = true;
+            }
+            return;
+        }
+        // Интерфейсы «старая бумага + чернила», узел силы и частицы (веха «Арт», часть 6).
+        if (SCREEN.equals("gui")) {
+            if (ticks == 60) iconsKnowledge(mc);
+            if (ticks == 100) mc.setScreen(JournalScreen.demo(ArcanumMod.rl("alchemy"), null));
+            if (ticks == 140) shot(mc, "journal_tree");
+            if (ticks == 150) mc.setScreen(JournalScreen.demo(ArcanumMod.rl("alchemy"), ArcanumMod.rl("alchemy/transmutation")));
+            if (ticks == 190) shot(mc, "journal_page");
+            if (ticks == 200) WeaveScreen.openDemo(mc.player.blockPosition());
+            if (ticks == 240) shot(mc, "weave");
+            if (ticks == 250) {
+                mc.setScreen(null);
+                showForge(mc);
+            }
+            if (ticks == 300) shot(mc, "forge");
+            if (ticks == 305) {
+                mc.setScreen(null);
+                showWorkbench(mc);
+            }
+            if (ticks == 345) shot(mc, "workbench");
+            if (ticks == 350) {
+                mc.setScreen(null);
+                guiNodeStep(mc);
+            }
+            if (ticks > 380 && ticks < 440) guiParticles(mc);
+            if (ticks == 440) shot(mc, "node");
+            // Страницы бестиария (п. 4.43): запись о порченых мобах, прокрутка к витринам (между шагами — запас
+            // тиков: отстающий клиент прогоняет несколько тиков за кадр).
+            if (ticks == 450) mc.setScreen(JournalScreen.demo(ArcanumMod.rl("basics"), ArcanumMod.rl("basics/corrupted_mobs")));
+            if (ticks == 470 && mc.screen != null) mc.screen.mouseScrolled(0, 0, 0, -100);
+            if (ticks == 480 && mc.screen != null) mc.screen.mouseScrolled(0, 0, 0, 12);
+            if (ticks == 500) shot(mc, "bestiary_page");
+            if (ticks == 510 && mc.screen != null) mc.screen.mouseScrolled(0, 0, 0, -100);
+            if (ticks == 530) shot(mc, "bestiary_end");
+            // Витрины боссов и голема: запись, прокрутка на 8 щелчков, снимок.
+            int b = (ticks - 540) / 30, phase = (ticks - 540) % 30;
+            if (ticks >= 540 && b < BESTIARY_ENTRIES.length) {
+                if (phase == 0) mc.setScreen(JournalScreen.demo(ArcanumMod.rl(BESTIARY_ENTRIES[b].split("/")[0]), ArcanumMod.rl(BESTIARY_ENTRIES[b])));
+                if (phase == 10 && mc.screen != null) mc.screen.mouseScrolled(0, 0, 0, -8);
+                if (phase == 25) shot(mc, "bestiary_" + BESTIARY_ENTRIES[b].replace('/', '_'));
+            }
+            if (ticks >= 540 && b == BESTIARY_ENTRIES.length) {
+                ArcanumMod.LOG.info("Arcanum debug: gui done");
+                done = true;
+            }
+            return;
+        }
+        // Бестиарий: все мобы мода (веха «Арт», часть 5).
+        if (SCREEN.equals("bestiary")) {
+            if (ticks == 60) bestiaryStep(mc, 0);
+            if (ticks == 120) shot(mc, "all");
+            if (ticks >= 130 && (ticks - 130) % 30 == 0 && (ticks - 130) / 30 < bestiarySpots.size()) bestiaryStep(mc, 2 + (ticks - 130) / 30);
+            if (ticks >= 155 && (ticks - 155) % 30 == 0) {
+                int i = (ticks - 155) / 30;
+                if (i < bestiarySpots.size()) shot(mc, "mob" + i);
+                else {
+                    ArcanumMod.LOG.info("Arcanum debug: bestiary done");
+                    done = true;
+                }
+            }
+            return;
+        }
+        // Посох и Монокль в 3D (веха «Арт», часть 4).
+        // Оружие, инструменты и броня из Blender (п. 4.44): стойки, общий вид, от первого лица.
+        if (SCREEN.equals("gear")) {
+            if (ticks == 60) gearStep(mc, 0);
+            if (ticks == 120) shot(mc, "front");
+            if (ticks == 130) gearStep(mc, 1);
+            if (ticks == 160) shot(mc, "diag");
+            if (ticks == 170) gearStep(mc, 2);
+            if (ticks == 200) shot(mc, "back");
+            if (ticks >= 210 && (ticks - 210) % 50 == 0 && (ticks - 210) / 50 < 5) gearStep(mc, 3 + (ticks - 210) / 50);
+            if (ticks >= 255 && (ticks - 255) % 50 == 0 && (ticks - 255) / 50 < 5) shot(mc, "first" + (ticks - 255) / 50);
+            // крупные планы брони на GeckoLib (п. 4.51): спереди и сзади, по два кадра — видно, что части движутся
+            for (int k = 0; k < 4; k++) {
+                if (ticks == 470 + k * 50) gearStep(mc, 8 + k);
+                if (ticks == 500 + k * 50) shot(mc, "close" + k + "a");
+                if (ticks == 512 + k * 50) shot(mc, "close" + k + "b");
+            }
+            if (ticks == 680) {
+                ArcanumMod.LOG.info("Arcanum debug: gear done");
+                done = true;
+            }
+            return;
+        }
+        if (SCREEN.equals("staffs")) {
+            // Посохи (п. 4.78): пять наверший на ауральных стойках — ночью вплотную каждый и все вместе, днём вместе;
+            // затем посох в руке от первого лица (в руке у манекена — сцена staffhold)
+            if (ticks == 60) {
+                mc.options.hideGui = true;
+                staffsStep(mc, -1);
+            }
+            int k = ticks - 120;
+            if (k >= 0 && k % 30 == 0 && k / 30 < STAFF_VIEWS.length) staffsStep(mc, k / 30);
+            if (k >= 0 && k % 30 == 22 && k / 30 < STAFF_VIEWS.length) shot(mc, "view_" + k / 30);
+            if (k == STAFF_VIEWS.length * 30 + 10) {
+                mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+                ArcanumMod.LOG.info("Arcanum debug: staffs done");
+                done = true;
+            }
+            return;
+        }
+        if (SCREEN.equals("blocks")) {
+            // Магический свет (п. 4.76): ночью ряд рунных блоков, руд и растений — светящиеся слои и «жизнь» блоков;
+            // в конце над тиглем — отклик создания предмета. Кадр — через 30 тиков после перестановки камеры.
+            if (ticks == 60) {
+                mc.options.hideGui = true;
+                blocksStep(mc, -1);
+            }
+            int k = ticks - 120;
+            if (k >= 0 && k % 40 == 0 && k / 40 < BLOCK_VIEWS.length) blocksStep(mc, k / 40);
+            if (k >= 0 && k % 40 == 30 && k / 40 < BLOCK_VIEWS.length) shot(mc, "view_" + k / 40);
+            if (k == BLOCK_VIEWS.length * 40 + 10) {
+                ArcanumMod.LOG.info("Arcanum debug: blocks done");
+                done = true;
+            }
+            return;
+        }
+        if (SCREEN.equals("devices")) {
+            // Живые устройства (п. 4.53): ряд устройств в «рабочих» состояниях, каждое вплотную, по два кадра —
+            // видно, что детали двигаются. Состояния (идёт ритуал, работает перегонка) ставятся клиентской копии.
+            if (ticks == 60) {
+                mc.options.hideGui = true;
+                devicesStep(mc, -1);
+            }
+            if (ticks == 100) devicesClient(mc);
+            int k = ticks - 120;
+            if (k >= 0 && k % 40 == 0 && k / 40 < DEVICES.length) devicesStep(mc, k / 40);
+            if (k >= 0 && k % 40 == 28 && k / 40 < DEVICES.length) shot(mc, DEVICES[k / 40] + "_a");
+            if (k >= 0 && k % 40 == 36 && k / 40 < DEVICES.length) shot(mc, DEVICES[k / 40] + "_b");
+            if (k == DEVICES.length * 40 + 10) {
+                ArcanumMod.LOG.info("Arcanum debug: devices done");
+                done = true;
+            }
+            return;
+        }
+        if (SCREEN.equals("hands")) {
+            // Как держат и бьют посохом и оружием (п. 4.52): от первого лица и спереди (F5), игра замедлена до 2 тиков
+            // в секунду — взмах (6 тиков) снимается покадрово.
+            if (ticks == 60) handsSetup(mc);
+            int k = ticks - 100;
+            for (String[] step : HANDS) if (Integer.parseInt(step[0]) == k) handsStep(mc, step[1]);
+            return;
+        }
+        // Отклик мира и интерфейс (п. 4.55): эффекты идут настоящим путём (сервер → пакет world_fx → клиент), снимки
+        // через 2–10 тиков после каждого; затем журнал — появление окна, наведение на вкладку, перелистывание.
+        // Как держат посох, оружие и инструменты (п. 4.56): манекен от третьего лица, затем первое лицо.
+        if (SCREEN.equals("fxtest")) { // п. 4.80: серп и камень Звездопада прямо перед камерой, без сервера
+            if (ticks == 40 && mc.level != null && mc.player != null) {
+                mc.options.hideGui = true;
+                FxParticles.Crescent.hold = 8;
+                FxParticles.Meteor.hold = 8;
+                net.minecraft.world.phys.Vec3 eye = mc.player.getEyePosition(), look = mc.player.getLookAngle();
+                net.minecraft.world.phys.Vec3 at = eye.add(look.scale(2.5));
+                WorldFx.spawn(mc.level, arcanum.core.Reg.CRESCENT_FX.get(), 0xC8F8E4, at, look.scale(12), 1.15f);
+                net.minecraft.world.phys.Vec3 m = eye.add(look.scale(6)).add(0, 3, 0);
+                WorldFx.spawn(mc.level, arcanum.core.Reg.METEOR_FX.get(), 0xFF8A2A, m, look.scale(4).add(0, -3, 0), 1f);
+                net.minecraft.core.BlockPos ore = net.minecraft.core.BlockPos.containing(eye.add(look.scale(4))).below(2);
+                WorldFx.play(new arcanum.core.Net.WorldFx(arcanum.core.Fx.Kind.ORE.ordinal(), ore.getX(), ore.getY(), ore.getZ(), 200f, 0f, 0f, 0x6AF0F0, 1f));
+                WorldFx.play(new arcanum.core.Net.WorldFx(arcanum.core.Fx.Kind.ORE.ordinal(), ore.getX() + 2, ore.getY(), ore.getZ() + 1, 200f, 0f, 0f, 0xFFD040, 1f));
+                ArcanumMod.LOG.info("Arcanum debug: fxtest spawned at {} look {}, ore marks {}", at, look, OreSight.count());
+                var server = mc.getSingleplayerServer();
+                var uuid = mc.player.getUUID();
+                if (server != null) server.execute(() -> {
+                    var sp = server.getPlayerList().getPlayer(uuid);
+                    if (sp == null) return;
+                    sp.serverLevel().setBlockAndUpdate(sp.blockPosition().below(2).offset(1, 0, 3), net.minecraft.world.level.block.Blocks.GOLD_ORE.defaultBlockState());
+                    for (int k = 0; k < 3; k++) {
+                        var bp = sp.blockPosition().offset(-5 + k, 0, 3);
+                        sp.serverLevel().setBlockAndUpdate(bp, arcanum.core.Reg.ETHER_BRIDGE.get().defaultBlockState());
+                        ArcanumMod.LOG.info("Arcanum debug: fxtest bridge at {} → {}", bp, sp.serverLevel().getBlockState(bp));
+                    }
+                    sp.serverLevel().setBlockAndUpdate(sp.blockPosition().offset(-2, 0, 3), arcanum.core.Reg.ETHER_BRIDGE.get().defaultBlockState()
+                            .setValue(arcanum.staff.EtherBridgeBlock.FADING, true));
+                    var staff = arcanum.staff.StaffItem.assemble(arcanum.staff.StaffParts.Shaft.ETHER_STEEL, arcanum.staff.StaffParts.Cap.STARSILVER, "arcanum:ordo", 250f);
+                    arcanum.staff.StaffItem.setData(staff, arcanum.staff.StaffItem.data(staff).withSigil(arcanum.staff.StaffParts.Sigil.ORE_SENSE));
+                    boolean ok = false; // каст заслоняет кадр знаками — здесь не нужен
+                    // мост: яма впереди, взгляд вперёд и чуть вниз — мост должен лечь над ямой
+                    var lvl = sp.serverLevel();
+                    var feet = sp.blockPosition();
+                    for (int dz = 5; dz <= 8; dz++) for (int dy = -3; dy <= -1; dy++) lvl.setBlockAndUpdate(feet.offset(0, dy, dz), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                    sp.teleportTo(lvl, sp.getX(), sp.getY(), sp.getZ(), 0f, 12f);
+                    var bridge = arcanum.staff.StaffItem.assemble(arcanum.staff.StaffParts.Shaft.ETHER_STEEL, arcanum.staff.StaffParts.Cap.STARSILVER, "arcanum:ordo", 250f);
+                    arcanum.staff.StaffItem.setData(bridge, arcanum.staff.StaffItem.data(bridge).withSigil(arcanum.staff.StaffParts.Sigil.ETHER_BRIDGE));
+                    ArcanumMod.LOG.info("Arcanum debug: fxtest bridge cast {}", arcanum.staff.Casting.cast(sp, bridge));
+                    ArcanumMod.LOG.info("Arcanum debug: fxtest ore sense {} found {}", ok, arcanum.staff.UtilitySigils.lastOreCount);
+                });
+            }
+            if (ticks >= 40 && ticks <= 52 && ticks % 2 == 0 && mc.player != null) { // луч Иссушения: от точки впереди слева к навершию
+                net.minecraft.world.phys.Vec3 eye = mc.player.getEyePosition(), look = mc.player.getLookAngle();
+                net.minecraft.world.phys.Vec3 side = look.cross(new net.minecraft.world.phys.Vec3(0, 1, 0)).normalize();
+                net.minecraft.world.phys.Vec3 from = eye.add(look.scale(5)).add(side.scale(-2.5)).add(0, 0.6, 0);
+                net.minecraft.world.phys.Vec3 tip = eye.add(look.scale(1.1)).add(side.scale(0.35)).add(0, -0.3, 0);
+                WorldFx.play(new arcanum.core.Net.WorldFx(arcanum.core.Fx.Kind.DRAIN.ordinal(), from.x, from.y, from.z, (float) (tip.x - from.x),
+                        (float) (tip.y - from.y), (float) (tip.z - from.z), 0xD02840, 1f));
+            }
+            if (ticks == 52) shot(mc, "fx_a");
+            if (ticks == 60) ArcanumMod.LOG.info("Arcanum debug: fxtest ore marks now {}", OreSight.count());
+            if (ticks == 75) shot(mc, "fx_b");
+            if (ticks == 90) {
+                ArcanumMod.LOG.info("Arcanum debug: fxtest done");
+                done = true;
+            }
+            return;
+        }
+        if (SCREEN.equals("gestures")) {
+            DebugHold.tickGestures(mc, ticks - 60);
+            return;
+        }
+        if (SCREEN.equals("staffhold")) {
+            DebugHold.tickStaff(mc, ticks - 60);
+            return;
+        }
+        if (SCREEN.equals("hold")) {
+            DebugHold.tick(mc, ticks - 60);
+            return;
+        }
+        // Печати (п. 4.61): ряд гнёзд, затем каждая печать со спины.
+        if (SCREEN.equals("spells")) {
+            DebugSpells.tick(mc, ticks - 60);
+            return;
+        }
+        // Вкладка аксессуаров (п. 4.63): обычный инвентарь с вкладками сверху, затем вкладка с надетыми вещами.
+        if (SCREEN.equals("accessories")) {
+            if (ticks == 40) accessoriesSetup(mc);
+            if (ticks == 70) mc.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
+            if (ticks == 95) shotAfter("inventory", 0);
+            if (ticks == 100) net.neoforged.neoforge.network.PacketDistributor.sendToServer(new arcanum.core.Net.OpenAccessories());
+            if (ticks == 130) shotAfter("tab", 0);
+            if (ticks == 145) finish("accessories");
+            return;
+        }
+        // Броня на манекене (п. 4.59): со всех сторон, крупно, на ходу.
+        if (SCREEN.equals("armor")) {
+            DebugHold.tickArmor(mc, ticks - 60);
+            return;
+        }
+        if (SCREEN.equals("fx")) {
+            if (ticks == 60) {
+                iconsKnowledge(mc);
+                fxSetup(mc);
+            }
+            if (ticks >= 120) fxStep(mc, ticks - 120);
+            return;
+        }
+        if (SCREEN.equals("geo") || SCREEN.equals("geo_mobs") || SCREEN.equals("geo_fauna")) {
+            // Боссы на GeckoLib (п. 4.50): ряд из пяти, два набора действий и смерть. Сервер может отставать от
+            // клиента, поэтому кадры отсчитываются от тика, когда клиент увидел событие (действие пошло, босс умирает).
+            if (ticks == 60) {
+                mc.options.hideGui = true;
+                geoStep(mc, 0);
+            }
+            if (ticks == 150) shot(mc, "idle");
+            if (ticks == 160) {
+                geoWait = 1;
+                geoAsked = ticks;
+                geoStep(mc, 1);
+            }
+            if (geoWait > 0 && geoSeen < 0 && (geoObserved(mc, geoWait) || ticks - geoAsked > 200)) {
+                geoSeen = ticks;
+                ArcanumMod.LOG.info("Arcanum debug: geo step {} seen after {} ticks", geoWait, ticks - geoAsked);
+            }
+            if (geoSeen >= 0) {
+                for (int i = 0; i < GEO_SHOTS.length; i++) if (ticks == geoSeen + GEO_SHOTS[i]) shot(mc, "abd".charAt(geoWait - 1) + "" + i);
+                if (ticks == geoSeen + 40) {
+                    geoSeen = -1;
+                    if (geoWait == 3) {
+                        var server = mc.getSingleplayerServer();
+                        if (server != null) server.execute(() -> server.tickRateManager().setTickRate(20f));
+                        ArcanumMod.LOG.info("Arcanum debug: geo done");
+                        done = true;
+                    } else {
+                        geoWait++;
+                        geoAsked = ticks;
+                        geoStep(mc, geoWait);
+                    }
+                }
+            }
+            return;
+        }
+        // Матерь Слизи и дочери (п. 4.82): ряд, Матерь вплотную со всех сторон, дочери вплотную; действия — игра
+        // замедлена до 1 тика в секунду, анимацию запускает клиент, кадры снимаются по часам от запуска (ключевой кадр
+        // t — через 3 + 20·t тиков); затем Чертог: прихожая, зал, колыбель, пробуждение Матери.
+        if (SCREEN.equals("maidens")) {
+            if (ticks == 60) {
+                mc.options.hideGui = true;
+                maidensStep(mc, 0);
+            }
+            if (ticks == 170) shot(mc, "lineup");
+            for (int v = 1; v < MAIDEN_VIEWS.length; v++) {
+                if (ticks == 150 + v * 40) maidensStep(mc, v);
+                if (ticks == 150 + v * 40 + 32) shot(mc, MAIDEN_VIEWS[v].name());
+            }
+            long now = net.minecraft.Util.getMillis();
+            if (ticks == 150 + MAIDEN_VIEWS.length * 40) {
+                maidensStep(mc, 100);
+                maidenAct = 0;
+                maidenNext = now + 4000;
+            }
+            if (maidenAct >= 0 && maidenAct < MAIDEN_ACTS.length && now >= maidenNext) {
+                MaidenAct act = MAIDEN_ACTS[maidenAct];
+                if (act.view() > 0) maidensStep(mc, act.view());
+                long delay = act.view() > 0 ? 3000 : 0;
+                if (delay == 0 && mc.level.getEntity(MAIDEN_IDS.get(act.who())) instanceof software.bernie.geckolib.animatable.GeoEntity g) {
+                    g.triggerAnim(arcanum.boss.BossAnims.ACTION, act.anim());
+                    for (double t : act.at()) shotAfter(new String[]{"caustic", "mother", "mire", "brood"}[act.who()] + "_" + act.anim() + "_"
+                            + Math.round(t * 100), Math.round((3 + 20 * t) * 1000));
+                    ArcanumMod.LOG.info("Arcanum debug: maidens act {} {}", act.who(), act.anim());
+                    double last = act.at()[act.at().length - 1];
+                    maidenNext = now + Math.round((5 + 20 * last) * 1000);
+                    maidenAct++;
+                } else if (delay > 0) {
+                    MAIDEN_ACTS[maidenAct] = new MaidenAct(act.who(), act.anim(), act.at(), 0);
+                    maidenNext = now + delay;
+                }
+            }
+            if (maidenAct == MAIDEN_ACTS.length && now >= maidenNext) {
+                maidenAct = -2;
+                maidensStep(mc, 200);
+                maidenChamber = ticks;
+            }
+            if (maidenChamber > 0) {
+                int k = ticks - maidenChamber;
+                if (k == 220) shot(mc, "chamber_vestibule");
+                if (k == 230) maidensStep(mc, 201);
+                if (k == 280) shot(mc, "chamber_hall");
+                if (k == 290) maidensStep(mc, 202);
+                if (k == 330) shot(mc, "chamber_cradle");
+                if (k == 340) maidensStep(mc, 203);
+                if (k == 430) shot(mc, "chamber_mother");
+                if (k == 440) maidensStep(mc, 204);
+                if (k == 480) shot(mc, "chamber_top");
+                if (k == 490) finish("maidens");
+            }
+            return;
+        }
+        // Безмолвный Хор (п. 4.85): три голоса в ряд, каждый вплотную; жесты — игра замедлена до 1 тика в секунду,
+        // анимацию запускает клиент; песни на деле (волна тишины, вопль, ноты); затем Собор: прихожая, неф, аналой, Хор.
+        if (SCREEN.equals("choir")) {
+            if (ticks == 60) {
+                mc.options.hideGui = true;
+                choirStep(mc, 0);
+            }
+            if (ticks == 170) shot(mc, "lineup");
+            for (int v = 0; v < CHOIR_VIEWS.length; v++) {
+                if (ticks == 190 + v * 40) choirStep(mc, 1 + v);
+                if (ticks == 190 + v * 40 + 32) shot(mc, CHOIR_VIEWS[v].name());
+            }
+            long now = net.minecraft.Util.getMillis();
+            if (ticks == 190 + CHOIR_VIEWS.length * 40) {
+                choirStep(mc, 100);
+                choirAct = 0;
+                choirNext = now + 4000;
+            }
+            if (choirAct >= 0 && choirAct < CHOIR_ACTS.length && now >= choirNext) {
+                MaidenAct act = CHOIR_ACTS[choirAct];
+                if (act.view() > 0) {
+                    choirStep(mc, act.view());
+                    CHOIR_ACTS[choirAct] = new MaidenAct(act.who(), act.anim(), act.at(), 0);
+                    choirNext = now + 3000;
+                } else {
+                    if (act.anim().equals("fx")) choirStep(mc, 150);
+                    else for (int i = 0; i < CHOIR_IDS.size(); i++) {
+                        if ((act.who() < 0 || act.who() == i) && mc.level.getEntity(CHOIR_IDS.get(i)) instanceof software.bernie.geckolib.animatable.GeoEntity g) {
+                            g.triggerAnim(arcanum.boss.BossAnims.ACTION, act.anim());
+                        }
+                    }
+                    String who = act.who() < 0 ? "all" : new String[]{"silencer", "herald", "healer"}[act.who()];
+                    for (double t : act.at()) shotAfter(who + "_" + act.anim() + "_" + Math.round(t * 100), Math.round((3 + 20 * t) * 1000));
+                    ArcanumMod.LOG.info("Arcanum debug: choir act {} {}", who, act.anim());
+                    choirNext = now + Math.round((5 + 20 * act.at()[act.at().length - 1]) * 1000);
+                    choirAct++;
+                }
+            }
+            if (choirAct == CHOIR_ACTS.length && now >= choirNext) {
+                choirAct = -2;
+                choirStep(mc, 200);
+                choirHall = ticks;
+            }
+            if (choirHall > 0) {
+                int k = ticks - choirHall;
+                if (k == 220) shot(mc, "cathedral_vestibule");
+                if (k == 230) choirStep(mc, 201);
+                if (k == 280) shot(mc, "cathedral_nave");
+                if (k == 290) choirStep(mc, 202);
+                if (k == 330) shot(mc, "cathedral_lectern");
+                if (k == 340) choirStep(mc, 203);
+                if (k == 440) shot(mc, "cathedral_choir");
+                if (k == 450) choirStep(mc, 204);
+                if (k == 500) shot(mc, "cathedral_top");
+                if (k == 510) finish("choir");
+            }
+            return;
+        }
+        // Страж Порога (п. 4.86): арена из шаблона, Страж и двое Привратников; вплотную со всех сторон; действия —
+        // игра 1 тик в секунду, анимацию запускает клиент; удары на деле (волна, цепь, луч, обвал); фазы 2 и 3.
+        if (SCREEN.equals("guardian")) {
+            if (ticks == 60) {
+                mc.options.hideGui = true;
+                guardStep(mc, 0);
+            }
+            if (ticks == 170) shot(mc, "arena");
+            if (ticks == 180) guardStep(mc, 1);
+            if (ticks == 215) shot(mc, "lineup");
+            for (int v = 0; v < GUARD_VIEWS.length; v++) {
+                if (ticks == 230 + v * 40) guardStep(mc, 2 + v);
+                if (ticks == 230 + v * 40 + 32) shot(mc, GUARD_VIEWS[v].name());
+            }
+            long now = net.minecraft.Util.getMillis();
+            if (ticks == 230 + GUARD_VIEWS.length * 40) {
+                guardStep(mc, 100);
+                guardAct = 0;
+                guardNext = now + 4000;
+            }
+            if (guardAct >= 0 && guardAct < GUARD_ACTS.length && now >= guardNext) {
+                MaidenAct act = GUARD_ACTS[guardAct];
+                if (act.view() > 0) {
+                    guardStep(mc, act.view());
+                    GUARD_ACTS[guardAct] = new MaidenAct(act.who(), act.anim(), act.at(), 0);
+                    guardNext = now + 3000;
+                } else {
+                    String who = new String[]{"guardian", "sentinel"}[Math.max(0, act.who())];
+                    if (act.anim().startsWith("fx_")) {
+                        guardStep(mc, switch (act.anim()) {
+                            case "fx_slam" -> 150;
+                            case "fx_sweep" -> 151;
+                            case "fx_rocks" -> 152;
+                            case "fx_phase2" -> 153;
+                            default -> 154;
+                        });
+                    } else if (mc.level.getEntity(GUARD_IDS.get(act.who())) instanceof software.bernie.geckolib.animatable.GeoEntity g) {
+                        g.triggerAnim(arcanum.boss.BossAnims.ACTION, act.anim());
+                    }
+                    for (double t : act.at()) shotAfter(who + "_" + act.anim() + "_" + Math.round(t * 100), Math.round((3 + 20 * t) * 1000));
+                    ArcanumMod.LOG.info("Arcanum debug: guardian act {} {}", who, act.anim());
+                    guardNext = now + Math.round((5 + 20 * act.at()[act.at().length - 1]) * 1000);
+                    guardAct++;
+                }
+            }
+            if (guardAct == GUARD_ACTS.length && now >= guardNext) {
+                guardAct = -2;
+                guardStep(mc, 200);
+                guardEnd = ticks;
+            }
+            if (guardEnd > 0) {
+                int k = ticks - guardEnd;
+                if (k == 40) shot(mc, "shed_front");
+                if (k == 50) guardStep(mc, 201);
+                if (k == 85) shot(mc, "shed_34");
+                if (k == 95) guardStep(mc, 202);
+                if (k == 130) shot(mc, "shed_back");
+                if (k == 140) finish("guardian");
+            }
+            return;
+        }
+        // Ткач Миров (п. 4.87): арена Сердца на высоте, Ткач без ИИ; станок, низ диска, вплотную со всех сторон;
+        // действия — игра 1 тик в секунду; атаки на деле (нити и хлыст, челнок, петли, Основа, фаза 2, разрывы и эхо).
+        // Две части (каждая — меньше 10 минут): «weaver» — арена, станок, Ткач вплотную и движения; «weaver_fx» —
+        // атаки на деле, фазы 2 и 3.
+        if (SCREEN.equals("weaver") || SCREEN.equals("weaver_fx")) {
+            boolean fxOnly = SCREEN.equals("weaver_fx");
+            int nv = fxOnly ? 0 : WEAVE_VIEWS.length, last = fxOnly ? WEAVE_ACTS.length : WEAVE_FX_FROM;
+            if (ticks == 60) {
+                mc.options.hideGui = true;
+                weaveStep(mc, 0);
+            }
+            if (ticks == 200) shot(mc, "arena");
+            if (!fxOnly) {
+                if (ticks == 210) weaveStep(mc, 1);
+                if (ticks == 245) shot(mc, "loom");
+                if (ticks == 255) weaveStep(mc, 2);
+                if (ticks == 290) shot(mc, "underside");
+            }
+            for (int v = 0; v < nv; v++) {
+                if (ticks == 300 + v * 40) weaveStep(mc, 10 + v);
+                if (ticks == 300 + v * 40 + 32) shot(mc, WEAVE_VIEWS[v].name());
+            }
+            long now = net.minecraft.Util.getMillis();
+            if (ticks == 300 + nv * 40) {
+                weaveStep(mc, 100);
+                weaveAct = fxOnly ? WEAVE_FX_FROM : 0;
+                weaveNext = now + 4000;
+            }
+            if (weaveAct >= 0 && weaveAct < last && now >= weaveNext) {
+                MaidenAct act = WEAVE_ACTS[weaveAct];
+                if (act.view() > 0) {
+                    weaveStep(mc, act.view());
+                    WEAVE_ACTS[weaveAct] = new MaidenAct(act.who(), act.anim(), act.at(), 0);
+                    weaveNext = now + 3000;
+                } else {
+                    if (act.anim().startsWith("fx_")) {
+                        weaveStep(mc, switch (act.anim()) {
+                            case "fx_threads" -> 150;
+                            case "fx_shuttle" -> 151;
+                            case "fx_snare" -> 152;
+                            case "fx_stripes" -> 153;
+                            case "fx_phase2" -> 154;
+                            default -> 155;
+                        });
+                    } else if (mc.level.getEntity(weaveId) instanceof software.bernie.geckolib.animatable.GeoEntity g) {
+                        g.triggerAnim(arcanum.boss.BossAnims.ACTION, act.anim());
+                    }
+                    for (double t : act.at()) shotAfter("weaver_" + act.anim() + "_" + Math.round(t * 100), Math.round((3 + 20 * t) * 1000));
+                    ArcanumMod.LOG.info("Arcanum debug: weaver act {}", act.anim());
+                    weaveNext = now + Math.round((5 + 20 * act.at()[act.at().length - 1]) * 1000);
+                    weaveAct++;
+                }
+            }
+            if (weaveAct == last && now >= weaveNext) {
+                weaveAct = -2;
+                weaveStep(mc, 200);
+                weaveEnd = ticks;
+            }
+            if (weaveEnd > 0) {
+                int k = ticks - weaveEnd;
+                if (fxOnly) {
+                    if (k == 40) shot(mc, "final_front");
+                    if (k == 50) weaveStep(mc, 201);
+                    if (k == 85) shot(mc, "final_arena");
+                    if (k == 95) finish("weaver_fx");
+                } else if (k == 30) {
+                    finish("weaver");
+                }
+            }
+            return;
+        }
+        if (SCREEN.equals("staff")) {
+            if (ticks == 60) staffStep(mc, 0);
+            if (ticks == 120) shot(mc, "front");
+            if (ticks == 130) staffStep(mc, 1);
+            if (ticks == 155) shot(mc, "diag");
+            if (ticks == 160) staffStep(mc, 2);
+            if (ticks == 185) shot(mc, "monocle");
+            if (ticks >= 190 && (ticks - 190) % 30 == 0 && ticks < 310) staffStep(mc, 3 + (ticks - 190) / 30);
+            if (ticks >= 215 && (ticks - 215) % 30 == 0 && ticks < 335) shot(mc, "first" + (ticks - 215) / 30);
+            if (ticks == 340) done = true;
+            return;
+        }
+        // Все предметы мода сеткой (веха «Арт»), две страницы.
+        if (SCREEN.equals("items")) {
+            if (ticks == 60) mc.setScreen(new ItemSheet(0));
+            if (ticks == 90) shot(mc, "page0");
+            if (ticks == 100) mc.setScreen(new ItemSheet(1));
+            if (ticks == 130) shot(mc, "page1");
+            if (ticks == 140) mc.setScreen(new ItemSheet(2));
+            if (ticks == 170) shot(mc, "page2");
+            // витрина значков (п. 4.56): крупно, два снимка с разницей в полсекунды — видна анимация
+            if (ticks == 180) mc.setScreen(new ItemSheet(3));
+            if (ticks == 215) shotAfter("show_a", 0);
+            if (ticks == 216) shotAfter("show_b", 450);
+            if (ticks == 240) finish("items");
+            return;
+        }
+        // Модели блоков (веха «Арт»): обзор ряда спереди и сверху, потом каждый блок вплотную.
+        if (SCREEN.equals("models")) {
+            if (ticks == 60) modelsStep(mc, 0);
+            if (ticks == 120) shot(mc, "front");
+            if (ticks == 130) modelsStep(mc, 1);
+            if (ticks == 155) shot(mc, "above");
+            if (ticks == 160) modelsStep(mc, 99);
+            if (ticks == 185) shot(mc, "wall");
+            if (ticks >= 200 && (ticks - 200) % 30 == 0) {
+                int i = (ticks - 200) / 30;
+                if (i < modelsCount) modelsStep(mc, 2 + i);
+            }
+            if (ticks >= 220 && (ticks - 220) % 30 == 0) {
+                int i = (ticks - 220) / 30;
+                if (i < modelsCount) shot(mc, "close" + i);
+                else {
+                    ArcanumMod.LOG.info("Arcanum debug: models done");
+                    done = true;
+                }
+            }
+            return;
+        }
+        // Знаки эссенций (веха «Арт»): лист всех знаков с подсказкой монокля, рецепт в журнале, поле Плетения.
+        if (SCREEN.equals("icons")) {
+            if (ticks == 60) iconsKnowledge(mc);
+            if (ticks == 100) mc.setScreen(new IconSheet());
+            if (ticks == 140) shot(mc, "sheet");
+            if (ticks == 160) mc.setScreen(JournalScreen.demo(ArcanumMod.rl("alchemy"), ArcanumMod.rl("alchemy/transmutation")));
+            if (ticks == 200) shot(mc, "journal");
+            if (ticks == 220) WeaveScreen.openDemo(mc.player.blockPosition());
+            if (ticks == 260) {
+                shot(mc, "weave");
+                done = true;
+            }
+            return;
+        }
+        // Сердце Изнанки и Ткач: прибытие, поле Плетения (фаза 2), эхо боссов (фаза 3).
+        if (SCREEN.equals("weaver_portal") && ticks >= 400) {
+            if (ticks == 420) shot(mc, "heart");
+            if (ticks == 440) weaverStep(mc, 0);
+            if (ticks == 560) shot(mc, "weaver_field");
+            if (ticks == 580) weaverStep(mc, 1);
+            if (ticks == 700) {
+                shot(mc, "weaver_echoes");
+                done = true;
+            }
+            return;
+        }
+        // Головоломки и арена: замок, зеркальный зал до и после решения, Сердце будит босса.
+        if (SCREEN.equals("labyrinth_puzzles") && ticks >= 400) {
+            int step = (ticks - 400) / 120, phase = (ticks - 400) % 120;
+            if (phase == 0 && step < PUZZLE_TOUR.length) puzzleStep(mc, step);
+            if (phase == 70 && step == PUZZLE_TOUR.length - 1) logArena(mc);
+            if (phase == 80 && step < PUZZLE_TOUR.length) {
+                Screenshot.grab(mc.gameDirectory, mc.getMainRenderTarget(),
+                        msg -> ArcanumMod.LOG.info("Arcanum debug: screenshot puzzles {} — {}", PUZZLE_TOUR[step], msg.getString()));
+                if (step == PUZZLE_TOUR.length - 1) done = true;
+            }
+            return;
+        }
+        if (ticks == 130 && SCREEN.equals("ores")) ArcanumMod.LOG.info("Arcanum debug: ores state {}", OreRevealClient.debugState());
+        if (ticks == 100 && SCREEN.equals("ores") && mc.player != null) {
+            OreRevealClient.reveal(new arcanum.core.Net.OreReveal(mc.player.blockPosition(), 8, 400));
+            // Руды лежат где придётся — камера смотрит на их середину, чтобы контуры попали в кадр.
+            var c = OreRevealClient.centroid();
+            if (c != null) {
+                double dx = c.x - mc.player.getX(), dy = c.y - mc.player.getEyeY(), dz = c.z - mc.player.getZ();
+                mc.player.setYRot((float) Math.toDegrees(Math.atan2(dz, dx)) - 90f);
+                mc.player.setXRot((float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz))));
+            }
+            ArcanumMod.LOG.info("Arcanum debug: ores revealed {}", OreRevealClient.count());
+        }
+        if (ticks == (SCREEN.equals("weave") ? 90 : SCREEN.equals("locate") ? 1100 : SCREEN.startsWith("underside") || labyrinth ? 420 : 140)) {
+            Screenshot.grab(mc.gameDirectory, mc.getMainRenderTarget(),
+                    msg -> ArcanumMod.LOG.info("Arcanum debug: screenshot {} — {}", SCREEN, msg.getString()));
+            done = true;
+        }
+    }
+
+    /**
+     * «Прорыв» в чанке игрока: Скверна ×2 базы, Пустошь, Пульс (мобы видны с Моноклем). В лог — биом на поверхности
+     * и на 32 блока глубже (там должен остаться прежний).
+     */
+    private static void showBreach(Minecraft mc) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) return;
+        var uuid = mc.player.getUUID();
+        server.execute(() -> {
+            var sp = server.getPlayerList().getPlayer(uuid);
+            if (sp == null) return;
+            var level = sp.serverLevel();
+            server.setDifficulty(net.minecraft.world.Difficulty.NORMAL, true);
+            level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DOMOBSPAWNING).set(true, server);
+            level.setDayTime(6000);
+            sp.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new net.minecraft.world.item.ItemStack(arcanum.core.Reg.MONOCLE.get()));
+            var chunk = level.getChunkAt(sp.blockPosition());
+            var aura = arcanum.aura.ChunkAura.get(level, chunk);
+            arcanum.aura.ChunkAura.set(chunk, aura.withCorruption(aura.capacity() * 2));
+            arcanum.aura.Breach.convert(level, chunk);
+            arcanum.aura.Breach.pulse(level, chunk);
+            int surface = chunk.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, 8, 8);
+            int qx = (chunk.getPos().getMinBlockX() >> 2) + 2, qz = (chunk.getPos().getMinBlockZ() >> 2) + 2;
+            ArcanumMod.LOG.info("Arcanum debug: breach surface {} = {}, deep {} = {}", surface,
+                    chunk.getNoiseBiome(qx, surface >> 2, qz).getRegisteredName(), surface - 32,
+                    chunk.getNoiseBiome(qx, (surface - 32) >> 2, qz).getRegisteredName());
+        });
+    }
+
+    /**
+     * Порченые мобы перед игроком (на сервере одиночной игры): каменная площадка на высоте 240 под крышей из светокамня
+     * (крыша закрывает небо — иначе Шепчущий днём растворится — и светит), день, Монокль на голове (иначе Шепчущего не видно),
+     * мобы без ИИ, чтобы стояли на месте.
+     */
+    @SuppressWarnings("unchecked")
+    private static void showMobs(Minecraft mc) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) return;
+        var uuid = mc.player.getUUID();
+        server.execute(() -> {
+            var sp = server.getPlayerList().getPlayer(uuid);
+            if (sp == null) return;
+            var level = sp.serverLevel();
+            level.setDayTime(6000);
+            server.setDifficulty(net.minecraft.world.Difficulty.NORMAL, true); // в мирной сложности монстры исчезают сразу
+            var base = net.minecraft.core.BlockPos.containing(sp.getX() + 64, 240, sp.getZ());
+            for (int dx = -5; dx <= 5; dx++) for (int dz = -6; dz <= 5; dz++) {
+                level.setBlockAndUpdate(base.offset(dx, 0, dz), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+                level.setBlockAndUpdate(base.offset(dx, 5, dz), net.minecraft.world.level.block.Blocks.GLOWSTONE.defaultBlockState());
+            }
+            sp.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new net.minecraft.world.item.ItemStack(arcanum.core.Reg.MONOCLE.get()));
+            sp.teleportTo(level, base.getX() + 0.5, base.getY() + 1, base.getZ() - 4.5, 0f, 15f);
+            net.minecraft.world.entity.EntityType<?>[] types = {arcanum.core.Reg.CORRUPTED_BEAST.get(), arcanum.core.Reg.WHISPERER.get(), arcanum.core.Reg.CREEPING_SLIME.get()};
+            for (int i = 0; i < types.length; i++) {
+                var at = new net.minecraft.world.phys.Vec3(base.getX() + 0.5 + (1 - i) * 2.5, base.getY() + 1, base.getZ() + 1.5);
+                var mob = arcanum.mob.CorruptedMobs.spawn(level, (net.minecraft.world.entity.EntityType<? extends net.minecraft.world.entity.Mob>) types[i], at, 2);
+                if (mob != null) {
+                    mob.setNoAi(true);
+                    mob.setPersistenceRequired();
+                    mob.setYRot(180f);
+                    mob.setYHeadRot(180f);
+                    mob.setYBodyRot(180f);
+                }
+            }
+        });
+    }
+
+    /**
+     * Големы всех шести тел в ряд (без ИИ, чтобы стояли), за ними — их Пустые оболочки: та же площадка под светокамнем,
+     * что и у мобов. Голем из соломы поднимает руки — проверка анимации удара.
+     */
+    private static void showGolems(Minecraft mc) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) return;
+        var uuid = mc.player.getUUID();
+        server.execute(() -> {
+            var sp = server.getPlayerList().getPlayer(uuid);
+            if (sp == null) return;
+            var level = sp.serverLevel();
+            level.setDayTime(6000);
+            var base = net.minecraft.core.BlockPos.containing(sp.getX() + 64, 240, sp.getZ());
+            for (int dx = -6; dx <= 6; dx++) for (int dz = -6; dz <= 5; dz++) {
+                level.setBlockAndUpdate(base.offset(dx, 0, dz), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+                level.setBlockAndUpdate(base.offset(dx, 5, dz), net.minecraft.world.level.block.Blocks.GLOWSTONE.defaultBlockState());
+            }
+            sp.teleportTo(level, base.getX() + 0.5, base.getY() + 1, base.getZ() - 4.5, 0f, 20f);
+            var materials = arcanum.golem.GolemMaterial.values();
+            for (int i = 0; i < materials.length; i++) {
+                int x = base.getX() + (2 - i) * 2;
+                var golem = arcanum.core.Reg.GOLEM.get().create(level);
+                if (golem == null) continue;
+                var home = new net.minecraft.core.BlockPos(x, base.getY() + 1, base.getZ());
+                golem.moveTo(x + 0.5, base.getY() + 1, base.getZ() + 0.5, 180f, 0f);
+                golem.setup(materials[i], arcanum.golem.GolemCore.values()[i % 3], null, home);
+                golem.setNoAi(true);
+                golem.setYHeadRot(180f);
+                golem.setYBodyRot(180f);
+                level.addFreshEntity(golem);
+                if (i == 0) golem.swingArms();
+                var shell = arcanum.core.Reg.GOLEM_SHELLS.get(materials[i]).get().defaultBlockState()
+                        .setValue(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING, net.minecraft.core.Direction.NORTH);
+                level.setBlockAndUpdate(new net.minecraft.core.BlockPos(x, base.getY() + 1, base.getZ() + 3), shell);
+            }
+        });
+    }
+
+    /**
+     * Печати-метки на сундуках (отправка сверху, приём на боку, запрос сверху), печати зоны на полу и Носильщик.
+     * С {@code seal_menu} ещё и открывает окно печати приёма с двумя образцами в фильтре.
+     */
+    private static void showSeals(Minecraft mc, boolean menu) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) return;
+        var uuid = mc.player.getUUID();
+        server.execute(() -> {
+            var sp = server.getPlayerList().getPlayer(uuid);
+            if (sp == null) return;
+            var level = sp.serverLevel();
+            level.setDayTime(6000);
+            var base = net.minecraft.core.BlockPos.containing(sp.getX() + 64, 240, sp.getZ());
+            for (int dx = -6; dx <= 6; dx++) for (int dz = -6; dz <= 5; dz++) {
+                level.setBlockAndUpdate(base.offset(dx, 0, dz), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+                level.setBlockAndUpdate(base.offset(dx, 5, dz), net.minecraft.world.level.block.Blocks.GLOWSTONE.defaultBlockState());
+            }
+            sp.teleportTo(level, base.getX() + 0.5, base.getY() + 1, base.getZ() - 3.5, 0f, 30f);
+            var up = net.minecraft.core.Direction.UP;
+            var north = net.minecraft.core.Direction.NORTH;
+            Object[][] layout = {
+                    {arcanum.golem.SealKind.SEND, 2, up, 1},
+                    {arcanum.golem.SealKind.RECEIVE, 0, north, 3},
+                    {arcanum.golem.SealKind.REQUEST, -2, up, 4},
+            };
+            arcanum.golem.GolemSealBlockEntity receive = null;
+            for (Object[] row : layout) {
+                var kind = (arcanum.golem.SealKind) row[0];
+                var chest = base.offset((int) row[1], 1, 1);
+                level.setBlockAndUpdate(chest, net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState());
+                var dir = (net.minecraft.core.Direction) row[2];
+                var at = chest.relative(dir);
+                level.setBlockAndUpdate(at, arcanum.core.Reg.GOLEM_SEALS.get(kind).get().defaultBlockState()
+                        .setValue(arcanum.golem.GolemSealBlock.FACING, dir).setValue(arcanum.golem.GolemSealBlock.COLOR, (int) row[3]));
+                if (level.getBlockEntity(at) instanceof arcanum.golem.GolemSealBlockEntity be) {
+                    be.setOwner(uuid);
+                    if (kind == arcanum.golem.SealKind.RECEIVE) receive = be;
+                }
+            }
+            for (int dx : new int[]{-3, 3}) {
+                var at = base.offset(dx, 1, -1);
+                level.setBlockAndUpdate(at, arcanum.core.Reg.GOLEM_SEALS.get(arcanum.golem.SealKind.ZONE).get().defaultBlockState()
+                        .setValue(arcanum.golem.GolemSealBlock.FACING, up).setValue(arcanum.golem.GolemSealBlock.COLOR, 5));
+            }
+            var golem = arcanum.core.Reg.GOLEM.get().create(level);
+            if (golem != null) {
+                golem.moveTo(base.getX() + 0.5, base.getY() + 1, base.getZ() + 3.5, 180f, 0f);
+                golem.setup(arcanum.golem.GolemMaterial.WOOD, arcanum.golem.GolemCore.PORTER, uuid, base.above());
+                golem.setNoAi(true);
+                golem.setYHeadRot(180f);
+                golem.setYBodyRot(180f);
+                level.addFreshEntity(golem);
+            }
+            if (menu && receive != null) {
+                receive.filter().setItem(0, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.WHEAT));
+                receive.filter().setItem(1, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.CARROT));
+                receive.setValue(5);
+                sp.getInventory().add(new net.minecraft.world.item.ItemStack(arcanum.core.Reg.GOLEM_STAFF.get()));
+                sp.openMenu(receive, receive.getBlockPos());
+            }
+        });
+    }
+
+    /**
+     * Подсветка руд киркой Эфирной стали: карман 5×3×5 на высоте 12 (светокамень в потолке), перед игроком —
+     * стойка для брони в латах Эфирной стали. Через 40 тиков клиент подсвечивает руды в радиусе 8.
+     */
+    private static void showOres(Minecraft mc) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) return;
+        var uuid = mc.player.getUUID();
+        server.execute(() -> {
+            var sp = server.getPlayerList().getPlayer(uuid);
+            if (sp == null) return;
+            var level = sp.serverLevel();
+            var base = net.minecraft.core.BlockPos.containing(sp.getX(), 12, sp.getZ());
+            for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) for (int dy = 0; dy <= 2; dy++) {
+                level.setBlockAndUpdate(base.offset(dx, dy, dz), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+            }
+            level.setBlockAndUpdate(base.offset(0, 3, 0), net.minecraft.world.level.block.Blocks.GLOWSTONE.defaultBlockState());
+            level.setBlockAndUpdate(base.offset(0, 3, -2), net.minecraft.world.level.block.Blocks.GLOWSTONE.defaultBlockState());
+            sp.teleportTo(level, base.getX() + 0.5, base.getY(), base.getZ() - 1.5, 0f, 10f);
+            var stand = net.minecraft.world.entity.EntityType.ARMOR_STAND.create(level);
+            if (stand != null) {
+                stand.moveTo(base.getX() + 0.5, base.getY(), base.getZ() + 1.5, 180f, 0f);
+                arcanum.core.Reg.ETHER_STEEL_ARMOR_ITEMS.forEach((type, item) ->
+                        stand.setItemSlot(type.getSlot(), new net.minecraft.world.item.ItemStack(item.get())));
+                level.addFreshEntity(stand);
+            }
+            sp.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,
+                    new net.minecraft.world.item.ItemStack(arcanum.core.Reg.ETHER_STEEL_PICKAXE.get()));
+        });
+    }
+
+    /** Фокус-кузня рядом с игроком: Искра с Силой и Расширением, кристаллы Энергии; окно открыто. */
+    /** Рунический верстак (в два блока) рядом с игроком, его окно открыто — для снимка оформления (п. 4.43). */
+    private static void showWorkbench(Minecraft mc) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) return;
+        var uuid = mc.player.getUUID();
+        server.execute(() -> {
+            var sp = server.getPlayerList().getPlayer(uuid);
+            if (sp == null) return;
+            var level = sp.serverLevel();
+            var pos = sp.blockPosition().relative(sp.getDirection(), 3).above(2);
+            var state = arcanum.core.Reg.RUNIC_WORKBENCH.get().defaultBlockState();
+            level.setBlockAndUpdate(pos, state);
+            arcanum.content.WideTable.placeSide(level, pos, state);
+            if (level.getBlockEntity(pos) instanceof arcanum.runic.RunicWorkbenchBlockEntity be) sp.openMenu(be, pos);
+        });
+    }
+
+    private static net.minecraft.core.BlockPos tablePos = net.minecraft.core.BlockPos.ZERO;
+
+    /** Шаги сцены стола: 0 — стол, посох в руке, печати в инвентаре, окно; 1 — дубль на курсоре; 2, 3 — стол в мире. */
+    private static void sigilTable(Minecraft mc, int step) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) return;
+        var uuid = mc.player.getUUID();
+        if (step >= 2) {
+            mc.setScreen(null);
+            mc.options.hideGui = true;
+        }
+        server.execute(() -> {
+            var sp = server.getPlayerList().getPlayer(uuid);
+            if (sp == null) return;
+            var level = sp.serverLevel();
+            switch (step) {
+                case 0 -> {
+                    level.setDayTime(6000);
+                    sp.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+                    tablePos = sp.blockPosition().relative(sp.getDirection(), 2);
+                    level.setBlockAndUpdate(tablePos, arcanum.core.Reg.SIGIL_TABLE.get().defaultBlockState()
+                            .setValue(arcanum.staff.SigilTableBlock.FACING, sp.getDirection().getOpposite()));
+                    var staff = arcanum.staff.StaffItem.assemble(arcanum.staff.StaffParts.Shaft.ETHER_STEEL, arcanum.staff.StaffParts.Cap.STARSILVER,
+                            "arcanum:aqua", 180f);
+                    var d = arcanum.staff.StaffItem.data(staff).withSlots(6)
+                            .withSigil(arcanum.staff.StaffParts.Sigil.SPARK)
+                            .withSigil(arcanum.staff.StaffParts.Sigil.FROST_LANCE, java.util.List.of(arcanum.staff.SigilMod.POWER, arcanum.staff.SigilMod.WIDEN))
+                            .withSigil(arcanum.staff.StaffParts.Sigil.STONE_SPIKES)
+                            .withSigil(arcanum.staff.StaffParts.Sigil.MEND);
+                    arcanum.staff.StaffItem.setData(staff, d.withActive(1));
+                    sp.getInventory().clearContent();
+                    sp.getInventory().selected = 0;
+                    sp.getInventory().setItem(0, staff);
+                    sp.getInventory().setItem(1, arcanum.staff.SigilItem.stack(arcanum.staff.StaffParts.Sigil.VORTEX, java.util.List.of()));
+                    sp.getInventory().setItem(2, arcanum.staff.SigilItem.stack(arcanum.staff.StaffParts.Sigil.WARD, java.util.List.of()));
+                    sp.getInventory().setItem(3, new net.minecraft.world.item.ItemStack(arcanum.core.Reg.STAR_SOCKET.get(), 2));
+                    sp.getInventory().setItem(10, arcanum.staff.SigilItem.stack(arcanum.staff.StaffParts.Sigil.CHAIN_LIGHTNING, java.util.List.of()));
+                    arcanum.staff.SigilTableBlock.open(sp, tablePos, 0);
+                    if (sp.containerMenu instanceof arcanum.staff.SigilTableMenu menu) {
+                        menu.getSlot(arcanum.staff.SigilTableMenu.SOCKET).set(new net.minecraft.world.item.ItemStack(arcanum.core.Reg.STAR_SOCKET.get(), 1));
+                        menu.broadcastChanges();
+                    }
+                }
+                case 1 -> {
+                    if (sp.containerMenu instanceof arcanum.staff.SigilTableMenu menu) {
+                        menu.setCarried(arcanum.staff.SigilItem.stack(arcanum.staff.StaffParts.Sigil.SPARK, java.util.List.of()));
+                        menu.broadcastChanges();
+                    }
+                }
+                case 2, 3 -> {
+                    if (sp.containerMenu instanceof arcanum.staff.SigilTableMenu menu) menu.setCarried(net.minecraft.world.item.ItemStack.EMPTY);
+                    sp.closeContainer();
+                    var c = net.minecraft.world.phys.Vec3.atBottomCenterOf(tablePos);
+                    var facing = level.getBlockState(tablePos).getValue(arcanum.staff.SigilTableBlock.FACING);
+                    var front = net.minecraft.world.phys.Vec3.atLowerCornerOf(facing.getNormal());
+                    var side = net.minecraft.world.phys.Vec3.atLowerCornerOf(facing.getClockWise().getNormal());
+                    var eye = step == 2 ? c.add(front.scale(1.9)).add(side.scale(0.6)) : c.add(front.scale(1.1)).add(side.scale(1.7));
+                    var to = c.add(0, 0.8, 0).subtract(eye.add(0, 1.4, 0));
+                    float yaw = (float) (Math.toDegrees(Math.atan2(to.z, to.x)) - 90);
+                    float pitch = (float) -Math.toDegrees(Math.atan2(to.y, Math.sqrt(to.x * to.x + to.z * to.z)));
+                    sp.getAbilities().flying = true;
+                    sp.onUpdateAbilities();
+                    sp.teleportTo(level, eye.x, eye.y + 1.4 - sp.getEyeHeight(), eye.z, yaw, pitch);
+                }
+                default -> {
+                }
+            }
+        });
+    }
+
+    private static void showForge(Minecraft mc) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) return;
+        var uuid = mc.player.getUUID();
+        server.execute(() -> {
+            var sp = server.getPlayerList().getPlayer(uuid);
+            if (sp == null) return;
+            var level = sp.serverLevel();
+            var pos = sp.blockPosition().relative(sp.getDirection(), 2);
+            level.setBlockAndUpdate(pos, arcanum.core.Reg.FOCUS_FORGE.get().defaultBlockState());
+            if (!(level.getBlockEntity(pos) instanceof arcanum.staff.FocusForgeBlockEntity be)) return;
+            var sigil = arcanum.staff.SigilItem.stack(arcanum.staff.StaffParts.Sigil.SPARK,
+                    java.util.List.of(arcanum.staff.SigilMod.POWER, arcanum.staff.SigilMod.WIDEN));
+            be.items().setStackInSlot(arcanum.staff.FocusForgeBlockEntity.SIGIL, sigil);
+            var crystal = arcanum.content.EssenceCrystalItem.of(ArcanumMod.rl("potentia"));
+            crystal.setCount(5);
+            be.items().setStackInSlot(arcanum.staff.FocusForgeBlockEntity.CRYSTAL, crystal);
+            sp.openMenu(be, pos);
+        });
+    }
+
+    /** Арена «Порога» из шаблона на высоте 200, Страж из Ядра на половине здоровья (фаза 2: якоря, полоса босса). */
+    private static void showBoss(Minecraft mc) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) return;
+        var uuid = mc.player.getUUID();
+        server.execute(() -> {
+            var sp = server.getPlayerList().getPlayer(uuid);
+            if (sp == null) return;
+            var level = sp.serverLevel();
+            level.setDayTime(13000);
+            server.setDifficulty(net.minecraft.world.Difficulty.NORMAL, true);
+            var template = level.getStructureManager().get(ArcanumMod.rl("threshold"));
+            if (template.isEmpty()) return;
+            var corner = net.minecraft.core.BlockPos.containing(sp.getX() + 40, 200, sp.getZ() - 11);
+            template.get().placeInWorld(level, corner, corner, new net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings(),
+                    level.random, 2);
+            var corePos = corner.offset(11, 0, 11);
+            sp.teleportTo(level, corePos.getX() + 0.5, corePos.getY() + 1, corePos.getZ() - 9.5, 0f, 8f);
+            if (!(level.getBlockEntity(corePos) instanceof arcanum.boss.ThresholdCoreBlockEntity core)) return;
+            var g = core.summon(level);
+            if (g == null) return;
+            g.setNoAi(true);
+            g.setYRot(180f);
+            g.setYHeadRot(180f);
+            g.setYBodyRot(180f);
+            g.setHealth(g.getMaxHealth() * 0.5f);
+            g.updatePhase(level);
+            level.getEntitiesOfClass(arcanum.boss.ThresholdSentinel.class, g.getBoundingBox().inflate(8)).forEach(s -> s.setNoAi(true));
+        });
+    }
+
+    /**
+     * Портал Изнанки: площадка на y=230, рамка из Эфирного камня, портал открыт Ключом. С enter игрок встаёт прямо
+     * в портал — дальше его переносит сам портал, как в игре.
+     */
+    private static void showPortal(Minecraft mc, boolean enter) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) return;
+        var uuid = mc.player.getUUID();
+        server.execute(() -> {
+            var sp = server.getPlayerList().getPlayer(uuid);
+            if (sp == null) return;
+            var level = sp.serverLevel();
+            level.setDayTime(6000);
+            var base = net.minecraft.core.BlockPos.containing(sp.getX(), 230, sp.getZ() + 6);
+            var stone = arcanum.core.Reg.ETHER_STONE.get().defaultBlockState();
+            for (int dx = -3; dx <= 4; dx++) for (int dz = -2; dz <= 6; dz++) {
+                level.setBlockAndUpdate(base.offset(dx, -1, dz), net.minecraft.world.level.block.Blocks.STONE_BRICKS.defaultBlockState());
+                for (int dy = 0; dy <= 6; dy++) level.setBlockAndUpdate(base.offset(dx, dy, dz), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+            }
+            for (int dx = 0; dx <= 1; dx++) {
+                level.setBlockAndUpdate(base.offset(dx, 0, 0), stone);
+                level.setBlockAndUpdate(base.offset(dx, 4, 0), stone);
+            }
+            for (int dy = 1; dy <= 3; dy++) {
+                level.setBlockAndUpdate(base.offset(-1, dy, 0), stone);
+                level.setBlockAndUpdate(base.offset(2, dy, 0), stone);
+            }
+            Long target = null;
+            if (SCREEN.equals("weaver_portal")) {
+                // Как в игре: Ключ с Shift у того, кто изучил «Сердце Изнанки», ведёт к Сердцу.
+                arcanum.research.ResearchLogic.grant(sp, arcanum.underside.WorldHeart.RESEARCH);
+                var key = new net.minecraft.world.item.ItemStack(arcanum.core.Reg.UNDERSIDE_KEY.get());
+                sp.setShiftKeyDown(true);
+                target = arcanum.underside.UndersideKeyItem.target(level, key, base, sp);
+                sp.setShiftKeyDown(false);
+                ArcanumMod.LOG.info("Arcanum debug: key target heart {}", target != null && target == arcanum.underside.WorldHeart.TARGET);
+                sp.getInventory().add(key);
+            } else if (SCREEN.startsWith("labyrinth")) {
+                // Как в игре: Ключ ищет свободный лабиринт и запоминает его.
+                var key = new net.minecraft.world.item.ItemStack(arcanum.core.Reg.UNDERSIDE_KEY.get());
+                target = arcanum.underside.UndersideKeyItem.bind(level, key, base, sp);
+                tourStart = target;
+                sp.getInventory().add(key);
+            }
+            int cells = arcanum.underside.UndersideKeyItem.open(level, base.offset(0, 1, 0), target);
+            ArcanumMod.LOG.info("Arcanum debug: portal cells {} at {} labyrinth {}", cells, base,
+                    target == null ? "none" : new net.minecraft.world.level.ChunkPos(target));
+            if (enter) sp.teleportTo(level, base.getX() + 0.5, base.getY() + 1, base.getZ() + 0.5, 180f, 5f);
+            else sp.teleportTo(level, base.getX() + 1.0, base.getY(), base.getZ() + 4.5, 180f, 5f);
+        });
+    }
+
+    private static Long tourStart;
+    private static final arcanum.underside.logic.LabyrinthLayout.Room[] TOUR = {
+            arcanum.underside.logic.LabyrinthLayout.Room.BOSS, arcanum.underside.logic.LabyrinthLayout.Room.TREASURY,
+            arcanum.underside.logic.LabyrinthLayout.Room.TRAP, arcanum.underside.logic.LabyrinthLayout.Room.PUZZLE,
+            arcanum.underside.logic.LabyrinthLayout.Room.HALL};
+
+    /** Зритель с ночным зрением у южной стены первой комнаты типа room, взгляд на север. */
+    private static void tourStep(Minecraft mc, arcanum.underside.logic.LabyrinthLayout.Room room) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null || tourStart == null) return;
+        var uuid = mc.player.getUUID();
+        server.execute(() -> {
+            var sp = server.getPlayerList().getPlayer(uuid);
+            if (sp == null || !arcanum.underside.Underside.is(sp.level())) return;
+            var level = sp.serverLevel();
+            var c = new net.minecraft.world.level.ChunkPos(tourStart);
+            var layout = arcanum.underside.logic.LabyrinthLayout.generate(
+                    arcanum.underside.logic.LabyrinthMath.layoutSeed(arcanum.underside.Labyrinths.seed(level), c.x, c.z));
+            for (int i = 0; i < 81; i++) {
+                if (layout.room(i) != room) continue;
+                int x = arcanum.underside.logic.LabyrinthMath.roomMin(c.x, arcanum.underside.logic.LabyrinthLayout.col(i));
+                int z = arcanum.underside.logic.LabyrinthMath.roomMin(c.z, arcanum.underside.logic.LabyrinthLayout.row(i));
+                int y = arcanum.underside.logic.LabyrinthMath.FLOOR_Y + (room == arcanum.underside.logic.LabyrinthLayout.Room.BOSS ? 6 : 4);
+                sp.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+                sp.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.NIGHT_VISION, 2400, 0, false, false));
+                sp.teleportTo(level, x + 8.5, y, z + 14.5, 180f, 25f);
+                ArcanumMod.LOG.info("Arcanum debug: tour {} room {} doors {} at {},{},{}", room.id, i, layout.doors(i), x, y, z);
+                return;
+            }
+        });
+    }
+
+    private static net.minecraft.core.BlockPos lapseFrom;
+
+    /**
+     * Сцена «Запретное»: 0 — площадка на y=240, Помутнение 12/20, изучены «Запретное знание», «Пустотная материя»
+     * и Зов, в руке Посох Ткача, на стойке — Облачение Пустоты; 1 — Провал (сон в кармане Изнанки); 2 — сон кончился.
+     */
+    private static void forbiddenStep(Minecraft mc, int step) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) return;
+        var uuid = mc.player.getUUID();
+        server.execute(() -> {
+            var sp = server.getPlayerList().getPlayer(uuid);
+            if (sp == null) return;
+            var level = sp.serverLevel();
+            if (step == 0) {
+                level.setDayTime(6000);
+                var base = net.minecraft.core.BlockPos.containing(sp.getX() + 64, 240, sp.getZ());
+                for (int dx = -4; dx <= 4; dx++) for (int dz = -4; dz <= 4; dz++) {
+                    level.setBlockAndUpdate(base.offset(dx, 0, dz), arcanum.core.Reg.STEADFAST_MASONRY.get().defaultBlockState());
+                    level.setBlockAndUpdate(base.offset(dx, 5, dz), net.minecraft.world.level.block.Blocks.GLOWSTONE.defaultBlockState());
+                    for (int dy = 1; dy <= 4; dy++) level.setBlockAndUpdate(base.offset(dx, dy, dz), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                }
+                sp.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+                sp.teleportTo(level, base.getX() + 0.5, base.getY() + 1, base.getZ() - 2.5, 0f, 20f);
+                var w = arcanum.warp.Warp.of(sp);
+                w.permanent = 12;
+                w.temporary = 20;
+                var k = arcanum.research.PlayerKnowledge.of(sp);
+                k.addPoints(arcanum.warp.Warp.FORBIDDEN_CATEGORY, arcanum.research.PlayerKnowledge.FORBIDDEN, 20);
+                arcanum.research.ResearchLogic.grant(sp, ArcanumMod.rl("forbidden/forbidden_knowledge"));
+                arcanum.research.ResearchLogic.grant(sp, ArcanumMod.rl("forbidden/void_matter"));
+                arcanum.warp.Warp.call(sp);
+                arcanum.core.Net.syncKnowledge(sp);
+                sp.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,
+                        arcanum.staff.StaffItem.assemble(arcanum.staff.StaffParts.Shaft.WEAVER, arcanum.staff.StaffParts.Cap.SILENT,
+                                arcanum.staff.StaffParts.BALANCED, 1000f));
+                var stand = net.minecraft.world.entity.EntityType.ARMOR_STAND.create(level);
+                if (stand != null) {
+                    stand.moveTo(base.getX() + 0.5, base.getY() + 1, base.getZ() + 1.5, 180f, 0f);
+                    for (var e : arcanum.core.Reg.VOID_ARMOR_ITEMS.values()) {
+                        stand.setItemSlot(e.get().getEquipmentSlot(), new net.minecraft.world.item.ItemStack(e.get()));
+                    }
+                    stand.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new net.minecraft.world.item.ItemStack(arcanum.core.Reg.VOID_SWORD.get()));
+                    level.addFreshEntity(stand);
+                }
+                ArcanumMod.LOG.info("Arcanum debug: forbidden warp {} points {} call {}", w.total(),
+                        k.points(arcanum.warp.Warp.FORBIDDEN_CATEGORY, arcanum.research.PlayerKnowledge.FORBIDDEN),
+                        k.isDone(arcanum.warp.Warp.CALL_RESEARCH));
+            } else if (step == 1) {
+                lapseFrom = sp.blockPosition();
+                arcanum.warp.Warp.apply(sp, arcanum.warp.logic.WarpMath.Event.LAPSE);
+                ArcanumMod.LOG.info("Arcanum debug: lapse dreaming {} in {} at {} pocket {}", arcanum.warp.Lapse.dreaming(sp),
+                        sp.level().dimension().location(), sp.blockPosition(), arcanum.warp.Lapse.pocket(sp));
+            } else {
+                if (arcanum.warp.Lapse.dreaming(sp)) {
+                    var d = sp.getData(arcanum.core.Reg.WARP_DREAM.get());
+                    sp.setData(arcanum.core.Reg.WARP_DREAM.get(), new arcanum.warp.Lapse.Dream(d.back(), d.yaw(), d.pitch(), sp.serverLevel().getGameTime()));
+                    arcanum.warp.Lapse.tick(sp);
+                }
+                ArcanumMod.LOG.info("Arcanum debug: lapse woke {} in {} at {} (was {})", !arcanum.warp.Lapse.dreaming(sp),
+                        sp.level().dimension().location(), sp.blockPosition(), lapseFrom);
+            }
+        });
+    }
+
+    /** Открыть изученную запись, на странице которой есть чужая пометка (после Зова). */
+    private static void openAlienPage(Minecraft mc) {
+        var k = ClientHooks.knowledge;
+        if (k == null || mc.level == null) return;
+        for (var e : arcanum.research.ResearchManager.entries(mc.level).values()) {
+            if (!k.isDone(e.id())) continue;
+            for (var stage : e.stages()) for (var page : stage.pages()) {
+                if (page.type() == arcanum.research.ResearchEntry.PageType.TEXT && arcanum.warp.logic.WarpMath.alienMark(page.id().toString()) >= 0) {
+                    ArcanumMod.LOG.info("Arcanum debug: alien mark on {} page {}", e.id(), page.id());
+                    mc.setScreen(JournalScreen.demo(e.tab(), e.id()));
+                    return;
+                }
+            }
+        }
+    }
+
+    /**
+     * Сцена «Утилиты»: 0 — площадка на y=240 ночью, две Эфирные лампы, в руке посох Звёздного серебра, в инвентаре
+     * Амулет запаса, Кольцо, Карта и мешок; 1 — Карта Видений читает ближайший Порог (в лог); 2 — открыт мешок.
+     */
+    private static void utilityStep(Minecraft mc, int step) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) return;
+        var uuid = mc.player.getUUID();
+        server.execute(() -> {
+            var sp = server.getPlayerList().getPlayer(uuid);
+            if (sp == null) return;
+            var level = sp.serverLevel();
+            if (step == 0) {
+                level.setDayTime(18000);
+                var base = net.minecraft.core.BlockPos.containing(sp.getX() + 64, 240, sp.getZ());
+                for (int dx = -6; dx <= 6; dx++) for (int dz = -6; dz <= 6; dz++) {
+                    level.setBlockAndUpdate(base.offset(dx, 0, dz), net.minecraft.world.level.block.Blocks.STONE_BRICKS.defaultBlockState());
+                    for (int dy = 1; dy <= 6; dy++) level.setBlockAndUpdate(base.offset(dx, dy, dz), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                }
+                level.setBlockAndUpdate(base.offset(-3, 1, 3), arcanum.core.Reg.ETHER_LAMP.get().defaultBlockState());
+                level.setBlockAndUpdate(base.offset(3, 1, 3), arcanum.core.Reg.ETHER_LAMP.get().defaultBlockState());
+                sp.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+                sp.teleportTo(level, base.getX() + 0.5, base.getY() + 1, base.getZ() - 3.5, 0f, 25f);
+                sp.getInventory().clearContent();
+                sp.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, arcanum.staff.StaffItem.assemble(arcanum.staff.StaffParts.Shaft.STARSILVER,
+                        arcanum.staff.StaffParts.Cap.GOLD, arcanum.staff.StaffParts.BALANCED, 60f));
+                for (var item : new net.minecraft.world.item.Item[]{arcanum.core.Reg.RESERVE_AMULET.get(), arcanum.core.Reg.STEP_RING.get(),
+                        arcanum.core.Reg.VISION_MAP.get(), arcanum.core.Reg.BOTTOMLESS_BAG.get(), arcanum.core.Reg.ETHER_LAMP_ITEM.get()}) {
+                    sp.getInventory().add(new net.minecraft.world.item.ItemStack(item));
+                }
+                arcanum.warp.Warp.of(sp).temporary = Math.max(6, arcanum.warp.Warp.of(sp).temporary);
+                ArcanumMod.LOG.info("Arcanum debug: utilities lamp near {} far {}", arcanum.gear.Utilities.nearLamp(level, base.offset(0, 1, 0)),
+                        arcanum.gear.Utilities.nearLamp(level, base.offset(40, 1, 0)));
+            } else if (step == 1) {
+                var found = arcanum.gear.Utilities.read(sp);
+                var staff = sp.getMainHandItem();
+                ArcanumMod.LOG.info("Arcanum debug: utilities map {} staff capacity {}", found,
+                        arcanum.staff.StaffItem.data(staff).capacity());
+            } else {
+                arcanum.gear.Utilities.bag(sp).setItem(13, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND, 7));
+                boolean opened = arcanum.gear.Utilities.open(sp);
+                ArcanumMod.LOG.info("Arcanum debug: utilities bag opened {} staff ether {}", opened, arcanum.staff.StaffItem.data(sp.getMainHandItem()).ether());
+            }
+        });
+    }
+
+    private static net.minecraft.core.BlockPos placeAt;
+
+    /**
+     * Шаг обхода мест силы: сначала ближайшее место этого вида через генератор (как /locate) и зритель над ним;
+     * потом (verify) — где в нём ключевой блок; в обсерваторию и склеп зритель ныряет внутрь.
+     */
+    private static void placeStep(Minecraft mc, arcanum.world.PlacesOfPower.Kind kind, boolean verify) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) return;
+        var uuid = mc.player.getUUID();
+        server.execute(() -> {
+            var sp = server.getPlayerList().getPlayer(uuid);
+            if (sp == null) return;
+            var level = sp.serverLevel();
+            sp.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+            sp.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.NIGHT_VISION, 2400, 0, false, false));
+            level.setDayTime(6000);
+            if (!verify) {
+                var reg = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.STRUCTURE);
+                var holder = reg.getHolderOrThrow(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.STRUCTURE, ArcanumMod.rl(kind.id)));
+                var found = level.getChunkSource().getGenerator().findNearestMapStructure(level, net.minecraft.core.HolderSet.direct(holder),
+                        net.minecraft.core.BlockPos.ZERO, 100, false);
+                placeAt = found == null ? null : found.getFirst();
+                ArcanumMod.LOG.info("Arcanum debug: place {} at {}", kind.id, placeAt);
+                if (placeAt == null) return;
+                sp.teleportTo(level, placeAt.getX() + 0.5, 150, placeAt.getZ() + 12.5, 180f, 40f);
+                return;
+            }
+            if (placeAt == null) return;
+            net.minecraft.world.level.block.Block key = switch (kind) {
+                case HUT -> arcanum.core.Reg.CRUCIBLE.get();
+                case CIRCLE -> arcanum.core.Reg.NODE_STONE.get();
+                case OBSERVATORY -> net.minecraft.world.level.block.Blocks.LIGHTNING_ROD;
+                case CRYPT -> net.minecraft.world.level.block.Blocks.SPAWNER;
+            };
+            net.minecraft.core.BlockPos hit = null;
+            for (var p : net.minecraft.core.BlockPos.betweenClosed(placeAt.getX() - 8, level.getMinBuildHeight(), placeAt.getZ() - 8,
+                    placeAt.getX() + 8, level.getMaxBuildHeight() - 1, placeAt.getZ() + 8)) {
+                if (level.getBlockState(p).is(key)) {
+                    hit = p.immutable();
+                    break;
+                }
+            }
+            int nodes = level.getEntitiesOfClass(arcanum.aura.AuraNode.class, new net.minecraft.world.phys.AABB(placeAt).inflate(16, 256, 16)).size();
+            String biome = level.getBiome(placeAt).unwrapKey().map(k -> k.location().toString()).orElse("?");
+            ArcanumMod.LOG.info("Arcanum debug: place {} key {} at {} biome {} nodes {}", kind.id, key.getDescriptionId(), hit, biome, nodes);
+            if (hit == null) return;
+            switch (kind) {
+                case OBSERVATORY -> sp.teleportTo(level, hit.getX() + 0.5, hit.getY() + 2, hit.getZ() + 3.5, 180f, 25f);
+                case CRYPT -> sp.teleportTo(level, hit.getX() + 0.5, hit.getY() + 1.5, hit.getZ() + 4.5, 180f, 15f);
+                default -> sp.teleportTo(level, hit.getX() + 2.5, hit.getY() + 9, hit.getZ() + 11.5, 170f, 38f);
+            }
+        });
+    }
+
+    /** Игрок знает все эссенции, кроме Скверны и Чужого (их рисуют серым «?»), и прошёл записи с рецептами тигля. */
+    private static final String[] BESTIARY_ENTRIES = {"underside/threshold", "underside/mother_of_slime", "underside/silent_choir",
+            "underside/world_weaver", "golems/golemancy"};
+
+    private static void iconsKnowledge(Minecraft mc) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) return;
+        var uuid = mc.player.getUUID();
+        server.execute(() -> {
+            var sp = server.getPlayerList().getPlayer(uuid);
+            if (sp == null) return;
+            var k = arcanum.research.PlayerKnowledge.of(sp);
+            for (String id : arcanum.essence.EssenceArt.ORDER) {
+                var rl = ArcanumMod.rl(id);
+                if (id.equals("corruptio") || id.equals("alienum")) k.knownEssences.remove(rl);
+                else k.knownEssences.add(rl);
+            }
+            arcanum.research.ResearchLogic.grant(sp, ArcanumMod.rl("alchemy/essence_crystals"));
+            arcanum.research.ResearchLogic.grant(sp, ArcanumMod.rl("alchemy/transmutation"));
+            arcanum.research.ResearchLogic.grant(sp, ArcanumMod.rl("basics/corrupted_mobs"));
+            for (String id : BESTIARY_ENTRIES) arcanum.research.ResearchLogic.grant(sp, ArcanumMod.rl(id));
+            arcanum.core.Net.syncKnowledge(sp);
+        });
+    }
+
+    /** Лист знаков: слева на пергаменте — фишки рецепта всех 42 эссенций, справа — подсказка монокля. */
+    private static final class IconSheet extends net.minecraft.client.gui.screens.Screen {
+        IconSheet() {
+            super(net.minecraft.network.chat.Component.literal("icons"));
+        }
+
+        @Override
+        public void render(net.minecraft.client.gui.GuiGraphics g, int mouseX, int mouseY, float partial) {
+            var k = ClientHooks.knowledge;
+            int x0 = 10, y0 = 10, colW = 44, rowH = 12;
+            g.fill(x0 - 4, y0 - 4, x0 + 6 * colW + 2, y0 + 8 * rowH + 2, 0xFFE8DCC0);
+            var order = arcanum.essence.EssenceArt.ORDER;
+            for (int i = 0; i < order.size(); i++) {
+                EssenceChips.draw(g, font, ArcanumMod.rl(order.get(i)), i + 1, x0 + (i % 6) * colW, y0 + 1 + (i / 6) * rowH, k, 0xFF3B2F20);
+            }
+            // Те же знаки в 2× — так видна форма каждого.
+            int bx = x0, by = y0 + 8 * rowH + 10;
+            g.fill(bx - 4, by - 4, bx + 14 * 20, by + 4 * 22, 0xFFE8DCC0);
+            for (int i = 0; i <= arcanum.essence.EssenceArt.UNKNOWN; i++) {
+                g.pose().pushPose();
+                g.pose().translate(bx + (i % 14) * 20, by + (i / 14) * 22, 0);
+                g.pose().scale(2f, 2f, 1f);
+                EssenceIcons.draw(g, i < order.size() ? ArcanumMod.rl(order.get(i)) : null, 0, 0);
+                g.pose().popPose();
+            }
+            java.util.List<net.minecraft.network.chat.Component> tip = new java.util.ArrayList<>();
+            for (String id : java.util.List.of("ignis", "aqua", "umbra", "mors", "magia", "metallum", "corruptio", "alienum"))
+                tip.add(MonocleHud.essenceLine(minecraft, k, ArcanumMod.rl(id), 3));
+            g.renderComponentTooltip(font, tip, x0 + 6 * colW + 16, y0 + 60);
+        }
+
+        @Override
+        public boolean isPauseScreen() {
+            return false;
+        }
+    }
+
+    private static net.minecraft.core.BlockPos modelsBase;
+    private static final java.util.List<net.minecraft.core.BlockPos> modelsSpots = new java.util.ArrayList<>();
+    private static int modelsCount;
+    private static net.minecraft.core.BlockPos modelsWall;
+
+    /**
+     * Модели блоков (веха «Арт»): три ряда блоков на платформе в небе. Шаг 0 строит ряды и ставит зрителя спереди,
+     * 1 — сверху сбоку, 2+i — вплотную к i-му месту из modelsSpots.
+     */
+    private static void modelsStep(Minecraft mc, int step) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) return;
+        var uuid = mc.player.getUUID();
+        server.execute(() -> {
+            var sp = server.getPlayerList().getPlayer(uuid);
+            if (sp == null) return;
+            var level = sp.serverLevel();
+            if (step == 0) {
+                level.setDayTime(6000);
+                sp.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+                modelsBase = net.minecraft.core.BlockPos.containing(sp.getX() + 64, 240, sp.getZ());
+                for (var e : level.getEntities((net.minecraft.world.entity.Entity) null, new net.minecraft.world.phys.AABB(modelsBase).inflate(24, 12, 24),
+                        e -> !(e instanceof net.minecraft.world.entity.player.Player))) e.discard();
+                for (int dx = -12; dx <= 12; dx++) for (int dz = -10; dz <= 13; dz++) {
+                    level.setBlockAndUpdate(modelsBase.offset(dx, 0, dz), net.minecraft.world.level.block.Blocks.STONE_BRICKS.defaultBlockState());
+                    for (int dy = 1; dy <= 4; dy++) level.setBlockAndUpdate(modelsBase.offset(dx, dy, dz), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                }
+                modelsSpots.clear();
+                // Ряд 1: устройства тиров 0–1.
+                java.util.List<net.minecraft.world.level.block.state.BlockState> row = java.util.List.of(
+                        arcanum.core.Reg.CRUCIBLE.get().defaultBlockState(),
+                        arcanum.core.Reg.CRUCIBLE.get().defaultBlockState().setValue(arcanum.content.CrucibleBlock.LEVEL, 3),
+                        arcanum.core.Reg.RUNIC_WORKBENCH.get().defaultBlockState(),
+                        arcanum.core.Reg.AURAL_STAND.get().defaultBlockState(),
+                        arcanum.core.Reg.PEDESTAL.get().defaultBlockState(),
+                        arcanum.core.Reg.RITUAL_MATRIX.get().defaultBlockState(),
+                        arcanum.core.Reg.RESEARCH_TABLE.get().defaultBlockState());
+                for (int i = 0; i < row.size(); i++) {
+                    var pos = modelsBase.offset(-row.size() + 1 + i * 2, 1, 0);
+                    level.setBlockAndUpdate(pos, row.get(i));
+                    if (row.get(i).hasProperty(arcanum.content.WideTable.SIDE)) arcanum.content.WideTable.placeSide(level, pos, row.get(i));
+                    modelsSpots.add(pos);
+                    if (level.getBlockEntity(pos) instanceof arcanum.content.CrucibleBlockEntity c && i == 1) c.init(1000, null);
+                    if (level.getBlockEntity(pos) instanceof arcanum.staff.AuralStandBlockEntity s)
+                        s.setStaff(arcanum.staff.StaffItem.assemble(arcanum.staff.StaffParts.Shaft.values()[1], arcanum.staff.StaffParts.Cap.values()[1],
+                                arcanum.staff.StaffParts.BALANCED, 50f));
+                    if (level.getBlockEntity(pos) instanceof arcanum.ritual.PedestalBlockEntity p)
+                        p.setItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND));
+                }
+                // Ряд 2: дистилляция и логистика.
+                var r2 = modelsBase.offset(-9, 1, 4);
+                level.setBlockAndUpdate(r2, arcanum.core.Reg.DISTILLER.get().defaultBlockState());
+                level.setBlockAndUpdate(r2.above(), arcanum.core.Reg.FILTER_COLUMN.get().defaultBlockState());
+                modelsSpots.add(r2);
+                level.setBlockAndUpdate(r2.east(2), arcanum.core.Reg.FILTER_COLUMN.get().defaultBlockState()
+                        .setValue(arcanum.logistics.FilterColumnBlock.CLOGGED, true));
+                modelsSpots.add(r2.east(2));
+                var line = r2.east(4);
+                net.minecraft.world.level.block.Block[] chain = {arcanum.core.Reg.ESSENCE_JAR.get(), arcanum.core.Reg.TUBE.get(),
+                        arcanum.core.Reg.VALVE.get(), arcanum.core.Reg.FILTER_TUBE.get(), arcanum.core.Reg.ESSENCE_JAR.get()};
+                for (int i = 0; i < chain.length; i++) level.setBlockAndUpdate(line.east(i), chain[i].defaultBlockState());
+                for (int i = 0; i < chain.length; i++) {
+                    var p = line.east(i);
+                    level.setBlockAndUpdate(p, net.minecraft.world.level.block.Block.updateFromNeighbourShapes(level.getBlockState(p), level, p));
+                }
+                if (level.getBlockEntity(line) instanceof arcanum.logistics.EssenceJarBlockEntity j)
+                    j.setData(new arcanum.logistics.JarData(java.util.Optional.of(ArcanumMod.rl("aqua")), 150, java.util.Optional.empty()));
+                if (level.getBlockEntity(line.east(4)) instanceof arcanum.logistics.EssenceJarBlockEntity j)
+                    j.setData(new arcanum.logistics.JarData(java.util.Optional.of(ArcanumMod.rl("ignis")), 60, java.util.Optional.empty()));
+                modelsSpots.add(line.east(1));
+                modelsSpots.add(line.east(3));
+                level.setBlockAndUpdate(line.east(6), arcanum.core.Reg.PUMP.get().defaultBlockState());
+                modelsSpots.add(line.east(6));
+                level.setBlockAndUpdate(line.east(8), arcanum.core.Reg.SIPHON.get().defaultBlockState());
+                modelsSpots.add(line.east(8));
+                // Ряд 2, продолжение: устройства тиров 2–3.
+                net.minecraft.world.level.block.Block[] more = {arcanum.core.Reg.FOCUS_FORGE.get(), arcanum.core.Reg.ETHER_LAMP.get(),
+                        arcanum.core.Reg.PURITY_WARD.get(), arcanum.core.Reg.ABSORBER_TOTEM.get()};
+                for (int i = 0; i < more.length; i++) {
+                    var p = modelsBase.offset(-9 + i * 2, 1, -4);
+                    level.setBlockAndUpdate(p, more[i].defaultBlockState());
+                    modelsSpots.add(p);
+                }
+                level.setBlockAndUpdate(modelsBase.offset(-1, 1, -4), arcanum.core.Reg.ABSORBER_TOTEM.get().defaultBlockState()
+                        .setValue(arcanum.ward.AbsorberTotemBlock.FULL, true));
+                modelsSpots.add(modelsBase.offset(-1, 1, -4));
+                // Броня на стойках: Эфирная сталь и Пустота.
+                for (int i = 0; i < 2; i++) {
+                    var stand = net.minecraft.world.entity.EntityType.ARMOR_STAND.create(level);
+                    if (stand == null) continue;
+                    var p = modelsBase.offset(3 + i * 2, 1, -4);
+                    stand.moveTo(p.getX() + 0.5, p.getY(), p.getZ() + 0.5, 180f, 0f);
+                    (i == 0 ? arcanum.core.Reg.ETHER_STEEL_ARMOR_ITEMS : arcanum.core.Reg.VOID_ARMOR_ITEMS).forEach((type, item) ->
+                            stand.setItemSlot(type.getSlot(), new net.minecraft.world.item.ItemStack(item.get())));
+                    stand.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new net.minecraft.world.item.ItemStack(
+                            i == 0 ? arcanum.core.Reg.ETHER_STEEL_SWORD.get() : arcanum.core.Reg.VOID_SWORD.get()));
+                    stand.setShowArms(true);
+                    level.addFreshEntity(stand);
+                    modelsSpots.add(p);
+                }
+                // Стена из блоков мира (часть 3): по два в высоту, чтобы видеть стык текстур.
+                net.minecraft.world.level.block.Block[] wall = {arcanum.core.Reg.SILVERWOOD_LOG.get(), arcanum.core.Reg.STRIPPED_SILVERWOOD_LOG.get(),
+                        arcanum.core.Reg.SILVERWOOD_PLANKS.get(), arcanum.core.Reg.SILVERWOOD_LEAVES.get(), arcanum.core.Reg.CORRUPTED_GRASS.get(),
+                        arcanum.core.Reg.CORRUPTED_LOG.get(), arcanum.core.Reg.CORRUPTED_LEAVES.get(), arcanum.core.Reg.SALT_ORE.get(),
+                        arcanum.core.Reg.DEEPSLATE_SALT_ORE.get(), arcanum.core.Reg.STAR_ORE.get(), arcanum.core.Reg.MERCURY_STONE.get(),
+                        arcanum.core.Reg.UNDERSIDE_STONE.get(), arcanum.core.Reg.UNDERSIDE_MOSS.get(), arcanum.core.Reg.ETHER_STONE.get(),
+                        arcanum.core.Reg.NODE_STONE.get()};
+                for (int i = 0; i < wall.length; i++) {
+                    var p = modelsBase.offset(7 - i, 1, 12);
+                    level.setBlockAndUpdate(p, wall[i].defaultBlockState());
+                    level.setBlockAndUpdate(p.above(), wall[i].defaultBlockState());
+                }
+                level.setBlockAndUpdate(modelsBase.offset(-9, 1, 12), arcanum.core.Reg.CORRUPTED_OOZE.get().defaultBlockState());
+                modelsWall = modelsBase.offset(0, 1, 12);
+                // Зеркало Изнанки и оболочка голема (п. 4.42).
+                level.setBlockAndUpdate(modelsBase.offset(1, 1, -4), arcanum.core.Reg.MIRROR.get().defaultBlockState());
+                modelsSpots.add(modelsBase.offset(1, 1, -4));
+                level.setBlockAndUpdate(modelsBase.offset(-11, 1, -4), arcanum.core.Reg.GOLEM_SHELLS.get(arcanum.golem.GolemMaterial.IRON).get().defaultBlockState());
+                modelsSpots.add(modelsBase.offset(-11, 1, -4));
+                // Устройства Изнанки (п. 4.42): Сердце лабиринта спящее и пробуждённое, пьедестал замка.
+                var heartState = arcanum.core.Reg.LABYRINTH_HEART.get().defaultBlockState();
+                level.setBlockAndUpdate(modelsBase.offset(7, 1, -4), heartState);
+                modelsSpots.add(modelsBase.offset(7, 1, -4));
+                for (var prop : heartState.getProperties())
+                    if (prop.getName().equals("phase")) level.setBlockAndUpdate(modelsBase.offset(9, 1, -4),
+                            heartState.cycle(prop));
+                modelsSpots.add(modelsBase.offset(9, 1, -4));
+                level.setBlockAndUpdate(modelsBase.offset(11, 1, -4), arcanum.core.Reg.LOCK_PEDESTAL.get().defaultBlockState());
+                modelsSpots.add(modelsBase.offset(11, 1, -4));
+                // Банки из Blender (п. 4.44) с разными эссенциями и уровнями — проверка оттенка и стекла.
+                String[] jarEss = {"ignis", "aqua", "herba"};
+                for (int i = 0; i < 3; i++) {
+                    var p = modelsBase.offset(-3 + i * 2, 1, -7);
+                    level.setBlockAndUpdate(p, arcanum.core.Reg.ESSENCE_JAR.get().defaultBlockState());
+                    if (level.getBlockEntity(p) instanceof arcanum.logistics.EssenceJarBlockEntity jar)
+                        jar.insert(ArcanumMod.rl(jarEss[i]), arcanum.logistics.logic.JarMath.CAPACITY * (i + 1) / 3, false);
+                    modelsSpots.add(p);
+                }
+                // Сундук потерь и светоч зеркального зала (п. 4.43), светоч смотрит на камеру.
+                level.setBlockAndUpdate(modelsBase.offset(13, 1, -4), arcanum.core.Reg.LOSS_CHEST.get().defaultBlockState());
+                modelsSpots.add(modelsBase.offset(13, 1, -4));
+                level.setBlockAndUpdate(modelsBase.offset(15, 1, -4), arcanum.core.Reg.BEAM_EMITTER.get().defaultBlockState()
+                        .setValue(arcanum.underside.BeamEmitterBlock.FACING, net.minecraft.core.Direction.NORTH));
+                modelsSpots.add(modelsBase.offset(15, 1, -4));
+                // Ряд 3: кластеры Шардита.
+                int k = 0;
+                for (var block : arcanum.core.Reg.SHARDITE.values()) {
+                    var p = modelsBase.offset(-5 + k * 2, 1, 8);
+                    level.setBlockAndUpdate(p, block.get().defaultBlockState());
+                    if (k % 2 == 0) modelsSpots.add(p);
+                    k++;
+                }
+                modelsCount = modelsSpots.size();
+                sp.teleportTo(level, modelsBase.getX() + 0.5, modelsBase.getY() + 3.2, modelsBase.getZ() - 8.5, 0f, 16f);
+                return;
+            }
+            if (step == 1) {
+                sp.teleportTo(level, modelsBase.getX() + 12.5, modelsBase.getY() + 7.5, modelsBase.getZ() - 6.5, 50f, 32f);
+                return;
+            }
+            if (step == 99) {
+                sp.teleportTo(level, modelsWall.getX() + 0.5, modelsWall.getY() + 1.4, modelsWall.getZ() + 7.5, 180f, 6f);
+                return;
+            }
+            var pos = modelsSpots.get(step - 2);
+            sp.teleportTo(level, pos.getX() + 1.85, pos.getY() + 1.55, pos.getZ() - 1.35, 52f, 33f);
+        });
+    }
+
+    /** Выживание, надетые Монокль, амулет и кольцо; в рюкзаке — ещё аксессуары и шлем (п. 4.63). */
+    private static void accessoriesSetup(Minecraft mc) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) return;
+        mc.options.hideGui = false;
+        var uuid = mc.player.getUUID();
+        server.execute(() -> {
+            var sp = server.getPlayerList().getPlayer(uuid);
+            if (sp == null) return;
+            sp.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            sp.getInventory().clearContent();
+            var acc = arcanum.accessory.Accessories.of(sp);
+            acc.setStackInSlot(0, new net.minecraft.world.item.ItemStack(arcanum.core.Reg.MONOCLE.get()));
+            acc.setStackInSlot(1, new net.minecraft.world.item.ItemStack(arcanum.core.Reg.SILENT_AMULET.get()));
+            acc.setStackInSlot(2, new net.minecraft.world.item.ItemStack(arcanum.core.Reg.STEP_RING.get()));
+            acc.setStackInSlot(3, net.minecraft.world.item.ItemStack.EMPTY);
+            sp.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD,
+                    new net.minecraft.world.item.ItemStack(arcanum.core.Reg.ETHER_STEEL_ARMOR_ITEMS.get(net.minecraft.world.item.ArmorItem.Type.HELMET).get()));
+            sp.getInventory().setItem(9, new net.minecraft.world.item.ItemStack(arcanum.core.Reg.RESERVE_AMULET.get()));
+            sp.getInventory().setItem(10, new net.minecraft.world.item.ItemStack(arcanum.core.Reg.CROWN_OF_SILENCE.get()));
+            sp.getInventory().setItem(0, new net.minecraft.world.item.ItemStack(arcanum.core.Reg.ETHER_STEEL_SWORD.get()));
+        });
+    }
+
+    /** Все предметы мода сеткой, как в инвентаре (веха «Арт»): страница page по 96 штук, масштаб 1.5. */
+    private static final class ItemSheet extends net.minecraft.client.gui.screens.Screen {
+        private final int page;
+
+        ItemSheet(int page) {
+            super(net.minecraft.network.chat.Component.literal("items"));
+            this.page = page;
+        }
+
+        @Override
+        public void render(net.minecraft.client.gui.GuiGraphics g, int mouseX, int mouseY, float partial) {
+            g.fill(0, 0, width, height, 0xFF8B8B8B);
+            var items = net.minecraft.core.registries.BuiltInRegistries.ITEM.stream()
+                    .filter(i -> net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(i).getNamespace().equals(ArcanumMod.ID)).toList();
+            int cols = 16, per = 96;
+            if (page == 3) {
+                showcase(g);
+                return;
+            }
+            g.pose().pushPose();
+            g.pose().scale(1.5f, 1.5f, 1f);
+            for (int n = page * per; n < Math.min(items.size(), (page + 1) * per); n++) {
+                int k = n - page * per;
+                g.renderItem(new net.minecraft.world.item.ItemStack(items.get(n)), 6 + (k % cols) * 18, 6 + (k / cols) * 18);
+            }
+            g.pose().popPose();
+        }
+
+        /** Значки из 3D-моделей и анимированные (п. 4.56): посохи с разными эссенциями, оружие, броня, кристаллы. */
+        private void showcase(net.minecraft.client.gui.GuiGraphics g) {
+            var S = arcanum.staff.StaffParts.Shaft.values();
+            var C = arcanum.staff.StaffParts.Cap.values();
+            String[] cores = {"ignis", "aqua", "terra", "ventus", "ordo", "chaos", "gelum"};
+            java.util.List<net.minecraft.world.item.ItemStack> list = new java.util.ArrayList<>();
+            for (int i = 0; i < S.length; i++) list.add(arcanum.staff.StaffItem.assemble(S[i], C[i % C.length], "arcanum:" + cores[i], 50f));
+            for (int i = 0; i < C.length; i++) list.add(arcanum.staff.StaffItem.assemble(S[(i + 2) % S.length], C[i], "arcanum:" + cores[(i + 3) % cores.length], 50f));
+            for (var it : java.util.List.of(arcanum.core.Reg.ETHER_STEEL_SWORD, arcanum.core.Reg.ETHER_STEEL_PICKAXE, arcanum.core.Reg.ETHER_STEEL_AXE,
+                    arcanum.core.Reg.ETHER_STEEL_SHOVEL, arcanum.core.Reg.VOID_SWORD, arcanum.core.Reg.VOID_PICKAXE, arcanum.core.Reg.VOID_AXE,
+                    arcanum.core.Reg.VOID_SHOVEL)) list.add(new net.minecraft.world.item.ItemStack(it.get()));
+            for (var it : arcanum.core.Reg.ETHER_STEEL_ARMOR_ITEMS.values()) list.add(new net.minecraft.world.item.ItemStack(it.get()));
+            for (var it : arcanum.core.Reg.VOID_ARMOR_ITEMS.values()) list.add(new net.minecraft.world.item.ItemStack(it.get()));
+            for (String id : new String[]{"aqua_shard", "ignis_shard", "essence_crystal", "star_fragment", "crown_of_silence",
+                    "sigil_spark", "alchemist_core", "ether_steel_ingot", "void_matter_ingot", "threshold_heart", "world_thread", "monocle"}) {
+                list.add(new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(ArcanumMod.rl(id))));
+            }
+            // п. 4.62: кристаллы с меткой своей эссенции и детали посоха
+            for (String id : new String[]{"ignis", "aqua", "terra", "ventus", "ordo", "chaos", "vita", "umbra", "mors", "magia", "metallum", "mens"})
+                list.add(arcanum.content.EssenceCrystalItem.of(ArcanumMod.rl(id)));
+            for (String id : new String[]{"oak_shaft", "bone_shaft", "silverwood_shaft", "starsilver_shaft", "ether_steel_shaft", "void_shaft",
+                    "weaver_shaft", "copper_cap", "gold_cap", "starsilver_cap", "ether_steel_cap", "silent_cap"})
+                list.add(new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(ArcanumMod.rl(id))));
+            g.pose().pushPose();
+            g.pose().scale(3f, 3f, 1f);
+            for (int n = 0; n < list.size(); n++) g.renderItem(list.get(n), 4 + (n % 12) * 18, 4 + (n / 12) * 18);
+            g.pose().popPose();
+        }
+
+        @Override
+        public boolean isPauseScreen() {
+            return false;
+        }
+    }
+
+    private static net.minecraft.core.BlockPos staffBase;
+
+    /**
+     * Посох и Монокль в 3D (веха «Арт», часть 4). 0 — четыре стойки с посохами (варианты поворота в руке), ауральная
+     * стойка, посох на земле, стойка в Монокле; 1 — вид по диагонали; 2 — Монокль вплотную; 3 — посох в руке от первого лица.
+     */
+    private static void staffStep(Minecraft mc, int step) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) return;
+        var uuid = mc.player.getUUID();
+        server.execute(() -> {
+            var sp = server.getPlayerList().getPlayer(uuid);
+            if (sp == null) return;
+            var level = sp.serverLevel();
+            if (step == 0) {
+                level.setDayTime(6000);
+                server.setDifficulty(net.minecraft.world.Difficulty.NORMAL, true); // иначе зомби в Монокле исчезнет сразу
+                sp.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+                staffBase = net.minecraft.core.BlockPos.containing(sp.getX() + 64, 240, sp.getZ() + 40);
+                for (var e : level.getEntities((net.minecraft.world.entity.Entity) null, new net.minecraft.world.phys.AABB(staffBase).inflate(16, 8, 16),
+                        e -> !(e instanceof net.minecraft.world.entity.player.Player))) e.discard();
+                for (int dx = -9; dx <= 9; dx++) for (int dz = -8; dz <= 8; dz++) {
+                    level.setBlockAndUpdate(staffBase.offset(dx, 0, dz), net.minecraft.world.level.block.Blocks.STONE_BRICKS.defaultBlockState());
+                    for (int dy = 1; dy <= 4; dy++) level.setBlockAndUpdate(staffBase.offset(dx, dy, dz), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                }
+                var caps = arcanum.staff.StaffParts.Cap.values();
+                var shafts = arcanum.staff.StaffParts.Shaft.values();
+                // Все семь древков, у каждого своё навершие (п. 4.46): видно все силуэты сразу.
+                for (int i = 0; i < shafts.length; i++) {
+                    var stand = net.minecraft.world.entity.EntityType.ARMOR_STAND.create(level);
+                    if (stand == null) continue;
+                    stand.moveTo(staffBase.getX() - 8.5 + i * 2.5, staffBase.getY() + 1, staffBase.getZ() + 0.5, 180f, 0f);
+                    stand.setShowArms(true);
+                    stand.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, arcanum.staff.StaffItem.assemble(
+                            shafts[i], caps[i % caps.length], arcanum.staff.StaffParts.BALANCED, 50f));
+                    level.addFreshEntity(stand);
+                }
+                var standPos = staffBase.offset(-7, 1, 0);
+                level.setBlockAndUpdate(standPos, arcanum.core.Reg.AURAL_STAND.get().defaultBlockState());
+                if (level.getBlockEntity(standPos) instanceof arcanum.staff.AuralStandBlockEntity s)
+                    s.setStaff(arcanum.staff.StaffItem.assemble(arcanum.staff.StaffParts.Shaft.WEAVER, arcanum.staff.StaffParts.Cap.GOLD,
+                            arcanum.staff.StaffParts.BALANCED, 500f));
+                var drop = new net.minecraft.world.entity.item.ItemEntity(level, staffBase.getX() + 7.5, staffBase.getY() + 1.1, staffBase.getZ() + 0.5,
+                        arcanum.staff.StaffItem.assemble(arcanum.staff.StaffParts.Shaft.VOID, arcanum.staff.StaffParts.Cap.SILENT,
+                                arcanum.staff.StaffParts.BALANCED, 50f));
+                drop.setNeverPickUp();
+                drop.setUnlimitedLifetime();
+                drop.setDeltaMovement(0, 0, 0);
+                level.addFreshEntity(drop);
+                var head = net.minecraft.world.entity.EntityType.ZOMBIE.create(level);
+                if (head != null) {
+                    head.setNoAi(true);
+                    head.setPersistenceRequired();
+                    head.moveTo(staffBase.getX() + 0.5, staffBase.getY() + 1, staffBase.getZ() + 5.5, 180f, 0f);
+                    head.setYHeadRot(180f);
+                    head.setYBodyRot(180f);
+                    head.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new net.minecraft.world.item.ItemStack(arcanum.core.Reg.MONOCLE.get()));
+                    level.addFreshEntity(head);
+                }
+                sp.teleportTo(level, staffBase.getX() + 0.5, staffBase.getY() + 2.2, staffBase.getZ() - 5.5, 0f, 8f);
+                return;
+            }
+            if (step == 1) {
+                sp.teleportTo(level, staffBase.getX() + 7.5, staffBase.getY() + 2.6, staffBase.getZ() - 4.5, 55f, 14f);
+                return;
+            }
+            if (step == 2) {
+                sp.teleportTo(level, staffBase.getX() + 0.5, staffBase.getY() + 1.1, staffBase.getZ() + 4.3, 0f, 0f);
+                return;
+            }
+            // 3+i — от первого лица с посохом Дуб + i-е навершие.
+            sp.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+            var S = arcanum.staff.StaffParts.Shaft.class;
+            arcanum.staff.StaffParts.Shaft[] fs = {arcanum.staff.StaffParts.Shaft.BONE, arcanum.staff.StaffParts.Shaft.ETHER_STEEL,
+                    arcanum.staff.StaffParts.Shaft.VOID, arcanum.staff.StaffParts.Shaft.WEAVER};
+            arcanum.staff.StaffParts.Cap[] fc = {arcanum.staff.StaffParts.Cap.GOLD, arcanum.staff.StaffParts.Cap.ETHER_STEEL,
+                    arcanum.staff.StaffParts.Cap.SILENT, arcanum.staff.StaffParts.Cap.STARSILVER};
+            sp.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, arcanum.staff.StaffItem.assemble(fs[step - 3],
+                    fc[step - 3], arcanum.staff.StaffParts.BALANCED, 200f));
+            sp.teleportTo(level, staffBase.getX() + 0.5, staffBase.getY() + 1, staffBase.getZ() - 6.5, 0f, 10f);
+        });
+    }
+
+    private static net.minecraft.core.BlockPos gearBase;
+
+    private static net.minecraft.world.item.Item[] gearItems() {
+        var R = arcanum.core.Reg.class;
+        return new net.minecraft.world.item.Item[]{arcanum.core.Reg.ETHER_STEEL_SWORD.get(), arcanum.core.Reg.ETHER_STEEL_PICKAXE.get(),
+                arcanum.core.Reg.ETHER_STEEL_AXE.get(), arcanum.core.Reg.ETHER_STEEL_SHOVEL.get(), arcanum.core.Reg.VOID_SWORD.get(),
+                arcanum.core.Reg.VOID_PICKAXE.get(), arcanum.core.Reg.VOID_AXE.get(), arcanum.core.Reg.VOID_SHOVEL.get()};
+    }
+
+    /** Сцена «gear»: 0 — площадка, 8 стоек (ряд Эфирной стали в её латах, ряд Пустоты в своих), меч на земле;
+     *  1 — вид сбоку, 2 — со спины; 3+i — от первого лица с i-м предметом (меч, кирка, топор, лопата, меч Пустоты). */
+    private static void gearStep(Minecraft mc, int step) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) return;
+        var uuid = mc.player.getUUID();
+        server.execute(() -> {
+            var sp = server.getPlayerList().getPlayer(uuid);
+            if (sp == null) return;
+            var level = sp.serverLevel();
+            var items = gearItems();
+            if (step == 0) {
+                level.setDayTime(6000);
+                sp.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+                gearBase = net.minecraft.core.BlockPos.containing(sp.getX() + 64, 240, sp.getZ() - 40);
+                for (var e : level.getEntities((net.minecraft.world.entity.Entity) null, new net.minecraft.world.phys.AABB(gearBase).inflate(16, 8, 16),
+                        e -> !(e instanceof net.minecraft.world.entity.player.Player))) e.discard();
+                for (int dx = -9; dx <= 9; dx++) for (int dz = -8; dz <= 8; dz++) {
+                    level.setBlockAndUpdate(gearBase.offset(dx, 0, dz), net.minecraft.world.level.block.Blocks.STONE_BRICKS.defaultBlockState());
+                    for (int dy = 1; dy <= 4; dy++) level.setBlockAndUpdate(gearBase.offset(dx, dy, dz), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                }
+                for (int i = 0; i < 8; i++) {
+                    var stand = net.minecraft.world.entity.EntityType.ARMOR_STAND.create(level);
+                    if (stand == null) continue;
+                    stand.moveTo(gearBase.getX() - 4.5 + (i % 4) * 3, gearBase.getY() + 1, gearBase.getZ() + 0.5 + (i / 4) * 3.5, 180f, 0f);
+                    stand.setShowArms(true);
+                    stand.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new net.minecraft.world.item.ItemStack(items[i]));
+                    (i < 4 ? arcanum.core.Reg.ETHER_STEEL_ARMOR_ITEMS : arcanum.core.Reg.VOID_ARMOR_ITEMS).forEach((type, item) ->
+                            stand.setItemSlot(type.getSlot(), new net.minecraft.world.item.ItemStack(item.get())));
+                    level.addFreshEntity(stand);
+                }
+                var drop = new net.minecraft.world.entity.item.ItemEntity(level, gearBase.getX() + 7.5, gearBase.getY() + 1.1, gearBase.getZ() + 0.5,
+                        new net.minecraft.world.item.ItemStack(items[0]));
+                drop.setNeverPickUp();
+                drop.setUnlimitedLifetime();
+                drop.setDeltaMovement(0, 0, 0);
+                level.addFreshEntity(drop);
+                sp.teleportTo(level, gearBase.getX() + 0.5, gearBase.getY() + 2.4, gearBase.getZ() - 5.0, 0f, 12f);
+                return;
+            }
+            if (step == 1) {
+                sp.teleportTo(level, gearBase.getX() + 7.0, gearBase.getY() + 2.4, gearBase.getZ() - 3.0, 50f, 12f);
+                return;
+            }
+            if (step == 2) {
+                sp.teleportTo(level, gearBase.getX() + 0.5, gearBase.getY() + 2.4, gearBase.getZ() + 9.0, 180f, 12f);
+                return;
+            }
+            if (step >= 8) {
+                // 8, 9 — Эфирная сталь спереди и сзади; 10, 11 — Пустота (стойки 1 и 5)
+                sp.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+                int i = step < 10 ? 1 : 5;
+                double sx = gearBase.getX() - 4.5 + (i % 4) * 3, sz = gearBase.getZ() + 0.5 + (i / 4) * 3.5;
+                boolean back = step % 2 == 1;
+                sp.teleportTo(level, sx, gearBase.getY() + 2.0, sz + (back ? 2.4 : -2.4), back ? 180f : 0f, 14f);
+                return;
+            }
+            if (step == 3) {
+                sp.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+                for (int k = 0; k < 5; k++) sp.getInventory().setItem(k, new net.minecraft.world.item.ItemStack(items[k]));
+                sp.teleportTo(level, gearBase.getX() + 0.5, gearBase.getY() + 1, gearBase.getZ() - 7.5, 0f, 10f);
+            }
+        });
+        // Выбранный слот — на стороне клиента (в творческом режиме инвентарь ведёт клиент).
+        if (step >= 3 && step < 8) mc.player.getInventory().selected = step - 3;
+    }
+
+    private static net.minecraft.core.BlockPos bestiaryBase;
+    private static final java.util.List<double[]> bestiarySpots = new java.util.ArrayList<>();
+
+    /** Бестиарий (веха «Арт», часть 5): все мобы мода в ряд без ИИ; 0 — построить, 1 — общий вид, 2+i — i-й вплотную. */
+    private static void bestiaryStep(Minecraft mc, int step) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) return;
+        var uuid = mc.player.getUUID();
+        server.execute(() -> {
+            var sp = server.getPlayerList().getPlayer(uuid);
+            if (sp == null) return;
+            var level = sp.serverLevel();
+            if (step == 0) {
+                level.setDayTime(6000);
+                server.setDifficulty(net.minecraft.world.Difficulty.NORMAL, true);
+                sp.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+                sp.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new net.minecraft.world.item.ItemStack(arcanum.core.Reg.MONOCLE.get()));
+                bestiaryBase = net.minecraft.core.BlockPos.containing(sp.getX() - 64, 240, sp.getZ() + 40);
+                for (var e : level.getEntities((net.minecraft.world.entity.Entity) null, new net.minecraft.world.phys.AABB(bestiaryBase).inflate(40, 12, 16),
+                        e -> !(e instanceof net.minecraft.world.entity.player.Player))) e.discard();
+                for (int dx = -36; dx <= 36; dx++) for (int dz = -8; dz <= 8; dz++) {
+                    level.setBlockAndUpdate(bestiaryBase.offset(dx, 0, dz), net.minecraft.world.level.block.Blocks.STONE_BRICKS.defaultBlockState());
+                    for (int dy = 1; dy <= 6; dy++) level.setBlockAndUpdate(bestiaryBase.offset(dx, dy, dz), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                }
+                bestiarySpots.clear();
+                java.util.List<net.minecraft.world.entity.EntityType<? extends net.minecraft.world.entity.Mob>> types = java.util.List.of(
+                        arcanum.core.Reg.GOLEM.get(), arcanum.core.Reg.THRESHOLD_SENTINEL.get(), arcanum.core.Reg.THRESHOLD_GUARDIAN.get(),
+                        arcanum.core.Reg.CORRUPTED_BEAST.get(), arcanum.core.Reg.WHISPERER.get(), arcanum.core.Reg.TUMOR.get(),
+                        arcanum.core.Reg.CREEPING_SLIME.get(), arcanum.core.Reg.MOTHER_OF_SLIME.get(), arcanum.core.Reg.SLIME_DAUGHTER.get(),
+                        arcanum.core.Reg.CHOIR_SINGER.get(),
+                        arcanum.core.Reg.WORLD_WEAVER.get());
+                double x = bestiaryBase.getX() - 30;
+                for (var type : types) {
+                    var mob = type.create(level);
+                    if (mob == null) continue;
+                    double w = Math.max(2.5, mob.getBbWidth() * 2.5);
+                    if (mob instanceof net.minecraft.world.entity.monster.Slime s) {
+                        s.setSize(2, true);
+                        w = 4;
+                    }
+                    x += w / 2;
+                    mob.moveTo(x, bestiaryBase.getY() + 1, bestiaryBase.getZ() + 0.5, 180f, 0f);
+                    mob.setNoAi(true);
+                    mob.setPersistenceRequired();
+                    mob.setYHeadRot(180f);
+                    mob.setYBodyRot(180f);
+                    if (mob instanceof arcanum.golem.GolemEntity g)
+                        g.setup(arcanum.golem.GolemMaterial.IRON, arcanum.golem.GolemCore.values()[0], null, bestiaryBase.above());
+                    // Шепчущий растворяется днём под открытым небом — ему крыша.
+                    if (mob instanceof arcanum.mob.Whisperer)
+                        for (int rx = -1; rx <= 1; rx++) for (int rz = -1; rz <= 1; rz++)
+                            level.setBlockAndUpdate(net.minecraft.core.BlockPos.containing(x + rx, bestiaryBase.getY() + 6, bestiaryBase.getZ() + rz),
+                                    net.minecraft.world.level.block.Blocks.STONE_BRICKS.defaultBlockState());
+                    level.addFreshEntity(mob);
+                    bestiarySpots.add(new double[]{x, mob.getBbHeight()});
+                    x += w / 2 + 1;
+                }
+                sp.teleportTo(level, bestiaryBase.getX() + 0.5, bestiaryBase.getY() + 6, bestiaryBase.getZ() - 22, 0f, 10f);
+                return;
+            }
+            if (step == 1) {
+                sp.teleportTo(level, bestiaryBase.getX() + 0.5, bestiaryBase.getY() + 6, bestiaryBase.getZ() - 22, 0f, 10f);
+                return;
+            }
+            double[] s = bestiarySpots.get(step - 2);
+            double h = s[1], d = 1.6 + h * 1.1;
+            sp.teleportTo(level, s[0] + d * 0.5, bestiaryBase.getY() + 1 + h * 0.65, bestiaryBase.getZ() + 0.5 - d, 25f, 12f);
+        });
+    }
+
+    /** Узел силы и все три частицы мода на платформе в небе ночью (веха «Арт», часть 6). */
+    private static void guiNodeStep(Minecraft mc) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) return;
+        var uuid = mc.player.getUUID();
+        server.execute(() -> {
+            var sp = server.getPlayerList().getPlayer(uuid);
+            if (sp == null) return;
+            var level = sp.serverLevel();
+            level.setDayTime(18000);
+            sp.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+            sp.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new net.minecraft.world.item.ItemStack(arcanum.core.Reg.MONOCLE.get()));
+            var base = net.minecraft.core.BlockPos.containing(sp.getX() - 64, 240, sp.getZ() - 40);
+            for (int dx = -5; dx <= 5; dx++) for (int dz = -5; dz <= 5; dz++) {
+                level.setBlockAndUpdate(base.offset(dx, 0, dz), net.minecraft.world.level.block.Blocks.STONE_BRICKS.defaultBlockState());
+                for (int dy = 1; dy <= 5; dy++) level.setBlockAndUpdate(base.offset(dx, dy, dz), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+            }
+            server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withPosition(
+                    net.minecraft.world.phys.Vec3.atCenterOf(base.above(2))).withSuppressedOutput(), "arcanum node bright strong");
+            sp.teleportTo(level, base.getX() + 0.5, base.getY() + 1.6, base.getZ() - 3.5, 0f, 8f);
+        });
+    }
+
+    /** Каждый кадр — по горсти каждой частицы у узла: искры слева, споры справа, руны летят к центру. */
+    private static void guiParticles(Minecraft mc) {
+        var level = mc.level;
+        if (level == null || mc.player == null) return;
+        var c = mc.player.position().add(0, 0.4, 3.5);
+        var r = level.random;
+        for (int i = 0; i < 3; i++) {
+            level.addParticle(arcanum.core.Reg.ESSENCE_PARTICLE.get(), c.x - 1.6 + r.nextGaussian() * 0.2, c.y + r.nextGaussian() * 0.2, c.z, 0, 0.02, 0);
+            level.addParticle(arcanum.core.Reg.CORRUPTION_PARTICLE.get(), c.x + 1.6 + r.nextGaussian() * 0.2, c.y + r.nextGaussian() * 0.2, c.z, 0, 0.01, 0);
+            level.addParticle(arcanum.core.Reg.RUNE_PARTICLE.get(), c.x, c.y - 0.6, c.z, r.nextGaussian() * 0.8, r.nextDouble() * 0.6, r.nextGaussian() * 0.8);
+        }
+    }
+
+    // после смены предмета ванильная рука опущена, пока не восстановится удар (меч — 12.5 тиков, кирка — 17)
+    private static final String[] DEVICES = {"crucible", "jar", "matrix", "pedestal", "aural", "table", "workbench", "forge",
+            "distiller", "filter", "ward", "totem", "lamp", "siphon"};
+    private static net.minecraft.core.BlockPos devicesBase;
+
+    private static net.minecraft.core.BlockPos devicePos(int i) {
+        return devicesBase.offset(-20 + i * 3, 1, 0);
+    }
+
+    /** -1 — построить ряд (на сервере); i — встать перед i-м устройством. */
+    /** Камера сцены staffs: x, y, z от основы и взгляд (yaw, pitch), время суток; 6 — в руке, 7 — спереди (F5). */
+    private static final double[][] STAFF_VIEWS = {{5.5, 1.5, -4.6, 0, 8, 18000}, {0.5, 1.9, -1.4, 0, 22, 6000},
+            {2.5, 1.9, -1.4, 0, 22, 6000}, {4.5, 1.9, -1.4, 0, 22, 6000}, {6.5, 1.9, -1.4, 0, 22, 6000},
+            {8.5, 1.9, -1.4, 0, 22, 6000}, {10.5, 1.9, -1.4, 0, 22, 6000}, {5.5, 2.4, -4.6, 0, 16, 6000},
+            {5.5, 0.2, -6, 0, 0, 6000}};
+    private static net.minecraft.core.BlockPos staffsBase = net.minecraft.core.BlockPos.ZERO;
+
+    private static void staffsStep(Minecraft mc, int step) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) return;
+        var uuid = mc.player.getUUID();
+        if (step == 8) mc.options.hideGui = false; // от первого лица интерфейс не прячем: F1 прячет и руку
+        server.execute(() -> {
+            var sp = server.getPlayerList().getPlayer(uuid);
+            if (sp == null) return;
+            var level = sp.serverLevel();
+            if (step >= 0) {
+                double[] v = STAFF_VIEWS[step];
+                level.setDayTime((long) v[5]);
+                if (step == 8) {
+                    sp.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+                    sp.getInventory().selected = 0;
+                    sp.getInventory().setItem(0, arcanum.staff.StaffItem.assemble(arcanum.staff.StaffParts.Shaft.WEAVER,
+                            arcanum.staff.StaffParts.Cap.SILENT, arcanum.staff.StaffParts.BALANCED, 1000f));
+                }
+                sp.teleportTo(level, staffsBase.getX() + v[0], staffsBase.getY() + v[1], staffsBase.getZ() + v[2], (float) v[3], (float) v[4]);
+                return;
+            }
+            level.setDayTime(18000);
+            sp.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+            staffsBase = net.minecraft.core.BlockPos.containing(sp.getX() - 60, 240, sp.getZ() + 200);
+            var deep = net.minecraft.world.level.block.Blocks.POLISHED_DIORITE.defaultBlockState(); // светлый пол: посохи видны на нём
+            var air = net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
+            for (int dx = -4; dx <= 14; dx++) for (int dz = -9; dz <= 6; dz++) {
+                for (int dy = 6; dy >= 1; dy--) level.setBlock(staffsBase.offset(dx, dy, dz), air, 2 | 16);
+                level.setBlockAndUpdate(staffsBase.offset(dx, 0, dz), deep);
+            }
+            Object[][] staffs = {{arcanum.staff.StaffParts.Shaft.OAK, arcanum.staff.StaffParts.Cap.COPPER, "arcanum:ignis"},
+                    {arcanum.staff.StaffParts.Shaft.SILVERWOOD, arcanum.staff.StaffParts.Cap.GOLD, "arcanum:lux"},
+                    {arcanum.staff.StaffParts.Shaft.STARSILVER, arcanum.staff.StaffParts.Cap.STARSILVER, "arcanum:aqua"},
+                    {arcanum.staff.StaffParts.Shaft.ETHER_STEEL, arcanum.staff.StaffParts.Cap.ETHER_STEEL, "arcanum:ordo"},
+                    {arcanum.staff.StaffParts.Shaft.VOID, arcanum.staff.StaffParts.Cap.SILENT, "arcanum:alienum"},
+                    {arcanum.staff.StaffParts.Shaft.WEAVER, arcanum.staff.StaffParts.Cap.SILENT, arcanum.staff.StaffParts.BALANCED}};
+            for (int i = 0; i < staffs.length; i++) {
+                var at = staffsBase.offset(i * 2, 1, 0);
+                level.setBlockAndUpdate(at, arcanum.core.Reg.AURAL_STAND.get().defaultBlockState());
+                if (level.getBlockEntity(at) instanceof arcanum.staff.AuralStandBlockEntity st)
+                    st.setStaff(arcanum.staff.StaffItem.assemble((arcanum.staff.StaffParts.Shaft) staffs[i][0],
+                            (arcanum.staff.StaffParts.Cap) staffs[i][1], (String) staffs[i][2], 60f));
+            }
+            // посохи прошлых запусков выпали из снесённых стоек — убрать
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                    new net.minecraft.world.phys.AABB(staffsBase).inflate(24))) e.discard();
+            sp.teleportTo(level, staffsBase.getX() + 5.5, staffsBase.getY() + 1.5, staffsBase.getZ() - 4.6, 0f, 8f);
+        });
+    }
+
+    /** Камера сцены blocks: x, y, z от основы ряда и взгляд (yaw, pitch); последний вид — отклик создания над тиглем. */
+    private static final double[][] BLOCK_VIEWS = {{6.5, 2.6, -5.0, 0, 18}, {2.5, 1.4, -2.2, 0, 16}, {9.5, 1.4, -2.2, 0, 16},
+            {15.5, 1.4, -2.2, 0, 16}, {20.5, 1.6, -2.4, 0, 24}};
+    private static net.minecraft.core.BlockPos blocksBase = net.minecraft.core.BlockPos.ZERO;
+
+    private static void blocksStep(Minecraft mc, int step) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) return;
+        var uuid = mc.player.getUUID();
+        server.execute(() -> {
+            var sp = server.getPlayerList().getPlayer(uuid);
+            if (sp == null) return;
+            var level = sp.serverLevel();
+            if (step >= 0) {
+                double[] v = BLOCK_VIEWS[step];
+                sp.teleportTo(level, blocksBase.getX() + v[0], blocksBase.getY() + v[1], blocksBase.getZ() + v[2], (float) v[3], (float) v[4]);
+                if (step == BLOCK_VIEWS.length - 1) {
+                    var c = blocksBase.offset(20, 1, 1);
+                    arcanum.core.Fx.send(level, arcanum.core.Fx.Kind.CRAFT, net.minecraft.world.phys.Vec3.atCenterOf(c).add(0, 0.45, 0), 0xB070F0, 1f);
+                }
+                return;
+            }
+            level.setDayTime(18000);
+            sp.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+            blocksBase = net.minecraft.core.BlockPos.containing(sp.getX() + 60, 240, sp.getZ() + 160);
+            var deep = net.minecraft.world.level.block.Blocks.POLISHED_DEEPSLATE.defaultBlockState();
+            var air = net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
+            for (int dx = -4; dx <= 26; dx++) for (int dz = -8; dz <= 6; dz++) { // сверху вниз: опора — после того, что на ней
+                for (int dy = 6; dy >= 1; dy--) level.setBlock(blocksBase.offset(dx, dy, dz), air, 2 | 16);
+                level.setBlockAndUpdate(blocksBase.offset(dx, 0, dz), deep);
+            }
+            // рунные блоки — столбиками по два
+            net.minecraft.world.level.block.state.BlockState[] runes = {arcanum.core.Reg.ETHER_STONE.get().defaultBlockState(),
+                    arcanum.core.Reg.STEADFAST_RUNE.get().defaultBlockState(),
+                    arcanum.core.Reg.TRAP_RUNE.get().defaultBlockState().setValue(arcanum.underside.TrapRuneBlock.LIT, true),
+                    arcanum.core.Reg.NODE_STONE.get().defaultBlockState(), arcanum.core.Reg.TRAVEL_ANCHOR.get().defaultBlockState(),
+                    arcanum.core.Reg.WEAVE_ANCHOR.get().defaultBlockState().setValue(arcanum.underside.WeaveCellBlock.LIT, true)};
+            for (int i = 0; i < runes.length; i++) {
+                level.setBlockAndUpdate(blocksBase.offset(i, 1, 1), runes[i]);
+                if (i != 2 && i != 4) level.setBlockAndUpdate(blocksBase.offset(i, 2, 1), runes[i]);
+            }
+            // руды и Шардит на камне
+            level.setBlockAndUpdate(blocksBase.offset(7, 1, 1), arcanum.core.Reg.STAR_ORE.get().defaultBlockState());
+            level.setBlockAndUpdate(blocksBase.offset(7, 2, 1), arcanum.core.Reg.STAR_ORE.get().defaultBlockState());
+            int x = 8;
+            for (var e : arcanum.core.Reg.SHARDITE.values()) {
+                level.setBlockAndUpdate(blocksBase.offset(x, 1, 1), net.minecraft.world.level.block.Blocks.DEEPSLATE.defaultBlockState());
+                level.setBlockAndUpdate(blocksBase.offset(x, 2, 1), e.get().defaultBlockState());
+                x++;
+            }
+            // растения: огнецвет ночью, Цветок Чистоты, листва Серебрянника над головой, мох Изнанки
+            var grass = net.minecraft.world.level.block.Blocks.GRASS_BLOCK.defaultBlockState();
+            for (int dx = 14; dx <= 18; dx++) level.setBlockAndUpdate(blocksBase.offset(dx, 0, 1), grass);
+            level.setBlockAndUpdate(blocksBase.offset(14, 1, 1), arcanum.core.Reg.NIGHT_BLOOM.get().defaultBlockState()
+                    .setValue(arcanum.world.WorldFinds.NightBloom.LIT, true));
+            level.setBlockAndUpdate(blocksBase.offset(15, 1, 1), arcanum.core.Reg.PURITY_FLOWER.get().defaultBlockState());
+            for (int dx = 16; dx <= 17; dx++) for (int dz = 0; dz <= 2; dz++)
+                level.setBlockAndUpdate(blocksBase.offset(dx, 3, dz), arcanum.core.Reg.SILVERWOOD_LEAVES.get().defaultBlockState()
+                        .setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, true));
+            level.setBlockAndUpdate(blocksBase.offset(18, 0, 1), arcanum.core.Reg.UNDERSIDE_MOSS.get().defaultBlockState());
+            // тигель с раствором — для отклика создания
+            level.setBlockAndUpdate(blocksBase.offset(20, 1, 1), arcanum.core.Reg.CRUCIBLE.get().defaultBlockState()
+                    .setValue(arcanum.content.CrucibleBlock.LEVEL, 2).setValue(arcanum.content.CrucibleBlock.BOILING, true));
+            if (level.getBlockEntity(blocksBase.offset(20, 1, 1)) instanceof arcanum.content.CrucibleBlockEntity c) c.init(1000, null);
+            sp.teleportTo(level, blocksBase.getX() + 6.5, blocksBase.getY() + 2.6, blocksBase.getZ() - 5, 0f, 18f);
+        });
+    }
+
+    private static void devicesStep(Minecraft mc, int step) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) return;
+        var uuid = mc.player.getUUID();
+        server.execute(() -> {
+            var sp = server.getPlayerList().getPlayer(uuid);
+            if (sp == null) return;
+            var level = sp.serverLevel();
+            if (step >= 0) {
+                var at = devicePos(step);
+                boolean wide = DEVICES[step].equals("table") || DEVICES[step].equals("workbench");
+                // широкий стол: середина — на стыке половин (вторая половина — на востоке, слева в кадре)
+                sp.teleportTo(level, at.getX() + (wide ? 1.0 : 0.5), at.getY() + (wide ? 0.55 : 0.1), at.getZ() - (wide ? 2.0 : 1.45), 0f, 24f);
+                return;
+            }
+            level.setDayTime(18000); // ночь: свечение видно
+            sp.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+            devicesBase = net.minecraft.core.BlockPos.containing(sp.getX() + 40, 240, sp.getZ() + 120);
+            for (int dx = -24; dx <= 24; dx++) for (int dz = -6; dz <= 8; dz++) {
+                level.setBlockAndUpdate(devicesBase.offset(dx, 0, dz), net.minecraft.world.level.block.Blocks.POLISHED_DEEPSLATE.defaultBlockState());
+                for (int dy = 1; dy <= 4; dy++) level.setBlockAndUpdate(devicesBase.offset(dx, dy, dz), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+            }
+            net.minecraft.world.level.block.Block[] blocks = {arcanum.core.Reg.CRUCIBLE.get(), arcanum.core.Reg.ESSENCE_JAR.get(),
+                    arcanum.core.Reg.RITUAL_MATRIX.get(), arcanum.core.Reg.PEDESTAL.get(), arcanum.core.Reg.AURAL_STAND.get(),
+                    arcanum.core.Reg.RESEARCH_TABLE.get(), arcanum.core.Reg.RUNIC_WORKBENCH.get(), arcanum.core.Reg.FOCUS_FORGE.get(),
+                    arcanum.core.Reg.DISTILLER.get(), arcanum.core.Reg.FILTER_COLUMN.get(), arcanum.core.Reg.PURITY_WARD.get(),
+                    arcanum.core.Reg.ABSORBER_TOTEM.get(), arcanum.core.Reg.ETHER_LAMP.get(), arcanum.core.Reg.SIPHON.get()};
+            for (int i = 0; i < blocks.length; i++) {
+                var at = devicePos(i);
+                var state = blocks[i].defaultBlockState();
+                if (DEVICES[i].equals("crucible")) state = state.setValue(arcanum.content.CrucibleBlock.LEVEL, 2).setValue(arcanum.content.CrucibleBlock.BOILING, true);
+                level.setBlockAndUpdate(at, state);
+                if (DEVICES[i].equals("table") || DEVICES[i].equals("workbench")) arcanum.content.WideTable.placeSide(level, at, state);
+                var be = level.getBlockEntity(at);
+                if (be instanceof arcanum.content.CrucibleBlockEntity c) c.init(1000, null);
+                if (be instanceof arcanum.logistics.EssenceJarBlockEntity j)
+                    j.setData(new arcanum.logistics.JarData(java.util.Optional.of(ArcanumMod.rl("ignis")), 120, java.util.Optional.empty()));
+                if (be instanceof arcanum.ritual.PedestalBlockEntity ped) ped.setItem(new net.minecraft.world.item.ItemStack(arcanum.core.Reg.ETHER_STEEL_INGOT.get()));
+                if (be instanceof arcanum.staff.AuralStandBlockEntity st)
+                    st.setStaff(arcanum.staff.StaffItem.assemble(arcanum.staff.StaffParts.Shaft.SILVERWOOD, arcanum.staff.StaffParts.Cap.GOLD, "arcanum:aqua", 40f));
+                if (be instanceof arcanum.weave.ResearchTableBlockEntity rt) {
+                    rt.insert(new net.minecraft.world.item.ItemStack(arcanum.core.Reg.PARCHMENT.get(), 4));
+                    rt.insert(new net.minecraft.world.item.ItemStack(arcanum.core.Reg.QUILL.get()));
+                }
+                if (be instanceof arcanum.ward.AbsorberTotemBlockEntity tot) tot.setStored(300f, 0);
+            }
+            // банки вокруг Матрицы — источники эссенций для нитей ритуала
+            var m = devicePos(2);
+            for (var off : new net.minecraft.core.BlockPos[]{m.offset(-1, 0, 3), m.offset(1, 0, 3), m.offset(0, 0, 4)}) {
+                level.setBlockAndUpdate(off, arcanum.core.Reg.ESSENCE_JAR.get().defaultBlockState());
+                if (level.getBlockEntity(off) instanceof arcanum.logistics.EssenceJarBlockEntity j)
+                    j.setData(new arcanum.logistics.JarData(java.util.Optional.of(ArcanumMod.rl("aqua")), 200, java.util.Optional.empty()));
+            }
+        });
+    }
+
+    /** Клиентские копии: идёт ритуал, работает перегонка и сифон, в котле растворены эссенции. */
+    private static void devicesClient(Minecraft mc) {
+        if (mc.level == null || devicesBase == null) return;
+        var reg = mc.level.registryAccess();
+        for (int i = 0; i < DEVICES.length; i++) {
+            var be = mc.level.getBlockEntity(devicePos(i));
+            if (be == null) continue;
+            var tag = be.saveWithoutMetadata(reg);
+            switch (DEVICES[i]) {
+                case "matrix" -> {
+                    tag.putString("phase", "RUNNING");
+                    tag.putInt("elapsed", 40);
+                    tag.putInt("duration", 100);
+                }
+                case "distiller", "siphon" -> tag.putString("status", "WORKING");
+                case "crucible" -> {
+                    var sol = new net.minecraft.nbt.CompoundTag();
+                    sol.putInt("arcanum:ignis", 20);
+                    tag.put("solution", sol);
+                    tag.putFloat("temperature", 100f);
+                }
+                default -> {}
+            }
+            be.loadWithComponents(tag, reg);
+        }
+        ArcanumMod.LOG.info("Arcanum debug: devices client states set");
+    }
+
+    // п. 4.77: серии ударов мечом и топором от первого лица, затем мечом спереди (F5)
+    /** п. 4.81: удары оружием покадрово при 2 тиках в секунду — меч справа и слева, топор, попадание, спереди. */
+    private static final String[][] HANDS = handsPlan();
+
+    /**
+     * Сцена hands (п. 4.81): удары покадрово — поза своего игрока заморожена на доле хода (pose), след — на той же доле
+     * пути (trail); затем настоящий удар по кадавру (отклик попадания) и спереди. Шаги — через 4 тика при 2 тиках в секунду.
+     */
+    private static String[][] handsPlan() {
+        java.util.List<String[]> plan = new java.util.ArrayList<>();
+        int t = 0;
+        String[][] sets = {{"1", "SLASH", "sword_a"}, {"1", "BACKSLASH", "sword_b"}, {"3", "CHOP", "axe"}, {"2", "TOOL", "pick"}};
+        float[] ps = {0.06f, 0.14f, 0.2f, 0.26f, 0.34f, 0.5f, 0.75f};
+        for (String[] set : sets) {
+            plan.add(new String[]{String.valueOf(t), "slot " + set[0]});
+            t += 6;
+            for (int i = 0; i < ps.length; i++) {
+                plan.add(new String[]{String.valueOf(t), "pose " + set[1] + " " + ps[i]});
+                t += 3;
+                plan.add(new String[]{String.valueOf(t), "shot fp_" + set[2] + i});
+                t += 1;
+            }
+            plan.add(new String[]{String.valueOf(t), "unpose"});
+            t += 3;
+        }
+        String[][] rest = {{"0", "target"}, {"6", "slot 1"}, {"20", "hit"}, {"21", "shot fp_hit1"}, {"22", "shot fp_hit2"}, {"24", "shot fp_hit3"},
+                {"34", "untarget"}, {"36", "front"}, {"50", "shot tp_sword_idle"}, {"52", "pose SLASH 0.14"}, {"55", "shot tp_sword_a1"},
+                {"57", "pose SLASH 0.26"}, {"60", "shot tp_sword_a2"}, {"62", "pose BACKSLASH 0.14"}, {"65", "shot tp_sword_b1"},
+                {"67", "pose BACKSLASH 0.26"}, {"70", "shot tp_sword_b2"}, {"72", "slot 3"}, {"74", "pose CHOP 0.14"}, {"78", "shot tp_axe_a1"},
+                {"80", "pose CHOP 0.3"}, {"84", "shot tp_axe_a2"}, {"86", "unpose"}, {"90", "done"}};
+        for (String[] r : rest) plan.add(new String[]{String.valueOf(t + Integer.parseInt(r[0])), r[1]});
+        return plan.toArray(new String[0][]);
+    }
+
+    /** Площадка, посох (Серебрянник, звёздное серебро), меч и кирка Эфирной стали; игра замедляется. */
+    private static void handsSetup(Minecraft mc) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) return;
+        // интерфейс не прячем: F1 прячет и руку с предметом от первого лица
+        var uuid = mc.player.getUUID();
+        server.execute(() -> {
+            var sp = server.getPlayerList().getPlayer(uuid);
+            if (sp == null) return;
+            var level = sp.serverLevel();
+            level.setDayTime(6000);
+            sp.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+            var base = net.minecraft.core.BlockPos.containing(sp.getX() - 96, 240, sp.getZ() - 64);
+            for (int dx = -6; dx <= 6; dx++) for (int dz = -6; dz <= 6; dz++) {
+                level.setBlockAndUpdate(base.offset(dx, 0, dz), net.minecraft.world.level.block.Blocks.POLISHED_DEEPSLATE.defaultBlockState());
+                for (int dy = 1; dy <= 4; dy++) level.setBlockAndUpdate(base.offset(dx, dy, dz), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+            }
+            sp.teleportTo(level, base.getX() + 0.5, base.getY() + 1, base.getZ() + 0.5, 0f, 0f);
+            sp.getInventory().clearContent();
+            sp.getInventory().setItem(0, arcanum.staff.StaffItem.assemble(arcanum.staff.StaffParts.Shaft.SILVERWOOD,
+                    arcanum.staff.StaffParts.Cap.STARSILVER, "arcanum:ignis", 60f));
+            sp.getInventory().setItem(1, new net.minecraft.world.item.ItemStack(arcanum.core.Reg.ETHER_STEEL_SWORD.get()));
+            sp.getInventory().setItem(2, new net.minecraft.world.item.ItemStack(arcanum.core.Reg.ETHER_STEEL_PICKAXE.get()));
+            sp.getInventory().setItem(3, new net.minecraft.world.item.ItemStack(arcanum.core.Reg.ETHER_STEEL_AXE.get()));
+            server.tickRateManager().setTickRate(2f);
+        });
+    }
+
+    private static void handsStep(Minecraft mc, String step) {
+        if (mc.player == null) return;
+        var use = mc.options.keyUse.getKey();
+        if (step.startsWith("slot ")) mc.player.getInventory().selected = Integer.parseInt(step.substring(5));
+        else if (step.startsWith("shot ")) {
+            ArcanumMod.LOG.info("Arcanum debug: hands {} swinging {} swingTime {} attack {} using {}", step.substring(5), mc.player.swinging,
+                    mc.player.swingTime, mc.player.getAttackAnim(1f), mc.player.isUsingItem());
+            shot(mc, step.substring(5));
+        }
+        else if (step.equals("swing")) mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+        else if (step.startsWith("pose ")) { // поза удара — заморожена на доле хода; след — на той же доле пути
+            String[] a = step.split(" ");
+            HandAnimations.Strike st = HandAnimations.Strike.valueOf(a[1]);
+            boolean fresh = HandAnimations.debugP < 0f || HandAnimations.debugStrike != st;
+            HandAnimations.debugStrike = st;
+            HandAnimations.debugP = Float.parseFloat(a[2]);
+            FxParticles.Slash.freeze = Math.max(0.02f, HandAnimations.strikeTravel(HandAnimations.debugP));
+            if (fresh) HandAnimations.trail(mc, mc.player, mc.player.getMainHandItem(), st);
+        } else if (step.equals("unpose")) {
+            HandAnimations.debugP = -1f;
+            FxParticles.Slash.freeze = -1f;
+        }
+        else if (step.equals("target") || step.equals("untarget")) { // п. 4.81: зомби без ИИ перед игроком — для отклика попадания
+            var server = mc.getSingleplayerServer();
+            var uuid = mc.player.getUUID();
+            boolean add = step.equals("target");
+            if (server != null) server.execute(() -> {
+                var sp = server.getPlayerList().getPlayer(uuid);
+                if (sp == null) return;
+                var level = sp.serverLevel();
+                level.getEntitiesOfClass(net.minecraft.world.entity.monster.Zombie.class, sp.getBoundingBox().inflate(8)).forEach(net.minecraft.world.entity.Entity::discard);
+                if (!add) return;
+                var z = net.minecraft.world.entity.EntityType.HUSK.create(level); // кадавр днём не горит
+                if (z == null) return;
+                z.moveTo(sp.getX(), sp.getY(), sp.getZ() + 2.2, 180f, 0f);
+                z.setNoAi(true);
+                z.setPersistenceRequired();
+                level.addFreshEntity(z);
+            });
+        } else if (step.equals("hit")) { // удар по зомби, как ЛКМ: атака на сервер и взмах
+            for (var e : mc.level.entitiesForRendering()) {
+                if (e instanceof net.minecraft.world.entity.monster.Zombie z && z.distanceTo(mc.player) < 5 && mc.gameMode != null) {
+                    mc.gameMode.attack(mc.player, z);
+                    mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+                    break;
+                }
+            }
+        }
+        else if (step.equals("use")) {
+            // удержание только на клиенте: клавиша «нажата», чтобы игра не отпустила предмет на следующем тике
+            net.minecraft.client.KeyMapping.set(use, true);
+            mc.player.startUsingItem(net.minecraft.world.InteractionHand.MAIN_HAND);
+        } else if (step.equals("stop")) {
+            net.minecraft.client.KeyMapping.set(use, false);
+            mc.player.stopUsingItem();
+        } else if (step.equals("front")) {
+            mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT);
+            mc.options.hideGui = true;
+        }
+        else if (step.equals("done")) {
+            mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+            var server = mc.getSingleplayerServer();
+            if (server != null) server.execute(() -> server.tickRateManager().setTickRate(20f));
+            ArcanumMod.LOG.info("Arcanum debug: hands done");
+            done = true;
+        }
+    }
+
+    private static final int[] GEO_SHOTS = {4, 9, 14, 20, 28};
+    private static final java.util.List<java.util.UUID> GEO = new java.util.ArrayList<>();
+    private static int geoWait = -1, geoAsked, geoSeen = -1;
+
+    /** Клиент уже видит шаг: у Стража идёт действие (1, 2) или он умирает (3). */
+    private static boolean geoObserved(Minecraft mc, int step) {
+        if (mc.level == null || GEO.isEmpty()) return false;
+        for (var e : mc.level.entitiesForRendering()) {
+            if (!e.getUUID().equals(GEO.get(0)) || !(e instanceof net.minecraft.world.entity.Mob g)
+                    || !(e instanceof software.bernie.geckolib.animatable.GeoEntity geo)) continue;
+            if (step == 3) return g.isDeadOrDying();
+            var action = geo.getAnimatableInstanceCache().getManagerForId(g.getId()).getAnimationControllers().get(arcanum.boss.BossAnims.ACTION);
+            return action != null && action.isPlayingTriggeredAnimation();
+        }
+        return false;
+    }
+
+    /**
+     * Боссы на GeckoLib (п. 4.50): 0 — Страж, часовой, Мать, хорист и Ткач в ряд на площадке (без ИИ, лицом к зрителю);
+     * 1 — удар о землю, удар, деление, песнь, хлыст; 2 — рывок, удар, деление, нота, новая нить; 3 — смерть.
+     */
+    private static void geoStep(Minecraft mc, int step) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) return;
+        var uuid = mc.player.getUUID();
+        server.execute(() -> {
+            var sp = server.getPlayerList().getPlayer(uuid);
+            if (sp == null) return;
+            var level = sp.serverLevel();
+            if (step == 0) {
+                level.setDayTime(6000);
+                server.setDifficulty(net.minecraft.world.Difficulty.NORMAL, true);
+                var base = net.minecraft.core.BlockPos.containing(sp.getX() + 96, 240, sp.getZ());
+                for (int dx = -16; dx <= 16; dx++) for (int dz = -9; dz <= 9; dz++) {
+                    level.setBlockAndUpdate(base.offset(dx, 0, dz), arcanum.core.Reg.STEADFAST_MASONRY.get().defaultBlockState());
+                    for (int dy = 1; dy <= 13; dy++) level.setBlockAndUpdate(base.offset(dx, dy, dz), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                    level.setBlockAndUpdate(base.offset(dx, 14, dz), net.minecraft.world.level.block.Blocks.GLOWSTONE.defaultBlockState()); // крыша: Шепчущий тает под небом
+                }
+                // зритель в центре дуги, существа на ней лицом к нему; Монокль — чтобы видеть Шепчущего.
+                // geo — пятеро боссов в 10 блоках, geo_mobs — порченые мобы в 4.5 блока
+                // geo_fauna (п. 4.75) — существа мира в 7 блоках: мотылёк, Друзник Воды, Грозовик, Хранитель, скат, Друзник Пламени
+                boolean mobs = SCREEN.equals("geo_mobs"), fauna = SCREEN.equals("geo_fauna");
+                double cx = base.getX() + 0.5, cz = base.getZ() - 7.5, radius = mobs ? 4.5 : fauna ? 6 : 10;
+                sp.teleportTo(level, cx, base.getY() + (mobs ? 0.4 : fauna ? 3.2 : 1.8), cz, 0f, mobs ? 18f : fauna ? 26f : 4f);
+                sp.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new net.minecraft.world.item.ItemStack(arcanum.core.Reg.MONOCLE.get()));
+                net.minecraft.world.entity.EntityType<?>[] types = mobs
+                        ? new net.minecraft.world.entity.EntityType<?>[]{arcanum.core.Reg.CORRUPTED_BEAST.get(), arcanum.core.Reg.WHISPERER.get(),
+                                arcanum.core.Reg.TUMOR.get(), arcanum.core.Reg.CREEPING_SLIME.get()}
+                        : fauna ? new net.minecraft.world.entity.EntityType<?>[]{arcanum.core.Reg.ETHER_MOTH.get(), arcanum.core.Reg.SHARDBACK.get(),
+                                arcanum.core.Reg.STORM_WISP.get(), arcanum.core.Reg.GROVE_KEEPER.get(), arcanum.core.Reg.VOID_RAY.get(),
+                                arcanum.core.Reg.SHARDBACK.get()}
+                        : new net.minecraft.world.entity.EntityType<?>[]{arcanum.core.Reg.THRESHOLD_GUARDIAN.get(), arcanum.core.Reg.THRESHOLD_SENTINEL.get(),
+                                arcanum.core.Reg.MOTHER_OF_SLIME.get(), arcanum.core.Reg.CHOIR_SINGER.get(), arcanum.core.Reg.WORLD_WEAVER.get()};
+                int[] angles = mobs ? new int[]{33, 11, -11, -33} : fauna ? new int[]{50, 30, 10, -10, -30, -50} : new int[]{40, 20, 0, -20, -40};
+                for (int i = 0; i < types.length; i++) {
+                    if (!(types[i].create(level) instanceof net.minecraft.world.entity.Mob e)) continue;
+                    double a = Math.toRadians(angles[i]), x = cx + radius * Math.sin(a), z = cz + radius * Math.cos(a);
+                    float yaw = (float) Math.toDegrees(Math.atan2(x - cx, -(z - cz)));
+                    if (e instanceof arcanum.mob.EtherMoth) yaw += 65f; // вполоборота: спереди плоские крылья видны ребром
+                    boolean floats = e instanceof arcanum.boss.ChoirSinger || e instanceof arcanum.boss.WorldWeaver;
+                    double lift = floats ? 1.0 : e instanceof arcanum.mob.EtherMoth ? 1.3 : e instanceof arcanum.mob.StormWisp ? 1.2
+                            : e instanceof arcanum.mob.VoidRay ? 1.8 : 0.0;
+                    e.moveTo(x, base.getY() + 1 + lift, z, yaw, 0f);
+                    if (e instanceof arcanum.mob.Shardback sb) sb.setElement(i == 1 ? "aqua" : "ignis");
+                    if (e instanceof arcanum.boss.MotherOfSlime m) m.setArena(net.minecraft.core.BlockPos.containing(x, base.getY() + 1, z), null);
+                    if (e instanceof arcanum.mob.CreepingSlime sl) sl.setSize(2, true);
+                    e.setNoAi(true);
+                    e.setYHeadRot(yaw);
+                    e.setYBodyRot(yaw);
+                    level.addFreshEntity(e);
+                    GEO.add(e.getUUID());
+                }
+                return;
+            }
+            // замедленная съёмка: фоновое окно рисует мало кадров, при 3 тиках в секунду каждый снимок — свой кадр
+            server.tickRateManager().setTickRate(3f);
+            // 1 — удары и заклинания, 2 — причуды (вой, обнюхивание, разминка, хорал, намотка нити…), 3 — смерть
+            String[][] actions = SCREEN.equals("geo_mobs")
+                    ? new String[][]{{}, {"attack", "attack", "lash", "jiggle"}, {"howl", "whisper", "spawn", "jiggle"}}
+                    : SCREEN.equals("geo_fauna")
+                    ? new String[][]{{}, {"flutter", "hide", "charge", "slam", "dive", "charge"}, {"flutter", "graze", "rumble", "snare", "roll", "shake"}}
+                    : new String[][]{{}, {"slam", "attack", "lash", "cast", "whip"}, {"flex", "flex", "preen", "hymn", "spin"}};
+            for (int i = 0; i < GEO.size(); i++) {
+                if (!(level.getEntity(GEO.get(i)) instanceof net.minecraft.world.entity.Mob e)) continue;
+                if (step == 3) e.setHealth(0f);
+                else if (e instanceof software.bernie.geckolib.animatable.GeoEntity g) arcanum.boss.BossAnims.play(g, actions[step][i]);
+            }
+            ArcanumMod.LOG.info("Arcanum debug: geo step {} — {} боссов", step, GEO.size());
+        });
+    }
+
+    // ---------- Матерь Слизи и дочери (п. 4.82) ----------
+
+    /** Кто (номер в MAIDEN_IDS: 0 — Едкая, 1 — Матерь, 2 — Тинная, 3 — Плодовитая), что, кадры (с), куда встать (0 — где стоим). */
+    private record MaidenAct(int who, String anim, double[] at, int view) {}
+
+    /** Кадр вплотную: кто (как в MaidenAct), угол к её взгляду, расстояние, высота точки взгляда над её ногами. */
+    private record MaidenView(String name, int who, double around, double dist, double aim) {}
+
+    /** п. 4.83: подол Матери — дважды с промежутком (видно, что он движется); дочери — ещё и со спины. */
+    private static final MaidenView[] MAIDEN_VIEWS = {new MaidenView("lineup", 1, 0, 0, 0),
+            new MaidenView("mother_front", 1, 0, 5.4, 2.0), new MaidenView("mother_34", 1, 40, 5.4, 2.0),
+            new MaidenView("mother_side", 1, 90, 5.4, 2.0), new MaidenView("mother_back", 1, 180, 5.4, 2.0),
+            new MaidenView("mother_skirt", 1, 25, 3.6, 0.7), new MaidenView("mother_skirt2", 1, 25, 3.6, 0.7),
+            new MaidenView("caustic", 0, 0, 3.8, 1.4), new MaidenView("caustic_back", 0, 150, 3.8, 1.4),
+            new MaidenView("mire", 2, 0, 3.8, 1.4), new MaidenView("mire_back", 2, 150, 3.8, 1.4),
+            new MaidenView("brood", 3, 0, 3.8, 1.4), new MaidenView("brood_back", 3, 150, 3.8, 1.4)};
+    private static final MaidenAct[] MAIDEN_ACTS = {
+            new MaidenAct(1, "lash", new double[]{0.2, 0.35, 0.55}, 0), new MaidenAct(1, "spit", new double[]{0.25, 0.4}, 0),
+            new MaidenAct(1, "embrace", new double[]{0.25, 0.5}, 0), new MaidenAct(1, "birth", new double[]{0.4, 0.65}, 0),
+            new MaidenAct(1, "rain", new double[]{0.45}, 0), new MaidenAct(1, "melt", new double[]{0.15, 0.4}, 0),
+            new MaidenAct(1, "rise", new double[]{0.15, 0.45}, 0), new MaidenAct(1, "preen", new double[]{0.7}, 0),
+            new MaidenAct(0, "lash", new double[]{0.17, 0.3}, 120), new MaidenAct(2, "cast", new double[]{0.3}, 121)};
+    private static final java.util.List<Integer> MAIDEN_IDS = new java.util.ArrayList<>();
+    private static net.minecraft.core.BlockPos maidenBase = net.minecraft.core.BlockPos.ZERO, maidenHall = net.minecraft.core.BlockPos.ZERO;
+    private static int maidenAct = -1, maidenChamber = -1;
+    private static long maidenNext;
+
+    /**
+     * 0 — площадка и ряд (Едкая, Матерь, Тинная, Плодовитая лицом к зрителю); 1…N — кадры вплотную по MAIDEN_VIEWS;
+     * 100 — Матерь вполоборота для действий, игра — 1 тик в секунду; 120, 121 — Едкая и Тинная для их действий;
+     * 200 — Чертог построен, зритель в прихожей; 201 — зал от входа; 202 — колыбель; 203 — Матерь проснулась;
+     * 204 — зал сверху.
+     */
+    private static void maidensStep(Minecraft mc, int step) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) return;
+        var uuid = mc.player.getUUID();
+        server.execute(() -> {
+            var sp = server.getPlayerList().getPlayer(uuid);
+            if (sp == null) return;
+            var level = sp.serverLevel();
+            sp.getAbilities().flying = true;
+            sp.onUpdateAbilities();
+            if (step == 0) {
+                level.setDayTime(6000);
+                server.setDifficulty(net.minecraft.world.Difficulty.NORMAL, true);
+                var base = net.minecraft.core.BlockPos.containing(sp.getX() + 96, 240, sp.getZ());
+                maidenBase = base;
+                for (int dx = -14; dx <= 14; dx++) for (int dz = -6; dz <= 14; dz++) {
+                    level.setBlockAndUpdate(base.offset(dx, 0, dz), arcanum.core.Reg.STEADFAST_MASONRY.get().defaultBlockState());
+                    for (int dy = 1; dy <= 9; dy++) level.setBlockAndUpdate(base.offset(dx, dy, dz), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                }
+                // Матерь — в середине дальше, дочери — дугой справа ближе: виды сбоку и вполоборота (слева от неё) свободны
+                double cx = base.getX() + 0.5, cz = base.getZ() - 2.5;
+                int[] angles = {-18, 0, -36, -54};
+                double[] radii = {6.5, 9.5, 6.5, 6.5};
+                arcanum.boss.SlimeDaughter.Kind[] kinds = {arcanum.boss.SlimeDaughter.Kind.CAUSTIC, null,
+                        arcanum.boss.SlimeDaughter.Kind.MIRE, arcanum.boss.SlimeDaughter.Kind.BROOD};
+                MAIDEN_IDS.clear();
+                for (int i = 0; i < 4; i++) {
+                    arcanum.boss.SlimeMaiden e = kinds[i] == null ? arcanum.core.Reg.MOTHER_OF_SLIME.get().create(level)
+                            : arcanum.core.Reg.SLIME_DAUGHTER.get().create(level);
+                    if (e == null) continue;
+                    if (e instanceof arcanum.boss.SlimeDaughter d) d.setKind(kinds[i]);
+                    double a = Math.toRadians(angles[i]), x = cx + radii[i] * Math.sin(a), z = cz + radii[i] * Math.cos(a);
+                    float yaw = (float) Math.toDegrees(Math.atan2(x - cx, -(z - cz)));
+                    e.moveTo(x, base.getY() + 1, z, yaw, 0f);
+                    e.setArena(net.minecraft.core.BlockPos.containing(x, base.getY() + 1, z), null);
+                    e.setNoAi(true);
+                    e.setYHeadRot(yaw);
+                    e.setYBodyRot(yaw);
+                    level.addFreshEntity(e);
+                    MAIDEN_IDS.add(e.getId());
+                }
+                sp.teleportTo(level, cx, base.getY() + 1.6, cz, 27f, 10f);
+                return;
+            }
+            if (step < MAIDEN_VIEWS.length || step == 100 || step == 120 || step == 121) {
+                MaidenView v = step < MAIDEN_VIEWS.length ? MAIDEN_VIEWS[step] : step == 100 ? new MaidenView("act", 1, 35, 6.5, 2.0)
+                        : step == 120 ? new MaidenView("act", 0, 35, 5.0, 1.4) : new MaidenView("act", 2, 25, 5.0, 1.4);
+                var e = level.getEntity(MAIDEN_IDS.get(v.who()));
+                if (e == null) return;
+                view(sp, e, v.around(), v.dist(), v.aim());
+                if (step == 100) server.tickRateManager().setTickRate(1f);
+                return;
+            }
+            if (step == 200) {
+                server.tickRateManager().setTickRate(20f);
+                var c = new net.minecraft.core.BlockPos(maidenBase.getX() + 160, arcanum.underside.MotherChamber.FLOOR_Y, maidenBase.getZ());
+                maidenHall = c;
+                arcanum.underside.MotherChamber.ensure(level, c);
+                var at = arcanum.underside.MotherChamber.arrival(c);
+                sp.teleportTo(level, at.getX() + 0.5, at.getY() + 0.3, at.getZ() + 0.5, 180f, 6f);
+                ArcanumMod.LOG.info("Arcanum debug: maidens chamber at {} built {}", c, arcanum.underside.MotherChamber.built(level, c));
+                return;
+            }
+            var c = maidenHall;
+            var cradle = arcanum.underside.MotherChamber.cradle(c);
+            switch (step) {
+                case 201 -> sp.teleportTo(level, c.getX() + 0.5, c.getY() + 2.2, c.getZ() + 13.5, 180f, 8f);
+                case 202 -> sp.teleportTo(level, cradle.getX() + 0.5, cradle.getY() - 0.6, cradle.getZ() + 4.5, 180f, 12f);
+                case 203 -> {
+                    var m = arcanum.underside.MotherChamber.awaken(level, cradle);
+                    if (m != null) m.setNoAi(true);
+                    sp.teleportTo(level, c.getX() + 0.5, c.getY() + 1.6, c.getZ() - 2.5, 180f, 4f);
+                }
+                case 204 -> sp.teleportTo(level, c.getX() + 0.5, c.getY() + 6.8, c.getZ() + 9.5, 180f, 30f);
+                default -> {
+                }
+            }
+        });
+    }
+
+    /** Встать в dist блоках от существа под углом around к его взгляду (0 — прямо перед ним), смотреть на высоту aim над его ногами. */
+    private static void view(net.minecraft.server.level.ServerPlayer sp, net.minecraft.world.entity.Entity e, double around, double dist, double aim) {
+        double a = Math.toRadians(e.getYRot() + around);
+        double x = e.getX() - Math.sin(a) * dist, z = e.getZ() + Math.cos(a) * dist;
+        double eye = e.getY() + aim + dist * Math.tan(Math.toRadians(6));
+        float yaw = (float) Math.toDegrees(Math.atan2(-(e.getX() - x), e.getZ() - z));
+        float pitch = (float) Math.toDegrees(Math.atan2(eye - (e.getY() + aim), dist));
+        sp.teleportTo(sp.serverLevel(), x, eye - sp.getEyeHeight(), z, yaw, pitch);
+    }
+
+    // ---------- Безмолвный Хор (п. 4.85) ----------
+
+    /** Кадры вплотную: кто (0 — Глушитель, 1 — Вестник, 2 — Целитель), угол к взгляду, расстояние, высота точки взгляда. */
+    private static final MaidenView[] CHOIR_VIEWS = {new MaidenView("silencer", 0, 0, 4.6, 1.8), new MaidenView("silencer_34", 0, 40, 4.8, 1.8),
+            new MaidenView("herald", 1, 0, 5.0, 2.0), new MaidenView("herald_34", 1, 40, 5.6, 2.0), new MaidenView("herald_back", 1, 180, 5.6, 2.0),
+            new MaidenView("healer", 2, 0, 4.6, 1.8), new MaidenView("healer_34", 2, -40, 4.8, 1.8)};
+    /** Жесты (кадры по времени от запуска) и песни на деле («fx» — волна тишины, вопль и ноты, игра — 1 тик в секунду). */
+    private static final MaidenAct[] CHOIR_ACTS = {
+            new MaidenAct(0, "cast", new double[]{0.2, 0.35}, 110), new MaidenAct(1, "cast", new double[]{0.2, 0.35}, 111),
+            new MaidenAct(1, "call", new double[]{0.4}, 0), new MaidenAct(2, "cast", new double[]{0.3}, 112),
+            new MaidenAct(2, "note", new double[]{0.15}, 0), new MaidenAct(-1, "chorus", new double[]{0.45, 0.9}, 113),
+            new MaidenAct(-1, "fx", new double[]{0.15, 0.3, 0.45}, 113)};
+    private static final java.util.List<Integer> CHOIR_IDS = new java.util.ArrayList<>();
+    private static int choirPig = -1, choirAct = -1, choirHall = -1;
+    private static long choirNext;
+    private static net.minecraft.core.BlockPos choirBase = net.minecraft.core.BlockPos.ZERO, choirCenter = net.minecraft.core.BlockPos.ZERO;
+
+    /**
+     * 0 — площадка, три голоса в ряд лицом к зрителю (без ИИ), свинья-мишень; 1…N — кадры вплотную по CHOIR_VIEWS;
+     * 100 — игра 1 тик в секунду; 110–112 — Глушитель, Вестник, Целитель вполоборота; 113 — все трое издали;
+     * 150 — песни на деле: волна тишины Глушителя, вопль Вестника, ноты Целителя в свинью; 200 — Собор построен,
+     * зритель в прихожей (игра снова 20 тиков); 201 — неф от входа; 202 — аналой; 203 — Хор нисходит; 204 — неф сверху.
+     */
+    private static void choirStep(Minecraft mc, int step) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) return;
+        var uuid = mc.player.getUUID();
+        server.execute(() -> {
+            var sp = server.getPlayerList().getPlayer(uuid);
+            if (sp == null) return;
+            var level = sp.serverLevel();
+            sp.getAbilities().flying = true;
+            sp.onUpdateAbilities();
+            if (step == 0) {
+                level.setDayTime(6000);
+                level.setWeatherParameters(12000, 0, false, false);
+                server.setDifficulty(net.minecraft.world.Difficulty.NORMAL, true);
+                var base = net.minecraft.core.BlockPos.containing(sp.getX() + 96, 240, sp.getZ());
+                choirBase = base;
+                for (int dx = -14; dx <= 14; dx++) for (int dz = -6; dz <= 14; dz++) {
+                    level.setBlockAndUpdate(base.offset(dx, 0, dz), arcanum.core.Reg.STEADFAST_MASONRY.get().defaultBlockState());
+                    for (int dy = 1; dy <= 10; dy++) level.setBlockAndUpdate(base.offset(dx, dy, dz), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                }
+                double cx = base.getX() + 0.5, cz = base.getZ() - 2.5;
+                int[] angles = {24, 0, -24};
+                CHOIR_IDS.clear();
+                var id = java.util.UUID.randomUUID();
+                for (int i = 0; i < 3; i++) {
+                    var e = arcanum.core.Reg.CHOIR_SINGER.get().create(level);
+                    if (e == null) continue;
+                    e.setChoir(id);
+                    e.setVoice(arcanum.boss.ChoirSinger.Voice.values()[i]);
+                    double a = Math.toRadians(angles[i]), x = cx + 8 * Math.sin(a), z = cz + 8 * Math.cos(a);
+                    float yaw = (float) Math.toDegrees(Math.atan2(x - cx, -(z - cz)));
+                    e.moveTo(x, base.getY() + 1.6, z, yaw, 0f);
+                    e.setArena(net.minecraft.core.BlockPos.containing(x, base.getY() + 1, z), null);
+                    e.setNoAi(true);
+                    e.setYHeadRot(yaw);
+                    e.setYBodyRot(yaw);
+                    level.addFreshEntity(e);
+                    CHOIR_IDS.add(e.getId());
+                }
+                var pig = net.minecraft.world.entity.EntityType.PIG.create(level);
+                if (pig != null) {
+                    pig.moveTo(cx + 1.5, base.getY() + 1, cz + 3.5, 180f, 0f);
+                    pig.setNoAi(true);
+                    pig.setInvulnerable(true);
+                    level.addFreshEntity(pig);
+                    choirPig = pig.getId();
+                }
+                sp.teleportTo(level, cx, base.getY() + 2.2, cz, 0f, 8f);
+                return;
+            }
+            if (step <= CHOIR_VIEWS.length || (step >= 110 && step <= 113)) {
+                MaidenView v = step <= CHOIR_VIEWS.length ? CHOIR_VIEWS[step - 1] : step == 113 ? new MaidenView("wide", 1, 0, 11, 1.8)
+                        : new MaidenView("act", step - 110, 35, 6.2, 1.9);
+                var e = level.getEntity(CHOIR_IDS.get(v.who()));
+                if (e == null) return;
+                view(sp, e, v.around(), v.dist(), v.aim());
+                return;
+            }
+            if (step == 100) {
+                server.tickRateManager().setTickRate(1f);
+                return;
+            }
+            if (step == 150) {
+                var pig = level.getEntity(choirPig);
+                for (int i = 0; i < CHOIR_IDS.size(); i++) {
+                    if (!(level.getEntity(CHOIR_IDS.get(i)) instanceof arcanum.boss.ChoirSinger c) || !(pig instanceof net.minecraft.world.entity.LivingEntity t)) continue;
+                    switch (c.voice()) {
+                        case SILENCER -> c.hushWave(level);
+                        case HERALD -> c.shriek(level, t);
+                        case HEALER -> {
+                            c.note(level, t);
+                            c.lullaby(level);
+                        }
+                    }
+                }
+                return;
+            }
+            if (step == 200) {
+                server.tickRateManager().setTickRate(20f);
+                var c = new net.minecraft.core.BlockPos(choirBase.getX() + 160, arcanum.underside.ChoirCathedral.FLOOR_Y, choirBase.getZ());
+                choirCenter = c;
+                arcanum.underside.ChoirCathedral.ensure(level, c);
+                var at = arcanum.underside.ChoirCathedral.arrival(c);
+                sp.teleportTo(level, at.getX() + 0.5, at.getY() + 0.3, at.getZ() + 0.5, 180f, 4f);
+                ArcanumMod.LOG.info("Arcanum debug: choir cathedral at {} built {}", c, arcanum.underside.ChoirCathedral.built(level, c));
+                return;
+            }
+            var c = choirCenter;
+            var lectern = arcanum.underside.ChoirCathedral.lectern(c);
+            switch (step) {
+                case 201 -> sp.teleportTo(level, c.getX() + 0.5, c.getY() + 2.4, c.getZ() + 15.5, 180f, 6f);
+                case 202 -> sp.teleportTo(level, lectern.getX() + 0.5, lectern.getY() - 0.4, lectern.getZ() + 4.5, 180f, 14f);
+                case 203 -> {
+                    arcanum.underside.ChoirCathedral.awaken(level, lectern);
+                    sp.teleportTo(level, c.getX() + 0.5, c.getY() + 2.0, c.getZ() + 9.5, 180f, -4f);
+                }
+                case 204 -> sp.teleportTo(level, c.getX() + 0.5, c.getY() + 9.0, c.getZ() + 13.5, 180f, 28f);
+                default -> {
+                }
+            }
+        });
+    }
+
+    // ---------- Страж Порога (п. 4.86) ----------
+
+    /** Кадры вплотную: кто (0 — Страж, 1 — Привратник), угол к взгляду, расстояние, высота точки взгляда. */
+    private static final MaidenView[] GUARD_VIEWS = {new MaidenView("guardian", 0, 0, 8.5, 2.2), new MaidenView("guardian_34", 0, 40, 8.5, 2.2),
+            new MaidenView("guardian_side", 0, 90, 8.5, 2.2), new MaidenView("guardian_back", 0, 180, 8.5, 2.6),
+            new MaidenView("guardian_back34", 0, 145, 8.0, 2.6), new MaidenView("guardian_head", 0, 20, 4.6, 3.2),
+            new MaidenView("guardian_legs", 0, 25, 5.2, 0.9), new MaidenView("sentinel", 1, 0, 4.2, 1.1),
+            new MaidenView("sentinel_34", 1, 40, 4.2, 1.1), new MaidenView("sentinel_back", 1, 160, 4.2, 1.1)};
+    /** Движения Стража и Привратника (кадры по времени от запуска), затем удары на деле: «fx_…», игра — 1 тик в секунду. */
+    private static final MaidenAct[] GUARD_ACTS = {
+            new MaidenAct(0, "attack", new double[]{0.2, 0.35}, 110), new MaidenAct(0, "slam", new double[]{0.35, 0.6, 0.85}, 0),
+            new MaidenAct(0, "chain", new double[]{0.15, 0.3, 0.5}, 0), new MaidenAct(0, "roar", new double[]{0.35, 0.8}, 0),
+            new MaidenAct(0, "dash", new double[]{0.2, 0.4}, 0), new MaidenAct(0, "sweep", new double[]{0.4, 1.4}, 0),
+            new MaidenAct(1, "attack", new double[]{0.2, 0.32}, 111), new MaidenAct(1, "guard", new double[]{0.35}, 0),
+            new MaidenAct(0, "fx_slam", new double[]{0.1, 0.25, 0.45}, 112), new MaidenAct(0, "fx_sweep", new double[]{0.2, 0.5, 0.9}, 114),
+            new MaidenAct(0, "fx_rocks", new double[]{0.15, 0.95, 1.05}, 112), new MaidenAct(0, "fx_phase2", new double[]{0.3}, 112)};
+    private static final java.util.List<Integer> GUARD_IDS = new java.util.ArrayList<>();
+    private static int guardPig = -1, guardAct = -1, guardEnd = -1;
+    private static long guardNext;
+    private static net.minecraft.core.BlockPos guardCenter = net.minecraft.core.BlockPos.ZERO;
+
+    /**
+     * 0 — арена «Порога» из шаблона на высоте, Страж в центре лицом к зрителю, Привратники по бокам (без ИИ), свинья-мишень,
+     * зритель над ареной; 1 — ряд вблизи; 2…N+1 — кадры вплотную по GUARD_VIEWS; 100 — игра 1 тик в секунду; 110 — Страж
+     * вполоборота, 111 — Привратник, 112 — арена сверху наискосок; 113 — Страж издали; 150 — волна и цепь в свинью;
+     * 151 — луч из ядра; 152 — обвал; 153 — фаза 2 (кристаллы-якоря на столбах); 200 — фаза 3, доспех сброшен
+     * (игра снова 20 тиков), Страж спереди; 201 — вполоборота; 202 — со спины.
+     */
+    private static void guardStep(Minecraft mc, int step) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) return;
+        var uuid = mc.player.getUUID();
+        server.execute(() -> {
+            var sp = server.getPlayerList().getPlayer(uuid);
+            if (sp == null) return;
+            var level = sp.serverLevel();
+            sp.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+            sp.getAbilities().flying = true;
+            sp.onUpdateAbilities();
+            var c = guardCenter;
+            if (step == 0) {
+                level.setDayTime(6000);
+                level.setWeatherParameters(12000, 0, false, false);
+                server.setDifficulty(net.minecraft.world.Difficulty.NORMAL, true);
+                c = net.minecraft.core.BlockPos.containing(sp.getX() + 120, 200, sp.getZ());
+                guardCenter = c;
+                for (int dx = -18; dx <= 18; dx++) for (int dz = -18; dz <= 18; dz++) {
+                    level.setBlockAndUpdate(c.offset(dx, -1, dz), net.minecraft.world.level.block.Blocks.DEEPSLATE.defaultBlockState());
+                    for (int dy = 0; dy <= 14; dy++) level.setBlockAndUpdate(c.offset(dx, dy, dz), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                }
+                var t = level.getStructureManager().get(ArcanumMod.rl("threshold"));
+                if (t.isPresent()) {
+                    var at = c.offset(-13, 0, -13);
+                    t.get().placeInWorld(level, at, at, new net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings(), level.random, 2);
+                }
+                // Ядро разбудило бы второго Стража — гасим его
+                if (level.getBlockState(c).hasProperty(arcanum.boss.ThresholdCoreBlock.DORMANT)) {
+                    level.setBlockAndUpdate(c, level.getBlockState(c).setValue(arcanum.boss.ThresholdCoreBlock.DORMANT, true));
+                }
+                GUARD_IDS.clear();
+                var g = arcanum.core.Reg.THRESHOLD_GUARDIAN.get().create(level);
+                if (g != null) {
+                    g.moveTo(c.getX() + 0.5, c.getY() + 1, c.getZ() + 0.5, 0f, 0f);
+                    g.setHome(c.above(), null);
+                    g.setNoAi(true);
+                    g.setYHeadRot(0f);
+                    g.setYBodyRot(0f);
+                    level.addFreshEntity(g);
+                    GUARD_IDS.add(g.getId());
+                }
+                for (int side : new int[]{-1, 1}) {
+                    var s = arcanum.core.Reg.THRESHOLD_SENTINEL.get().create(level);
+                    if (s == null) continue;
+                    s.moveTo(c.getX() + 0.5 + side * 3.6, c.getY() + 1, c.getZ() + 1.5, 0f, 0f);
+                    s.setNoAi(true);
+                    s.setYHeadRot(0f);
+                    s.setYBodyRot(0f);
+                    level.addFreshEntity(s);
+                    GUARD_IDS.add(s.getId());
+                }
+                var pig = net.minecraft.world.entity.EntityType.PIG.create(level);
+                if (pig != null) {
+                    pig.moveTo(c.getX() + 2.5, c.getY() + 1, c.getZ() + 10.5, 180f, 0f);
+                    pig.setNoAi(true);
+                    pig.setInvulnerable(true);
+                    level.addFreshEntity(pig);
+                    guardPig = pig.getId();
+                }
+                sp.teleportTo(level, c.getX() + 0.5, c.getY() + 13, c.getZ() + 24.5, 180f, 26f);
+                return;
+            }
+            var g = level.getEntity(GUARD_IDS.isEmpty() ? -1 : GUARD_IDS.get(0)) instanceof arcanum.boss.ThresholdGuardian tg ? tg : null;
+            if (g == null) return;
+            if (step == 1) {
+                sp.teleportTo(level, c.getX() + 0.5, c.getY() + 3.2, c.getZ() + 12.5, 180f, 8f);
+                return;
+            }
+            if (step <= GUARD_VIEWS.length + 1 || step == 110 || step == 111 || step == 113) {
+                MaidenView v = step <= GUARD_VIEWS.length + 1 ? GUARD_VIEWS[step - 2] : step == 113 ? new MaidenView("wide", 0, 20, 14, 2.4)
+                        : step == 110 ? new MaidenView("act", 0, 35, 9.5, 2.2) : new MaidenView("act", 1, 35, 5.0, 1.1);
+                var e = level.getEntity(GUARD_IDS.get(v.who()));
+                if (e == null) return;
+                view(sp, e, v.around(), v.dist(), v.aim());
+                return;
+            }
+            if (step == 112) {
+                sp.teleportTo(level, c.getX() + 9.5, c.getY() + 11, c.getZ() + 15.5, 148f, 34f);
+                return;
+            }
+            if (step == 114) { // луч по полу — низко, вполоборота
+                sp.teleportTo(level, c.getX() + 7.5, c.getY() + 3.2, c.getZ() + 9.5, 142f, 16f);
+                return;
+            }
+            if (step == 100) {
+                server.tickRateManager().setTickRate(1f);
+                return;
+            }
+            var pig = level.getEntity(guardPig) instanceof net.minecraft.world.entity.LivingEntity l ? l : null;
+            switch (step) {
+                case 150 -> {
+                    g.slam(level);
+                    if (pig != null) g.chain(level, pig);
+                }
+                case 151 -> g.startSweep(level);
+                case 152 -> g.rockfall(level);
+                case 153 -> {
+                    g.setHealth(g.getMaxHealth() * 0.5f);
+                    g.updatePhase(level);
+                    for (var s : level.getEntitiesOfClass(arcanum.boss.ThresholdSentinel.class, g.getBoundingBox().inflate(24))) {
+                        if (!GUARD_IDS.contains(s.getId())) s.discard();
+                    }
+                }
+                case 200 -> {
+                    server.tickRateManager().setTickRate(20f);
+                    g.setHealth(g.getMaxHealth() * 0.2f);
+                    g.updatePhase(level);
+                    // фаза 2/3 зовёт новых Привратников с ИИ — убираем их, в кадре только наши
+                    for (var s : level.getEntitiesOfClass(arcanum.boss.ThresholdSentinel.class, g.getBoundingBox().inflate(24))) {
+                        if (!GUARD_IDS.contains(s.getId())) s.discard();
+                    }
+                    view(sp, g, 0, 8.5, 2.2);
+                }
+                case 201 -> view(sp, g, 40, 8.5, 2.2);
+                case 202 -> view(sp, g, 160, 8.5, 2.6);
+                default -> {
+                }
+            }
+        });
+    }
+
+    // ---------- Ткач Миров (п. 4.87) ----------
+
+    /** Кадры вплотную: угол к взгляду, расстояние, высота точки взгляда (who не нужен — Ткач один). */
+    private static final MaidenView[] WEAVE_VIEWS = {new MaidenView("weaver", 0, 0, 7.0, 2.6), new MaidenView("weaver_34", 0, 40, 7.0, 2.6),
+            new MaidenView("weaver_side", 0, 90, 7.0, 2.6), new MaidenView("weaver_back", 0, 180, 7.5, 2.8),
+            new MaidenView("weaver_back34", 0, 140, 7.0, 2.8), new MaidenView("weaver_head", 0, 15, 3.6, 4.2),
+            new MaidenView("weaver_hands", 0, 30, 4.4, 2.0), new MaidenView("weaver_hem", 0, 20, 4.4, 0.4)};
+    /** Движения (кадры по времени от запуска), затем атаки на деле: «fx_…», игра — 1 тик в секунду. */
+    private static final MaidenAct[] WEAVE_ACTS = {
+            new MaidenAct(0, "weave", new double[]{0.4, 0.75}, 110), new MaidenAct(0, "whip", new double[]{0.22, 0.42}, 0),
+            new MaidenAct(0, "throw", new double[]{0.15, 0.3}, 0), new MaidenAct(0, "snare", new double[]{0.35}, 0),
+            new MaidenAct(0, "warp", new double[]{0.2, 0.4}, 0), new MaidenAct(0, "rend", new double[]{0.25, 0.5}, 0),
+            new MaidenAct(0, "roar", new double[]{0.3, 1.2}, 0), new MaidenAct(0, "spin", new double[]{0.5}, 0),
+            new MaidenAct(0, "fx_threads", new double[]{0.3}, 112), new MaidenAct(0, "fx_shuttle", new double[]{0.35, 0.75}, 0),
+            new MaidenAct(0, "fx_snare", new double[]{0.3, 1.55}, 0), new MaidenAct(0, "fx_stripes", new double[]{0.5, 1.6}, 0),
+            new MaidenAct(0, "fx_phase2", new double[]{0.3}, 0), new MaidenAct(0, "fx_rift", new double[]{0.3, 1.0}, 0)};
+    /** С какого действия начинаются атаки на деле (часть «weaver_fx»). */
+    private static final int WEAVE_FX_FROM = 8;
+    private static int weaveId = -1, weaveAct = -1, weaveEnd = -1;
+    private static final java.util.List<Integer> WEAVE_PIGS = new java.util.ArrayList<>();
+    private static long weaveNext;
+    private static net.minecraft.core.BlockPos weaveCenter = net.minecraft.core.BlockPos.ZERO;
+
+    /** Зритель в точке (x, y, z) глаз смотрит на (tx, ty, tz). */
+    private static void lookFrom(net.minecraft.server.level.ServerPlayer sp, double x, double y, double z, double tx, double ty, double tz) {
+        double dx = tx - x, dy = ty - y, dz = tz - z;
+        float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+        float pitch = (float) -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz)));
+        sp.teleportTo(sp.serverLevel(), x, y - sp.getEyeHeight(), z, yaw, pitch);
+    }
+
+    /**
+     * 0 — арена Сердца в 120 блоках к востоку на высоте 200, Ткач без ИИ лицом на юг в 2 блоках над полом, три
+     * свиньи-мишени; зритель над ареной с юга; 1 — Великий станок изнутри арены; 2 — низ диска (цепи с фонарями);
+     * 10… — кадры вплотную по WEAVE_VIEWS; 100 — игра 1 тик в секунду; 110 — Ткач целиком спереди; 112 — арена сверху
+     * наискосок; 150 — нити и хлыст; 151 — челнок; 152 — петли; 153 — полосы Основы; 154 — фаза 2 (поле Плетения,
+     * рёв); 155 — фаза 3 (эхо) и разрывы; 200 — игра снова 20 тиков, Ткач спереди; 201 — арена со станком.
+     */
+    private static void weaveStep(Minecraft mc, int step) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) return;
+        var uuid = mc.player.getUUID();
+        server.execute(() -> {
+            var sp = server.getPlayerList().getPlayer(uuid);
+            if (sp == null) return;
+            var level = sp.serverLevel();
+            sp.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+            sp.getAbilities().flying = true;
+            sp.onUpdateAbilities();
+            var c = weaveCenter;
+            if (step == 0) {
+                level.setDayTime(6000);
+                level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DOMOBSPAWNING).set(false, server);
+                level.setWeatherParameters(12000, 0, false, false);
+                server.setDifficulty(net.minecraft.world.Difficulty.NORMAL, true);
+                c = net.minecraft.core.BlockPos.containing(sp.getX() + 120, 200, sp.getZ());
+                weaveCenter = c;
+                arcanum.underside.WorldHeart.build(level, c);
+                var w = arcanum.core.Reg.WORLD_WEAVER.get().create(level);
+                if (w != null) {
+                    w.setArena(c.above(), null);
+                    w.moveTo(c.getX() + 0.5, c.getY() + 3, c.getZ() + 6.5, 0f, 0f);
+                    w.setNoAi(true);
+                    w.setYHeadRot(0f);
+                    w.setYBodyRot(0f);
+                    level.addFreshEntity(w);
+                    weaveId = w.getId();
+                }
+                WEAVE_PIGS.clear();
+                for (double[] p : new double[][]{{3.5, 13.0}, {-6.5, 11.5}, {9.5, 8.5}}) {
+                    var pig = net.minecraft.world.entity.EntityType.PIG.create(level);
+                    if (pig == null) continue;
+                    pig.moveTo(c.getX() + 0.5 + p[0], c.getY() + 1, c.getZ() + 0.5 + p[1], 180f, 0f);
+                    pig.setNoAi(true);
+                    pig.setInvulnerable(true);
+                    level.addFreshEntity(pig);
+                    WEAVE_PIGS.add(pig.getId());
+                }
+                lookFrom(sp, c.getX() + 0.5, c.getY() + 15, c.getZ() + 27, c.getX() + 0.5, c.getY() + 3, c.getZ() - 2);
+                return;
+            }
+            var w = level.getEntity(weaveId) instanceof arcanum.boss.WorldWeaver ww ? ww : null;
+            if (w == null) return;
+            java.util.List<net.minecraft.world.entity.LivingEntity> pigs = new java.util.ArrayList<>();
+            for (int id : WEAVE_PIGS) if (level.getEntity(id) instanceof net.minecraft.world.entity.LivingEntity l) pigs.add(l);
+            if (step == 1) { // станок изнутри арены, чуть сбоку
+                lookFrom(sp, c.getX() + 4.5, c.getY() + 5.5, c.getZ() - 3.5, c.getX() + 0.5, c.getY() + 6, c.getZ() - 14.5);
+                return;
+            }
+            if (step == 2) { // низ диска: цепи с фонарями
+                lookFrom(sp, c.getX() + 24.5, c.getY() - 6, c.getZ() + 8.5, c.getX() + 0.5, c.getY() - 5, c.getZ() + 0.5);
+                return;
+            }
+            if (step >= 10 && step < 10 + WEAVE_VIEWS.length || step == 110) {
+                MaidenView v = step == 110 ? new MaidenView("act", 0, 25, 7.5, 2.6) : WEAVE_VIEWS[step - 10];
+                view(sp, w, v.around(), v.dist(), v.aim());
+                return;
+            }
+            if (step == 112) {
+                lookFrom(sp, c.getX() + 14.5, c.getY() + 13, c.getZ() + 18.5, c.getX() + 0.5, c.getY() + 1, c.getZ() + 0.5);
+                return;
+            }
+            if (step == 100) {
+                server.tickRateManager().setTickRate(1f);
+                return;
+            }
+            switch (step) {
+                case 150 -> {
+                    for (int k = 0; k < 3; k++) w.weaveThread(level).age = arcanum.boss.logic.WeaverMath.THREAD_WARN;
+                    if (!pigs.isEmpty()) w.whip(level, pigs.subList(0, 1));
+                }
+                case 151 -> {
+                    if (!pigs.isEmpty()) w.throwShuttle(level, pigs.subList(0, 1));
+                }
+                case 152 -> w.snare(level, pigs);
+                case 153 -> w.warpStripes(level);
+                case 154 -> {
+                    w.setHealth(w.getMaxHealth() * 0.55f);
+                    w.updatePhase(level);
+                }
+                case 155 -> {
+                    for (var l : w.links()) l.done = true;
+                    w.setHealth(w.getMaxHealth() * 0.25f);
+                    w.updatePhase(level);
+                    for (int k = 0; k < 2; k++) w.rend(level, pigs);
+                }
+                case 200 -> {
+                    server.tickRateManager().setTickRate(20f);
+                    view(sp, w, 0, 8.0, 2.6);
+                }
+                // сверху изнутри круга колонн — фонари на колоннах кадр не загораживают
+                case 201 -> lookFrom(sp, c.getX() + 8.5, c.getY() + 12, c.getZ() + 7.5, c.getX() + 0.5, c.getY() + 3, c.getZ() - 6.5);
+                default -> {
+                }
+            }
+        });
+    }
+
+    private static net.minecraft.core.BlockPos fxBase = net.minecraft.core.BlockPos.ZERO;
+
+    private static void fxSetup(Minecraft mc) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) return;
+        mc.options.hideGui = true;
+        var uuid = mc.player.getUUID();
+        server.execute(() -> {
+            var sp = server.getPlayerList().getPlayer(uuid);
+            if (sp == null) return;
+            var level = sp.serverLevel();
+            level.setDayTime(6000);
+            sp.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+            var base = net.minecraft.core.BlockPos.containing(sp.getX() + 96, 240, sp.getZ() + 64);
+            for (int dx = -10; dx <= 10; dx++) for (int dz = -3; dz <= 16; dz++) {
+                level.setBlockAndUpdate(base.offset(dx, 0, dz), Math.floorMod(dx + dz, 5) == 0
+                        ? net.minecraft.world.level.block.Blocks.POLISHED_DEEPSLATE.defaultBlockState()
+                        : net.minecraft.world.level.block.Blocks.DEEPSLATE_TILES.defaultBlockState());
+                for (int dy = 1; dy <= 6; dy++) level.setBlockAndUpdate(base.offset(dx, dy, dz), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+            }
+            fxBase = base.above();
+            sp.teleportTo(level, base.getX() + 0.5, base.getY() + 1, base.getZ() + 0.5, 0f, 24f);
+            sp.getInventory().clearContent();
+        });
+    }
+
+    /** Эффект с сервера в точке (ox, oy, oz) от центра площадки (игрок смотрит на +Z) и звук, если указан. */
+    private static void fxAt(Minecraft mc, arcanum.core.Fx.Kind kind, double ox, double oy, double oz, net.minecraft.world.phys.Vec3 dir,
+                             int rgb, float strength, String sound) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.level == null) return;
+        var dim = mc.level.dimension();
+        server.execute(() -> {
+            var level = server.getLevel(dim);
+            if (level == null) return;
+            var at = net.minecraft.world.phys.Vec3.atBottomCenterOf(fxBase).add(ox, oy, oz);
+            arcanum.core.Fx.send(level, kind, at, dir, rgb, strength);
+            if (sound != null) level.playSound(null, net.minecraft.core.BlockPos.containing(at), arcanum.core.Reg.sfx(sound),
+                    net.minecraft.sounds.SoundSource.PLAYERS, 1f, 1f);
+        });
+    }
+
+    /** Курсор в точку интерфейса (для снимка наведения). */
+    private static void mouseAt(Minecraft mc, double guiX, double guiY) {
+        double k = mc.getWindow().getGuiScale();
+        net.neoforged.fml.util.ObfuscationReflectionHelper.setPrivateValue(net.minecraft.client.MouseHandler.class, mc.mouseHandler, guiX * k, "xpos");
+        net.neoforged.fml.util.ObfuscationReflectionHelper.setPrivateValue(net.minecraft.client.MouseHandler.class, mc.mouseHandler, guiY * k, "ypos");
+    }
+
+    private static PaperButton fxButton;
+
+    /** Один эффект плана: род, смещение от центра площадки, направление, цвет, сила, звук (или null). */
+    private record FxEff(arcanum.core.Fx.Kind kind, double ox, double oy, double oz, double dx, double dy, double dz, int rgb, float s, String sound) {}
+
+    /** Шаг плана: эффекты и снимки через at[i] тиков после того, как клиент увидел первый эффект. */
+    private record FxPlan(String[] shots, int[] at, FxEff... effs) {}
+
+    private static final FxPlan[] FX_PLAN = {
+            new FxPlan(new String[]{"cast_a", "cast_b"}, new int[]{1, 4},
+                    new FxEff(arcanum.core.Fx.Kind.CAST, -0.8, 1.3, 3.2, 1, 0.3, 0.4, 0x7FE0FF, 1f, "staff.cast")),
+            new FxPlan(new String[]{"slam_a", "slam_b", "slam_c"}, new int[]{1, 4, 9},
+                    new FxEff(arcanum.core.Fx.Kind.SLAM, 0, 0, 7, 0, 0, 0, 0xB070F0, 1.3f, "fx.slam")),
+            new FxPlan(new String[]{"beam"}, new int[]{2},
+                    new FxEff(arcanum.core.Fx.Kind.BEAM, -4, 1.4, 6, 8, -0.6, 0, 0xF8D860, 1f, null)),
+            new FxPlan(new String[]{"chord_a", "chord_b"}, new int[]{3, 10},
+                    new FxEff(arcanum.core.Fx.Kind.CHORD, 0, 0, 6, 0, 0, 0, 0x80C8FF, 1f, null)),
+            new FxPlan(new String[]{"hit"}, new int[]{2},
+                    new FxEff(arcanum.core.Fx.Kind.HIT, -1.2, 1.2, 4, 0, 0, 1, 0x7FE0FF, 1f, "fx.impact"),
+                    new FxEff(arcanum.core.Fx.Kind.HIT, 1.2, 1.2, 4, 0, 0, 1, 0xD070FF, 1f, null)),
+            new FxPlan(new String[]{"ritual_a", "ritual_b"}, new int[]{3, 12},
+                    new FxEff(arcanum.core.Fx.Kind.RITUAL, 0, 0.5, 6, 0, 0, 0, 0xC49CFF, 1f, "ritual.success")),
+            new FxPlan(new String[]{"unlock"}, new int[]{8},
+                    new FxEff(arcanum.core.Fx.Kind.UNLOCK, 0, 0, 4.5, 0, 0, 0, 0x7FE0FF, 1f, "research.unlock")),
+            new FxPlan(new String[]{"boss_death_a", "boss_death_b", "boss_death_c"}, new int[]{2, 8, 18},
+                    new FxEff(arcanum.core.Fx.Kind.BOSS_DEATH, 0, 0, 9, 0, 0, 0, 0xF8D860, 1.3f, "fx.boss_death")),
+            new FxPlan(new String[]{"fizzle_dust"}, new int[]{3},
+                    new FxEff(arcanum.core.Fx.Kind.FIZZLE, -1, 1.3, 3, 0, 0, 0, 0x7A7A84, 1f, "staff.fizzle"),
+                    new FxEff(arcanum.core.Fx.Kind.DUST, 1.5, 0, 5, 0, 0, 0, 0x5E5866, 1f, null)),
+    };
+    private static int fxIndex, fxAsked = -1, fxSeen = -1, fxPlayed, fxUiStart = -1;
+
+    private static void fxStep(Minecraft mc, int k) {
+        if (fxIndex < FX_PLAN.length) {
+            FxPlan plan = FX_PLAN[fxIndex];
+            if (fxAsked < 0) {
+                fxPlayed = WorldFx.played;
+                fxAsked = k;
+                for (FxEff e : plan.effs()) fxAt(mc, e.kind(), e.ox(), e.oy(), e.oz(), new net.minecraft.world.phys.Vec3(e.dx(), e.dy(), e.dz()), e.rgb(), e.s(), e.sound());
+                return;
+            }
+            if (fxSeen < 0) {
+                if (WorldFx.played <= fxPlayed && k - fxAsked < 200) return;
+                fxSeen = k;
+                ArcanumMod.LOG.info("Arcanum debug: fx {} seen after {} ticks", plan.shots()[0], k - fxAsked);
+                // at — в тиках по 50 мс от прихода эффекта; снимает onFrame после ближайшего кадра
+                for (int i = 0; i < plan.at().length; i++) fxQueue.put(plan.shots()[i], WorldFx.lastPlayed + plan.at()[i] * 50L);
+            }
+            int t = k - fxSeen;
+            if (fxQueue.isEmpty() && t >= 30) {
+                fxIndex++;
+                fxAsked = fxSeen = -1;
+            }
+            return;
+        }
+        // Интерфейс: анимации замедлены впятеро (UiMotion.slow), иначе за тик (50 мс) они почти заканчиваются.
+        if (fxUiStart < 0) fxUiStart = k;
+        int t = k - fxUiStart;
+        switch (t) {
+            case 0 -> {
+                UiMotion.slow = 5f;
+                mc.options.hideGui = false;
+                mouseAt(mc, 2, 2);
+                mc.setScreen(JournalScreen.demo(ArcanumMod.rl("alchemy"), null));
+            }
+            case 3 -> shot(mc, "ui_open_a");
+            case 9 -> shot(mc, "ui_open_b");
+            case 30 -> shot(mc, "ui_journal");
+            case 35 -> {
+                fxButton = null;
+                if (mc.screen != null) for (var c : mc.screen.children()) {
+                    if (c instanceof PaperButton b && b.active && fxButton == null) fxButton = b;
+                }
+                if (fxButton != null) mouseAt(mc, fxButton.getX() + fxButton.getWidth() / 2.0, fxButton.getY() + fxButton.getHeight() / 2.0);
+            }
+            case 40 -> shot(mc, "ui_hover_a");
+            case 52 -> shot(mc, "ui_hover");
+            case 60 -> {
+                if (fxButton != null) {
+                    fxButton.playDownSound(mc.getSoundManager());
+                    fxButton.onPress();
+                }
+            }
+            case 64 -> shot(mc, "ui_turn_a");
+            case 70 -> shot(mc, "ui_turn_b");
+            case 88 -> shot(mc, "ui_after");
+            // узел «Основ» в центре холста: наведение — узел приподнимается, ореол ярче
+            case 92 -> mouseAt(mc, mc.getWindow().getGuiScaledWidth() / 2.0, mc.getWindow().getGuiScaledHeight() / 2.0 + 10);
+            case 106 -> shot(mc, "ui_node");
+            case 112 -> {
+                UiMotion.slow = 1f;
+                mc.setScreen(null);
+                done = true;
+                ArcanumMod.LOG.info("Arcanum debug: fx done");
+            }
+            default -> {
+            }
+        }
+    }
+
+    /** Снимок через ms миллисекунд — сразу после ближайшего отрисованного кадра (onFrame), а не в тике. */
+    static void shotAfter(String name, long ms) {
+        fxQueue.put(name, net.minecraft.Util.getMillis() + ms);
+    }
+
+    /** Сцена закончена: больше не тикать и написать в лог «<сцена> done». */
+    static void finish(String scene) {
+        done = true;
+        ArcanumMod.LOG.info("Arcanum debug: {} done", scene);
+    }
+
+    static void shot(Minecraft mc, String name) {
+        Screenshot.grab(mc.gameDirectory, mc.getMainRenderTarget(),
+                msg -> ArcanumMod.LOG.info("Arcanum debug: screenshot {} {} — {}", SCREEN, name, msg.getString()));
+    }
+
+    /**
+     * Ткач в Сердце: 0 — игрок в выживании (с сопротивлением) на смотровом блоке за южным краем, Ткач явился и сразу
+     * ранен до 59 % — поле Плетения; 1 — все нити связаны настоящими кристаллами звеньев, удар до 25 % — эхо.
+     */
+    private static void weaverStep(Minecraft mc, int step) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) return;
+        var uuid = mc.player.getUUID();
+        server.execute(() -> {
+            var sp = server.getPlayerList().getPlayer(uuid);
+            if (sp == null || !arcanum.underside.Underside.is(sp.level())) return;
+            var level = sp.serverLevel();
+            var c = arcanum.underside.WorldHeart.CENTER;
+            if (step == 0) {
+                server.setDifficulty(net.minecraft.world.Difficulty.NORMAL, true);
+                var view = c.offset(0, 9, 19);
+                for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+                    level.setBlockAndUpdate(view.offset(dx, 0, dz), arcanum.core.Reg.STEADFAST_MASONRY.get().defaultBlockState());
+                }
+                // Удар нитью отбрасывает: для снимка игрок стоит намертво.
+                var kb = sp.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE);
+                if (kb != null) kb.setBaseValue(1.0);
+                sp.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+                sp.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE, 1200, 4, false, false));
+                sp.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.NIGHT_VISION, 1200, 0, false, false));
+                sp.teleportTo(level, view.getX() + 0.5, view.getY() + 1, view.getZ() + 0.5, 180f, 32f);
+                var w = arcanum.underside.WorldHeart.summonWeaver(level, c);
+                if (w == null) return;
+                w.invulnerableTime = 0;
+                w.hurt(level.damageSources().generic(), w.getMaxHealth() * 0.41f);
+                StringBuilder sb = new StringBuilder();
+                for (var l : w.links()) sb.append(String.format(" %s—%s at %s", l.ea, l.ec, l.node));
+                ArcanumMod.LOG.info("Arcanum debug: weaver hp {}/{} phase {} shielded {} links{}", w.getHealth(), w.getMaxHealth(),
+                        w.phase(), w.shielded(), sb);
+                return;
+            }
+            var w = arcanum.underside.WorldHeart.weaver(level, c);
+            if (w == null) return;
+            var tree = arcanum.essence.Essences.tree(level.registryAccess());
+            var held = sp.getMainHandItem().copy();
+            for (var l : w.links()) {
+                String link = arcanum.underside.logic.LockMath.links(tree, l.ea, l.ec).get(0);
+                sp.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,
+                        arcanum.content.EssenceCrystalItem.of(net.minecraft.resources.ResourceLocation.parse(link)));
+                w.tryLink(level, sp, l);
+            }
+            sp.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, held);
+            w.invulnerableTime = 0;
+            w.hurt(level.damageSources().generic(), w.getMaxHealth() * 0.35f);
+            w.updatePhase(level);
+            StringBuilder sb = new StringBuilder();
+            for (var e : w.echoEntities()) sb.append(' ').append(e.getType().toShortString()).append(String.format("(%.0f)", e.getHealth()));
+            ArcanumMod.LOG.info("Arcanum debug: weaver hp {} phase {} shielded {} echoes{}", w.getHealth(), w.phase(), w.shielded(), sb);
+        });
+    }
+
+    private static final String[] PUZZLE_TOUR = {"lock", "mirrors", "mirrors_solved", "arena"};
+
+    /** Комната лабиринта tourStart: первая с типом room (и видом головоломки kind, если задан); {индекс, x, z} или null. */
+    private static int[] findRoom(net.minecraft.server.level.ServerLevel level, arcanum.underside.logic.LabyrinthLayout.Room room,
+                                  arcanum.underside.logic.LabyrinthLayout.Puzzle kind) {
+        var c = new net.minecraft.world.level.ChunkPos(tourStart);
+        var layout = arcanum.underside.logic.LabyrinthLayout.generate(
+                arcanum.underside.logic.LabyrinthMath.layoutSeed(arcanum.underside.Labyrinths.seed(level), c.x, c.z));
+        for (int i = 0; i < 81; i++) {
+            if (layout.room(i) != room || (kind != null && layout.puzzle(i) != kind)) continue;
+            return new int[]{i, arcanum.underside.logic.LabyrinthMath.roomMin(c.x, arcanum.underside.logic.LabyrinthLayout.col(i)),
+                    arcanum.underside.logic.LabyrinthMath.roomMin(c.z, arcanum.underside.logic.LabyrinthLayout.row(i))};
+        }
+        return null;
+    }
+
+    private static arcanum.underside.logic.MirrorMath.Layout mirrorLayout(net.minecraft.server.level.ServerLevel level, int cell) {
+        var c = new net.minecraft.world.level.ChunkPos(tourStart);
+        long layoutSeed = arcanum.underside.logic.LabyrinthMath.layoutSeed(arcanum.underside.Labyrinths.seed(level), c.x, c.z);
+        return arcanum.underside.logic.MirrorMath.generate(layoutSeed * 31 + cell);
+    }
+
+    /**
+     * Шаг обхода головоломок. Летим в творческом (зритель не считается игроком рядом — Светоч бы не светил):
+     * 0 — замок (в лог — что просят пьедесталы); 1 — зеркальный зал сверху (потолок снят для снимка, в лог —
+     * повороты призм); 2 — призмы по решению; 3 — арена: игрок в выживании у Сердца, оно будит босса.
+     */
+    private static void puzzleStep(Minecraft mc, int step) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null || tourStart == null) return;
+        var uuid = mc.player.getUUID();
+        server.execute(() -> {
+            var sp = server.getPlayerList().getPlayer(uuid);
+            if (sp == null || !arcanum.underside.Underside.is(sp.level())) return;
+            var level = sp.serverLevel();
+            int floor = arcanum.underside.logic.LabyrinthMath.FLOOR_Y;
+            sp.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.NIGHT_VISION, 2400, 0, false, false));
+            if (step < 3) {
+                sp.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+                sp.getAbilities().flying = true;
+                sp.onUpdateAbilities();
+            }
+            if (step == 0) {
+                int[] r = findRoom(level, arcanum.underside.logic.LabyrinthLayout.Room.PUZZLE, arcanum.underside.logic.LabyrinthLayout.Puzzle.LOCK);
+                if (r == null) return;
+                sp.teleportTo(level, r[1] + 8.5, floor + 2, r[2] + 13.5, 180f, 20f);
+                var be = level.getBlockEntity(new net.minecraft.core.BlockPos(r[1] + 4, floor + 1, r[2] + 5));
+                if (be instanceof arcanum.underside.LockPedestalBlockEntity p && p.required() != null) {
+                    String[] req = p.required();
+                    ArcanumMod.LOG.info("Arcanum debug: lock room {} wants {} … {} links {} seal {}", r[0], req[0], req[1],
+                            arcanum.underside.logic.LockMath.links(arcanum.essence.Essences.tree(level.registryAccess()), req[0], req[1]),
+                            level.getBlockState(new net.minecraft.core.BlockPos(r[1] + 12, floor + 1, r[2] + 11)).getBlock());
+                } else {
+                    ArcanumMod.LOG.info("Arcanum debug: lock room {} has no pedestal: {}", r[0], be);
+                }
+                return;
+            }
+            if (step == 1 || step == 2) {
+                int[] r = findRoom(level, arcanum.underside.logic.LabyrinthLayout.Room.PUZZLE, arcanum.underside.logic.LabyrinthLayout.Puzzle.MIRRORS);
+                if (r == null) return;
+                var layout = mirrorLayout(level, r[0]);
+                if (step == 1) {
+                    // Над лабиринтом могут быть острова — для снимка расчищаем столб над залом.
+                    for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) for (int y = 7; y <= 26; y++) {
+                        level.setBlock(new net.minecraft.core.BlockPos(r[1] + x, floor + y, r[2] + z), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+                    }
+                    StringBuilder sb = new StringBuilder();
+                    for (var m : layout.mirrors()) {
+                        var s = level.getBlockState(new net.minecraft.core.BlockPos(r[1] + m.x(), floor + 1, r[2] + m.z()));
+                        sb.append(String.format(" (%d,%d) world=%s init=%s sol=%s", m.x(), m.z(),
+                                s.hasProperty(arcanum.underside.MirrorBlock.SLASH) ? s.getValue(arcanum.underside.MirrorBlock.SLASH) : "?", m.initial(), m.solution()));
+                    }
+                    ArcanumMod.LOG.info("Arcanum debug: mirrors room {} emitter z {} receiver {},{} mirrors{}", r[0], layout.emitterZ(),
+                            layout.receiverX(), layout.receiverZ(), sb);
+                } else {
+                    for (var m : layout.mirrors()) {
+                        var p = new net.minecraft.core.BlockPos(r[1] + m.x(), floor + 1, r[2] + m.z());
+                        var s = level.getBlockState(p);
+                        if (s.is(arcanum.core.Reg.MIRROR.get())) level.setBlockAndUpdate(p, s.setValue(arcanum.underside.MirrorBlock.SLASH, m.solution()));
+                    }
+                }
+                // Сверху, лицом на север: восток — справа, север — вверху кадра.
+                sp.teleportTo(level, r[1] + 8.5, floor + 20, r[2] + 8.5, 180f, 90f);
+                return;
+            }
+            int[] m = findRoom(level, arcanum.underside.logic.LabyrinthLayout.Room.PUZZLE, arcanum.underside.logic.LabyrinthLayout.Puzzle.MIRRORS);
+            if (m != null) {
+                var layout = mirrorLayout(level, m[0]);
+                var emitter = level.getBlockEntity(new net.minecraft.core.BlockPos(m[1], floor + 1, m[2] + layout.emitterZ()));
+                ArcanumMod.LOG.info("Arcanum debug: mirrors solved {} receiver {} seal {}",
+                        emitter instanceof arcanum.underside.BeamEmitterBlockEntity e && e.solved(),
+                        level.getBlockState(new net.minecraft.core.BlockPos(m[1] + layout.receiverX(), floor + 1, m[2] + layout.receiverZ())),
+                        level.getBlockState(new net.minecraft.core.BlockPos(m[1] + 12, floor + 1, m[2] + 11)).getBlock());
+            }
+            int[] a = findRoom(level, arcanum.underside.logic.LabyrinthLayout.Room.BOSS, null);
+            if (a == null) return;
+            server.setDifficulty(net.minecraft.world.Difficulty.NORMAL, true);
+            sp.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            sp.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE, 600, 4, false, false));
+            sp.teleportTo(level, a[1] + 8.5, floor + 1, a[2] + 12.5, 180f, -5f);
+        });
+    }
+
+    /** Арена после пробуждения: фаза Сердца и кто проснулся. */
+    private static void logArena(Minecraft mc) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null || tourStart == null) return;
+        var uuid = mc.player.getUUID();
+        server.execute(() -> {
+            var sp = server.getPlayerList().getPlayer(uuid);
+            if (sp == null) return;
+            var level = sp.serverLevel();
+            int[] a = findRoom(level, arcanum.underside.logic.LabyrinthLayout.Room.BOSS, null);
+            if (a == null) return;
+            var heartPos = new net.minecraft.core.BlockPos(a[1] + 8, arcanum.underside.logic.LabyrinthMath.FLOOR_Y + 1, a[2] + 8);
+            if (level.getBlockEntity(heartPos) instanceof arcanum.underside.LabyrinthHeartBlockEntity h) {
+                StringBuilder sb = new StringBuilder();
+                for (var e : h.bosses(level)) sb.append(' ').append(e.getType().toShortString()).append(String.format("(%.0f/%.0f)", e.getHealth(), e.getMaxHealth()));
+                ArcanumMod.LOG.info("Arcanum debug: arena boss {} phase {} bosses{}", h.boss(),
+                        level.getBlockState(heartPos).getValue(arcanum.underside.LabyrinthHeartBlock.PHASE), sb);
+            }
+        });
+    }
+
+    /**
+     * Оба босса тира 4 на площадке y=240 (без ИИ): Матерь Слизи уже поделилась надвое, вокруг — порченая слизь;
+     * справа — Безмолвный Хор. Полосы боссов вверху экрана.
+     */
+    private static void showBosses(Minecraft mc) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) return;
+        var uuid = mc.player.getUUID();
+        server.execute(() -> {
+            var sp = server.getPlayerList().getPlayer(uuid);
+            if (sp == null) return;
+            var level = sp.serverLevel();
+            level.setDayTime(6000);
+            server.setDifficulty(net.minecraft.world.Difficulty.NORMAL, true);
+            var base = net.minecraft.core.BlockPos.containing(sp.getX() + 64, 240, sp.getZ());
+            for (int dx = -9; dx <= 9; dx++) for (int dz = -8; dz <= 8; dz++) {
+                level.setBlockAndUpdate(base.offset(dx, 0, dz), arcanum.core.Reg.STEADFAST_MASONRY.get().defaultBlockState());
+                level.setBlockAndUpdate(base.offset(dx, 9, dz), net.minecraft.world.level.block.Blocks.GLOWSTONE.defaultBlockState());
+            }
+            sp.teleportTo(level, base.getX() + 0.5, base.getY() + 1, base.getZ() - 7.5, 0f, 10f);
+            var home = base.offset(-4, 1, 3);
+            var mother = arcanum.core.Reg.MOTHER_OF_SLIME.get().create(level);
+            if (mother != null) {
+                mother.moveTo(home.getX() + 0.5, home.getY(), home.getZ() + 0.5, 180f, 0f);
+                mother.setArena(home, null);
+                mother.scaleHealth(level);
+                level.addFreshEntity(mother);
+                mother.hurt(level.damageSources().generic(), mother.getMaxHealth() * 0.3f);
+                for (var part : mother.birth(level, 3)) part.setNoAi(true);
+                for (int i = 0; i < 6; i++) mother.layOoze(level, home.offset(i - 3, 0, 2));
+            }
+            var choirHome = base.offset(5, 1, 3);
+            for (var s : arcanum.boss.ChoirSinger.summon(level, choirHome, null)) {
+                s.setNoAi(true);
+                s.setYRot(180f);
+                s.setYHeadRot(180f);
+                s.setYBodyRot(180f);
+            }
+        });
+    }
+
+    /** После перехода: где игрок, на чём стоит, и портал домой в рамке площадки — для снимка. */
+    private static void undersideArrived(Minecraft mc) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) return;
+        var uuid = mc.player.getUUID();
+        server.execute(() -> {
+            var sp = server.getPlayerList().getPlayer(uuid);
+            if (sp == null) return;
+            var level = sp.serverLevel();
+            var feet = sp.blockPosition();
+            // Рамка домой: у площадки — в 3 блоках к северу, во входной комнате лабиринта — в 4 к югу.
+            // В Сердце Изнанки рамка — в 2 блоках к югу от места прибытия.
+            var frame = SCREEN.equals("weaver_portal") ? feet.offset(-1, 0, 2) : SCREEN.startsWith("labyrinth") ? feet.offset(-1, 0, 4) : feet.offset(-1, 0, -3);
+            int cells = arcanum.underside.Underside.is(level) ? arcanum.underside.UndersideKeyItem.open(level, frame) : -1;
+            if (SCREEN.startsWith("labyrinth")) {
+                ArcanumMod.LOG.info("Arcanum debug: labyrinth inside {} anchor {}", arcanum.underside.Labyrinths.insideLabyrinth(level, feet),
+                        sp.getData(arcanum.core.Reg.UNDERSIDE_ANCHOR.get()));
+            }
+            int land = 0, moss = 0;
+            java.util.Map<String, Integer> tops = new java.util.TreeMap<>();
+            for (int dx = -64; dx <= 64; dx += 8) for (int dz = -64; dz <= 64; dz += 8) {
+                int h = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, feet.getX() + dx, feet.getZ() + dz);
+                if (h <= 1) continue;
+                land++;
+                var top = level.getBlockState(new net.minecraft.core.BlockPos(feet.getX() + dx, h - 1, feet.getZ() + dz));
+                if (top.is(arcanum.core.Reg.UNDERSIDE_MOSS.get())) moss++;
+                tops.merge(top.getBlock().getDescriptionId(), 1, Integer::sum);
+            }
+            ArcanumMod.LOG.info("Arcanum debug: underside dim {} feet {} below {} return cells {} land {}/289 moss {} tops {} return {}",
+                    level.dimension().location(), feet, level.getBlockState(feet.below()).getBlock(), cells, land, moss, tops,
+                    sp.getData(arcanum.core.Reg.UNDERSIDE_RETURN.get()));
+            if (SCREEN.equals("labyrinth_death")) {
+                // Смерть в Изнанке: вещи должны лечь в Сундук потерь у входа, а не выпасть на пол.
+                sp.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+                sp.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND, 7));
+                sp.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.TORCH, 32));
+                var anchor = sp.getData(arcanum.core.Reg.UNDERSIDE_ANCHOR.get()).pos();
+                sp.kill();
+                server.execute(() -> {
+                    int chests = 0, stacks = 0;
+                    for (var p : net.minecraft.core.BlockPos.betweenClosed(anchor.offset(-6, -1, -6), anchor.offset(6, 1, 6))) {
+                        if (level.getBlockEntity(p) instanceof arcanum.underside.LossChestBlockEntity c) {
+                            chests++;
+                            stacks += 54 - c.freeSlots();
+                            ArcanumMod.LOG.info("Arcanum debug: loss chest at {} owner {} stacks {}", p, c.owner(), 54 - c.freeSlots());
+                        }
+                    }
+                    int dropped = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                            new net.minecraft.world.phys.AABB(anchor).inflate(16)).size();
+                    ArcanumMod.LOG.info("Arcanum debug: death chests {} stacks {} items on floor {}", chests, stacks, dropped);
+                    var reborn = server.getPlayerList().respawn(sp, false, net.minecraft.world.entity.Entity.RemovalReason.KILLED);
+                    ArcanumMod.LOG.info("Arcanum debug: respawned in {} keys {}", reborn.level().dimension().location(),
+                            reborn.getInventory().countItem(arcanum.core.Reg.UNDERSIDE_KEY.get()));
+                });
+                return;
+            }
+            if (SCREEN.equals("underside_view")) {
+                // Вид на острова: зритель в 30 блоках над площадкой, взгляд вдаль и чуть вниз.
+                sp.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+                sp.teleportTo(level, sp.getX() + 20, sp.getY() + 30, sp.getZ() + 20, 135f, 25f);
+            } else {
+                sp.teleportTo(level, sp.getX(), sp.getY(), sp.getZ(), 180f, 5f);
+            }
+        });
+    }
+
+    /**
+     * Генерация «Порога» в настоящем мире: ближайшая структура (до 100 чанков) — в лог; игрок переносится над неё,
+     * снимок — через 20 сек, когда чанки догенерируются.
+     */
+    private static void locateThreshold(Minecraft mc) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) return;
+        var uuid = mc.player.getUUID();
+        server.execute(() -> {
+            var sp = server.getPlayerList().getPlayer(uuid);
+            if (sp == null) return;
+            var level = sp.serverLevel();
+            level.setDayTime(6000);
+            var reg = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.STRUCTURE);
+            var holder = reg.getHolder(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.STRUCTURE,
+                    ArcanumMod.rl("threshold")));
+            if (holder.isEmpty()) {
+                ArcanumMod.LOG.info("Arcanum debug: threshold structure not registered");
+                return;
+            }
+            var found = level.getChunkSource().getGenerator().findNearestMapStructure(level,
+                    net.minecraft.core.HolderSet.direct(holder.get()), sp.blockPosition(), 100, false);
+            if (found == null) {
+                ArcanumMod.LOG.info("Arcanum debug: threshold nearest none within 100 chunks of {}", sp.blockPosition());
+                return;
+            }
+            var at = found.getFirst();
+            ArcanumMod.LOG.info("Arcanum debug: threshold nearest {} ({} blocks), biome {}", at,
+                    (int) Math.sqrt(at.distSqr(sp.blockPosition().atY(at.getY()))),
+                    level.getBiome(at.atY(100)).getRegisteredName());
+            // Сначала камеру — к структуре (клиенту нужно время на чанки), потом ищем Ядро у поверхности вокруг начала.
+            var startChunk = level.getChunk(at.getX() >> 4, at.getZ() >> 4);
+            int surface = startChunk.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, at.getX() & 15, at.getZ() & 15);
+            sp.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+            sp.teleportTo(level, at.getX() + 11.5, surface + 14, at.getZ() - 6.5, 0f, 40f);
+            net.minecraft.core.BlockPos core = null;
+            for (var p : net.minecraft.core.BlockPos.betweenClosed(at.getX() - 24, surface - 16, at.getZ() - 24, at.getX() + 24, surface + 16, at.getZ() + 24)) {
+                if (level.getBlockState(p).is(arcanum.core.Reg.THRESHOLD_CORE.get())) {
+                    core = p.immutable();
+                    break;
+                }
+            }
+            ArcanumMod.LOG.info("Arcanum debug: threshold core {}", core == null ? "not found near start" : core);
+            if (core != null) sp.teleportTo(level, core.getX() + 0.5, core.getY() + 14, core.getZ() - 15.5, 0f, 40f);
+        });
+    }
+}

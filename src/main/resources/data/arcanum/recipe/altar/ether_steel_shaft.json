@@ -1,0 +1,10 @@
+{
+  "type": "arcanum:altar",
+  "research": "arcanum:artifacts/ether_steel_parts",
+  "center": { "item": "arcanum:starsilver_shaft" },
+  "components": [ { "item": "arcanum:ether_steel_ingot" }, { "item": "arcanum:ether_steel_ingot" },
+                  { "item": "arcanum:ether_steel_ingot" }, { "item": "arcanum:ether_steel_ingot" } ],
+  "essences": { "arcanum:magia": 16, "arcanum:potentia": 12, "arcanum:metallum": 12 },
+  "difficulty": 8,
+  "result": { "id": "arcanum:ether_steel_shaft" }
+}

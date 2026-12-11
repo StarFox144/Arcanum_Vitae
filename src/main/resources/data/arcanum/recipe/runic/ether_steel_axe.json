@@ -1,0 +1,9 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:artifacts/ether_steel_gear",
+  "ether": 30,
+  "crystals": { "arcanum:metallum": 1, "arcanum:herba": 1 },
+  "pattern": ["EE", "ES", " S"],
+  "key": { "E": { "item": "arcanum:ether_steel_ingot" }, "S": { "tag": "c:rods/wooden" } },
+  "result": { "id": "arcanum:ether_steel_axe" }
+}

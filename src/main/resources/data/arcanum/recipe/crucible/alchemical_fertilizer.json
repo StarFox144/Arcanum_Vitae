@@ -1,0 +1,7 @@
+{
+  "type": "arcanum:crucible",
+  "research": "arcanum:alchemy/fertilizer",
+  "catalyst": { "item": "minecraft:bone_meal" },
+  "essences": { "arcanum:vita": 6, "arcanum:herba": 4 },
+  "result": { "id": "arcanum:alchemical_fertilizer" }
+}

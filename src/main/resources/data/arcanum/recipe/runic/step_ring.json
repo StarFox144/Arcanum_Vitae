@@ -1,0 +1,25 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:underside/step_ring",
+  "ether": 30,
+  "crystals": {
+    "arcanum:lux": 2,
+    "arcanum:vacuum": 1
+  },
+  "pattern": [
+    " G ",
+    "GEG",
+    " G "
+  ],
+  "key": {
+    "G": {
+      "item": "minecraft:gold_ingot"
+    },
+    "E": {
+      "item": "arcanum:ether_stone"
+    }
+  },
+  "result": {
+    "id": "arcanum:step_ring"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "tab": "arcanum:alchemy",
+  "position": [8, 4],
+  "icon": { "item": "arcanum:purity_ward" },
+  "parents": ["arcanum:alchemy/purification", "arcanum:alchemy/starsilver"],
+  "stages": [
+    { "requirements": [ { "type": "points", "category": "arcanum:alchemy", "kind": "observation", "amount": 5 } ],
+      "pages": ["arcanum:alchemy/purity_ward/1", { "recipe": "arcanum:runic/purity_ward" }, "arcanum:alchemy/purity_ward/2"] }
+  ]
+}

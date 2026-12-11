@@ -1,0 +1,31 @@
+{
+  "tab": "arcanum:underside",
+  "position": [
+    29,
+    3
+  ],
+  "icon": {
+    "item": "arcanum:weaver_shaft"
+  },
+  "parents": [
+    "arcanum:underside/world_thread"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "item",
+          "item": "arcanum:world_thread",
+          "amount": 1
+        }
+      ],
+      "pages": [
+        "arcanum:underside/weaver_staff/1",
+        {
+          "recipe": "arcanum:altar/weaver_shaft"
+        },
+        "arcanum:underside/weaver_staff/2"
+      ]
+    }
+  ]
+}

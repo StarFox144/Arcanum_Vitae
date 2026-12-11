@@ -1,0 +1,11 @@
+{
+  "tab": "arcanum:artifacts",
+  "position": [6, 2],
+  "icon": { "item": "arcanum:sigil_rift" },
+  "parents": ["arcanum:artifacts/sigils"],
+  "stages": [
+    { "requirements": [
+        { "type": "points", "category": "arcanum:artifacts", "kind": "observation", "amount": 6 } ],
+      "pages": ["arcanum:artifacts/sigil_rift/1", { "recipe": "arcanum:runic/sigil_rift" }] }
+  ]
+}

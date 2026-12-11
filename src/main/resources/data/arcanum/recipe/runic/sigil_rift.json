@@ -1,0 +1,9 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:artifacts/sigil_rift",
+  "ether": 20,
+  "crystals": { "arcanum:terra": 2 },
+  "pattern": [" I ", "IPI", " I "],
+  "key": { "I": { "tag": "c:ingots/iron" }, "P": { "item": "minecraft:paper" } },
+  "result": { "id": "arcanum:sigil_rift" }
+}

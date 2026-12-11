@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [" N ", "NGN", " N "],
+  "key": { "N": { "item": "minecraft:gold_nugget" }, "G": { "item": "minecraft:glass_pane" } },
+  "result": { "id": "arcanum:monocle" }
+}

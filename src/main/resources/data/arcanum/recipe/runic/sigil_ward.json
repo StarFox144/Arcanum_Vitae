@@ -1,0 +1,9 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:artifacts/sigils_adept",
+  "ether": 30,
+  "crystals": { "arcanum:ordo": 2, "arcanum:tutela": 1 },
+  "pattern": [" X ", "XPX", " X "],
+  "key": { "X": { "item": "minecraft:obsidian" }, "P": { "item": "arcanum:parchment" } },
+  "result": { "id": "arcanum:sigil_ward" }
+}

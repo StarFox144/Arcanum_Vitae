@@ -1,0 +1,26 @@
+{
+  "tab": "arcanum:alchemy",
+  "position": [
+    9,
+    3
+  ],
+  "icon": {
+    "item": "arcanum:corpse_flower"
+  },
+  "parents": [
+    "arcanum:alchemy/absorber_totem"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "scan",
+          "target": "arcanum:corpse_flower"
+        }
+      ],
+      "pages": [
+        "arcanum:alchemy/corpse_flower/1"
+      ]
+    }
+  ]
+}

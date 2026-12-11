@@ -1,0 +1,10 @@
+{
+  "tab": "arcanum:artifacts",
+  "position": [6, 6],
+  "icon": { "item": "arcanum:empty_core" },
+  "parents": ["arcanum:artifacts/altar"],
+  "stages": [
+    { "requirements": [ { "type": "weave", "anchors": ["arcanum:mens", "arcanum:terra"], "radius": 4 } ],
+      "pages": ["arcanum:artifacts/binding/1", { "recipe": "arcanum:altar/empty_core" }, "arcanum:artifacts/binding/2"] }
+  ]
+}

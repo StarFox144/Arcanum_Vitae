@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "arcanum:block/corrupted_grass_top",
+    "side": "arcanum:block/corrupted_grass_side",
+    "bottom": "minecraft:block/dirt"
+  }
+}

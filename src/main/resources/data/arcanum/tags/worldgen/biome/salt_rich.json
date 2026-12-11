@@ -1,0 +1,3 @@
+{ "_comment": "Где соляной руды больше (17.1): пустыни и побережья.",
+  "values": [ { "id": "#c:is_desert", "required": false }, { "id": "#minecraft:is_beach", "required": false },
+              { "id": "#minecraft:is_ocean", "required": false } ] }

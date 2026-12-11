@@ -1,0 +1,10 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:alchemy/distillation",
+  "ether": 20,
+  "crystals": { "arcanum:ordo": 1 },
+  "pattern": ["PCP", "PSP", "PCP"],
+  "key": { "P": { "item": "minecraft:glass_pane" }, "C": { "item": "minecraft:charcoal" },
+           "S": { "item": "arcanum:purifying_salt" } },
+  "result": { "id": "arcanum:filter_column" }
+}

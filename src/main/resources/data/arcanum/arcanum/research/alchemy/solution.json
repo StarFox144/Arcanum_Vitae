@@ -1,0 +1,13 @@
+{
+  "tab": "arcanum:alchemy",
+  "position": [0, 2],
+  "icon": { "item": "minecraft:water_bucket" },
+  "parents": ["arcanum:alchemy/crucible"],
+  "stages": [
+    { "requirements": [
+        { "type": "points", "category": "arcanum:alchemy", "kind": "observation", "amount": 2 } ],
+      "pages": ["arcanum:alchemy/solution/1"] },
+    { "requirements": [ { "type": "scan", "target": "minecraft:hopper" } ],
+      "pages": ["arcanum:alchemy/solution/2"] }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "axis=x": { "model": "arcanum:block/corrupted_log_horizontal", "x": 90, "y": 90 },
+    "axis=y": { "model": "arcanum:block/corrupted_log" },
+    "axis=z": { "model": "arcanum:block/corrupted_log_horizontal", "x": 90 }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "tab": "arcanum:alchemy",
+  "position": [4, 4],
+  "icon": { "item": "arcanum:essence_jar" },
+  "parents": ["arcanum:alchemy/distillation"],
+  "stages": [
+    { "requirements": [],
+      "pages": ["arcanum:alchemy/essence_jars/1", { "recipe": "arcanum:runic/essence_jar" }] }
+  ]
+}

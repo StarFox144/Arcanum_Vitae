@@ -1,0 +1,10 @@
+{
+  "tab": "arcanum:golems",
+  "position": [5, 4],
+  "icon": { "item": "arcanum:collector_core" },
+  "parents": ["arcanum:golems/golemancy"],
+  "stages": [
+    { "requirements": [ { "type": "weave", "anchors": ["arcanum:vacuum", "arcanum:machina"], "radius": 4 } ],
+      "pages": ["arcanum:golems/collector/1", { "recipe": "arcanum:altar/collector_core" }] }
+  ]
+}

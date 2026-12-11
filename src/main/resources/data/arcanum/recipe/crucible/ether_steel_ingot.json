@@ -1,0 +1,7 @@
+{
+  "type": "arcanum:crucible",
+  "research": "arcanum:alchemy/ether_steel",
+  "catalyst": { "item": "arcanum:starsilver_ingot" },
+  "essences": { "arcanum:metallum": 30, "arcanum:magia": 20, "arcanum:potentia": 20, "arcanum:ordo": 10 },
+  "result": { "id": "arcanum:ether_steel_ingot" }
+}

@@ -1,0 +1,13 @@
+{
+  "tab": "arcanum:artifacts",
+  "position": [4, 2],
+  "icon": { "item": "arcanum:bone_shaft" },
+  "parents": ["arcanum:artifacts/aural_stand"],
+  "stages": [
+    { "requirements": [
+        { "type": "craft", "item": "arcanum:aural_stand" },
+        { "type": "points", "category": "arcanum:artifacts", "kind": "observation", "amount": 5 } ],
+      "pages": ["arcanum:artifacts/staff_upgrades/1", { "recipe": "arcanum:runic/bone_shaft" }, { "recipe": "arcanum:runic/gold_cap" },
+                { "recipe": "arcanum:runic/balanced_core" }] }
+  ]
+}

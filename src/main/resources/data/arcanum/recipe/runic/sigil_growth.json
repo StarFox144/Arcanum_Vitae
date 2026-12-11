@@ -1,0 +1,27 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:artifacts/sigil_growth",
+  "ether": 10,
+  "crystals": {
+    "arcanum:herba": 2
+  },
+  "pattern": [
+    " B ",
+    "SPS",
+    " B "
+  ],
+  "key": {
+    "B": {
+      "item": "minecraft:bone_meal"
+    },
+    "S": {
+      "item": "minecraft:wheat_seeds"
+    },
+    "P": {
+      "item": "arcanum:parchment"
+    }
+  },
+  "result": {
+    "id": "arcanum:sigil_growth"
+  }
+}

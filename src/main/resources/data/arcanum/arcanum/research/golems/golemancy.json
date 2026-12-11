@@ -1,0 +1,12 @@
+{
+  "tab": "arcanum:golems",
+  "position": [2, 4],
+  "icon": { "item": "arcanum:golem_shell_clay" },
+  "parents": ["arcanum:basics/master"],
+  "stages": [
+    { "requirements": [ { "type": "item", "item": "arcanum:empty_core", "amount": 1 },
+                        { "type": "weave", "anchors": ["arcanum:mens", "arcanum:machina", "arcanum:terra"], "radius": 5 } ],
+      "pages": ["arcanum:golems/golemancy/1", { "entity": "arcanum:golem" }, "arcanum:golems/golemancy/2", { "recipe": "arcanum:runic/golem_shell_clay" },
+                "arcanum:golems/golemancy/3", "arcanum:golems/golemancy/4"] }
+  ]
+}

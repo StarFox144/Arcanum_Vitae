@@ -1,0 +1,10 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:alchemy/purity_ward",
+  "ether": 40,
+  "crystals": { "arcanum:ordo": 2 },
+  "pattern": ["BSB", "SFS", "BIB"],
+  "key": { "B": { "item": "minecraft:calcite" }, "S": { "item": "arcanum:purifying_salt" },
+           "F": { "item": "arcanum:purity_flower" }, "I": { "item": "arcanum:starsilver_ingot" } },
+  "result": { "id": "arcanum:purity_ward" }
+}

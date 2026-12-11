@@ -1,0 +1,9 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:artifacts/sigils_adept",
+  "ether": 30,
+  "crystals": { "arcanum:ventus": 2, "arcanum:motus": 1 },
+  "pattern": [" X ", "XPX", " X "],
+  "key": { "X": { "item": "minecraft:rabbit_foot" }, "P": { "item": "arcanum:parchment" } },
+  "result": { "id": "arcanum:sigil_wind_step" }
+}

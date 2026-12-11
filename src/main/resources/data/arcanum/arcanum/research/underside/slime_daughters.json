@@ -1,0 +1,11 @@
+{
+  "tab": "arcanum:underside",
+  "position": [17, 1],
+  "icon": { "item": "arcanum:brood_seed" },
+  "parents": ["arcanum:underside/labyrinths"],
+  "stages": [
+    { "requirements": [ { "type": "scan", "target": "entity:arcanum:slime_daughter" } ],
+      "pages": ["arcanum:underside/slime_daughters/1", { "entity": "arcanum:slime_daughter" }, "arcanum:underside/slime_daughters/2",
+                { "recipe": "arcanum:brood_heart" }] }
+  ]
+}

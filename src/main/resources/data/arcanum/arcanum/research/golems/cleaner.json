@@ -1,0 +1,10 @@
+{
+  "tab": "arcanum:golems",
+  "position": [8, 1],
+  "icon": { "item": "arcanum:cleaner_core" },
+  "parents": ["arcanum:golems/golemancy", "arcanum:alchemy/purification"],
+  "stages": [
+    { "requirements": [ { "type": "item", "item": "arcanum:purifying_salt", "amount": 1 }, { "type": "weave", "anchors": ["arcanum:ordo", "arcanum:corruptio"], "radius": 4 } ],
+      "pages": ["arcanum:golems/cleaner/1", { "recipe": "arcanum:altar/cleaner_core" }, "arcanum:golems/cleaner/2"] }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "type": "arcanum:altar",
+  "research": "arcanum:artifacts/infusion",
+  "center": { "tag": "c:armors" },
+  "components": [ { "type": "neoforge:components", "items": "arcanum:essence_crystal", "components": { "arcanum:essence": "arcanum:tutela" } }, { "type": "neoforge:components", "items": "arcanum:essence_crystal", "components": { "arcanum:essence": "arcanum:tutela" } }, { "item": "arcanum:starsilver_ingot" } ],
+  "essences": { "arcanum:tutela": 15, "arcanum:magia": 8 },
+  "difficulty": 7,
+  "infusion": "arcanum:warding"
+}

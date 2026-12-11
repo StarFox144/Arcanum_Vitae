@@ -1,0 +1,9 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:artifacts/silverwood",
+  "ether": 30,
+  "crystals": { "arcanum:vita": 1, "arcanum:ordo": 1 },
+  "pattern": ["  L", " L ", "L  "],
+  "key": { "L": { "item": "arcanum:stripped_silverwood_log" } },
+  "result": { "id": "arcanum:silverwood_shaft" }
+}

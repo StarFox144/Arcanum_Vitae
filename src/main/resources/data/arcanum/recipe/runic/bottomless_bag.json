@@ -1,0 +1,31 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:artifacts/bottomless_bag",
+  "ether": 45,
+  "crystals": {
+    "arcanum:vacuum": 2,
+    "arcanum:iter": 1
+  },
+  "pattern": [
+    "LVL",
+    "PCP",
+    "LLL"
+  ],
+  "key": {
+    "L": {
+      "item": "minecraft:leather"
+    },
+    "V": {
+      "item": "arcanum:void_dust"
+    },
+    "P": {
+      "item": "minecraft:ender_pearl"
+    },
+    "C": {
+      "item": "minecraft:chest"
+    }
+  },
+  "result": {
+    "id": "arcanum:bottomless_bag"
+  }
+}

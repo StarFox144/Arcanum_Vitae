@@ -1,0 +1,13 @@
+{
+  "tab": "arcanum:basics",
+  "position": [2, 2],
+  "icon": { "item": "minecraft:spyglass" },
+  "parents": ["arcanum:basics/monocle"],
+  "stages": [
+    { "requirements": [
+        { "type": "scan_count", "amount": 5 },
+        { "type": "scan", "target": "#minecraft:logs" } ],
+      "pages": ["arcanum:basics/observation/1", "arcanum:basics/observation/2"] }
+  ],
+  "rewards": { "points": { "arcanum:basics": { "theory": 1 } } }
+}

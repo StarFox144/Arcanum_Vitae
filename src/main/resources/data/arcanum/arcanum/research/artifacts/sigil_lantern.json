@@ -1,0 +1,12 @@
+{
+  "tab": "arcanum:artifacts",
+  "position": [8, 2],
+  "icon": { "item": "arcanum:sigil_lantern" },
+  "parents": ["arcanum:artifacts/sigils"],
+  "stages": [
+    { "requirements": [
+        { "type": "scan", "target": "minecraft:torch" },
+        { "type": "points", "category": "arcanum:artifacts", "kind": "observation", "amount": 3 } ],
+      "pages": ["arcanum:artifacts/sigil_lantern/1", { "recipe": "arcanum:runic/sigil_lantern" }] }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "tab": "arcanum:underside",
+  "position": [2, 4],
+  "icon": { "item": "arcanum:threshold_core" },
+  "parents": ["arcanum:basics/master"],
+  "stages": [
+    { "requirements": [],
+      "pages": ["arcanum:underside/threshold/1", { "entity": "arcanum:threshold_guardian" }, "arcanum:underside/threshold/2", { "entity": "arcanum:threshold_sentinel" }, "arcanum:underside/threshold/3"] }
+  ]
+}

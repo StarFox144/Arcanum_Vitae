@@ -1,0 +1,11 @@
+{
+  "tab": "arcanum:basics",
+  "position": [2, 4],
+  "icon": { "item": "minecraft:glowstone_dust" },
+  "parents": ["arcanum:basics/observation"],
+  "stages": [
+    { "requirements": [
+        { "type": "points", "category": "arcanum:basics", "kind": "observation", "amount": 4 } ],
+      "pages": ["arcanum:basics/aura/1", "arcanum:basics/aura/2"] }
+  ]
+}

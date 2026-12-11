@@ -1,0 +1,28 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:artifacts/sigils_elements",
+  "ether": 30,
+  "crystals": {
+    "arcanum:aqua": 2,
+    "arcanum:gelum": 1
+  },
+  "pattern": [
+    " I ",
+    "SPS",
+    " I "
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:packed_ice"
+    },
+    "S": {
+      "item": "minecraft:snowball"
+    },
+    "P": {
+      "item": "arcanum:parchment"
+    }
+  },
+  "result": {
+    "id": "arcanum:sigil_frost_lance"
+  }
+}

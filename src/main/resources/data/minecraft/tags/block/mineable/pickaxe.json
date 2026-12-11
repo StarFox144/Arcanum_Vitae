@@ -1,0 +1,32 @@
+{
+  "values": [
+    "arcanum:crucible",
+    "arcanum:travel_anchor",
+    "arcanum:focus_forge",
+    "arcanum:aural_stand",
+    "arcanum:ignis_shardite",
+    "arcanum:aqua_shardite",
+    "arcanum:terra_shardite",
+    "arcanum:ventus_shardite",
+    "arcanum:ordo_shardite",
+    "arcanum:chaos_shardite",
+    "arcanum:salt_ore",
+    "arcanum:deepslate_salt_ore",
+    "arcanum:distiller",
+    "arcanum:filter_column",
+    "arcanum:ritual_matrix",
+    "arcanum:altar_pedestal",
+    "arcanum:absorber_totem",
+    "arcanum:purity_ward",
+    "arcanum:essence_tube",
+    "arcanum:essence_valve",
+    "arcanum:filter_tube",
+    "arcanum:suction_pump",
+    "arcanum:siphon",
+    "arcanum:ether_stone",
+    "arcanum:underside_stone",
+    "arcanum:star_ore",
+    "arcanum:mercury_stone",
+    "arcanum:node_stone"
+  ]
+}

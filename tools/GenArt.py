@@ -1,0 +1,9554 @@
+"""
+Веха «Арт» (PLAN, п. 4.33 и дальше): 3D-модели блоков и текстуры 16×16 в стиле раздела 27.2 —
+латунь, тёмное дерево, пергамент, свои руны; ванильная плотность пикселей.
+
+Запуск из папки mod:  python tools/GenArt.py   (нужен Pillow: python -m pip install pillow)
+
+Blockbench — программа с окнами, поэтому модели задаются здесь кубоидами и выгружаются в обычные JSON-модели
+Minecraft (их можно потом открыть в Blockbench). UV не пишется: игра берёт его из координат кубоида, поэтому
+текстура — «развёртка по положению», как у ванильного котла.
+
+Каждая текстура, которую пишет этот файл, попадает в tools/art_manifest.txt; tools/GenAssets.java такие файлы
+больше не перезаписывает — там остаются только заглушки, которые ещё ждут арта.
+"""
+import colorsys
+import json
+import math
+import pathlib
+import random
+import re
+
+import numpy as np
+from PIL import Image
+
+RES = pathlib.Path("src/main/resources/assets/arcanum")
+OWNED = []
+RETIRED = ["block/filter_column_side", "block/filter_column_side_clogged", "block/ether_lamp",
+           "entity/choir_singer", "entity/choir_singer_glow"]  # Хор с п. 4.85 — три модели голосов
+
+# ---------- Палитры (тёмное → светлое) ----------
+BRASS = [0x2E1E0C, 0x5A3E18, 0x8A6428, 0xB88A38, 0xDDB050, 0xF4D88A]
+IRON = [0x141419, 0x22222A, 0x31313A, 0x42424D, 0x555562, 0x6C6C7A]
+WOOD = [0x1C1109, 0x2A190E, 0x3A2414, 0x4B311C, 0x5E3F25, 0x744F2F]
+STONE = [0x1B1921, 0x292630, 0x383442, 0x494453, 0x5C5667, 0x716A7E]
+PALE = [0x5E5A66, 0x7A7584, 0x96909E, 0xB2ACB8, 0xCCC7D0, 0xE4E0E6]
+PARCH = [0x7A6646, 0x9E8A62, 0xC2AE84, 0xDCCCA4, 0xEDE2C4, 0xF8F2E0]
+RUNE = [0x3A1E78, 0x6A3AC8, 0x9A6CE0, 0xC8A8FF, 0xF0E6FF]
+CRYSTAL = [0x2A1450, 0x4A2A8A, 0x7048C0, 0x9A74E0, 0xC4A8F4, 0xF0E6FF]
+GLASS = [0x9FC8D8, 0xC8E4EE, 0xEAF6FA]
+
+
+def rgba(c, a=255):
+    return ((c >> 16) & 255, (c >> 8) & 255, c & 255, a)
+
+
+def mix(a, b, k):
+    out = 0
+    for s in (16, 8, 0):
+        ca, cb = (a >> s) & 255, (b >> s) & 255
+        out = (out << 8) | int(round(ca * (1 - k) + cb * k))
+    return out
+
+
+
+# ---------- Объём (п. 4.41): карта высот → свет по нормалям → палитра со сдвигом оттенка ----------
+# Свет падает сверху слева, как у ванильных текстур. Каждая поверхность — рельеф (бугры, фаски, складки), его нормали
+# дают рассеянный свет и блик (у металла и кристаллов), результат раскладывается по ступеням палитры с лёгким дизерингом.
+LIGHT = np.array([-0.55, -0.65, 0.75])
+LIGHT = LIGHT / np.linalg.norm(LIGHT)
+HALF = LIGHT + np.array([0.0, 0.0, 1.0])
+HALF = HALF / np.linalg.norm(HALF)
+BAYER = np.array([[0.0, 2.0], [3.0, 1.0]]) / 4.0 - 0.375
+
+
+def hue_shift_pal(pal, amount=18):
+    """Палитра со сдвигом оттенка: тени — к сине-фиолетовому, блики — к тёплому жёлтому (не дальше amount градусов);
+    у серых оттенок добавляется чуть-чуть. Меняет список на месте, чтобы обновились все, кто на него ссылается."""
+    n = len(pal)
+    out = []
+    for i, c in enumerate(pal):
+        r, g, b = ((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255
+        h, s, v = colorsys.rgb_to_hsv(r, g, b)
+        t = i / (n - 1) - 0.5
+        target = 52 / 360 if t > 0 else 245 / 360
+        k = min(1.0, abs(t) * 2) * amount / 360
+        if s < 0.08:
+            h, s = target, s + 0.03 * min(1.0, abs(t) * 2)
+        else:
+            d = ((target - h + 0.5) % 1) - 0.5
+            h = (h + max(-k, min(k, d))) % 1
+            s = min(1.0, s * (1.15 if t < 0 else 0.9))
+        r, g, b = colorsys.hsv_to_rgb(h, s, v)
+        out.append((int(round(r * 255)) << 16) | (int(round(g * 255)) << 8) | int(round(b * 255)))
+    pal[:] = out
+    return pal
+
+
+def light(hm, strength=1.0, wrap=True):
+    """Рассеянный свет и блик по нормалям карты высот hm (строки — y)."""
+    if wrap:
+        dx = np.roll(hm, 1, 1) - np.roll(hm, -1, 1)
+        dy = np.roll(hm, 1, 0) - np.roll(hm, -1, 0)
+    else:
+        p = np.pad(hm, 1, mode="edge")
+        dx = p[1:-1, :-2] - p[1:-1, 2:]
+        dy = p[:-2, 1:-1] - p[2:, 1:-1]
+    n = np.dstack([dx * strength, dy * strength, np.full(hm.shape, 2.0)])
+    n /= np.linalg.norm(n, axis=2, keepdims=True)
+    return np.clip(n @ LIGHT, 0, 1), np.clip(n @ HALF, 0, 1) ** 20
+
+
+def bumps(rnd, w, h, count, rmin=0.8, rmax=2.0, amp=1.0, wrap=True, sign=None):
+    """Рельеф из бугорков (и ямок, если sign не задан): гауссовы пятна, по краям тайла бесшовно (wrap)."""
+    hm = np.zeros((h, w))
+    ys, xs = np.mgrid[0:h, 0:w]
+    for _ in range(count):
+        cx, cy, r = rnd.uniform(0, w), rnd.uniform(0, h), rnd.uniform(rmin, rmax)
+        a = rnd.uniform(0.5, 1.0) * amp * (sign if sign else rnd.choice((1, 1, -1)))
+        ddx, ddy = xs - cx, ys - cy
+        if wrap:
+            ddx = (ddx + w / 2) % w - w / 2
+            ddy = (ddy + h / 2) % h - h / 2
+        hm += a * np.exp(-(ddx ** 2 + ddy ** 2) / (2 * r * r))
+    return hm
+
+
+def paint_lit(t, x0, y0, hm, albedo, pal, lo, hi, metal=0.0, amb=0.3, strength=1.0, wrap=True, dither=0.15, alpha=None,
+              relief=0.6):
+    """Освещённый рельеф в палитру: ровная поверхность ложится между lo и hi, склоны к свету — выше hi, от света — ниже lo.
+    relief — затенение углублений: чем ниже точка рельефа, тем темнее (шов кладки, трещина коры), иначе плоское дно
+    освещается так же, как плоский верх."""
+    diff, spec = light(hm, strength, wrap)
+    v = amb + (1 - amb) * diff
+    span = float(np.ptp(hm)) or 1.0
+    tone = lo - 0.5 + v * (hi - lo + 1) + albedo + metal * spec * 2.2 + relief * (hm - hm.mean()) / span * 2
+    H, W = hm.shape
+    for y in range(H):
+        for x in range(W):
+            if alpha is not None and alpha[y, x] <= 0:
+                continue
+            k = tone[y, x] + BAYER[y % 2, x % 2] * dither
+            t.fput(x0 + x, y0 + y, pal[int(max(0, min(len(pal) - 1, round(k))))])
+
+
+def rnd_field(rnd, w, h, amp):
+    """Неровность цвета. П. 4.55 (чище текстуры): не «снег» по пикселю, а мелкие пятна — шум сглажен с соседями
+    (с заворотом, бесшовно) и на четверть тише. Случайные числа берутся те же, рисунок текстур не сдвигается."""
+    white = np.array([[rnd.random() for _ in range(w)] for _ in range(h)]) - 0.5
+    soft = (white * 2 + np.roll(white, 1, 0) + np.roll(white, -1, 0) + np.roll(white, 1, 1) + np.roll(white, -1, 1)) / 6
+    soft *= white.std() / max(1e-6, soft.std())
+    return (white * 0.35 + soft * 0.65) * amp * 0.75
+
+
+SCALE = 1  # разрешение текущей группы текстур: 1 — 16×16 (блоки мира, GUI), 2 — 32×32 (устройства, предметы, мобы)
+
+
+class Tex:
+    """Текстура в «единицах дизайна» (16 на блок) с настоящим разрешением ×k. Старые рисующие методы работают
+    в единицах дизайна; рельеф, рамки, заклёпки и руны при k = 2 рисуются в полном разрешении (п. 4.42)."""
+
+    def __init__(self, seed, w=16, h=16, k=None):
+        self.k = SCALE if k is None else k
+        self.w, self.h = w, h
+        self.W, self.H = w * self.k, h * self.k
+        self.img = Image.new("RGBA", (self.W, self.H), (0, 0, 0, 0))
+        self.rnd = random.Random(seed)
+
+    def fput(self, X, Y, c, a=255):
+        X, Y = int(X), int(Y)
+        if 0 <= X < self.W and 0 <= Y < self.H:
+            self.img.putpixel((X, Y), rgba(c, a))
+
+    def fget(self, X, Y):
+        r, g, b, a = self.img.getpixel((X, Y))
+        return (r << 16) | (g << 8) | b
+
+    def put(self, x, y, c, a=255):
+        k = self.k
+        for dy in range(k):
+            for dx in range(k):
+                self.fput(x * k + dx, y * k + dy, c, a)
+
+    def get(self, x, y):
+        return self.fget(x * self.k, y * self.k)
+
+    def noise(self, pal, lo, hi, x0=0, y0=0, x1=None, y1=None):
+        """Мелкий освещённый рельеф вместо плоского шума; при k = 2 бугорков вчетверо больше и они мельче."""
+        x1 = self.w if x1 is None else x1
+        y1 = self.h if y1 is None else y1
+        k = self.k
+        w, h = (x1 - x0) * k, (y1 - y0) * k
+        if w <= 0 or h <= 0:
+            return
+        full = w == self.W and h == self.H
+        hm = bumps(self.rnd, w, h, max(2, int(w * h // 9 * 1.2)), 0.6 * k * 0.8, 1.5 * k * 0.8, 0.7, wrap=full)
+        paint_lit(self, x0 * k, y0 * k, hm, rnd_field(self.rnd, w, h, 0.5), pal, lo, hi, wrap=full)
+
+    def rect(self, x0, y0, x1, y1, c):
+        for y in range(y0, y1):
+            for x in range(x0, x1):
+                self.put(x, y, c)
+
+    def frame(self, x0, y0, x1, y1, light, dark):
+        """Рамка с фаской: верх и лево светлые, низ и право тёмные; при k = 2 — двойная, мягкая."""
+        k = self.k
+        X0, Y0, X1, Y1 = x0 * k, y0 * k, x1 * k, y1 * k
+        for X in range(X0, X1):
+            self.fput(X, Y0, light)
+            self.fput(X, Y1 - 1, dark)
+        for Y in range(Y0, Y1):
+            self.fput(X0, Y, light)
+            self.fput(X1 - 1, Y, dark)
+        if k > 1:
+            for X in range(X0 + 1, X1 - 1):
+                self.fput(X, Y0 + 1, mix(self.fget(X, Y0 + 1), light, 0.45))
+                self.fput(X, Y1 - 2, mix(self.fget(X, Y1 - 2), dark, 0.45))
+            for Y in range(Y0 + 1, Y1 - 1):
+                self.fput(X0 + 1, Y, mix(self.fget(X0 + 1, Y), light, 0.45))
+                self.fput(X1 - 2, Y, mix(self.fget(X1 - 2, Y), dark, 0.45))
+
+    def rivet(self, x, y, pal):
+        if self.k == 1:
+            self.put(x, y, pal[-1])
+            self.put(x + 1, y + 1, pal[1])
+            self.put(x + 1, y, pal[3])
+            self.put(x, y + 1, pal[2])
+            return
+        X, Y = x * self.k, y * self.k
+        dome = ((5, 4, 3), (4, 3, 2), (3, 2, 1))
+        for dy in range(3):
+            for dx in range(3):
+                self.fput(X + dx, Y + dy, pal[min(len(pal) - 1, dome[dy][dx])])
+        for d in range(1, 4):
+            self.fput(X + 3, Y + d, mix(self.fget(X + 3, Y + d) if X + 3 < self.W and Y + d < self.H else 0, pal[0], 0.6))
+            self.fput(X + d, Y + 3, mix(self.fget(X + d, Y + 3) if X + d < self.W and Y + 3 < self.H else 0, pal[0], 0.6))
+
+    def pattern(self, x0, y0, rows, colors):
+        """Узор из символов; при k = 2 светлые штрихи с тиснением (блик сверху слева, тень снизу справа)."""
+        k = self.k
+        for dy, row in enumerate(rows):
+            for dx, ch in enumerate(row):
+                if ch not in colors:
+                    continue
+                c = colors[ch]
+                if k == 1:
+                    self.put(x0 + dx, y0 + dy, c)
+                    continue
+                lum = 0.299 * ((c >> 16) & 255) + 0.587 * ((c >> 8) & 255) + 0.114 * (c & 255)
+                X, Y = (x0 + dx) * k, (y0 + dy) * k
+                for sy in range(k):
+                    for sx in range(k):
+                        cc = c
+                        if lum > 60:
+                            if sx == 0 and sy == 0:
+                                cc = mix(c, 0xFFFFFF, 0.3)
+                            elif sx == k - 1 and sy == k - 1:
+                                cc = mix(c, 0x000000, 0.25)
+                        self.fput(X + sx, Y + sy, cc)
+
+    def save(self, name):
+        out = RES / "textures" / (name + ".png")
+        out.parent.mkdir(parents=True, exist_ok=True)
+        self.img.save(out)
+        OWNED.append(name)
+
+
+# ---------- Общие материалы ----------
+
+def brass(seed, name=None):
+    """Латунь: шлифовка (каждая строка пикселей чуть своей высоты), раковины, пятна патины, металлический блик."""
+    t = Tex(seed)
+    r, N, K = t.rnd, t.W, t.k
+    hm = np.zeros((N, N))
+    for y in range(N):
+        hm[y, :] += r.uniform(-0.18, 0.18)
+    hm += bumps(r, N, N, 4 * K * K, 0.7 * K, 1.2 * K, 0.8, sign=-1)
+    paint_lit(t, 0, 0, hm, rnd_field(r, N, N, 0.2), BRASS, 2, 3, metal=1.2, strength=1.8, relief=0.4)
+    for _ in range(4 * K):
+        x, y = r.randrange(N), r.randrange(N)
+        t.fput(x, y, mix(t.fget(x, y), 0x4A6A4A, 0.4))
+        t.fput((x + 1) % N, y, mix(t.fget((x + 1) % N, y), 0x4A6A4A, 0.25))
+    if name:
+        t.save(name)
+    return t
+
+
+def dark_planks(seed, name=None, vertical=False):
+    """Тёмное дерево: четыре выпуклые доски с утопленным швом, волнистое волокно, торцы, сучок, шляпки гвоздей."""
+    t = Tex(seed)
+    r, N, K = t.rnd, t.W, t.k
+    B = 4 * K
+    hm = np.zeros((N, N))
+    albedo = rnd_field(r, N, N, 0.25)
+    profile = [0.6, 0.9, 0.7, -0.9] if K == 1 else [0.5, 0.8, 0.95, 0.9, 0.8, 0.6, 0.3, -0.9]
+    knot_board = r.randrange(4)
+    nails, knot = [], None
+    for board in range(4):
+        base, phase, cut = r.choice((-0.4, 0.0, 0.3)), r.random() * 6, r.randrange(3 * K, 13 * K)
+        for a in range(N):
+            for b in range(B):
+                y, x = (a, board * B + b) if vertical else (board * B + b, a)
+                hm[y, x] = profile[b] - (0.9 if abs(a - cut) < K and b < B - 1 else 0)
+                albedo[y, x] += base - (0.9 if math.sin(a * 0.55 / K + phase + b * 1.7 / K) > 0.72 else 0)
+        for a in (cut - 2 * K, cut + K + 1):
+            if 0 <= a < N - 1:
+                nails.append((board * B + K, a) if vertical else (a, board * B + K))
+        if board == knot_board:
+            k = r.randrange(3 * K, 13 * K)
+            knot = (board * B + B // 2 - 1, k) if vertical else (k, board * B + B // 2 - 1)
+    for (x, y) in nails:
+        hm[y, x] += 0.8
+    if knot:
+        x, y = knot
+        for dy in range(-K, K + 1):
+            for dx in range(-K, K + 1):
+                d = math.hypot(dx, dy)
+                if d <= K + 0.5:
+                    albedo[(y + dy) % N, (x + dx) % N] -= 1.4 if d < K * 0.6 else 0.6
+                    hm[(y + dy) % N, (x + dx) % N] -= 0.4
+    paint_lit(t, 0, 0, hm, albedo, WOOD, 2, 3, strength=1.4)
+    for (x, y) in nails:
+        t.fput(x, y, 0xB4B4BE)
+        if K > 1:
+            t.fput(x + 1, y, 0x8A8A94)
+            t.fput(x, y + 1, 0x6A6A74)
+            t.fput(x + 1, y + 1, 0x3A3A40)
+    if name:
+        t.save(name)
+    return t
+
+
+def iron(seed, lo=2, hi=3):
+    """Чугун: кованые вмятины со светом на дальнем краю, светлые царапины, металлический блик."""
+    t = Tex(seed)
+    r, N, K = t.rnd, t.W, t.k
+    hm = bumps(r, N, N, 11 * K * K, 0.9 * K, 1.7 * K, 0.9, sign=-1) + rnd_field(r, N, N, 0.08)
+    albedo = rnd_field(r, N, N, 0.25)
+    for _ in range(3 * K):
+        x, y = r.randrange(N), r.randrange(N)
+        for i in range(3 * K):
+            albedo[(y + i // 2) % N, (x + i) % N] += 1.3
+    paint_lit(t, 0, 0, hm, albedo, IRON, lo, hi, metal=0.6, strength=1.6)
+    return t
+
+
+def crystal(seed, pal, name):
+    """Кристалл: в каждой полосе — ребро посередине и две грани (свет и тень), перелом граней наискосок,
+    светлее к вершине, сильные блики."""
+    t = Tex(seed)
+    r, N, K = t.rnd, t.W, t.k
+    S = 4 * K
+    hm = np.zeros((N, N))
+    albedo = rnd_field(r, N, N, 0.15)
+    for x in range(N):
+        s = x // S
+        for y in range(N):
+            hm[y, x] = -abs(x - (s * S + (S - 1) / 2)) * 0.9 / K + (0.45 if (y // K + s * 5) % 8 < 4 else 0)
+            albedo[y, x] += (N - 1 - y) / (N - 1) * 1.2 - 0.6
+    paint_lit(t, 0, 0, hm, albedo, pal, 2, 3, metal=1.4, strength=1.3)
+    for (x, y) in ((1, 2), (5, 6), (9, 1), (13, 9)):
+        t.fput(x * K, y * K, pal[5])
+        if K > 1:
+            t.fput(x * K + 1, y * K, pal[4])
+            t.fput(x * K, y * K + 1, pal[4])
+    t.save(name)
+    return t
+
+
+# ---------- Модели ----------
+
+class Model:
+    def __init__(self, textures, parent="minecraft:block/block", render_type=None, ao=True):
+        self.data = {"parent": parent}
+        if render_type:
+            self.data["render_type"] = render_type
+        if not ao:
+            self.data["ambientocclusion"] = False
+        self.data["textures"] = dict(textures)
+        self.elements = []
+        self.fx = []  # движущиеся детали (п. 4.53): искры, кольца, вращающиеся кристаллы — для fx/<модель>.json
+
+    def box(self, frm, to, tex, faces=("north", "south", "east", "west", "up", "down"), cull=None, tint=None,
+            rot=None, uv=None, shade=True, rescale=False):
+        """Кубоид. tex — переменная текстуры или {грань: переменная}; uv — {грань: [u0, v0, u1, v1]}."""
+        el = {"from": [round(v, 3) for v in frm], "to": [round(v, 3) for v in to]}
+        if rot:
+            axis, angle, origin = rot
+            el["rotation"] = {"origin": list(origin), "axis": axis, "angle": angle}
+            if rescale:
+                el["rotation"]["rescale"] = True
+        if not shade:
+            el["shade"] = False
+        fs = {}
+        for f in faces:
+            t = tex[f] if isinstance(tex, dict) else tex
+            if t is None:
+                continue
+            face = {"texture": "#" + t, "uv": uv[f] if uv and f in uv else auto_uv(f, frm, to)}
+            if cull and f in cull:
+                face["cullface"] = f
+            if tint is not None:
+                face["tintindex"] = tint
+            fs[f] = face
+        el["faces"] = fs
+        self.elements.append(el)
+        return self
+
+    def write(self, name):
+        # Парящие искры и кольца (arcane_motes, arcane_ring) у устройств с анимацией (п. 4.53) рисует DeviceFx —
+        # движущимися; в модели их нет, иначе рядом висели бы неподвижные копии. Их места — в FX_SPOTS.
+        animated = any(name == n or name.startswith(n + "_") for n in FX_ANIMATED)
+        if animated:
+            FX_SPOTS[name] = [(e["from"], e["to"], e["_fx"]) for e in self.elements if "_fx" in e]
+            if self.fx and name in FX_ANIMATED:  # варианты (уровни котла, «полный» тотем) — с теми же деталями
+                out = RES / "fx" / f"{name}.json"
+                out.parent.mkdir(parents=True, exist_ok=True)
+                out.write_text(json.dumps({"_comment": "Движущиеся детали модели (п. 4.53): пишет tools/GenArt.py, "
+                                           "рисует arcanum.client.DeviceFx. Координаты — пиксели модели.",
+                                           "fx": self.fx}, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+        self.elements = [e for e in self.elements if not (animated and "_fx" in e)]
+        for e in self.elements:
+            e.pop("_fx", None)
+        self.data["elements"] = self.elements
+        out = model_out("block", name)
+        out.write_text(json.dumps(self.data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+
+
+SIDES = ("north", "south", "east", "west")
+
+
+def model_out(sub, name):
+    """Куда писать JSON-модель: в assets — или, если модель запекает Blender (tools/blender/models.txt, п. 4.45),
+    исходником в tools/blender/src/<sub>/ — оттуда её берёт tools/blender/voxel.py."""
+    if name in BLENDER_MODELS or (sub == "item" and name.startswith("staff3d_") and "staff3d" in BLENDER_MODELS):
+        out = pathlib.Path("tools/blender/src") / sub / f"{name}.json"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        return out
+    return RES / "models" / sub / f"{name}.json"
+
+# Модели из Blender (tools/blender/models.txt): JSON с загрузчиком neoforge:obj, GenArt их не перезаписывает.
+BLENDER_MODELS = {line.strip() for line in pathlib.Path("tools/blender/models.txt").read_text(encoding="utf-8").splitlines()
+                  if line.strip() and not line.startswith("#")} if pathlib.Path("tools/blender/models.txt").exists() else set()
+
+
+def auto_uv(face, frm, to):
+    """UV по положению, как считает игра, но сдвинутый внутрь 0…16: деталь, вылезающая за блок, иначе берёт
+    пиксели соседнего спрайта атласа."""
+    x0, y0, z0 = frm
+    x1, y1, z1 = to
+    u0, v0, u1, v1 = {
+        "down": (x0, 16 - z1, x1, 16 - z0),
+        "up": (x0, z0, x1, z1),
+        "north": (16 - x1, 16 - y1, 16 - x0, 16 - y0),
+        "south": (x0, 16 - y1, x1, 16 - y0),
+        "west": (z0, 16 - y1, z1, 16 - y0),
+        "east": (16 - z1, 16 - y1, 16 - z0, 16 - y0),
+    }[face]
+
+    def fit(a, b):
+        if b - a > 16:
+            return 0, 16
+        if a < 0:
+            return 0, b - a
+        if b > 16:
+            return a - (b - 16), 16
+        return a, b
+
+    u0, u1 = fit(u0, u1)
+    v0, v1 = fit(v0, v1)
+    return [round(u0, 3), round(v0, 3), round(u1, 3), round(v1, 3)]
+
+
+def ring(m, x0, y0, z0, x1, y1, z1, tex, out=0.25):
+    """Латунное кольцо вокруг колонны: только боковые грани, чуть шире колонны (без z-fighting)."""
+    m.box((x0 - out, y0, z0 - out), (x1 + out, y1, z1 + out), tex, faces=SIDES + ("up", "down"))
+
+
+# ---------- Партия 1: тигель, рунический верстак, ауральная стойка, алтарь, стол исследователя ----------
+
+def crucible():
+    t = iron(11, 2, 3)
+    for x in range(1, 16, 4):
+        t.rivet(x, 2, IRON)
+        t.rivet(x, 11, IRON)
+    t.pattern(5, 4, ["#...#", ".#.#.", "..#..", ".#.#.", "#...#"], {"#": RUNE[1]})
+    t.put(7, 6, RUNE[3])
+    t.save("block/crucible_side")
+    iron(12, 1, 2).save("block/crucible_inner")
+    brass(13, "block/crucible_brass")
+
+    def build(name, level):
+        m = Model({"particle": "arcanum:block/crucible_side", "side": "arcanum:block/crucible_side",
+                   "inside": "arcanum:block/crucible_inner", "brass": "arcanum:block/crucible_brass",
+                   "content": "minecraft:block/water_still"})
+        # Силуэт котла (п. 4.47): пузатое тело на высоких лапах, резкое сужение горла под широким латунным венцом.
+        tiers = [(4.5, 6, 5.8, 4.7, "side", False, True), (6, 7.5, 7.2, 6.0, "side", False, False),
+                 (7.5, 8.5, 7.9, 6.6, "brass", True, False), (8.5, 11, 8.0, 6.7, "side", False, False),
+                 (11, 12.5, 7.3, 6.1, "side", True, False), (12.5, 13.5, 6.4, 5.3, "side", True, False),
+                 (13.5, 15.2, 8.0, 6.7, "brass", True, False)]
+        for (y0, y1, arm, corner, side, top, down) in tiers:
+            pot_tier(m, y0, y1, arm, corner, side, "inside", top="brass" if side == "brass" else ("side" if top else None), down=down)
+        m.box((4, 5.5, 4), (12, 6, 12), "inside", faces=("up",))
+        # Высокие лапы: бедро под углом корпуса, «колено» наружу, латунный башмак.
+        for (sx, sz) in ((-1, -1), (1, -1), (-1, 1), (1, 1)):
+            cx, cz = 8 + sx * 4.5, 8 + sz * 4.5
+            m.box((cx - 1, 3, cz - 1), (cx + 1, 5.5, cz + 1), "side")
+            fx, fz = 8 + sx * 5.75, 8 + sz * 5.75
+            m.box((fx - 1, 1, fz - 1), (fx + 1, 3.5, fz + 1), "side")
+            m.box((fx - 1.5, 0, fz - 1.5), (fx + 1.5, 1, fz + 1.5), "brass", cull=("down",))
+        # Ручки-кольца на ушках (восток и запад).
+        for (x0, x1, lx0, lx1) in ((-1.25, -0.25, -0.25, 0.5), (16.25, 17.25, 15.5, 16.25)):
+            m.box((lx0, 12, 7), (lx1, 13, 9), "brass")
+            m.box((x0, 12.5, 6), (x1, 13.25, 10), "brass")
+            m.box((x0, 9.75, 6), (x1, 12.5, 6.75), "brass")
+            m.box((x0, 9.75, 9.25), (x1, 12.5, 10), "brass")
+            m.box((x0, 9, 6), (x1, 9.75, 10), "brass")
+        # Носик на север.
+        m.box((6.5, 14.2, -0.8), (9.5, 15.2, 0.6), "brass")
+        m.box((7, 14.7, -1.6), (9, 15.2, -0.8), "brass")
+        # Светящиеся руны на поясе (север и юг) и рунный круг на земле между лапами.
+        arcane_rune(m, (5.5, 9, -0.3), (10.5, 10.5, 0), "violet")
+        arcane_rune(m, (5.5, 9, 16), (10.5, 10.5, 16.3), "violet")
+        glow_box(m, (3.5, 0.05, 3.5), (12.5, 0.15, 12.5), arcane_key(m, "rune_violet"), faces=("up",), full_uv=True)
+        if level:
+            h = {1: 8, 2: 10.5, 3: 13.5}[level]
+            m.box((4, h, 4), (12, h, 12), "content", faces=("up",), tint=0)
+            for (bx, bz, bs) in ((5.5, 6, 1), (9.5, 8.5, 0.75), (7, 10, 0.5)):
+                m.box((bx, h, bz), (bx + bs, h + bs * 0.75, bz + bs), "content", faces=("up", "north", "south", "east", "west"), tint=0)
+        arcane_motes(m, "violet", 3, above=0.8)
+        m.write(name)
+
+    build("crucible", 0)
+    build("crucible_level1", 1)
+    build("crucible_level2", 2)
+    build("crucible_full", 3)
+
+
+def runic_workbench():
+    dark_planks(21, "block/dark_planks")
+    dark_planks(22, "block/dark_planks_vertical", vertical=True)
+    # Коврик с рунным кругом на всю столешницу (32 единицы): левая и правая половины — две текстуры.
+    leather = [0x2A1418, 0x3A1C20, 0x4A2428, 0x5C2E30, 0x6E3A3A, 0x804646]
+    hue_shift_pal(leather)
+    halves = []
+    for half in (0, 1):
+        t = dark_planks(23 + half)
+        t.frame(0, 0, 16, 16, BRASS[4], BRASS[2])
+        x0, x1 = (3, 16) if half == 0 else (0, 13)
+        t.noise(leather, 1, 2, x0, 3, x1, 13)
+        for i in range(x0, x1, 2):
+            t.put(i, 3, 0xB89A7A)
+            t.put(i, 12, 0xB89A7A)
+        t.put(3 if half == 0 else 12, 3, BRASS[5])
+        halves.append(t)
+    # рунный круг посередине стыка: центр в x = 16 общей столешницы
+    for y in range(16):
+        for gx in range(32):
+            d = math.hypot(gx + 0.5 - 16, y + 0.5 - 8)
+            if 4.3 < d < 5.1 or 2.2 < d < 2.7 or (d < 4.3 and abs(abs(gx + 0.5 - 16) - abs(y + 0.5 - 8)) < 0.5 and d > 2.7):
+                halves[gx // 16].put(gx % 16, y, RUNE[2] if d > 2.7 else RUNE[3])
+    halves[0].frame(0, 0, 16, 16, BRASS[4], BRASS[2])
+    halves[1].frame(0, 0, 16, 16, BRASS[4], BRASS[2])
+    halves[0].save("block/runic_workbench_top")
+    halves[1].save("block/runic_workbench_top_right")
+    t = dark_planks(25)
+    for x in range(16):
+        t.put(x, 1, BRASS[4])
+        t.put(x, 4, BRASS[2])
+    t.save("block/runic_workbench_side")
+    tex = {"particle": "arcanum:block/dark_planks", "wood": "arcanum:block/runic_workbench_side",
+           "leg": "arcanum:block/dark_planks_vertical", "brass": "arcanum:block/crucible_brass",
+           "parchment": "arcanum:block/parchment", "ink": "arcanum:block/inkwell", "rune": "arcanum:block/steadfast_masonry_rune",
+           "iron": "arcanum:block/focus_forge_side", "crystal": "arcanum:block/aural_crystal", "planks": "arcanum:block/dark_planks"}
+    main = Model(dict(tex, top="arcanum:block/runic_workbench_top"))
+    table_frame(main, False, 11, 15, 3, "top")
+    main.box((2, 3, 2), (16, 4, 14), "planks")
+    main.box((1, 15, 14), (15, 16, 15.5), "planks")
+    for i, x in enumerate((2.5, 4.5, 6.5, 8.5, 10.5)):
+        main.box((x, 15.5, 14.4), (x + 0.6, 18 + (i % 2), 15), "iron" if i % 2 else "brass")
+    main.box((3, 15, 3), (5.5, 16, 5.5), "rune")
+    main.box((6.5, 15, 4), (7.5, 16.75, 5), "crystal", rot=("y", 45, (7, 15, 4.5)))
+    # Стойка с инструментами (п. 4.47): столб, перекладина, молот и клещи на крючьях, амулеты на цепочках.
+    main.box((0.5, 15, 14.5), (1.75, 25, 15.75), "leg")
+    main.box((0.5, 24, 14.75), (16, 25, 15.5), "wood")
+    main.box((4.75, 20.5, 14.9), (5.25, 24, 15.35), "iron")
+    main.box((3.5, 19, 14.6), (6.5, 20.75, 15.6), "iron")
+    main.box((9, 20, 14.9), (9.5, 24, 15.35), "iron")
+    main.box((10.5, 20, 14.9), (11, 24, 15.35), "iron")
+    main.box((8.75, 19, 14.75), (11.25, 20, 15.5), "iron")
+    main.box((13, 22, 15), (13.25, 24, 15.25), "iron")
+    glow_box(main, (12.5, 20.5, 14.75), (13.75, 22, 15.5), arcane_key(main, "rune_cyan"), full_uv=True)
+    glow_box(main, (14.5, 17.5, 7.0), (16, 19, 8.5), arcane_key(main, "rune_cyan"), rot=("y", 45, (15.25, 18.25, 7.75)), full_uv=True)
+    fx_spin(main)
+    arcane_motes(main, "cyan", 2, above=1.5)
+    main.write("runic_workbench")
+    side = Model(dict(tex, top="arcanum:block/runic_workbench_top_right"))
+    table_frame(side, True, 11, 15, 3, "top")
+    side.box((0, 3, 2), (14, 4, 14), "planks")
+    side.box((10.5, 15, 0.5), (15, 16, 4), "iron")
+    side.box((11, 16, 0.5), (12, 18, 4), "iron")
+    side.box((13.5, 16, 0.5), (14.5, 18, 4), "iron")
+    side.box((12, 16.8, -1.2), (14, 17.3, 0.5), "brass")
+    side.box((11.5, 16.6, -1.6), (14.5, 17.5, -1.2), "brass")
+    side.box((2, 15, 3), (7, 15.6, 3.6), "planks")
+    side.box((6, 15, 2.4), (8, 16.2, 4.2), "iron")
+    side.box((2.5, 15, 9), (9.5, 15.25, 13.5), "parchment", faces=("up", "north", "south", "east", "west"), uv={"up": [1, 1, 8, 5.5]})
+    side.box((2.5, 15, 8.5), (9.5, 16, 9.5), "parchment", uv={"north": [0, 0, 7, 1], "up": [0, 6, 7, 7]})
+    side.box((11, 15, 10), (13.5, 16.8, 12.5), "ink")
+    side.box((12, 16.3, 11), (12.5, 21.5, 11.5), "parchment", rot=("z", 22.5, (12.25, 16.8, 11.25)),
+             uv={"north": [14, 0, 15, 6], "south": [14, 0, 15, 6], "east": [14, 0, 15, 6], "west": [14, 0, 15, 6]})
+    side.box((14.25, 15, 14.5), (15.5, 25, 15.75), "leg")
+    side.box((0, 24, 14.75), (15.5, 25, 15.5), "wood")
+    side.box((3, 21.5, 15), (3.25, 24, 15.25), "iron")
+    glow_box(side, (2.5, 20, 14.75), (3.75, 21.5, 15.5), arcane_key(side, "rune_violet"), full_uv=True)
+    side.box((7, 21, 15), (7.25, 24, 15.25), "iron")
+    side.box((6, 17.5, 14.5), (8.25, 21, 15.75), "rune")
+    side.write("runic_workbench_side")
+    wide_item("runic_workbench", main, side, WIDE_DISPLAY)
+
+
+def round_prism(m, cx, cz, r, y0, y1, tex, faces=SIDES + ("up", "down"), cull=None):
+    """Непрозрачная «круглая» призма: три перекрывающихся куба дают ступенчатый круг (как пиксельная окружность)."""
+    for a, b in ((r, r * 0.55), (r * 0.85, r * 0.85), (r * 0.55, r)):
+        m.box((cx - a, y0, cz - b), (cx + a, y1, cz + b), tex, faces=faces, cull=cull)
+
+
+def pot_tier(m, y0, y1, arm, corner, side, inner, top=None, down=False, c=8, hole=4):
+    """Ярус полого «круглого» сосуда вокруг квадратной полости c±hole: четыре стенки-плеча до arm от центра
+    и четыре угла до corner; наружу — side, в полость — inner, сверху — top (если задан)."""
+    lo, hi = c - hole, c + hole
+    w = 5  # полуширина плеча
+    up = ("up",) if top else ()
+    dn = ("down",) if down else ()
+    tex = lambda out_face: {f: (inner if f == out_face else top if f == "up" else side) for f in SIDES + ("up", "down")}
+    m.box((c - w, y0, c - arm), (c + w, y1, lo), tex("south"), faces=("north", "south", "east", "west") + up + dn)
+    m.box((c - w, y0, hi), (c + w, y1, c + arm), tex("north"), faces=("north", "south", "east", "west") + up + dn)
+    m.box((c - arm, y0, lo), (lo, y1, hi), tex("east"), faces=("west", "east", "north", "south") + up + dn)
+    m.box((hi, y0, lo), (c + arm, y1, hi), tex("west"), faces=("west", "east", "north", "south") + up + dn)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            x0, x1 = sorted((c + sx * corner, c + sx * w))
+            z0, z1 = sorted((c + sz * corner, c + sz * w))
+            m.box((x0, y0, z0), (x1, y1, z1), {f: (top if f == "up" else side) for f in SIDES + ("up", "down")},
+                  faces=SIDES + up + dn)
+
+
+def glass_cross(m, cx, cz, r, rc, y0, y1, tex, up=True, down=True, tint=None):
+    """Стеклянное тело «крестом» строго по сетке: центр и четыре плеча, без перекрытий — внутри прозрачного стекла
+    не видно лишних граней. r — до края плеча, rc — полуширина плеча."""
+    yf = (("up",) if up else ()) + (("down",) if down else ())
+    if yf:  # у куба без граней модель не грузится
+        m.box((cx - rc, y0, cz - rc), (cx + rc, y1, cz + rc), tex, faces=yf, tint=tint)
+    m.box((cx - rc, y0, cz - r), (cx + rc, y1, cz - rc), tex, faces=("north", "east", "west") + yf, tint=tint)
+    m.box((cx - rc, y0, cz + rc), (cx + rc, y1, cz + r), tex, faces=("south", "east", "west") + yf, tint=tint)
+    m.box((cx - r, y0, cz - rc), (cx - rc, y1, cz + rc), tex, faces=("west", "north", "south") + yf, tint=tint)
+    m.box((cx + rc, y0, cz - rc), (cx + r, y1, cz + rc), tex, faces=("east", "north", "south") + yf, tint=tint)
+
+
+def wide_item(name, main, side, display):
+    """Модель предмета стола в два блока: элементы обеих половин, вторая сдвинута на блок вправо."""
+    # Обе половины рядом и по центру (−8…24): модель не может выходить за −16…32.
+    els = []
+    for e, dx in [(e, -8) for e in main.elements] + [(e, 8) for e in side.elements]:
+        e = json.loads(json.dumps(e))
+        e["from"][0] += dx
+        e["to"][0] += dx
+        if "rotation" in e:
+            e["rotation"]["origin"][0] += dx
+        els.append(e)
+    textures = dict(main.data["textures"])
+    rename = {}
+    for k, v in side.data["textures"].items():
+        if k in textures and textures[k] != v:
+            rename[k] = k + "_r"
+            textures[k + "_r"] = v
+        else:
+            textures.setdefault(k, v)
+    for e in els[len(main.elements):]:
+        for f in e["faces"].values():
+            key = f["texture"][1:]
+            if key in rename:
+                f["texture"] = "#" + rename[key]
+    data = {"parent": "minecraft:block/block", "textures": textures, "elements": els, "display": display}
+    model_out("item", name).write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8", newline="\n")
+
+
+WIDE_DISPLAY = {
+    "gui": {"rotation": [30, 225, 0], "translation": [0, -0.5, 0], "scale": [0.4, 0.4, 0.4]},
+    "ground": {"rotation": [0, 0, 0], "translation": [0, 3, 0], "scale": [0.2, 0.2, 0.2]},
+    "fixed": {"rotation": [0, 0, 0], "translation": [0, 0, 0], "scale": [0.35, 0.35, 0.35]},
+    "thirdperson_righthand": {"rotation": [75, 45, 0], "translation": [0, 2.5, 0], "scale": [0.25, 0.25, 0.25]},
+    "firstperson_righthand": {"rotation": [0, 45, 0], "translation": [0, 0, 0], "scale": [0.25, 0.25, 0.25]},
+}
+
+
+def table_frame(m, side, top_y0, top_y1, leg, top_tex):
+    """Столешница половины и ножки на её внешнем краю (у главной — слева, у второй — справа)."""
+    faces = tuple(f for f in SIDES + ("up", "down") if f != ("west" if side else "east"))
+    m.box((0, top_y0, 0), (16, top_y1, 16), {f: (top_tex if f == "up" else "wood") for f in SIDES + ("up", "down")},
+          faces=faces, cull=("north", "south"))
+    lx = 13 - (0 if leg == 2 else 1) if side else 1
+    for z in (1, 16 - 1 - leg):
+        m.box((lx, 0, z), (lx + leg, top_y0, z + leg), "leg", faces=SIDES + ("down",), cull=("down",))
+        m.box((lx - 0.25, 0, z - 0.25), (lx + leg + 0.25, 1.5, z + leg + 0.25), "brass", faces=SIDES + ("up",))
+    m.box((lx, 3, 1 + leg), (lx + leg, 4, 15 - leg), "leg")
+    m.box((0 if side else lx + leg, 3, 13), (lx if side else 16, 4, 14), "leg")
+    for z in (-0.25, 13.75):
+        x = 13.75 if side else -0.25
+        m.box((x, top_y1 - 0.75, z), (x + 2.5, top_y1 + 0.25, z + 2.5), "brass", faces=SIDES + ("up",))
+
+
+def parchment_and_ink():
+    t = Tex(31)
+    t.noise(PARCH, 3, 4)
+    for y in (2, 4, 6, 8, 10, 12):
+        for x in range(2, 14):
+            if t.rnd.random() < 0.7:
+                t.put(x, y, 0x3B2F20)
+    for y in range(16):
+        t.put(14, y, PARCH[5])
+        t.put(15, y, PARCH[2])
+    t.save("block/parchment")
+    t = Tex(32)
+    t.noise([0x101018, 0x1A1A2A, 0x242438], 0, 2)
+    t.frame(0, 0, 16, 16, 0x3A3A54, 0x0A0A10)
+    t.save("block/inkwell")
+
+
+def aural_stand():
+    t = Tex(41)
+    t.noise(STONE, 2, 3)
+    t.frame(0, 0, 16, 16, STONE[4], STONE[1])
+    for _ in range(6):
+        t.put(t.rnd.randrange(1, 15), t.rnd.randrange(1, 15), STONE[1])
+    t.save("block/dark_stone")
+    crystal(42, CRYSTAL, "block/aural_crystal")
+    m = Model({"particle": "arcanum:block/dark_stone", "stone": "arcanum:block/dark_stone",
+               "brass": "arcanum:block/crucible_brass", "wood": "arcanum:block/dark_planks_vertical",
+               "crystal": "arcanum:block/aural_crystal"})
+    round_prism(m, 8, 8, 6.2, 0, 2, "stone", cull=("down",))
+    round_prism(m, 8, 8, 5.2, 2, 3, "stone")
+    m.box((6, 3, 6), (10, 13, 10), "wood", faces=SIDES)
+    ring(m, 6, 4, 6, 10, 5, 10, "brass")
+    ring(m, 6, 11, 6, 10, 12, 10, "brass")
+    # Латунная чаша и кристаллы-зубцы, между которыми парит посох.
+    m.box((4, 13, 4), (12, 14, 12), "brass")
+    m.box((5, 14, 5), (11, 14.5, 11), "crystal", faces=("up",) + SIDES)
+    for x, z in ((4, 4), (11, 4), (4, 11), (11, 11)):
+        m.box((x, 14, z), (x + 1, 16.5, z + 1), "crystal", rot=("y", 45, (x + 0.5, 15, z + 0.5)))
+    stand_details(m)
+    m.write("aural_stand")
+
+
+def altar():
+    # Пьедестал: светлый камень с латунной вставкой, руна на верхней плите.
+    t = Tex(51)
+    t.noise(PALE, 2, 3)
+    for x in range(16):
+        t.put(x, 0, PALE[5])
+        t.put(x, 15, PALE[0])
+    for y in range(4, 12):
+        t.put(0, y, PALE[1])
+    t.rect(6, 5, 10, 11, BRASS[3])
+    t.frame(6, 5, 10, 11, BRASS[5], BRASS[1])
+    t.save("block/altar_pedestal_side")
+    t = Tex(52)
+    t.noise(PALE, 3, 4)
+    t.frame(0, 0, 16, 16, PALE[5], PALE[1])
+    t.frame(2, 2, 14, 14, BRASS[4], BRASS[2])
+    t.pattern(4, 4, ["...##...",
+                     "..#..#..",
+                     ".#.##.#.",
+                     "#.#..#.#",
+                     "#.#..#.#",
+                     ".#.##.#.",
+                     "..#..#..",
+                     "...##..."], {"#": RUNE[2]})
+    t.save("block/altar_pedestal_top")
+    m = Model({"particle": "arcanum:block/altar_pedestal_side", "side": "arcanum:block/altar_pedestal_side",
+               "top": "arcanum:block/altar_pedestal_top", "brass": "arcanum:block/crucible_brass"})
+    # Силуэт (п. 4.48): две ступени, стройная колонна с рунами, латунное кольцо, капитель, верхняя плита;
+    # угловые обелиски с кристаллами; парящее золотое кольцо над плитой.
+    m.box((1, 0, 1), (15, 1.5, 15), {f: "side" for f in SIDES} | {"up": "top", "down": "top"}, cull=("down",))
+    m.box((2.5, 1.5, 2.5), (13.5, 3, 13.5), {f: "side" for f in SIDES} | {"up": "top"}, faces=SIDES + ("up",))
+    round_prism(m, 8, 8, 3.2, 3, 9.5, "side", faces=SIDES)
+    round_prism(m, 8, 8, 3.7, 4.25, 5, "brass", faces=SIDES)
+    m.box((3.5, 9.5, 3.5), (12.5, 10.5, 12.5), {f: "side" for f in SIDES} | {"down": "top"}, faces=SIDES + ("down",))
+    m.box((2, 10.5, 2), (14, 12, 14), {f: "side" for f in SIDES} | {"up": "top", "down": "top"})
+    arcane_rune(m, (6.75, 5.75, 4.55), (9.25, 8.75, 4.8), "gold")
+    arcane_rune(m, (6.75, 5.75, 11.2), (9.25, 8.75, 11.45), "gold")
+    arcane_rune(m, (4.55, 5.75, 6.75), (4.8, 8.75, 9.25), "gold")
+    arcane_rune(m, (11.2, 5.75, 6.75), (11.45, 8.75, 9.25), "gold")
+    for (x, z) in ((1.5, 1.5), (13, 1.5), (1.5, 13), (13, 13)):
+        m.box((x, 1.5, z), (x + 1.5, 5.5, z + 1.5), "side")
+        m.box((x - 0.25, 1.5, z - 0.25), (x + 1.75, 2.25, z + 1.75), "brass")
+        glow_box(m, (x + 0.25, 5.5, z + 0.25), (x + 1.25, 7, z + 1.25), arcane_key(m, "gold"), rot=("y", 45, (x + 0.75, 6.25, z + 0.75)))
+        fx_spin(m)
+    arcane_ring(m, 13.5, 6.5, "gold")
+    arcane_motes(m, "gold", 2, above=2.0)
+    m.write("altar_pedestal")
+
+    # Матрица: парящий кристалл в латунных кольцах.
+    crystal(53, CRYSTAL, "block/ritual_matrix")
+    m = Model({"particle": "arcanum:block/ritual_matrix", "c": "arcanum:block/ritual_matrix",
+               "brass": "arcanum:block/crucible_brass", "stone": "arcanum:block/altar_pedestal_side",
+               "top": "arcanum:block/altar_pedestal_top"}, render_type="minecraft:cutout")
+    # Силуэт (п. 4.48): каменная плита, четыре изогнутых латунных рожка держат кольцо, в нём — парящий
+    # светящийся кристалл и малые кристаллы вокруг.
+    m.box((3, 0, 3), (13, 1.5, 13), {f: "stone" for f in SIDES} | {"up": "top", "down": "top"}, cull=("down",))
+    m.box((4.5, 1.5, 4.5), (11.5, 2.25, 11.5), "brass")
+    for (sx, sz) in ((-1, -1), (1, -1), (-1, 1), (1, 1)):
+        for (a, y0, y1) in ((3.0, 2.25, 4.5), (4.0, 4.5, 7.5), (4.5, 7.5, 10.5), (3.75, 10.5, 12)):
+            x, z = 8 + sx * a, 8 + sz * a
+            m.box((x - 0.5, y0, z - 0.5), (x + 0.5, y1, z + 0.5), "brass")
+    m.box((3, 10.5, 3), (13, 11, 3.75), "brass")
+    m.box((3, 10.5, 12.25), (13, 11, 13), "brass")
+    m.box((3, 10.5, 3.75), (3.75, 11, 12.25), "brass")
+    m.box((12.25, 10.5, 3.75), (13, 11, 12.25), "brass")
+    glow_box(m, (5.5, 5, 5.5), (10.5, 11, 10.5), "c", rot=("y", 45, (8, 8, 8)))
+    glow_box(m, (6.5, 3.5, 6.5), (9.5, 12.5, 9.5), "c", rot=("y", 45, (8, 8, 8)))
+    fx_spin(m, 2)
+    matrix_details(m)
+    m.write("ritual_matrix")
+
+
+def research_table():
+    t = dark_planks(61)
+    t.frame(0, 0, 16, 16, WOOD[5], WOOD[1])
+    t.save("block/research_table_wood")
+    t = Tex(62)
+    t.noise(PARCH, 3, 4)
+    hexes = ["..#.#.#..", ".#.#.#.#.", "#.#.#.#.#", ".#.#.#.#.", "..#.#.#.."]
+    t.pattern(3, 4, hexes, {"#": 0x6A5A40})
+    t.put(7, 6, RUNE[2])
+    t.put(5, 6, 0xE8572A)
+    t.put(9, 6, 0x3A8FD8)
+    t.frame(0, 0, 16, 16, PARCH[5], PARCH[1])
+    t.save("block/research_table_top")
+    tex = {"particle": "arcanum:block/research_table_wood", "top": "arcanum:block/research_table_wood",
+           "wood": "arcanum:block/research_table_wood", "leg": "arcanum:block/dark_planks_vertical",
+           "brass": "arcanum:block/crucible_brass", "ink": "arcanum:block/inkwell", "parchment": "arcanum:block/parchment",
+           "sheet": "arcanum:block/research_table_top", "crystal": "arcanum:block/aural_crystal",
+           "book_red": "arcanum:block/book_red", "book_blue": "arcanum:block/book_blue", "wax": "arcanum:block/candle_wax",
+           "flame": "arcanum:block/candle_flame", "drawer": "arcanum:block/dark_planks"}
+    main = Model(tex)
+    table_frame(main, False, 12, 14, 2, "top")
+    main.box((2, 14, 2.5), (15.5, 14.15, 13), "sheet", faces=("up",) + SIDES, uv={"up": [2, 2.5, 15.5, 13]})
+    round_prism(main, 3.5, 13.5, 1.6, 14, 14.6, "brass")
+    main.box((2.6, 14.6, 12.6), (4.4, 16.4, 14.4), "crystal", rot=("y", 45, (3.5, 15.5, 13.5)))
+    # Надстройка-шкаф (п. 4.47): задняя стенка, полка с книгами, карниз; на карнизе — светящийся шар.
+    main.box((0.5, 14, 14.5), (16, 24, 15.5), "wood")
+    main.box((0.5, 14, 12), (1.5, 24, 15.5), "leg")
+    main.box((1.5, 18.5, 12), (16, 19.25, 14.5), "wood")
+    main.box((0.25, 23.5, 11.5), (16, 24.5, 15.75), "wood")
+    for k, (x0, w, hgt, btex) in enumerate(((2, 1.2, 3.2, "book_red"), (3.3, 1.0, 2.8, "book_blue"), (4.4, 1.4, 3.4, "book_red"),
+                                            (6.0, 0.9, 2.6, "book_blue"), (7.0, 1.3, 3.0, "book_red"), (8.5, 1.1, 3.3, "book_blue"),
+                                            (11.0, 1.2, 2.9, "book_red"), (12.4, 1.0, 3.1, "book_blue"))):
+        main.box((x0, 19.25, 12.5), (x0 + w, 19.25 + hgt, 14.5), btex)
+    main.box((9.8, 19.25, 12.5), (10.9, 22.0, 14.5), "book_red", rot=("z", 22.5, (9.8, 19.25, 13.5)))
+    glow_box(main, (7, 24.5, 12.5), (9, 26.5, 14.5), arcane_key(main, "cyan"), rot=("y", 45, (8, 25.5, 13.5)))
+    fx_spin(main)
+    main.box((6.5, 24.5, 12), (9.5, 25, 15), "brass")
+    arcane_motes(main, "cyan", 2, above=0.5)
+    main.write("research_table")
+    side = Model(tex)
+    table_frame(side, True, 12, 14, 2, "top")
+    side.box((2.5, 4, 2.5), (11.5, 12, 13.5), "drawer")
+    for (y0, y1) in ((5, 8), (8.5, 11.5)):
+        side.box((3.2, y0, 2.0), (10.8, y1, 2.5), "wood", faces=("north", "up", "down", "east", "west"))
+        side.box((6.4, (y0 + y1) / 2 - 0.4, 1.5), (7.6, (y0 + y1) / 2 + 0.4, 2.0), "brass")
+    side.box((1.2, 14, 2.7), (7.8, 14.2, 9.3), "book_red")
+    side.box((1.5, 14.2, 3), (4.4, 14.6, 9), "parchment")
+    side.box((4.6, 14.2, 3), (7.5, 14.6, 9), "parchment")
+    side.box((4.4, 14.2, 3), (4.6, 14.45, 9), "book_red")
+    side.box((9, 14, 9), (14, 15, 13.5), "book_red")
+    side.box((9.5, 15, 9.5), (13.5, 15.8, 13), "book_blue", rot=("y", -22.5, (11.5, 15, 11.2)))
+    side.box((10, 15.8, 10), (13, 16.4, 12.5), "book_red", rot=("y", 22.5, (11.5, 15.8, 11.2)))
+    side.box((12, 14, 2), (13.5, 16.5, 3.5), "wax")
+    flame = len(side.elements)
+    side.box((12.4, 16.5, 2.4), (13.1, 17.6, 3.1), "flame", shade=False)
+    side.elements[flame]["neoforge_data"] = dict(GLOW)
+    side.box((8.5, 14, 3), (10.5, 15.5, 5), "ink")
+    side.box((9.25, 14.5, 3.75), (9.75, 20, 4.25), "parchment", rot=("x", -22.5, (9.5, 15, 4)),
+             uv={"north": [14, 0, 15, 6], "south": [14, 0, 15, 6], "east": [14, 0, 15, 6], "west": [14, 0, 15, 6]})
+    side.box((0, 14, 14.5), (15.5, 24, 15.5), "wood")
+    side.box((14.5, 14, 12), (15.5, 24, 15.5), "leg")
+    side.box((0, 18.5, 12), (14.5, 19.25, 14.5), "wood")
+    side.box((0, 23.5, 11.5), (15.75, 24.5, 15.75), "wood")
+    for k, z in enumerate((12.5, 13.5)):
+        side.box((1 + k, 19.25, z), (7 + k, 20.25, z + 1), "parchment")
+    side.box((9, 19.25, 12.5), (11, 21.5, 14.5), "crystal")
+    glow_box(side, (9.5, 19.75, 12.25), (10.5, 21, 12.5), arcane_key(side, "violet"))
+    side.box((12, 19.25, 12.5), (13.5, 20.5, 14), "ink")
+    side.write("research_table_side")
+    wide_item("research_table", main, side, WIDE_DISPLAY)
+
+
+# ---------- Партия 2: дистилляция, банки, трубки, насос, сифон, кластеры Шардита ----------
+
+def glass(seed, name, frame=None, gleam=(4, 5)):
+    """Стекло: почти прозрачное, светлые кромки, вертикальный блик с мягким краем; frame — латунная рамка на этих
+    столбцах (в единицах дизайна)."""
+    t = Tex(seed)
+    N, K = t.W, t.k
+    for y in range(N):
+        for x in range(N):
+            t.fput(x, y, GLASS[1], 84)
+    for x in range(N):
+        t.fput(x, 0, GLASS[2], 200)
+        t.fput(x, N - 1, GLASS[0], 180)
+    for y in range(N):
+        t.fput(0, y, GLASS[2], 190)
+        t.fput(N - 1, y, GLASS[0], 170)
+        for i, gx in enumerate(gleam):
+            if (y // K + gx) % 7 != 0:
+                t.fput(gx * K, y, GLASS[2], 170 if i == 0 else 120)
+                if K > 1:
+                    t.fput(gx * K + 1, y, GLASS[2], 100 if i == 0 else 70)
+    if frame:
+        a, b = frame
+        for i in range(16):
+            for (x, y) in ((a, i), (b, i), (i, a), (i, b)):
+                if a <= x <= b and a <= y <= b:
+                    t.put(x, y, BRASS[3] if (x + y) % 5 else BRASS[4])
+    t.save(name)
+    return t
+
+
+def ramp_from(color):
+    """Шесть ступеней цвета эссенции: от глубокой тени до блика."""
+    return [mix(0x000000, color, 0.35), mix(0x000000, color, 0.6), mix(0x000000, color, 0.82), color,
+            mix(0xFFFFFF, color, 0.65), mix(0xFFFFFF, color, 0.3)]
+
+
+def distiller():
+    # Топка: кирпич с раскалённой решёткой (строки 11–15 — это высота 0–6 у модели).
+    t = Tex(71)
+    t.noise(STONE, 2, 3)
+    for y in range(16):
+        for x in range(16):
+            if y % 4 == 3 or (x + (4 if (y // 4) % 2 else 0)) % 8 == 7:
+                t.put(x, y, STONE[1])
+    t.rect(5, 11, 11, 15, 0x1A0C06)
+    for x in range(5, 11):
+        for y in range(12, 15):
+            if x % 2 == 1:
+                t.put(x, y, (0xE8572A, 0xF0A040, 0xC83A1A)[(x + y) % 3])
+    t.frame(4, 10, 12, 16, IRON[4], IRON[1])
+    t.save("block/distiller_side")
+    t = Tex(72)
+    t.noise(STONE, 1, 2)
+    t.save("block/distiller_bottom")
+    # Котёл: медь-латунь, заклёпки по швам, окошко-манометр.
+    t = Tex(73)
+    copper = [0x2A140C, 0x5A2E18, 0x8A4A26, 0xB0683A, 0xD08A52, 0xF0B888]
+    t.noise(copper, 3, 3)
+    for _ in range(18):
+        t.put(t.rnd.randrange(16), t.rnd.randrange(16), copper[t.rnd.choice((2, 4))])
+    for x in range(16):  # объём котла: блик у верха, тень у низа
+        t.put(x, 1, copper[5] if x % 5 else copper[4])
+        t.put(x, 13, copper[2])
+        t.put(x, 14, copper[1])
+        t.put(x, 15, copper[1])
+    for x in range(1, 16, 3):
+        t.rivet(x, 2, BRASS)
+        t.rivet(x, 9, BRASS)
+    t.rect(6, 4, 10, 8, 0x1A1A22)
+    t.frame(6, 4, 10, 8, BRASS[5], BRASS[2])
+    t.put(8, 5, 0xE8E8F0)
+    t.put(7, 6, 0xC83A3A)
+    t.save("block/distiller_boiler")
+    t = brass(74)
+    t.rect(5, 5, 11, 11, 0x14100A)
+    t.frame(5, 5, 11, 11, BRASS[1], BRASS[5])
+    t.save("block/distiller_top")
+    m = Model({"particle": "arcanum:block/distiller_boiler", "fire": "arcanum:block/distiller_side",
+               "stone": "arcanum:block/distiller_bottom", "boiler": "arcanum:block/distiller_boiler",
+               "top": "arcanum:block/distiller_top", "brass": "arcanum:block/crucible_brass",
+               "gauge": "arcanum:block/gauge", "iron": "arcanum:block/focus_forge_side", "glass": "arcanum:block/filter_glass"})
+    # Силуэт перегонного куба (п. 4.48): печь, пузатый котёл с куполом, высокий шлем-аламбик и «лебединая шея»
+    # к колбе-приёмнику на углу печи.
+    m.box((0, 0, 0), (16, 5, 16), {f: "fire" for f in SIDES} | {"up": "stone", "down": "stone"}, cull=SIDES + ("down",))
+    m.box((-0.25, 4.5, -0.25), (16.25, 5.25, 16.25), "brass", faces=SIDES + ("up", "down"))
+    glow_box(m, (5, 1, -0.15), (11, 3.75, 0), arcane_key(m, "gold"), faces=("north",))
+    round_prism(m, 7.5, 7.5, 5.4, 5.25, 6.5, "boiler", faces=SIDES)
+    round_prism(m, 7.5, 7.5, 6.2, 6.5, 11, "boiler", faces=SIDES)
+    round_prism(m, 7.5, 7.5, 6.5, 8.25, 9.25, "brass", faces=SIDES)
+    round_prism(m, 7.5, 7.5, 5.3, 11, 12.5, {f: "boiler" for f in SIDES} | {"up": "brass"}, faces=SIDES + ("up",))
+    round_prism(m, 7.5, 7.5, 3.6, 12.5, 14, "brass", faces=SIDES + ("up",))
+    round_prism(m, 7.5, 7.5, 2.0, 14, 17, {f: "boiler" for f in SIDES} | {"up": "brass"}, faces=SIDES + ("up",))
+    m.box((6, 17, 6), (9, 17.75, 9), "brass")
+    m.box((9.25, 15.75, 7), (13.25, 16.75, 8), "boiler")
+    m.box((12.5, 15.75, 8), (13.5, 16.75, 12.75), "boiler")
+    m.box((12.5, 10.5, 12), (13.5, 16, 13), "boiler")
+    m.box((6, 9.5, 1.0), (9, 12.5, 1.5), {"north": "gauge", "east": "brass", "west": "brass", "up": "brass", "down": "brass"},
+          faces=("north", "east", "west", "up", "down"))
+    glow_box(m, (11, 5.25, 10.75), (15, 8.5, 14.75), arcane_key(m, "violet"))
+    m.box((11.25, 8.5, 11), (14.75, 9.25, 14.5), "glass")
+    m.box((12.25, 9.25, 12), (13.75, 10.5, 13.5), "glass", faces=SIDES)
+    arcane_rune(m, (5.5, 6.75, 1.0), (9.5, 8.0, 1.3), "gold")
+    arcane_motes(m, "gold", 2, above=0.5)
+    m.write("distiller")
+
+
+def filter_column():
+    glass(81, "block/filter_glass")
+    for name, pal, seed in (("block/filter_media", None, 82), ("block/filter_media_clogged", None, 83)):
+        t = Tex(seed)
+        clogged = "clogged" in name
+        layers = ([0x2A2A2E, 0x3A3A40], [0xC8B48A, 0xB09C72], [0x6A48B0, 0x9A6CE0], [0x2A2A2E, 0x3A3A40])
+        for y in range(16):
+            layer = layers[(y // 4) % 4]
+            for x in range(16):
+                c = layer[t.rnd.randint(0, 1)]
+                if clogged:
+                    c = mix(c, (0x3A1A40, 0x241228)[t.rnd.randint(0, 1)], 0.75)
+                t.put(x, y, c)
+        if clogged:
+            for _ in range(10):
+                t.put(t.rnd.randrange(16), t.rnd.randrange(16), 0x7A2A8A)
+        t.save(name)
+    t = brass(84)
+    t.rect(4, 4, 12, 12, BRASS[1])
+    for y in range(4, 12):
+        for x in range(4, 12):
+            if (x + y) % 2 == 0:
+                t.put(x, y, 0x14100A)
+    t.frame(3, 3, 13, 13, BRASS[5], BRASS[2])
+    t.save("block/filter_column_top")
+    for name, media in (("filter_column", "filter_media"), ("filter_column_clogged", "filter_media_clogged")):
+        m = Model({"particle": "arcanum:block/filter_column_top", "glass": "arcanum:block/filter_glass",
+                   "media": "arcanum:block/" + media, "brass": "arcanum:block/crucible_brass",
+                   "top": "arcanum:block/filter_column_top"}, render_type="minecraft:translucent")
+        # Силуэт (п. 4.48): широкое основание с краном, стеклянная колонна со слоями и светящимся пояском, воронка,
+        # расширяющаяся кверху, рунные столбики по углам с кристаллами.
+        round_prism(m, 8, 8, 6.6, 0, 1.5, {f: "brass" for f in SIDES} | {"up": "top", "down": "top"}, cull=("down",))
+        round_prism(m, 8, 8, 5.2, 1.5, 3, {f: "brass" for f in SIDES} | {"up": "top"}, faces=SIDES + ("up",))
+        round_prism(m, 8, 8, 4.1, 3, 11.5, "media", faces=SIDES)
+        round_prism(m, 8, 8, 4.6, 3, 11.5, "glass", faces=SIDES)
+        round_prism(m, 8, 8, 4.9, 6.75, 7.75, "brass", faces=SIDES)
+        arcane_ring(m, 7.0, 5.4, "cyan", t=0.5)
+        round_prism(m, 8, 8, 5.0, 11.5, 12.5, "brass", faces=SIDES + ("down",))
+        round_prism(m, 8, 8, 6.2, 12.5, 14, "brass", faces=SIDES)
+        round_prism(m, 8, 8, 7.0, 14, 15, {f: "brass" for f in SIDES} | {"up": "top", "down": "brass"})
+        m.box((7, 1.5, -0.5), (9, 2.5, 3), "brass")
+        m.box((7.25, 0.5, -0.75), (8.75, 1.5, 0.25), "brass")
+        for (x, z) in ((1.25, 1.25), (13.75, 1.25), (1.25, 13.75), (13.75, 13.75)):
+            m.box((x, 1.5, z), (x + 1, 12.5, z + 1), "brass")
+            glow_box(m, (x, 12.5, z), (x + 1, 14, z + 1), arcane_key(m, "cyan"), rot=("y", 45, (x + 0.5, 13.25, z + 0.5)))
+            fx_spin(m)
+        arcane_motes(m, "cyan", 2, above=1.0)
+        m.write(name)
+
+
+def jars():
+    glass(91, "block/essence_jar_glass", gleam=(5, 6))
+    t = Tex(92)
+    cork = [0x5A3E22, 0x7A5632, 0x9A7044, 0xB48A58, 0xC8A070, 0xDCB888]
+    t.noise(cork, 1, 3)
+    t.save("block/essence_jar_lid")
+    t = Tex(93)
+    for y in range(16):
+        for x in range(16):
+            t.put(x, y, 0xE8E8E8 if (x * 7 + y * 3) % 11 else 0xFFFFFF)
+    for x in range(16):
+        t.put(x, 0, 0xFFFFFF)
+    t.save("block/essence_jar_liquid")
+    t = Tex(94)
+    t.noise(PARCH, 3, 4)
+    t.frame(0, 0, 16, 16, PARCH[5], PARCH[1])
+    t.pattern(6, 6, ["#.#", ".#.", "#.#"], {"#": 0x3B2F20})
+    t.save("block/jar_label")
+    for fill in range(9):
+        m = Model({"particle": "arcanum:block/essence_jar_glass", "glass": "arcanum:block/essence_jar_glass",
+                   "lid": "arcanum:block/essence_jar_lid", "liquid": "arcanum:block/essence_jar_liquid",
+                   "brass": "arcanum:block/crucible_brass", "label": "arcanum:block/jar_label"},
+                  render_type="minecraft:translucent")
+        # Колба: пузатое тело «крестом», плечо, горлышко, губа, пробка; жидкость — тоже «крестом» внутри.
+        if fill:
+            h = 0.8 + 8.4 * fill / 8
+            glass_cross(m, 8, 8, 4.3, 3.0, 0.8, h, "liquid", tint=0)
+        glass_cross(m, 8, 8, 5.2, 3.6, 0, 9.5, "glass")
+        glass_cross(m, 8, 8, 4.0, 2.8, 9.5, 10.5, "glass", down=False)
+        m.box((6, 10.5, 6), (10, 12.5, 10), "glass", faces=SIDES)
+        round_prism(m, 8, 8, 2.6, 12.5, 13.2, "brass")
+        m.box((6.5, 13.2, 6.5), (9.5, 14.8, 9.5), "lid")
+        m.box((7.3, 14.8, 7.3), (8.7, 15.4, 8.7), "lid")
+        m.box((4.6, 2.5, 2.75), (11.4, 7.5, 2.8), "label", faces=("north",))
+        round_prism(m, 8, 8, 5.4, 0, 0.6, "brass", faces=SIDES + ("up", "down"), cull=("down",))
+        glow_box(m, (7.5, 15.4, 7.5), (8.5, 15.9, 8.5), arcane_key(m, "violet"))
+        m.write(f"essence_jar_{fill}")
+
+
+def tube_frame(d):
+    """Перевод «локального» плеча (ось z: 0 — край блока, 5 — у узла) в направление d: функция точек и имён граней."""
+    if d == "north":
+        return (lambda x, y, z: (x, y, z)), {}
+    if d == "south":
+        return (lambda x, y, z: (x, y, 16 - z)), {"north": "south", "south": "north"}
+    if d == "west":
+        return (lambda x, y, z: (z, y, 16 - x)), {"north": "west", "south": "east", "west": "south", "east": "north"}
+    if d == "east":
+        return (lambda x, y, z: (16 - z, y, x)), {"north": "east", "south": "west", "west": "north", "east": "south"}
+    if d == "down":
+        return (lambda x, y, z: (x, z, y)), {"north": "down", "south": "up", "down": "north", "up": "south"}
+    return (lambda x, y, z: (x, 16 - z, y)), {"north": "up", "south": "down", "down": "north", "up": "south"}
+
+
+def tube_box(m, d, a, b, tex, faces, cull_edge=False):
+    f, names = tube_frame(d)
+    p, q = f(*a), f(*b)
+    lo = tuple(min(u, v) for u, v in zip(p, q))
+    hi = tuple(max(u, v) for u, v in zip(p, q))
+    world = tuple(names.get(x, x) for x in faces)
+    m.box(lo, hi, tex, faces=world, cull=(d,) if cull_edge else None)
+
+
+def tube_arm(m, d):
+    """Плечо трубки: стекло почти круглого сечения (четыре пластины «крестом», без граней внутри стекла), латунный
+    фланец на стыке с соседним блоком и кольцо посередине."""
+    c0, c1, r0, r1 = 6.5, 9.5, 5.75, 10.25
+    tube_box(m, d, (c0, c1, 0), (c1, r1, 5), "t", ("up", "west", "east"))
+    tube_box(m, d, (c0, r0, 0), (c1, c0, 5), "t", ("down", "west", "east"))
+    tube_box(m, d, (r0, c0, 0), (c0, c1, 5), "t", ("west", "up", "down"))
+    tube_box(m, d, (c1, c0, 0), (r1, c1, 5), "t", ("east", "up", "down"))
+    for (z0, z1, r) in ((0, 1, 2.75), (2.4, 3.1, 2.45)):
+        tube_box(m, d, (8 - r, 8 - r * 0.6, z0), (8 + r, 8 + r * 0.6, z1), "brass", ("north", "south", "up", "down", "west", "east"), cull_edge=z0 == 0)
+        tube_box(m, d, (8 - r * 0.6, 8 - r, z0), (8 + r * 0.6, 8 + r, z1), "brass", ("north", "south", "up", "down", "west", "east"), cull_edge=z0 == 0)
+
+
+def tube_core(m, tex="brass"):
+    """Узел трубок: латунный «шар» из трёх кубов (непрозрачный)."""
+    m.box((5, 6, 6), (11, 10, 10), tex)
+    m.box((6, 5, 6), (10, 11, 10), tex)
+    m.box((6, 6, 5), (10, 10, 11), tex)
+    key = arcane_key(m, "cyan")
+    glow_box(m, (4.9, 7.75, 5.9), (11.1, 8.25, 10.1), key, faces=SIDES)
+    glow_box(m, (5.9, 7.75, 4.9), (10.1, 8.25, 11.1), key, faces=SIDES)
+
+
+def tubes():
+    glass(101, "block/essence_tube", gleam=(7,))
+    glass(102, "block/tube_core", frame=(5, 10), gleam=(7,))
+    for name, wheel in (("block/essence_valve", GOLD), ("block/essence_valve_closed",
+                                                        [0x2A0A0A, 0x5A1414, 0x8A2020, 0xB83030, 0xD85050, 0xF08080])):
+        t = Tex(103 if wheel is GOLD else 104)
+        N, K = t.W, t.k
+        for Y in range(N):
+            for X in range(N):
+                x, y = (X + 0.5) / K - 8, (Y + 0.5) / K - 8
+                d = math.hypot(x, y)
+                spoke = min(abs(x), abs(y)) < 0.35 and 2.2 < d < 3.3
+                if 3.0 <= d <= 3.9 or spoke:
+                    lit = (x < 0) == (y < 0)
+                    t.fput(X, Y, wheel[4] if lit and d < 3.5 else wheel[3] if lit else wheel[2])
+        t.save(name)
+    base = {"particle": "arcanum:block/essence_tube", "t": "arcanum:block/essence_tube", "brass": "arcanum:block/crucible_brass"}
+    for d in ("north", "south", "west", "east", "down", "up"):
+        m = Model(base, parent=None, render_type="minecraft:translucent")
+        del m.data["parent"]
+        tube_arm(m, d)
+        m.write("essence_tube_arm_" + d)
+    m = Model(base, render_type="minecraft:translucent")
+    tube_core(m)
+    m.write("essence_tube_core")
+    item = Model(base, render_type="minecraft:translucent")
+    tube_core(item)
+    tube_arm(item, "north")
+    tube_arm(item, "south")
+    item.data["elements"] = item.elements
+    item.data["display"] = {"gui": {"rotation": [30, 225, 0], "scale": [0.9, 0.9, 0.9]},
+                            "ground": {"translation": [0, 3, 0], "scale": [0.4, 0.4, 0.4]}}
+    model_out("item", "essence_tube").write_text(json.dumps(item.data, indent=2) + "\n", encoding="utf-8", newline="\n")
+    m = Model(dict(base, band="arcanum:block/filter_tube_band"), render_type="minecraft:translucent")
+    tube_core(m)
+    m.box((4.75, 6.5, 6.5), (11.25, 9.5, 9.5), "band", faces=("up", "down", "north", "south"), tint=0)
+    m.box((6.5, 4.75, 6.5), (9.5, 11.25, 9.5), "band", faces=("west", "east", "north", "south"), tint=0)
+    m.write("filter_tube_core")
+    for name, wheel in (("essence_valve_core", "essence_valve"), ("essence_valve_core_closed", "essence_valve_closed")):
+        m = Model(dict(base, particle="arcanum:block/" + wheel, wheel="arcanum:block/" + wheel), render_type="minecraft:translucent")
+        tube_core(m)
+        m.box((4, 11.25, 4), (12, 11.75, 12), "wheel", faces=("up", "down"))
+        m.box((4, 4.25, 4), (12, 4.75, 12), "wheel", faces=("up", "down"))
+        m.write(name)
+
+
+def pump_and_siphon():
+    t = Tex(111)
+    t.noise(IRON, 2, 3)
+    t.frame(0, 0, 16, 16, BRASS[4], BRASS[1])
+    for y in range(3, 13):
+        for x in range(3, 13):
+            t.put(x, y, IRON[0] if (x + y) % 2 == 0 else IRON[2])
+    t.frame(2, 2, 14, 14, BRASS[2], BRASS[4])
+    t.save("block/suction_pump_front")
+    t = brass(112)
+    t.frame(0, 0, 16, 16, BRASS[5], BRASS[1])
+    t.rect(5, 5, 11, 11, IRON[0])
+    t.frame(4, 4, 12, 12, BRASS[2], BRASS[5])
+    for (x, y) in ((2, 2), (12, 2), (2, 12), (12, 12)):
+        t.rivet(x, y, IRON)
+    t.save("block/suction_pump_back")
+    t = Tex(113)
+    t.noise(IRON, 2, 3)
+    t.frame(0, 0, 16, 16, BRASS[4], BRASS[1])
+    for x in (5, 10):
+        for y in range(1, 15):
+            t.put(x, y, BRASS[3])
+    t.rect(6, 5, 10, 9, 0xE8E0C8)
+    t.frame(6, 5, 10, 9, BRASS[5], BRASS[2])
+    t.put(8, 6, 0x1A1A22)
+    t.put(8, 7, 0xC83A3A)
+    t.save("block/suction_pump_side")
+    m = Model({"particle": "arcanum:block/suction_pump_side", "front": "arcanum:block/suction_pump_front",
+               "back": "arcanum:block/suction_pump_back", "side": "arcanum:block/suction_pump_side",
+               "brass": "arcanum:block/crucible_brass"})
+    m.box((0, 0, 0), (16, 16, 16), {"north": "front", "south": "back", "east": "side", "west": "side",
+                                    "up": "side", "down": "side"}, cull=SIDES + ("up", "down"))
+    m.box((2, 2, -1.5), (14, 14, 0), {"north": "front", "east": "brass", "west": "brass", "up": "brass", "down": "brass"},
+          faces=("north", "east", "west", "up", "down"))
+    m.box((4, 4, 16), (12, 12, 17), {"south": "back", "east": "brass", "west": "brass", "up": "brass", "down": "brass"},
+          faces=("south", "east", "west", "up", "down"))
+    m.data["textures"]["gauge"] = "arcanum:block/gauge"
+    pump_details(m)
+    m.write("suction_pump")
+
+    # Сифон: латунное основание и крышка, стеклянная колба с клубящимся паром.
+    t = glass(114, "block/siphon")
+    for (x, y) in ((6, 4), (7, 5), (8, 5), (9, 6), (8, 7), (7, 8), (6, 9), (7, 10), (8, 11), (9, 11)):
+        t.put(x, y, 0xE8E0FF, 170)
+    t.save("block/siphon")
+    t = brass(115)
+    t.rect(6, 6, 10, 10, 0x14100A)
+    t.frame(3, 3, 13, 13, BRASS[5], BRASS[2])
+    t.save("block/siphon_top")
+    m = Model({"particle": "arcanum:block/siphon_top", "glass": "arcanum:block/siphon",
+               "top": "arcanum:block/siphon_top", "brass": "arcanum:block/crucible_brass"},
+              render_type="minecraft:translucent")
+    m.box((3, 0, 3), (13, 2, 13), {f: "brass" for f in SIDES} | {"up": "top", "down": "top"}, cull=("down",))
+    glass_cross(m, 8, 8, 4.4, 3.0, 2, 10, "glass", up=False, down=False)
+    m.box((3, 10, 3), (13, 12, 13), {f: "brass" for f in SIDES} | {"up": "top", "down": "brass"})
+    m.box((6.5, 12, 6.5), (9.5, 14, 9.5), "brass", faces=SIDES)
+    m.box((6, 14, 6), (10, 15, 10), {f: "brass" for f in SIDES} | {"up": "top", "down": "brass"})
+    m.write("siphon")
+
+
+SHARDITE = {"ignis": 0xE8572A, "aqua": 0x3A8FD8, "terra": 0x6B8E3A, "ventus": 0xE6E0A8, "ordo": 0xE9E9F5,
+            "chaos": 0x4A3A5A}
+
+
+def shardite():
+    m = Model({"particle": "#crystal"}, parent="minecraft:block/block", render_type="minecraft:cutout")
+    crystals = [((6.5, 0, 6.5), (9.5, 9, 9.5), (7.25, 9, 7.25), (8.75, 10.5, 8.75), ("y", 45, (8, 0, 8))),
+                ((3.5, 0, 7), (5.5, 5.5, 9), (4, 5.5, 7.5), (5, 6.5, 8.5), ("z", 22.5, (4.5, 0, 8))),
+                ((10.5, 0, 7), (12.5, 5, 9), (11, 5, 7.5), (12, 6, 8.5), ("z", -22.5, (11.5, 0, 8))),
+                ((7, 0, 3.5), (9, 4.5, 5.5), (7.5, 4.5, 4), (8.5, 5.5, 5), ("x", -22.5, (8, 0, 4.5))),
+                ((7, 0, 10.5), (9, 6.5, 12.5), (7.5, 6.5, 11), (8.5, 7.5, 12), ("x", 22.5, (8, 0, 11.5)))]
+    for a, b, ta, tb, rot in crystals:
+        m.box(a, b, "crystal", faces=SIDES + ("up",), rot=rot)
+        m.box(ta, tb, "crystal", faces=SIDES + ("up",), rot=rot)
+    m.data["textures"] = {"particle": "#crystal"}
+    m.write("shardite_cluster")
+    for e, c in SHARDITE.items():
+        crystal(120 + len(e), ramp_from(c), f"block/{e}_shardite_crystal")
+        out = model_out("block", f"{e}_shardite")
+        out.write_text(json.dumps({"parent": "arcanum:block/shardite_cluster",
+                                   "textures": {"crystal": f"arcanum:block/{e}_shardite_crystal"}}, indent=2) + "\n",
+                       encoding="utf-8", newline="\n")
+
+
+
+# ---------- Партия 3: Фокус-кузня, Эфирная лампа, Оберег чистоты, Тотем-поглотитель ----------
+
+GLOW = {"block_light": 15, "sky_light": 15, "ambient_occlusion": False}
+
+
+def focus_forge():
+    t = iron(131, 2, 3)
+    t.frame(0, 0, 16, 16, IRON[5], IRON[1])
+    t.rect(5, 5, 11, 11, 0x0E0A18)
+    t.frame(4, 4, 12, 12, BRASS[4], BRASS[1])
+    t.pattern(5, 5, ["..##..",
+                     ".#..#.",
+                     "#.##.#",
+                     "#.##.#",
+                     ".#..#.",
+                     "..##.."], {"#": RUNE[2]})
+    t.put(7, 7, RUNE[4])
+    t.put(8, 8, RUNE[3])
+    t.save("block/focus_forge_top")
+    t = iron(132, 2, 3)
+    for x in range(16):
+        t.put(x, 3, IRON[5])
+        t.put(x, 4, IRON[1])
+    for x in (2, 13):
+        t.rivet(x, 6, BRASS)
+    t.save("block/focus_forge_side")
+    t = Tex(133)
+    t.noise(STONE, 2, 3)
+    t.frame(0, 0, 16, 16, STONE[4], STONE[1])
+    t.save("block/focus_forge_bottom")
+    m = Model({"particle": "arcanum:block/focus_forge_side", "top": "arcanum:block/focus_forge_top",
+               "side": "arcanum:block/focus_forge_side", "stone": "arcanum:block/focus_forge_bottom",
+               "brass": "arcanum:block/crucible_brass", "crystal": "arcanum:block/aural_crystal"})
+    # Силуэт (п. 4.48): наковальня — стопа, шейка, рабочее лицо с рогом и пяткой; руны на гранях, светящееся
+    # кольцо вокруг гнезда печати, линза-кристалл на латунном кронштейне.
+    m.box((2, 0, 3), (14, 2, 13), "stone", cull=("down",))
+    m.box((3, 2, 4), (13, 3, 12), "side")
+    m.box((5, 3, 5), (11, 7, 11), "side")
+    m.box((2.5, 7, 3.5), (13.5, 10, 12.5), {f: "side" for f in SIDES} | {"up": "top", "down": "side"})
+    m.box((0.5, 7.75, 5), (2.5, 9.75, 11), "side")
+    m.box((-1, 8.25, 6.25), (0.5, 9.5, 9.75), "side")
+    m.box((-2, 8.75, 7.25), (-1, 9.25, 8.75), "side")
+    m.box((13.5, 8, 4.5), (15, 10, 11.5), "side")
+    m.box((6, 10, 6), (10, 10.5, 10), "brass")
+    arcane_ring(m, 10.5, 2.5, "gold", t=0.5)
+    m.box((11.5, 10, 2.5), (12.5, 16, 3.5), "brass")
+    m.box((8.5, 15.5, 2.5), (12.5, 16.5, 3.5), "brass")
+    m.box((8.5, 15.5, 3.5), (9.5, 16.5, 7), "brass")
+    glow_box(m, (6.5, 14.5, 6.5), (9.5, 15.5, 9.5), "crystal", rot=("y", 45, (8, 15, 8)))
+    fx_spin(m)
+    arcane_rune(m, (5.5, 7.5, 3.2), (10.5, 9.5, 3.5), "gold")
+    arcane_rune(m, (5.5, 7.5, 12.5), (10.5, 9.5, 12.8), "gold")
+    arcane_motes(m, "gold", 3, above=0.5)
+    m.write("focus_forge")
+
+
+def sigil_table():
+    """Стол печатей (п. 4.68): каменная тумба с латунными поясами под столешницей из тёмного дерева; в столешницу врезан
+    каменный рунный круг на десять гнёзд. Над кругом на латунных рогатинах лежит посох с кристаллом в навершии, вокруг —
+    карточки печатей со светящимися рунами и свеча."""
+    t = Tex(151)
+    t.noise(DEEP, 2, 3)
+    K = t.k
+    for Y in range(t.H):
+        for X in range(t.W):
+            x, y = (X + 0.5) / K, (Y + 0.5) / K
+            d = math.hypot(x - 8, y - 8)
+            if 6.2 <= d < 6.9:
+                t.fput(X, Y, RUNE[2] if d < 6.55 else RUNE[1])
+            elif 2.9 <= d < 3.35:
+                t.fput(X, Y, RUNE[1])
+            elif 3.35 <= d < 6.2:
+                k10 = (math.atan2(y - 8, x - 8) + math.pi / 2) / (2 * math.pi) * 10 + 0.5
+                if abs(k10 - round(k10)) < 0.035 * 6.2 / d:  # спицы между гнёздами
+                    t.fput(X, Y, mix(t.fget(X, Y), RUNE[1], 0.6))
+            elif d < 1.3:
+                t.fput(X, Y, RUNE[3] if d < 0.6 else RUNE[2])
+    for i in range(10):  # гнёзда — латунные клетки с тёмной серединой
+        a = -math.pi / 2 + 2 * math.pi * i / 10
+        cx, cy = 8 + 4.8 * math.cos(a), 8 + 4.8 * math.sin(a)
+        X0, Y0 = int(round(cx * K)) - K, int(round(cy * K)) - K
+        for dy in range(2 * K):
+            for dx in range(2 * K):
+                edge = dx in (0, 2 * K - 1) or dy in (0, 2 * K - 1)
+                t.fput(X0 + dx, Y0 + dy, (BRASS[4] if dx + dy < 2 * K else BRASS[1]) if edge else RUNE[0])
+        t.fput(X0 + K - 1, Y0 + K - 1, RUNE[3])
+    for i in range(16):
+        for (x, y) in ((i, 0), (i, 15), (0, i), (15, i)):
+            t.put(x, y, WOOD[2] if (x + y) % 3 else WOOD[3])
+    t.frame(1, 1, 15, 15, BRASS[4], BRASS[1])
+    t.save("block/sigil_table_top")
+    t = dark_planks(152)
+    for x in range(16):
+        t.put(x, 3, BRASS[4])
+        t.put(x, 5, BRASS[2])
+    for x in (3, 12):
+        t.rivet(x, 4, BRASS)
+    t.save("block/sigil_table_side")
+    m = Model({"particle": "arcanum:block/sigil_table_side", "top": "arcanum:block/sigil_table_top",
+               "side": "arcanum:block/sigil_table_side", "wood": "arcanum:block/dark_planks",
+               "leg": "arcanum:block/dark_planks_vertical", "stone": "arcanum:block/focus_forge_bottom",
+               "brass": "arcanum:block/crucible_brass", "parchment": "arcanum:block/parchment",
+               "crystal": "arcanum:block/aural_crystal", "wax": "arcanum:block/candle_wax", "flame": "arcanum:block/candle_flame"})
+    # тумба: каменная стопа, латунная плита, ступень, столб с двумя поясами, капитель
+    m.box((2, 0, 2), (14, 2, 14), "stone", cull=("down",))
+    m.box((1.5, 2, 1.5), (14.5, 2.75, 14.5), "brass", faces=SIDES + ("up",))
+    m.box((3.5, 2.75, 3.5), (12.5, 4, 12.5), "wood")
+    m.box((5.5, 4, 5.5), (10.5, 10, 10.5), "leg", faces=SIDES)
+    for y in (5.5, 8.0):
+        m.box((5.25, y, 5.25), (10.75, y + 0.75, 10.75), "brass", faces=SIDES + ("up", "down"))
+    m.box((4, 9.5, 4), (12, 10.25, 12), "wood", faces=SIDES + ("down",))
+    # столешница с рунным кругом и латунными уголками; спереди — светящаяся руна
+    m.box((0, 10.25, 0), (16, 12.75, 16), {f: ("top" if f == "up" else "side") for f in SIDES + ("up", "down")})
+    for (x, z) in ((-0.25, -0.25), (13.75, -0.25), (-0.25, 13.75), (13.75, 13.75)):
+        m.box((x, 12.25, z), (x + 2.5, 13, z + 2.5), "brass", faces=SIDES + ("up",))
+    arcane_rune(m, (5.5, 10.75, -0.3), (10.5, 12.25, 0.0), "gold")
+    # рогатины и посох поперёк стола: древко, окованный конец, навершие с кристаллом
+    for x0 in (2.5, 12.5):
+        m.box((x0, 12.75, 7.25), (x0 + 1, 15, 8.75), "brass")
+        m.box((x0 - 0.25, 14.5, 6.5), (x0 + 1.25, 16.25, 7.25), "brass")
+        m.box((x0 - 0.25, 14.5, 8.75), (x0 + 1.25, 16.25, 9.5), "brass")
+    m.box((0.5, 15, 7.4), (13.75, 16.2, 8.6), "wood")
+    m.box((0.0, 15.2, 7.6), (0.5, 16.0, 8.4), "brass")
+    m.box((13.75, 14.6, 7.0), (15.25, 16.6, 9.0), "brass")
+    glow_box(m, (15.25, 15.1, 7.5), (16.5, 16.1, 8.5), "crystal")
+    # кристалл в середине круга, под посохом
+    glow_box(m, (7.25, 12.75, 7.25), (8.75, 13.75, 8.75), "crystal", rot=("y", 45, (8, 13.25, 8)))
+    # карточки печатей с рунами разных цветов
+    for (x, z, ang, col) in ((1.6, 1.6, 22.5, "violet"), (11.8, 1.4, -22.5, "cyan"), (1.4, 11.6, -22.5, "gold")):
+        pivot = (x + 1.2, 12.85, z + 1.45)
+        m.box((x, 12.75, z), (x + 2.4, 12.95, z + 2.9), "parchment", faces=("up",) + SIDES, rot=("y", ang, pivot),
+              uv={"up": [3, 3, 7.8, 8.8]})
+        glow_box(m, (x + 0.8, 12.95, z + 0.95), (x + 1.6, 13.1, z + 1.95), arcane_key(m, col), rot=("y", ang, pivot),
+                 faces=("up",) + SIDES, full_uv=True)
+    # свеча в заднем углу
+    m.box((12.6, 12.75, 12.4), (14.1, 15.25, 13.9), "wax")
+    flame = len(m.elements)
+    m.box((13.0, 15.25, 12.8), (13.7, 16.4, 13.5), "flame", shade=False)
+    m.elements[flame]["neoforge_data"] = dict(GLOW)
+    m.write("sigil_table")
+
+
+def ether_lamp():
+    t = Tex(141)
+    core = [0x3A6AA8, 0x5AA0E0, 0x8AD0F8, 0xC0ECFF, 0xF0FCFF]
+    for y in range(16):
+        for x in range(16):
+            d = math.hypot(x - 7.5, y - 7.5)
+            t.put(x, y, core[max(0, min(4, int(4.6 - d * 0.55 + t.rnd.random() * 0.5)))])
+    t.save("block/ether_lamp_core")
+    glass(142, "block/ether_lamp_glass", gleam=(6,))
+    m = Model({"particle": "arcanum:block/ether_lamp_core", "brass": "arcanum:block/crucible_brass",
+               "glass": "arcanum:block/ether_lamp_glass", "core": "arcanum:block/ether_lamp_core",
+               "iron": "arcanum:block/focus_forge_side"}, render_type="minecraft:translucent")
+    # Силуэт (п. 4.48): фонарь на ножке — подножие, стеклянная клетка в железной раме с завитками-кронштейнами,
+    # светящийся кристалл внутри, ступенчатая шатровая крыша со шпилем и кольцом.
+    round_prism(m, 8, 8, 4.2, 0, 1, "brass", cull=("down",))
+    m.box((6.5, 1, 6.5), (9.5, 2, 9.5), "iron")
+    m.box((5, 2, 5), (11, 3, 11), "brass")
+    m.box((5.5, 3, 5.5), (10.5, 10, 10.5), "glass", faces=SIDES)
+    for (x, z) in ((5, 5), (10, 5), (5, 10), (10, 10)):
+        m.box((x, 3, z), (x + 1, 10.25, z + 1), "iron")
+    for sign in (-1, 1):
+        x0 = 11 if sign > 0 else 4
+        m.box((x0, 5, 7.5), (x0 + 1, 9, 8.5), "iron")
+        m.box((x0 + (0.5 if sign > 0 else -0.5), 8.5, 7.5), (x0 + (1.5 if sign > 0 else 0.5), 9.5, 8.5), "iron")
+        m.box((x0 + (0.5 if sign > 0 else -0.5), 4.5, 7.5), (x0 + (1.5 if sign > 0 else 0.5), 5.5, 8.5), "iron")
+    glow_box(m, (6.75, 4, 6.75), (9.25, 8.5, 9.25), "core", rot=("y", 45, (8, 6.25, 8)))
+    glow_box(m, (7.25, 8.5, 7.25), (8.75, 9.5, 8.75), "core", rot=("y", 45, (8, 9, 8)))
+    fx_spin(m, 2)
+    m.box((4.5, 10, 4.5), (11.5, 11, 11.5), "brass")
+    m.box((5.5, 11, 5.5), (10.5, 12, 10.5), "iron")
+    m.box((6.5, 12, 6.5), (9.5, 13, 9.5), "iron")
+    m.box((7.25, 13, 7.25), (8.75, 14.25, 8.75), "brass")
+    m.box((7.6, 14.25, 7.6), (8.4, 15.75, 8.4), "iron")
+    m.box((6.75, 15.75, 7.6), (9.25, 16.5, 8.4), "iron")
+    arcane_motes(m, "cyan", 2, above=0.25)
+    m.write("ether_lamp")
+
+
+def purity_ward():
+    t = Tex(151)
+    t.noise(PALE, 3, 4)
+    for x in range(16):
+        t.put(x, 0, PALE[5])
+    for y in range(3, 12):
+        t.put(7, y, 0xC8E8F0)
+        t.put(8, y, 0xA0D0E0)
+    t.put(7, 2, 0xF0FCFF)
+    t.put(8, 12, 0x80B0C8)
+    t.save("block/purity_ward")
+    t = Tex(152)
+    t.noise(PALE, 3, 4)
+    t.frame(4, 4, 12, 12, PALE[5], PALE[1])
+    t.save("block/purity_ward_top")
+    crystal(153, [0x2A5A70, 0x4A8AA8, 0x7AC0D8, 0xA8E0F0, 0xD8F4FC, 0xF8FFFF], "block/purity_crystal")
+    m = Model({"particle": "arcanum:block/purity_ward", "side": "arcanum:block/purity_ward",
+               "top": "arcanum:block/purity_ward_top", "brass": "arcanum:block/crucible_brass",
+               "crystal": "arcanum:block/purity_crystal"})
+    m.box((4, 0, 4), (12, 2, 12), {f: "side" for f in SIDES} | {"up": "top", "down": "top"}, cull=("down",))
+    round_prism(m, 8, 8, 3.2, 2, 11, "side", faces=SIDES)
+    m.box((4.5, 11, 4.5), (11.5, 12, 11.5), "brass")
+    for x, z in ((4.5, 4.5), (10.5, 4.5), (4.5, 10.5), (10.5, 10.5)):
+        m.box((x, 12, z), (x + 1, 13.5, z + 1), "brass", faces=SIDES + ("up",))
+    m.box((6.25, 12, 6.25), (9.75, 14.5, 9.75), "crystal", rot=("y", 45, (8, 12, 8)))
+    m.box((7, 14.5, 7), (9, 15.5, 9), "crystal", rot=("y", 45, (8, 12, 8)))
+    ward_details(m)
+    m.write("purity_ward")
+
+
+def absorber_totem():
+    face = ["..........",
+            ".LLL..LLL.",
+            ".KKK..KKK.",
+            ".KEK..KEK.",
+            "....LL....",
+            ".R..LL..R.",
+            ".R......R.",
+            "..KKKKKK..",
+            "..KTKTKT..",
+            "..KKKKKK..",
+            ".........."]
+    for name, eye, vein in (("block/absorber_totem_side", 0xD8B060, None), ("block/absorber_totem_side_full", 0xE080FF, 0x9A3AC8)):
+        # Одно бревно с вертикальным волокном и резной лик (строки 3–13 — высота 13…3 у тела тотема).
+        t = Tex(161 if vein is None else 162)
+        tones = [t.rnd.choice((2, 3, 3, 4)) for _ in range(16)]
+        for x in range(16):
+            for y in range(16):
+                v = tones[x] + (1 if t.rnd.random() < 0.1 else 0) - (1 if t.rnd.random() < 0.1 else 0)
+                t.put(x, y, WOOD[max(1, min(5, v))])
+        hole = 0x0A0604 if vein is None else 0x1A0820
+        t.pattern(3, 3, face, {"L": WOOD[5], "K": hole, "E": eye, "R": 0x9A3A22, "T": 0xD8C8A0})
+        if vein:
+            for (x, y) in ((3, 13), (4, 14), (4, 15), (12, 13), (11, 14), (12, 15), (7, 14), (8, 15), (2, 9), (13, 9)):
+                t.put(x, y, vein)
+        t.save(name)
+    t = dark_planks(163)
+    t.frame(0, 0, 16, 16, BRASS[4], BRASS[1])
+    t.rect(6, 6, 10, 10, 0x2A1430)
+    t.put(7, 7, 0x9A6CE0)
+    t.save("block/absorber_totem_top")
+    for name, side in (("absorber_totem", "absorber_totem_side"), ("absorber_totem_full", "absorber_totem_side_full")):
+        m = Model({"particle": "arcanum:block/" + side, "side": "arcanum:block/" + side,
+                   "top": "arcanum:block/absorber_totem_top", "brass": "arcanum:block/crucible_brass",
+                   "wood": "arcanum:block/dark_planks"})
+        m.box((2, 0, 2), (14, 2, 14), {f: "wood" for f in SIDES} | {"up": "top", "down": "wood"}, cull=("down",))
+        m.box((3, 2, 3), (13, 13, 13), "side", faces=SIDES)
+        ring(m, 3, 3, 3, 13, 4, 13, "brass")
+        m.box((2.5, 13, 2.5), (13.5, 15, 13.5), {f: "wood" for f in SIDES} | {"up": "top", "down": "wood"})
+        # Рога-уши на макушке.
+        m.box((3, 15, 7), (5, 17, 9), "wood")
+        m.box((11, 15, 7), (13, 17, 9), "wood")
+        totem_details(m)
+        m.write(name)
+
+
+
+# ---------- Часть 3, партия A: блоки мира — Серебрянник, Скверна, руды, камни Изнанки ----------
+
+SILVER_BARK = [0x3E424C, 0x5C626E, 0x7E8490, 0xA0A6B2, 0xC2C8D2, 0xE2E6EE]
+SILVER_WOOD = [0x5E5A6E, 0x7C7890, 0x9C98AE, 0xB8B4C8, 0xD2CEDE, 0xEAE8F2]
+SILVER_PLANK = [0x5A5262, 0x7A7082, 0x9A90A0, 0xB8AEBA, 0xD2CAD2, 0xE8E2E8]
+SILVER_LEAF = [0x22383C, 0x345456, 0x4E7874, 0x6E9C94, 0x94C0B6, 0xC8EAE2]
+CORRUPT = [0x1E1026, 0x34183E, 0x4E2458, 0x6A3476, 0x8C4A98, 0xB46CC0]
+CORRUPT_GRASS = [0x2A2030, 0x3E2E46, 0x54405C, 0x6C5274, 0x86688C, 0xA084A6]
+DIRT = [0x3E2A1C, 0x553A26, 0x6E4C32, 0x86603F, 0x9C7450, 0xB08A64]
+GREY = [0x3C3C3C, 0x545454, 0x6A6A6A, 0x7E7E7E, 0x929292, 0xA8A8A8]
+DEEP = [0x1E1E22, 0x2C2C32, 0x3A3A42, 0x484850, 0x585862, 0x6A6A74]
+LILAC = [0x4A4458, 0x625C72, 0x7C7690, 0x9690A8, 0xB0AAC0, 0xCAC4D8]
+MOSS = [0x123A36, 0x1E524A, 0x2C6C60, 0x3E8878, 0x56A490, 0x7EC4AE]
+
+
+def blotches(t, pal, n, sizes=(1, 2, 2, 3), idx=(2, 4)):
+    """Пятна на камне: горизонтально вытянутые, у каждого свет сверху и тень снизу — камень выглядит бугристым."""
+    for _ in range(n):
+        x, y = t.rnd.randrange(16), t.rnd.randrange(16)
+        w = t.rnd.choice(sizes)
+        k = t.rnd.choice(idx)
+        for dx in range(w):
+            xx = (x + dx) % 16
+            t.put(xx, y, pal[k])
+            if k >= 3:
+                t.put(xx, (y - 1) % 16, pal[min(5, k + 1)] if dx < w - 1 else pal[k])
+                t.put(xx, (y + 1) % 16, pal[max(0, k - 2)])
+            if w == 3 and dx == 1:
+                t.put(xx, (y + 1) % 16, pal[max(0, k - 1)])
+
+
+def stone_base(seed, pal):
+    t = Tex(seed)
+    r, N, K = t.rnd, t.W, t.k
+    hm = bumps(r, N, N, 16 * K * K, 1.0 * K, 2.4 * K, 0.9) + bumps(r, N, N, 20 * K * K, 0.5 * K, 0.9 * K, 0.3)
+    paint_lit(t, 0, 0, hm, rnd_field(r, N, N, 0.3), pal, 2, 3, strength=1.3)
+    return t
+
+
+def deepslate_base(seed):
+    t = Tex(seed)
+    r, N, K = t.rnd, t.W, t.k
+    ys, xs = np.mgrid[0:N, 0:N]
+    hm = np.sin(ys * (2 * math.pi / (4 * K)) + xs * (2 * math.pi / N)) * 0.5 + bumps(r, N, N, 10 * K * K, 0.8 * K, 1.6 * K, 0.5)
+    paint_lit(t, 0, 0, hm, rnd_field(r, N, N, 0.25), DEEP, 2, 3, strength=1.3)
+    return t
+
+
+def ore_spot(t, x, y, pal, shape=("##.", "###", ".#.")):
+    """Вкрапление: светлый край сверху слева, тень снизу справа, тёмная кайма."""
+    cells = [(x + dx, y + dy) for dy, row in enumerate(shape) for dx, ch in enumerate(row) if ch == "#"]
+    on = set(cells)
+    for (cx, cy) in cells:
+        for (nx, ny) in ((cx + 1, cy), (cx, cy + 1), (cx + 1, cy + 1)):
+            if (nx, ny) not in on:
+                t.put(nx % 16, ny % 16, pal[0])
+    for (cx, cy) in cells:
+        top = (cx, cy - 1) not in on
+        left = (cx - 1, cy) not in on
+        bottom = (cx, cy + 1) not in on
+        c = pal[4] if top and left else pal[3] if top or left else pal[1] if bottom else pal[2]
+        t.put(cx % 16, cy % 16, c)
+
+
+def leaves(seed, pal, name, holes=0.16, sparkle=None):
+    t = Tex(seed)
+    r, N, K = t.rnd, t.W, t.k
+    hm = bumps(r, N, N, 26 * K * K, 0.9 * K, 1.6 * K, 1.0, sign=1)
+    hm2 = hm + rnd_field(r, N, N, 0.6)
+    mask = (hm2 > np.quantile(hm2, holes)).astype(float)
+    paint_lit(t, 0, 0, hm, rnd_field(r, N, N, 0.3), pal, 2, 3, strength=1.7, alpha=mask)
+    if sparkle:
+        for _ in range(4 * K):
+            x, y = r.randrange(N), r.randrange(N)
+            if mask[y, x]:
+                t.fput(x, y, sparkle)
+    t.save(name)
+    return t
+
+
+def bark(seed, pal, name, glow=None, glints=None):
+    t = Tex(seed)
+    r, N, K = t.rnd, t.W, t.k
+    phase = [r.random() * 6 for _ in range(16)]
+    hm = np.zeros((N, N))
+    for x in range(N):
+        for y in range(N):
+            hm[y, x] = math.sin(x * 2.2 / K + math.sin(y * 0.4 / K + phase[x // (4 * K)]) * 0.8) * 0.6
+    fissures = []
+    for _ in range(6 * K):
+        x, y, n = r.randrange(N), r.randrange(N), r.randint(3 * K, 6 * K)
+        for k in range(n):
+            hm[(y + k) % N, x] -= 1.2
+            fissures.append((x, (y + k) % N))
+    paint_lit(t, 0, 0, hm, rnd_field(r, N, N, 0.3), pal, 2, 3, strength=1.4, relief=0.9)
+    if glow:
+        for (x, y) in fissures[: len(fissures) // 2]:
+            t.fput(x, y, glow)
+    if glints:
+        for _ in range(3 * K):
+            t.fput(r.randrange(N), r.randrange(N), glints)
+    t.save(name)
+    return t
+
+
+def world_blocks():
+    # --- Серебрянник ---
+    bark(201, SILVER_BARK, "block/silverwood_log", glints=0xBFF4FF)
+    t = Tex(202)
+    for x in range(16):
+        col = 3 if x % 3 else 2
+        for y in range(16):
+            t.put(x, y, SILVER_WOOD[col + (1 if t.rnd.random() < 0.1 else 0)])
+    t.save("block/stripped_silverwood_log")
+    for name, barked in (("block/silverwood_log_top", True), ("block/stripped_silverwood_log_top", False)):
+        t = Tex(203 if barked else 204)
+        for y in range(16):
+            for x in range(16):
+                d = math.hypot(x - 7.5, y - 7.5) * (0.92 + 0.16 * t.rnd.random())
+                ringc = SILVER_PLANK[4] if int(d * 0.8) % 2 == 0 else SILVER_PLANK[3]
+                if d < 1.6:
+                    ringc = SILVER_PLANK[2]
+                t.put(x, y, ringc)
+        if barked:
+            t.frame(0, 0, 16, 16, SILVER_BARK[3], SILVER_BARK[1])
+            for i in range(0, 16, 3):
+                t.put(i, 0, SILVER_BARK[4])
+                t.put(15, i, SILVER_BARK[2])
+        else:
+            t.frame(0, 0, 16, 16, SILVER_WOOD[5], SILVER_WOOD[2])
+        t.save(name)
+    t = Tex(205)
+    for board in range(4):
+        seam = (board * 7 + 3) % 16
+        base = 3 if board % 2 == 0 else 2
+        for y in range(board * 4, board * 4 + 4):
+            for x in range(16):
+                v = base + (1 if t.rnd.random() < 0.1 else 0)
+                if y == board * 4 + 3:
+                    v = 1
+                if x == seam and y != board * 4 + 3:
+                    v = 1
+                t.put(x, y, SILVER_PLANK[v])
+        for _ in range(3):  # волокно: тёмные штрихи вдоль доски
+            x, y = t.rnd.randrange(16), board * 4 + t.rnd.randrange(0, 3)
+            for dx in range(t.rnd.randint(3, 6)):
+                if (x + dx) % 16 != seam:
+                    t.put((x + dx) % 16, y, SILVER_PLANK[base - 1])
+    t.save("block/silverwood_planks")
+    leaves(206, SILVER_LEAF, "block/silverwood_leaves", sparkle=SILVER_LEAF[5])
+    t = Tex(207)
+    t.pattern(3, 1, ["...##.##..",
+                     "..#LL#LL#.",
+                     ".#LLlLLlL#",
+                     ".#LlLLLlL#",
+                     "..#LLlLL#.",
+                     "...##S##..",
+                     ".....S....",
+                     "....sS....",
+                     ".....Ss...",
+                     ".....S....",
+                     "....sS....",
+                     ".....S....",
+                     "...s.S.s..",
+                     "....sss...",
+                     ], {"#": SILVER_LEAF[1], "L": SILVER_LEAF[3], "l": SILVER_LEAF[4], "S": SILVER_BARK[4], "s": SILVER_BARK[2]})
+    t.put(6, 3, 0xE8FFFF)
+    t.save("block/silverwood_sapling")
+
+    # --- Скверна ---
+    t = Tex(211)
+    t.noise(CORRUPT_GRASS, 2, 3)
+    for _ in range(4):  # прожилки Скверны
+        x, y = t.rnd.randrange(16), t.rnd.randrange(16)
+        for i in range(5):
+            t.put((x + i) % 16, (y + (i // 2) * t.rnd.choice((1, -1))) % 16, CORRUPT[4] if i % 2 else CORRUPT[3])
+    t.save("block/corrupted_grass_top")
+    t = Tex(212)
+    t.noise(DIRT, 2, 3)
+    for _ in range(6):
+        t.put(t.rnd.randrange(16), t.rnd.randrange(5, 16), CORRUPT[3])
+    for x in range(16):
+        depth = 3 + (1 if t.rnd.random() < 0.45 else 0) + (1 if t.rnd.random() < 0.15 else 0)
+        for y in range(depth):
+            t.put(x, y, CORRUPT_GRASS[t.rnd.choice((2, 3, 4))])
+        t.put(x, depth, CORRUPT_GRASS[1])
+    t.save("block/corrupted_grass_side")
+    leaves(213, CORRUPT, "block/corrupted_leaves", holes=0.2, sparkle=CORRUPT[5])
+    bark(214, [mix(0x1A1418, c, 0.55) for c in CORRUPT], "block/corrupted_log", glow=CORRUPT[5])
+    t = Tex(215)
+    for y in range(16):
+        for x in range(16):
+            d = max(abs(x - 7.5), abs(y - 7.5))
+            t.put(x, y, mix(0x1A1418, CORRUPT[2 if int(d) % 2 else 1], 0.6))
+    t.rect(6, 6, 10, 10, CORRUPT[4])
+    t.rect(7, 7, 9, 9, CORRUPT[5])
+    t.frame(0, 0, 16, 16, mix(0x1A1418, CORRUPT[1], 0.4), 0x100C10)
+    t.save("block/corrupted_log_top")
+    t = Tex(216)
+    t.noise(CORRUPT, 2, 2)
+    for _ in range(7):  # пузыри
+        x, y = t.rnd.randrange(1, 14), t.rnd.randrange(1, 14)
+        t.put(x, y, CORRUPT[5])
+        t.put(x + 1, y, CORRUPT[4])
+        t.put(x, y + 1, CORRUPT[4])
+        t.put(x + 1, y + 1, CORRUPT[1])
+    t.save("block/corrupted_ooze")
+
+    # --- Руды ---
+    salt = [0x6A5A5E, 0xB8A4A8, 0xDCCCCE, 0xF0E4E4, 0xFFFFFF]
+    spots = [(2, 2), (9, 3), (5, 8), (11, 10), (2, 12)]
+    for name, deep in (("block/salt_ore", False), ("block/deepslate_salt_ore", True)):
+        t = deepslate_base(221) if deep else stone_base(221, GREY)
+        for (x, y) in spots:
+            ore_spot(t, x, y, salt, ("##", "##"))
+        t.save(name)
+    t = deepslate_base(222)
+    star = [0x2A2A3A, 0x8A7A40, 0xD8C060, 0xFFF2A0, 0xFFFFFF]
+    for (x, y) in ((3, 3), (10, 5), (6, 10), (12, 12)):
+        ore_spot(t, x, y, star, (".#.", "###", ".#."))
+    t.put(1, 9, star[3])
+    t.put(14, 1, star[3])
+    t.save("block/star_ore")
+    t = stone_base(223, GREY)
+    cinnabar = [0x3A1010, 0x8A2418, 0xC83A28, 0xE86048, 0xF89880]
+    for (x, y) in ((2, 3), (10, 2), (6, 9), (12, 11)):
+        ore_spot(t, x, y, cinnabar)
+    for (x, y) in ((8, 6), (3, 13), (14, 7)):  # капли ртути
+        t.put(x, y, 0xE8ECF4)
+        t.put(x + 1, y, 0xA0A8B8)
+        t.put(x, y + 1, 0x707888)
+    t.save("block/mercury_stone")
+
+    # --- Камни Изнанки ---
+    t = stone_base(231, LILAC)
+    for _ in range(4):
+        x, y = t.rnd.randrange(16), t.rnd.randrange(16)
+        for i in range(4):
+            t.put((x + i) % 16, (y + i // 2) % 16, LILAC[0])
+    t.save("block/underside_stone")
+    t = Tex(232)
+    t.noise(MOSS, 2, 3)
+    for _ in range(6):
+        t.put(t.rnd.randrange(16), t.rnd.randrange(16), MOSS[5])
+    for _ in range(3):
+        t.put(t.rnd.randrange(16), t.rnd.randrange(16), 0xBFF4FF)
+    t.save("block/underside_moss_top")
+    t = stone_base(233, LILAC)
+    for x in range(16):
+        depth = 2 + (1 if t.rnd.random() < 0.5 else 0) + (2 if t.rnd.random() < 0.15 else 0)
+        for y in range(depth):
+            t.put(x, y, MOSS[t.rnd.choice((2, 3, 4))])
+        t.put(x, depth, MOSS[1])
+    t.save("block/underside_moss_side")
+    t = Tex(234)
+    t.noise(STONE, 1, 2)
+    blotches(t, STONE, 20, idx=(0, 3))
+    for _ in range(3):  # эфирные жилы
+        x, y = t.rnd.randrange(16), t.rnd.randrange(16)
+        for i in range(7):
+            x += t.rnd.choice((-1, 0, 1))
+            y += 1
+            t.put(x % 16, y % 16, RUNE[2] if i % 3 else RUNE[3])
+    t.save("block/ether_stone")
+    t = stone_base(235, GREY)
+    t.frame(1, 1, 15, 15, GREY[5], GREY[1])
+    for y in range(16):
+        for x in range(16):
+            d = math.hypot(x - 7.5, y - 7.5)
+            if 3.2 < d < 4.6:
+                t.put(x, y, RUNE[2] if (x + y) % 3 else RUNE[3])
+    t.put(7, 7, RUNE[4])
+    t.put(8, 8, RUNE[3])
+    t.save("block/node_stone")
+
+
+
+# ---------- блоки мира подробнее (п. 4.64) ----------
+# Руды раньше — квадратики 2×2 в заданных точках («горошек» сеткой); теперь — неровные самородки разной величины,
+# разбросанные без сетки, с бликом сверху слева, тенью снизу справа и тёмной каймой, утопленной в камень. Камень
+# и мох Изнанки — с рельефом, трещинами и пятнами; торцы брёвен — кольца с волнистостью, трещины и кора; слизь —
+# круглые пузыри; цветы — со стеблем, листьями и тенями лепестков.
+
+def _spread_points(rnd, n, min_d, N=16, tries=400, margin=0):
+    pts = []
+    for _ in range(tries):
+        if len(pts) >= n:
+            break
+        x, y = rnd.uniform(margin, N - margin), rnd.uniform(margin, N - margin)
+        ok = True
+        for (px_, py_) in pts:
+            dx = min(abs(x - px_), N - abs(x - px_))
+            dy = min(abs(y - py_), N - abs(y - py_))
+            if dx * dx + dy * dy < min_d * min_d:
+                ok = False
+                break
+        if ok:
+            pts.append((x, y))
+    return pts
+
+
+def _blob(rnd, cx, cy, size, N=16, taken=None):
+    """Округлое пятно примерно из size пикселей: овал случайной вытянутости и наклона с неровным краем
+    (с заворотом краёв текстуры); клетки, уже занятые другими пятнами, пропускаются."""
+    ang = rnd.uniform(0, math.pi)
+    stretch = rnd.uniform(1.0, 1.6)
+    r0 = math.sqrt(size / math.pi)
+    ca, sa = math.cos(ang), math.sin(ang)
+    cand = []
+    for dy in range(-4, 5):
+        for dx in range(-4, 5):
+            x, y = math.floor(cx) + dx, math.floor(cy) + dy
+            ux, uy = x + 0.5 - cx, y + 0.5 - cy
+            u, v = ux * ca + uy * sa, -ux * sa + uy * ca
+            d = math.hypot(u / stretch, v * stretch ** 0.5) + rnd.uniform(-0.25, 0.25)
+            cand.append((d, (x % N, y % N)))
+    cand.sort()
+    cells = set()
+    for d, p in cand:
+        if len(cells) >= size:
+            break
+        if taken is None or p not in taken:
+            cells.add(p)
+    return cells
+
+
+def ore_nuggets(t, pal, count, sizes, seed, min_d=4.2, glint=None, rim_k=0.6):
+    """Самородки руды на готовом камне: pal — 5 тонов (кайма, тень, середина, свет, блик)."""
+    rnd = random.Random(seed)
+    N = t.W
+    taken = set()
+    for (cx, cy) in _spread_points(rnd, count, min_d, N):
+        cells = _blob(rnd, cx, cy, rnd.randint(*sizes), N, taken)
+        taken |= cells
+        # кайма: камень вокруг темнее, сильнее снизу справа (самородок утоплен)
+        for (x, y) in cells:
+            for dx, dy, k in ((1, 0, 1.0), (0, 1, 1.0), (1, 1, 0.8), (-1, 0, 0.45), (0, -1, 0.45)):
+                p = ((x + dx) % N, (y + dy) % N)
+                if p not in cells and p not in taken:
+                    t.fput(p[0], p[1], mix(t.fget(*p), pal[0], rim_k * k))
+        for (x, y) in cells:
+            top = ((x, (y - 1) % N) not in cells)
+            left = (((x - 1) % N, y) not in cells)
+            bottom = ((x, (y + 1) % N) not in cells)
+            right = (((x + 1) % N, y) not in cells)
+            # самородок светлый целиком: блик в верхнем левом углу, свет по верхней и левой кромке, середина,
+            # чуть темнее — нижняя и правая кромка; от камня его отделяет тень-кайма снаружи
+            if top and left:
+                c = pal[4]
+            elif top or left:
+                c = pal[3]
+            elif bottom and right:
+                c = pal[1]
+            elif bottom or right:
+                c = mix(pal[2], pal[1], 0.5)
+            else:
+                c = pal[2]
+            t.fput(x, y, c)
+        if glint is not None and len(cells) >= 4:
+            x, y = min(cells, key=lambda p: p[0] + p[1])
+            t.fput(x, y, glint)
+    return taken
+
+
+def underside_stone_tex(seed, name, moss_rows=0):
+    """Камень Изнанки: сиреневый, слоистый (наклонные пласты), с трещинами, тёмными порами и редкими бледными
+    искрами кристаллов. moss_rows > 0 — бок с моховой шапкой и свисающими нитями."""
+    t = Tex(seed)
+    r, N, K = t.rnd, t.W, t.k
+    ys, xs = np.mgrid[0:N, 0:N]
+    hm = np.sin((ys + xs * 0.35) * (2 * math.pi / (5.3 * K))) * 0.35
+    hm += bumps(r, N, N, 14 * K * K, 1.0 * K, 2.2 * K, 0.8) + bumps(r, N, N, 18 * K * K, 0.4 * K, 0.8 * K, 0.25)
+    for _ in range(3):  # трещины
+        x, y = r.randrange(N), r.randrange(N)
+        for i in range(r.randint(4, 7) * K):
+            hm[y % N, x % N] -= 1.0
+            x += r.choice((1, 1, 0))
+            y += r.choice((0, 1, -1, 0))
+    paint_lit(t, 0, 0, hm, rnd_field(r, N, N, 0.35), LILAC, 2, 3, strength=1.5, relief=0.9)
+    for _ in range(4 * K):  # поры
+        x, y = r.randrange(N), r.randrange(N)
+        t.fput(x, y, mix(t.fget(x, y), LILAC[0], 0.6))
+    for _ in range(2 * K):  # искры кристалла
+        x, y = r.randrange(N), r.randrange(N)
+        t.fput(x, y, 0xD8F4FF)
+        t.fput((x + 1) % N, y, mix(t.fget((x + 1) % N, y), 0xA8D8F0, 0.5))
+    if moss_rows:
+        for x in range(N):
+            depth = moss_rows + (1 if r.random() < 0.5 else 0) + (1 if r.random() < 0.2 else 0)
+            for y in range(depth):
+                tone = 4 if y == 0 else (3 if y < depth - 1 else 2)
+                if r.random() < 0.18:
+                    tone = max(1, tone - 1)
+                t.fput(x, y, MOSS[tone])
+            t.fput(x, depth, MOSS[1])
+            if r.random() < 0.22:  # свисающие нити мха
+                for y in range(depth + 1, min(N, depth + r.randint(2, 4))):
+                    t.fput(x, y, MOSS[2] if y < depth + 2 else MOSS[1])
+        for _ in range(2):
+            t.fput(r.randrange(N), r.randrange(2), 0xBFF4FF)
+    t.save(name)
+    return t
+
+
+def moss_top_tex(seed, name):
+    """Мох Изнанки сверху: кочки (рельеф бугров), тени между ними, светлые кончики и редкие светящиеся споры."""
+    t = Tex(seed)
+    r, N, K = t.rnd, t.W, t.k
+    hm = bumps(r, N, N, 30 * K * K, 0.8 * K, 1.6 * K, 1.0, sign=1) + bumps(r, N, N, 20 * K * K, 0.4 * K, 0.7 * K, 0.3)
+    paint_lit(t, 0, 0, hm, rnd_field(r, N, N, 0.35), MOSS, 2, 3, strength=1.7, relief=1.0)
+    for _ in range(3 * K):
+        x, y = r.randrange(N), r.randrange(N)
+        t.fput(x, y, MOSS[5])
+    for _ in range(2):
+        x, y = r.randrange(N), r.randrange(N)
+        t.fput(x, y, 0xBFF4FF)
+        t.fput((x + 1) % N, y, mix(t.fget((x + 1) % N, y), 0x8FE0E8, 0.5))
+    t.save(name)
+
+
+def log_top_tex(seed, name, rings, bark_pal=None, core=None, glow=None, cracks=2):
+    """Торец бревна: годичные кольца (круги с волнистостью, светлое/тёмное чередование), трещины от сердцевины,
+    сердцевина; bark_pal — кора по краю (неровная, с бороздками), иначе — светлая строганая кромка."""
+    t = Tex(seed)
+    r, N = t.rnd, t.W
+    c = (N - 1) / 2
+    wob = [r.uniform(-0.35, 0.35) for _ in range(8)]
+    for y in range(N):
+        for x in range(N):
+            a = math.atan2(y - c, x - c)
+            d = math.hypot(x - c, y - c) * 16 / N + sum(w * math.sin(a * (i + 2) + i) for i, w in enumerate(wob)) * 0.4
+            band = d * 0.95
+            tone = 4 if int(band) % 2 == 0 else 3
+            if band % 1 < 0.22:
+                tone = 2  # тонкая тёмная граница кольца
+            t.fput(x, y, rings[tone])
+    for _ in range(cracks):  # трещины от сердцевины
+        a = r.uniform(0, 2 * math.pi)
+        for k in range(int(2 * N / 16), int(6.5 * N / 16)):
+            x, y = int(round(c + math.cos(a) * k)), int(round(c + math.sin(a) * k))
+            t.fput(x, y, rings[1])
+            a += r.uniform(-0.15, 0.15)
+    core_c = core if core is not None else rings[2]
+    for (dx, dy) in ((0, 0), (1, 0), (0, 1), (1, 1)):
+        t.fput(int(c) + dx, int(c) + dy, core_c)
+    if glow is not None:
+        t.fput(int(c), int(c), glow)
+    if bark_pal:
+        for i in range(N):
+            for (x, y) in ((i, 0), (i, N - 1), (0, i), (N - 1, i)):
+                t.fput(x, y, bark_pal[r.choice((2, 3, 3, 4))])
+            if r.random() < 0.3:  # кора местами толще — на два пикселя
+                for (x, y) in ((i, 1), (i, N - 2), (1, i), (N - 2, i)):
+                    if r.random() < 0.5:
+                        t.fput(x, y, bark_pal[1])
+        for i in range(0, N, 3):
+            t.fput(i, 0, bark_pal[1])
+            t.fput(N - 1, i, bark_pal[1])
+    else:
+        for i in range(N):
+            for (x, y) in ((i, 0), (0, i)):
+                t.fput(x, y, rings[5])
+            for (x, y) in ((i, N - 1), (N - 1, i)):
+                t.fput(x, y, rings[2])
+    t.save(name)
+
+
+def ooze_tex(seed, name):
+    """Скверная слизь: вязкие разводы и круглые пузыри с бликом и тёмной каймой."""
+    t = Tex(seed)
+    r, N, K = t.rnd, t.W, t.k
+    ys, xs = np.mgrid[0:N, 0:N]
+    hm = np.sin(xs * (2 * math.pi / N) * 2 + np.sin(ys * (2 * math.pi / N) * 3) * 1.2) * 0.4 + bumps(r, N, N, 12 * K * K, 1.0 * K, 2.0 * K, 0.6)
+    paint_lit(t, 0, 0, hm, rnd_field(r, N, N, 0.3), CORRUPT, 1, 3, strength=1.6, relief=0.8)
+    for (bx, by) in _spread_points(r, 6, 4.0, N):
+        rad = r.choice((1.0, 1.3, 1.6)) * K
+        for y in range(N):
+            for x in range(N):
+                dx = min(abs(x + 0.5 - bx), N - abs(x + 0.5 - bx))
+                dy = min(abs(y + 0.5 - by), N - abs(y + 0.5 - by))
+                d = math.hypot(dx, dy)
+                if d <= rad:
+                    up = (y + 0.5 - by) < 0 and (x + 0.5 - bx) < 0
+                    t.fput(x, y, CORRUPT[4] if d < rad * 0.55 else (CORRUPT[3] if not up else CORRUPT[5]))
+                elif d <= rad + 0.8:
+                    t.fput(x, y, mix(t.fget(x, y), CORRUPT[0], 0.55))
+        t.fput(int(bx - rad * 0.4) % N, int(by - rad * 0.4) % N, 0xF0C8FF)
+    t.save(name)
+
+
+def flower_tex(name, petals, centre, stem=None, leaf=None, glow=None, kind="daisy"):
+    """Цветок крестом 16×16: стебель с двумя листьями, лепестки с тенью внизу и светом сверху, сердцевина."""
+    t = Tex(seed_of(name))
+    stem = stem or [0x163A14, 0x24561E, 0x347A2A, 0x4C9A3A]
+    leaf = leaf or [0x14361A, 0x225A26, 0x348034, 0x52A04A]
+    # стебель
+    for y in range(8, 16):
+        x = 7 + (1 if y in (11, 12) else 0)
+        t.put(x, y, stem[2])
+        t.put(x + 1, y, stem[1] if y > 9 else stem[2])
+    # листья: левый ниже, правый выше
+    for (x, y, c) in ((5, 12, 2), (4, 11, 3), (3, 11, 2), (6, 12, 1), (4, 12, 1),
+                      (10, 10, 2), (11, 9, 3), (12, 9, 2), (9, 10, 1), (11, 10, 1)):
+        t.put(x, y, leaf[c])
+    cx, cy = 7.5, 5.5
+    if kind == "daisy":
+        for a in range(8):
+            ang = a * math.pi / 4 + 0.2
+            for k in (1.6, 2.6, 3.4):
+                x, y = int(round(cx + math.cos(ang) * k)), int(round(cy + math.sin(ang) * k))
+                shade = petals[3] if math.sin(ang) < -0.2 else petals[1] if math.sin(ang) > 0.5 else petals[2]
+                t.put(x, y, shade if k < 3.3 else petals[1])
+    elif kind == "bell":  # поникший колокольчик
+        for (x, y, c) in ((6, 3, 2), (7, 3, 3), (8, 3, 3), (9, 3, 2), (5, 4, 2), (6, 4, 3), (7, 4, 3), (8, 4, 2), (9, 4, 2),
+                          (10, 4, 1), (5, 5, 1), (6, 5, 2), (7, 5, 2), (8, 5, 2), (9, 5, 1), (10, 5, 1), (5, 6, 1), (7, 6, 1),
+                          (9, 6, 1), (8, 2, 2), (7, 2, 2)):
+            t.put(x, y, petals[c])
+    elif kind == "corpse":  # мясистые лепестки с пятнами
+        for (x, y, c) in ((5, 3, 2), (6, 2, 3), (7, 2, 3), (8, 2, 3), (9, 2, 2), (10, 3, 2), (4, 4, 2), (5, 4, 3), (10, 4, 2),
+                          (11, 4, 1), (4, 5, 1), (5, 5, 2), (10, 5, 1), (11, 5, 1), (4, 6, 1), (5, 7, 1), (6, 7, 1), (9, 7, 1),
+                          (10, 7, 1), (11, 6, 1), (6, 3, 2), (9, 3, 2)):
+            t.put(x, y, petals[c])
+        for (x, y) in ((6, 2), (10, 4), (5, 6)):
+            t.put(x, y, petals[0])
+    for (x, y, c) in ((7, 5, 1), (8, 5, 1), (7, 6, 0), (8, 6, 0), (7, 4, 2), (8, 4, 1)):
+        if kind != "bell":
+            t.put(x, y, centre[c])
+    if glow is not None:
+        for (x, y) in ((7, 4), (8, 5), (6, 6), (9, 3)):
+            t.put(x, y, glow)
+    t.save(name)
+
+
+def ether_bridge_tex():
+    """Плита Эфирного моста (п. 4.80): полупрозрачное голубое стекло эфира — светлая кайма, огранка ромбом, искры;
+    мерцающая (fading) — бледнее, кайма с разрывами: плита вот-вот растает."""
+    for name, fade in (("block/ether_bridge", False), ("block/ether_bridge_fading", True)):
+        t = Tex(seed_of(name))
+        base, edge, rune = (0x3AA8D0, 0x9CF0FF, 0xD8FCFF)
+        for y in range(16):
+            for x in range(16):
+                d = min(x, y, 15 - x, 15 - y)
+                if d == 0:
+                    if fade and (x + y) % 3 == 0:
+                        t.put(x, y, base, 70)
+                    else:
+                        t.put(x, y, edge, 150 if fade else 235)
+                elif d == 1:
+                    t.put(x, y, mix(base, edge, 0.5), 90 if fade else 150)
+                else:
+                    t.put(x, y, base, 45 if fade else 95)
+        for i in range(6):  # огранка ромбом
+            for (x, y) in ((7 - i, 2 + i), (8 + i, 2 + i), (7 - i, 13 - i), (8 + i, 13 - i)):
+                if 2 <= x <= 13:
+                    t.put(x, y, rune, 120 if fade else 210)
+        for (x, y) in ((3, 3), (12, 3), (3, 12), (12, 12)):
+            t.put(x, y, 0xFFFFFF, 140 if fade else 240)
+        t.save(name)
+
+
+def world_blocks_hd():
+    """Переписывает слабые текстуры блоков мира (после world_blocks; разрешение 16×16)."""
+    # руды
+    salt = [0x241C20, 0xA89498, 0xD2C2C4, 0xEADEDE, 0xFFFFFF]
+    for name, deep in (("block/salt_ore", False), ("block/deepslate_salt_ore", True)):
+        t = deepslate_base(221) if deep else stone_base(221, GREY)
+        ore_nuggets(t, salt, 5, (5, 8), 2211 + deep, min_d=5.0, glint=0xFFFFFF)
+        t.save(name)
+    t = deepslate_base(222)
+    star = [0x14141E, 0x8A7A40, 0xD0B85A, 0xF4E08C, 0xFFF8D0]
+    cells = ore_nuggets(t, star, 4, (5, 7), 2221, min_d=5.4, glint=0xFFFFFF, rim_k=0.5)
+    rnd = random.Random(2222)
+    for _ in range(4):  # мерцающие крупинки звёздного серебра между самородками
+        x, y = rnd.randrange(16), rnd.randrange(16)
+        if (x, y) not in cells:
+            t.put(x, y, star[3])
+    t.save("block/star_ore")
+    t = stone_base(223, GREY)
+    cinnabar = [0x2A0A0A, 0x8A2418, 0xC83A28, 0xE86048, 0xF8A890]
+    cells = ore_nuggets(t, cinnabar, 4, (5, 8), 2231, min_d=5.2, glint=0xFFD0C0)
+    rnd = random.Random(2232)
+    drops = 0
+    for _ in range(40):  # капли ртути — круглые, с бликом, рядом с киноварью
+        if drops >= 3:
+            break
+        x, y = rnd.randrange(15), rnd.randrange(15)
+        if {(x, y), (x + 1, y), (x, y + 1), (x + 1, y + 1)} & cells:
+            continue
+        t.put(x, y, 0xF4F6FA)
+        t.put(x + 1, y, 0xB8C0CC)
+        t.put(x, y + 1, 0x9098A8)
+        t.put(x + 1, y + 1, 0x5A6070)
+        drops += 1
+    t.save("block/mercury_stone")
+    # Изнанка
+    underside_stone_tex(231, "block/underside_stone")
+    underside_stone_tex(233, "block/underside_moss_side", moss_rows=2)
+    moss_top_tex(232, "block/underside_moss_top")
+    # торцы брёвен
+    log_top_tex(203, "block/silverwood_log_top", SILVER_PLANK, bark_pal=SILVER_BARK, core=SILVER_PLANK[1], glow=0xBFF4FF)
+    log_top_tex(204, "block/stripped_silverwood_log_top", SILVER_PLANK, core=SILVER_PLANK[1])
+    dark_rings = [mix(0x1A1418, c, 0.6) for c in CORRUPT]
+    log_top_tex(215, "block/corrupted_log_top", dark_rings, bark_pal=[mix(0x1A1418, c, 0.45) for c in CORRUPT],
+                core=CORRUPT[4], glow=CORRUPT[5], cracks=3)
+    ooze_tex(216, "block/corrupted_ooze")
+    # цветы
+    flower_tex("block/purity_flower", [0x9AA0B0, 0xC8CCD8, 0xEEF0F6, 0xFFFFFF], [0x8A6A10, 0xD8A830, 0xF0D060])
+    flower_tex("block/corpse_flower", [0x3A0A12, 0x7A1A28, 0xA83040, 0xD05868], [0x1A0A0A, 0x3A1A10, 0x6A3A20],
+               stem=[0x1E2A14, 0x2E3E1E, 0x46562C, 0x5E7038], leaf=[0x1A2414, 0x2A3A1E, 0x3E522A, 0x566C38], kind="corpse")
+    flower_tex("block/night_bloom", [0x141C46, 0x243278, 0x3A52A8, 0x5A78D0], [0x1A2030, 0x2A3450, 0x405078], kind="bell")
+    flower_tex("block/night_bloom_lit", [0x3A4A8A, 0x6A82D0, 0xA8C0F4, 0xE0ECFF], [0x8A8A40, 0xD8D070, 0xFFF8B0],
+               glow=0xFFFFFF, kind="bell")
+
+
+# ---------- Часть 3, партия B: значки предметов — инструменты, броня, слитки, осколки, пыль ----------
+# Значок задаётся маской материалов. Тон каждого пикселя считается сам: кромка сверху и слева светлее, снизу и справа
+# темнее (свет сверху слева, как у ванильных значков), вокруг — обводка самым тёмным тоном соседнего материала.
+
+ETHER_STEEL = [0x161A26, 0x34405A, 0x56688A, 0x86A0C2, 0xBCD2EC, 0xF0F8FF]
+ARMOR_STEEL = [0x141A28, 0x2C3850, 0x485C7C, 0x6C84A6, 0x98AEC8, 0xC4D4E6]
+VOID = [0x0A0612, 0x1E1432, 0x342452, 0x50387A, 0x7C5CAE, 0xB89AE4]
+STARSILVER = [0x1E2430, 0x48566A, 0x7A8CA4, 0xAEC0D6, 0xD8E6F4, 0xFFFFFF]
+HANDLE = [0x140A06, 0x2E1C10, 0x4C3220, 0x6A4A30, 0x86623E, 0xA07A50]
+
+
+def seed_of(name):
+    return sum(ord(c) * (i + 1) for i, c in enumerate(name))
+
+
+ICON_SCALE = 2  # значки предметов — 32×32 (п. 4.42)
+
+
+class Icon:
+    """Значок предмета. Координаты set/ascii/glints — в единицах дизайна (16), рисуется в 32×32: формы-функции
+    сэмплируются в полном разрешении, маски удваиваются со скруглением углов; объём «подушкой» и обводка — 1 пиксель."""
+
+    def __init__(self, seed, k=None):
+        self.k = ICON_SCALE if k is None else k
+        self.N = 16 * self.k
+        self.cells = {}  # настоящие пиксели (X, Y) -> (материал, тон или None)
+        self.rnd = random.Random(seed)
+
+    def fset(self, X, Y, mat, tone=None):
+        if 0 <= X < self.N and 0 <= Y < self.N:
+            self.cells[(X, Y)] = (mat, tone)
+
+    def set(self, x, y, mat, tone=None):
+        for dy in range(self.k):
+            for dx in range(self.k):
+                self.fset(x * self.k + dx, y * self.k + dy, mat, tone)
+
+    def ascii(self, rows, mats, x0=0, y0=0):
+        """rows — строки маски; mats — {символ: (палитра, тон|None)}. При k = 2 выпуклые углы скругляются."""
+        grid = {}
+        for dy, row in enumerate(rows):
+            for dx, ch in enumerate(row):
+                if ch in mats:
+                    grid[(x0 + dx, y0 + dy)] = ch
+        k = self.k
+        for (x, y), ch in grid.items():
+            pal, tone = mats[ch]
+            for sy in range(k):
+                for sx in range(k):
+                    if k > 1 and (sx in (0, k - 1)) and (sy in (0, k - 1)):
+                        ox, oy = (-1 if sx == 0 else 1), (-1 if sy == 0 else 1)
+                        if (x + ox, y) not in grid and (x, y + oy) not in grid and (x + ox, y + oy) not in grid:
+                            continue
+                    self.fset(x * k + sx, y * k + sy, pal, tone)
+
+    def shape(self, fn):
+        """fn(x, y) -> (палитра, тон|None) или None; x, y — в единицах дизайна, сэмплируется в полном разрешении."""
+        for Y in range(self.N):
+            for X in range(self.N):
+                r = fn((X + 0.5) / self.k, (Y + 0.5) / self.k)
+                if r:
+                    self.fset(X, Y, *r)
+
+    def render(self, name, outline=True, glints=()):
+        """glints — искры (x, y, цвет) в единицах дизайна поверх, без обводки."""
+        t = Tex(0, 16, 16, k=self.k)
+        N = self.N
+        same = lambda p, pal: p in self.cells and self.cells[p][0] is pal
+        dist, queue = {}, []
+        for (x, y), (pal, _) in self.cells.items():
+            if any(not same((x + dx, y + dy), pal) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                dist[(x, y)] = 1
+                queue.append((x, y))
+        head = 0
+        while head < len(queue):
+            x, y = queue[head]
+            head += 1
+            pal = self.cells[(x, y)][0]
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                n = (x + dx, y + dy)
+                if n not in dist and same(n, pal):
+                    dist[n] = dist[(x, y)] + 1
+                    queue.append(n)
+        hm = np.zeros((N, N))
+        for (x, y), d in dist.items():
+            hm[y, x] = math.sqrt(min(d, 4 * self.k) / self.k)
+        diff, spec = light(hm, 1.1 * self.k, wrap=False)
+        for (x, y), (pal, tone) in self.cells.items():
+            if tone is None:
+                v = 0.3 + 0.7 * diff[y, x]
+                tone = int(round(1.0 + v * 3.6 + spec[y, x] * 1.6 + BAYER[y % 2, x % 2] * 0.3))
+                tone = max(1, min(5, tone))
+            t.fput(x, y, pal[tone])
+        if outline:
+            for Y in range(N):
+                for X in range(N):
+                    if (X, Y) in self.cells:
+                        continue
+                    near = [self.cells[(X + dx, Y + dy)][0] for dy in (-1, 0, 1) for dx in (-1, 0, 1)
+                            if (X + dx, Y + dy) in self.cells]
+                    if near:
+                        t.fput(X, Y, min(p[0] for p in near))
+        for (x, y, c) in glints:
+            K = self.k
+            t.fput(x * K, y * K, c)
+            if K > 1:
+                for (dx, dy) in ((1, 0), (0, 1), (-1, 0), (0, -1)):
+                    t.fput(x * K + dx, y * K + dy, mix(c, t.fget(min(N - 1, max(0, x * K + dx)), min(N - 1, max(0, y * K + dy))), 0.5))
+        t.save(name)
+        return t
+
+
+def along(p, s, d):
+    """Координаты точки p в системе «вдоль d от s» и «поперёк»: (вдоль, поперёк)."""
+    px, py = p[0] - s[0], p[1] - s[1]
+    n = math.hypot(*d)
+    ux, uy = d[0] / n, d[1] / n
+    return px * ux + py * uy, -px * uy + py * ux
+
+
+def tool(name, kind, metal, accent):
+    ic = Icon(seed_of(name))
+    S, D = (2.6, 13.4), (1, -1)  # рукоять снизу слева вверх вправо
+
+    def handle(x, y, upto):
+        a, w = along((x, y), S, D)
+        if -0.6 <= a <= upto and abs(w) <= 0.55:
+            return (HANDLE, None)
+        return None
+
+    acc = [accent] * 6 if accent else None
+    if kind == "sword":
+        def fn(x, y):
+            a, w = along((x, y), S, D)
+            if 4.1 <= a <= 15.5 and abs(w) <= (1.25 if a < 13.6 else 1.25 * (15.5 - a) / 1.9):
+                if acc and abs(w) < 0.45 and 5.5 < a < 12.5:
+                    return (acc, 0)
+                return (metal, None)
+            if 3.0 <= a < 4.1 and abs(w) <= 3.0:
+                return (BRASS, None)
+            if 0.6 <= a < 3.0 and abs(w) <= 0.55:
+                return (HANDLE, None)
+            if -0.7 <= a < 0.6 and abs(w) <= 1.0:
+                return (BRASS, None)
+            return None
+        ic.shape(fn)
+    elif kind == "pickaxe":
+        C = (10.6, 5.4)
+
+        def fn(x, y):
+            a, w = along((x, y), C, (1, 1))
+            if abs(a) <= 7.2:
+                curve = -2.2 * (1 - (a / 7.2) ** 2)
+                thick = 0.6 + 0.9 * (1 - abs(a) / 7.2)
+                if abs(w - curve) <= thick:
+                    return (metal, None)
+            return handle(x, y, 10.8)
+        ic.shape(fn)
+    elif kind == "axe":
+        def fn(x, y):
+            a, w = along((x, y), S, D)
+            if 7.2 <= a <= 12.6 and -5.6 <= w <= -0.3:
+                spread = 0.55 * (-w)
+                if 9.9 - 1.4 - spread <= a <= 9.9 + 1.4 + spread * 0.9:
+                    return (metal, None)
+            if 8.6 <= a <= 10.6 and 0.3 < w <= 1.8:
+                return (metal, None)
+            return handle(x, y, 12.2)
+        ic.shape(fn)
+    elif kind == "shovel":
+        def fn(x, y):
+            a, w = along((x, y), S, D)
+            if 9.0 <= a <= 15.2:
+                half = 2.6 * math.sqrt(max(0.0, 1 - ((a - 11.6) / 3.6) ** 2)) if a > 11.6 else 2.6
+                if abs(w) <= half:
+                    return (metal, None)
+            if 8.0 <= a < 9.0 and abs(w) <= 1.2:
+                return (BRASS, None)
+            return handle(x, y, 8.0)
+        ic.shape(fn)
+    if accent and kind != "sword":
+        K = ic.k
+        mid = sorted((c for c, (pal, _) in ic.cells.items() if pal is metal), key=lambda c: (c[0] / K - 10) ** 2 + (c[1] / K - 5) ** 2)
+        for c in mid[:2 * K * K]:
+            ic.fset(c[0], c[1], acc, 0)
+    ic.render(name)
+
+
+ARMOR = {
+    "helmet": ["................",
+               "................",
+               ".....MMMMMM.....",
+               "....MMMMMMMM....",
+               "...MMMMXXMMMM...",
+               "..MMMMMXXMMMMM..",
+               "..MMMMMMMMMMMM..",
+               "..MMMMMMMMMMMM..",
+               "..MMM......MMM..",
+               "..MMM......MMM..",
+               "..MM........MM..",
+               "................"],
+    "chestplate": ["................",
+                   ".MMMM......MMMM.",
+                   ".MMMMM....MMMMM.",
+                   ".MMMMMMMMMMMMMM.",
+                   ".MMMMMMXXMMMMMM.",
+                   "..MMMMMXXMMMMM..",
+                   "...MMMMXXMMMM...",
+                   "...MMMMMMMMMM...",
+                   "...MMMMMMMMMM...",
+                   "...MMMMXXMMMM...",
+                   "...MMMMMMMMMM...",
+                   "...MMMMMMMMMM...",
+                   "....MMMMMMMM...."],
+    "leggings": ["................",
+                 "...MMMMMMMMMM...",
+                 "...MMMMXXMMMM...",
+                 "...MMMMMMMMMM...",
+                 "...MMMMMMMMMM...",
+                 "...MMMM..MMMM...",
+                 "...MMMM..MMMM...",
+                 "...MMMM..MMMM...",
+                 "...MMMM..MMMM...",
+                 "...MMMM..MMMM...",
+                 "...MMMM..MMMM...",
+                 "...MMMM..MMMM...",
+                 "...MMMM..MMMM...",
+                 "...MMMM..MMMM..."],
+    "boots": ["................",
+              "................",
+              "................",
+              "................",
+              "................",
+              "...MMM....MMM...",
+              "...MMM....MMM...",
+              "...MXM....MXM...",
+              "...MMM....MMM...",
+              "...MMM....MMM...",
+              "..MMMM....MMMM..",
+              ".MMMMM....MMMMM.",
+              ".MMMMM....MMMMM."],
+}
+
+
+# Значки брони (п. 4.56): силуэт как у ванильных значков, но детали и цвета — с 3D-брони (GearRenderers):
+# Эфирная сталь — сталь с золотой каймой, голубые кристаллы и нимб; Пустота — тёмная ткань, капюшон с глазами,
+# мантия и розовые руны. Светящиеся пиксели (G, C, R, E, s) GenIcons потом заставит пульсировать.
+ARMOR_ICONS = {
+    "ether_steel": {
+        "helmet": ["................",
+                   ".......TT.......",
+                   ".....MMTTMM.....",
+                   "..F.MMMMMMMM.F..",
+                   "..FFMMMMMMMMFF..",
+                   "...FMMMGGMMMF...",
+                   "...TTTTTTTTTT...",
+                   "...MMDDDDDDMM...",
+                   "...MMDDDDDDMM...",
+                   "...MMDDDDDDMM...",
+                   "...MMMDDDDMMM...",
+                   "....MM....MM....",
+                   "................"],
+        "chestplate": ["..C..........C..",
+                       ".CC..........CC.",
+                       ".TTTT......TTTT.",
+                       ".MMMMTTTTTTMMMM.",
+                       ".MMMMMMMMMMMMMM.",
+                       ".MMMMMMGGMMMMMM.",
+                       "..TMMMMGGMMMMT..",
+                       "...MMGMMMMGMM...",
+                       "...MMMMMMMMMM...",
+                       "...TTTTTTTTTT...",
+                       "...MMMMGGMMMM...",
+                       "...MMMMMMMMMM...",
+                       "....MMMMMMMM...."],
+        "leggings": ["................",
+                     "...TTTTTTTTTT...",
+                     "...TTTTGGTTTT...",
+                     "...MMMMMMMMMM...",
+                     "...MMMMTTMMMM...",
+                     "...MMMM..MMMM...",
+                     "...MMMM..MMMM...",
+                     "...MGMM..MMGM...",
+                     "...MMMM..MMMM...",
+                     "...MMMM..MMMM...",
+                     "...TTTT..TTTT...",
+                     "...MMMM..MMMM...",
+                     "...MMMM..MMMM...",
+                     "...MMMM..MMMM..."],
+        "boots": ["................",
+                  "................",
+                  "................",
+                  "..C........C....",
+                  "..CC.......CC...",
+                  "...MMM....MMM...",
+                  "...MGM....MGM...",
+                  "...MMM....MMM...",
+                  "...TTT....TTT...",
+                  "...MMM....MMM...",
+                  "..MMMM....MMMM..",
+                  ".MMMMM....MMMMM.",
+                  ".SSSSS....SSSSS."],
+    },
+    "void": {
+        "helmet": ["................",
+                   ".......HH.......",
+                   "......HHHH......",
+                   ".....HHHHHH.....",
+                   "....HHHHHHHH....",
+                   "...HHHHGGHHHH...",
+                   "...HRRRRRRRRH...",
+                   "..HHRDDDDDDRHH..",
+                   "..HHRDDDDDDRHH..",
+                   "..HHRDDDDDDRHH..",
+                   "..HHHRDDDDRHHH..",
+                   ".HHHHHRRRRHHHHH.",
+                   ".HHHHHH..HHHHHH."],
+        "chestplate": ["................",
+                       "................",
+                       ".WWWWW....WWWWW.",
+                       ".WWWWWWWWWWWWWW.",
+                       ".HHHHHHRRHHHHHH.",
+                       ".HHHHHHRRHHHHHH.",
+                       "..HHHHHRRHHHHH..",
+                       "...HHHHRRHHHH...",
+                       "...TTTTTTTTTT...",
+                       "...HHHHHHHHHH...",
+                       "...HHRRRRRRHH...",
+                       "...HHHHHHHHHH...",
+                       "....HHHHHHHH...."],
+        "leggings": ["................",
+                     "...TTTTTTTTTT...",
+                     "...HHHHRRHHHH...",
+                     "...HHHHRRHHHH...",
+                     "...HHHHRRHHHH...",
+                     "...HHHHRRHHHH...",
+                     "..HHHHHRRHHHHH..",
+                     "..HHHHHRRHHHHH..",
+                     "..TTTTTRRTTTTT..",
+                     "..HHHHHRRHHHHH..",
+                     ".HHHHHHRRHHHHHH.",
+                     ".HHHHHHRRHHHHHH.",
+                     ".RRRRRRTTRRRRRR."],
+        "boots": ["................",
+                  "................",
+                  "................",
+                  "................",
+                  "................",
+                  "...HHH....HHH...",
+                  "...HHH....HHH...",
+                  "...RRR....RRR...",
+                  "...HHH....HHH...",
+                  "...HHH....HHH...",
+                  "..HHHH....HHHH..",
+                  ".WWWWW....WWWWW.",
+                  ".SSSSS....SSSSS."],
+    },
+}
+
+
+def glow_pal(c):
+    """Палитра светящейся детали: тёмные тона — только для обводки, сама деталь — тоном 4 (цвет) и 5 (блик)."""
+    return [mix(c, 0x000000, 0.75), mix(c, 0x000000, 0.55), mix(c, 0x000000, 0.35), mix(c, 0x000000, 0.15), c,
+            mix(c, 0xFFFFFF, 0.45)]
+
+
+def armor_icon(name, part, armor):
+    ic = Icon(seed_of(name))
+    if armor == "ether_steel":
+        crystal_pal = [0x0C2A34, 0x1A5A6E, 0x2E8EA8, 0x52C0DA, 0x8AE6F6, 0xD8FAFF]
+        # сталь брони темнее, чем у значков слитка и клинка: на 3D-броне она голубовато-серая, а не белая
+        steel = [0x101420, 0x242E44, 0x3E4E6C, 0x60789A, 0x8CA4C4, 0xBCD0E6]
+        mats = {"M": (steel, None), "T": (GOLD, None), "F": (GOLD, None), "G": (glow_pal(EC), 4),
+                "C": (crystal_pal, None), "D": ([0x05070C] * 5 + [0x0C1220], 1), "S": (SOLE, None)}
+    else:
+        mats = {"H": (VOID, None), "W": (VOID_CLOTH[1:] + [0x5C4A84], None), "T": (VOID_SILVER, None),
+                "R": (glow_pal(VC), 4), "G": (glow_pal(VC), 5), "E": (glow_pal(0xFF8AF0), 5), "s": (VOID_CRYSTAL, None),
+                "D": ([0x020104] * 5 + [0x0A0614], 1), "S": (SOLE, None)}
+    ic.ascii(ARMOR_ICONS[armor][part], mats)
+    ic.render(name)
+
+
+def ingot(name, metal, accent=None):
+    ic = Icon(seed_of(name))
+    rows = ["................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "....5555555555..",
+            "...544444444445.",
+            "..3333333333332.",
+            "..3333333333332.",
+            "..3333333333332.",
+            "..2222222222221.",
+            "................"]
+    ic.ascii(rows, {c: (metal, int(c)) for c in "12345"})
+    if accent:
+        acc = [accent] * 6
+        for x in (6, 7, 8, 9):
+            ic.set(x, 8, acc, 0)
+    ic.render(name)
+
+
+def shard(name, pal):
+    ic = Icon(seed_of(name))
+
+    def fn(x, y):
+        # Гранёный осколок: острые концы, ребро вдоль середины — светлая грань слева сверху, тёмная справа снизу.
+        a, w = along((x, y), (3.2, 12.8), (1, -1))
+        if 0 <= a <= 13:
+            half = 2.3 * (a / 4.5 if a < 4.5 else (13 - a) / 8.5)
+            if abs(w) <= half + 0.15:
+                if abs(w) < 0.5:
+                    return (pal, 5 if 2 < a < 10 else 4)
+                return (pal, 4 if w < 0 else 2)
+        return None
+    ic.shape(fn)
+    ic.render(name)
+
+
+def dust(name, pal, sparkle):
+    ic = Icon(seed_of(name))
+    rows = ["................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            ".......dd.......",
+            ".....dddddd.....",
+            "....dddddddd....",
+            "...dddddddddd...",
+            "..dddddddddddd..",
+            ".dddddddddddddd.",
+            "................"]
+    ic.ascii(rows, {"d": (pal, None)})
+    for (x, y), (p, _) in list(ic.cells.items()):
+        if ic.rnd.random() < 0.25:
+            ic.fset(x, y, p, ic.rnd.choice((2, 4)))
+    ic.render(name, glints=[(4, 4, sparkle), (11, 3, sparkle), (8, 5, sparkle), (13, 7, sparkle)])
+
+
+def salt_crystals(name, pal, sparkle=None):
+    ic = Icon(seed_of(name))
+    for (x0, y0, s) in ((3, 8, 4), (8, 6, 5), (6, 11, 3), (11, 11, 3)):
+        for y in range(y0, y0 + s):
+            for x in range(x0, x0 + s):
+                ic.set(x, y, pal, None)
+    ic.render(name, glints=[(9, 7, sparkle), (4, 9, sparkle), (12, 12, sparkle)] if sparkle else ())
+
+
+def items_metal():
+    for kind in ("sword", "pickaxe", "axe", "shovel"):
+        tool(f"item/ether_steel_{kind}", kind, ETHER_STEEL, 0x7FE0FF)
+        tool(f"item/void_matter_{kind}", kind, VOID, 0xD070FF)
+    for part in ARMOR:
+        armor_icon(f"item/ether_steel_{part}", part, "ether_steel")
+        armor_icon(f"item/void_{part}", part, "void")
+    ingot("item/ether_steel_ingot", ETHER_STEEL, 0x7FE0FF)
+    ingot("item/void_matter_ingot", VOID, 0xD070FF)
+    ingot("item/starsilver_ingot", STARSILVER)
+    for e, c in SHARDITE.items():
+        shard(f"item/{e}_shard", ramp_from(c))
+    shard("item/silent_shard", [0x1A1A22, 0x34343E, 0x50505C, 0x70707C, 0x9A9AA6, 0xC8C8D2])
+    dust("item/insight_dust", [0x2A1850, 0x4A2E8A, 0x6E4AC0, 0x9A6CE0, 0xC4A0F4, 0xEADCFF], 0x7FE0FF)
+    dust("item/silent_dust", [0x1A1A20, 0x2E2E38, 0x464652, 0x60606C, 0x80808C, 0xA8A8B4], 0xD8D8E8)
+    dust("item/void_dust", VOID, 0xD070FF)
+    salt_crystals("item/salt", [0x6A5A5E, 0xA89498, 0xCCBCBE, 0xE6DADA, 0xF6EEEE, 0xFFFFFF])
+    salt_crystals("item/purifying_salt", [0x2A5A70, 0x5A9AB0, 0x8AC8D8, 0xB4E4EE, 0xDCF6FA, 0xFFFFFF], 0xFFFFFF)
+
+
+
+def armor_layers(prefix, metal, accent, seed):
+    """Развёртки брони 64×32 (ванильная раскладка гуманоида): layer_1 — шлем, нагрудник, сапоги; layer_2 — поножи."""
+
+    def plate(t, x0, y0, w, h, rows=None, light=True):
+        """Грань-пластина в полном разрешении: выпуклая с фаской по краю, мелкие вмятины, металлический блик."""
+        r0, r1 = rows if rows else (0, h)
+        K = t.k
+        W, H = w * K, (r1 - r0) * K
+        if W <= 0 or H <= 0:
+            return
+        ys, xs = np.mgrid[0:H, 0:W]
+        hm = np.minimum(1.0, np.minimum(np.minimum(xs, W - 1 - xs), np.minimum(ys, H - 1 - ys)) * 0.6 / K)
+        hm = hm + bumps(t.rnd, W, H, max(1, W * H // 20), 0.6 * K, 1.1 * K, 0.25, wrap=False, sign=-1)
+        paint_lit(t, x0 * K, (y0 + r0) * K, hm, rnd_field(t.rnd, W, H, 0.2), metal, 2, 3, metal=0.9, strength=1.5, wrap=False)
+
+    def box(t, u, v, w, h, d, rows=None, skip_bottom=False):
+        """Все грани кубоида w×h×d с UV (u, v): верх, низ, право, перед, лево, зад."""
+        plate(t, u + d, v, w, d)
+        if not skip_bottom:
+            plate(t, u + d + w, v, w, d)
+        plate(t, u, v + d, d, h, rows)
+        plate(t, u + d, v + d, w, h, rows)
+        plate(t, u + d + w, v + d, d, h, rows)
+        plate(t, u + d + w + d, v + d, w, h, rows)
+
+    # layer_1
+    t = Tex(seed, 64, 32)
+    box(t, 0, 0, 8, 8, 8, skip_bottom=True)  # шлем
+    for x in range(9, 15):  # забрало: тёмная щель со светящимися точками
+        t.put(x, 12, metal[0])
+        t.put(x, 13, metal[1])
+    t.put(10, 12, accent)
+    t.put(13, 12, accent)
+    for y in range(0, 8):  # гребень по макушке
+        t.put(11, y, metal[5])
+        t.put(12, y, metal[4])
+    box(t, 16, 16, 8, 12, 4)  # нагрудник
+    for y in range(21, 31):  # светящийся шов по груди
+        t.put(23, y, accent if y % 3 else metal[5])
+        t.put(24, y, metal[4])
+    for x in range(20, 28):
+        t.put(x, 27, metal[1])
+    for (x, y) in ((21, 22), (26, 22), (21, 29), (26, 29)):
+        t.put(x, y, metal[5])
+    box(t, 40, 16, 4, 12, 4, rows=(0, 7))  # наплечники — только верх рукава
+    for x in range(40, 56):
+        t.put(x, 26, metal[1])
+    box(t, 0, 16, 4, 12, 4, rows=(7, 12))  # сапоги — только низ ноги
+    for x in range(0, 16):
+        t.put(x, 27, metal[5])
+    t.put(6, 29, accent)
+    t.img.save(RES / "textures" / "models" / "armor" / f"{prefix}_layer_1.png")
+    OWNED.append(f"models/armor/{prefix}_layer_1")
+    # layer_2
+    t = Tex(seed + 1, 64, 32)
+    box(t, 16, 16, 8, 12, 4, rows=(8, 12))  # пояс
+    for x in range(16, 40):
+        t.put(x, 28, metal[5])
+    t.put(23, 30, accent)
+    t.put(24, 30, accent)
+    box(t, 0, 16, 4, 12, 4)  # поножи
+    for x in range(0, 16):  # наколенник
+        t.put(x, 25, metal[1])
+        t.put(x, 26, metal[4])
+    t.put(5, 25, accent)
+    t.put(6, 25, accent)
+    t.img.save(RES / "textures" / "models" / "armor" / f"{prefix}_layer_2.png")
+    OWNED.append(f"models/armor/{prefix}_layer_2")
+
+
+
+# ---------- Часть 3, партия C: Изнанка и лабиринт, ядро Порога, оболочки големов ----------
+# Свой рунный алфавит (27.2: «руны, свой алфавит»): знаки 7×7, рисуются со свечением в 1 пиксель.
+RUNE_GLYPHS = {
+    "gate": ["#######", "#..#..#", "#..#..#", "#.###.#", "#..#..#", "#..#..#", "#.....#"],
+    "eye": ["...#...", "..#.#..", ".#...#.", "#..#..#", ".#...#.", "..#.#..", "...#..."],
+    "key": ["..###..", "..#.#..", "..###..", "...#...", "...##..", "...#...", "...##.."],
+    "flow": ["#......", ".#...#.", "..#.#.#", "...#...", "#.#.#..", ".#...#.", "......#"],
+    "seal": [".#####.", "#.....#", "#.#.#.#", "#..#..#", "#.#.#.#", "#.....#", ".#####."],
+    "star": ["...#...", "#..#..#", ".#.#.#.", "..###..", ".#.#.#.", "#..#..#", "...#..."],
+}
+
+
+def rune(t, x0, y0, glyph, core, halo):
+    rows = RUNE_GLYPHS[glyph]
+    on = {(x0 + x, y0 + y) for y, r in enumerate(rows) for x, ch in enumerate(r) if ch == "#"}
+    for (x, y) in on:
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                if (x + dx, y + dy) not in on:
+                    t.put(x + dx, y + dy, mix(t.get(x + dx, y + dy), halo, 0.55))
+    for (x, y) in on:
+        t.put(x, y, core)
+
+
+def masonry(seed, pal=STONE):
+    """Незыблемая кладка: кирпичи со скруглёнными краями над тёмным швом, свой тон у каждого, сколы, трещины."""
+    t = Tex(seed)
+    r, N, K = t.rnd, t.W, t.k
+    hm = np.full((N, N), -0.9)
+    albedo = rnd_field(r, N, N, 0.25)
+    for row in range(4):
+        off = 4 * K if row % 2 else 0
+        for b in range(3):
+            x0 = b * 8 * K - off
+            tone = r.choice((-0.5, 0.0, 0.0, 0.5))
+            for y in range(row * 4 * K, row * 4 * K + 3 * K):
+                for x in range(x0, x0 + 7 * K):
+                    d = min(y - row * 4 * K, row * 4 * K + 3 * K - 1 - y, x - x0, x0 + 7 * K - 1 - x)
+                    hm[y, x % N] = 0.25 + min(1.0, d * 0.6 / K)
+                    albedo[y, x % N] += tone
+            if r.random() < 0.45:
+                hm[row * 4 * K, (x0 + K) % N] -= 0.8
+            if r.random() < 0.3:
+                cx = (x0 + r.randrange(2 * K, 5 * K)) % N
+                for i in range(2 * K):
+                    albedo[row * 4 * K + K // 2 + i // 2, (cx + i // 2) % N] -= 1.5
+    hm += bumps(r, N, N, 6 * K * K, 0.6 * K, 1.0 * K, 0.15)
+    paint_lit(t, 0, 0, hm, albedo, pal, 2, 3, strength=1.5, relief=1.2)
+    return t
+
+
+def carved_plate(t, x0, y0, x1, y1, pal=STONE):
+    t.rect(x0, y0, x1, y1, pal[1])
+    t.frame(x0, y0, x1, y1, pal[0], pal[4])
+
+
+def labyrinth_blocks():
+    t = masonry(401)
+    t.save("block/steadfast_masonry")
+    t = masonry(401)
+    carved_plate(t, 3, 3, 13, 13)
+    rune(t, 4, 4, "gate", RUNE[3], RUNE[1])
+    t.save("block/steadfast_masonry_rune")
+    for name, core, halo in (("block/trap_rune", 0x5A4A6A, STONE[2]), ("block/trap_rune_lit", 0xF0E0FF, RUNE[2])):
+        t = masonry(402)
+        carved_plate(t, 3, 3, 13, 13)
+        rune(t, 4, 4, "eye", core, halo)
+        t.save(name)
+    t = Tex(403)
+    t.noise(STONE, 1, 2)
+    t.frame(0, 0, 16, 16, STONE[4], STONE[0])
+    for y in range(16):
+        for x in range(16):
+            d = math.hypot(x - 7.5, y - 7.5)
+            if 5.2 < d < 6.4:
+                t.put(x, y, BRASS[4] if (x < 8) == (y < 8) else BRASS[2])
+    rune(t, 4, 4, "star", 0xBFF4FF, 0x3A8FD8)
+    t.save("block/travel_anchor")
+    t = masonry(404)
+    for y in range(16):
+        for x in range(16):
+            d = math.hypot(x - 7.5, y - 7.5)
+            if d < 6:
+                t.put(x, y, BRASS[3] if d < 5 else BRASS[1])
+                if d < 5 and (x + y) % 5 == 0:
+                    t.put(x, y, BRASS[4])
+    rune(t, 4, 4, "key", 0x1A1008, BRASS[2])
+    t.save("block/vault_seal")
+    for name, lit in (("block/weave_anchor", False), ("block/weave_anchor_lit", True)):
+        t = masonry(405)
+        carved_plate(t, 2, 2, 14, 14)
+        rune(t, 4, 4, "seal", 0xFFE89A if lit else 0x8A7A9A, 0xC8983C if lit else STONE[2])
+        t.save(name)
+    for name, lit in (("block/weave_node", False), ("block/weave_node_lit", True)):
+        t = masonry(406)
+        rune(t, 4, 4, "flow", 0xFFE89A if lit else 0x8A7A9A, 0xC8983C if lit else STONE[2])
+        t.save(name)
+    scale(2)  # устройства Изнанки — 32×32; кладка, руны и якоря выше — 16×16, это стены и пол
+    hearts = {"dormant": [0x141018, 0x241C2C, 0x342840, 0x463656, 0x5C4870, 0x786090],
+              "awake": [0x3A0A40, 0x6A1A78, 0x9A2AB0, 0xC84AE0, 0xE88AF4, 0xFCD8FF],
+              "passed": [0x3A2A0C, 0x6A4A18, 0x9A7028, 0xC89C40, 0xE8C870, 0xFFF0C0]}
+    for state, pal in hearts.items():
+        crystal(410 + len(state), pal, f"block/labyrinth_heart_{state}")
+    t = Tex(415)
+    for y in range(16):
+        for x in range(16):
+            band = (x + y) % 9
+            t.put(x, y, (0xE8F4FA if band < 2 else 0xC0D8E8 if band < 5 else 0xA0BCD0))
+    t.frame(0, 0, 16, 16, BRASS[4], BRASS[1])
+    t.save("block/labyrinth_mirror")
+    t = masonry(416)
+    carved_plate(t, 2, 2, 14, 14)
+    for (x, y) in ((4, 4), (10, 4), (4, 10), (10, 10)):
+        t.rect(x, y, x + 2, y + 2, 0x0E0A14)
+        t.put(x, y, RUNE[2])
+    rune(t, 4, 4, "key", RUNE[3], RUNE[1])
+    t.save("block/lock_pedestal_top")
+    # Сундук потерь: тёмное дерево, железные полосы с лиловым отливом, замок.
+    for name, top in (("block/loss_chest_side", False), ("block/loss_chest_top", True)):
+        t = dark_planks(417, vertical=not top)
+        band = [0x16121C, 0x2A2236, 0x3E3450, 0x56486C]
+        for x in range(16):
+            for y in ((0, 1, 14, 15) if top else (2, 3, 8, 15)):
+                t.put(x, y, band[2] if y % 2 else band[1])
+        for y in range(16):
+            for x in (0, 15):
+                t.put(x, y, band[2])
+        if not top:
+            t.rect(6, 6, 10, 11, band[3])
+            t.frame(6, 6, 10, 11, RUNE[2], band[0])
+            t.put(7, 8, 0x0A0810)
+            t.put(8, 8, 0x0A0810)
+            t.put(7, 9, 0x0A0810)
+        t.save(name)
+    # Излучатель и приёмник луча (Зеркальный зал).
+    t = masonry(418)
+    for y in range(16):
+        for x in range(16):
+            d = math.hypot(x - 7.5, y - 7.5)
+            if d < 5.6:
+                t.put(x, y, BRASS[2] if d > 4.4 else (0xFFF8D0 if d < 1.6 else 0xF0C860 if d < 3 else 0xC89020))
+    t.save("block/beam_emitter")
+    for name, lit in (("block/beam_receiver", False), ("block/beam_receiver_lit", True)):
+        t = masonry(419)
+        carved_plate(t, 3, 3, 13, 13)
+        for y in range(4, 12):
+            for x in range(4, 12):
+                if abs(x - 7.5) + abs(y - 7.5) < 4.5:
+                    t.put(x, y, (0xFFF0A0 if abs(x - 7.5) + abs(y - 7.5) < 2 else 0xE8B840) if lit else STONE[3])
+        t.save(name)
+    # Ядро Порога: тёмный камень с рунными швами; спящее — швы тусклые.
+    for state, glow in (("", RUNE[3]), ("_dormant", STONE[3])):
+        t = Tex(420)
+        t.noise(DEEP, 1, 3)
+        t.frame(0, 0, 16, 16, DEEP[5], DEEP[0])
+        for y in range(16):
+            t.put(7, y, glow if y % 4 else DEEP[0])
+        rune(t, 4, 4, "gate", glow, mix(glow, DEEP[1], 0.5))
+        t.save("block/threshold_core_side" + state)
+        t = Tex(421)
+        t.noise(DEEP, 1, 3)
+        t.frame(0, 0, 16, 16, DEEP[5], DEEP[0])
+        rune(t, 4, 4, "seal", glow, mix(glow, DEEP[1], 0.5))
+        t.save("block/threshold_core_top" + state)
+    # Оболочки големов: пластины с заклёпками.
+    for name, pal in (("block/golem_shell_ether_steel", ETHER_STEEL), ("block/golem_shell_starsilver", STARSILVER)):
+        t = Tex(422)
+        t.noise(pal, 3, 3)
+        for y in (0, 8):
+            for x in range(16):
+                t.put(x, y, pal[4])
+                t.put(x, y + 7, pal[1])
+        for x in (0, 8):
+            for y in range(16):
+                t.put(x, y, pal[4])
+                t.put(x + 7, y, pal[1])
+        for (x, y) in ((2, 2), (12, 2), (2, 12), (12, 12)):
+            t.put(x, y, pal[5])
+            t.put(x + 1, y + 1, pal[1])
+        t.save(name)
+
+
+
+# ---------- Часть 3, партия D: Журнал Странника, Ртуть, Монокль ----------
+LEATHER = [0x1A0A08, 0x3A1A14, 0x5A2A1E, 0x7A3C28, 0x9A5234, 0xB86A44]
+
+
+def items_misc():
+    ic = Icon(501)
+    rows = ["................",
+            "..BSLLLLLLLLB...",
+            "..SSLLLLLLLLLp..",
+            "..SSLLLGGGLLLp..",
+            "..SSLLG...GLLp..",
+            "..SSLG..g..GLp..",
+            "..SSLG.ggg.GLpC.",
+            "..SSLG..g..GLpC.",
+            "..SSLLG...GLLp..",
+            "..SSLLLGGGLLLp..",
+            "..SSLLLLLLLLLp..",
+            "..SSLLLLLLLLLp..",
+            "..BSLLLLLLLLBp..",
+            "...pppppppppppp.",
+            "................"]
+    ic.ascii(rows, {"L": (LEATHER, None), "S": (LEATHER, 1), "B": (BRASS, 4), "G": (BRASS, 4), "C": (BRASS, 3),
+                    "p": (PARCH, 4), "g": ([0xC8A8FF] * 6, 0)})
+    ic.render("item/journal", glints=[(8, 6, 0xF0E6FF)])
+
+    silver = [0x2A2E38, 0x5A6272, 0x8E98AA, 0xBCC6D4, 0xE2E8F0, 0xFFFFFF]
+    ic = Icon(502)
+    for (cx, cy, r) in ((6.5, 10.0, 3.9), (12.5, 5.5, 2.3), (13.0, 12.8, 1.4), (4.0, 3.8, 1.2)):
+        for y in range(16):
+            for x in range(16):
+                if math.hypot(x + 0.5 - cx, y + 0.5 - cy) <= r:
+                    ic.set(x, y, silver, None)
+    ic.render("item/quicksilver", glints=[(4, 8, 0xFFFFFF), (5, 8, 0xFFFFFF), (4, 9, 0xE2E8F0), (11, 4, 0xFFFFFF)])
+
+    ic = Icon(503)
+    lens = [0x3A6070, 0x6A98A8, 0x9FC8D8, 0xC8E4EE, 0xE6F4FA, 0xFFFFFF]
+    for y in range(16):
+        for x in range(16):
+            d = math.hypot(x + 0.5 - 7, y + 0.5 - 6.5)
+            if d <= 4.9:
+                ic.set(x, y, BRASS if d > 3.6 else lens, None)
+    for (x, y) in ((10, 11), (11, 13), (13, 14), (15, 14)):
+        ic.set(x, y, BRASS, 4)
+    ic.render("item/monocle", glints=[(5, 4, 0xFFFFFF), (5, 5, 0xFFFFFF), (6, 4, 0xE6F4FA)])
+
+
+
+# ---------- Часть 4: посох в 3D (в руке, на земле, на стойке) и плоский значок в инвентаре ----------
+SHAFTS = ["oak", "bone", "silverwood", "starsilver", "ether_steel", "void", "weaver"]  # порядок StaffParts.Shaft
+CAPS = ["copper", "gold", "starsilver", "ether_steel", "silent"]  # порядок StaffParts.Cap
+SHAFT_PAL = {
+    "oak": [0x2E1C0E, 0x4E321A, 0x6E4A28, 0x8C6436, 0xA87E48, 0xC49A5E],
+    "bone": [0x6E6656, 0x948C76, 0xB8B09A, 0xD4CEB8, 0xE8E4D4, 0xFAF8EE],
+    "silverwood": SILVER_BARK,
+    "starsilver": STARSILVER,
+    "ether_steel": ETHER_STEEL,
+    "void": VOID,
+    "weaver": [0x2A1C0C, 0x5A3E14, 0x9A7020, 0xD8A830, 0xF4D460, 0xFFF4C0],
+}
+CAP_PAL = {
+    "copper": [0x3A1A0C, 0x6A3418, 0x9A5028, 0xC87040, 0xE89A62, 0xF8C090],
+    "gold": [0x4A3008, 0x8A5C10, 0xC08A18, 0xE8B828, 0xF8D860, 0xFFF4B0],
+    "starsilver": STARSILVER,
+    "ether_steel": ETHER_STEEL,
+    "silent": [0x0C0C10, 0x1C1C22, 0x2E2E36, 0x44444E, 0x5E5E6A, 0x82828E],
+}
+SHAFT_GLOW = {"silverwood": 0xBFF4FF, "ether_steel": 0x7FE0FF, "void": 0xD070FF, "weaver": 0xFFFFFF}
+CORE_GREY = [0x6A6A6A, 0x8E8E8E, 0xB4B4B4, 0xD4D4D4, 0xECECEC, 0xFFFFFF]
+
+# Поворот в руке от третьего лица выбран снимком из четырёх кандидатов (п. 4.36); STAFF_TRY — для таких проверок.
+STAFF_HAND = {"rotation": [0, -90, -80], "translation": [0, 0, 0], "scale": [0.85, 0.85, 0.85]}
+STAFF_TRY = {}
+# От первого лица — тоже выбран снимками (три раунда по четыре варианта, п. 4.36).
+# п. 4.78: навершие крупнее — чуть мельче и ниже, чтобы не заслоняло обзор и не уходило за край экрана
+STAFF_FIRST = {"rotation": [-15, -90, 0], "translation": [1.13, 1.6, 1.13], "scale": [0.4, 0.4, 0.4]}
+
+
+def crystal_icon():
+    """Кристалл эссенции (п. 4.62): гранёная призма с двумя малыми кристаллами у основания; серый — его красит цвет
+    эссенции. Грани заданы тонами (левая светлая, правая в тени, ребро-блик), а не «подушкой» — так он читается камнем."""
+    ic = Icon(seed_of("essence_crystal"))
+    main = [(8, 0.8), (11.2, 4.4), (10.8, 12.2), (8, 15.2), (5.2, 12.2), (4.8, 4.4)]
+    left_small = [(2.2, 8.6), (3.6, 6.8), (5.4, 8.8), (5.4, 13.4), (3.8, 14.6), (2.4, 13.2)]
+    right_small = [(10.8, 10.4), (12.6, 8.6), (14.0, 10.6), (13.8, 13.8), (12.2, 14.8), (10.8, 13.6)]
+
+    def fn(x, y):
+        if poly(x, y, main):
+            if y < 4.4 - (abs(x - 8) * 0.0) and y < 0.8 + (4.4 - 0.8) * (1 - abs(x - 8) / 3.2) + 0.01:
+                return (CORE_GREY, 5 if x < 8 else 4)  # верхушка
+            if abs(x - 8) < 0.45:
+                return (CORE_GREY, 5)  # переднее ребро
+            if x < 8:
+                return (CORE_GREY, 4 if x > 6.4 else 3)
+            return (CORE_GREY, 2 if x > 9.6 else 3)
+        for pts, lit in ((left_small, True), (right_small, False)):
+            if poly(x, y, pts):
+                mid = (min(p[0] for p in pts) + max(p[0] for p in pts)) / 2
+                return (CORE_GREY, (4 if lit else 3) if x < mid else (2 if lit else 1))
+        return None
+    ic.shape(fn)
+    ic.render("item/essence_crystal", glints=[(6, 4, 0xFFFFFF), (7, 9, 0xFFFFFF), (3, 9, 0xFFFFFF)])
+
+
+# детали посоха — общие палитры
+PATINA = [0x10302A, 0x1C4E44, 0x2A6E60, 0x3E8C7C, 0x5CAA98, 0x86C8B8]
+LEAF_GREEN = [0x142A0C, 0x24461A, 0x346626, 0x4A8634, 0x66A648, 0x8AC466]
+RUBY = [0x3A0610, 0x6A0C1C, 0x9A1A2C, 0xC83444, 0xE86A72, 0xFFB0B0]
+SAPPHIRE = [0x081838, 0x103064, 0x1C4E96, 0x3A74C4, 0x6AA0E4, 0xB0D4FF]
+
+
+def _gl(c):
+    return [c] * 6
+
+
+def staff_part_icons():
+    """Детали посоха (п. 4.62) крупно и с приметами материала. Древко — по диагонали, как посох в руке: железный
+    наконечник, кожаная обмотка рукояти с латунными кольцами, а у каждого материала свои детали — сучки и листья дуба,
+    суставы и черепок кости, светящиеся пятна и серебряные листья серебродрева, крестовины звёздного серебра, кольца
+    и эфирная жилка эфирной стали, гранёные звенья пустоты, тройная спираль ткача. Навершие — стоя, на втулке."""
+    S, D, L = (2.0, 14.0), (1, -1), 16.4
+    R2 = math.sqrt(0.5)
+
+    def ellipse_aw(a, w, ac, wc, ra, rw):
+        return ((a - ac) / ra) ** 2 + ((w - wc) / rw) ** 2 <= 1
+
+    def capsule_aw(a, w, a0, w0, a1, w1, r):
+        return capsule(a, w, (a0, w0), (a1, w1), r)
+
+    def common(a, w):
+        """Наконечник и рукоять — у всех древок одинаковые."""
+        if 0 <= a < 1.9 and abs(w) <= 0.22 + 0.5 * a / 1.9:
+            return (IRON, None)
+        if 1.9 <= a < 2.4 and abs(w) <= 0.95:
+            return (IRON, None)
+        if 6.4 <= a <= 9.8:
+            if (a < 6.8 or a > 9.4) and abs(w) <= 1.06:
+                return (BRASS, None)
+            if abs(w) <= 0.92:
+                return (LEATHER, 1 if ((a * 1.6 - w * 1.2) % 1.0) < 0.28 else None)
+        return None
+
+    def shaft_fn(s):
+        pal = SHAFT_PAL[s]
+        glow = _gl(SHAFT_GLOW.get(s, 0xFFFFFF))
+
+        def fn(x, y):
+            a, w = along((x, y), S, D)
+            c = common(a, w)
+            if c:
+                return c
+            if a < 2.4 or 6.4 <= a <= 9.8:
+                return None
+            end = max(0.0, a - (L - 0.6))  # скруглённый верхний торец
+            if s == "oak":
+                wob = 0.12 * math.sin(a * 1.3)
+                hw = 0.8 + 0.1 * math.sin(a * 2.1) - end * 0.8
+                if capsule_aw(a, w, 3.4, -0.5, 4.6, -1.9, 0.42) or capsule_aw(a, w, 11.6, 0.5, 12.9, 2.0, 0.42) \
+                        or capsule_aw(a, w, 14.2, -0.4, 15.2, -1.6, 0.36):
+                    return (pal, None)
+                if ellipse_aw(a, w, 15.9, -2.3, 1.15, 0.62) or ellipse_aw(a, w, 13.6, 2.6, 1.1, 0.58) \
+                        or ellipse_aw(a, w, 16.6, 0.9, 0.9, 0.5):
+                    return (LEAF_GREEN, None)
+                if abs(w - wob) <= hw and a <= L:
+                    if abs((w - wob) - 0.32 * math.sin(a * 1.9)) < 0.12 and (a % 2.6) > 0.7:
+                        return (pal, 2)
+                    if (a - 4.0) ** 2 + (w - 0.3) ** 2 < 0.12 or (a - 11.0) ** 2 + (w + 0.3) ** 2 < 0.12:
+                        return (pal, 1)  # сучки
+                    return (pal, None)
+            elif s == "bone":
+                t = (a - 2.4) % 2.1
+                knob = max(0.0, 1 - min(t, 2.1 - t) / 0.5)
+                hw = 0.62 + 0.42 * knob
+                if a > 14.4:  # черепок на торце
+                    if ellipse_aw(a, w, 15.4, 0, 1.1, 1.15):
+                        if ellipse_aw(a, w, 15.5, -0.48, 0.32, 0.3) or ellipse_aw(a, w, 15.5, 0.48, 0.32, 0.3):
+                            return ([0x1A0C08] * 6, 0)
+                        return (pal, None)
+                    return None
+                if capsule_aw(a, w, 4.3, 0.5, 5.4, 1.9, 0.34) or capsule_aw(a, w, 11.8, -0.5, 12.9, -1.9, 0.34):
+                    return (pal, None)
+                if abs(w) <= hw:
+                    return (pal, 1 if t < 0.14 or t > 2.0 else None)
+            elif s == "silverwood":
+                hw = 0.8 - end * 0.8
+                for (ac, wc) in ((3.4, -0.3), (5.3, 0.35), (10.6, -0.35), (12.6, 0.3), (14.4, -0.2)):
+                    if (a - ac) ** 2 + (w - wc) ** 2 < 0.17:
+                        return (glow, 5)
+                if capsule_aw(a, w, 13.2, 0.5, 14.4, 1.6, 0.32) or capsule_aw(a, w, 12.0, -0.5, 13.0, -1.5, 0.32):
+                    return (pal, None)
+                if ellipse_aw(a, w, 15.0, 2.2, 1.0, 0.55) or ellipse_aw(a, w, 13.6, -2.1, 0.95, 0.5) \
+                        or ellipse_aw(a, w, 16.5, -0.4, 0.85, 0.48):
+                    return (SILVER_LEAF, None)
+                if abs(w) <= hw and a <= L:
+                    if ((a * 2.3 + w * 3.1) % 3.3) < 0.3 and abs(w) < 0.55:
+                        return (pal, 1)  # чечевички коры
+                    return (pal, None)
+            elif s == "starsilver":
+                for ab in (3.6, 11.2, 14.4):
+                    if abs(a - ab) < 0.34:
+                        if abs(abs(w) - 1.5) < 0.26:
+                            return (_gl(0xBFE8FF), 5)
+                        if abs(w) <= 1.42:
+                            return (pal, 4 if a < ab else None)
+                for ad in (5.5, 10.7):
+                    if abs(a - ad) / 0.72 + abs(w) / 1.25 <= 1:
+                        return (pal, 4 if w < 0 else 2)
+                hw = 0.74 - end * 0.8
+                if abs(w) <= hw and a <= L:
+                    return (pal, None)
+            elif s == "ether_steel":
+                for ab in (3.2, 5.6, 10.6, 13.4):
+                    if abs(a - ab) < 0.3 and abs(w) <= 1.06:
+                        return (pal, None)
+                for sg in (-1, 1):
+                    if poly(a, w * sg, [(12.2, 0.6), (14.6, 2.0), (15.0, 1.7), (14.4, 0.6)]):
+                        return (pal, None)
+                hw = 0.8 - end * 0.8
+                if abs(w) <= hw and a <= L:
+                    if abs(w) < 0.17 and (2.6 < a < 6.2 or 10.0 < a < 15.4):
+                        return (glow, 5)
+                    return (pal, None)
+            elif s == "void":
+                t = (a - 2.4) % 2.0
+                k = int((a - 2.4) // 2.0)
+                hw = (1.1 - 0.5 * abs(t - 1.0)) if k % 2 else 0.76
+                hw -= end * 0.8
+                for (a0, sg) in ((4.4, 1), (12.0, -1)):
+                    if capsule_aw(a, w * sg, a0, 0.5, a0 + 1.2, 1.8, 0.36):
+                        return (pal, None)
+                    if (a - a0 - 1.35) ** 2 + (w * sg - 2.0) ** 2 < 0.12:
+                        return (glow, 5)
+                if abs(w) <= hw and a <= L:
+                    if abs(w) < 0.15 and (2.8 < a < 5.8 or 10.6 < a < 15.0):
+                        return (glow, 5)
+                    return (pal, 2 if k % 2 and w > 0 else None)
+            elif s == "weaver":
+                for ab in (4.4, 13.0):
+                    if abs(a - ab) < 0.2 and abs(w) <= 1.0:
+                        return (glow, 5)
+                if a > L + 0.3:
+                    return None
+                best = None
+                for j in range(3):
+                    ph = a * 2.2 + j * 2 * math.pi / 3
+                    if abs(w - 0.7 * math.sin(ph)) < 0.34:
+                        front = math.cos(ph)
+                        if best is None or front > best:
+                            best = front
+                if best is not None:
+                    return (pal, None if best > 0 else 2)
+                if abs(w) <= 0.32 and a <= L:
+                    return (pal, 1)
+            return None
+        return fn
+
+    for s in SHAFTS:
+        ic = Icon(seed_of(s))
+        ic.shape(shaft_fn(s))
+        top = (S[0] + (L - 1.2) * R2, S[1] - (L - 1.2) * R2)
+        ic.render(f"item/staff_shaft_{s}", glints=[(int(top[0] - 1), int(top[1] + 1), 0xFFFFFF)])
+
+    # навершия — стоя; общая втулка внизу
+    def collar(x, y, pal):
+        if rrect(x, y, 6.0, 13.4, 10.0, 15.4, 0.5):
+            return (pal, None)
+        if rrect(x, y, 5.0, 12.4, 11.0, 13.6, 0.5):
+            return (pal, None)
+        return None
+
+    def copper(x, y):
+        pal = CAP_PAL["copper"]
+        c = collar(x, y, pal)
+        if c:
+            return c
+        xx = x if x < 8 else 16 - x
+        pts = [(6.8, 12.6), (4.8, 11.0), (3.3, 8.4), (3.2, 5.6), (4.0, 3.4), (5.4, 2.0)]
+        for i in range(len(pts) - 1):
+            r = 0.85 - 0.45 * i / (len(pts) - 2)
+            if capsule(xx, y, pts[i], pts[i + 1], r):
+                if (xx - 5.4) ** 2 + (y - 2.0) ** 2 < 0.22:
+                    return (_gl(0xFFC27A), 5)
+                for (px_, py_) in ((3.4, 8.2), (5.2, 11.3), (3.5, 5.2)):
+                    if (xx - px_) ** 2 + (y - py_) ** 2 < 0.16 and (x < 8) == (px_ < 4.5):
+                        return (PATINA, None)
+                return (pal, None)
+        if rrect(x, y, 5.4, 10.6, 10.6, 12.4, 0.8):
+            return (pal, None)  # чаша, из которой растут когти
+        if (x - 8) ** 2 + (y - 9.4) ** 2 < 0.5:
+            return (_gl(0xFFC27A), 5)  # тлеющая искра в чаше
+        return None
+
+    def gold(x, y):
+        pal = CAP_PAL["gold"]
+        c = collar(x, y, pal)
+        if c:
+            return c
+        if rrect(x, y, 3.4, 9.6, 12.6, 12.4, 0.6):
+            for (gx, gem) in ((5.4, RUBY), (8.0, SAPPHIRE), (10.6, RUBY)):
+                if (x - gx) ** 2 + (y - 11.0) ** 2 < 0.62:
+                    return (gem, None)
+            return (pal, None)
+        for (sx, top, back) in ((6.0, 5.8, True), (10.0, 5.8, True), (3.9, 5.0, False), (12.1, 5.0, False), (8.0, 6.8, False)):
+            hw = 1.0 if not back else 0.85
+            if top <= y <= 9.7 and abs(x - sx) <= hw * (y - top) / (9.7 - top) + 0.15:
+                return (pal, 2 if back else None)
+        q_out = ((x - 8) / 4.8) ** 2 + ((y - 3.0) / 1.6) ** 2
+        q_in = ((x - 8) / 3.9) ** 2 + ((y - 3.0) / 0.85) ** 2
+        if q_out <= 1 and q_in > 1:
+            return (pal, 5 if y < 3.0 else None)
+        return None
+
+    def starsilver(x, y):
+        pal = CAP_PAL["starsilver"]
+        c = collar(x, y, pal)
+        if c:
+            return c
+        tip = _gl(0xBFE8FF)
+        for (tx, ty) in ((2.0, 8.4), (14.0, 8.4), (8.0, 1.2)):
+            if (x - tx) ** 2 + (y - ty) ** 2 < 0.3:
+                return (tip, 5)
+        dx, dy = x - 8, y - 8.4
+        if abs(dx) / 5.8 + abs(dy) / 0.8 <= 1:
+            return (pal, 4 if dy < 0 else 2)
+        if abs(dx) / 0.85 + abs(y - 6.8) / 5.6 <= 1:
+            return (pal, 4 if dx < 0 else 2)
+        u, v = (dx + dy) * R2, (dx - dy) * R2
+        if abs(u) / 3.8 + abs(v) / 0.55 <= 1 or abs(v) / 3.8 + abs(u) / 0.55 <= 1:
+            return (pal, 3)
+        if abs(dx) / 1.5 + abs(dy) / 1.5 <= 1:
+            return (pal, None)
+        if 9.0 <= y <= 12.6 and abs(dx) <= 0.6:
+            return (pal, None)
+        return None
+
+    def ether_steel(x, y):
+        pal = CAP_PAL["ether_steel"]
+        c = collar(x, y, pal)
+        if c:
+            return c
+        glow = _gl(0x7FE0FF)
+        if (x - 8) ** 2 + (y - 1.4) ** 2 < 0.3:
+            return (glow, 5)
+        if poly(x, y, [(8, 1.4), (8.8, 4.6), (7.2, 4.6)]):
+            return (pal, None)
+        if rrect(x, y, 5.0, 4.6, 11.0, 5.6, 0.4) or rrect(x, y, 4.4, 8.4, 11.6, 9.2, 0.3):
+            return (pal, None)
+        for (x0, x1, back) in ((5.4, 6.5, False), (9.5, 10.6, False), (7.0, 7.6, True), (8.4, 9.0, True)):
+            if x0 <= x <= x1 and 5.4 <= y <= 12.6:
+                if not back and abs(x - (x0 + x1) / 2) < 0.18 and 6.0 < y < 12.0:
+                    return (glow, 5)
+                return (pal, 1 if back else None)
+        for sg in (-1, 1):
+            xx = 8 + (x - 8) * sg
+            if poly(xx, y, [(10.6, 11.8), (13.0, 9.0), (13.2, 7.0), (11.8, 8.8), (10.6, 9.6)]):
+                return (pal, None)
+        return None
+
+    def silent(x, y):
+        pal = CAP_PAL["silent"]
+        c = collar(x, y, pal)
+        if c:
+            return c
+        faint = _gl(0xB4C2E4)
+        if rrect(x, y, 7.2, 2.0, 8.8, 3.6, 0.4) or rrect(x, y, 5.8, 3.6, 10.2, 4.8, 0.4) or rrect(x, y, 4.6, 4.8, 11.4, 5.8, 0.4):
+            return (pal, None)
+        for yb in (7.6, 9.8):
+            if rrect(x, y, 4.9, yb, 11.1, yb + 0.7, 0.3):
+                return (pal, None)
+        if 6.8 <= x <= 9.2 and abs(y - 8.9) < 0.2:
+            return (faint, 5)
+        for (x0, x1, back) in ((5.2, 6.3, False), (9.7, 10.8, False), (7.1, 7.6, True), (8.4, 8.9, True)):
+            if x0 <= x <= x1 and 5.8 <= y <= 12.6:
+                return (pal, 1 if back else None)
+        return None
+
+    for c, fn, gl in (("copper", copper, [(5, 4, 0xFFFFFF)]), ("gold", gold, [(4, 6, 0xFFFFFF), (6, 10, 0xFFFFFF)]),
+                      ("starsilver", starsilver, [(7, 6, 0xFFFFFF)]), ("ether_steel", ether_steel, [(6, 5, 0xFFFFFF)]),
+                      ("silent", silent, [(6, 5, 0xC8D0E8)])):
+        ic = Icon(seed_of(c))
+        ic.shape(fn)
+        ic.render(f"item/staff_cap_{c}", glints=gl)
+
+
+def staff_sprites():
+    staff_part_icons()
+    ic = Icon(9)
+    ic.ascii([".#.", "###", ".#."], {"#": (CORE_GREY, None)}, x0=11, y0=2)
+    ic.render("item/staff_core", outline=False, glints=[(11, 3, 0xFFFFFF)])
+
+
+def staff_textures():
+    for s in SHAFTS:
+        pal = SHAFT_PAL[s]
+        t = Tex(seed_of("3d" + s))
+        for y in range(16):
+            for x in range(16):
+                v = (4 if x % 2 == 1 else 3) - (1 if t.rnd.random() < 0.12 else 0)
+                t.put(x, y, pal[v])
+        if s == "bone":
+            for y in (3, 7, 11, 15):
+                for x in range(16):
+                    t.put(x, y, pal[1])
+        if s == "weaver":
+            for y in range(16):
+                t.put((y // 2) % 16, y, pal[5])
+                t.put((y // 2 + 8) % 16, y, pal[5])
+        glow = SHAFT_GLOW.get(s)
+        if glow and s != "weaver":
+            for y in (2, 9, 13):
+                t.put(7, y, glow)
+                t.put(8, y + 1, glow)
+        t.save(f"item/staff3d_shaft_{s}")
+    for c in CAPS:
+        pal = CAP_PAL[c]
+        t = Tex(seed_of("3d" + c))
+        t.noise(pal, 3, 4)
+        for _ in range(10):
+            t.put(t.rnd.randrange(16), t.rnd.randrange(16), pal[5])
+        for _ in range(6):
+            t.put(t.rnd.randrange(16), t.rnd.randrange(16), pal[2])
+        t.save(f"item/staff3d_cap_{c}")
+    crystal(77, CORE_GREY, "item/staff3d_core")
+    # Магические детали посохов (п. 4.46): листва, свечение по древку и навершию, тёмные глазницы.
+    t = Tex(seed_of("staff3d_leaf"))
+    t.noise([0x14300E, 0x1E4616, 0x2C5E20, 0x3C782C, 0x50923A, 0x6CAE4C], 1, 4)
+    t.save("item/staff3d_leaf")
+    t = Tex(seed_of("staff3d_silverleaf"))
+    t.noise([0x3A4A50, 0x546870, 0x708890, 0x90A8B0, 0xB4C8CE, 0xD8E8EC], 2, 5)
+    t.save("item/staff3d_silverleaf")
+    glows = {"oak": 0x9CE070, "bone": 0x9CF0C8, "silverwood": 0xBFF4FF, "starsilver": 0xE8F0FF, "ether_steel": 0x7FE0FF,
+             "void": 0xD070FF, "weaver": 0xFFE89A, "copper": 0xFFB070, "gold": 0xFFE070, "silent": 0xB8C0E0}
+    for k, c in glows.items():
+        t = Tex(seed_of("staff3d_glow_" + k))
+        for y in range(16):
+            for x in range(16):
+                d = max(abs(x - 7.5), abs(y - 7.5))
+                t.put(x, y, mix(c, 0xFFFFFF, 0.55) if d < 3 else c if d < 6 else mix(c, 0x000000, 0.25))
+        t.save(f"item/staff3d_glow_{k}")
+    t = Tex(seed_of("staff3d_dark"))
+    t.noise([0x050406, 0x0A080C, 0x100C14, 0x16121A, 0x1C1622, 0x241C2C], 1, 3)
+    t.save("item/staff3d_dark")
+    t = Tex(78)
+    for y in range(16):
+        for x in range(16):
+            t.put(x, y, HANDLE[(3 if (x + y) % 4 < 2 else 2)])
+    for y in range(0, 16, 3):
+        for x in range(16):
+            t.put(x, y, HANDLE[1])
+    t.save("item/staff3d_grip")
+
+
+def staff_model(shaft, cap, hand, first):
+    """Посох (п. 4.46, пышнее — п. 4.78): у каждого древка и навершия свой силуэт и магические детали. Кубики; посох
+    вертикален (x = z = 8), y от −7.5 (остриё) до ~31; рукоять 4…9; навершие с 16, крупное (до 14 пикселей
+    в ширину): полумесяц, солнечный венец, лунный серп со звёздами, клетка с крыльями, тёмная рама; сердечник —
+    крупный гранёный кристалл в (8, 23, 8) (tintindex 2, светится) и три парящие искры. Ленты, кристаллы на орбите,
+    ореол и огоньки рисует StaffRenderer."""
+    glow_shaft = "oak" if shaft == "oak" else shaft
+    m = Model({"particle": f"arcanum:item/staff3d_shaft_{shaft}", "shaft": f"arcanum:item/staff3d_shaft_{shaft}",
+               "cap": f"arcanum:item/staff3d_cap_{cap}", "core": "arcanum:item/staff3d_core",
+               "grip": "arcanum:item/staff3d_grip", "leaf": "arcanum:item/staff3d_leaf",
+               "silverleaf": "arcanum:item/staff3d_silverleaf", "dark": "arcanum:item/staff3d_dark",
+               "sglow": f"arcanum:item/staff3d_glow_{glow_shaft}",
+               "cglow": f"arcanum:item/staff3d_glow_{cap if cap in ('copper', 'gold', 'silent') else 'starsilver' if cap == 'starsilver' else 'ether_steel'}"},
+              parent=None)
+    del m.data["parent"]
+    B = m.box
+
+    def G(lo, hi, key, rot=None):
+        glow_box(m, lo, hi, key, rot=rot)
+
+    # --- остриё и рукоять (у всех) ---
+    B((6.6, -5.4, 6.6), (9.4, -4.6, 9.4), "cap")  # п. 4.78: обод пятки
+    B((7, -6.5, 7), (9, -5.4, 9), "cap")
+    B((7.5, -7.5, 7.5), (8.5, -6.5, 8.5), "cap")
+    B((6.75, 4, 6.75), (9.25, 9, 9.25), "grip")
+    B((6.5, 4, 6.5), (9.5, 4.5, 9.5), "cap")
+    B((6.5, 8.5, 6.5), (9.5, 9, 9.5), "cap")
+    B((6.5, 6.25, 6.5), (9.5, 6.75, 9.5), "cap")
+
+    # --- древки ---
+    if shaft == "oak":
+        B((7, -5, 7), (9, 0, 9), "shaft")
+        B((7.5, 0, 7), (9.5, 4, 9), "shaft")
+        B((6.5, 9, 7), (8.5, 12, 9), "shaft")
+        B((7, 12, 7.5), (9, 16, 9.5), "shaft")
+        B((9, 1.5, 7.5), (10, 2.5, 8.5), "shaft")
+        B((5.5, 10.5, 7.5), (6.5, 11.5, 8.5), "shaft")
+        B((8.5, 12.5, 7.5), (11.5, 13.5, 8.5), "shaft", rot=("z", 45, (8.5, 13, 8)))
+        B((10.5, 14, 6.5), (12.5, 16, 8.5), "leaf")
+        B((11, 15.5, 8), (12.5, 17, 9.5), "leaf")
+        B((4.5, 14.5, 7), (6.5, 16, 9), "leaf")
+        for (x, y, z) in ((6.5, -3, 8), (7, -2, 9), (8.5, -1, 9), (9, 0, 7.5), (6, 10, 7), (6.5, 11.5, 6.5)):
+            B((x, y, z), (x + 1, y + 1, z + 0.5), "leaf")
+        G((10.75, 16.5, 7.5), (11.25, 17, 8), "sglow")
+        G((4.75, 16.25, 8), (5.25, 16.75, 8.5), "sglow")
+    elif shaft == "bone":
+        y = -5.0
+        while y < 16:
+            if not (3.5 <= y < 9):
+                B((6.5, y, 6.5), (9.5, y + 0.75, 9.5), "shaft")
+                B((7.25, y + 0.75, 7.25), (8.75, min(16, y + 2), 8.75), "shaft")
+            y += 2
+        B((9.5, 1, 7.5), (11, 1.75, 8.5), "shaft", rot=("z", -22.5, (9.5, 1.4, 8)))
+        B((5, 11, 7.5), (6.5, 11.75, 8.5), "shaft", rot=("z", 22.5, (6.5, 11.4, 8)))
+        B((7.5, -1, 9.5), (8.5, -0.25, 11), "shaft", rot=("x", 22.5, (8, -0.6, 9.5)))
+        B((6.5, 13.5, 6.5), (9.5, 16, 9.5), "shaft")
+        B((7, 13, 6.5), (9, 13.5, 9), "shaft")
+        B((7, 14.5, 6), (7.75, 15.25, 6.5), "dark")
+        B((8.25, 14.5, 6), (9, 15.25, 6.5), "dark")
+        G((7.15, 14.65, 5.9), (7.6, 15.1, 6.0), "sglow")
+        G((8.4, 14.65, 5.9), (8.85, 15.1, 6.0), "sglow")
+    elif shaft == "silverwood":
+        B((7, -5, 7), (9, 4, 9), "shaft")
+        B((7, 9, 7), (9, 16, 9), "shaft")
+        spots = [(7.5, -4, 6.5, 8.5, -3, 7), (9, -2, 7.5, 9.5, -1, 8.5), (7.5, 0, 9, 8.5, 1, 9.5), (6.5, 2, 7.5, 7, 3, 8.5),
+                 (7.5, 9.5, 6.5, 8.5, 10.5, 7), (9, 11.5, 7.5, 9.5, 12.5, 8.5), (7.5, 13.5, 9, 8.5, 14.5, 9.5), (6.5, 15, 7.5, 7, 16, 8.5)]
+        for (x0, y0, z0, x1, y1, z1) in spots:
+            G((x0, y0, z0), (x1, y1, z1), "sglow")
+        B((9, 13, 7.5), (11, 14, 8.5), "shaft", rot=("z", 22.5, (9, 13.5, 8)))
+        B((10.5, 14, 7), (12, 15.5, 9), "silverleaf")
+        B((5, 12, 7.5), (7, 13, 8.5), "shaft", rot=("z", -22.5, (7, 12.5, 8)))
+        B((4, 12.5, 7), (5.5, 14, 9), "silverleaf")
+    elif shaft == "starsilver":
+        B((7, -5, 7), (9, 4, 9), "shaft")
+        B((7, 9, 7), (9, 16, 9), "shaft")
+        for y in (-2.5, 1.5, 11.0, 14.5):
+            B((5.5, y, 7.5), (10.5, y + 0.5, 8.5), "shaft")
+            B((7.5, y, 5.5), (8.5, y + 0.5, 10.5), "shaft")
+            for (lo, hi) in (((5, y, 7.5), (5.5, y + 0.5, 8.5)), ((10.5, y, 7.5), (11, y + 0.5, 8.5)),
+                             ((7.5, y, 5), (8.5, y + 0.5, 5.5)), ((7.5, y, 10.5), (8.5, y + 0.5, 11))):
+                G(lo, hi, "sglow")
+        B((6.5, 2.5, 6.5), (9.5, 3.5, 9.5), "shaft", rot=("y", 45, (8, 3, 8)))
+        B((6.5, 9.5, 6.5), (9.5, 10.5, 9.5), "shaft", rot=("y", 45, (8, 10, 8)))
+    elif shaft == "ether_steel":
+        B((7, -5, 7), (9, 4, 9), "shaft")
+        B((7, 9, 7), (9, 16, 9), "shaft")
+        for y in (-3.5, 1.0, 10.5, 13.5):
+            B((6.5, y, 6.5), (9.5, y + 1, 9.5), "shaft")
+        for (a0, a1) in ((-4.5, 3.5), (9.5, 15.5)):
+            G((7.75, a0, 6.75), (8.25, a1, 7.0), "sglow")
+            G((7.75, a0, 9.0), (8.25, a1, 9.25), "sglow")
+            G((6.75, a0, 7.75), (7.0, a1, 8.25), "sglow")
+            G((9.0, a0, 7.75), (9.25, a1, 8.25), "sglow")
+        B((9, 12, 7.5), (10.5, 15, 8.5), "shaft", rot=("z", -22.5, (9, 13.5, 8)))
+        B((5.5, 12, 7.5), (7, 15, 8.5), "shaft", rot=("z", 22.5, (7, 13.5, 8)))
+    elif shaft == "void":
+        y, k = -5.0, 0
+        while y < 16:
+            if not (4 <= y < 9):
+                rot = ("y", 45, (8, y + 1, 8)) if k % 2 else None
+                B((7, y, 7), (9, min(16, y + 2), 9), "shaft", rot=rot)
+            y += 2
+            k += 1
+        for (x0, y0, z0, x1, y1, z1) in ((7.75, -4, 6.9, 8.25, 2, 7.0), (9.0, 10, 7.75, 9.1, 15, 8.25)):
+            G((x0, y0, z0), (x1, y1, z1), "sglow")
+        for (x, y, z) in ((10.5, 11, 7.5), (4.5, 13, 7.5), (7.5, -1, 10.5), (7.5, 2.5, 4.5)):
+            B((x, y, z), (x + 1, y + 1.5, z + 1), "shaft", rot=("y", 45, (x + 0.5, y + 0.75, z + 0.5)))
+            G((x + 0.25, y + 1.5, z + 0.25), (x + 0.75, y + 2, z + 0.75), "sglow")
+    elif shaft == "weaver":
+        B((7.5, -5, 7.5), (8.5, 16, 8.5), "shaft")
+        for k in range(11):
+            y0 = -5 + 2 * k
+            if 4 <= y0 < 9:
+                continue
+            for j3 in range(3):
+                a = math.radians(k * 40 + j3 * 120)
+                cx = round((8 + 1.1 * math.cos(a)) * 2) / 2
+                cz = round((8 + 1.1 * math.sin(a)) * 2) / 2
+                B((cx - 0.5, y0, cz - 0.5), (cx + 0.5, min(16, y0 + 2), cz + 0.5), "shaft")
+        for y in (-1.5, 12.0):
+            for (lo, hi) in (((6, y, 6), (10, y + 0.5, 6.5)), ((6, y, 9.5), (10, y + 0.5, 10)),
+                             ((6, y, 6.5), (6.5, y + 0.5, 9.5)), ((9.5, y, 6.5), (10, y + 0.5, 9.5))):
+                G(lo, hi, "sglow")
+        # п. 4.79: катушка с намотанной светящейся нитью под навершием
+        B((5.8, 12.8, 5.8), (10.2, 13.3, 10.2), "cap")
+        G((6.2, 13.3, 6.2), (9.8, 14.7, 9.8), "sglow")
+        B((5.8, 14.7, 5.8), (10.2, 15.2, 10.2), "cap")
+
+    # --- навершия (п. 4.78): крупные, у каждого свой силуэт; сердечник — в (8, 23, 8) ---
+    B((6.5, 16, 6.5), (9.5, 17, 9.5), "cap")
+    B((6, 17, 6), (10, 17.5, 10), "cap")
+    B((6.75, 17.5, 6.75), (9.25, 18.25, 9.25), "cap")
+
+    def MX(lo, hi):
+        """Зеркало бруска по x (вокруг x = 8)."""
+        return (16 - hi[0], lo[1], lo[2]), (16 - lo[0], hi[1], hi[2])
+
+    def ZX(lo, hi, back=False):
+        """Тот же брусок, повёрнутый на 90° вокруг вертикали: из стороны −x — в сторону −z (back — в +z)."""
+        if back:
+            return (lo[2], lo[1], 16 - hi[0]), (hi[2], hi[1], 16 - lo[0])
+        return (lo[2], lo[1], lo[0]), (hi[2], hi[1], hi[0])
+
+    def mid(lo, hi):
+        return ((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2)
+
+    def both(lo, hi, key, ang=0.0, glow=False):
+        """Брусок слева (x < 8) и его зеркальная пара справа; ang — наклон вокруг своей середины по z (у пары — обратный)."""
+        for sign, (l, h) in ((1, (lo, hi)), (-1, MX(lo, hi))):
+            (G if glow else B)(l, h, key, rot=("z", ang * sign, mid(l, h)) if ang else None)
+
+    def four(lo, hi, key, ang=0.0, glow=False):
+        """Брусок с четырёх сторон: слева (−x) как задан, справа, спереди и сзади; наклон — к середине или от неё."""
+        both(lo, hi, key, ang, glow)
+        for back, sign in ((False, -1), (True, 1)):
+            l, h = ZX(lo, hi, back)
+            (G if glow else B)(l, h, key, rot=("x", ang * sign, mid(l, h)) if ang else None)
+
+    if shaft == "weaver":
+        # Посох Ткача (п. 4.79) — «станок, который поместился в руке»: рама ткацкого станка из металла навершия
+        # (навершие узнаётся по металлу рамы), катушки на концах брусьев, натянутые светящиеся нити основы, внизу —
+        # полоса уже сотканного полотна и уток, сбоку торчит челнок; на верхнем брусе — венец из трёх веретён
+        # (как корона Ткача Миров). Сердечник — «ткущийся мир» посреди основы.
+        B((6.2, 18.25, 7.2), (9.8, 18.6, 8.8), "cap")                        # чаша под рамой
+        B((4.0, 18.6, 7.3), (12.0, 19.6, 8.7), "cap")                        # нижний брус
+        B((3.6, 28.4, 7.3), (12.4, 29.4, 8.7), "cap")                        # верхний брус — навой
+        both((4.0, 19.6, 7.4), (5.0, 28.4, 8.6), "cap")                      # стойки
+        both((3.0, 18.4, 7.1), (4.0, 19.8, 8.9), "shaft")                    # катушки внизу
+        both((2.6, 18.7, 7.4), (3.0, 19.5, 8.6), "cap")
+        both((2.6, 28.2, 7.1), (3.6, 29.6, 8.9), "shaft")                    # катушки вверху
+        both((2.2, 28.5, 7.4), (2.6, 29.3, 8.6), "cap")
+        for x in (5.75, 6.85, 9.15, 10.25):                                   # нити основы
+            G((x - 0.15, 20.6, 7.85), (x + 0.15, 28.4, 8.15), "sglow")
+        for i in range(6):                                                   # сотканное полотно — переплетение
+            for (j, (y0, y1)) in enumerate(((19.6, 20.1), (20.1, 20.6))):
+                B((5.0 + i, y0, 7.6), (6.0 + i, y1, 8.4), "shaft" if (i + j) % 2 == 0 else "cap")
+        B((5.0, 25.7, 7.65), (11.0, 26.2, 8.35), "cap")                      # бёрдо: нити проходят сквозь него
+        both((4.8, 27.3, 7.55), (6.4, 27.9, 8.45), "cap", 45)               # угловые распорки рамы
+        G((5.0, 20.6, 7.75), (11.0, 20.85, 8.25), "sglow")                   # уток
+        B((10.6, 21.2, 7.6), (13.6, 21.9, 8.4), "shaft")                     # челнок
+        B((13.6, 21.35, 7.75), (14.2, 21.75, 8.25), "shaft")
+        G((12.1, 21.35, 7.5), (13.3, 21.75, 7.6), "sglow")
+        both((4.25, 23.6, 7.25), (4.75, 24.4, 7.4), "cglow", glow=True)     # камни на стойках
+        both((4.25, 23.6, 8.6), (4.75, 24.4, 8.75), "cglow", glow=True)
+        for (x, top) in ((5.2, 31.1), (8.0, 31.5), (10.8, 31.1)):          # венец веретён (модель — не выше 32)
+            B((x - 0.4, 29.4, 7.6), (x + 0.4, top, 8.4), "shaft")
+            G((x - 0.7, 29.7, 7.3), (x + 0.7, 30.3, 8.7), "sglow")         # намотка — конусом
+            G((x - 0.45, 30.3, 7.55), (x + 0.45, 30.75, 8.45), "sglow")
+            G((x - 0.25, top, 7.75), (x + 0.25, top + 0.45, 8.25), "cglow")
+    elif cap == "copper":
+        # Медный полумесяц: рога поднимаются от чаши и загибаются внутрь, на кончиках — свет; шпоры наружу;
+        # спираль-обмотка на шее и две подвески на цепочках
+        B((6.25, 18.25, 7.25), (9.75, 19.5, 8.75), "cap")
+        both((4.4, 18.9, 7.3), (7.0, 20.1, 8.7), "cap", -22.5)
+        both((3.4, 19.8, 7.3), (5.0, 21.4, 8.7), "cap", -45)
+        both((2.9, 21.0, 7.35), (4.2, 25.0, 8.65), "cap")
+        both((3.2, 24.8, 7.4), (5.6, 25.9, 8.6), "cap", 22.5)
+        both((5.0, 25.9, 7.5), (6.2, 26.9, 8.5), "cap", 45)
+        both((1.9, 22.3, 7.55), (2.95, 23.3, 8.45), "cap", -22.5)
+        both((5.6, 19.4, 7.6), (6.3, 20.6, 8.4), "cap")
+        both((5.9, 26.7, 7.75), (6.5, 27.3, 8.25), "cglow", glow=True)
+        for y in (14.6, 15.4):
+            B((6.6, y, 6.6), (9.4, y + 0.4, 9.4), "cap")
+        for x in (5.4, 10.3):
+            B((x, 16.2, 7.85), (x + 0.3, 18.2, 8.15), "cap")
+            G((x - 0.3, 15.3, 7.7), (x + 0.6, 16.2, 8.3), "cglow")
+    elif cap == "gold":
+        # Солнечный венец: восьмигранное кольцо-солнце вокруг сердечника, лучи наружу (на концах свет), четыре когтя
+        # держат сердечник снизу и загибаются к нему, камень на воротнике
+        B((6, 18.25, 6), (10, 19.25, 10), "cap")
+        B((6.5, 19.25, 6.5), (9.5, 19.75, 9.5), "cap")
+        B((5.9, 27.9, 7.6), (10.1, 28.7, 8.4), "cap")                       # кольцо: верх
+        both((2.3, 21.0, 7.6), (3.1, 25.4, 8.4), "cap")                     # бока
+        both((3.0, 25.2, 7.6), (6.4, 26.0, 8.4), "cap", 45)                  # скосы сверху
+        both((3.0, 19.4, 7.6), (6.4, 20.2, 8.4), "cap", -45)                 # скосы снизу
+        B((7.6, 28.7, 7.7), (8.4, 30.6, 8.3), "cap")                         # лучи
+        both((0.6, 22.8, 7.7), (2.3, 23.6, 8.3), "cap")
+        both((2.0, 26.4, 7.7), (3.6, 27.2, 8.3), "cap", 45)
+        both((3.8, 28.0, 7.7), (5.0, 29.4, 8.3), "cap", 22.5)
+        both((1.4, 19.6, 7.7), (2.8, 20.4, 8.3), "cap", -45)
+        G((7.75, 30.6, 7.8), (8.25, 31.1, 8.2), "cglow")
+        both((0.1, 23.0, 7.8), (0.6, 23.4, 8.2), "cglow", glow=True)
+        both((1.6, 27.3, 7.8), (2.1, 27.8, 8.2), "cglow", glow=True)
+        four((5.9, 19.75, 7.55), (6.7, 22.4, 8.45), "cap")                  # когти
+        four((6.1, 22.2, 7.6), (6.9, 23.6, 8.4), "cap", -22.5)
+        G((7.55, 18.4, 5.85), (8.45, 19.15, 6.0), "cglow")
+    elif cap == "starsilver":
+        # Лунный серп со звёздами: серп открыт вправо, сердечник — звезда в его объятиях; вокруг — звёздочки
+        for (lo, hi, ang) in (((8.6, 27.4, 7.5), (10.6, 28.3, 8.5), -22.5), ((5.8, 26.6, 7.4), (8.8, 27.8, 8.6), 0),
+                              ((4.4, 24.6, 7.35), (6.6, 26.8, 8.65), 45), ((3.4, 21.8, 7.3), (4.9, 25.2, 8.7), 0),
+                              ((4.4, 20.2, 7.35), (6.6, 22.4, 8.65), -45), ((5.8, 18.9, 7.4), (8.8, 20.3, 8.6), 0),
+                              ((8.6, 18.7, 7.5), (10.6, 19.6, 8.5), 22.5)):
+            B(lo, hi, "cap", rot=("z", ang, mid(lo, hi)) if ang else None)
+        B((2.6, 23.0, 7.6), (3.4, 24.0, 8.4), "cap")                          # шип на спинке серпа
+        for (x, y, s) in ((11.6, 27.6, 0.7), (12.6, 23.4, 0.9), (11.2, 19.4, 0.6), (10.4, 29.6, 0.5), (13.4, 25.8, 0.45)):
+            G((x - s / 2, y - s / 2, 8 - s / 2), (x + s / 2, y + s / 2, 8 + s / 2), "cglow", rot=("z", 45, (x, y, 8)))
+        for y in (14.8, 15.6):  # филигранные кольца на шее
+            B((6.4, y, 6.4), (9.6, y + 0.35, 9.6), "cap", rot=("y", 45, (8, y, 8)))
+    elif cap == "ether_steel":
+        # Эфирная клетка: четыре клинка расходятся и сходятся над сердечником, обруч, шпиль со светом; по бокам —
+        # стальные крылья из трёх перьев; по клинкам — светящиеся жилы
+        four((5.4, 19.0, 7.4), (6.6, 22.6, 8.6), "cap", 22.5)
+        four((5.8, 22.3, 7.45), (6.8, 26.2, 8.55), "cap", -22.5)
+        for (lo, hi) in (((6.4, 26.0, 6.4), (9.6, 26.6, 6.9)), ((6.4, 26.0, 9.1), (9.6, 26.6, 9.6)),
+                         ((6.4, 26.0, 6.9), (6.9, 26.6, 9.1)), ((9.1, 26.0, 6.9), (9.6, 26.6, 9.1))):
+            B(lo, hi, "cap")
+        B((7.5, 26.6, 7.5), (8.5, 28.6, 8.5), "cap")
+        B((7.7, 28.6, 7.7), (8.3, 29.8, 8.3), "cap")
+        G((7.8, 29.8, 7.8), (8.2, 30.4, 8.2), "cglow")
+        both((3.4, 19.6, 7.7), (5.0, 20.6, 8.3), "cap")
+        both((2.8, 20.9, 7.7), (5.0, 21.9, 8.3), "cap", -22.5)
+        both((2.2, 22.3, 7.7), (4.6, 23.3, 8.3), "cap", -45)
+        both((5.6, 22.6, 7.9), (5.85, 25.4, 8.1), "cglow", glow=True)
+        both((5.3, 19.4, 7.9), (5.55, 22.2, 8.1), "cglow", glow=True)
+    elif cap == "silent":
+        # Безмолвное навершие: тяжёлая тёмная рама вокруг утопленного сердечника, зубцы венца, шипы по углам,
+        # тонкие светящиеся прорези по раме, две цепи с грузиками
+        both((4.6, 19.5, 7.0), (5.8, 27.0, 9.0), "cap")
+        B((4.6, 27.0, 7.0), (11.4, 28.2, 9.0), "cap")
+        B((4.6, 18.6, 7.0), (11.4, 19.8, 9.0), "cap")
+        both((3.2, 27.4, 7.4), (5.0, 29.2, 8.6), "cap", 45)
+        both((3.2, 17.6, 7.4), (5.0, 19.4, 8.6), "cap", -45)
+        B((7.5, 28.2, 7.5), (8.5, 30.4, 8.5), "cap")
+        both((5.6, 28.2, 7.6), (6.4, 29.6, 8.4), "cap")
+        both((4.85, 20.5, 6.9), (5.55, 26.0, 7.0), "cglow", glow=True)
+        G((6.0, 27.25, 6.9), (10.0, 27.55, 7.0), "cglow")
+        for x in (5.0, 10.7):
+            for k in range(3):
+                B((x, 17.7 - k * 0.8, 7.85), (x + 0.3, 18.3 - k * 0.8, 8.15), "dark")
+            B((x - 0.35, 15.0, 7.65), (x + 0.65, 15.9, 8.35), "dark")
+
+    # --- сердечник: крупный гранёный кристалл и искры (tintindex 2, светятся) ---
+    for (lo, hi) in (((6.75, 21.75, 6.75), (9.25, 24.25, 9.25)), ((7.4, 20.75, 7.4), (8.6, 21.75, 8.6)), ((7.4, 24.25, 7.4), (8.6, 25.25, 8.6))):
+        core_at = len(m.elements)
+        m.box(lo, hi, "core", tint=2, rot=("y", 45, (8, 23, 8)), shade=False)
+        m.elements[core_at]["neoforge_data"] = dict(GLOW)
+    for (lo, hi) in (((5.6, 23.5, 8), (6.1, 24, 8.5)), ((10, 22, 7.5), (10.5, 22.5, 8)), ((8, 25.75, 9.6), (8.5, 26.25, 10.1))):
+        core_at = len(m.elements)
+        m.box(lo, hi, "core", tint=2, shade=False)
+        m.elements[core_at]["neoforge_data"] = dict(GLOW)
+    m.data["display"] = {
+        "thirdperson_righthand": hand,
+        "firstperson_righthand": first,
+        "ground": {"rotation": [0, 0, 0], "translation": [0, 2, 0], "scale": [0.4, 0.4, 0.4]},
+        "fixed": {"rotation": [0, 0, 45], "translation": [0, 0, 0], "scale": [0.6, 0.6, 0.6]},
+    }
+    out = model_out("item", f"staff3d_{shaft}_{cap}")
+    m.data["elements"] = m.elements
+    out.write_text(json.dumps(m.data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+
+
+def staff_item_json(shaft, cap):
+    """Посох: в инвентаре — плоские слои (handheld), во всех остальных видах — StaffRenderer (п. 4.52): он рисует
+    3D-модель staff3d_<древко>_<навершие> с её трансформами, наклоняет посох по позе (удар, удержание) и добавляет
+    ауру вокруг сердечника (GeckoLib)."""
+    # Значок (п. 4.56) — из этой же 3D-модели (tools/GenIcons.py): тело и сердечник с искрами, сердечник красит
+    # цвет эссенции (tintindex 1).
+    sprite = {"parent": "minecraft:item/handheld", "textures": {
+        "layer0": f"arcanum:item/staff_icon_{shaft}_{cap}", "layer1": f"arcanum:item/staff_icon_core_{cap}"}}
+    return {"loader": "neoforge:separate_transforms", "gui_light": "front",
+            "base": {"parent": "minecraft:builtin/entity", "textures": {"particle": f"arcanum:item/staff_shaft_{shaft}"}},
+            "perspectives": {"gui": sprite}}
+
+
+def sigil_sockets():
+    """Гнёзда печатей (п. 4.61): оправа-кольцо с четырьмя лапками и гнездом посередине. Латунное — пустое тёмное гнездо,
+    звёздное — серебро со звёздочкой и голубыми камешками, эфирное — сталь со светящимся кристаллом в гнезде."""
+    tiers = {"brass_sigil_socket": (BRASS, None, None), "star_sigil_socket": (STARSILVER, [0x0C1830, 0x1A3A6A, 0x3A6CB0, 0x6AA0E0, 0x9AC8F4, 0xD8F0FF], "star"),
+             "ether_sigil_socket": (ETHER_STEEL, [0x0A2A34, 0x14506A, 0x2486A8, 0x4CC0DE, 0x8AE6F6, 0xE0FCFF], "crystal")}
+    hole = [0x050406, 0x0A080C, 0x100C14, 0x16121A, 0x1C1622, 0x241C2C]
+    for name, (metal, gem, kind) in tiers.items():
+        ic = Icon(seed_of(name))
+
+        def fn(x, y, metal=metal, gem=gem, kind=kind):
+            dx, dy = x - 8, y - 8
+            r = math.hypot(dx, dy)
+            a = math.atan2(dy, dx)
+            prong = r < 7.6 and abs(((a + math.pi / 4) % (math.pi / 2)) - math.pi / 4) < 0.22 and r > 4.5
+            if 4.2 <= r <= 6.3 or prong:
+                return (metal, None)
+            if r < 4.2:
+                if kind == "crystal" and abs(dx) + abs(dy) < 3.4:
+                    return (gem, 4 if dy < 0 else 3)
+                if kind == "star":
+                    star = r < 3.2 and (abs(dx) < 0.6 or abs(dy) < 0.6 or abs(abs(dx) - abs(dy)) < 0.5)
+                    if star:
+                        return (gem, 5 if r < 1.2 else 4)
+                return (hole, 1 if r > 2.5 else 0)
+            return None
+        ic.shape(fn)
+        glints = [(5, 4, 0xFFFFFF)] + ([(8, 8, 0xE8FFFF)] if kind == "crystal" else [])
+        ic.render(f"item/{name}", glints=glints)
+        (RES / "models" / "item" / f"{name}.json").write_text(json.dumps(
+            {"parent": "minecraft:item/generated", "textures": {"layer0": f"arcanum:item/{name}"}}, indent=2) + "\n",
+            encoding="utf-8", newline="\n")
+
+
+def staff():
+    staff_sprites()
+    staff_textures()
+    overrides = []
+    for si, s in enumerate(SHAFTS):
+        for ci, c in enumerate(CAPS):
+            staff_model(s, c, STAFF_HAND, STAFF_TRY.get((s, c), STAFF_FIRST))
+            if si or ci:
+                path = RES / "models" / "item" / f"staff_{s}_{c}.json"
+                path.write_text(json.dumps(staff_item_json(s, c), indent=2) + "\n", encoding="utf-8", newline="\n")
+                overrides.append({"predicate": {"arcanum:shaft": si, "arcanum:cap": ci}, "model": f"arcanum:item/staff_{s}_{c}"})
+    root = staff_item_json("oak", "copper")
+    root["_comment"] = ("Свойства — номера древка и навершия (StaffParts). Переопределения идут по возрастанию: выигрывает "
+                        "последнее подходящее. Файл пишет tools/GenArt.py (веха «Арт», часть 4).")
+    root["overrides"] = overrides
+    (RES / "models" / "item" / "staff.json").write_text(json.dumps(root, indent=2, ensure_ascii=False) + "\n",
+                                                         encoding="utf-8", newline="\n")
+
+
+
+def monocle_worn():
+    """Монокль на голове: латунная оправа перед глазом, стекло и цепочка к виску. В слоте головы предмет рисуется
+    в пространстве, где голова занимает 1.6…14.4 по каждой оси (1 пиксель скина = 1.6 единицы), лицо — сторона north."""
+    glass(601, "item/monocle_lens", gleam=(3,))
+    m = Model({"particle": "arcanum:item/monocle", "brass": "arcanum:block/crucible_brass",
+               "lens": "arcanum:item/monocle_lens"}, parent=None, render_type="minecraft:translucent")
+    del m.data["parent"]
+    cx, cy, z0, z1 = MONOCLE_EYE[0], MONOCLE_EYE[1], 0.85, 1.5
+    m.box((cx - 2.2, cy + 1.4, z0), (cx + 2.2, cy + 2.2, z1), "brass")
+    m.box((cx - 2.2, cy - 2.2, z0), (cx + 2.2, cy - 1.4, z1), "brass")
+    m.box((cx - 2.2, cy - 1.4, z0), (cx - 1.4, cy + 1.4, z1), "brass")
+    m.box((cx + 1.4, cy - 1.4, z0), (cx + 2.2, cy + 1.4, z1), "brass")
+    m.box((cx - 1.4, cy - 1.4, 1.15), (cx + 1.4, cy + 1.4, 1.2), "lens", faces=("north", "south"))
+    side = 14.65 if cx > 8 else 1.35
+    step = 1 if cx > 8 else -1
+    links = [(cx + step * 2.0, cy - 2.6), (cx + step * 2.9, cy - 3.3)]
+    for (x, y) in links:
+        m.box((x - 0.3, y - 0.3, 1.0), (x + 0.3, y + 0.3, 1.4), "brass")
+    for zz in (2.4, 3.8, 5.2):
+        m.box((side - 0.3, cy - 3.5, zz - 0.3), (side + 0.3, cy - 2.9, zz + 0.3), "brass")
+    m.data["display"] = {"head": {"rotation": [0, 0, 0], "translation": [0, 0, 0], "scale": [1, 1, 1]}}
+    m.data["elements"] = m.elements
+    (RES / "models" / "item" / "monocle_worn.json").write_text(json.dumps(m.data, indent=2) + "\n", encoding="utf-8", newline="\n")
+    (RES / "models" / "item" / "monocle.json").write_text(json.dumps({
+        "loader": "neoforge:separate_transforms", "gui_light": "front",
+        "base": {"parent": "minecraft:item/generated", "textures": {"layer0": "arcanum:item/monocle"}},
+        "perspectives": {"head": {"parent": "arcanum:item/monocle_worn"}},
+    }, indent=2) + "\n", encoding="utf-8", newline="\n")
+
+
+# ---------- аксессуары на игроке (п. 4.67) ----------
+# Надетый вид — вид HEAD модели предмета (loader separate_transforms): в инвентаре и в руке остаётся значок.
+# Корона — в пространстве головы, как Монокль (голова 1.6…14.4, 1 пиксель скина = 1.6). Амулет и кольцо рисует
+# AccessoryLayer в пространстве тела и руки: модель (8, 16, 8) — шея / плечевой шарнир, 1 единица = 1 пиксель скина,
+# y вверх, лицо — north (−z).
+
+def worn_textures():
+    """Ровные текстуры для мелких деталей надетых аксессуаров: основной тон, на гранях — свет игры."""
+    tex = {"worn_gold": GOLD, "worn_silver": SILVERY, "worn_gem_blue": ramp_of(0x3A8FD8), "worn_gem_grey": ramp_of(0x6A6A78),
+           "worn_gem_green": ramp_of(0x3EA83A), "worn_gem_dark": ramp_of(0x2A2A3A)}
+    for name, pal in tex.items():
+        t = Tex(seed_of(name), 16, 16, k=1)
+        for y in range(16):
+            for x in range(16):
+                t.fput(x, y, pal[3] if (x + y) % 7 else pal[4])
+        t.save(f"item/{name}")
+
+
+def worn_item(name, sprite, worn_model):
+    (RES / "models" / "item" / f"{name}.json").write_text(json.dumps({
+        "loader": "neoforge:separate_transforms", "gui_light": "front",
+        "base": {"parent": "minecraft:item/generated", "textures": {"layer0": f"arcanum:item/{sprite}"}},
+        "perspectives": {"head": {"parent": f"arcanum:item/{worn_model}"}},
+    }, indent=2) + "\n", encoding="utf-8", newline="\n")
+
+
+def worn_model(name, textures, build):
+    m = Model({k: f"arcanum:item/{v}" for k, v in textures.items()} | {"particle": f"arcanum:item/{textures['metal']}"}, parent=None)
+    del m.data["parent"]
+    build(m)
+    m.data["display"] = {"head": {"rotation": [0, 0, 0], "translation": [0, 0, 0], "scale": [1, 1, 1]}}
+    m.data["elements"] = m.elements
+    (RES / "models" / "item" / f"{name}.json").write_text(json.dumps(m.data, indent=2) + "\n", encoding="utf-8", newline="\n")
+
+
+def glow_last(m, n=1):
+    for el in m.elements[-n:]:
+        el["neoforge_data"] = dict(GLOW)
+
+
+def crown_worn(m):
+    """Корона Безмолвия: серебряный обруч поверх головы, зубцы по кругу (спереди и сзади — три, по бокам — по два,
+    средний передний выше), тёмные камни безмолвия — большой спереди и малые на боковых зубцах."""
+    P = lambda p: 1.6 + 1.6 * p
+    o = 0.4
+
+    def B(lo, hi, tex):
+        m.box(tuple(P(v) for v in lo), tuple(P(v) for v in hi), tex)
+    y0, y1 = 6.6, 7.8
+    B((-o, y0, -o), (8 + o, y1, 0), "metal")
+    B((-o, y0, 8), (8 + o, y1, 8 + o), "metal")
+    B((-o, y0, 0), (0, y1, 8), "metal")
+    B((8, y0, 0), (8 + o, y1, 8), "metal")
+    for z0, z1 in ((-o, 0), (8, 8 + o)):  # спереди и сзади
+        for cx, top in ((1.2, 9.0), (4.0, 9.8), (6.8, 9.0)):
+            B((cx - 0.6, y1, z0), (cx + 0.6, y1 + 0.9, z1), "metal")
+            B((cx - 0.3, y1 + 0.9, z0), (cx + 0.3, top, z1), "metal")
+    for x0, x1 in ((-o, 0), (8, 8 + o)):  # по бокам
+        for cz in (2.7, 5.3):
+            B((x0, y1, cz - 0.5), (x1, y1 + 0.7, cz + 0.5), "metal")
+            B((x0, y1 + 0.7, cz - 0.25), (x1, y1 + 1.3, cz + 0.25), "metal")
+    B((3.5, 6.8, -o - 0.25), (4.5, 7.6, -o), "gem")
+    for cx in (1.2, 6.8):
+        B((cx - 0.3, 7.0, -o - 0.2), (cx + 0.3, 7.5, -o), "gem")
+    for x0, x1 in ((-o - 0.2, -o), (8 + o, 8 + o + 0.2)):
+        B((x0, 7.0, 3.7), (x1, 7.5, 4.3), "gem")
+
+
+def amulet_worn(gem_glow):
+    def build(m):
+        """Амулет: золотая цепочка буквой V от верха груди к подвеске (звенья поочерёдно — вдоль и поперёк),
+        ушко, золотая подвеска-треугольник и камень спереди. Модель — в пространстве тела (см. выше)."""
+        def B(lo, hi, tex):  # px: x — от середины груди, y — вниз от шеи, z — от середины тела (грудь — −2)
+            (x0, y0, z0), (x1, y1, z1) = lo, hi
+            m.box((8 + x0, 16 - y1, 8 + z0), (8 + x1, 16 - y0, 8 + z1), tex)
+        zc0, zc1 = -2.6, -2.3  # цепочка — перед курткой скина (−2,25)
+        for side in (-1, 1):
+            for i in range(7):
+                t = i / 6
+                cx, cy = side * (2.6 - 2.1 * t), 0.15 + 3.6 * t
+                w, h = (0.6, 0.35) if i % 2 == 0 else (0.35, 0.6)
+                B((cx - w / 2, cy - h / 2, zc0), (cx + w / 2, cy + h / 2, zc1), "metal")
+        B((-0.4, 3.6, -2.85), (0.4, 4.1, -2.45), "metal")  # ушко
+        for i, (y0, w) in enumerate(((4.1, 3.2), (4.7, 2.4), (5.3, 1.6), (5.9, 0.8))):
+            B((-w / 2, y0, -2.95), (w / 2, y0 + 0.6, -2.35), "metal")
+        for (y0, y1, w) in ((4.4, 4.9, 2.0), (4.9, 5.4, 1.2), (5.4, 5.8, 0.5)):
+            B((-w / 2, y0, -3.1), (w / 2, y1, -2.95), "gem")
+            if gem_glow:
+                glow_last(m)
+    return build
+
+
+def ring_worn(m):
+    """Кольцо шагов: золотой ободок вокруг кисти и зелёный камень спереди. Пространство руки: модель (8, 16, 8) —
+    плечевой шарнир правой руки, рука (широкая) — x −3…1, y −2…10 вниз, z −2…2; кольцо — внизу, на кисти."""
+    def B(lo, hi, tex):
+        (x0, y0, z0), (x1, y1, z1) = lo, hi
+        m.box((8 + x0, 16 - y1, 8 + z0), (8 + x1, 16 - y0, 8 + z1), tex)
+    o = 0.35
+    ya, yb = 9.2, 10.0
+    B((-3 - o, ya, -2 - o), (1 + o, yb, -2), "metal")
+    B((-3 - o, ya, 2), (1 + o, yb, 2 + o), "metal")
+    B((-3 - o, ya, -2), (-3, yb, 2), "metal")
+    B((1, ya, -2), (1 + o, yb, 2), "metal")
+    B((-1.5, 9.15, -2 - o - 0.3), (-0.5, yb, -2 - o), "gem")
+    glow_last(m)
+
+
+def accessory_worn_models():
+    worn_textures()
+    worn_model("crown_of_silence_worn", {"metal": "worn_silver", "gem": "worn_gem_dark"}, crown_worn)
+    worn_item("crown_of_silence", "crown_of_silence", "crown_of_silence_worn")
+    worn_model("silent_amulet_worn", {"metal": "worn_gold", "gem": "worn_gem_grey"}, amulet_worn(False))
+    worn_item("silent_amulet", "silent_amulet", "silent_amulet_worn")
+    worn_model("reserve_amulet_worn", {"metal": "worn_gold", "gem": "worn_gem_blue"}, amulet_worn(True))
+    worn_item("reserve_amulet", "reserve_amulet", "reserve_amulet_worn")
+    worn_model("step_ring_worn", {"metal": "worn_gold", "gem": "worn_gem_green"}, ring_worn)
+    worn_item("step_ring", "step_ring", "step_ring_worn")
+
+
+MONOCLE_EYE = (11.2, 7.2)
+
+
+
+# ---------- Часть 5: мобы. Геометрия — JSON для arcanum.client.JsonEntityModels, текстура — из той же модели ----------
+# Куб: origin/size в единицах модели (y вниз, как у сущностей), role — какой «кистью» красить. Развёртку кубов
+# генератор раскладывает сам (полки по высоте), поэтому UV не задаётся руками. Скин — {роль: кисть}: одна геометрия,
+# несколько текстур (голем — 7 материалов).
+
+class ECube:
+    def __init__(self, origin, size, role, inflate=0.0, mirror=False):
+        self.origin, self.size, self.role, self.inflate, self.mirror = origin, size, role, inflate, mirror
+        self.uv = (0, 0)
+
+
+class EPart:
+    def __init__(self, name, pivot, cubes, rot=(0, 0, 0), children=()):
+        self.name, self.pivot, self.cubes, self.rot, self.children = name, pivot, cubes, rot, list(children)
+
+
+def pixel_grid(tex):
+    """Сводит каждый блок K×K текселей (один пиксель модели) к одному цвету — среднему непрозрачных; блок без
+    непрозрачных остаётся прозрачным. Острова развёртки выровнены по пикселям модели, соседние грани не смешиваются."""
+    K = tex.k
+    if K <= 1:
+        return
+    a = np.asarray(tex.img).astype(np.float64)
+    H, W = a.shape[:2]
+    blocks = a.reshape(H // K, K, W // K, K, 4)
+    op = (blocks[..., 3] > 0)[..., None]
+    n = op.sum(axis=(1, 3))
+    rgb = (blocks[..., :3] * op).sum(axis=(1, 3)) / np.maximum(n, 1)
+    out = np.zeros((H // K, W // K, 4))
+    out[..., :3] = rgb
+    # прозрачность — средняя непрозрачных (п. 4.72: полупрозрачная тень капюшона), у обычных пикселей — 255
+    out[..., 3] = np.where(n[..., 0] > 0, (blocks[..., 3] * op[..., 0]).sum(axis=(1, 3)) / np.maximum(n[..., 0], 1), 0)
+    full = np.repeat(np.repeat(out, K, axis=0), K, axis=1)
+    tex.img = Image.fromarray(np.clip(np.round(full), 0, 255).astype(np.uint8), "RGBA")
+
+
+def unwrap(u, v, w, h, d):
+    return {"up": (u + d, v, w, d), "down": (u + d + w, v, w, d), "right": (u, v + d, d, h),
+            "front": (u + d, v + d, w, h), "left": (u + d + w, v + d, d, h), "back": (u + 2 * d + w, v + d, w, h)}
+
+
+def all_cubes(parts):
+    for p in parts:
+        yield from p.cubes
+        yield from all_cubes(p.children)
+
+
+def pack(parts, tw, th):
+    cubes = list(all_cubes(parts))
+    dims = lambda c: (math.ceil(c.size[0]), math.ceil(c.size[1]), math.ceil(c.size[2]))
+    order = sorted(cubes, key=lambda c: -(dims(c)[2] + dims(c)[1]))
+    x = y = shelf = 0
+    for c in order:
+        w, h, d = dims(c)
+        cw, ch = 2 * (w + d), d + h
+        if x + cw > tw:
+            x, y, shelf = 0, y + shelf, 0
+        if y + ch > th:
+            raise ValueError(f"развёртки не влезли в {tw}×{th}")
+        c.uv = (x, y)
+        x += cw
+        shelf = max(shelf, ch)
+
+
+class Skin:
+    """Кисти по ролям; brush(face, t, g, x, y, w, h, rnd) рисует грань на цветной t и светящейся g."""
+
+    def __init__(self, brushes):
+        self.brushes = brushes
+
+
+def entity_model(name, parts, skins, tw=64, th=64, out_dir=None, tex_dir="entity"):
+    """out_dir/tex_dir — для снаряжения на GeckoLib (п. 4.51): исходник в tools/geo_src, текстура в textures/geo."""
+    pack(parts, tw, th)
+
+    def part_json(p):
+        j = {"name": p.name, "pivot": list(p.pivot), "rotation": list(p.rot),
+             "cubes": [{"uv": list(c.uv), "origin": list(c.origin), "size": list(c.size), "inflate": c.inflate,
+                        "mirror": c.mirror} for c in p.cubes],
+             "children": [part_json(ch) for ch in p.children]}
+        if getattr(p, "floating", False):
+            j["float"] = True
+        return j
+    out = (out_dir or RES / "models" / "entity") / f"{name}.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps({"texture": [tw, th], "parts": [part_json(p) for p in parts]}, indent=1) + "\n",
+                   encoding="utf-8", newline="\n")
+    for tex_name, skin in skins.items():
+        t, g = Tex(seed_of(tex_name), tw, th), Tex(seed_of(tex_name) + 1, tw, th)
+        for c in all_cubes(parts):
+            w, h, d = (math.ceil(v) for v in c.size)
+            brush = skin.brushes.get(c.role) or skin.brushes["*"]
+            for face, (x, y, fw, fh) in unwrap(c.uv[0], c.uv[1], w, h, d).items():
+                if fw > 0 and fh > 0:
+                    brush(face, t, g, x, y, fw, fh, t.rnd)
+        if tex_dir == "geo":
+            # снаряжение (п. 4.66): каждый пиксель модели — один цвет; без мипмапов любая деталь в полпикселя мерцала
+            pixel_grid(t)
+            pixel_grid(g)
+        t.save(f"{tex_dir}/{tex_name}")
+        if any(g.img.getpixel((x, y))[3] for x in range(g.W) for y in range(g.H)):
+            g.save(f"{tex_dir}/{tex_name}_glow")
+
+
+# --- Кисти ---
+
+def surface(pal, lo=2, hi=3, bevel=True):
+    """Материал моба: грань — выпуклая пластина с фаской, мелкие бугорки, тень к низу боковой грани."""
+    def brush(face, t, g, x, y, w, h, rnd):
+        K = t.k
+        X, Y, W, H = x * K, y * K, w * K, h * K
+        ys, xs = np.mgrid[0:H, 0:W]
+        hm = np.minimum(1.0, np.minimum(np.minimum(xs, W - 1 - xs), np.minimum(ys, H - 1 - ys)) * 0.5 / K) if bevel else np.zeros((H, W))
+        hm = hm + bumps(rnd, W, H, max(1, W * H // 12), 0.6 * K, 1.2 * K, 0.3, wrap=False)
+        albedo = rnd_field(rnd, W, H, 0.25)
+        if face != "up" and face != "down" and H > 4 * K:
+            albedo -= np.clip(ys / H - 0.6, 0, 1) * 1.6
+        paint_lit(t, X, Y, hm, albedo, pal, lo, hi, strength=1.4, wrap=False)
+    return brush
+
+
+def layered(*brushes):
+    def brush(face, t, g, x, y, w, h, rnd):
+        for b in brushes:
+            b(face, t, g, x, y, w, h, rnd)
+    return brush
+
+
+ALL_FACES = ("up", "down", "right", "front", "left", "back")
+
+
+def on_faces(faces, fn):
+    """Деталь только на этих гранях; fn(t, g, x, y, w, h, rnd)."""
+    def brush(face, t, g, x, y, w, h, rnd):
+        if face in faces:
+            fn(t, g, x, y, w, h, rnd)
+    return brush
+
+
+def glow_fill(color, core=None):
+    def brush(face, t, g, x, y, w, h, rnd):
+        for yy in range(y, y + h):
+            for xx in range(x, x + w):
+                c = core if core and (xx - x) in range(1, w - 1) and (yy - y) in range(1, h - 1) else color
+                t.put(xx, yy, c)
+                g.put(xx, yy, c)
+    return brush
+
+
+def rivets(pal, step=3):
+    def fn(t, g, x, y, w, h, rnd):
+        for xx in range(x + 1, x + w - 1, step):
+            t.put(xx, y + 1, pal[-1])
+            if h > 3:
+                t.put(xx, y + h - 2, pal[-1])
+    return fn
+
+
+def seams(pal):
+    """Шов пластин по середине грани."""
+    def fn(t, g, x, y, w, h, rnd):
+        if h >= 5:
+            for xx in range(x, x + w):
+                t.put(xx, y + h // 2, pal[1])
+        if w >= 6:
+            for yy in range(y, y + h):
+                t.put(x + w // 2, yy, pal[1])
+    return fn
+
+
+def grain(pal):
+    def fn(t, g, x, y, w, h, rnd):
+        for xx in range(x, x + w):
+            if rnd.random() < 0.35:
+                for yy in range(y, y + h):
+                    if rnd.random() < 0.7:
+                        t.put(xx, yy, pal[2])
+    return fn
+
+
+def straw_strands(pal):
+    def fn(t, g, x, y, w, h, rnd):
+        for yy in range(y, y + h):
+            for xx in range(x, x + w):
+                if (xx + yy * 2) % 3 == 0:
+                    t.put(xx, yy, pal[4] if rnd.random() < 0.6 else pal[2])
+        for yy in range(y + 1, y + h, 4):
+            for xx in range(x, x + w):
+                t.put(xx, yy, 0x6A4A22)  # бечёвка
+    return fn
+
+
+def cracks(pal):
+    def fn(t, g, x, y, w, h, rnd):
+        for _ in range(max(1, w * h // 18)):
+            xx, yy = x + rnd.randrange(w), y + rnd.randrange(h)
+            for _ in range(3):
+                t.put(xx, yy, pal[0])
+                xx += rnd.choice((-1, 0, 1))
+                yy += 1
+                if not (x <= xx < x + w and y <= yy < y + h):
+                    break
+    return fn
+
+
+def visor(eye):
+    """Забрало: тёмная щель во всю ширину, посередине светящийся глаз."""
+    def fn(t, g, x, y, w, h, rnd):
+        for xx in range(x, x + w):
+            for yy in range(y, y + h):
+                t.put(xx, yy, 0x0C0A10)
+        for xx in range(x + w // 2 - 1, x + w // 2 + 1):
+            for yy in range(y, y + h):
+                t.put(xx, yy, eye)
+                g.put(xx, yy, eye)
+    return fn
+
+
+def core_window(frame_pal, glow):
+    def fn(t, g, x, y, w, h, rnd):
+        for xx in range(x, x + w):
+            for yy in range(y, y + h):
+                edge = xx in (x, x + w - 1) or yy in (y, y + h - 1)
+                if edge:
+                    t.put(xx, yy, frame_pal[4] if yy == y else frame_pal[2])
+                else:
+                    c = mix(glow, 0xFFFFFF, 0.5) if (xx - x, yy - y) in ((1, 1),) else glow
+                    t.put(xx, yy, c)
+                    g.put(xx, yy, c)
+    return fn
+
+
+def rune_mark(color):
+    """Небольшая руна-зигзаг посередине грани (для конструктов Порога)."""
+    def fn(t, g, x, y, w, h, rnd):
+        if w < 3 or h < 3:
+            return
+        cx, cy = x + w // 2, y + h // 2
+        for (dx, dy) in ((0, -1), (0, 0), (0, 1), (-1, -1), (1, 1)):
+            t.put(cx + dx, cy + dy, color)
+            g.put(cx + dx, cy + dy, color)
+    return fn
+
+
+# --- Голем: одна модель, семь материалов (+ два конструкта Порога на ней же) ---
+
+def golem_parts():
+    arm = lambda side: [
+        ECube((-3 if side < 0 else -2, -2.5, -3), (5, 4, 6), "pauldron", mirror=side > 0),
+        ECube((-1.5 if side < 0 else -0.5, -4.5, -1), (2, 2, 2), "crystal", mirror=side > 0),
+        ECube((-2.5 if side < 0 else -0.5, 1.5, -1.5), (3, 5, 3), "upper_arm", mirror=side > 0),
+        ECube((-3.5 if side < 0 else -1.5, 6.5, -2.5), (5, 5, 5), "forearm", mirror=side > 0),
+        ECube((-3.5 if side < 0 else -1.5, 8.5, -2.5), (5, 1, 5), "band", inflate=0.3, mirror=side > 0),
+        ECube((-3 if side < 0 else -1, 11.5, -2), (4, 3, 4), "fist", mirror=side > 0)]
+    leg = lambda side: [
+        ECube((-2, 0, -2), (4, 3, 4), "thigh", mirror=side > 0),
+        ECube((-1.5, 2, -2.6), (3, 2, 1), "knee", mirror=side > 0),
+        ECube((-2.5, 4, -3), (5, 3, 6), "boot", mirror=side > 0)]
+    return [
+        EPart("body", (0, 7, 0), [ECube((-5, 0, -3.5), (10, 7, 7), "chest"), ECube((-4, 7, -3), (8, 3, 6), "belly"),
+                                  ECube((-2, 1.5, -4.5), (4, 4, 1), "core"), ECube((-3, 0.5, 3.5), (6, 5, 2), "pack"),
+                                  ECube((-3, -3, 4), (2, 4, 2), "chimney"), ECube((-2.5, -1, -3), (5, 1, 5), "collar"),
+                                  ECube((-4.5, 7, -3.5), (9, 1, 7), "belt"), ECube((1, -2.5, 4.5), (2, 3, 1.5), "crystal")]),
+        EPart("head", (0, 7, -0.5), [ECube((-3, -6, -3.5), (6, 6, 6), "head"), ECube((-3.5, -4.5, -4), (7, 2, 1), "visor"),
+                                     ECube((-0.5, -8, -0.5), (1, 2, 1), "crest"), ECube((-1, -9.5, -1), (2, 2, 2), "bulb"),
+                                     ECube((-4, -3.5, -1), (1, 2, 2), "bolt"), ECube((3, -3.5, -1), (1, 2, 2), "bolt", mirror=True)]),
+        EPart("right_arm", (-6.5, 8, 0), arm(-1)),
+        EPart("left_arm", (6.5, 8, 0), arm(1)),
+        EPart("right_leg", (-2.5, 17, 0), leg(-1)),
+        EPart("left_leg", (2.5, 17, 0), leg(1)),
+    ]
+
+
+GOLEM_MATERIALS = {
+    "straw": ([0x5A4416, 0x8A6A26, 0xB8923A, 0xD8B452, 0xECCE72, 0xF8E6A0], "straw"),
+    "clay": ([0x4A505C, 0x646C7A, 0x808896, 0x9AA2B0, 0xB4BCC8, 0xD0D6DE], "clay"),
+    "wood": ([0x3A2614, 0x5A3C20, 0x7A5430, 0x966C40, 0xB08654, 0xC8A06A], "wood"),
+    "stone": (GREY, "stone"),
+    "iron": ([0x3A3A40, 0x5A5A62, 0x7A7A84, 0x9A9AA4, 0xBCBCC4, 0xDEDEE4], "metal"),
+    "starsilver": (STARSILVER, "metal"),
+    "ether_steel": (ETHER_STEEL, "metal"),
+}
+
+
+def golem_skin(pal, kind, eye=0x7FE0FF, joint=None, runes=None):
+    joint = joint or (BRASS if kind == "metal" else [0x2A1C10, 0x4A3220, 0x6A4A2E, 0x8A6440, 0xA88056, 0xC09A70])
+    base = surface(pal)
+    detail = on_faces(ALL_FACES, {"straw": straw_strands(pal), "wood": grain(pal), "stone": cracks(pal), "clay": cracks(pal),
+                                  "metal": seams(pal)}[kind])
+    plate = layered(base, detail)
+    if kind == "metal":
+        plate = layered(base, detail, on_faces(("front", "back", "left", "right"), rivets(joint)))
+    extra = on_faces(("front", "back", "left", "right"), rune_mark(runes)) if runes else (lambda *a: None)
+    return Skin({
+        "*": layered(plate, extra),
+        "chest": layered(plate, extra),
+        "head": layered(plate, on_faces(("front",), grille)),
+        "collar": surface(joint, 2, 3),
+        "belt": layered(surface(joint, 1, 2), on_faces(("front",), lambda t, g, x, y, w, h, r: t.rect(x + w // 2 - 1, y, x + w // 2 + 1, y + h, BRASS[5]))),
+        "band": surface(joint, 3, 4),
+        "bolt": surface(joint, 3, 5),
+        "visor": plate,
+        "core": layered(surface(joint), on_faces(("front",), core_window(joint, eye))),
+        "pack": layered(surface(IRON), on_faces(("back",), seams(IRON))),
+        "chimney": layered(surface(IRON, 1, 2), on_faces(("up",), lambda t, g, x, y, w, h, r: t.rect(x, y, x + w, y + h, 0x0A0A0A))),
+        "crest": surface(joint),
+        "bulb": glow_fill(eye, mix(eye, 0xFFFFFF, 0.6)),
+        "pauldron": layered(surface(joint) if kind == "metal" else plate, extra),
+        "upper_arm": surface(joint, 1, 2),
+        "forearm": layered(plate, extra),
+        "fist": layered(plate, on_faces(("front", "down"), knuckles)),
+        "thigh": surface(joint, 1, 2),
+        "knee": surface(joint, 3, 4),
+        "boot": plate,
+    })
+
+
+def grille(t, g, x, y, w, h, rnd):
+    """Решётка рта внизу лица."""
+    for xx in range(x + 1, x + w - 1, 2):
+        t.put(xx, y + h - 2, 0x0C0A10)
+        t.put(xx, y + h - 1, 0x0C0A10)
+
+
+def knuckles(t, g, x, y, w, h, rnd):
+    """Щели между пальцами кулака."""
+    for xx in range(x + 1, x + w - 1, 1 if w < 4 else 2):
+        for yy in range(y, y + max(1, h - 1)):
+            t.put(xx, yy, 0x1A1A1A)
+
+
+def golem_visor_fix(skin, eye):
+    skin.brushes["crystal"] = glow_fill(eye, 0xFFFFFF)
+    """Забрало красится целиком: сверху и с боков — материал, спереди — щель с глазом."""
+    base = skin.brushes["head"]
+    skin.brushes["visor"] = lambda face, t, g, x, y, w, h, rnd: (visor(eye)(t, g, x, y, w, h, rnd) if face == "front"
+                                                                  else base(face, t, g, x, y, w, h, rnd))
+    return skin
+
+
+def golems():
+    skins = {}
+    for mat, (pal, kind) in GOLEM_MATERIALS.items():
+        skins[f"golem_{mat}"] = golem_visor_fix(golem_skin(pal, kind, runes=0x7FE0FF), 0x7FE0FF)
+    entity_model("golem", golem_parts(), skins, 128, 64)
+
+
+
+def cloth(pal, lo=2, hi=3):
+    def brush(face, t, g, x, y, w, h, rnd):
+        K = t.k
+        X, Y, W, H = x * K, y * K, w * K, h * K
+        ys, xs = np.mgrid[0:H, 0:W]
+        hm = np.sin(xs * (2 * math.pi / (3 * K)) + rnd.random()) * 0.7 + bumps(rnd, W, H, max(1, W * H // 16), 0.6 * K, 1.0 * K, 0.2, wrap=False)
+        albedo = rnd_field(rnd, W, H, 0.2)
+        if face != "up" and face != "down" and H > 3 * K:
+            albedo -= (ys >= H - 2 * K) * 0.9
+        paint_lit(t, X, Y, hm, albedo, pal, lo, hi, strength=1.3, wrap=False)
+    return brush
+
+
+def fur(pal):
+    def brush(face, t, g, x, y, w, h, rnd):
+        K = t.k
+        X, Y, W, H = x * K, y * K, w * K, h * K
+        hm = np.zeros((H, W))
+        albedo = rnd_field(rnd, W, H, 0.25)
+        for xx in range(W):
+            yy = -rnd.randrange(3 * K)
+            while yy < H:
+                length = rnd.randint(2 * K, 3 * K)
+                for k in range(length):
+                    if 0 <= yy + k < H:
+                        hm[yy + k, xx] = 0.8 - k * 0.5 / K + rnd.uniform(-0.1, 0.1)
+                yy += length
+        if face not in ("up", "down") and H > 4 * K:
+            albedo -= np.clip(np.mgrid[0:H, 0:W][0] / H - 0.65, 0, 1) * 1.8
+        paint_lit(t, X, Y, hm, albedo, pal, 2, 3, strength=1.5, wrap=False)
+    return brush
+
+
+def transparent(face, t, g, x, y, w, h, rnd):
+    pass
+
+
+def tatters(pal):
+    """Рваный край: полосы ткани разной длины, остальное прозрачно (плоскости-лохмотья)."""
+    def brush(face, t, g, x, y, w, h, rnd):
+        for xx in range(x, x + w):
+            length = rnd.randint(max(1, h // 2), h)
+            for yy in range(y, y + length):
+                t.put(xx, yy, pal[2 if (xx % 2) else 1])
+    return brush
+
+
+def hood_face(eye, rim, mouth=None):
+    """Лицо в капюшоне: тёмная глубина, кайма ткани по краю, два светящихся глаза (и рот «О», если задан)."""
+    def fn(t, g, x, y, w, h, rnd):
+        for yy in range(y, y + h):
+            for xx in range(x, x + w):
+                edge = xx in (x, x + w - 1) or yy == y
+                t.put(xx, yy, rim if edge else 0x08060C)
+        ey = y + h // 2 - 1
+        for ex in (x + w // 2 - 2, x + w // 2 + 1):
+            t.put(ex, ey, eye)
+            g.put(ex, ey, eye)
+        if mouth:
+            mx, my = x + w // 2 - 1, y + h - 3
+            for (dx, dy) in ((0, 0), (1, 0), (0, 1), (1, 1)):
+                t.put(mx + dx, my + dy, mouth)
+                g.put(mx + dx, my + dy, mouth)
+    return fn
+
+
+def eyes3(eye):
+    def fn(t, g, x, y, w, h, rnd):
+        for (dx, dy) in ((1, 1), (w - 2, 1), (w // 2, 0)):
+            t.put(x + dx, y + dy, eye)
+            g.put(x + dx, y + dy, eye)
+    return fn
+
+
+def teeth(fn_rows=1):
+    def fn(t, g, x, y, w, h, rnd):
+        for xx in range(x, x + w, 2):
+            t.put(xx, y, 0xE8E0C8)
+    return fn
+
+
+def jelly(pal, alpha):
+    """Студень: полупрозрачная заливка, светлая кромка сверху слева."""
+    def brush(face, t, g, x, y, w, h, rnd):
+        for yy in range(y, y + h):
+            for xx in range(x, x + w):
+                edge = xx == x or yy == y
+                c = pal[4] if edge else pal[3 if rnd.random() < 0.8 else 2]
+                t.put(xx, yy, c, 210 if edge else alpha)
+    return brush
+
+
+def nucleus(pal, eye):
+    def brush(face, t, g, x, y, w, h, rnd):
+        for yy in range(y, y + h):
+            for xx in range(x, x + w):
+                t.put(xx, yy, pal[rnd.choice((0, 1, 1, 2))])
+        if face == "front":
+            cx, cy = x + w // 2, y + h // 2
+            for (dx, dy) in ((-1, 0), (0, 0), (0, -1), (-1, -1)):
+                t.put(cx + dx, cy + dy, eye)
+                g.put(cx + dx, cy + dy, eye)
+            t.put(cx, cy, 0x000000)
+            g.put(cx, cy, 0x000000, 0)
+    return brush
+
+
+# --- Порченый зверь ---
+
+# ---------- Часть 5б: существа на GeckoLib — подробные модели с риггом и вариантами (п. 4.54) ----------
+# Части — в «верхних» абсолютных координатах (GP, gbox: y вверх от земли, морда к −z), как у снаряжения (п. 4.51);
+# GP переводит их в Java-оси исходника models/entity/<имя>.json. Кости root/torso/neck/head задаются здесь же —
+# GenGeo только переводит формат. Парные кости — с суффиксом _r, левая получается зеркалом (side). floating —
+# части, которые двигает анимация (орбиты, короны): под них не запекается затенение. Ключевые кадры — в GenGeo.
+
+def side(gp):
+    """Правая кость и её зеркальная левая (_r → _l, вместе с детьми)."""
+    return [gp, mirror_gp(gp, gp.name[:-2] + "_l")]
+
+
+def ring_boxes(cx, cy, cz, r, n, size, role, h=None, phase=0.0, dy=0.0):
+    """n кубиков по кругу радиуса r (для орбит и корон); dy — разброс высоты."""
+    out = []
+    for i in range(n):
+        a = 2 * math.pi * (i / n + phase)
+        x, z, y = cx + r * math.cos(a), cz + r * math.sin(a), cy + dy * ((i % 3) - 1)
+        hh = (h or size) / 2
+        out.append(gbox((x - size / 2, y - hh, z - size / 2), (x + size / 2, y + hh, z + size / 2), role))
+    return out
+
+
+def stripes_fn(col, step=3):
+    return lambda t, g, x, y, w, h, r: [t.put(xx, y + 2, col) for xx in range(x + 1, x + w - 1, step)]
+
+
+HORN = [0x1A1410, 0x3A3028, 0x5A4C40, 0x7A6A5A, 0x9A8A78, 0xC0B4A0]
+BONE = [0x2A2418, 0x4A4030, 0x6A5E48, 0x8A7E66, 0xAAA088, 0xD0C8B0]
+
+
+# --- Порченый зверь: четвероногий, хвост из трёх звеньев, челюсть, рёбра, когти; рога двух видов ---
+
+def beast_parts():
+    claws_f = [gbox((x, 0, -9), (x + 0.8, 1, -8), "claw") for x in (-5.8, -3.9, -2.0)]
+    leg_f = GP("leg_f_r", (-3.5, 10.5, -5), [gbox((-5.5, 5, -7), (-1.5, 11.5, -3), "leg")], children=[
+        GP("shin_f_r", (-3.5, 5, -5), [gbox((-5, 2, -6.5), (-2, 5, -3.5), "leg"), gbox((-6, 0, -8), (-1, 2, -2.5), "paw")] + claws_f)])
+    claws_h = [gbox((x, 0, 3.2), (x + 0.8, 1, 4), "claw") for x in (-5.3, -3.4)]
+    leg_h = GP("leg_h_r", (-3.5, 11.5, 6), [gbox((-6, 6.5, 3.5), (-1, 12.5, 8.5), "thigh")], children=[
+        GP("shin_h_r", (-3.5, 6.5, 6), [gbox((-5, 2, 5), (-2, 6.5, 8), "leg"), gbox((-5.5, 0, 3.5), (-1.5, 2, 8.5), "paw")] + claws_h)])
+    spines = [gbox((-1, 17.5, -6.5), (1, 22.5, -4.5), "spine"), gbox((-1, 17, -2.5), (1, 21, -0.5), "spine"),
+              gbox((-1, 16.5, 1.5), (1, 19.5, 3.5), "spine"), gbox((-0.75, 16, 5), (0.75, 18, 7), "spine")]
+    ribs = [gbox((-5.6, 9, z), (-5.1, 14, z + 1), "rib") for z in (-1.5, 1, 3.5)]
+    shards = [gbox((-7, 17, -7.5), (-5, 20.5, -5.5), "shard"), gbox((-7.5, 15.5, -4), (-6.5, 18.5, -3), "shard")]
+    mane = [gbox((-5.5, 14, -10), (5.5, 19.5, -8), "mane"), gbox((-4.5, 10.5, -10), (-2, 14, -9), "mane"),
+            gbox((-0.75, 10, -10.5), (0.75, 14, -9.5), "mane"), gbox((2, 10.5, -10), (4.5, 14, -9), "mane")]
+    horn_a = [gbox((-5.5, 18, -16), (-3.5, 22, -14), "horn"), gbox((-6.5, 21, -15), (-4.5, 24, -13), "horn"),
+              gbox((-7, 23, -13.5), (-6, 25.5, -11.5), "horn")]
+    horn_b = [gbox((-4, 18.5, -16), (-2.5, 20, -11), "horn"), gbox((-3.5, 19, -11), (-2.5, 20.5, -6), "horn"),
+              gbox((-3, 20, -6), (-2.25, 21, -3), "horn")]
+    ears = [gbox((-4, 19, -14), (-2.5, 22, -12.5), "ear")]
+    head = GP("head", (0, 15.5, -12), [gbox((-3.5, 12.5, -19), (3.5, 19, -12), "skull"), gbox((-4, 17.5, -19.5), (4, 19, -15.5), "brow"),
+                                      gbox((-2.5, 12.5, -23), (2.5, 15.5, -19), "snout"), gbox((-1, 14.5, -23.5), (1, 15.5, -23), "nose")]
+              + ears + mirror_x(ears),
+              children=[GP("jaw", (0, 13, -14), [gbox((-2.5, 10.5, -22), (2.5, 12.5, -14), "jaw")]),
+                        GP("horns_a", (0, 19, -15), horn_a + mirror_x(horn_a)), GP("horns_b", (0, 19, -15), horn_b + mirror_x(horn_b))])
+    neck = GP("neck", (0, 15, -8), [gbox((-3, 12, -12.5), (3, 17.5, -7), "neck")], children=[head])
+    tail = GP("tail1", (0, 15, 8), [gbox((-1.25, 13.75, 8), (1.25, 16.25, 13), "tail")], rot=(-20, 0, 0), children=[
+        GP("tail2", (0, 15, 13), [gbox((-1, 14, 13), (1, 16, 17.5), "tail")], children=[
+            GP("tail3", (0, 15, 17.5), [gbox((-0.75, 14.25, 17.5), (0.75, 15.75, 20.5), "tail"),
+                                        gbox((-0.5, 14.5, 20.5), (0.5, 15.5, 22.5), "tailtip"),
+                                        gbox((-1.5, 15.75, 19), (-0.75, 16.75, 20), "tailtip"),
+                                        gbox((0.75, 15.75, 19), (1.5, 16.75, 20), "tailtip")])])])
+    body = GP("body", (0, 13, 0), [gbox((-5, 8, -8), (5, 16.5, 8), "torso"), gbox((-5.5, 7, -9), (5.5, 16, -3), "chest"),
+                                   gbox((-6, 15, -8), (6, 19, -1), "hump"), gbox((-4, 7, -6), (4, 8, 6), "belly")]
+              + spines + ribs + mirror_x(ribs) + shards + mirror_x(shards) + mane, children=[neck, tail])
+    return [GP("root", (0, 0, 0), children=[body] + side(leg_f) + side(leg_h))]
+
+
+def beast_skin(furpal, glow, core, eye):
+    f = fur(furpal)
+    g = glow_fill(glow, core)
+    dark = [mix(c, 0x000000, 0.35) for c in furpal]
+    return Skin({
+        "*": f,
+        "torso": layered(f, on_faces(("left", "right"), stripes_fn(furpal[0]))),
+        "hump": layered(fur(dark), on_faces(("up",), stripes_fn(furpal[4], 2))),
+        "mane": fur(dark),
+        "belly": surface(furpal, 2, 3),
+        "rib": surface(BONE, 3, 4), "claw": surface(BONE, 4, 5),
+        "spine": g, "shard": g, "tailtip": g,
+        "skull": layered(f, on_faces(("front",), eyes3(eye))),
+        "brow": surface(dark, 1, 2),
+        "snout": layered(surface(furpal, 1, 2), on_faces(("down",), teeth())),
+        "nose": surface([0x080406, 0x100A0C, 0x181014, 0x20161A, 0x281C22, 0x30222A], 1, 2),
+        "jaw": layered(surface(furpal, 1, 2), on_faces(("up",), teeth())),
+        "horn": surface(HORN), "ear": surface(dark, 1, 3),
+        "paw": layered(f, on_faces(("front",), lambda t, gg, x, y, w, h, r: [t.put(xx, y + h - 1, BONE[5]) for xx in range(x, x + w, 2)])),
+    })
+
+
+def beast():
+    skins = {
+        "corrupted_beast": beast_skin([0x16101C, 0x261E30, 0x382C44, 0x4C3C5C, 0x625074, 0x7C6890], CORRUPT[4], CORRUPT[5], 0xE080FF),
+        "corrupted_beast_ash": beast_skin([0x18181C, 0x2C2C32, 0x44444C, 0x5E5E68, 0x7A7A86, 0x9A9AA6], 0xFF9A40, 0xFFE0A0, 0xFFB050),
+        "corrupted_beast_blight": beast_skin([0x180A0C, 0x2C1216, 0x441C22, 0x5E2830, 0x7A3640, 0x984652], 0x9AE060, 0xE0FFB0, 0xB0FF70),
+    }
+    entity_model("corrupted_beast", [p.epart() for p in beast_parts()], skins, 128, 128)
+
+
+# --- Шепчущий: парящий капюшон, лоскуты подола по отдельности, руки с когтями, венец осколков ---
+
+def whisperer_parts():
+    tats = []
+    for i, (x0, z0, along_x) in enumerate(((-4.5, -3.6, True), (0.5, -3.6, True), (-4.5, 3.6, True), (0.5, 3.6, True),
+                                          (-5.1, -1.5, False), (5.1, -1.5, False))):
+        lo, hi = ((x0, 0, z0), (x0 + 4, 6.5, z0)) if along_x else ((x0, 0, z0), (x0, 6.5, z0 + 3))
+        pv = ((lo[0] + hi[0]) / 2, 6.5, (lo[2] + hi[2]) / 2)
+        tats.append(GP(f"tat_{i}", pv, [gbox(lo, hi, "rag")]))
+    shards = GP("shards", (0, 34, 0), ring_boxes(0, 34, 0, 5.5, 5, 1, "shard", h=2, dy=0.6), floating=True)
+    head = GP("head", (0, 22, 0), [gbox((-4.5, 22, -4.5), (4.5, 31, 4.5), "hood"), gbox((-1.5, 31, -1), (1.5, 33, 3), "peak"),
+                                  gbox((-5, 22, -5), (5, 23.5, 1), "rim")], children=[shards])
+    claws = [gbox((-6.5, 4.5, -1.5), (-5.5, 9, -0.5), "claw"), gbox((-4.5, 4.5, -1.5), (-3.5, 9, -0.5), "claw"),
+             gbox((-6.5, 5, 0.5), (-5.5, 9, 1.5), "claw"), gbox((-4.5, 5.5, 0.5), (-3.5, 9, 1.5), "claw")]
+    arm = GP("arm_r", (-5, 20.5, 0), [gbox((-6.5, 10.5, -1.5), (-3.5, 21.5, 1.5), "sleeve"), gbox((-7, 9.5, -2), (-3, 11.5, 2), "cuff")],
+             children=[GP("hand_r", (-5, 10, 0), [gbox((-6.5, 9, -1.5), (-3.5, 10, 1.5), "palm")] + claws)])
+    body = [gbox((-4, 12, -2.5), (4, 22, 2.5), "torso"), gbox((-5, 6.5, -3.5), (5, 12, 3.5), "robe"),
+            gbox((-4.5, 20.5, -3), (4.5, 22.5, 3), "collar"), gbox((-1, 16, -4), (1, 18, -2.5), "orb"),
+            gbox((-3.5, 13, -2.8), (3.5, 13.5, -2.5), "chain")]
+    torso = GP("torso", (0, 12, 0), body, children=[GP("neck", (0, 22, 0), children=[head])] + side(arm) + tats)
+    return [GP("root", (0, 0, 0), children=[torso])]
+
+
+def whisperer_skin(robe, eye):
+    skinpal = [0x3A3640, 0x56505E, 0x726A7C, 0x8E869A, 0xAAA2B6, 0xC8C0D2]
+    c = cloth(robe)
+    return Skin({
+        "*": c,
+        "hood": layered(c, on_faces(("front",), hood_face(eye, robe[3]))),
+        "rim": cloth([mix(x, 0x000000, 0.4) for x in robe]),
+        "rag": tatters(robe),
+        "shard": glow_fill(eye, 0xFFFFFF), "orb": glow_fill(eye, 0xFFFFFF), "chain": glow_fill(mix(eye, 0x000000, 0.3)),
+        "claw": surface(skinpal, 1, 3), "palm": surface(skinpal, 2, 3), "collar": surface(robe, 3, 4),
+        "sleeve": layered(c, on_faces(("down",), lambda t, g, x, y, w, h, r: t.rect(x, y, x + w, y + h, skinpal[2]))),
+    })
+
+
+def whisperer():
+    skins = {"whisperer": whisperer_skin([0x0E0C14, 0x1C1826, 0x2C2638, 0x3E364E, 0x524866, 0x6A5E80], 0xBFF4FF),
+             "whisperer_violet": whisperer_skin([0x120A18, 0x221430, 0x341E46, 0x482A5E, 0x5E3878, 0x784A94], 0xE0A8FF)}
+    entity_model("whisperer", [p.epart() for p in whisperer_parts()], skins, 128, 64)
+
+
+# --- Опухоль: пульсирующая масса, щупальца из трёх звеньев, глаза на стеблях, гнойники ---
+
+def tumor_parts():
+    lumps = [gbox((-11, 2, -5), (-6, 10, 3), "lump"), gbox((6, 3, -6), (12, 12, 3), "lump"), gbox((-5, 14, -4), (3, 19, 4), "lump"),
+             gbox((1, 2, 6), (8, 9, 10), "lump"), gbox((-6, 1, -11), (0, 7, -7), "lump")]
+    pust = [((-3, 13, -9)), ((5, 6, -9)), ((-10, 10, 2)), ((3, 18, -1)), ((8, 13, 2)), ((-12, 5, -1)), ((9, 9, -7))]
+    pustules = GP("pustules", (0, 7, 0), [gbox(p, (p[0] + 2, p[1] + 2, p[2] + 2), "pustule") for p in pust])
+    stalks = []
+    for i, (pv, top) in enumerate((((-4.5, 18.5, -3), 23), ((2.5, 18.5, 2), 22), ((0.5, 14, -6.5), 20))):
+        x, y, z = pv
+        stalks.append(GP(f"stalk_{i}", pv, [gbox((x - 0.5, y, z - 0.5), (x + 0.5, top, z + 0.5), "stalk"),
+                                            gbox((x - 1, top, z - 1), (x + 1, top + 2, z + 1), "eye")]))
+    tents = []
+    for i in range(4):
+        tents.append(GP(f"tent_{i}", (0, 2.5, 0), [gbox((-1.25, 1.25, -13), (1.25, 3.75, -7.5), "tentacle")], rot=(0, 45 + 90 * i, 0),
+                        children=[GP(f"tent_{i}b", (0, 2.5, -13), [gbox((-1, 1.5, -17), (1, 3.5, -13), "tentacle")], children=[
+                            GP(f"tent_{i}c", (0, 2.5, -17), [gbox((-0.75, 1.75, -20), (0.75, 3.25, -17), "tentacle"),
+                                                            gbox((-0.5, 2, -21.5), (0.5, 3, -20), "tip")])])]))
+    rootlings = [GP(f"rootling_{i}", (0, 0.5, 0), [gbox((-1, 0, -15), (1, 1, -7), "rootling")], rot=(0, yaw + 20, 0))
+                 for i, yaw in enumerate((0, 90, 180, 270))]
+    mass = GP("mass", (0, 0, 0), [gbox((-8, 0, -8), (8, 14, 8), "core")] + lumps, children=[pustules] + stalks)
+    return [GP("root", (0, 0, 0), children=[mass] + tents + rootlings)]
+
+
+def tumor():
+    flesh = [0x2A0E1A, 0x4A1A2A, 0x6A2A3A, 0x8A3A48, 0xA8505A, 0xC87070]
+    dark = [0x1A0810, 0x2A1018, 0x3A1820, 0x4A2028, 0x5A2830, 0x6A3038]
+    pus = 0xE8E070
+    veins = lambda t, g, x, y, w, h, r: [t.put(x + r.randrange(w), y + r.randrange(h), CORRUPT[4]) for _ in range(w * h // 10)]
+    suckers = lambda t, g, x, y, w, h, r: [t.put(xx, y + h // 2, flesh[5]) for xx in range(x, x + w, 2)]
+    skin = Skin({
+        "*": layered(fur(flesh), on_faces(ALL_FACES, veins)),
+        "pustule": glow_fill(pus, 0xFFFFC0), "eye": glow_fill(pus, 0xFFFFFF), "tip": glow_fill(CORRUPT[4], CORRUPT[5]),
+        "stalk": surface(dark, 1, 3), "rootling": surface(dark, 1, 3),
+        "tentacle": layered(surface(flesh, 1, 3), on_faces(("down",), suckers)),
+    })
+    entity_model("tumor", [p.epart() for p in tumor_parts()], {"tumor": skin}, 128, 128)
+
+
+# --- Ползучая слизь: студень, ядро, обломки внутри (Матерь с п. 4.82 — дева из студня, maidens) ---
+
+def slime_parts():
+    jelly = [gbox((-4, 0, -4), (4, 8, 4), "jelly"), gbox((-4.5, 3, -2), (-3.5, 6, -1), "drip"),
+             gbox((3.5, 3, 1), (4.5, 5, 2), "drip"), gbox((0, 4, -4.5), (1, 7, -3.5), "drip")]
+    parts = [GP("core", (0, 0, 0), [gbox((-2.5, 0.5, -2.5), (2.5, 5.5, 2.5), "nucleus")]),
+             GP("jelly", (0, 0, 0), jelly),
+             GP("debris", (0, 3, 0), ring_boxes(0, 3, 0, 2.4, 3, 0.8, "debris", dy=1.0), floating=True)]
+    return parts
+
+
+def slimes():
+    green = [0x0E2A12, 0x1A4A20, 0x2A6A30, 0x3E8A44, 0x5AAA5A, 0x80CA80]
+    debris = surface([0x0A060C, 0x140C18, 0x1E1224, 0x2A1A30, 0x34223C, 0x402A48], 1, 3)
+    creeping = Skin({"*": jelly(green, 130), "nucleus": nucleus(CORRUPT, 0xE080FF), "drip": jelly(green, 200), "debris": debris})
+    entity_model("creeping_slime", [p.epart() for p in slime_parts()], {"creeping_slime": creeping})
+
+
+# --- Матерь Слизи и её дочери (п. 4.82): девы из студня. Платье-лужа колоколом с потёками и щупальцами подола,
+#     тонкая талия, лиф, светящееся сердце в груди (видно сквозь студень), тонкие руки с кистью-каплей и «рукавом»,
+#     лицо с миндалевидными глазами, длинные волосы — пряди на грудь и по спине. У Матери — корона из кристаллов
+#     слизи с камнем, нимб из капель, шлейф, выводок на орбите и зародыши в подоле; у дочерей — нарост-бутон в
+#     волосах и «нутро» в подоле (едкие пузыри, ил, зародыши). Дочь — та же стать в 0.9 роста. ---
+
+def maiden_parts(kind):
+    """Дева из студня (п. 4.82, подвижная — п. 4.83). kind: mother, caustic, mire, brood. Низ живой целиком: ярусы
+    подола — свои кости (по ним бежит волна), щупальца подола из двух звеньев, потёки тянутся, капли стекают по подолу,
+    лужа дышит, «нутро» кружится, у Матери — шлейф из трёх звеньев. Выше — пряди звеньями, рукава, пальцы, потёки с
+    плеч. Дочери разные: Едкая — тонкая, колючий подол, хвост на макушке, кислотные железы на спине, когти, шипы на
+    плечах; Тинная — широкая, сутулая, тина-волосы до пояса, моховая накидка с прядями, камыш на подоле, кувшинка на
+    голове, илистые перчатки; Плодовитая — круглая, с прозрачным чревом и зародышами в нём, кладки яиц на бёдрах,
+    два пучка и коса, детёныши на плече и на подоле."""
+    mother = kind == "mother"
+    s = {"mother": 1.0, "caustic": 0.9, "mire": 0.92, "brood": 0.9}[kind]
+    rnd = random.Random({"mother": 482, "caustic": 483, "mire": 484, "brood": 485}[kind])
+
+    def B(lo, hi, role):
+        return gbox(tuple(round(v * s, 3) for v in lo), tuple(round(v * s, 3) for v in hi), role)
+
+    def P(*v):
+        return tuple(round(c * s, 3) for c in v)
+
+    def R(lo, hi, role, r, role2=None):
+        """Скруглённый брусок (п. 4.84): два бруска крестом — вертикальные рёбра срезаны, сечение восьмиугольное."""
+        (x0, y0, z0), (x1, y1, z1) = lo, hi
+        r = min(r, (x1 - x0) / 3, (z1 - z0) / 3)
+        return [B((x0 + r, y0, z0), (x1 - r, y1, z1), role), B((x0, y0, z0 + r), (x1, y1, z1 - r), role2 or role)]
+
+    # ---------- подол ----------
+    tiers = {
+        "mother": [(9.0, -8.6, 9.0, 0.4, 2.0), (7.3, -6.9, 7.3, 2.0, 4.2), (5.9, -5.5, 5.9, 4.2, 7.0),
+                   (5.7, -5.3, 5.7, 7.0, 9.6), (6.1, -5.7, 6.1, 9.6, 12.2), (5.3, -4.7, 5.1, 12.2, 14.2)],
+        "caustic": [(7.8, -7.4, 7.8, 0.4, 2.0), (6.2, -5.8, 6.2, 2.0, 4.2), (4.9, -4.5, 4.9, 4.2, 7.0),
+                    (4.8, -4.4, 4.8, 7.0, 9.6), (5.3, -4.9, 5.3, 9.6, 12.2), (4.7, -4.2, 4.5, 12.2, 14.2)],
+        "mire": [(9.8, -9.4, 9.8, 0.3, 2.2), (8.8, -8.4, 8.8, 2.2, 4.6), (7.8, -7.4, 7.8, 4.6, 7.2),
+                 (6.8, -6.4, 6.8, 7.2, 9.8), (5.8, -5.4, 5.8, 9.8, 12.2), (4.8, -4.4, 4.6, 12.2, 14.2)],
+        "brood": [(7.4, -7.0, 7.4, 0.4, 2.0), (8.3, -7.9, 8.3, 2.0, 4.6), (8.1, -7.7, 8.1, 4.6, 7.4),
+                  (7.1, -6.7, 7.1, 7.4, 10.0), (5.8, -5.4, 5.8, 10.0, 12.4), (4.6, -4.2, 4.4, 12.4, 14.2)],
+    }[kind]
+    tier_bones = []
+    for k, (hx, zf, zb, y0, y1) in enumerate(tiers):
+        boxes = R((-hx, y0, zf), (hx, y1, zb), "skirt", hx * 0.2)
+        if k == 5:  # оборка по линии бёдер — подчёркивает талию
+            boxes += R((-hx - 0.5, 13.3, zf - 0.5), (hx + 0.5, 14.5, zb + 0.5), "fold", hx * 0.25)
+        if k < 5:  # неподвижные складки яруса
+            top = y1 + (0.6 if k < 4 else 0.3)
+            for x in (-hx * 0.62, -hx * 0.1, hx * 0.45) if k % 2 == 0 else (-hx * 0.4, hx * 0.15, hx * 0.7):
+                x = round(x + rnd.uniform(-0.4, 0.4), 1)
+                boxes.append(B((x - 0.5, y0 - 0.3, zf - 0.6), (x + 0.5, top - rnd.uniform(0, 1.2), zf), "fold"))
+            for z in (zf * 0.5, zb * 0.35):
+                z = round(z + rnd.uniform(-0.5, 0.5), 1)
+                boxes.append(B((-hx - 0.6, y0 - 0.3, z - 0.5), (-hx, top - rnd.uniform(0, 1.2), z + 0.5), "fold"))
+                boxes.append(B((hx, y0 - 0.3, -z - 0.5), (hx + 0.6, top - rnd.uniform(0, 1.2), -z + 0.5), "fold"))
+            for x in (-hx * 0.5, hx * 0.3):
+                boxes.append(B((x - 0.5, y0 - 0.3, zb), (x + 0.5, top - rnd.uniform(0, 1.0), zb + 0.6), "fold"))
+        if kind == "caustic" and k == 0:  # колючий подол: шипы по краю, вниз и наружу
+            for x in (-5.6, -2.0, 2.4, 5.8):
+                boxes.append(B((x - 0.35, 0.1, zf - 1.6), (x + 0.35, 0.7, zf), "spike"))
+                boxes.append(B((x - 0.35, 0.1, zb), (x + 0.35, 0.7, zb + 1.4), "spike"))
+        tier_bones.append(GP(f"gown_{k}", P(0, y0, 0), boxes))
+
+    # потёки, что тянутся вниз по ярусу (своя кость: растягивается от верха яруса)
+    def drip(name, k, sd, off, length):
+        hx, zf, zb, y0, y1 = tiers[k]
+        L = min(length, y1 - y0 + 0.4)
+        if sd in "fb":
+            x = off * hx
+            z0, z1 = (zf - 0.55, zf + 0.05) if sd == "f" else (zb - 0.05, zb + 0.55)
+            bead = ((x - 0.5, y1 - L - 0.7, z0 - (0.1 if sd == "f" else 0)), (x + 0.5, y1 - L, z1 + (0.1 if sd == "b" else 0)))
+            boxes = [B((x - 0.45, y1 - L, z0), (x + 0.45, y1 + 0.15, z1), "fold"), B(*bead, "fold")]
+            pivot = P(x, y1, (z0 + z1) / 2)
+        else:
+            z = off * (zb if off > 0 else -zf)
+            x0, x1 = (-hx - 0.55, -hx + 0.05) if sd == "r" else (hx - 0.05, hx + 0.55)
+            bead = ((x0 - (0.1 if sd == "r" else 0), y1 - L - 0.7, z - 0.5), (x1 + (0.1 if sd == "l" else 0), y1 - L, z + 0.5))
+            boxes = [B((x0, y1 - L, z - 0.45), (x1, y1 + 0.15, z + 0.45), "fold"), B(*bead, "fold")]
+            pivot = P((x0 + x1) / 2, y1, z)
+        return k, GP(name, pivot, boxes)
+
+    drips = {"mother": [(1, "f", -0.45), (2, "f", 0.35), (0, "f", 0.1), (1, "r", -0.2), (2, "l", 0.3), (0, "l", -0.4),
+                        (1, "b", 0.4), (2, "b", -0.3)],
+             "caustic": [(1, "f", 0.3), (2, "f", -0.4), (1, "r", 0.2), (2, "l", -0.3), (1, "b", 0.0)],
+             "mire": [(1, "f", -0.3), (2, "f", 0.4), (0, "r", 0.3), (1, "l", -0.2), (2, "b", 0.2), (0, "b", -0.5)],
+             "brood": [(2, "f", -0.35), (3, "f", 0.3), (2, "r", 0.3), (2, "l", -0.3), (3, "b", 0.0)]}[kind]
+    for i, (k, sd, off) in enumerate(drips):
+        k, bone = drip(f"drip_{i}", k, sd, off, 2.4 if k > 0 else 1.6)
+        tier_bones[k].children.append(bone)
+
+    # щупальца подола: основание и кончик, развёрнуты от середины (rot y — угол от «вперёд» к правой руке)
+    tw, tl, tipw, tipl, r0, angles, tip_role = {
+        "mother": (2.0, 5.0, 1.3, 3.2, 7.6, (0, 45, 90, 135, -45, -90, -135), "fold"),
+        "caustic": (1.2, 4.2, 0.7, 3.0, 6.6, (30, 90, 150, -30, -90, -150), "spike"),
+        "mire": (2.4, 3.6, 1.6, 2.6, 8.6, (22.5, 67.5, 112.5, 157.5, -22.5, -67.5, -112.5, -157.5), "fold"),
+        "brood": (1.8, 4.0, 1.2, 2.6, 7.0, (0, 60, 120, 180, -60, -120), "fold"),
+    }[kind]
+    gown_children = list(tier_bones)
+    for i, a in enumerate(angles):
+        px, pz = -r0 * math.sin(math.radians(a)), -r0 * math.cos(math.radians(a))
+        tip = GP(f"hemtip_{i}", P(px, 0.5, pz - tl), [B((px - tipw / 2, 0.06, pz - tl - tipl), (px + tipw / 2, 0.7, pz - tl), tip_role)])
+        gown_children.append(GP(f"hem_{i}", P(px, 0.5, pz), [B((px - tw / 2, 0.06, pz - tl), (px + tw / 2, 1.1, pz), "skirt")],
+                                children=[tip], rot=(0, a, 0)))
+    pud = (-10, 0, -9.5, 10, 0.5, 10) if mother else (-11.5, 0, -11, 11.5, 0.45, 11.5) if kind == "mire" else (-9.5, 0, -9, 9.5, 0.45, 9.5)
+    gown_children.append(GP("puddle", P(0, 0, 0), [B(pud[:3], pud[3:], "puddle")]))
+    gown_children.append(GP("womb", P(0, 4.0, 0), [B((-3.4, 1.6, -2.4), (-1.0, 4.0, 0.0), "inner"), B((1.2, 2.6, 0.4), (3.4, 4.8, 2.6), "inner"),
+                                                   B((-1.0, 5.4, -3.6), (1.0, 7.4, -1.6), "inner")], floating=True))
+    # капли, что стекают по подолу (направление — в имени: f/b/r/l)
+    for i, sd in enumerate({"mother": "frlb", "caustic": "frl", "mire": "fbr", "brood": "flr"}[kind]):
+        hx, zf, zb, y0, y1 = tiers[3]
+        x, z = {"f": (rnd.uniform(-2, 2), zf - 0.35), "b": (rnd.uniform(-2, 2), zb + 0.35),
+                "r": (-hx - 0.35, rnd.uniform(-2, 2)), "l": (hx + 0.35, rnd.uniform(-2, 2))}[sd]
+        gown_children.append(GP(f"drop_{sd}{i}", P(x, y1 - 0.6, z), [B((x - 0.35, y1 - 0.9, z - 0.35), (x + 0.35, y1 - 0.2, z + 0.35), "bubble")],
+                                floating=True))
+    if mother:
+        tip = GP("train_tip", P(0, 0.4, 16.0), [B((-3, 0.06, 16.0), (3, 0.9, 19.0), "fold"), B((-2, 0.06, 19.0), (2, 0.6, 21.0), "puddle")])
+        mid = GP("train_mid", P(0, 0.5, 12.0), [B((-3.6, 0.06, 12.0), (3.6, 1.2, 16.0), "skirt")], children=[tip])
+        gown_children.append(GP("train", P(0, 0.6, 8.5), [B((-4, 0.06, 8.0), (4, 1.4, 12.0), "skirt")], children=[mid]))
+    if kind == "mire":  # камыш на подоле: стебель, лист, початок
+        for i, (x, y, z) in enumerate(((-7.9, 2.2, 3.0), (7.0, 4.6, 4.2), (-5.4, 4.6, 6.6), (4.2, 2.2, 8.4), (8.6, 2.2, -2.2))):
+            h = 6.5 + (i % 3) * 1.2
+            gown_children.append(GP(f"reed_{i}", P(x, y, z), [B((x - 0.25, y, z - 0.25), (x + 0.25, y + h, z + 0.25), "reed"),
+                                                              B((x + 0.25, y, z - 0.15), (x + 0.65, y + h * 0.6, z + 0.15), "reed"),
+                                                              B((x - 0.45, y + h - 2.4, z - 0.45), (x + 0.45, y + h - 0.3, z + 0.45), "cattail")]))
+    if kind == "brood":  # кладки яиц на бёдрах, детёныш на подоле сзади
+        eggs = [B((-8.1, 8.6, -1.2), (-5.2, 11.6, 1.8), "egg"), B((-7.7, 10.8, 1.0), (-5.0, 13.5, 3.4), "egg"),
+                B((-7.5, 8.2, 2.0), (-5.0, 10.7, 4.3), "egg"), B((-7.0, 9.6, -0.3), (-6.0, 10.6, 0.7), "egg_core"),
+                B((-6.8, 11.6, 1.7), (-5.8, 12.6, 2.7), "egg_core")]
+        gown_children += [GP("eggs_r", P(-6.2, 10.6, 1.0), eggs), GP("eggs_l", P(6.2, 10.6, 1.0), mirror_x(eggs))]
+        gown_children.append(GP("child_1", P(2.6, 6.0, 8.0), [B((1.4, 5.0, 7.0), (3.8, 7.2, 9.3), "child"),
+                                                             B((2.1, 5.6, 8.6), (3.1, 6.4, 9.4), "child_core")]))
+    gown_bone = GP("gown", P(0, 0, 0), children=gown_children)
+
+    # ---------- торс ----------
+    # торс «песочными часами» (п. 4.84): тонкая талия, рёбра, грудная клетка, мягкие узкие плечи; лиф — округлый,
+    # из трёх слоёв (без подробностей — студень)
+    bust = R((-3.8, 19.4, -3.9), (-0.3, 22.9, -2.9), "body", 0.5) + [B((-3.3, 19.9, -4.4), (-0.8, 22.4, -3.9), "body"),
+                                                                    B((-2.9, 20.4, -4.7), (-1.2, 21.9, -4.4), "body")]
+    body = (R((-2.9, 14.0, -2.4), (2.9, 16.4, 2.6), "body", 0.6) + R((-3.4, 16.4, -2.7), (3.4, 18.4, 2.8), "body", 0.7)
+            + R((-4.1, 18.4, -2.9), (4.1, 22.8, 3.0), "body", 0.8) + R((-4.8, 22.6, -2.3), (4.8, 24.6, 2.3), "body", 0.7)
+            + R((-3.6, 24.6, -1.8), (3.6, 25.2, 1.8), "body", 0.5) + R((-3.1, 13.85, -2.6), (3.1, 14.7, 2.8), "sash", 0.6)
+            + bust + mirror_x(bust))
+    if kind == "brood":  # сердце — подвеской над лифом (ниже — чрево)
+        heart = GP("heart", P(0, 23.8, -1.2), [B((-0.9, 23.0, -3.45), (0.9, 24.6, 0.5), "heart")])
+    else:
+        heart = GP("heart", P(0, 18.5, -1.2), [B((-1.1, 17.5, -3.3), (1.1, 19.5, 0.6), "heart")])
+    torso_children = [heart]
+    if mother:
+        cape_tip = GP("cape_tip", P(0, 15.0, 5.0), [B((-5.6, 6.0, 4.8), (5.6, 15.0, 5.5), "drape")], rot=(12, 0, 0))
+        torso_children.append(GP("cape", P(0, 24.8, 4.8), [B((-4.8, 15.0, 4.6), (4.8, 24.8, 5.3), "drape"),
+                                                           B((-5.2, 24.0, 2.4), (5.2, 25.2, 5.3), "drape")],
+                                 children=[cape_tip], rot=(6, 0, 0)))
+    if kind == "caustic":  # кислотные железы на лопатках
+        sac = GP("sac_r", P(-2.0, 19.5, 3.4), [B((-3.4, 17.6, 2.8), (-0.6, 21.4, 4.9), "sac"), B((-2.6, 21.4, 3.2), (-1.4, 22.4, 4.3), "sac")])
+        torso_children += side(sac)
+    if kind == "mire":  # моховая накидка на плечах и пряди мха с неё
+        shawl = [B((-6.2, 22.4, -3.0), (6.2, 25.6, 3.0), "moss"), B((-5.0, 21.4, -3.2), (5.0, 22.4, -2.6), "moss"),
+                 B((-5.0, 21.0, 2.6), (5.0, 22.4, 3.3), "moss")]
+        strands = [GP(f"strand_{i}", P(x, 21.4, z), [B((x - 0.45, 16.6 - i % 2, z - 0.3), (x + 0.45, 21.6, z + 0.3), "weed")])
+                   for i, (x, z) in enumerate(((-4.0, -3.1), (3.6, -3.1), (-2.6, 3.2), (3.0, 3.2)))]
+        torso_children.append(GP("shawl", P(0, 25.0, 0), shawl, children=strands))
+    if kind == "brood":  # прозрачное чрево с зародышами, детёныш на плече
+        embryos = GP("embryos", P(0, 16.6, -3.6), [B((-2.0, 15.0, -4.4), (-0.6, 16.4, -3.0), "embryo_core"),
+                                                   B((0.5, 16.4, -4.6), (1.9, 17.8, -3.2), "embryo_core"),
+                                                   B((-0.7, 17.4, -4.2), (0.5, 18.4, -3.2), "embryo_core")], floating=True)
+        torso_children.append(GP("belly", P(0, 16.6, -2.6), [B((-3.0, 14.2, -5.0), (3.0, 19.0, -2.4), "belly")], children=[embryos]))
+        torso_children.append(GP("child_0", P(-4.4, 25.4, 0.6), [B((-5.6, 25.0, -0.6), (-3.2, 27.0, 1.8), "child"),
+                                                                 B((-4.9, 25.6, -0.8), (-3.9, 26.4, 0.0), "child_core")]))
+
+    # ---------- голова и волосы ----------
+    head_boxes = (R((-3.0, 27.2, -3.2), (3.0, 34.0, 3.0), "face", 0.6, "body")
+                  + [B((-2.1, 26.5, -2.9), (2.1, 27.2, 0.9), "body"), B((-0.3, 29.4, -3.5), (0.3, 30.5, -3.2), "body"),
+                     B((-0.85, 28.1, -3.42), (0.85, 28.7, -3.2), "lips")]
+                  + R((-3.5, 31.3, -3.6), (3.5, 34.7, 3.5), "hair", 0.7)
+                  + [B((-2.8, 34.6, -2.4), (2.8, 35.3, 2.8), "hair"), B((-3.7, 30.5, -3.8), (-0.2, 31.5, -3.45), "hair"),
+                     B((-0.2, 30.9, -3.8), (2.4, 31.5, -3.45), "hair"), B((-3.6, 26.0, -2.0), (-3.0, 32.0, 3.4), "hair"),
+                     B((3.0, 26.0, -2.0), (3.6, 32.0, 3.4), "hair")]
+                  + R((-3.5, 24.2, 2.8), (3.5, 34.0, 4.5), "hair", 0.5))
+    head_children = []
+    if mother:
+        band = [B((-3.6, 34.2, -3.7), (3.6, 35.0, -3.0), "crown"), B((-3.6, 34.2, 2.9), (3.6, 35.0, 3.6), "crown"),
+                B((-3.6, 34.2, -3.0), (-2.9, 35.0, 2.9), "crown"), B((2.9, 34.2, -3.0), (3.6, 35.0, 2.9), "crown")]
+        spike = [B((-2.5, 35.0, -3.6), (-1.6, 37.4, -2.9), "crown"), B((-2.3, 37.4, -3.5), (-1.8, 38.2, -3.0), "crown"),
+                 B((-3.6, 35.0, -1.3), (-2.9, 36.8, -0.3), "crown"), B((-3.6, 35.0, 1.2), (-2.9, 36.2, 2.0), "crown"),
+                 B((-2.1, 35.0, 2.9), (-1.2, 36.4, 3.6), "crown")]
+        crown = band + spike + mirror_x(spike) + [
+            B((-0.55, 35.0, -3.65), (0.55, 39.0, -2.9), "crown"), B((-0.3, 39.0, -3.5), (0.3, 40.2, -3.05), "crown"),
+            B((-0.45, 35.0, 2.9), (0.45, 37.6, 3.6), "crown"), B((-0.9, 34.1, -4.0), (0.9, 35.5, -3.65), "gem")]
+        head_children.append(GP("crown", P(0, 34.4, 0), crown))
+    elif kind == "caustic":  # гребень из кислотных кристаллов и высокий хвост
+        crest = [B((-0.6, 34.4, -2.6), (0.6, 38.8, -1.4), "crystal"), B((-1.9, 34.4, -2.3), (-0.9, 37.2, -1.3), "crystal"),
+                 B((0.9, 34.4, -2.3), (1.9, 36.8, -1.3), "crystal"), B((-0.5, 34.4, -0.6), (0.5, 36.6, 0.4), "crystal")]
+        head_children.append(GP("crest", P(0, 34.4, -2.0), crest))
+        ponytip = GP("ponytip", P(0, 27.0, 4.0), [B((-0.8, 22.0, 3.4), (0.8, 27.0, 4.6), "hairtip")])
+        head_children.append(GP("ponytail", P(0, 34.0, 2.6), [B((-1.3, 33.2, 1.8), (1.3, 35.6, 3.8), "hair"),
+                                                              B((-1.0, 27.0, 3.2), (1.0, 34.0, 4.8), "hair")], children=[ponytip]))
+    elif kind == "mire":  # кувшинка набекрень с цветком
+        pad = [B((-5.0, 34.5, -3.2), (3.0, 35.0, 3.6), "lily"), B((-4.2, 34.5, -4.2), (2.2, 35.0, -3.2), "lily"),
+               B((-4.2, 34.5, 3.6), (2.2, 35.0, 4.6), "lily"), B((-6.0, 34.5, -2.2), (-5.0, 35.0, 2.6), "lily"),
+               B((3.0, 34.5, -2.2), (4.0, 35.0, 1.6), "lily"), B((-2.2, 35.0, -1.4), (-0.6, 36.4, 0.2), "lotus"),
+               B((-1.9, 36.4, -1.1), (-0.9, 37.2, -0.1), "lotus")]
+        head_children.append(GP("lily", P(-1.0, 34.6, 0.0), pad, rot=(0, 0, -8)))
+    else:  # два пучка, в правом — цветок
+        bun = GP("bun_r", P(-2.6, 34.0, 0.8), [B((-4.7, 33.0, -1.0), (-1.0, 36.9, 2.7), "hair")])
+        head_children += side(bun)
+        head_children.append(GP("bloom", P(-3.8, 35.6, -1.0), [B((-4.6, 35.2, -1.6), (-3.2, 36.6, -0.4), "bloom"),
+                                                               B((-4.9, 35.6, -1.2), (-4.4, 36.2, -0.6), "bloom")]))
+    head = GP("head", P(0, 27.2, -0.1), head_boxes, children=head_children)
+
+    # волосы от шеи (взгляд поворачивает только голову)
+    if kind == "caustic":
+        hair = [GP("hair_back", P(0, 25.5, 3.9), [B((-3.3, 23.0, 3.1), (3.3, 25.5, 4.5), "hairtip")])]
+    elif kind == "brood":  # коса из трёх звеньев
+        b2 = GP("braid_2", P(0, 17.0, 4.0), [B((-0.9, 14.6, 3.5), (0.9, 17.0, 4.6), "hair"), B((-0.6, 13.4, 3.6), (0.6, 14.6, 4.4), "hairtip")])
+        b1 = GP("braid_1", P(0, 20.0, 4.0), [B((-1.1, 17.0, 3.4), (1.1, 20.0, 4.7), "hair")], children=[b2])
+        b0 = GP("braid_0", P(0, 23.0, 4.0), [B((-1.2, 20.0, 3.3), (1.2, 23.0, 4.8), "hair")], children=[b1])
+        hair = [GP("hair_back", P(0, 25.5, 3.9), [B((-3.0, 23.0, 3.1), (3.0, 25.5, 4.4), "hair")], children=[b0])]
+    else:  # пряди: у Матери три до пояса, у Тинной четыре — ниже пояса
+        n, lo, tip_lo, curl = (5, 17.6, 14.4, 14) if mother else (4, 16.0, 11.5, 0)
+        w = 6.6 / n
+        strands = []
+        for k in range(n):
+            x0, x1 = -3.3 + w * k, -3.3 + w * (k + 1)
+            cx = (x0 + x1) / 2
+            tip = GP(f"hairtip_{k}", P(cx, lo, 3.8), [B((cx - w * 0.4, tip_lo - (k % 2) * 0.8, 3.3), (cx + w * 0.4, lo, 4.3), "hairtip")],
+                     rot=(curl * (1.0 if k % 2 else 0.6), 0, 0))
+            strands.append(GP(f"hair_{k}", P(cx, 22.5, 3.8), [B((x0 + 0.05, lo, 3.15), (x1 - 0.05, 22.5, 4.45), "hair")], children=[tip]))
+        hair = [GP("hair_back", P(0, 25.5, 3.9), [B((-3.3, 22.5, 3.1), (3.3, 25.5, 4.5), "hair")], children=strands)]
+    lock_lo, tip_lo = {"mother": (21.0, 18.5), "caustic": (26.4, 25.0), "mire": (19.5, 14.5), "brood": (21.0, 18.5)}[kind]
+    locktip = GP("locktip_r", P(-4.0, lock_lo, -3.1), [B((-4.4, tip_lo, -3.6), (-3.7, lock_lo, -2.9), "hairtip")],
+                 rot=(0, 0, -12) if kind != "mire" else (0, 0, 0))
+    lock = GP("lock_r", P(-3.9, 30.5, -2.9), [B((-4.6, lock_lo, -3.7), (-3.4, 30.5, -2.5), "weed" if kind == "mire" else "hair")],
+              children=[locktip])
+    neck = GP("neck", P(0, 25.0, 0), [B((-1.3, 24.6, -1.2), (1.3, 27.4, 1.3), "body")], children=[head] + hair + side(lock))
+    torso_children.append(neck)
+
+    # ---------- руки ----------
+    if kind == "caustic":  # когти
+        fingers = [B((-6.1, 7.2, -1.2), (-5.65, 9.6, -0.7), "claw"), B((-5.6, 6.6, -1.2), (-5.15, 9.6, -0.7), "claw"),
+                   B((-5.1, 7.0, -1.2), (-4.7, 9.6, -0.7), "claw"), B((-4.9, 9.2, -1.9), (-4.45, 11.0, -1.2), "claw")]
+    else:
+        fingers = [B((-6.1, 8.3, -1.2), (-5.65, 9.6, -0.7), "finger"), B((-5.6, 7.9, -1.2), (-5.15, 9.6, -0.7), "finger"),
+                   B((-5.1, 8.2, -1.2), (-4.7, 9.6, -0.7), "finger"), B((-4.9, 9.8, -1.7), (-4.45, 11.0, -1.2), "finger")]
+    hand = GP("hand_r", P(-5.4, 11.8, 0), R((-6.05, 9.6, -1.15), (-4.75, 11.9, 0.75), "mud" if kind == "mire" else "body", 0.3)
+              + [B((-5.85, 11.6, -0.8), (-4.95, 12.3, 0.5), "body")], children=[GP("fingers_r", P(-5.4, 9.6, -0.95), fingers)])
+    sleeve_lo = {"mother": 10.6, "caustic": 12.0, "mire": 7.4, "brood": 10.6}[kind]
+    sleeve = GP("sleeve_r", P(-5.4, 16.2, 1.2), [B((-6.3, sleeve_lo, 0.9), (-4.5, 16.2, 1.5), "weed" if kind == "mire" else "drape")])
+    fore_boxes = R((-5.9, 11.8, -0.9), (-4.7, 17.9, 0.9), "body", 0.3) + [B((-6.0, 17.2, -1.0), (-4.6, 18.3, 1.0), "body")]
+    if kind == "mire":  # илистая перчатка
+        fore_boxes.append(B((-6.4, 11.4, -1.3), (-4.4, 14.6, 1.3), "mud"))
+    fore = GP("forearm_r", P(-5.4, 17.8, 0), fore_boxes, children=[hand, sleeve])
+    sdrip = GP("sdrip_r", P(-5.6, 23.2, -1.7), [B((-6.0, 21.0, -1.95), (-5.2, 23.2, -1.5), "fold"),
+                                                B((-6.1, 20.3, -2.0), (-5.1, 21.0, -1.45), "fold")])
+    arm_children = [fore, sdrip]
+    if kind == "caustic":  # шипы кислоты на плече
+        arm_children.append(GP("pauldron_r", P(-5.4, 25.0, 0), [B((-6.6, 24.6, -1.8), (-4.2, 25.4, 1.8), "spike"),
+                                                                 B((-6.3, 25.4, -0.5), (-5.3, 28.8, 0.5), "spike"),
+                                                                 B((-5.3, 25.4, -1.5), (-4.5, 27.6, -0.7), "spike"),
+                                                                 B((-5.3, 25.4, 0.7), (-4.5, 27.4, 1.5), "spike"),
+                                                                 B((-7.6, 24.3, -0.4), (-6.6, 25.1, 0.4), "spike")]))
+    arm = GP("arm_r", P(-5.0, 24.2, 0), R((-6.2, 21.8, -1.4), (-4.2, 24.6, 1.4), "body", 0.5)
+             + R((-6.0, 17.6, -1.0), (-4.4, 22.4, 1.0), "body", 0.35), children=arm_children)
+    # Тинная сутулится: торс наклонён вперёд, шея — назад (взгляд — вперёд)
+    torso = GP("torso", P(0, 14.0, 0), body, children=torso_children + side(arm), rot=(13, 0, 0) if kind == "mire" else (0, 0, 0))
+    if kind == "mire":
+        neck.rot = (-13, 0, 0)
+
+    extra = [GP("bubbles", P(0, 2, 0), [B((x - 0.35, y, z - 0.35), (x + 0.35, y + 0.7, z + 0.35), "bubble")
+                                        for (x, y, z) in ((-2.2, 1.5, 1.4), (2.0, 2.2, -1.6), (0.4, 1.2, 2.6), (-1.0, 2.8, -2.0), (3.0, 1.8, 0.8))],
+                floating=True)]
+    if mother:
+        brood = []
+        for i in range(4):
+            a = 2 * math.pi * (i / 4 + 0.125)
+            x, z, y = 11.0 * math.cos(a), 11.0 * math.sin(a), 5.5 + 2.0 * (i % 2)
+            brood += [gbox((x - 1.0, y - 1.0, z - 1.0), (x + 1.0, y + 1.0, z + 1.0), "embryo"),
+                      gbox((x - 0.45, y - 0.5, z - 0.45), (x + 0.45, y + 0.4, z + 0.45), "embryo_core")]
+        extra.append(GP("brood", (0, 6, 0), brood, floating=True))
+        extra.append(GP("droplets", (0, 41.5, 0), ring_boxes(0, 41.5, 0, 3.0, 5, 0.7, "droplet", h=1.1, dy=0.3), floating=True))
+    return [GP("root", (0, 0, 0), children=[gown_bone, torso] + extra)]
+
+
+def slime_flesh(pal, alpha, grad=1.4, streak=0.0, specks=0.0, speck=0xFFFFFF, glow_specks=False, ripples=False, gloss=0.0):
+    """Студень девы: полупрозрачный, книзу темнее, по левому краю — влажный блик (плотнее), внутри — пузырьки
+    (specks — на 16×16 пикселей дизайна), потёки — вертикальные полосы (streak). Светлой кромки сверху нет: ярусы
+    подола и части тела ложились бы полосами."""
+    def brush(face, t, g, x, y, w, h, rnd):
+        K = t.k
+        X, Y, W, H = _full(t, x, y, w, h)
+        ys, xs = np.mgrid[0:H, 0:W]
+        hm = bumps(rnd, W, H, max(1, W * H // 10), 0.8 * K, 2.2 * K, 0.6, wrap=False)
+        tone = 3.0 + rnd_field(rnd, W, H, 0.6) + hm * 0.9
+        side_face = face not in ("up", "down")
+        if side_face and H > K:
+            tone = tone + (0.5 - ys / max(1, H - 1)) * grad
+        if face == "up":
+            tone = tone + 0.4
+        if face == "down":
+            tone = tone - 1.0
+        if streak and side_face:
+            cols = np.array([rnd.uniform(-1, 1) for _ in range(W)])
+            cols = (cols * 2 + np.roll(cols, 1) + np.roll(cols, -1)) / 4
+            tone = tone + cols[None, :] * streak
+        a = np.full((H, W), float(alpha))
+        edge = xs < (K if W > 2 * K else 0)
+        tone = np.where(edge, tone + 0.6, tone)
+        a = np.where(edge, min(255, alpha + 25), a)
+        if gloss and side_face and W > 2 * K and H > 2 * K:  # глянец: мягкий блик наискось у верхнего левого края, тень у нижнего правого
+            u, v = xs / max(1, W - 1), ys / max(1, H - 1)
+            band = np.exp(-((u * 0.8 + v * 0.6 - 0.3) ** 2) / 0.008)
+            tone = tone + band * 1.6 * gloss
+            a = np.where(band > 0.5, np.minimum(255, a + 40 * gloss), a)
+            tone = np.where((xs >= W - K) | (ys >= H - K), tone - 0.7 * gloss, tone)
+        if ripples and face == "up":
+            cx, cy = W * rnd.uniform(0.3, 0.7), H * rnd.uniform(0.3, 0.7)
+            d = np.hypot(xs - cx, ys - cy) / K
+            ring = (np.abs(np.sin(d * 1.3)) > 0.93) & (d > 1.5)
+            tone = np.where(ring, tone + 1.2, tone)
+            a = np.where(ring, min(255, alpha + 40), a)
+        n = len(pal)
+        for j in range(H):
+            for i in range(W):
+                k = tone[j, i] + BAYER[j % 2, i % 2] * 0.3
+                t.fput(X + i, Y + j, pal[int(max(0, min(n - 1, round(k))))], int(a[j, i]))
+        for _ in range(int(specks * W * H / (16 * K * K) + rnd.random())):
+            i, j = rnd.randrange(W), rnd.randrange(H)
+            t.fput(X + i, Y + j, speck, 235)
+            if glow_specks:
+                g.fput(X + i, Y + j, speck)
+    return brush
+
+
+def glow_veins(color, chance=0.55):
+    """Светящиеся прожилки (п. 4.84): тонкая извилистая линия по грани (не каждой), светится вполсилы."""
+    def brush(face, t, g, x, y, w, h, rnd):
+        if face in ("up", "down") or h < 3 or rnd.random() > chance:
+            return
+        X, Y, W, H = _full(t, x, y, w, h)
+        cx, ph, amp = rnd.uniform(0.2, 0.8) * W, rnd.uniform(0, 6.28), W * rnd.uniform(0.06, 0.14)
+        for j in range(H):
+            i = int(cx + math.sin(j * 0.35 + ph) * amp)
+            if 0 <= i < W:
+                t.fput(X + i, Y + j, color, 235)
+                g.fput(X + i, Y + j, mix(color, 0x000000, 0.35))
+                if rnd.random() < 0.05 and i + 1 < W:  # отросток
+                    for d in range(1, min(4, H - j)):
+                        if i + d < W:
+                            t.fput(X + i + d, Y + j + d, color, 210)
+                            g.fput(X + i + d, Y + j + d, mix(color, 0x000000, 0.5))
+    return brush
+
+
+def maiden_face(pal, alpha, eye, lips):
+    """Лицо девы: студень, миндалевидные светящиеся глаза с бликом и ресницей, тёмные губы, светлые скулы."""
+    base = slime_flesh(pal, alpha, grad=0.8)
+
+    def brush(face, t, g, x, y, w, h, rnd):
+        base(face, t, g, x, y, w, h, rnd)
+        if face != "front":
+            return
+        X, Y, W, H = _full(t, x, y, w, h)
+        cx = W / 2
+        ey = int(round(H * 0.5))
+        for sgn in (-1, 1):
+            e0 = int(round(cx + sgn * 2.5 - 1.5))
+            outer = 0 if sgn < 0 else 2
+            for i in range(3):
+                top = pal[0] if i == outer else mix(eye, pal[3], 0.35) if i != 1 else eye
+                t.fput(X + e0 + i, Y + ey - 1, top, 255)
+                if i != outer:
+                    g.fput(X + e0 + i, Y + ey - 1, top)
+                c = mix(eye, 0xFFFFFF, 0.65) if i == 1 else eye
+                t.fput(X + e0 + i, Y + ey, c, 255)
+                g.fput(X + e0 + i, Y + ey, c)
+            t.fput(X + int(round(cx + sgn * 3.2 - 0.5)), Y + ey + 2, pal[5], min(255, alpha + 30))  # скула
+        my = min(H - 2, ey + 4)
+        for i in (int(cx) - 1, int(cx)):
+            t.fput(X + i, Y + my, lips, 245)
+        t.fput(X + int(cx) - 1, Y + my + 1, mix(lips, pal[4], 0.5), 235)
+        t.fput(X + int(cx), Y + my + 1, mix(lips, pal[4], 0.5), 235)
+    return brush
+
+
+def maiden_hair(pal, alpha, tips=False, shine=None):
+    """Волосы: пряди по столбцам (через одну светлее), к низу темнее; кончики — рваные; поперёк — блик."""
+    def brush(face, t, g, x, y, w, h, rnd):
+        X, Y, W, H = _full(t, x, y, w, h)
+        n = len(pal)
+        for i in range(W):
+            base = 2.8 + rnd.uniform(-0.7, 0.7) + (0.7 if (i // 2) % 3 == 0 else 0.0)
+            cut = H - (rnd.randrange(0, max(1, H // 2)) if tips and face not in ("up", "down") else 0)
+            for j in range(cut):
+                k = base + (0.5 - j / max(1, H - 1)) * 1.3 + BAYER[j % 2, i % 2] * 0.3
+                if face == "up":
+                    k += 0.8
+                elif face == "down":
+                    k -= 1.0
+                t.fput(X + i, Y + j, pal[int(max(0, min(n - 1, round(k))))], alpha)
+        if shine is not None and face not in ("up", "down") and H > 6:
+            j0 = rnd.randrange(1, max(2, H // 3))
+            for i in range(W):
+                if rnd.random() < 0.75:
+                    t.fput(X + i, Y + j0 + (1 if i % 3 == 0 else 0), shine, alpha)
+    return brush
+
+
+def maiden_skin(body, hair, eye, lips, heart, inner, bloom=None, alpha=152, hair_alpha=228, extra=None, veins=True):
+    fl = slime_flesh(body, alpha, grad=0.8, specks=0.6, speck=mix(body[6], 0xFFFFFF, 0.5), gloss=1.0)
+    vein = mix(heart, 0xFFFFFF, 0.25) if veins else None
+    lip_pal = [mix(lips, 0x000000, 0.5), mix(lips, 0x000000, 0.3), mix(lips, 0x000000, 0.12), lips, mix(lips, 0xFFFFFF, 0.15),
+               mix(lips, 0xFFFFFF, 0.3), mix(lips, 0xFFFFFF, 0.5)]
+    brushes = {
+        "*": fl, "body": layered(fl, glow_veins(vein, 0.5)) if vein else fl,
+        "skirt": layered(slime_flesh(body, alpha - 14, grad=0.7, streak=1.2, specks=1.4, speck=mix(body[6], 0xFFFFFF, 0.5), gloss=0.7),
+                         *([glow_veins(vein, 0.3)] if vein else [])),
+        "fold": slime_flesh(body, min(255, alpha + 20), grad=1.8, streak=0.6, gloss=0.6),
+        "lips": slime_flesh(lip_pal, 245, grad=0.3, gloss=1.0),
+        "puddle": slime_flesh(body, alpha - 55, grad=0.4, ripples=True),
+        "drape": slime_flesh(body, alpha - 55, grad=1.0, streak=1.4),
+        "finger": slime_flesh(body, min(255, alpha + 25), grad=0.6),
+        "sash": slime_flesh([mix(c, 0x000000, 0.25) for c in body], min(255, alpha + 30), grad=0.3, streak=0.8),
+        "face": maiden_face(body, min(255, alpha + 20), eye, lips),
+        "hair": maiden_hair(hair, hair_alpha, shine=hair[6]),
+        "hairtip": maiden_hair(hair, hair_alpha, tips=True),
+        "heart": glow_fill(heart, mix(heart, 0xFFFFFF, 0.7)),
+        "bubble": glow_fill(mix(body[6], 0xFFFFFF, 0.55), 0xFFFFFF),
+        "inner": inner,
+    }
+    if bloom is not None:
+        brushes["bloom"] = glow_fill(bloom, mix(bloom, 0xFFFFFF, 0.6))
+    brushes.update(extra or {})
+    return Skin(brushes)
+
+
+MOTHER_JELLY = [0x1A0826, 0x2E1044, 0x461C62, 0x602A80, 0x7E3CA0, 0xA05CC0, 0xC888E0]
+MOTHER_HAIR = [0x1A0414, 0x2E0A24, 0x461236, 0x601C4A, 0x7C2A60, 0x9A3C78, 0xBC5A96]
+BROOD_GREEN = [0x0E2A12, 0x1A4A20, 0x2A6A30, 0x3E8A44, 0x5AAA5A, 0x80CA80, 0xA8E8A0]
+
+
+def maidens():
+    """Матерь и три дочери — у каждой своя модель (п. 4.83) и свой окрас."""
+    embryo = slime_flesh(BROOD_GREEN, 215, grad=0.6)
+    embryo_core = nucleus(CORRUPT, 0xE080FF)
+    mother = maiden_skin(MOTHER_JELLY, MOTHER_HAIR, 0xC8FF80, 0x8A2A70, 0x9CF070, embryo, extra={
+        "crown": glow_fill(0xA8F080, 0xE8FFD0), "gem": glow_fill(0xFF70D8, 0xFFFFFF),
+        "droplet": glow_fill(0xC8FF90, 0xFFFFFF), "embryo": embryo, "embryo_core": embryo_core})
+    entity_model("mother_of_slime", [p.epart() for p in maiden_parts("mother")], {"mother_of_slime": mother}, 512, 256)
+
+    acid = [0x1E2A06, 0x34460C, 0x4E6414, 0x6A8420, 0x8AA830, 0xAECC48, 0xD4EC70]
+    caustic = maiden_skin(acid, [0x2A1C02, 0x4A3206, 0x6E4C0C, 0x947014, 0xB89420, 0xD8B634, 0xF0D458],
+                          0xFFE860, 0x4A5A10, 0xE8FF60, glow_fill(0xD8F040, 0xFFFFA0), extra={
+                              "spike": slime_flesh([mix(c, 0xF8FFB0, 0.35) for c in acid], 240, grad=0.6),
+                              "sac": slime_flesh([0x3A3A06, 0x5A5A0C, 0x7E7E14, 0xA4A420, 0xC8C838, 0xE4E45C, 0xF8F890], 170,
+                                                 grad=0.5, specks=3.0, speck=0xFFFFA0, glow_specks=True),
+                              "crystal": glow_fill(0xE8FF70, 0xFFFFD0),
+                              "claw": slime_flesh([mix(c, 0xFFFFC0, 0.25) for c in acid], 235, grad=0.4)})
+    entity_model("slime_daughter_caustic", [p.epart() for p in maiden_parts("caustic")], {"slime_daughter_caustic": caustic}, 512, 256)
+
+    mud = [0x0A0804, 0x161008, 0x22180E, 0x2E2214, 0x3A2C1A, 0x463620]
+    algae = [0x0A1408, 0x142410, 0x1E3418, 0x2A4620, 0x385A2A, 0x4A7034, 0x608A44]
+    mire = maiden_skin([0x14100A, 0x261E12, 0x3A2E1C, 0x504028, 0x685434, 0x846C44, 0xA48A5A], algae,
+                       0x80F0C8, 0x2A1E0E, 0x8AD060, surface(mud, 1, 3), alpha=182, extra={
+                           "moss": fur(MOSS), "weed": maiden_hair(algae, 225, tips=True), "mud": surface(mud, 2, 4),
+                           "reed": surface([0x1A2A0E, 0x284016, 0x38561E, 0x4A6E28, 0x5E8834, 0x78A444], 2, 3),
+                           "cattail": surface([0x1E1008, 0x30180C, 0x442412, 0x5A3218, 0x704020, 0x88522C], 2, 3),
+                           "lily": surface([0x123018, 0x1C4622, 0x285E2E, 0x387A3C, 0x4C964C, 0x68B264], 2, 3),
+                           "lotus": glow_fill(0xF4C8E8, 0xFFF4FA)})
+    entity_model("slime_daughter_mire", [p.epart() for p in maiden_parts("mire")], {"slime_daughter_mire": mire}, 512, 256)
+
+    pink = [0x2A0818, 0x46102C, 0x641C44, 0x84305E, 0xA4487A, 0xC66898, 0xE494BC]
+    brood = maiden_skin(pink, [0x3A2028, 0x5A3640, 0x7E505A, 0xA06C74, 0xC08C90, 0xDCAEAE, 0xF4D2CC],
+                        0xFFE0F4, 0x6A1A40, 0xFF7ABE, embryo, bloom=0xFF9AD0, extra={
+                            "egg": slime_flesh([0x4A3A30, 0x6E5A4C, 0x947E6C, 0xB8A08C, 0xD6C2AC, 0xEEDCC8, 0xFCF2E4], 195, grad=0.4, specks=1.0,
+                                               speck=0xFFFFFF),
+                            "egg_core": slime_flesh(BROOD_GREEN, 235, grad=0.3),
+                            "belly": slime_flesh([mix(c, 0xFFFFFF, 0.2) for c in pink], 100, grad=0.3, specks=1.5, speck=0xFFE8F4),
+                            "embryo_core": nucleus(BROOD_GREEN, 0xFFE0F4),
+                            "child": slime_flesh(BROOD_GREEN, 205, grad=0.5), "child_core": embryo_core})
+    entity_model("slime_daughter_brood", [p.epart() for p in maiden_parts("brood")], {"slime_daughter_brood": brood}, 512, 256)
+
+
+# --- Части Сердца Выводка и само Сердце (значки), Колыбель Матери (блок) ---
+
+def brood_icons():
+    acid = ramp_of(0xC8E040)
+    ic = Icon(seed_of("caustic_drop"))
+    ic.shape(lambda x, y: (acid, None) if (circ(x, y, 8, 10, 4.6) or poly(x, y, [(8, 1.6), (4.2, 8.6), (11.8, 8.6)])) else None)
+    for (bx, by, r) in ((6.6, 10.6, 1.1), (9.4, 8.4, 0.8), (8.6, 12.2, 0.6)):
+        ic.shape(lambda x, y, bx=bx, by=by, r=r: (acid, 5) if circ(x, y, bx, by, r) else None)
+    ic.render("item/caustic_drop", glints=((6, 8, 0xFFFFE0),))
+
+    mud, weed = ramp_of(0x7C6A34), ramp_of(0x4A7034)
+    ic = Icon(seed_of("mire_knot"))
+
+    def knot(x, y):
+        if not circ(x, y, 8, 7.6, 5.4):
+            return None
+        band = math.sin((x - 8) * 0.9 + (y - 7.6) * 0.5) * math.cos((y - 7.6) * 0.8 - (x - 8) * 0.3)
+        return (weed, None) if abs(band) < 0.22 else (mud, None)
+    ic.shape(knot)
+    ic.shape(lambda x, y: (weed, None) if 7.2 <= x <= 8.6 and 12.6 <= y <= 15.0 - abs(x - 7.9) and abs(x - 7.9 - (y - 12.6) * 0.25) < 0.8 else None)
+    ic.render("item/mire_knot", glints=((6, 5, 0xE0D8B0),))
+
+    pink, green = ramp_of(0xE070B0), ramp_of(0x5AAA5A)
+    ic = Icon(seed_of("brood_seed"))
+    ic.shape(lambda x, y: (pink, None) if ((x - 8) / 4.6) ** 2 + ((y - 8.6) / 6.0) ** 2 <= 1 else None)
+    ic.shape(lambda x, y: (green, None) if circ(x, y, 8.4, 9.6, 2.2) or circ(x, y, 7.0, 11.2, 1.2) else None)
+    ic.shape(lambda x, y: (CORRUPT, 1) if circ(x, y, 8.9, 9.2, 0.7) else None)
+    ic.render("item/brood_seed", glints=((6, 5, 0xFFF0F8),))
+
+    violet, core = ramp_of(0x7E3CA0), ramp_of(0x9CF070)
+    ic = Icon(seed_of("brood_heart"))
+    ic.shape(lambda x, y: (violet, None) if circ(x, y, 8, 8.6, 5.6) else None)
+    ic.shape(lambda x, y: (core, None) if circ(x, y, 8.3, 8.9, 2.6) else None)
+    ic.shape(lambda x, y: (core, 5) if circ(x, y, 7.8, 8.4, 1.0) else None)
+    for (nx, ny, col) in ((3.4, 5.0, acid), (12.8, 5.4, mud), (8.2, 14.2, pink)):
+        ic.shape(lambda x, y, nx=nx, ny=ny, col=col: (col, None) if circ(x, y, nx, ny, 1.7) else None)
+    ic.render("item/brood_heart", glints=((6, 6, 0xF0E0FF), (9, 9, 0xF0FFE0)))
+
+
+def mother_cradle():
+    t = Tex(seed_of("block/mother_cradle_jelly"))
+    slime_flesh(MOTHER_JELLY, 118, grad=1.0, streak=0.8, specks=2.0, speck=0xE8C8F8)("north", t, Tex(1), 0, 0, 16, 16, t.rnd)
+    t.save("block/mother_cradle_jelly")
+    t = Tex(seed_of("block/mother_cradle_core"))
+    for yy in range(16):
+        for xx in range(16):
+            d = math.hypot(xx - 7.5, yy - 7.5)
+            t.put(xx, yy, mix(0xB8FF60, 0x3CB01C, min(1, d / 3.6)))
+    t.save("block/mother_cradle_core")
+    m = Model({"particle": "arcanum:block/mother_cradle_jelly", "jelly": "arcanum:block/mother_cradle_jelly",
+               "core": "arcanum:block/mother_cradle_core", "base": "arcanum:block/steadfast_masonry",
+               "rune": "arcanum:block/ether_stone"}, render_type="minecraft:translucent")
+    round_prism(m, 8, 8, 7, 0, 2, {f: "base" for f in SIDES} | {"up": "rune", "down": "base"}, cull=("down",))
+    m.box((6, 5.5, 6), (10, 10.5, 10), "core", shade=False)
+    m.elements[-1]["neoforge_data"] = GLOW
+    m.box((4.5, 2, 4.5), (11.5, 3.5, 11.5), "jelly")
+    m.box((3, 3.5, 3), (13, 12, 13), "jelly")
+    m.box((4, 12, 4), (12, 14.5, 12), "jelly")
+    m.box((5.5, 14.5, 5.5), (10.5, 15.6, 10.5), "jelly")
+    for (a, b) in (((2.4, 2, 6), (3, 8, 7)), ((13, 2, 9), (13.6, 6, 10)), ((7, 2, 2.4), (8, 9, 3)), ((9, 2, 13), (10, 5, 13.6))):
+        m.box(a, b, "jelly")
+    for e in m.elements:  # кокон светится сам (в тёмном зале студень иначе гасил ядро до серого)
+        if any(f["texture"] == "#jelly" for f in e["faces"].values()):
+            e["neoforge_data"] = GLOW
+    m.write("mother_cradle")
+
+
+# --- Безмолвный Хор (п. 4.85): три голоса — три разные фигуры. Парящая мантия ярусами с лохмотьями-светом внизу,
+#     широкие рукава, крылья из перьев-пластин (два звена), нимб-кольцо за головой, искры-кристаллы на орбите.
+#     Глушитель — глубокий капюшон, лицо скрыто вуалью с печатью, крылья запахнуты вперёд как плащ, тёмный нимб-затмение,
+#     ленты-обмотки с хвостами, посох-гаситель; Вестник — капюшон откинут, лицо-маска с открытым светящимся ртом, две пары
+#     крыльев с «глазами», веер лучей над головой, изогнутый горн; Целитель — светлая, с длинными волосами и венком,
+#     мягкие округлые крылья, хрустальная лира с поющими струнами. ---
+
+def rbox(lo, hi, role, r, role2=None):
+    """Скруглённый брусок: два бруска крестом — вертикальные рёбра срезаны, сечение восьмиугольное."""
+    (x0, y0, z0), (x1, y1, z1) = lo, hi
+    r = min(r, (x1 - x0) / 3, (z1 - z0) / 3)
+    return [gbox((x0 + r, y0, z0), (x1 - r, y1, z1), role), gbox((x0, y0, z0 + r), (x1, y1, z1 - r), role2 or role)]
+
+
+def vring(cx, cy, z, r, n, size, role, depth=0.5, phase=0.0):
+    """n кубиков по кругу радиуса r в плоскости x–y (нимб за головой)."""
+    out = []
+    for i in range(n):
+        a = 2 * math.pi * (i / n + phase)
+        x, y = cx + r * math.cos(a), cy + r * math.sin(a)
+        out.append(gbox((x - size / 2, y - size / 2, z), (x + size / 2, y + size / 2, z + depth), role))
+    return out
+
+
+def voice_parts(voice):
+    rnd = random.Random({"silencer": 851, "herald": 852, "healer": 853}[voice])
+    # ---------- мантия: торс (лиф, плечи), юбка ярусами, лохмотья света ----------
+    body = (rbox((-3.4, 14.0, -2.4), (3.4, 18.6, 2.4), "robe", 0.7) + rbox((-4.2, 18.4, -2.8), (4.2, 23.2, 2.8), "robe", 0.8)
+            + rbox((-5.0, 22.4, -2.6), (5.0, 24.4, 2.6), "mantle", 0.8)
+            + [gbox((-2.1, 14.4, -2.95), (-1.3, 23.0, -2.75), "stole"), gbox((1.3, 14.4, -2.95), (2.1, 23.0, -2.75), "stole")])
+    if voice == "silencer":  # ленты-обмотки по поясу и груди
+        body += rbox((-3.8, 16.2, -2.8), (3.8, 17.0, 2.8), "band", 0.8) + rbox((-4.6, 20.4, -3.2), (4.6, 21.2, 3.2), "band", 0.9)
+    skirt = (rbox((-4.6, 9.6, -3.4), (4.6, 14.2, 3.4), "robe", 0.9) + rbox((-5.6, 5.2, -4.3), (5.6, 9.8, 4.3), "robe", 1.0)
+             + rbox((-6.6, 1.2, -5.2), (6.6, 5.4, 5.2), "robe", 1.2) + rbox((-6.9, 0.6, -5.5), (6.9, 1.4, 5.5), "hem", 1.3))
+    hems = []
+    spots = [(-4.0, -5.6, "z"), (0.4, -5.7, "z"), (4.2, -5.6, "z"), (-4.0, 5.6, "z"), (3.6, 5.6, "z"), (-7.0, 0.0, "x"), (7.0, 0.0, "x")]
+    for i, (x, z, ax) in enumerate(spots):
+        lo = -6.5 + rnd.uniform(0, 2.5)
+        box = gbox((x - 1.3, lo, z), (x + 1.3, 1.2, z + 0.01), "tatter") if ax == "z" else gbox((x, lo, z - 1.3), (x + 0.01, 1.2, z + 1.3), "tatter")
+        hems.append(GP(f"hem_{i}", (x, 1.2, z), [box]))
+    if voice == "silencer":  # хвосты лент за спиной
+        for i, x in enumerate((-1.6, 1.4)):
+            hems.append(GP(f"ribbon_{i}", (x, 16.6, 2.9), [gbox((x - 0.6, 4.0 + i * 1.5, 2.9), (x + 0.6, 16.6, 2.92), "band")]))
+    skirt_bone = GP("skirt", (0, 14, 0), skirt, children=hems)
+
+    # ---------- голова ----------
+    head_children = []
+    if voice == "silencer":  # глубокий капюшон, вуаль с печатью
+        head = (rbox((-3.4, 24.2, -3.4), (3.4, 31.8, 3.2), "hood", 0.8, "hood_side")
+                + [gbox((-1.0, 31.8, -1.5), (1.0, 33.0, 2.5), "hood_side"), gbox((-3.6, 30.6, -3.8), (3.6, 31.8, -3.35), "hood_side"),
+                   gbox((-2.6, 24.4, -3.7), (2.6, 27.8, -3.4), "veil"), gbox((-0.6, 25.4, -3.85), (0.6, 26.6, -3.65), "seal")])
+        halo = vring(0, 28.4, 3.6, 4.4, 16, 1.0, "halo", 0.5) + vring(0, 28.4, 3.75, 5.2, 20, 0.5, "halo_rim", 0.3, 0.025)
+        head_children.append(GP("halo", (0, 28.4, 3.8), halo))
+    elif voice == "herald":  # капюшон откинут, маска с открытым ртом, веер лучей
+        head = (rbox((-2.6, 24.6, -2.7), (2.6, 30.6, 2.5), "face", 0.6, "skin") + [gbox((-2.8, 29.6, -2.8), (2.8, 31.2, 2.7), "hair")])
+        halo = vring(0, 28.4, 3.6, 3.8, 14, 0.8, "halo", 0.5)
+        rays = [GP(f"ray_{k}", (0, 28.4, 3.9), [gbox((-0.3, 32.6, 3.8), (0.3, 36.4 + (1.2 if k % 2 == 0 else 0), 4.1), "ray")],
+                   rot=(0, 0, a)) for k, a in enumerate((-72, -48, -24, 0, 24, 48, 72))]
+        head_children.append(GP("halo", (0, 28.4, 3.8), halo, children=rays))
+    else:  # открытое лицо, волосы, венок
+        head = (rbox((-2.6, 24.6, -2.7), (2.6, 30.6, 2.5), "face", 0.6, "skin")
+                + rbox((-2.9, 28.6, -2.9), (2.9, 31.1, 2.8), "hair", 0.6) + [gbox((-2.9, 25.0, 1.2), (2.9, 29.0, 2.9), "hair"),
+                                                                            gbox((-3.0, 26.0, -1.6), (-2.6, 29.6, 1.4), "hair"),
+                                                                            gbox((2.6, 26.0, -1.6), (3.0, 29.6, 1.4), "hair")])
+        wreath = ring_boxes(0, 30.6, 0, 3.0, 12, 0.9, "leaf", h=0.7, dy=0.2)
+        wreath += [gbox((x - 0.4, 30.9, z - 0.4), (x + 0.4, 31.7, z + 0.4), "flower") for (x, z) in ((-2.4, -1.6), (2.2, -1.9), (0.0, -3.0))]
+        head_children.append(GP("wreath", (0, 30.6, 0), wreath))
+        halo = vring(0, 28.4, 3.4, 4.0, 18, 0.7, "halo", 0.4)
+        head_children.append(GP("halo", (0, 28.4, 3.6), halo))
+    neck_children = [GP("head", (0, 24.6, 0), head, children=head_children)]
+    if voice == "herald":  # откинутый капюшон на плечах
+        neck_children.append(GP("hood_back", (0, 24.0, 2.0), rbox((-3.4, 22.6, 1.6), (3.4, 25.8, 4.2), "hood_side", 0.8)))
+    if voice == "healer":  # длинные волосы по спине — два звена
+        tip = GP("hairtip_0", (0, 18.0, 3.4), [gbox((-2.4, 13.4, 2.9), (2.4, 18.0, 3.9), "hairtip")])
+        neck_children.append(GP("hair_0", (0, 25.0, 3.2), [gbox((-2.8, 18.0, 2.8), (2.8, 25.0, 3.9), "hair")], children=[tip]))
+    neck = GP("neck", (0, 24.0, 0), [gbox((-1.2, 23.6, -1.1), (1.2, 25.0, 1.1), "skin")], children=neck_children)
+
+    # ---------- руки: плечо, широкий рукав, кисть; в руках — свой предмет ----------
+    def arm():
+        fingers = [gbox((-5.95, 8.4, -0.9), (-5.5, 9.6, -0.4), "hand"), gbox((-5.45, 8.0, -0.9), (-5.0, 9.6, -0.4), "hand"),
+                   gbox((-4.95, 8.3, -0.9), (-4.6, 9.6, -0.4), "hand")]
+        hand = GP("hand_r", (-5.3, 12.0, 0), [gbox((-6.0, 9.6, -1.0), (-4.6, 12.1, 1.0), "hand")] + fingers)
+        sleeve = rbox((-6.9, 11.8, -2.3), (-3.7, 18.4, 2.3), "robe", 0.6) + [gbox((-7.1, 11.2, -2.5), (-3.5, 12.2, 2.5), "cuff")]
+        fore = GP("forearm_r", (-5.4, 18.2, 0), sleeve, children=[hand])
+        return GP("arm_r", (-4.6, 23.4, 0), rbox((-6.4, 18.0, -1.7), (-4.0, 24.0, 1.7), "robe", 0.5)
+                  + rbox((-6.8, 22.6, -2.0), (-3.8, 24.6, 2.0), "mantle", 0.6), children=[fore])
+
+    arm_r, arm_l = arm(), mirror_gp(arm(), "arm_l")
+    hand_r, hand_l = arm_r.children[0].children[0], arm_l.children[0].children[0]
+    if voice == "silencer":  # посох-гаситель: древко и колпак с печатью
+        hand_r.children.append(GP("staff", (-5.3, 10.8, -0.4), [gbox((-5.65, -4.0, -0.75), (-4.95, 26.0, -0.05), "wood"),
+                                                                 gbox((-6.3, 26.0, -1.4), (-4.3, 26.6, 0.6), "metal"),
+                                                                 gbox((-6.0, 26.6, -1.1), (-4.6, 27.8, 0.3), "metal"),
+                                                                 gbox((-5.7, 27.8, -0.8), (-4.9, 29.4, 0.0), "metal"),
+                                                                 gbox((-5.55, 26.3, -1.55), (-5.05, 26.9, -1.4), "seal")]))
+    if voice == "herald":  # изогнутый горн вперёд от кисти, раструб со светом
+        hand_r.children.append(GP("horn", (-5.3, 10.6, -0.8), [gbox((-5.8, 10.0, -5.2), (-4.8, 11.0, -0.6), "brass"),
+                                                                gbox((-6.0, 10.6, -6.4), (-4.6, 12.0, -5.0), "brass"),
+                                                                gbox((-6.5, 11.2, -7.6), (-4.1, 13.6, -6.2), "brass"),
+                                                                gbox((-7.0, 10.8, -8.4), (-3.6, 14.2, -7.6), "brass"),
+                                                                gbox((-6.6, 11.2, -8.55), (-4.0, 13.8, -8.4), "horn_glow")]))
+    if voice == "healer":  # хрустальная лира перед грудью в левой руке
+        lyre = [gbox((3.0, 13.0, -3.8), (7.0, 13.9, -3.2), "gold"), gbox((2.6, 13.9, -3.8), (3.4, 18.6, -3.2), "gold"),
+                gbox((6.6, 13.9, -3.8), (7.4, 18.6, -3.2), "gold"), gbox((1.9, 18.2, -3.8), (2.8, 19.8, -3.2), "gold"),
+                gbox((7.2, 18.2, -3.8), (8.1, 19.8, -3.2), "gold"), gbox((2.6, 18.6, -3.75), (7.4, 19.2, -3.25), "gold"),
+                gbox((4.6, 13.2, -3.95), (5.4, 13.8, -3.8), "gem")]
+        strings = [gbox((x, 13.9, -3.56), (x + 0.3, 18.6, -3.44), "string") for x in (3.7, 4.5, 5.3, 6.1)]
+        hand_l.children.append(GP("lyre", (5.0, 12.5, -2.0), lyre, children=[GP("strings", (5.0, 16.0, -3.5), strings)]))
+
+    # ---------- крылья: пластины перьев, два звена; у Глушителя запахнуты вперёд ----------
+    if voice == "silencer":
+        tip = GP("wingtip_r", (-11.0, 14.0, 2.8), [gbox((-15.5, 1.0, 2.8), (-11.0, 22.0, 2.8), "feather")], rot=(0, -35, 0))
+        wing = GP("wing_r", (-2.4, 22.0, 2.8), [gbox((-11.0, 3.0, 2.8), (-2.4, 25.0, 2.8), "feather")], children=[tip], rot=(0, -20, 0))
+        wings = side(wing)
+    elif voice == "herald":
+        tip = GP("wingtip_r", (-14.0, 22.0, 2.8), [gbox((-19.0, 18.0, 2.8), (-14.0, 34.0, 2.8), "feather")], rot=(0, 15, -8))
+        wing = GP("wing_r", (-2.4, 22.0, 2.8), [gbox((-14.0, 13.0, 2.8), (-2.4, 30.0, 2.8), "feather")], children=[tip], rot=(0, 22, 0))
+        wing2 = GP("wing2_r", (-2.4, 18.0, 3.0), [gbox((-11.0, 5.0, 3.0), (-2.4, 18.0, 3.0), "feather2")], rot=(0, 38, 0))
+        wings = side(wing) + side(wing2)
+    else:
+        tip = GP("wingtip_r", (-10.0, 20.0, 2.8), [gbox((-13.0, 13.0, 2.8), (-10.0, 26.0, 2.8), "feather")], rot=(0, 18, 0))
+        wing = GP("wing_r", (-2.4, 22.0, 2.8), [gbox((-10.0, 12.0, 2.8), (-2.4, 27.0, 2.8), "feather")], children=[tip], rot=(0, 30, 0))
+        wing2 = GP("wing2_r", (-2.4, 17.0, 3.0), [gbox((-9.0, 7.0, 3.0), (-2.4, 16.0, 3.0), "feather2")], rot=(0, 44, 0))
+        wings = side(wing) + side(wing2)
+
+    torso = GP("torso", (0, 14, 0), body, children=[neck, arm_r, arm_l] + wings)
+    mote_role = {"silencer": "mote", "herald": "mote", "healer": "petal"}[voice]
+    motes = GP("motes", (0, 20, 0), ring_boxes(0, 20, 0, 7.5, 6, 0.8, mote_role, h=1.2, dy=1.5), floating=True)
+    return [GP("root", (0, 0, 0), children=[torso, skirt_bone, motes])]
+
+
+def light_tatters(pal, glow):
+    """Лохмотья света (п. 4.85): полосы разной длины, к низу светлее и прозрачнее, светятся вполсилы."""
+    def brush(face, t, g, x, y, w, h, rnd):
+        if face in ("up", "down"):
+            return
+        X, Y, W, H = _full(t, x, y, w, h)
+        for i in range(W):
+            length = rnd.randint(max(1, H // 3), H) if i % 2 == 0 else length
+            for j in range(length):
+                v = j / max(1, H - 1)
+                a = int(235 - 175 * v)
+                c = pal[min(len(pal) - 1, int(v * len(pal)))]
+                t.fput(X + i, Y + j, c, a)
+                if v > 0.3:
+                    g.fput(X + i, Y + j, mix(glow, 0x000000, 0.35 + 0.5 * (1 - v)))
+    return brush
+
+
+def feather_brush(pal, alpha=255, eyespot=None, glow_tips=None):
+    """Крыло — плоская пластина перьев: столбцы перьев по 2 пикселя (через одно светлее), тёмный стержень, кончики
+    рваные (прозрачные зубцы снизу), к корню темнее; eyespot — «глаз» на пере (светится); glow_tips — светлые кончики."""
+    def brush(face, t, g, x, y, w, h, rnd):
+        if face in ("up", "down"):
+            return
+        X, Y, W, H = _full(t, x, y, w, h)
+        n = len(pal)
+        col_w = 2 * t.k
+        for i in range(W):
+            col = i // col_w
+            ragged = H - rnd.randrange(0, max(1, H // 5)) if i % col_w == 0 else None
+            cut = ragged if ragged is not None else cut
+            base = 2.6 + (0.8 if col % 2 else 0) + rnd.uniform(-0.3, 0.3)
+            for j in range(cut):
+                v = j / max(1, H - 1)
+                k = base + (v - 0.5) * 0.8 + BAYER[j % 2, i % 2] * 0.3
+                if i % col_w == 0:
+                    k -= 1.2  # стержень
+                c = pal[int(max(0, min(n - 1, round(k))))]
+                gl = None
+                if glow_tips is not None and j >= cut - 2 * t.k:
+                    c, gl = glow_tips, mix(glow_tips, 0x000000, 0.4)
+                if eyespot is not None:
+                    cx, cy = W * 0.55, H * 0.42
+                    e = ((i - cx) / (W * 0.16)) ** 2 + ((j - cy) / (H * 0.09)) ** 2
+                    if e < 1.0:
+                        if e < 0.2:
+                            c, gl = 0x0A0608, None
+                        elif e < 0.45:
+                            c, gl = mix(eyespot, 0xFFFFFF, 0.5), mix(eyespot, 0xFFFFFF, 0.3)
+                        else:
+                            c, gl = eyespot, mix(eyespot, 0x000000, 0.3)
+                t.fput(X + i, Y + j, c, alpha)
+                if gl is not None:
+                    g.fput(X + i, Y + j, gl)
+    return brush
+
+
+def herald_face(skin_pal, eye, mouth):
+    """Лицо Вестника: бледная маска, два узких светящихся глаза, открытый светящийся рот-овал."""
+    base = slime_flesh(skin_pal, 255, grad=0.5)
+
+    def brush(face, t, g, x, y, w, h, rnd):
+        base(face, t, g, x, y, w, h, rnd)
+        if face != "front":
+            return
+        X, Y, W, H = _full(t, x, y, w, h)
+        cx, ey = W / 2, int(H * 0.38)
+        for sgn in (-1, 1):
+            e0 = int(round(cx + sgn * 2.4 - 1.5))
+            for i in range(3):
+                t.fput(X + e0 + i, Y + ey, eye, 255)
+                g.fput(X + e0 + i, Y + ey, eye)
+            t.fput(X + e0 + (2 if sgn < 0 else 0), Y + ey - 1, skin_pal[0], 255)
+        my = int(H * 0.68)
+        for dy in range(3):
+            half = (1, 2, 1)[dy]
+            for i in range(int(cx) - half, int(cx) + half):
+                c = mouth if dy == 1 else mix(mouth, 0x000000, 0.35)
+                t.fput(X + i, Y + my + dy, c, 255)
+                g.fput(X + i, Y + my + dy, c)
+    return brush
+
+
+def voice_skin(voice):
+    if voice == "silencer":
+        robe = [0x22283A, 0x343C52, 0x4A546C, 0x646E88, 0x8490A8, 0xA8B4CA, 0xCED8E8]
+        c = cloth(robe)
+        return Skin({
+            "*": c, "robe": c, "mantle": surface(robe, 3, 4), "hem": surface(robe, 2, 3), "tatter": light_tatters([0x646E88, 0x8490A8, 0xA8B4CA, 0xCED8E8, 0xEEF4FF], 0xB8C4E0),
+            "stole": glow_fill(0x7A88A8, 0xA8B8D8), "band": cloth([0x14161E, 0x1E2230, 0x2A3042, 0x383F56, 0x484F68, 0x5C647E, 0x727A94]),
+            "hood": layered(cloth(robe), on_faces(("front",), hood_face(0xCFE8FF, robe[4]))), "hood_side": cloth(robe),
+            "veil": cloth([0x8C96AA, 0xA4AEC0, 0xBAC2D2, 0xCED6E2, 0xE0E6EE, 0xF0F4F8, 0xFFFFFF]),
+            "seal": glow_fill(0x6A58A8, 0xB8A8F0), "skin": surface([0x3A3E4A, 0x4E5260, 0x646876, 0x7A7E8C, 0x9094A2, 0xA6AAB8], 2, 3),
+            "hand": surface([0x5A5E6C, 0x707482, 0x868A98, 0x9CA0AE, 0xB2B6C4, 0xC8CCD8], 2, 3), "cuff": surface(robe, 4, 5),
+            "halo": glow_fill(0x2A2438), "halo_rim": glow_fill(0xB8C4E0, 0xEEF4FF),
+            "feather": feather_brush([0x2E3446, 0x444C62, 0x5E6880, 0x7A869E, 0x98A4BA, 0xB8C2D6, 0xDCE2EE], glow_tips=0xCFE0FF),
+            "wood": surface(HANDLE, 2, 3), "metal": surface(SILVERY, 2, 4), "mote": glow_fill(0xB8C4E0, 0xFFFFFF),
+        })
+    if voice == "herald":
+        robe = [0x1A0E24, 0x2C183C, 0x402452, 0x56306C, 0x704288, 0x8E5AA6, 0xB27CC6]
+        c = cloth(robe)
+        return Skin({
+            "*": c, "robe": c, "mantle": surface(robe, 3, 4), "hem": surface(BRASS, 2, 4), "tatter": light_tatters([0x56306C, 0x704288, 0x8E5AA6, 0xB27CC6, 0xE0B0FF], 0xD090FF),
+            "stole": glow_fill(0xD8A040, 0xFFE090), "hood_side": cloth(robe), "hair": maiden_hair([0x0E0812, 0x1A1022, 0x281834, 0x382248,
+                                                                                                    0x4A2E5E, 0x5E3A74, 0x76488E], 255),
+            "face": herald_face([0x4A4256, 0x625A70, 0x7C748A, 0x968EA4, 0xB0A8BE, 0xC8C0D6, 0xE0D8EE], 0xF0C0FF, 0xFFE8FF),
+            "skin": surface([0x4A4256, 0x625A70, 0x7C748A, 0x968EA4, 0xB0A8BE, 0xC8C0D6], 2, 3),
+            "hand": surface([0x4A4256, 0x625A70, 0x7C748A, 0x968EA4, 0xB0A8BE, 0xC8C0D6], 2, 3), "cuff": surface(BRASS, 2, 4),
+            "halo": glow_fill(0xD8A0FF, 0xFFF0FF), "ray": glow_fill(0xE8C0FF, 0xFFFFFF),
+            "feather": feather_brush([0x1E1228, 0x301C40, 0x46285A, 0x5E3678, 0x7A4A96, 0x9A64B4, 0xC08AD4], eyespot=0xFFC850),
+            "feather2": feather_brush([0x1E1228, 0x301C40, 0x46285A, 0x5E3678, 0x7A4A96, 0x9A64B4, 0xC08AD4], glow_tips=0xE0B0FF),
+            "brass": surface(BRASS, 2, 4), "horn_glow": glow_fill(0xF0C0FF, 0xFFFFFF), "mote": glow_fill(0xD090FF, 0xFFF0FF),
+        })
+    robe = [0x6A786C, 0x86968A, 0xA4B2A6, 0xC0CCC0, 0xD8E2D6, 0xEAF2E8, 0xFAFFF8]
+    c = cloth(robe)
+    hair = [0x5A4A2A, 0x7A663A, 0x9A824C, 0xBAA066, 0xD4BC84, 0xE8D4A4, 0xF8ECC8]
+    return Skin({
+        "*": c, "robe": c, "mantle": surface(robe, 3, 4), "hem": surface(GOLD, 2, 4), "tatter": light_tatters([0xA4B2A6, 0xC0CCC0, 0xD8F4E0, 0xEAFFF0, 0xFFFFFF], 0x8EE0B0),
+        "stole": glow_fill(0x8EE0B0, 0xD0FFE4), "face": maiden_face([0x8A7A70, 0xA8968A, 0xC4B2A4, 0xDCCABC, 0xEEDED0, 0xF8EEE4, 0xFFF8F0], 255,
+                                                                   0x9CF0C0, 0xC07A80),
+        "skin": surface([0x8A7A70, 0xA8968A, 0xC4B2A4, 0xDCCABC, 0xEEDED0, 0xF8EEE4], 2, 3),
+        "hand": surface([0x8A7A70, 0xA8968A, 0xC4B2A4, 0xDCCABC, 0xEEDED0, 0xF8EEE4], 2, 3), "cuff": surface(GOLD, 2, 4),
+        "hair": maiden_hair(hair, 255, shine=hair[6]), "hairtip": maiden_hair(hair, 255, tips=True),
+        "leaf": surface([0x1E4A22, 0x2C6430, 0x3E7E40, 0x529A52, 0x6AB466, 0x88CC80], 2, 3), "flower": glow_fill(0xFFB8E0, 0xFFF4FA),
+        "halo": glow_fill(0xFFF0B0, 0xFFFFFF), "gold": surface(GOLD, 2, 4), "gem": glow_fill(0x8EE0B0, 0xE8FFF0),
+        "string": glow_fill(0xC8FFE0, 0xFFFFFF),
+        "feather": feather_brush([0x8A9A8E, 0xA6B6A8, 0xC2D0C2, 0xD8E4D6, 0xE8F0E6, 0xF4FAF2, 0xFFFFFF], glow_tips=0xB8FFD8),
+        "feather2": feather_brush([0x8A9A8E, 0xA6B6A8, 0xC2D0C2, 0xD8E4D6, 0xE8F0E6, 0xF4FAF2, 0xFFFFFF], glow_tips=0xFFD0EC),
+        "petal": glow_fill(0xFFC8E8, 0xFFF4FA),
+    })
+
+
+def choir_voices():
+    for voice in ("silencer", "herald", "healer"):
+        entity_model(f"choir_{voice}", [p.epart() for p in voice_parts(voice)], {f"choir_{voice}": voice_skin(voice)}, 256, 256)
+
+
+def choir_icons():
+    """Отзвуки (п. 4.85): сфера звука цвета голоса с кольцом вокруг и светлым ядром; Колокольчик — хрустальный колокол."""
+    for name, color in (("hush_echo", 0xB8C4E0), ("whisper_echo", 0xB070E0), ("hymn_echo", 0x8EE0B0)):
+        pal = ramp_of(color)
+        ic = Icon(seed_of(name))
+        ic.shape(lambda x, y, pal=pal: (pal, None) if ring_at(x, y, 8, 8, 5.4, 6.6) else None)
+        ic.shape(lambda x, y, pal=pal: (pal, None) if circ(x, y, 8, 8, 4.0) else None)
+        ic.shape(lambda x, y, pal=pal: (pal, 5) if circ(x, y, 7.4, 7.4, 1.6) else None)
+        ic.render(f"item/{name}", glints=((6, 6, 0xFFFFFF), (12, 4, mix(color, 0xFFFFFF, 0.6))))
+    glass, gold = ramp_of(0xC8B8F0), GOLD
+    ic = Icon(seed_of("choir_bell"))
+    ic.shape(lambda x, y: (gold, None) if 7.2 <= x <= 8.8 and 1.4 <= y <= 4.0 else None)
+    ic.shape(lambda x, y: (gold, None) if ring_at(x, y, 8, 2.2, 1.2, 2.0) and y < 2.6 else None)
+    ic.shape(lambda x, y: (glass, None) if 4.0 <= y <= 12.6 and abs(x - 8) <= 2.2 + (y - 4.0) * 0.36 + (0.9 if y > 11.4 else 0) else None)
+    ic.shape(lambda x, y: (gold, None) if 12.0 <= y <= 13.2 and abs(x - 8) <= 6.1 else None)
+    ic.shape(lambda x, y: (gold, None) if circ(x, y, 8, 14.2, 1.2) else None)
+    ic.render("item/choir_bell", glints=((6, 6, 0xFFFFFF), (9, 9, 0xF0E8FF)))
+
+
+def choir_lectern():
+    """Аналой Хора: каменное основание и ножка, наклонная доска с раскрытой книгой песен (строки светятся)."""
+    t = Tex(seed_of("block/choir_lectern_book"))
+    for yy in range(16):
+        for xx in range(16):
+            edge = xx in (0, 15) or yy in (0, 15)
+            spine = xx in (7, 8)
+            c = 0x4A2A3A if edge else 0x2A1A22 if spine else 0xEDE4D0 if (xx + yy) % 7 else 0xE2D8C2
+            t.put(xx, yy, c)
+    for row in range(3, 14, 2):
+        for side in ((2, 6), (9, 13)):
+            for xx in range(side[0], side[1] + (row % 4 == 1)):
+                t.put(xx, row, 0x8E6ACC if (xx + row) % 5 else 0xB89AE8)
+    t.save("block/choir_lectern_book")
+    m = Model({"particle": "arcanum:block/steadfast_masonry", "stone": "arcanum:block/steadfast_masonry",
+               "ether": "arcanum:block/ether_stone", "book": "arcanum:block/choir_lectern_book",
+               "gold": "arcanum:block/crucible_brass"}, render_type="minecraft:cutout")
+    round_prism(m, 8, 8, 5, 0, 2, {f: "stone" for f in SIDES} | {"up": "ether", "down": "stone"}, cull=("down",))
+    m.box((6, 2, 6), (10, 10.5, 10), "stone")
+    m.box((5.5, 4.5, 5.5), (10.5, 5.5, 10.5), "gold")
+    m.box((4, 10.5, 4), (12, 11.5, 12), "gold")
+    m.box((1.5, 11.5, 3), (14.5, 12.5, 13), "stone", rot=("x", -22.5, (8, 12, 8)))
+    m.box((2, 12.5, 3.5), (14, 13.2, 12.5), {f: "book" if f == "up" else "gold" for f in SIDES + ("up", "down")}, rot=("x", -22.5, (8, 12, 8)))
+    m.elements[-1]["neoforge_data"] = GLOW
+    m.write("choir_lectern")
+
+
+# --- Ткач Миров (п. 4.87): парящая звёздная мантия, подол распускается в золотые нити; тонкий стан с кушаком и
+#     круглым самоцветом-ядром; капюшон с безликой маской о трёх глазах; нимб с веером веретён; четыре руки — верхние
+#     с длинными пальцами (в правой челнок), нижние с веретёнами; за спиной — кольцевой станок: вращается внешнее
+#     кольцо с шишками, внутри — только вертикальные нити основы, внизу — полотно саржи (полосы в одну сторону);
+#     веретёна на орбите. Никаких решёток и крестов: нити только параллельные. ---
+
+def star_cloth(pal, star, density=0.010):
+    """Ткань-ночь: складки cloth и редкие светящиеся искры-звёзды."""
+    base = cloth(pal)
+
+    def brush(face, t, g, x, y, w, h, rnd):
+        base(face, t, g, x, y, w, h, rnd)
+        X, Y, W, H = _full(t, x, y, w, h)
+        for _ in range(max(1, int(W * H * density))):
+            i, j = rnd.randrange(W), rnd.randrange(H)
+            t.fput(X + i, Y + j, star)
+            g.fput(X + i, Y + j, mix(star, 0x000000, 0.35))
+    return brush
+
+
+def twill(dark, light, line, glow=None):
+    """Саржа: диагональные полосы в одну сторону (никогда крест-накрест), золотая нить светится вполсилы."""
+    def brush(face, t, g, x, y, w, h, rnd):
+        X, Y, W, H = _full(t, x, y, w, h)
+        for j in range(H):
+            for i in range(W):
+                d = (i + j) % 4
+                t.fput(X + i, Y + j, line if d == 0 else light if d == 1 else dark)
+                if d == 0 and glow:
+                    g.fput(X + i, Y + j, glow)
+    return brush
+
+
+def yarn_brush(pal):
+    """Намотанная пряжа: горизонтальные витки через один светлее, светится."""
+    def brush(face, t, g, x, y, w, h, rnd):
+        X, Y, W, H = _full(t, x, y, w, h)
+        for j in range(H):
+            row = pal[-1] if j % 3 == 0 else pal[-2] if j % 3 == 1 else pal[-3]
+            for i in range(W):
+                c = mix(row, pal[0], 0.25) if (i + j // 3) % 5 == 0 else row
+                t.fput(X + i, Y + j, c)
+                g.fput(X + i, Y + j, mix(c, 0x000000, 0.45))
+    return brush
+
+
+def hood_dark(rim):
+    """Глубина капюшона за маской: тёмная, с каймой ткани по краю."""
+    def fn(t, g, x, y, w, h, rnd):
+        for yy in range(y, y + h):
+            for xx in range(x, x + w):
+                t.put(xx, yy, rim if xx in (x, x + w - 1) or yy == y else 0x07050E)
+    return fn
+
+
+def gem_dot(color):
+    """Светящаяся бусина посередине грани (шишки кольца станка)."""
+    def fn(t, g, x, y, w, h, rnd):
+        X, Y, W, H = _full(t, x, y, w, h)
+        r = max(1, min(W, H) // 4)
+        cx, cy = X + W // 2, Y + H // 2
+        for j in range(-r, r):
+            for i in range(-r, r):
+                if (i + 0.5) ** 2 + (j + 0.5) ** 2 <= r * r:
+                    t.fput(cx + i, cy + j, color)
+                    g.fput(cx + i, cy + j, color)
+    return fn
+
+
+WEAVER_LOOM_R = 10.2
+WEAVER_LOOM_Y = 20.0
+
+
+def weaver_parts():
+    rnd = random.Random(487)
+    # ---------- мантия: юбка ярусами парит; подол — золотая кайма, под ним тёмная нижняя юбка ----------
+    skirt = (rbox((-4.4, 10.2, -3.2), (4.4, 14.4, 3.2), "robe", 0.9) + rbox((-5.6, 6.0, -4.2), (5.6, 10.4, 4.2), "robe", 1.1)
+             + rbox((-6.8, 2.4, -5.2), (6.8, 6.2, 5.2), "robe", 1.3) + rbox((-7.0, 1.8, -5.4), (7.0, 2.6, 5.4), "hem", 1.4)
+             + rbox((-5.2, 0.2, -3.9), (5.2, 2.0, 3.9), "robe_in", 1.0))
+    # клин-фартук спереди по ярусам — саржа
+    skirt += [gbox((-1.8, 10.4, -3.45), (1.8, 14.2, -3.15), "apron"), gbox((-2.2, 6.2, -4.45), (2.2, 10.4, -4.15), "apron"),
+              gbox((-2.6, 2.6, -5.45), (2.6, 6.2, -5.15), "apron")]
+    strands = []
+    for i in range(10):  # подол распускается в нити: два звена, на конце — бусина света
+        a = 2 * math.pi * (i + 0.5) / 10
+        x, z = 5.6 * math.cos(a), 4.2 * math.sin(a)
+        lo = -7.0 - rnd.uniform(0, 2.5)
+        tip = GP(f"strandtip_{i}", (x, -2.6, z), [gbox((x - 0.22, lo, z - 0.22), (x + 0.22, -2.6, z + 0.22), "thread"),
+                                                  gbox((x - 0.45, lo - 0.8, z - 0.45), (x + 0.45, lo, z + 0.45), "bead")])
+        strands.append(GP(f"strand_{i}", (x, 1.0, z), [gbox((x - 0.28, -2.6, z - 0.28), (x + 0.28, 1.0, z + 0.28), "thread")], children=[tip]))
+    hems = []
+    for i, (x, z, ax) in enumerate([(-3.6, -5.45, "z"), (3.8, -5.45, "z"), (-4.2, 5.45, "z"), (0.0, 5.45, "z"), (4.0, 5.45, "z"),
+                                    (-7.05, 1.4, "x"), (7.05, -1.6, "x")]):
+        lo = -4.0 + rnd.uniform(0, 2.5)
+        box = gbox((x - 1.2, lo, z), (x + 1.2, 2.0, z + 0.01), "tatter") if ax == "z" else gbox((x, lo, z - 1.2), (x + 0.01, 2.0, z + 1.2), "tatter")
+        hems.append(GP(f"hem_{i}", (x, 2.0, z), [box]))
+    skirt_bone = GP("skirt", (0, 14, 0), skirt, children=strands + hems)
+
+    # ---------- торс: тонкая талия, грудь, накидка; кушак, конец кушака слева; ядро ----------
+    body = (rbox((-3.0, 14.0, -2.1), (3.0, 17.8, 2.1), "robe", 0.7) + rbox((-4.2, 17.6, -2.7), (4.2, 22.6, 2.7), "robe", 0.9)
+            + rbox((-5.4, 21.8, -2.9), (5.4, 24.0, 2.9), "mantle", 1.0) + rbox((-3.4, 15.2, -2.4), (3.4, 16.6, 2.4), "sash", 0.8)
+            + rbox((-2.8, 23.6, -2.2), (2.8, 24.8, 2.0), "gold", 0.6))
+    sash_tail = GP("sash_tail", (1.8, 15.2, -2.5), [gbox((1.2, 8.6, -2.72), (2.4, 15.2, -2.52), "sash_cloth")])
+    core = GP("core", (0, 20.2, -2.9), [gbox((-1.5, 18.3, -3.05), (1.5, 22.1, -2.75), "gold"), gbox((-1.9, 18.7, -3.05), (1.9, 21.7, -2.75), "gold"),
+                                        gbox((-1.0, 18.7, -3.45), (1.0, 21.7, -3.0), "gem"), gbox((-1.5, 19.2, -3.45), (1.5, 21.2, -3.0), "gem")])
+
+    # ---------- голова: капюшон, безликая маска, три глаза треугольником; нимб с веером веретён ----------
+    hood = (rbox((-3.3, 24.4, -3.0), (3.3, 31.2, 3.2), "hood", 0.8, "hood_side")
+            + [gbox((-1.2, 31.2, -1.4), (1.2, 32.2, 2.6), "hood_side"), gbox((-3.5, 30.2, -3.4), (3.5, 31.2, -2.95), "hood_side")])
+    mask = [gbox((-2.3, 24.9, -3.45), (2.3, 30.2, -3.05), "mask"), gbox((-1.7, 24.3, -3.35), (1.7, 24.9, -3.05), "mask")]
+    eyes = [gbox((-1.6, 26.8, -3.7), (-0.6, 27.8, -3.42), "eye"), gbox((0.6, 26.8, -3.7), (1.6, 27.8, -3.42), "eye"),
+            gbox((-0.5, 28.5, -3.7), (0.5, 29.5, -3.42), "eye")]
+    fan = [GP(f"hspindle_{k}", (0, 28.6, 3.85), [gbox((-0.25, 33.4, 3.65), (0.25, 37.8, 4.05), "gold"),
+                                                gbox((-0.55, 34.2, 3.55), (0.55, 34.9, 4.15), "yarn"),
+                                                gbox((-0.85, 34.9, 3.45), (0.85, 36.4, 4.25), "yarn"),
+                                                gbox((-0.55, 36.4, 3.55), (0.55, 37.1, 4.15), "yarn")], rot=(0, 0, a))
+           for k, a in enumerate((-64, -32, 0, 32, 64))]
+    halo = GP("halo", (0, 28.6, 3.85), vring(0, 28.6, 3.6, 5.2, 22, 0.9, "halo", 0.5), children=fan)
+    head = GP("head", (0, 24.6, 0), hood + mask + eyes, children=[halo])
+    neck = GP("neck", (0, 24.0, 0), [gbox((-1.1, 23.6, -1.0), (1.1, 25.0, 1.0), "robe_in")], children=[head])
+
+    # ---------- верхние руки: плечо под накидкой, широкий рукав с золотой манжетой, кисть с длинными пальцами ----------
+    def upper_arm():
+        fingers, nails = [], []
+        for z, d in ((-0.72, 0.6), (-0.24, 0.0), (0.24, 0.25), (0.72, 0.95)):
+            fingers.append(gbox((-5.62, 6.7 + d, z - 0.2), (-5.18, 10.0, z + 0.2), "hand"))
+            nails.append(gbox((-5.66, 6.2 + d, z - 0.22), (-5.14, 6.7 + d, z + 0.22), "nail"))
+        thumb = gbox((-5.1, 8.2, -1.2), (-4.7, 10.2, -0.8), "hand")
+        hand = GP("hand_r", (-5.4, 11.8, 0), [gbox((-6.1, 9.8, -1.0), (-4.7, 12.0, 1.0), "hand"), thumb] + fingers + nails)
+        sleeve = rbox((-7.0, 12.0, -2.2), (-3.6, 18.4, 2.2), "robe", 0.7) + [gbox((-7.2, 11.4, -2.4), (-3.4, 12.4, 2.4), "cuff")]
+        fore = GP("forearm_r", (-5.3, 18.2, 0), sleeve, children=[hand])
+        return GP("arm_r", (-4.8, 23.2, 0), rbox((-6.4, 17.8, -1.7), (-4.0, 24.0, 1.7), "robe", 0.5)
+                  + rbox((-6.8, 22.4, -2.1), (-3.8, 24.6, 2.1), "mantle", 0.6), children=[fore])
+
+    # ---------- нижние руки: тёмные, из-под рукавов у пояса; в кисти — веретено (стержень, пряслице, клубок) ----------
+    def lower_arm():
+        spindle = GP("spindle_r", (-4.3, 11.0, -0.6), [gbox((-4.55, 6.2, -0.85), (-4.05, 15.6, -0.35), "gold"),
+                                                       gbox((-4.9, 7.2, -1.2), (-3.7, 8.2, 0.0), "gold"),
+                                                       gbox((-4.9, 9.4, -1.2), (-3.7, 10.0, 0.0), "yarn"),
+                                                       gbox((-5.2, 10.0, -1.5), (-3.4, 12.6, 0.3), "yarn"),
+                                                       gbox((-4.9, 12.6, -1.2), (-3.7, 13.4, 0.0), "yarn")])
+        lhand = GP("lhand_r", (-4.1, 13.4, 0), [gbox((-4.75, 11.6, -0.9), (-3.55, 13.6, 0.7), "hand"),
+                                               gbox((-4.85, 11.0, -0.9), (-4.45, 11.6, -0.5), "nail"),
+                                               gbox((-3.75, 11.0, -0.9), (-3.35, 11.6, -0.5), "nail")], children=[spindle])
+        return GP("low_r", (-3.8, 18.4, 0), [gbox((-4.8, 13.4, -0.8), (-3.0, 18.6, 0.8), "arm"),
+                                            gbox((-5.0, 13.0, -1.0), (-2.8, 13.8, 1.0), "cuff")], children=[lhand])
+
+    arm_r, arm_l = upper_arm(), mirror_gp(upper_arm(), "arm_l")
+    arm_r.children[0].children[0].children.append(GP("shuttle", (-5.4, 9.0, -0.4), [
+        gbox((-6.0, 8.4, -3.4), (-4.8, 9.6, 2.4), "shuttle"), gbox((-5.75, 8.65, -4.6), (-5.05, 9.35, -3.4), "shuttle"),
+        gbox((-5.55, 8.85, -5.5), (-5.25, 9.15, -4.6), "gold_tip"), gbox((-5.75, 8.65, 2.4), (-5.05, 9.35, 3.6), "shuttle"),
+        gbox((-5.55, 8.85, 3.6), (-5.25, 9.15, 4.5), "gold_tip"), gbox((-5.65, 9.6, -1.8), (-5.15, 9.8, 0.8), "yarn")]))
+    low = side(lower_arm())
+
+    # ---------- кольцевой станок: внешнее кольцо с шишками крутится; нити основы — только вертикально; полотно ----------
+    R, Y = WEAVER_LOOM_R, WEAVER_LOOM_Y
+    ring = GP("loom_ring", (0, Y, 5.9), vring(0, Y, 5.4, R, 30, 1.5, "loom", 1.0) + vring(0, Y, 5.15, R, 7, 2.3, "knob", 1.5, phase=1 / 60))
+    warp = [gbox((x - 0.17, 12.6, 5.8), (x + 0.17, Y + math.sqrt((R - 1.0) ** 2 - x * x), 6.0), "warp") for x in (-6.0, -4.0, -2.0, 0.0, 2.0, 4.0, 6.0)]
+    fabric = [gbox((-6.6, 13.6, 5.72), (6.6, 17.6, 6.08), "fabric"), gbox((-4.0, 12.0, 5.72), (4.0, 13.6, 6.08), "fabric")]
+    loom = GP("loom", (0, Y, 5.9), children=[ring, GP("warp", (0, Y, 5.9), warp), GP("fabric", (0, 14.8, 5.9), fabric)])
+
+    torso = GP("torso", (0, 14, 0), body, children=[core, sash_tail, neck, arm_r, arm_l, loom] + low)
+
+    # ---------- орбита: три веретена и бусины света ----------
+    orb = []
+    for i in range(3):
+        a = 2 * math.pi * i / 3 + 0.3
+        x, z = 12.5 * math.cos(a), 12.5 * math.sin(a)
+        orb += [gbox((x - 0.25, 16.6, z - 0.25), (x + 0.25, 24.4, z + 0.25), "gold"), gbox((x - 0.6, 18.2, z - 0.6), (x + 0.6, 19.0, z + 0.6), "yarn"),
+                gbox((x - 0.95, 19.0, z - 0.95), (x + 0.95, 21.8, z + 0.95), "yarn"), gbox((x - 0.6, 21.8, z - 0.6), (x + 0.6, 22.6, z + 0.6), "yarn")]
+    orb += ring_boxes(0, 21, 0, 12.5, 6, 0.7, "bead", dy=1.4, phase=1 / 12)
+    orbit = GP("orbit", (0, 20, 0), orb, floating=True)
+    return [GP("root", (0, 0, 0), children=[torso, skirt_bone, orbit])]
+
+
+def weaver():
+    robe = [0x0C0818, 0x16102A, 0x221A3E, 0x302654, 0x40346C, 0x544686, 0x6C5CA2]
+    inner = [0x060410, 0x0C081A, 0x140E28, 0x1E1638, 0x2A204A, 0x382C5C, 0x483A70]
+    mask = [0x8A6A2A, 0xB08C40, 0xCCA858, 0xE0C274, 0xF0D898, 0xFAEBC0]
+    yarn = [0x6A4810, 0xA87A20, 0xD8A838, 0xF0CC60, 0xFFE89A]
+    c = star_cloth(robe, 0xFFE8A8)
+    skin = Skin({
+        "*": c, "robe": c, "robe_in": cloth(inner), "mantle": layered(surface(robe, 3, 4), star_cloth(robe[2:], 0xFFE8A8, 0.004)),
+        "hem": surface(GOLD, 2, 4), "apron": twill(robe[1], robe[2], robe[4]),
+        "tatter": light_tatters([0x40346C, 0x6C5CA2, 0xA08ED0, 0xE8D49A, 0xFFF4C0], 0xF8D860),
+        "thread": glow_fill(0xF8D860, 0xFFF4B0), "bead": glow_fill(0xFFF4B0, 0xFFFFFF),
+        "sash": surface(GOLD, 2, 4), "sash_cloth": twill(GOLD[1], GOLD[2], GOLD[4], 0x5A4410), "gold": surface(GOLD, 2, 4),
+        "gold_tip": surface(GOLD, 3, 5), "gem": glow_fill(0xF8D860, 0xFFFBE0),
+        "hood": layered(cloth(robe), on_faces(("front",), hood_dark(robe[3]))), "hood_side": c,
+        "mask": surface(mask, 2, 4), "eye": glow_fill(0xFFE89A, 0xFFFFFF), "halo": glow_fill(0xF8D860, 0xFFF4B0),
+        "yarn": yarn_brush(yarn), "hand": surface(mask, 2, 3), "nail": surface(GOLD, 3, 5), "cuff": surface(GOLD, 3, 4),
+        "arm": surface(VOID, 2, 3), "loom": surface(GOLD, 2, 4), "knob": layered(surface(GOLD, 3, 5), on_faces(("front", "back"), gem_dot(0xFFF4B0))),
+        "warp": glow_fill(0xF8D860), "fabric": twill(robe[1], robe[3], GOLD[3], 0x4A3A10), "shuttle": surface(GOLD, 2, 4),
+    })
+    entity_model("world_weaver", [p.epart() for p in weaver_parts()], {"world_weaver": skin}, 256, 256)
+
+
+# --- Страж Порога и его часовые: своя модель (не голем) — колени и локти, наплечники с кристаллами,
+#     обелиски за спиной, парящая корона рунных камней, камни на орбите; у часовых корона, обелиски
+#     и орбита скрыты (BossGeoRenderer) ---
+
+def guardian_parts():
+    """Страж Порога (п. 4.86): живые врата. Бочка-грудь с ядром в гнезде, парящие плиты доспеха (armor, наплечники,
+    наколенники — в фазе 3 сброшены, их обломки shards кружат), руки-валуны с рунной полосой и цепью на запястье,
+    шлем с прорезью-взглядом и рогами, за спиной — арка Порога с замковым камнем и завесой портала; венец кристаллов
+    и рунные камни на орбите."""
+    # ---------- ноги ----------
+    toes = [gbox((x, 0.05, -6.5), (x + 1.4, 1.2, -5.2), "bolt") for x in (-6.4, -4.4, -2.4)]
+    knee = GP("kneeplate_r", (-3.6, 6.6, -3.0), rbox((-6.0, 4.8, -3.9), (-1.2, 8.4, -2.7), "plate", 0.6))
+    shin = GP("shin_r", (-3.6, 6.0, 0), rbox((-6.2, 1.6, -2.6), (-1.0, 6.4, 2.6), "forearm", 0.7)
+              + rbox((-6.8, 0.05, -5.2), (-0.4, 1.8, 3.2), "boot", 0.9) + toes, children=[knee])
+    leg = GP("leg_r", (-3.6, 11.0, 0), rbox((-6.4, 6.0, -2.8), (-0.8, 11.6, 2.8), "thigh", 0.8), children=[shin])
+    # ---------- торс: пояс, живот, грудь-бочка, ворот; ядро в гнезде ----------
+    body = (rbox((-5.6, 10.2, -3.6), (5.6, 13.2, 3.6), "belt", 1.0) + rbox((-5.0, 13.0, -3.4), (5.0, 16.4, 3.4), "chest", 0.9)
+            + rbox((-7.6, 16.2, -4.8), (7.6, 25.0, 4.6), "chest", 1.6) + rbox((-4.4, 25.0, -3.4), (4.4, 26.4, 3.0), "collar", 0.8)
+            + [gbox((-2.6, 18.0, -5.3), (2.6, 23.0, -4.8), "socket")])
+    core = GP("core", (0, 20.5, -5.2), [gbox((-1.7, 18.8, -5.75), (1.7, 22.2, -4.9), "core"), gbox((-0.9, 22.2, -5.5), (0.9, 23.2, -4.9), "core"),
+                                        gbox((-0.9, 17.8, -5.5), (0.9, 18.8, -4.9), "core")])
+    plate = rbox((-7.0, 19.0, -5.7), (-2.9, 24.8, -4.7), "plate", 0.5)
+    belly = rbox((-4.4, 13.4, -4.2), (4.4, 16.0, -3.3), "plate", 0.6)
+    armor = GP("armor", (0, 20, -5), plate + mirror_x(plate) + belly)
+    # ---------- голова: шлем, прорезь-взгляд, рога, гребень; венец кристаллов ----------
+    horn = [gbox((-4.7, 30.8, -1.0), (-3.4, 34.2, 0.4), "crest"), gbox((-5.5, 33.4, -0.7), (-4.4, 35.8, 0.2), "crest"),
+            gbox((-5.9, 35.4, -0.5), (-5.2, 36.8, 0.0), "crystal")]
+    head = GP("head", (0, 26.4, -0.6), rbox((-3.6, 26.4, -4.0), (3.6, 32.8, 3.0), "head", 0.8)
+              + [gbox((-3.9, 28.3, -4.6), (3.9, 29.9, -3.9), "visor"), gbox((-3.0, 28.8, -4.72), (3.0, 29.4, -4.6), "eye"),
+                 gbox((-0.5, 32.8, -2.0), (0.5, 34.6, 2.4), "crest"), gbox((-3.2, 26.0, -4.3), (3.2, 27.0, -3.7), "collar")]
+              + horn + mirror_x(horn),
+              children=[GP("crown", (0, 37.5, -0.5), ring_boxes(0, 37.5, -0.5, 4.2, 5, 1.0, "crystal", h=1.8, dy=0.4), floating=True)])
+    neck = GP("neck", (0, 26.0, -0.4), children=[head])
+    # ---------- руки: плечевой шар, наплечник с кристаллами, предплечье-валун, рунная полоса, кулак, цепь ----------
+    spikes = [gbox((-11.6, 27.0, -1.0), (-10.0, 30.6, 1.0), "crystal"), gbox((-9.6, 27.0, 1.6), (-8.4, 29.4, 2.8), "crystal"),
+              gbox((-9.8, 27.0, -2.8), (-8.8, 28.8, -1.8), "crystal")]
+    pauldron = GP("pauldron_r", (-9.0, 25.0, 0), rbox((-12.8, 23.2, -4.3), (-6.0, 27.0, 4.3), "plate", 1.2) + spikes)
+    chain = GP("chain_r", (-8.8, 4.0, 2.4), [gbox((-9.3, 1.8, 2.4), (-8.3, 3.6, 2.9), "chain"), gbox((-9.1, 0.4, 2.3), (-8.5, 2.0, 3.0), "chain"),
+                                             gbox((-9.6, -0.6, 2.2), (-8.0, 0.6, 3.1), "chain")])
+    fore = GP("forearm_r", (-8.8, 14.8, 0), rbox((-11.6, 7.6, -3.2), (-6.0, 15.2, 3.2), "forearm", 0.9)
+              + rbox((-11.9, 10.8, -3.5), (-5.7, 12.0, 3.5), "band", 1.0) + rbox((-11.4, 3.2, -2.9), (-6.2, 7.8, 2.9), "fist", 0.8),
+              children=[chain])
+    arm = GP("arm_r", (-8.2, 23.6, 0), rbox((-11.0, 20.6, -3.0), (-6.6, 25.2, 3.0), "joint", 0.9)
+             + rbox((-10.6, 14.6, -2.4), (-7.0, 21.0, 2.4), "upper_arm", 0.6), children=[pauldron, fore])
+    # ---------- арка Порога за спиной: столбы, ступени свода, замковый камень, завеса портала ----------
+    pillar = rbox((-8.2, 21.0, 4.3), (-5.8, 38.0, 6.9), "arch", 0.6)
+    vault = [gbox((-7.6, 38.0, 4.5), (-4.2, 40.2, 6.7), "arch"), gbox((-5.0, 40.0, 4.5), (-1.6, 41.8, 6.7), "arch"),
+             gbox((-8.6, 21.0, 4.0), (-5.4, 22.6, 7.2), "arch")]
+    arch = GP("arch", (0, 22, 5.6), pillar + mirror_x(pillar) + vault + mirror_x(vault)
+              + [gbox((-1.8, 40.8, 4.3), (1.8, 43.6, 6.9), "keystone")],
+              children=[GP("portal", (0, 31, 5.6), [gbox((-5.8, 22.6, 5.6), (5.8, 40.4, 5.6), "portal")])])
+    torso = GP("torso", (0, 11.0, 0), body, children=[core, armor, neck, arch] + side(arm))
+    orbit = GP("orbit", (0, 16, 0), ring_boxes(0, 17, 0, 13, 4, 1.4, "rune_stone", h=2.4, dy=1.5), floating=True)
+    shards = GP("shards", (0, 22, 0), ring_boxes(0, 24, 0, 17, 7, 3.8, "plate", h=2.2, dy=3.0, phase=0.08), floating=True)
+    return [GP("root", (0, 0, 0), children=[torso, orbit, shards] + side(leg))]
+
+
+def sentinel_parts():
+    """Привратник (п. 4.86): сгорбленный каменный страж поменьше — голова вжата в плечи, один круглый глаз,
+    башенный щит-плита в левой руке, рунное копьё в правой, на спине — обломок арки с кристаллом."""
+    shin = GP("shin_r", (-2.6, 4.0, 0), rbox((-4.4, 1.0, -1.9), (-0.8, 4.4, 1.9), "forearm", 0.5)
+              + rbox((-4.8, 0.05, -3.6), (-0.4, 1.2, 2.2), "boot", 0.6))
+    leg = GP("leg_r", (-2.6, 7.6, 0), rbox((-4.6, 4.0, -2.1), (-0.6, 8.0, 2.1), "thigh", 0.6), children=[shin])
+    body = (rbox((-4.4, 7.2, -2.8), (4.4, 10.4, 2.8), "belt", 0.8) + rbox((-5.6, 10.2, -3.6), (5.6, 17.4, 3.6), "chest", 1.2)
+            + rbox((-6.4, 16.0, -3.2), (6.4, 18.6, 3.2), "plate", 1.0))
+    head = GP("head", (0, 17.6, -1.4), rbox((-2.6, 17.4, -4.2), (2.6, 21.2, 0.8), "head", 0.6)
+              + [gbox((-1.6, 18.4, -4.4), (1.6, 20.6, -4.2), "socket"), gbox((-0.8, 18.9, -4.6), (0.8, 20.1, -4.35), "eye"),
+                 gbox((-2.9, 20.6, -4.4), (2.9, 21.6, 0.6), "crest")])
+    neck = GP("neck", (0, 17.2, -1.0), children=[head])
+    spear = GP("spear", (-6.4, 6.4, -0.6), [gbox((-6.8, -1.0, -1.0), (-6.0, 22.0, -0.2), "wood"),
+                                            gbox((-7.2, 22.0, -1.4), (-5.6, 22.8, 0.2), "band"),
+                                            gbox((-6.9, 22.8, -1.1), (-5.9, 26.6, -0.1), "crystal"),
+                                            gbox((-6.7, 26.6, -0.9), (-6.1, 27.8, -0.3), "crystal")])
+    hand_r = GP("forearm_r", (-6.4, 11.0, 0), rbox((-8.0, 5.4, -2.0), (-4.8, 11.4, 2.0), "forearm", 0.6), children=[spear])
+    arm_r = GP("arm_r", (-6.0, 16.6, 0), rbox((-8.0, 10.8, -2.0), (-4.6, 17.6, 2.0), "upper_arm", 0.6)
+               + rbox((-8.6, 15.6, -2.8), (-4.4, 18.4, 2.8), "plate", 0.8), children=[hand_r])
+    shield = GP("shield", (6.6, 9.0, -3.0), [gbox((3.4, 2.0, -5.0), (9.8, 17.6, -4.0), "shield"), gbox((3.0, 1.6, -4.2), (10.2, 18.0, -3.6), "band")])
+    hand_l = GP("forearm_l", (6.4, 11.0, 0), rbox((4.8, 5.4, -2.0), (8.0, 11.4, 2.0), "forearm", 0.6), children=[shield])
+    arm_l = GP("arm_l", (6.0, 16.6, 0), rbox((4.6, 10.8, -2.0), (8.0, 17.6, 2.0), "upper_arm", 0.6)
+               + rbox((4.4, 15.6, -2.8), (8.6, 18.4, 2.8), "plate", 0.8), children=[hand_l])
+    spikes = [GP("spike_a", (-1.0, 17.4, 4.3), [gbox((-1.7, 17.0, 3.8), (-0.3, 20.0, 4.8), "crystal")], rot=(0, 0, -24)),
+              GP("spike_b", (0, 17.4, 4.3), [gbox((-0.8, 17.0, 3.7), (0.8, 21.4, 4.9), "crystal")], rot=(-8, 0, 0)),
+              GP("spike_c", (1.0, 17.4, 4.3), [gbox((0.4, 17.0, 3.8), (1.6, 19.2, 4.8), "crystal")], rot=(0, 0, 30))]
+    back = GP("crown", (0, 18, 4.0), [gbox((-2.4, 14.6, 3.4), (2.4, 17.4, 5.2), "back_stone"),
+                                      gbox((-1.8, 14.0, 3.6), (1.8, 14.6, 5.0), "back_stone")], children=spikes)
+    torso = GP("torso", (0, 7.6, 0), body, children=[neck, arm_r, arm_l, back], rot=(10, 0, 0))
+    neck.rot = (-10, 0, 0)
+    return [GP("root", (0, 0, 0), children=[torso] + side(leg))]
+
+
+def inlay(color):
+    """Светящаяся вставка по краю грани (рамка в пикселе от края) — рунный паз без знаков."""
+    def fn(t, g, x, y, w, h, rnd):
+        if w < 3 or h < 3:
+            return
+        X, Y, W, H = _full(t, x, y, w, h)
+        K = t.k
+        for i in range(K, W - K):
+            for j in (K, H - K - 1):
+                t.fput(X + i, Y + j, color)
+                g.fput(X + i, Y + j, mix(color, 0x000000, 0.3))
+        for j in range(K, H - K):
+            for i in (K, W - K - 1):
+                t.fput(X + i, Y + j, color)
+                g.fput(X + i, Y + j, mix(color, 0x000000, 0.3))
+    return fn
+
+
+def portal_swirl(face, t, g, x, y, w, h, rnd):
+    """Завеса портала: фиолетовые витки к середине, светится целиком."""
+    if face in ("up", "down"):
+        return
+    X, Y, W, H = _full(t, x, y, w, h)
+    for j in range(H):
+        for i in range(W):
+            u, v = (i + 0.5) / W - 0.5, (j + 0.5) / H - 0.5
+            r = math.hypot(u * 1.3, v)
+            a = math.atan2(v, u)
+            s = math.sin(a * 3 + r * 22)
+            c = mix(0x2A0A48, 0xD8A8FF, max(0.0, min(1.0, 0.35 + 0.35 * s + (0.5 - r) * 0.6)))
+            t.fput(X + i, Y + j, c)
+            g.fput(X + i, Y + j, mix(c, 0x000000, 0.25))
+
+
+def guardian_skin(pal, eye, glow, joint=DEEP):
+    base = golem_skin(pal, "stone", eye=eye, joint=joint)
+    b = dict(base.brushes)
+    plate_pal = [mix(c, 0xFFFFFF, 0.08) for c in pal]
+    b.update({
+        "plate": layered(surface(plate_pal, 3, 4), on_faces(("front", "back", "left", "right", "up"), inlay(glow))),
+        "chest": layered(b["chest"], on_faces(("left", "right", "back"), inlay(mix(glow, 0x000000, 0.25)))),
+        "arch": layered(surface(pal, 2, 3), on_faces(("front", "back"), inlay(glow))),
+        "keystone": glow_fill(mix(glow, 0xFFFFFF, 0.2), 0xFFFFFF),
+        "portal": portal_swirl, "socket": surface([0x08060C, 0x0E0A14, 0x140E1C, 0x1A1424, 0x221A2E, 0x2A2038], 1, 2),
+        "core": glow_fill(glow, mix(glow, 0xFFFFFF, 0.7)), "eye": glow_fill(eye, mix(eye, 0xFFFFFF, 0.6)),
+        "crystal": glow_fill(mix(glow, 0xFFFFFF, 0.15), mix(glow, 0xFFFFFF, 0.65)),
+        "rune_stone": layered(surface(pal, 3, 4), on_faces(ALL_FACES, inlay(glow))),
+        "chain": surface(IRON, 2, 4), "joint": surface(joint, 1, 2), "wood": surface(HANDLE, 2, 3),
+        "shield": layered(surface(plate_pal, 2, 3), on_faces(("front",), inlay(glow))),
+        "belt": surface(joint, 1, 2), "back_stone": surface(pal, 2, 3),
+    })
+    return Skin(b)
+
+
+def guardian():
+    skins = {"construct_guardian": guardian_skin(STONE, 0xC860F0, 0xB070F0)}
+    entity_model("threshold_guardian", [p.epart() for p in guardian_parts()], skins, 256, 256)
+    entity_model("threshold_sentinel", [p.epart() for p in sentinel_parts()],
+                 {"construct_sentinel": guardian_skin(GREY, 0x9A6CE0, 0x8A6AC8)}, 128, 128)
+
+
+# ---------- Часть 5в: существа мира (п. 4.75) — мотылёк, Друзник, Грозовик, Хранитель рощи, скат Изнанки ----------
+# Те же правила, что у порченых мобов (п. 4.54): части в «верхних» координатах, морда к −z, парные кости _r.
+
+def _full(t, x, y, w, h):
+    K = t.k
+    return x * K, y * K, w * K, h * K
+
+
+def wing_brush(pal, glow, eyespot=True, band=False):
+    """Крыло мотылька — плоскость: силуэт вырезан прозрачностью (к кончику шире), жилки от корня, кайма-шашечка,
+    на переднем — «глазок» (светится), на заднем — светлая дуга. Снизу то же, но бледнее и без свечения."""
+    def brush(face, t, g, x, y, w, h, rnd):
+        if face not in ("up", "down"):
+            return
+        X, Y, W, H = _full(t, x, y, w, h)
+        under = face == "down"
+        for j in range(H):
+            for i in range(W):
+                u, v = (i + 0.5) / W, (j + 0.5) / H
+                half = 0.5 * (0.5 + 0.5 * u)
+                du, dv = (u - 0.5) / 0.5, (v - 0.5) / half
+                r2 = du * du + dv * dv
+                if r2 > 1.0:
+                    continue
+                c = pal[3 if rnd.random() < 0.7 else 4]
+                if u < 0.22:
+                    c = pal[1]
+                vein = r2 < 0.8 and min(abs(dv - k * du) for k in (-0.8, -0.25, 0.25, 0.8)) < 0.08
+                if vein:
+                    c = pal[1]
+                gl = None
+                if r2 > 0.74:
+                    c = pal[5] if ((i // t.k) + (j // t.k)) % 2 else pal[0]
+                    if rnd.random() < 0.12:
+                        gl = mix(glow, 0x000000, 0.45)
+                if eyespot:
+                    ex, ey = (u - 0.62) / 0.19, (v - 0.5) / 0.3
+                    e = ex * ex + ey * ey
+                    if e < 1.0:
+                        if e < 0.16:
+                            c = 0x0A0608
+                        elif e < 0.32:
+                            c, gl = mix(glow, 0xFFFFFF, 0.55), mix(glow, 0xFFFFFF, 0.3)
+                        elif e < 0.55:
+                            c = pal[0]
+                        else:
+                            c, gl = glow, mix(glow, 0x000000, 0.25)
+                if band and 0.55 < u < 0.68 and r2 < 0.74:
+                    c, gl = mix(glow, pal[4], 0.3), mix(glow, 0x000000, 0.4)
+                if under:
+                    c = mix(c, 0xF0E8D8, 0.3)
+                    gl = None
+                t.fput(X + i, Y + j, c)
+                if gl is not None:
+                    g.fput(X + i, Y + j, gl)
+    return brush
+
+
+def plume_brush(pal):
+    """Перистый ус: гребёнка — чётные столбцы целиком, нечётные короче; остальное прозрачно."""
+    def brush(face, t, g, x, y, w, h, rnd):
+        X, Y, W, H = _full(t, x, y, w, h)
+        for i in range(W):
+            n = H if i % 2 == 0 else max(1, H // 2)
+            for j in range(n):
+                t.fput(X + i, Y + j, pal[3 if j < 2 else 2])
+    return brush
+
+
+def facet_crystal(color, glow_k=0.35):
+    """Кристалл: светлое ребро слева, к правому краю темнее, верх светлый; искорки; светится (слабее, чем ядро)."""
+    light, dark = mix(color, 0xFFFFFF, 0.55), mix(color, 0x000000, 0.35)
+    def brush(face, t, g, x, y, w, h, rnd):
+        X, Y, W, H = _full(t, x, y, w, h)
+        for j in range(H):
+            for i in range(W):
+                if face in ("up", "down"):
+                    c = mix(light, 0xFFFFFF, 0.3) if (i + j) % 3 == 0 else light
+                else:
+                    u = i / max(1, W - 1)
+                    c = mix(light, color, min(1.0, u * 1.7)) if u < 0.6 else mix(color, dark, (u - 0.6) / 0.4)
+                    if j < t.k:
+                        c = mix(c, 0xFFFFFF, 0.45)
+                if rnd.random() < 0.05:
+                    c = mix(c, 0xFFFFFF, 0.6)
+                t.fput(X + i, Y + j, c)
+                g.fput(X + i, Y + j, mix(c, 0x000000, glow_k))
+    return brush
+
+
+def scutes(pal, tint, fleck=None, lo=2, hi=3):
+    """Панцирь: щитки со швами (ряды со сдвигом), рельеф, тень к низу; редкие вросшие крупинки кристалла."""
+    p = [mix(c, tint, 0.16) for c in pal]
+    def brush(face, t, g, x, y, w, h, rnd):
+        K = t.k
+        X, Y, W, H = _full(t, x, y, w, h)
+        cell = 4 * K
+        hm = np.zeros((H, W))
+        for j in range(H):
+            for i in range(W):
+                cx = (i + ((j // cell) % 2) * cell // 2) % cell
+                cy = j % cell
+                edge = min(cx, cell - 1 - cx, cy, cell - 1 - cy)
+                hm[j, i] = min(1.0, edge / K) * 0.9
+        hm += bumps(rnd, W, H, max(1, W * H // 24), 0.5 * K, 1.0 * K, 0.25, wrap=False)
+        albedo = rnd_field(rnd, W, H, 0.3)
+        if face not in ("up", "down") and H > 3 * K:
+            albedo -= np.clip(np.mgrid[0:H, 0:W][0] / H - 0.6, 0, 1) * 1.4
+        paint_lit(t, X, Y, hm, albedo, p, lo, hi, strength=1.6, wrap=False)
+        if fleck:
+            for _ in range(max(1, W * H // (60 * K * K))):
+                i, j = rnd.randrange(W - 1), rnd.randrange(H - 1)
+                for dx, dy in ((0, 0), (1, 0), (0, 1)):
+                    t.fput(X + i + dx, Y + j + dy, fleck)
+                    g.fput(X + i + dx, Y + j + dy, mix(fleck, 0x000000, 0.5))
+    return brush
+
+
+def cloud_brush(pal, flash=0xBFE8FF):
+    """Туча: клубы-бугры, низ темнее, верх светлее; в толще — редкие ломаные проблески молний (светятся)."""
+    def brush(face, t, g, x, y, w, h, rnd):
+        K = t.k
+        X, Y, W, H = _full(t, x, y, w, h)
+        hm = bumps(rnd, W, H, max(2, W * H // 10), 0.8 * K, 2.0 * K, 1.0, wrap=False, sign=1)
+        albedo = rnd_field(rnd, W, H, 0.2) + (0.5 if face == "up" else -0.8 if face == "down" else 0.0)
+        paint_lit(t, X, Y, hm, albedo, pal, 2, 4, strength=1.4, wrap=False)
+        if face == "up":
+            return
+        for _ in range(max(1, W * H // (110 * K * K))):
+            i, j = rnd.randrange(W), rnd.randrange(max(1, H // 2))
+            for k in range(rnd.randint(3, 5) * K):
+                i = max(0, min(W - 1, i + rnd.choice((-1, 0, 0, 1))))
+                if j + k < H:
+                    t.fput(X + i, Y + j + k, flash)
+                    g.fput(X + i, Y + j + k, mix(flash, 0x000000, 0.4))
+    return brush
+
+
+def leaf_brush(pal, blossom=None, holes=0.12):
+    """Листва на модели: бугры-гроздья с просветами (видно внутренние грани — объём), снизу темнее; цветы светятся."""
+    def brush(face, t, g, x, y, w, h, rnd):
+        K = t.k
+        X, Y, W, H = _full(t, x, y, w, h)
+        hm = bumps(rnd, W, H, max(2, W * H // 5), 0.7 * K, 1.5 * K, 1.0, wrap=False, sign=1)
+        hm2 = hm + rnd_field(rnd, W, H, 0.5)
+        mask = (hm2 > np.quantile(hm2, holes)).astype(float)
+        albedo = rnd_field(rnd, W, H, 0.3) + (0.35 if face == "up" else -0.5 if face == "down" else 0.0)
+        paint_lit(t, X, Y, hm, albedo, pal, 2, 3, strength=1.7, wrap=False, alpha=mask)
+        if blossom:
+            for _ in range(max(1, W * H // (90 * K * K))):
+                i, j = rnd.randrange(W - 1), rnd.randrange(H - 1)
+                if mask[j, i]:
+                    for dx, dy in ((0, 0), (1, 0), (0, 1), (1, 1)):
+                        c = 0xFFFFFF if (dx, dy) == (0, 0) else blossom
+                        t.fput(X + i + dx, Y + j + dy, c)
+                        g.fput(X + i + dx, Y + j + dy, mix(c, 0x000000, 0.3))
+    return brush
+
+
+def bark_brush(pal, veins=None):
+    """Кора: продольные волокна с изгибом, трещины (светлые жилки серебрянника в части трещин), торцы — кольца."""
+    def brush(face, t, g, x, y, w, h, rnd):
+        K = t.k
+        X, Y, W, H = _full(t, x, y, w, h)
+        ys, xs = np.mgrid[0:H, 0:W]
+        if face in ("up", "down"):
+            rr = np.sqrt((xs - W / 2) ** 2 + (ys - H / 2) ** 2)
+            hm = np.sin(rr * 1.3 / K) * 0.4
+        else:
+            ph = rnd.random() * 6
+            hm = np.sin(xs * 2.0 / K + np.sin(ys * 0.35 / K + ph) * 0.9) * 0.6
+        cracks = []
+        if face not in ("up", "down"):
+            for _ in range(max(1, W // (3 * K))):
+                i, j0, n = rnd.randrange(W), rnd.randrange(H), rnd.randint(3 * K, 7 * K)
+                for k in range(n):
+                    if 0 <= j0 + k < H:
+                        hm[j0 + k, i] -= 1.2
+                        cracks.append((i, j0 + k))
+        paint_lit(t, X, Y, hm, rnd_field(rnd, W, H, 0.3), pal, 2, 3, strength=1.4, wrap=False, relief=0.9)
+        if veins:
+            for (i, j) in cracks[::3]:
+                t.fput(X + i, Y + j, veins)
+    return brush
+
+
+def keeper_face(pal, eye, veins=None):
+    """Лицо Хранителя: кора, два глубоких дупла-глаза с тлеющим светом."""
+    b = bark_brush(pal, veins)
+    def brush(face, t, g, x, y, w, h, rnd):
+        b(face, t, g, x, y, w, h, rnd)
+        if face != "front":
+            return
+        for ex in (x + 1, x + w - 4):
+            for dy in range(3):
+                for dx in range(3):
+                    corner = dx in (0, 2) and dy in (0, 2)
+                    t.put(ex + dx, y + 3 + dy, pal[1] if corner else 0x0A0806)
+            for (dx, dy) in ((1, 1), (1, 0)):
+                c = eye if dy == 1 else mix(eye, 0x000000, 0.3)
+                t.put(ex + dx, y + 3 + dy + 0, c)
+                g.put(ex + dx, y + 3 + dy + 0, c)
+    return brush
+
+
+def ray_brush(top, under, spot, lines=False, spots=True):
+    """Скат: спина тёмная, по ней светящиеся пятна; брюхо светлое, на нём — светящиеся жаберные дуги."""
+    def brush(face, t, g, x, y, w, h, rnd):
+        K = t.k
+        X, Y, W, H = _full(t, x, y, w, h)
+        pal = under if face == "down" else top
+        hm = bumps(rnd, W, H, max(1, W * H // 14), 0.7 * K, 1.6 * K, 0.5, wrap=False)
+        albedo = rnd_field(rnd, W, H, 0.22)
+        paint_lit(t, X, Y, hm, albedo, pal, 2, 3, strength=1.3, wrap=False)
+        if face == "up" and spots:
+            for _ in range(max(1, W * H // (22 * K * K))):
+                i, j = rnd.randrange(W - K), rnd.randrange(H - K)
+                c = spot if rnd.random() < 0.7 else mix(spot, 0xFFFFFF, 0.5)
+                for dy in range(K):
+                    for dx in range(K):
+                        t.fput(X + i + dx, Y + j + dy, c)
+                        g.fput(X + i + dx, Y + j + dy, mix(c, 0x000000, 0.2))
+        if face == "down" and lines and H > 4 * K:
+            for k in range(5):
+                j = H // 4 + k * K
+                for i in range(W // 4, W - W // 4):
+                    if (i // K) % 3:
+                        t.fput(X + i, Y + j, spot)
+                        g.fput(X + i, Y + j, mix(spot, 0x000000, 0.3))
+    return brush
+
+
+def flat_dark(c):
+    def brush(face, t, g, x, y, w, h, rnd):
+        t.rect(x, y, x + w, y + h, c)
+    return brush
+
+
+# --- Эфирный мотылёк: пушистое тельце, перистые усы, четыре крыла-плоскости с «глазками» ---
+
+MOTH_FUR = [0x4A3E30, 0x6E5E4A, 0x928066, 0xB4A284, 0xD4C4A4, 0xF0E6CC]
+
+
+def moth_parts():
+    legs = [gbox((-2.1, 3.0, z - 0.25), (-1.5, 4.7, z + 0.25), "leg") for z in (-1.6, -0.2, 1.0)]
+    ant = GP("antenna_r", (-0.6, 7.6, -4.2), [gbox((-0.85, 7.6, -4.45), (-0.35, 11.2, -3.95), "antenna"),
+                                             gbox((-2.6, 9.0, -4.2), (-0.85, 11.0, -4.2), "plume")], rot=(-25, 0, 18))
+    head = GP("head", (0, 6.6, -2.4), [gbox((-1.3, 5.2, -4.7), (1.3, 7.9, -2.4), "head"),
+                                      gbox((-1.8, 5.9, -4.3), (-1.25, 7.2, -2.9), "eye"), gbox((1.25, 5.9, -4.3), (1.8, 7.2, -2.9), "eye"),
+                                      gbox((-0.5, 4.7, -4.5), (0.5, 5.25, -3.7), "mouth")], children=side(ant))
+    neck = GP("neck", (0, 6.6, -2.4), children=[head])
+    abdomen = GP("abdomen", (0, 6.0, 1.2), [gbox((-1.3, 4.3, 1.2), (1.3, 6.9, 5.2), "abdomen"),
+                                           gbox((-1.0, 4.6, 5.15), (1.0, 6.5, 7.0), "abdomen"),
+                                           gbox((-0.5, 5.0, 6.95), (0.5, 5.9, 7.8), "fur_tip")], rot=(-8, 0, 0))
+    fore = GP("wing_r", (-1.6, 7.0, -1.0), [gbox((-12.0, 7.0, -6.0), (-1.6, 7.0, 2.4), "forewing")], rot=(0, 0, 8))
+    hind = GP("hindwing_r", (-1.4, 6.6, 1.0), [gbox((-9.0, 6.6, -0.6), (-1.4, 6.6, 6.8), "hindwing")], rot=(0, 0, 4))
+    body = [gbox((-1.6, 4.4, -2.4), (1.6, 7.8, 1.25), "thorax"), gbox((-2.1, 5.2, -2.9), (2.1, 8.3, -1.4), "collar")] + legs + mirror_x(legs)
+    torso = GP("torso", (0, 6.0, 0), body, children=[neck, abdomen] + side(fore) + side(hind))
+    return [GP("root", (0, 0, 0), children=[torso])]
+
+
+def moth_skin(wing, glow):
+    hind = [mix(c, 0x000000, 0.18) for c in wing]
+    f = fur(MOTH_FUR)
+    return Skin({
+        "*": f,
+        "collar": fur([mix(c, 0xFFFFFF, 0.25) for c in MOTH_FUR]),
+        "abdomen": layered(f, on_faces(("left", "right", "up"), stripes_fn(MOTH_FUR[1], 2))),
+        "fur_tip": fur([mix(c, wing[3], 0.4) for c in MOTH_FUR]),
+        "forewing": wing_brush(wing, glow, eyespot=True), "hindwing": wing_brush(hind, glow, eyespot=False, band=True),
+        "eye": glow_fill(mix(glow, 0x000000, 0.55), mix(glow, 0xFFFFFF, 0.2)),
+        "antenna": surface(MOTH_FUR, 0, 1), "plume": plume_brush(MOTH_FUR), "leg": surface(MOTH_FUR, 0, 1),
+        "mouth": flat_dark(0x1A120C),
+    })
+
+
+def ether_moth():
+    skins = {
+        "ether_moth": moth_skin([0x6A4416, 0x9A6A22, 0xC8942E, 0xE8B848, 0xF8D676, 0xFFF0B8], 0xFFF2A0),
+        "ether_moth_azure": moth_skin([0x1C406A, 0x2A5E92, 0x3C80BC, 0x5CA4DC, 0x88C6F0, 0xC0E6FF], 0x9CF0FF),
+        "ether_moth_violet": moth_skin([0x40205E, 0x5E3288, 0x7E48B0, 0xA066D0, 0xC08CE8, 0xE2C0FA], 0xE0A8FF),
+    }
+    entity_model("ether_moth", [p.epart() for p in moth_parts()], skins, 64, 64)
+
+
+# --- Друзник: черепаха-броненосец с друзой Шардита на панцире; стихия — по месту, где родился ---
+
+SHELL = [0x2A2622, 0x3E3832, 0x564E44, 0x6E6456, 0x8A7E6C, 0xA89A84]
+HIDE = [0x3A342E, 0x524A42, 0x6C6258, 0x887C70, 0xA49688, 0xC0B2A2]
+SHARD_GLOW = {"ignis": 0xF06A30, "aqua": 0x4AA0F0, "terra": 0x8ABA4A, "ventus": 0xF0EAB0, "ordo": 0xF4F4FF, "chaos": 0x9A6AD8}
+
+
+def shardback_parts():
+    shell = [gbox((-7, 5, -8), (7, 11, 8), "shell"), gbox((-6, 10.97, -7), (6, 13, 7), "shell_top"),
+             gbox((-7.6, 4.4, -8.6), (7.6, 5.6, 8.6), "rim"), gbox((-6, 3.6, -7), (6, 4.5, 7), "belly")]
+    specs = [(0, -1, 2.6, 8.0, 0, 0), (-3, 2, 2.0, 6.0, -12, 18), (3, 1.5, 2.2, 6.5, 10, -16), (-1.5, -5, 1.8, 5.0, 20, 8),
+             (2.6, -4.2, 1.6, 4.5, 18, -14), (-4.2, -2, 1.6, 4.0, -6, 24), (1, 5, 2.0, 5.0, -22, -6), (-2.2, 5.4, 1.4, 3.5, -26, 14),
+             (4.4, 4.4, 1.4, 3.5, -14, -24)]
+    crystals = []
+    for i, (x, z, w, h, tx, tz) in enumerate(specs):
+        y0 = 12.4
+        crystals.append(GP(f"crystal_{i}", (x, y0, z), [gbox((x - w / 2, y0, z - w / 2), (x + w / 2, y0 + h, z + w / 2), "crystal"),
+                                                       gbox((x - w / 4, y0 + h - 0.05, z - w / 4), (x + w / 4, y0 + h + w * 0.6, z + w / 4), "crystal_tip")],
+                           rot=(tx, 0, tz)))
+    druse = GP("druse", (0, 12.4, 0), children=crystals)
+    jaw = GP("jaw", (0, 5.6, -11), [gbox((-2.4, 4.4, -16.4), (2.4, 5.45, -11), "hide")])
+    horns = [gbox((-2.6, 9.8, -14), (-1.4, 12.4, -12.8), "crystal")]
+    eyes = [gbox((-2.7, 8.1, -16.25), (-1.5, 9.1, -15.9), "eye"), gbox((-3.2, 8.1, -15.4), (-2.9, 9.1, -14.4), "eye")]
+    head = GP("head", (0, 7, -11), [gbox((-3, 5.4, -16), (3, 10, -11), "head"), gbox((-2.2, 5.5, -17.6), (2.2, 8, -15.95), "beak"),
+                                   gbox((-3.3, 8.8, -15.2), (3.3, 10.4, -12.4), "brow")] + horns + mirror_x(horns) + eyes + mirror_x(eyes),
+              children=[jaw])
+    neck = GP("neck", (0, 7, -8), [gbox((-2.2, 4.8, -11.5), (2.2, 8.6, -7.5), "hide")], children=[head])
+    tail = GP("tail", (0, 5.5, 8), [gbox((-1.6, 4.2, 8), (1.6, 6.8, 11.5), "hide"), gbox((-1, 4.6, 11.45), (1, 6.2, 13.5), "hide"),
+                                    gbox((-0.5, 6.15, 11.8), (0.5, 8.2, 12.8), "crystal")], rot=(-10, 0, 0))
+    claws_f = [gbox((x, 0.05, -8.2), (x + 0.8, 0.9, -7.3), "claw") for x in (-7.0, -5.6, -4.2)]
+    leg_f = GP("leg_f_r", (-5, 6, -5), [gbox((-7.2, 0.03, -7), (-2.8, 6.5, -3), "leg"), gbox((-7.6, 0, -7.4), (-2.4, 1.6, -2.6), "foot")] + claws_f)
+    claws_h = [gbox((x, 0.05, 1.8), (x + 0.8, 0.9, 2.7), "claw") for x in (-7.0, -5.0)]
+    leg_h = GP("leg_h_r", (-5, 6, 5), [gbox((-7.2, 0.03, 3), (-2.8, 6.5, 7), "leg"), gbox((-7.6, 0, 2.6), (-2.4, 1.6, 7.4), "foot")] + claws_h)
+    body = GP("body", (0, 7, 0), shell, children=[neck, tail, druse])
+    return [GP("root", (0, 0, 0), children=[body] + side(leg_f) + side(leg_h))]
+
+
+def shardback_skin(element):
+    glow = SHARD_GLOW[element]
+    tint = SHARDITE[element] if element != "chaos" else 0x3A2A4A
+    hide = surface(HIDE, 2, 3)
+    return Skin({
+        "*": hide,
+        "shell": scutes(SHELL, tint, fleck=glow, lo=3, hi=4), "shell_top": scutes(SHELL, tint, fleck=glow, lo=3, hi=4),
+        "rim": surface([mix(c, tint, 0.1) for c in SHELL], 1, 2), "belly": surface(HIDE, 3, 4),
+        "crystal": facet_crystal(glow), "crystal_tip": facet_crystal(mix(glow, 0xFFFFFF, 0.3), 0.2),
+        "eye": glow_fill(mix(glow, 0x000000, 0.2), 0xFFFFFF),
+        "head": layered(hide, on_faces(("up",), stripes_fn(HIDE[1], 2))),
+        "brow": surface([mix(c, tint, 0.12) for c in SHELL], 2, 3),
+        "beak": surface([0x1A1612, 0x2A241E, 0x3A322A, 0x4C4236, 0x5E5244, 0x726452], 2, 3),
+        "claw": surface(BONE, 3, 4), "foot": surface(HIDE, 1, 2), "leg": layered(hide, on_faces(ALL_FACES, stripes_fn(HIDE[1], 3))),
+    })
+
+
+def shardback():
+    skins = {f"shardback_{e}": shardback_skin(e) for e in SHARDITE}
+    entity_model("shardback", [p.epart() for p in shardback_parts()], skins, 128, 128)
+
+
+# --- Грозовик: тучка с глазами-щёлками, под ней — светящееся ядро-молния в двух рунных кольцах, осколки на орбите ---
+
+STORM_CLOUD = [0x14161E, 0x1E2230, 0x2A3042, 0x384058, 0x48526E, 0x5C6888]
+
+
+def storm_wisp_parts():
+    puffs = [gbox((-6, 11, -5), (6, 15, 5), "cloud"), gbox((-4, 14.8, -3.5), (3.5, 18, 3.5), "cloud"),
+             gbox((-8.5, 11.5, -2.5), (-5.8, 14.2, 2.5), "cloud"), gbox((5.8, 12, -3), (8.2, 14.6, 2), "cloud"),
+             gbox((-3, 12, -6.6), (3, 14.6, -4.8), "cloud"), gbox((-3.5, 11.6, 4.8), (2, 14.2, 6.6), "cloud"),
+             gbox((-1, 17.6, -2), (2.5, 19.4, 1.5), "cloud"), gbox((-5, 10.4, -4), (5, 11.03, 4), "cloud_dark")]
+    eyes = [gbox((-2.3, 12.9, -6.85), (-0.7, 13.7, -6.5), "eye")]
+    cloud = GP("cloud", (0, 12, 0), puffs + eyes + mirror_x(eyes))
+    core = GP("core", (0, 6.5, 0), [gbox((-2.5, 4, -2.5), (2.5, 9, 2.5), "core"), gbox((-3.5, 5, -1.5), (3.5, 8, 1.5), "core"),
+                                   gbox((-1.5, 5.03, -3.5), (1.5, 7.97, 3.5), "core"), gbox((-1.5, 3, -1.5), (1.5, 10, 1.5), "core")])
+    ring = GP("ring_tilt", (0, 6.5, 0), rot=(18, 0, 12), children=[
+        GP("ring", (0, 6.5, 0), ring_boxes(0, 6.5, 0, 6.0, 12, 0.9, "rune", h=0.6), floating=True)])
+    ring2 = GP("ring2_tilt", (0, 6.5, 0), rot=(-24, 0, -20), children=[
+        GP("ring2", (0, 6.5, 0), ring_boxes(0, 6.5, 0, 7.2, 8, 0.7, "rune2", h=0.5, phase=0.06), floating=True)])
+    shards = orbit("shards", (0, 6.5, 0), 9.0, 3, size=1.2, height=2.6, role="shard")
+
+    def zig(x, z, dx, dz):
+        return [gbox((x, 9.6, z), (x + 0.5, 10.6, z + 0.5), "bolt"), gbox((x + dx, 8.55, z + dz), (x + dx + 0.5, 9.65, z + dz + 0.5), "bolt"),
+                gbox((x, 7.5, z), (x + 0.5, 8.6, z + 0.5), "bolt")]
+    bolts = GP("bolts", (0, 9, 0), zig(-4.4, -1, 0.5, 0) + zig(3.9, 1, -0.5, 0) + zig(0.2, 3.8, 0, -0.5), floating=True)
+    return [GP("root", (0, 0, 0), children=[cloud, core, ring, ring2, shards, bolts])]
+
+
+def storm_wisp_skin(flash, eye):
+    return Skin({
+        "*": cloud_brush(STORM_CLOUD, flash),
+        "cloud_dark": cloud_brush([mix(c, 0x000000, 0.35) for c in STORM_CLOUD], flash),
+        "eye": glow_fill(eye, 0xFFFFFF), "core": glow_fill(mix(flash, 0xFFFFFF, 0.25), 0xFFFFFF),
+        "rune": glow_fill(flash, mix(flash, 0xFFFFFF, 0.5)), "rune2": glow_fill(mix(flash, 0x000000, 0.15)),
+        "shard": layered(surface(DEEP, 2, 3), on_faces(ALL_FACES, lambda t, g, x, y, w, h, r: [(t.put(x + w // 2, yy, flash), g.put(x + w // 2, yy, flash)) for yy in range(y, y + h)])),
+        "bolt": glow_fill(0xE8F8FF, 0xFFFFFF),
+    })
+
+
+def storm_wisp():
+    skins = {"storm_wisp": storm_wisp_skin(0x9AD8FF, 0xE8FAFF), "storm_wisp_violet": storm_wisp_skin(0xC8A0FF, 0xF4E8FF)}
+    entity_model("storm_wisp", [p.epart() for p in storm_wisp_parts()], skins, 128, 64)
+
+
+# --- Хранитель рощи: ходячее дерево — ноги-корни, ветви-руки с пальцами-сучьями, лицо с дуплами-глазами, крона ---
+
+MOSS = [0x1E2A14, 0x2E3E1E, 0x40562A, 0x546E38, 0x6A884A, 0x84A460]
+
+
+def keeper_parts():
+    toes = [gbox((-8.6, 0.05, -7.2), (-6.6, 1.1, -4.6), "root"), gbox((-3.4, 0.05, -7.6), (-1.4, 1.2, -4.8), "root"),
+            gbox((-6.4, 0.05, 2.6), (-4.2, 1.0, 5.6), "root")]
+    shin = GP("shin_r", (-4, 8.5, 0), [gbox((-6.6, 1.6, -2.6), (-1.4, 9, 2.6), "bark"), gbox((-8, 0, -5), (-0.6, 2, 3), "rootfoot")] + toes)
+    leg = GP("leg_r", (-4, 17, 0), [gbox((-7, 8.5, -3), (-1, 17.5, 3), "bark")], children=[shin])
+    fingers = [gbox((-12.2, 7.4, -2.4), (-11.0, 13, -1.2), "twig"), gbox((-10.2, 6.8, -2.6), (-9.0, 12.5, -1.4), "twig"),
+               gbox((-8.4, 7.6, -2.2), (-7.2, 12.5, -1.0), "twig"), gbox((-11.6, 9.6, 0.9), (-10.4, 13, 2.1), "twig")]
+    fore = GP("forearm_r", (-9, 22.5, 0), [gbox((-11.4, 12, -2.2), (-6.8, 23, 2.2), "bark"),
+                                          gbox((-12.6, 19.5, -1.6), (-10.6, 23.5, 2.2), "leaves")] + fingers)
+    arm = GP("arm_r", (-8.5, 33, 0), [gbox((-11.2, 22.5, -2.6), (-6.8, 34, 2.6), "bark"),
+                                      gbox((-11.8, 30, -2.4), (-10.6, 33.2, 0.4), "moss")], children=[fore])
+    blossoms = [gbox((x - 0.5, y - 0.5, z), (x + 0.5, y + 0.5, z + 0.5), "blossom")
+                for (x, y, z) in ((-8, 45.5, -9.8), (5, 47.2, -9.8), (-1, 50.5, -11.8), (9, 44.5, -9.8))]
+    vines = [gbox((x, y0, z), (x + 0.7, 42.8, z + 0.7), "vine") for (x, y0, z) in ((-10.5, 37.5, -9.2), (-6, 39.5, -9.2), (7.5, 38.5, -9.2),
+                                                                                  (11.2, 40, -2), (-11.6, 39, 3))]
+    branches = [GP("branch_r", (-3, 42, 0), [gbox((-3.6, 42, -0.6), (-2.4, 50, 0.6), "twig")], rot=(0, 0, 28)),
+                GP("branch_l", (3, 42, 0), [gbox((2.4, 42, -0.6), (3.6, 49, 0.6), "twig")], rot=(-10, 0, -32))]
+    canopy = [gbox((-12, 42.6, -9.5), (12, 49, 8.5), "leaves"), gbox((-8.5, 48.8, -7), (8, 54, 6.5), "leaves"),
+              gbox((-15, 43.5, -4), (-11.8, 48, 4.5), "leaves"), gbox((11.8, 44, -5), (15, 48.6, 3.5), "leaves"),
+              gbox((-5, 47, -11.5), (4, 52, -9.3), "leaves"), gbox((-4, 41.5, 8.3), (5, 47, 11.5), "leaves"),
+              gbox((-4, 53.8, -3), (3, 57, 3), "leaves"), gbox((-14, 41.8, -8), (-8, 43.8, -2), "leaves"),
+              gbox((7, 41.4, 2), (13, 43.6, 8), "leaves")] + blossoms + vines
+    head = GP("head", (0, 34, -0.5), [gbox((-5, 34, -5.5), (5, 43, 4), "face"), gbox((-5.6, 40, -6.6), (5.6, 41.8, -5.2), "brow"),
+                                     gbox((-4.2, 31.6, -6.4), (4.2, 36.5, -5.3), "beard"), gbox((-1, 37, -6.6), (1, 39.4, -5.4), "nose")],
+              children=[GP("canopy", (0, 43, 0), canopy, children=branches)])
+    neck = GP("neck", (0, 34, 0), children=[head])
+    shoulders = [gbox((-9.4, 29.5, -3.6), (-6.6, 35, 3.6), "bark")]
+    trunk = [gbox((-7, 17, -4.5), (7, 34, 4.5), "bark"), gbox((-6, 19, -5.4), (6, 28, -4.4), "bark_dark"),
+             gbox((-7.6, 26, -5.0), (0.5, 33.5, -4.3), "moss"), gbox((-7.4, 29, -3), (-6.9, 33, 3), "moss"),
+             gbox((6.8, 24, -2), (9.6, 24.9, 2), "mushroom"), gbox((6.8, 21.2, -1.2), (8.8, 21.9, 1.4), "mushroom"),
+             gbox((2, 22, -5.6), (4.2, 24.2, -5.2), "sap"), gbox((-5, 16.5, -4.8), (5, 18, 4.8), "bark_dark")]
+    torso = GP("torso", (0, 17, 0), trunk + shoulders + mirror_x(shoulders), children=[neck] + side(arm))
+    return [GP("root", (0, 0, 0), children=[torso] + side(leg))]
+
+
+def keeper_skin(bark_pal, leaf_pal, eye, blossom, veins=None):
+    b = bark_brush(bark_pal, veins)
+    dark = [mix(c, 0x000000, 0.3) for c in bark_pal]
+    return Skin({
+        "*": b, "bark": b, "bark_dark": bark_brush(dark, veins), "root": bark_brush(dark), "rootfoot": bark_brush(dark),
+        "twig": bark_brush(dark), "nose": b, "brow": bark_brush(dark),
+        "face": keeper_face(bark_pal, eye, veins),
+        "leaves": leaf_brush(leaf_pal, blossom), "blossom": glow_fill(blossom, 0xFFFFFF),
+        "vine": leaf_brush([mix(c, 0x000000, 0.2) for c in leaf_pal], None, holes=0.0),
+        "moss": fur(MOSS), "beard": tatters(MOSS),
+        "mushroom": layered(surface([0x4A3A2A, 0x6A5440, 0x8A7058, 0xAA8E72, 0xC8AE90, 0xE4D0B4], 3, 4),
+                            on_faces(("up",), lambda t, g, x, y, w, h, r: [t.put(x + r.randrange(w), y + r.randrange(h), 0xF4EAD8) for _ in range(3)])),
+        "sap": glow_fill(mix(eye, 0x000000, 0.2), eye),
+    })
+
+
+def grove_keeper():
+    oak_bark = [0x2A1E14, 0x3E2C1E, 0x54402C, 0x6C543A, 0x86684A, 0xA0805E]
+    skins = {
+        "grove_keeper": keeper_skin(SILVER_BARK, SILVER_LEAF, 0x9CF0FF, 0xBFF8FF, veins=0xE8F4FF),
+        "grove_keeper_oak": keeper_skin(oak_bark, [0x1A3A14, 0x28561E, 0x3A722A, 0x4E8E38, 0x68AA4C, 0x8CC866], 0xFFC060, 0xFFF0A0),
+        "grove_keeper_autumn": keeper_skin([mix(c, 0x000000, 0.15) for c in oak_bark],
+                                           [0x5A1A08, 0x8A2E0C, 0xB44A14, 0xD86A1C, 0xF0922E, 0xFFC25A], 0xFFB050, 0xFFF0B0),
+    }
+    entity_model("grove_keeper", [p.epart() for p in keeper_parts()], skins, 256, 128)
+
+
+# --- Скат Изнанки: плоское тело-ромб, крылья из трёх звеньев (волна), рожки-плавники, хвост-хлыст с жалом ---
+
+RAY_TOP = [0x0E0A18, 0x181028, 0x24183A, 0x32224E, 0x423064, 0x564080]
+RAY_UNDER = [0x3A3448, 0x524A64, 0x6C6280, 0x887E9C, 0xA49AB8, 0xC4BCD6]
+
+
+def ray_parts():
+    eyes = [gbox((-4.45, 4.2, -11.4), (-4.05, 5.0, -10.4), "eye")]
+    pelvic = [gbox((-4.6, 3.4, 8.6), (-3.1, 4.2, 11.4), "fin")]
+    body = [gbox((-6, 2.6, -9), (6, 5.6, 7), "back"), gbox((-4.2, 3.0, -12), (4.2, 5.2, -8.8), "back"),
+            gbox((-3.2, 3.1, 6.8), (3.2, 5.1, 10.2), "back"), gbox((-2.2, 5.55, -7.8), (2.2, 6.4, 5.4), "ridge"),
+            gbox((-4.4, 2.2, -8), (4.4, 2.63, 5.5), "belly")] + eyes + mirror_x(eyes) + pelvic + mirror_x(pelvic)
+    fin = GP("fin_r", (-3.2, 4.1, -11.6), [gbox((-4.6, 3.3, -16.2), (-2.4, 4.9, -11.6), "fin")], rot=(0, -10, 0))
+    tip = GP("wing_tip_r", (-21, 4.1, -2), [gbox((-27, 3.75, -4.6), (-21, 4.45, 1.6), "wingtip")])
+    mid = GP("wing_mid_r", (-14, 4.1, -2), [gbox((-21.2, 3.4, -7.2), (-14, 4.8, 4.2), "wing")], children=[tip])
+    wing = GP("wing_r", (-6, 4.1, -2), [gbox((-14.2, 3.0, -9.2), (-5.8, 5.2, 6.2), "wing")], children=[mid])
+    t3 = GP("tail3", (0, 4.1, 22), [gbox((-0.45, 3.7, 22), (0.45, 4.5, 30), "tail"), gbox((-1.1, 3.55, 29.2), (1.1, 4.65, 31.6), "barb")])
+    t2 = GP("tail2", (0, 4.1, 15.5), [gbox((-0.9, 3.4, 15.5), (0.9, 4.8, 22.2), "tail")], children=[t3])
+    tail = GP("tail1", (0, 4.1, 9.5), [gbox((-1.5, 3.1, 9.5), (1.5, 5.1, 15.7), "tail")], children=[t2])
+    return [GP("root", (0, 0, 0), children=[GP("body", (0, 4, 0), body, children=side(fin) + side(wing) + [tail])])]
+
+
+def ray_skin(spot):
+    return Skin({
+        "*": ray_brush(RAY_TOP, RAY_UNDER, spot),
+        "back": ray_brush(RAY_TOP, RAY_UNDER, spot), "belly": ray_brush(RAY_UNDER, RAY_UNDER, spot, lines=True, spots=False),
+        "wing": ray_brush(RAY_TOP, RAY_UNDER, spot, lines=True), "wingtip": ray_brush(RAY_TOP, RAY_UNDER, spot, spots=False),
+        "ridge": layered(ray_brush(RAY_TOP, RAY_UNDER, spot, spots=False),
+                         on_faces(("up",), lambda t, g, x, y, w, h, r: [(t.put(x + w // 2, yy, spot), g.put(x + w // 2, yy, spot)) for yy in range(y, y + h)])),
+        "tail": ray_brush(RAY_TOP, RAY_UNDER, spot, spots=False), "fin": ray_brush(RAY_TOP, RAY_UNDER, spot, spots=False),
+        "barb": glow_fill(spot, 0xFFFFFF), "eye": glow_fill(mix(spot, 0xFFFFFF, 0.4), 0xFFFFFF),
+    })
+
+
+def void_ray():
+    skins = {"void_ray": ray_skin(0xC8A8FF), "void_ray_abyss": ray_skin(0x7FF0E0)}
+    entity_model("void_ray", [p.epart() for p in ray_parts()], skins, 128, 128)
+
+
+def fauna():
+    ether_moth()
+    shardback()
+    storm_wisp()
+    grove_keeper()
+    void_ray()
+
+
+def mobs():
+    golems()
+    guardian()
+    beast()
+    whisperer()
+    tumor()
+    slimes()
+    maidens()
+    brood_icons()
+    mother_cradle()
+    choir_voices()
+    choir_icons()
+    choir_lectern()
+    weaver()
+    fauna()
+
+
+
+# ---------- Детали к моделям устройств (веха «Арт», п. 4.38: объёмнее и детальнее) ----------
+
+def detail_textures():
+    for name, pal in (("block/book_red", [0x2A0808, 0x4A1010, 0x6A1A18, 0x8A2A22, 0xA83A2E, 0xC85040]),
+                      ("block/book_blue", [0x080C2A, 0x10184A, 0x1A266A, 0x2A388A, 0x3A4CA8, 0x5068C8])):
+        t = Tex(seed_of(name))
+        t.noise(pal, 2, 3)
+        for y in range(16):
+            t.put(0, y, BRASS[4])
+            t.put(15, y, PARCH[4])
+        for x in range(16):
+            t.put(x, 0, PARCH[5])
+            t.put(x, 15, PARCH[3])
+        t.save(name)
+    t = Tex(701)
+    for y in range(16):
+        for x in range(16):
+            t.put(x, y, 0xF0E8D0 if (x + y) % 5 else 0xE0D4B0)
+    t.save("block/candle_wax")
+    t = Tex(702)
+    for y in range(16):
+        for x in range(16):
+            t.put(x, y, 0xFFF0A0 if y < 8 else 0xF0A040)
+    t.save("block/candle_flame")
+    t = Tex(703)
+    t.rect(0, 0, 16, 16, 0xE8E0C8)
+    t.frame(0, 0, 16, 16, BRASS[4], BRASS[1])
+    for i in range(8):
+        a = math.pi * (0.75 + i * 0.1875)
+        t.put(int(7.5 + 5 * math.cos(a)), int(7.5 + 5 * math.sin(a)), 0x3B2F20)
+    for k in range(5):
+        t.put(7 + k // 2, 7 - k, 0xC83A3A)
+    t.save("block/gauge")
+
+
+
+# ---------- Магические детали (п. 4.46) ----------
+ARCANE_PAL = {
+    "violet": [0x3A1468, 0x6A2EB0, 0x9A5CE8, 0xC49CFF, 0xEAD8FF, 0xFFFFFF],
+    "cyan": [0x0E4A5A, 0x1A7A8E, 0x30AAC0, 0x66D4E4, 0xB0F0F8, 0xFFFFFF],
+    "gold": [0x6A4A0E, 0xA07A1A, 0xD0A830, 0xF0CC5A, 0xFCE8A0, 0xFFFFFF],
+}
+
+
+def arcane_textures():
+    """Искры трёх цветов (светлое ядро, тёмнее к краю) и тёмные пластины со светящейся руной."""
+    for name, pal in ARCANE_PAL.items():
+        t = Tex(seed_of("arcane_" + name))
+        for y in range(16):
+            for x in range(16):
+                d = max(abs(x - 7.5), abs(y - 7.5))
+                t.put(x, y, pal[5 if d < 2 else 4 if d < 4 else 3 if d < 6 else 2])
+        t.save(f"block/arcane_{name}")
+        t = Tex(seed_of("arcane_rune_" + name))
+        t.noise([0x0C0814, 0x120C1C, 0x181024, 0x1E142C, 0x261A36, 0x2E2040], 1, 3)
+        glyph = list(RUNE_GLYPHS.values())[sum(map(ord, name)) % len(RUNE_GLYPHS)]
+        gh, gw = len(glyph), len(glyph[0])
+        ox, oy = (16 - gw * 2) // 2, (16 - gh * 2) // 2
+        for gy, row in enumerate(glyph):
+            for gx, ch in enumerate(row):
+                if ch == "#":
+                    for dy in (0, 1):
+                        for dx in (0, 1):
+                            t.put(ox + gx * 2 + dx, oy + gy * 2 + dy, pal[4] if (dx + dy) % 2 == 0 else pal[3])
+        t.frame(0, 0, 16, 16, pal[2], pal[1])
+        t.save(f"block/arcane_rune_{name}")
+
+
+def _bbox(m):
+    fr = [e["from"] for e in m.elements]
+    to = [e["to"] for e in m.elements]
+    return (min(f[0] for f in fr), min(f[1] for f in fr), min(f[2] for f in fr),
+            max(t[0] for t in to), max(t[1] for t in to), max(t[2] for t in to))
+
+
+def glow_box(m, lo, hi, key, rot=None, faces=("north", "south", "east", "west", "up", "down"), full_uv=False):
+    """Светящийся брусок (в игре — без затенения и полной яркости; в запечённой модели — материал с Ka)."""
+    uv = {f: [0, 0, 16, 16] for f in faces} if full_uv else None
+    m.box(lo, hi, key, shade=False, rot=rot, faces=faces, uv=uv)
+    m.elements[-1]["neoforge_data"] = dict(GLOW)
+
+
+def arcane_key(m, kind):
+    key = f"arc_{kind}"
+    m.data["textures"].setdefault(key, f"arcanum:block/arcane_{kind}")
+    return key
+
+
+FX_ANIMATED = ("crucible", "altar_pedestal", "ritual_matrix", "focus_forge", "filter_column", "research_table",
+               "runic_workbench", "ether_lamp", "distiller", "aural_stand", "siphon", "suction_pump", "purity_ward",
+               "absorber_totem", "essence_jar")
+FX_SPOTS = {}
+
+
+def _mark_fx(m, start, tag):
+    for e in m.elements[start:]:
+        e["_fx"] = tag
+
+
+def arcane_motes(m, color="violet", n=3, above=1.5):
+    """Парящие искры над моделью: маленькие светящиеся кубики над верхом её рамки, часть повёрнута на 45°."""
+    start = len(m.elements)
+    _arcane_motes(m, color, n, above)
+    _mark_fx(m, start, "mote_" + color)
+    for e in m.elements[start:]:
+        m.fx.append({"kind": "mote", "sprite": f"arcanum:block/arcane_{color}", "from": e["from"], "to": e["to"],
+                     "rot45": "rotation" in e})
+
+
+def _arcane_motes(m, color, n, above):
+    key = arcane_key(m, color)
+    x0, y0, z0, x1, y1, z1 = _bbox(m)
+    cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
+    pts = [(x0 + 1.5, z0 + 2.0), (x1 - 2.0, z0 + 4.5), (cx, z1 - 2.0), (x0 + 3.0, z1 - 3.5), (x1 - 3.0, cz)]
+    for i, (x, z) in enumerate(pts[:n]):
+        y = min(30.5, y1 + above + (i % 3) * 1.0)
+        sz = 1.0 if i % 2 == 0 else 0.5
+        rot = ("y", 45, (x + sz / 2, y + sz / 2, z + sz / 2)) if i % 2 == 0 else None
+        glow_box(m, (x, y, z), (x + sz, y + sz, z + sz), key, rot=rot)
+
+
+def arcane_ring(m, y, r, color="cyan", t=0.5, c=(8, 8)):
+    """Парящее кольцо — квадратная рамка из четырёх светящихся брусков вокруг центра c."""
+    start = len(m.elements)
+    _arcane_ring(m, y, r, color, t, c)
+    _mark_fx(m, start, "ring_" + color)
+    m.fx.append({"kind": "ring", "sprite": f"arcanum:block/arcane_{color}", "y": y, "r": r, "t": t, "c": list(c)})
+
+
+def fx_spin(m, count=1):
+    """Последние count брусков модели — вращающаяся деталь (кристалл, ядро, руна): у анимированных устройств её
+    рисует DeviceFx, она медленно крутится вокруг своей вертикали и покачивается (п. 4.53)."""
+    for e in m.elements[-count:]:
+        key = e["faces"][next(iter(e["faces"]))]["texture"].lstrip("#")
+        sprite = m.data["textures"].get(key, key)
+        e["_fx"] = "spin"
+        m.fx.append({"kind": "spin", "sprite": sprite, "from": e["from"], "to": e["to"], "rot45": "rotation" in e,
+                     "glow": e.get("shade") is False})
+
+
+def _arcane_ring(m, y, r, color, t, c):
+    key = arcane_key(m, color)
+    lo_x, hi_x, lo_z, hi_z = c[0] - r, c[0] + r, c[1] - r, c[1] + r
+    glow_box(m, (lo_x, y, lo_z), (hi_x, y + t, lo_z + t), key)
+    glow_box(m, (lo_x, y, hi_z - t), (hi_x, y + t, hi_z), key)
+    glow_box(m, (lo_x, y, lo_z + t), (lo_x + t, y + t, hi_z - t), key)
+    glow_box(m, (hi_x - t, y, lo_z + t), (hi_x, y + t, hi_z - t), key)
+
+
+def arcane_rune(m, lo, hi, color="violet"):
+    """Пластина со светящейся руной (вся руна на каждой грани)."""
+    glow_box(m, lo, hi, arcane_key(m, "rune_" + color), full_uv=True)
+
+def crucible_details(m):
+    # Заклёпки на поясе, носик на венце, когтистые лапы.
+    for x in (2, 5.5, 10, 13.5):
+        m.box((x, 6.25, -0.6), (x + 1, 7.25, -0.25), "brass")
+        m.box((x, 6.25, 16.25), (x + 1, 7.25, 16.6), "brass")
+    for z in (2, 13.5):
+        m.box((-0.6, 6.25, z), (-0.25, 7.25, z + 1), "brass")
+        m.box((16.25, 6.25, z), (16.6, 7.25, z + 1), "brass")
+    m.box((6.5, 15, -1.5), (9.5, 16.5, -0.5), "brass")
+    m.box((7, 15.5, -2.3), (9, 16.5, -1.5), "brass")
+    for (x, z) in ((-0.6, -0.6), (14.1, -0.6), (-0.6, 14.1), (14.1, 14.1)):
+        m.box((x, 0, z), (x + 2.5, 1, z + 2.5), "side", cull=("down",))
+    arcane_motes(m, "violet", 3, above=1.0)
+
+
+def workbench_details(m):
+    # Ящик под столешницей с латунной ручкой, латунные уголки, на столе — рунный камень, долото и осколок.
+    m.box((4, 9, 0.5), (12, 11, 1.5), "wood")
+    m.box((7, 9.6, -0.1), (9, 10.4, 0.5), "brass")
+    for (x, z) in ((-0.25, -0.25), (14, -0.25), (-0.25, 14), (14, 14)):
+        m.box((x, 14.6, z), (x + 2.25, 15.3, z + 2.25), "brass", faces=SIDES + ("up",))
+    m.box((3, 15, 3), (5.5, 16, 5.5), "rune")
+    m.box((10, 15, 3), (13, 15.5, 3.75), "iron")
+    m.box((13, 15, 3), (15, 15.75, 3.75), "leg")
+    m.box((6.5, 15, 4), (7.5, 16.75, 5), "crystal", rot=("y", 45, (7, 15, 4.5)))
+    arcane_key(m, "rune_cyan")
+    glow_box(m, (14.5, 17.5, 7.0), (16, 19, 8.5), "arc_rune_cyan", rot=("y", 45, (15.25, 18.25, 7.75)), full_uv=True)
+    arcane_motes(m, "cyan", 2, above=2.5)
+
+
+def table_details(m):
+    # Стопка книг, свеча со светящимся пламенем, нижняя полка со свитками.
+    m.box((0.75, 14, 0.75), (5.25, 15, 4), "book_red")
+    m.box((1.25, 15, 1.1), (4.75, 15.8, 3.7), "book_blue", rot=("y", -22.5, (3, 15, 2.4)))
+    m.box((12.5, 14, 2), (14, 16.5, 3.5), "wax")
+    flame = len(m.elements)
+    m.box((12.9, 16.5, 2.4), (13.6, 17.6, 3.1), "flame", shade=False)
+    m.elements[flame]["neoforge_data"] = dict(GLOW)
+    m.box((1, 4, 2.5), (15, 5, 13.5), "wood")
+    for z in (4, 7, 10):
+        m.box((3, 5, z), (13, 6.5, z + 1.5), "parchment")
+    m.box((2.5, 14, 10.5), (5, 14.5, 13), "wax")
+    arcane_key(m, "cyan")
+    glow_box(m, (2.75, 14.5, 10.75), (4.75, 16.5, 12.75), "arc_cyan", rot=("y", 45, (3.75, 15.5, 11.75)))
+    arcane_motes(m, "cyan", 2, above=1.5)
+
+
+def stand_details(m):
+    for (x, z) in ((1.5, 1.5), (12.5, 1.5), (1.5, 12.5), (12.5, 12.5)):
+        m.box((x, 0, z), (x + 2, 2.5, z + 2), "brass", cull=("down",))
+    for (a, b) in (((5.25, 5, 7.25), (6, 10, 8.75)), ((10, 5, 7.25), (10.75, 10, 8.75)),
+                   ((7.25, 5, 5.25), (8.75, 10, 6)), ((7.25, 5, 10), (8.75, 10, 10.75))):
+        m.box(a, b, "brass")
+    arcane_motes(m, "cyan", 3, above=0.5)
+
+
+def altar_details(m):
+    for (x, z) in ((4.25, 4.25), (10.75, 4.25), (4.25, 10.75), (10.75, 10.75)):
+        m.box((x, 3, z), (x + 1, 10, z + 1), "top")
+    for (x, z) in ((1.5, 1.5), (13, 1.5), (1.5, 13), (13, 13)):
+        m.box((x, 0, z), (x + 1.5, 2.5, z + 1.5), "brass", cull=("down",))
+    arcane_ring(m, 13.5, 6.5, "gold")
+    arcane_motes(m, "gold", 2, above=2.0)
+
+
+def matrix_details(m):
+    for i, (x, y, z) in enumerate(((2.5, 7, 7.5), (12.5, 9, 7.5), (7.5, 11.5, 2.5), (7.5, 5, 12.5))):
+        m.box((x, y, z), (x + 1, y + 2, z + 1), "c", rot=("y", 45 if i % 2 else -45, (x + 0.5, y + 1, z + 0.5)))
+    arcane_motes(m, "violet", 4, above=1.0)
+
+
+def distiller_details(m):
+    m.box((6, 8.5, 0.2), (10, 12.5, 1), {"north": "gauge", "east": "brass", "west": "brass", "up": "brass", "down": "brass"},
+          faces=("north", "east", "west", "up", "down"))
+    m.box((13.5, 14, 13.5), (15.5, 19, 15.5), "iron")
+    m.box((13.25, 18.5, 13.25), (15.75, 19.25, 15.75), "iron")
+    for (x, z) in ((1, 3), (1, 12), (14.2, 3), (14.2, 12)):
+        m.box((x - 0.2, 7, z), (x + 0.8, 13, z + 1), "brass")
+    arcane_motes(m, "gold", 2, above=0.5)
+
+
+def filter_details(m):
+    for (x, z) in ((1.5, 1.5), (13.5, 1.5), (1.5, 13.5), (13.5, 13.5)):
+        for y in (0.5, 14.5):
+            m.box((x, y, z), (x + 1, y + 1, z + 1), "top")
+    arcane_motes(m, "cyan", 2, above=1.0)
+
+
+def jar_details(m):
+    m.box((7, 14, 7), (9, 14.75, 9), "lid")
+    m.box((4.5, 3, 13.05), (11.5, 8, 13.1), "label", faces=("south",))
+    glow_box(m, (7.5, 15.4, 7.5), (8.5, 15.9, 8.5), arcane_key(m, "violet"))
+
+
+def pump_details(m):
+    m.box((6, 16, 6), (10, 16.8, 10), {"up": "gauge", "north": "brass", "south": "brass", "east": "brass", "west": "brass"},
+          faces=("up", "north", "south", "east", "west"))
+    for (x, y) in ((2.5, 2.5), (12.5, 2.5), (2.5, 12.5), (12.5, 12.5)):
+        m.box((x, y, -1.9), (x + 1, y + 1, -1.5), "brass")
+
+
+def forge_details(m):
+    m.box((14, 10, 6), (16.5, 12.5, 10), "side")
+    m.box((16.5, 10.5, 7), (18, 12, 9), "side")
+    m.box((2, 4, 12.5), (7, 4.8, 13.3), "wood")
+    m.box((6, 4, 11.5), (8.5, 6, 14.3), "side")
+    arcane_motes(m, "gold", 3, above=0.5)
+
+
+def lamp_details(m):
+    m.box((7.5, 14.5, 7), (8.5, 16, 9), "iron")
+    for y in (5, 7.5):
+        m.box((4.5, y, 4.5), (11.5, y + 0.5, 11.5), "brass", faces=SIDES)
+    arcane_motes(m, "cyan", 2, above=0.5)
+
+
+def ward_details(m):
+    for i, (x, z) in enumerate(((3, 7.5), (12, 7.5), (7.5, 3), (7.5, 12))):
+        m.box((x, 13 + (i % 2), z), (x + 1, 15 + (i % 2), z + 1), "crystal", rot=("y", 45, (x + 0.5, 14, z + 0.5)))
+    m.box((4.75, 6, 4.75), (11.25, 7, 11.25), "brass", faces=SIDES)
+    arcane_ring(m, 9.0, 5.5, "cyan")
+    arcane_motes(m, "cyan", 2, above=0.5)
+
+
+def totem_details(m):
+    for x0, x1 in ((1.25, 3), (13, 14.75)):
+        m.box((x0, 7, 6.5), (x1, 12, 9.5), "wood")
+        m.box((x0, 6, 7), (x1, 7, 9), "wood")
+    m.box((6.5, 15, 1.5), (9.5, 16, 3), "brass")
+    arcane_motes(m, "violet", 2, above=1.0)
+
+
+
+# ---------- Часть 6: интерфейс «старая бумага + чернила», узел силы, частицы ----------
+INK = 0x3B2F20
+INK_SOFT = 0x6B5B45
+
+
+def gui_sprite(name, t, border=None, w=None, h=None):
+    """Спрайт GUI-атласа (textures/gui/sprites); border — растягивание nine-slice."""
+    t.save(f"gui/sprites/{name}")
+    if border:
+        meta = {"gui": {"scaling": {"type": "nine_slice", "width": w or t.w, "height": h or t.h, "border": border}}}
+        (RES / "textures" / "gui" / "sprites" / f"{name}.png.mcmeta").write_text(json.dumps(meta, indent=2) + "\n",
+                                                                                  encoding="utf-8", newline="\n")
+
+
+def paper(seed, w, h, frame=True):
+    """Состаренный пергамент в полном разрешении (п. 4.42): волокна-бугорки, темнее к краям, рваная кромка; frame —
+    тонкая двойная чернильная рамка с уголками-ромбами (координаты рамки — в единицах дизайна)."""
+    t = Tex(seed, w, h)
+    r, W, H, K = t.rnd, t.W, t.H, t.k
+    hm = bumps(r, W, H, max(4, W * H // 14), 0.6 * K, 1.6 * K, 0.35, wrap=False)
+    ys, xs = np.mgrid[0:H, 0:W]
+    edge = np.minimum(np.minimum(xs, W - 1 - xs), np.minimum(ys, H - 1 - ys)) / K
+    albedo = rnd_field(r, W, H, 0.35) - np.clip(3 - edge, 0, 3) * 0.32
+    for _ in range(max(1, W * H // 900)):  # пятна старости
+        cx, cy, rad = r.randrange(W), r.randrange(H), r.uniform(1.5, 3.5) * K
+        albedo -= np.exp(-((xs - cx) ** 2 + (ys - cy) ** 2) / (2 * rad * rad)) * 0.6
+    paint_lit(t, 0, 0, hm, albedo, PARCH, 3, 4, strength=0.8, wrap=False, relief=0.2)
+    for X in range(W):  # рваная кромка
+        for Y in (0, H - 1):
+            t.fput(X, Y, PARCH[1] if r.random() > 0.25 else PARCH[2])
+    for Y in range(H):
+        for X in (0, W - 1):
+            t.fput(X, Y, PARCH[1] if r.random() > 0.25 else PARCH[2])
+    if frame:
+        o, i2 = 3 * K, 5 * K
+        for X in range(o, W - o):
+            t.fput(X, o, INK)
+            t.fput(X, H - 1 - o, INK)
+            if i2 <= X < W - i2:
+                t.fput(X, i2, INK_SOFT)
+                t.fput(X, H - 1 - i2, INK_SOFT)
+        for Y in range(o, H - o):
+            t.fput(o, Y, INK)
+            t.fput(W - 1 - o, Y, INK)
+            if i2 <= Y < H - i2:
+                t.fput(i2, Y, INK_SOFT)
+                t.fput(W - 1 - i2, Y, INK_SOFT)
+        for (cx, cy) in ((o, o), (W - 1 - o, o), (o, H - 1 - o), (W - 1 - o, H - 1 - o)):
+            for dy in range(-K - 1, K + 2):
+                for dx in range(-K - 1, K + 2):
+                    if abs(dx) + abs(dy) <= K + 1:
+                        t.fput(cx + dx, cy + dy, INK if abs(dx) + abs(dy) <= K else INK_SOFT)
+    return t
+
+
+def gui_art():
+    gui_sprite("paper", paper(801, 64, 64), border=8)
+    gui_sprite("paper_plain", paper(802, 32, 32, frame=False), border=4)
+    # Слоты: углублённый тёмный пергамент в чернильной рамке.
+    for name, size in (("slot", 18), ("slot_result", 26)):
+        t = Tex(seed_of(name), size, size)
+        t.noise([PARCH[0], PARCH[1], PARCH[1], PARCH[2], PARCH[3], PARCH[4]], 1, 2)
+        t.frame(0, 0, size, size, INK, PARCH[4])
+        if size > 18:
+            t.frame(2, 2, size - 2, size - 2, INK_SOFT, PARCH[3])
+        gui_sprite(name, t)
+    # Узлы журнала: набросок (видна), чернила (доступна), золото с сургучом (изучена).
+    for name, border, fill, seal in (("node_visible", 0xA89878, PARCH[2], None), ("node_available", INK, PARCH[3], None),
+                                     ("node_done", BRASS[4], PARCH[4], 0xA82A22)):
+        t = Tex(seed_of(name), 26, 26)
+        t.noise([mix(fill, INK, 0.3), mix(fill, INK, 0.18), mix(fill, INK, 0.08), fill, mix(fill, 0xFFFFFF, 0.12), mix(fill, 0xFFFFFF, 0.25)], 2, 3)
+        t.frame(0, 0, 26, 26, border, border if name != "node_done" else BRASS[2])
+        t.frame(1, 1, 25, 25, mix(border, fill, 0.5), mix(border, fill, 0.5))
+        if name == "node_visible":  # пунктир карандаша
+            for i in range(0, 26, 2):
+                for (x, y) in ((i, 0), (i, 25), (0, i), (25, i)):
+                    t.put(x, y, fill)
+        if seal:
+            for (dx, dy) in ((0, 0), (1, 0), (0, 1), (1, 1), (-1, 0), (0, -1), (2, 1), (1, 2)):
+                t.put(21 + dx, 21 + dy, seal)
+            t.put(21, 21, 0xD85040)
+        for (cx, cy) in ((0, 0), (25, 0), (0, 25), (25, 25)):
+            t.put(cx, cy, border)
+        gui_sprite(name, t)
+    # Ореол доступной записи (п. 4.55): мягкое золотое свечение вокруг узла 26×26, журнал «дышит» его прозрачностью.
+    t = Tex(804, 44, 44)
+    W, H, K = t.W, t.H, t.k
+    for Y in range(H):
+        for X in range(W):
+            x, y = (X + 0.5) / K - 22, (Y + 0.5) / K - 22
+            d = max(abs(x), abs(y)) * 0.55 + math.hypot(x, y) * 0.45  # скруглённый квадрат — по форме узла
+            a = math.exp(-((d - 13.5) / 3.2) ** 2) if d > 13.5 else math.exp(-((d - 13.5) / 1.6) ** 2)
+            if a > 0.02:
+                t.fput(X, Y, mix(0xC8801A, 0xF4C24A, min(1.0, a)), int(235 * min(1.0, a)))
+    gui_sprite("node_halo", t)
+    # Помутнение: глаз с трещинами (journal, п. 4.11).
+    t = Tex(803, 9, 9)
+    t.pattern(0, 0, ["..#####..",
+                     ".#.....#.",
+                     "#..###..#",
+                     "#.#WW##.#",
+                     "#..###..#",
+                     ".#.....#.",
+                     "..#####.."], {"#": 0x2A1A30, "W": 0xE8E0F0})
+    for (x, y) in ((4, 3), (5, 4), (6, 5), (2, 6), (7, 1)):
+        t.put(x, y, 0xC83AE0)
+    t.put(4, 3, 0x8A2AA8)
+    gui_sprite("warp_eye", t)
+
+    # Узел силы: яркое ядро, три спиральных рукава, искры, тонкое кольцо — слои вращаются с разной скоростью.
+    t = Tex(804, 32, 32, k=1)
+    for y in range(32):
+        for x in range(32):
+            dx, dy = x - 15.5, y - 15.5
+            r = math.hypot(dx, dy)
+            a = math.atan2(dy, dx)
+            core = max(0.0, 1 - r / 6.5) ** 1.5
+            arm = max(0.0, math.cos(3 * a + r * 0.45)) ** 6 * max(0.0, 1 - r / 15.5)
+            ring = max(0.0, 1 - abs(r - 12.5) / 0.8) * 0.35
+            v = min(1.0, core + arm * 0.65 + ring + max(0.0, 1 - r / 15.5) * 0.12)
+            c = int(v * 255)
+            t.img.putpixel((x, y), (c, c, c, 255))
+    for (x, y) in ((6, 9), (25, 7), (24, 24), (9, 25), (15, 3)):
+        t.img.putpixel((x, y), (255, 255, 255, 255))
+    t.img.save(RES / "textures" / "entity" / "aura_node.png")
+    OWNED.append("entity/aura_node")
+
+    # Частицы: искра эссенции (4 кадра), спора Скверны (4), руна (6 знаков).
+    def particle(name, frames):
+        for i, img in enumerate(frames):
+            img.save(f"particle/{name}_{i}")
+        (RES / "particles").mkdir(exist_ok=True)
+        (RES / "particles" / f"{name}.json").write_text(json.dumps({"textures": [f"arcanum:{name}_{i}" for i in range(len(frames))]},
+                                                                   indent=2) + "\n", encoding="utf-8", newline="\n")
+    sparks = []
+    for i, rows in enumerate((["...#....", "...#....", ".#####..", "...#....", "...#....", "........", "........", "........"],
+                              ["........", "..#.#...", "...#....", "..#.#...", "........", "........", "........", "........"],
+                              ["........", "...#....", "..###...", "...#....", "........", "........", "........", "........"],
+                              ["........", "........", "...#....", "........", "........", "........", "........", "........"])):
+        t = Tex(810 + i, 8, 8, k=1)
+        t.pattern(0, 0, rows, {"#": 0xFFFFFF})
+        t.put(3, 2 if i == 0 else 2, 0xFFFFFF)
+        sparks.append(t)
+    particle("essence", sparks)
+    spores = []
+    for i in range(4):
+        t = Tex(820 + i, 8, 8, k=1)
+        rad = (3.2, 2.8, 2.3, 1.6)[i]
+        for y in range(8):
+            for x in range(8):
+                d = math.hypot(x - 3.5, y - 3.5)
+                if d <= rad:
+                    t.put(x, y, CORRUPT[4] if d < rad - 1 else CORRUPT[2])
+        t.put(3, 3, 0xF0C8FF)
+        t.put(4, 3, 0x1A0820)
+        spores.append(t)
+    particle("corruption", spores)
+    runes = []
+    for i, glyph in enumerate(RUNE_GLYPHS):
+        t = Tex(830 + i, 8, 8, k=1)
+        for y, row in enumerate(RUNE_GLYPHS[glyph]):
+            for x, ch in enumerate(row):
+                if ch == "#":
+                    t.put(x, y, 0xFFFFFF)
+        runes.append(t)
+    particle("rune", runes)
+    fx_particles()
+
+
+def fx_particles():
+    """Частицы отклика мира (п. 4.55): белые/серые спрайты, цвет даёт игра (ColorParticleOption).
+    spark — 8 кадров мерцающей звезды (крест и диагональ сменяются, лучи укорачиваются к концу жизни);
+    glyph — 8 знаков с мягким ореолом; ring — 4 кадра ударной волны (кольцо тоньше к концу);
+    puff — 8 кадров клубка дыма/пыли (расползается и редеет)."""
+    def save(name, frames):
+        for i, t in enumerate(frames):
+            t.save(f"particle/{name}_{i}")
+        (RES / "particles" / f"{name}.json").write_text(
+            json.dumps({"textures": [f"arcanum:{name}_{i}" for i in range(len(frames))]}, indent=2) + "\n", encoding="utf-8", newline="\n")
+
+    def px(t, x, y, v, a):
+        if 0 <= x < t.W and 0 <= y < t.H and a > 0:
+            c = int(max(0, min(255, v)))
+            old = t.img.getpixel((x, y))
+            if old[3] < a:
+                t.img.putpixel((x, y), (c, c, c, int(a)))
+
+    frames = []
+    for i in range(8):
+        t = Tex(840 + i, 16, 16, k=1)
+        arm = 7.0 - i * 0.55
+        diag = i % 2 == 1
+        for y in range(16):
+            for x in range(16):
+                dx, dy = x - 7.5, y - 7.5
+                if diag:
+                    dx, dy = (dx + dy) * 0.7071, (dx - dy) * 0.7071
+                core = max(0.0, 1 - math.hypot(dx, dy) / 2.6)
+                ray = max(0.0, 1 - abs(dy) / 0.9) * max(0.0, 1 - abs(dx) / arm) + max(0.0, 1 - abs(dx) / 0.9) * max(0.0, 1 - abs(dy) / arm)
+                v = min(1.0, core * 1.2 + ray * 0.85)
+                if v > 0.05:
+                    px(t, x, y, 160 + 95 * v, 255 * min(1.0, v * 1.3))
+        frames.append(t)
+    save("spark", frames)
+
+    frames = []
+    for i, glyph in enumerate(list(RUNE_GLYPHS)[:8] * (1 if len(RUNE_GLYPHS) >= 8 else 2)):
+        if len(frames) == 8:
+            break
+        t = Tex(850 + i, 16, 16, k=1)
+        rows = RUNE_GLYPHS[glyph]
+        gh, gw = len(rows), len(rows[0])
+        ox, oy = (16 - gw * 2) // 2, (16 - gh * 2) // 2
+        pts = [(ox + gx * 2 + dx, oy + gy * 2 + dy) for gy, row in enumerate(rows) for gx, ch in enumerate(row) if ch == "#"
+               for dx in (0, 1) for dy in (0, 1)]
+        for (x, y) in pts:  # ореол
+            for hx in (-1, 0, 1):
+                for hy in (-1, 0, 1):
+                    px(t, x + hx, y + hy, 200, 90)
+        for (x, y) in pts:
+            px(t, x, y, 255, 255)
+        frames.append(t)
+    save("glyph", frames)
+
+    frames = []
+    for i in range(4):
+        t = Tex(860 + i, 32, 32, k=1)
+        width = 2.2 - i * 0.45
+        for y in range(32):
+            for x in range(32):
+                d = abs(math.hypot(x - 15.5, y - 15.5) - 13.0)
+                v = max(0.0, 1 - d / width)
+                inner = max(0.0, 1 - math.hypot(x - 15.5, y - 15.5) / 13.0) * 0.18 * (1 - i / 4)
+                a = max(v, inner)
+                px(t, x, y, 150 + 105 * v, 255 * min(1.0, a * 1.2))
+        frames.append(t)
+    save("ring", frames)
+
+    frames = []
+    rnd = random.Random(870)
+    blobs = [(rnd.uniform(-3, 3), rnd.uniform(-3, 3), rnd.uniform(2.5, 4.5)) for _ in range(6)]
+    for i in range(8):
+        t = Tex(870 + i, 16, 16, k=1)
+        grow = 1 + i * 0.12
+        fade = 1 - i / 9
+        for y in range(16):
+            for x in range(16):
+                v = 0.0
+                for (bx, by, br) in blobs:
+                    d = math.hypot(x - 7.5 - bx * grow, y - 7.5 - by * grow) / (br * grow)
+                    v = max(v, 1 - d)
+                if v > 0:
+                    shade = 140 + 90 * v
+                    px(t, x, y, shade, 255 * min(1.0, v * 1.6) * fade)
+        frames.append(t)
+    save("puff", frames)
+
+    # Магический круг печати (п. 4.61): внешнее кольцо с засечками, пояс из восьми рун, внутреннее кольцо, гексаграмма,
+    # малый круг и точка. 4 кадра — гексаграмма и руны поворачиваются навстречу вращению самой частицы.
+    frames = []
+    names = list(RUNE_GLYPHS)
+    for i in range(4):
+        t = Tex(880 + i, 64, 64, k=1)
+        C = 31.5
+        for y in range(64):
+            for x in range(64):
+                d = math.hypot(x - C, y - C)
+                v = 0.0
+                for rr, w, k in ((30.2, 1.2, 1.0), (28.2, 0.55, 0.7), (20.4, 0.8, 0.95), (9.2, 0.7, 0.8)):
+                    v = max(v, max(0.0, 1 - abs(d - rr) / w) * k)
+                if d < 29 and d > 20.8:
+                    v = max(v, 0.12)  # лёгкая дымка пояса рун
+                if v > 0.04:
+                    px(t, x, y, 150 + 105 * v, 255 * min(1.0, v * 1.15))
+        for j in range(32):  # засечки
+            a = 2 * math.pi * j / 32
+            for rr in (28.9, 29.4):
+                px(t, int(round(C + rr * math.cos(a))), int(round(C + rr * math.sin(a))), 235, 230)
+
+        def line(a, b, v=245, al=235):
+            n = int(max(abs(b[0] - a[0]), abs(b[1] - a[1])) * 2) + 1
+            for k in range(n + 1):
+                f = k / n
+                px(t, int(round(a[0] + (b[0] - a[0]) * f)), int(round(a[1] + (b[1] - a[1]) * f)), v, al)
+        for tri in (0, 1):
+            pts = [(C + 19.6 * math.cos(math.radians(i * 7.5 + tri * 60 + 120 * k - 90)),
+                    C + 19.6 * math.sin(math.radians(i * 7.5 + tri * 60 + 120 * k - 90))) for k in range(3)]
+            for k in range(3):
+                line(pts[k], pts[(k + 1) % 3])
+        for j in range(8):
+            a = 2 * math.pi * j / 8 - math.radians(i * 5)
+            gx, gy = C + 24.6 * math.cos(a), C + 24.6 * math.sin(a)
+            rows = RUNE_GLYPHS[names[j % len(names)]]
+            for ry, row in enumerate(rows):
+                for rx, ch in enumerate(row):
+                    if ch == "#":
+                        px(t, int(round(gx - len(row) / 2 + rx)), int(round(gy - len(rows) / 2 + ry)), 255, 255)
+        for y in range(29, 35):
+            for x in range(29, 35):
+                if math.hypot(x - C, y - C) < 2.6:
+                    px(t, x, y, 255, 255)
+        frames.append(t)
+    save("circle", frames)
+
+    # п. 4.74: разряд и луч — лента, яркость спадает поперёк (v), вдоль (u) ровная; цвет даёт игра
+    t = Tex(880, 16, 16, k=1)
+    for y in range(16):
+        a = math.exp(-((y - 7.5) / 3.4) ** 2)
+        for x in range(16):
+            if a > 0.03:
+                px(t, x, y, 255, 255 * min(1.0, a * 1.15))
+    save("bolt", [t])
+    (RES / "particles" / "beam.json").write_text(json.dumps({"textures": ["arcanum:bolt_0"]}, indent=2) + "\n",
+                                                  encoding="utf-8", newline="\n")
+
+    # п. 4.76: мягкий огонёк (рисуется аддитивно, цвет даёт игра): ореол ступенями и яркое ядро; 4 кадра — мерцание
+    frames = []
+    for i in range(4):
+        t = Tex(890 + i, 16, 16, k=1)
+        core = (1.5, 1.9, 2.3, 1.7)[i]
+        for y in range(16):
+            for x in range(16):
+                d = math.hypot(x - 7.5, y - 7.5)
+                v = 1.0 if d < core else round(math.exp(-(d / 4.4) ** 2) * 6) / 6
+                if v > 0.05:
+                    px(t, x, y, 255, 255 * v)
+        frames.append(t)
+    save("glow", frames)
+
+
+
+# ---------- Магический свет (п. 4.76): ореол, рунные круги устройств, светящиеся слои блоков ----------
+# Свет рисуется аддитивно (RenderType.eyes, частица glow): яркость — в самом цвете пикселя, ступенями, как
+# у ванильных огоньков; цвет даёт игра. Модели остаются кубическими (п. 4.45) — меняется свет, а не форма.
+
+def fx_textures():
+    # ореол: мягкий свет вокруг кристалла, ядра, жидкости — восемь ступеней к краю
+    t = Tex(901, 32, 32, k=1)
+    for y in range(32):
+        for x in range(32):
+            d = math.hypot(x - 15.5, y - 15.5) / 15.5
+            v = max(0.0, 1 - d) ** 2.0
+            v = round(v * 8) / 8
+            if v > 0:
+                c = int(255 * v)
+                t.fput(x, y, (c << 16) | (c << 8) | c, c)
+    t.save("fx/halo")
+    # рунный круг под работающим устройством: два кольца, пояс знаков, восьмиконечная звезда из двух квадратов,
+    # кольцо точек-ромбов и малый круг в середине (знаки — ромбы и точки, без крестов и букв)
+    t = Tex(902, 128, 128, k=1)
+    C = 63.5
+
+    def put(x, y, v):
+        x, y = int(round(x)), int(round(y))
+        if 0 <= x < 128 and 0 <= y < 128:
+            c = int(255 * max(0.0, min(1.0, v)))
+            old = t.img.getpixel((x, y))[0]
+            if c > old:
+                t.fput(x, y, (c << 16) | (c << 8) | c, c)
+    for y in range(128):
+        for x in range(128):
+            d = math.hypot(x - C, y - C)
+            v = 0.0
+            for rr, w, k in ((62.0, 1.3, 1.0), (58.6, 0.7, 0.75), (44.0, 0.9, 0.9), (41.4, 0.55, 0.6), (17.0, 0.8, 0.85)):
+                v = max(v, max(0.0, 1 - abs(d - rr) / w) * k)
+            if 44.5 < d < 58.0:
+                v = max(v, 0.1)  # дымка пояса знаков
+            if v > 0.04:
+                put(x, y, v)
+    for j in range(48):  # засечки по внешнему кольцу
+        a = 2 * math.pi * j / 48
+        for rr in (60.0, 60.8):
+            put(C + rr * math.cos(a), C + rr * math.sin(a), 0.9)
+
+    def line(a, b, v=0.95):
+        n = int(max(abs(b[0] - a[0]), abs(b[1] - a[1])) * 2) + 1
+        for k in range(n + 1):
+            f = k / n
+            put(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, v)
+    for sq in (0, 1):  # восьмиконечная звезда из двух квадратов
+        pts = [(C + 41.0 * math.cos(math.radians(sq * 45 + 90 * k)), C + 41.0 * math.sin(math.radians(sq * 45 + 90 * k)))
+               for k in range(4)]
+        for k in range(4):
+            line(pts[k], pts[(k + 1) % 4])
+    for j in range(8):  # кружки на вершинах звезды
+        a = math.radians(j * 45)
+        cx, cy = C + 41.0 * math.cos(a), C + 41.0 * math.sin(a)
+        for k in range(24):
+            b = 2 * math.pi * k / 24
+            put(cx + 3.2 * math.cos(b), cy + 3.2 * math.sin(b), 0.9)
+    for j in range(16):  # пояс знаков: ромбы и пары точек по очереди
+        a = 2 * math.pi * (j + 0.5) / 16
+        gx, gy = C + 51.3 * math.cos(a), C + 51.3 * math.sin(a)
+        if j % 2 == 0:
+            for dx, dy in ((0, -3), (1, -2), (2, -1), (3, 0), (2, 1), (1, 2), (0, 3), (-1, 2), (-2, 1), (-3, 0), (-2, -1), (-1, -2), (0, 0)):
+                put(gx + dx, gy + dy, 1.0)
+        else:
+            for dx, dy in ((-2, 0), (-1, 0), (2, 0), (1, 0), (0, -2), (0, 2)):
+                put(gx + dx, gy + dy, 0.95)
+    for j in range(12):  # малые ромбы внутри звезды
+        a = 2 * math.pi * j / 12
+        gx, gy = C + 25.5 * math.cos(a), C + 25.5 * math.sin(a)
+        for dx, dy in ((0, -1), (1, 0), (0, 1), (-1, 0), (0, 0)):
+            put(gx + dx, gy + dy, 0.85)
+    t.save("fx/rune_circle")
+
+
+# блок (модель): текстура, окна оттенка (градусы), мин. насыщенность и яркость, светятся ли почти белые пиксели
+GLOW_BLOCKS = {
+    "ether_stone": ("block/ether_stone", [(250, 320)], 0.25, 0.42, False),
+    "steadfast_masonry_rune": ("block/steadfast_masonry_rune", [(250, 320)], 0.2, 0.9, True),
+    "trap_rune_lit": ("block/trap_rune_lit", [(250, 320)], 0.2, 0.45, True),
+    "node_stone": ("block/node_stone", [(250, 320)], 0.25, 0.45, False),
+    "travel_anchor": ("block/travel_anchor", [(165, 215), (30, 62)], 0.3, 0.68, True),
+    "weave_anchor_lit": ("block/weave_anchor_lit", [(30, 62)], 0.35, 0.55, True),
+    "weave_node_lit": ("block/weave_node_lit", [(30, 62)], 0.35, 0.55, True),
+    "star_ore": ("block/star_ore", [(30, 62)], 0.3, 0.55, True),
+}
+
+
+def glow_blocks():
+    """Светящийся слой блока: из его текстуры берутся пиксели рун и прожилок (по оттенку), слой рисуется поверх
+    в полную яркость (neoforge_data) и медленно «дышит» (8 кадров анимации) — руны светятся в темноте."""
+    import colorsys
+    from PIL import Image as PImage
+    faces = ("down", "up", "north", "south", "west", "east")
+    for name, (tex, hues, smin, vmin, white) in GLOW_BLOCKS.items():
+        src = PImage.open(RES / "textures" / (tex + ".png")).convert("RGBA")
+        W, H = src.size
+        H = min(H, W)  # анимированные текстуры — первый кадр
+        frames = 8
+        out = PImage.new("RGBA", (W, H * frames), (0, 0, 0, 0))
+        lit = 0
+        for y in range(H):
+            for x in range(W):
+                r, g, b, a = src.getpixel((x, y))
+                if a < 128:
+                    continue
+                h, s, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
+                hue = h * 360
+                keep = (s >= smin and v >= vmin and any(lo <= hue <= hi for lo, hi in hues)) or (white and v >= 0.9 and s < 0.3)
+                if not keep:
+                    continue
+                lit += 1
+                for f in range(frames):
+                    k = 0.8 + 0.2 * math.cos(2 * math.pi * f / frames)
+                    out.putpixel((x, y + f * H), (int(r * k), int(g * k), int(b * k), 255))
+        assert lit > 0, f"{name}: нет светящихся пикселей"
+        path = RES / "textures" / "block" / f"{name}_glow.png"
+        out.save(path)
+        (path.parent / (path.name + ".mcmeta")).write_text(json.dumps({"animation": {"frametime": 5, "interpolate": True}}) + "\n",
+                                                           encoding="utf-8", newline="\n")
+        OWNED.append(f"block/{name}_glow")
+        o = 0.03  # слой чуть больше блока: не совпадает с гранью основы
+        model = {"parent": "minecraft:block/block", "render_type": "minecraft:cutout",
+                 "textures": {"particle": f"arcanum:{tex}", "all": f"arcanum:{tex}", "glow": f"arcanum:block/{name}_glow"},
+                 "elements": [{"from": [0, 0, 0], "to": [16, 16, 16],
+                               "faces": {d: {"uv": [0, 0, 16, 16], "texture": "#all", "cullface": d} for d in faces}},
+                              {"from": [-o, -o, -o], "to": [16 + o, 16 + o, 16 + o], "shade": False, "neoforge_data": GLOW,
+                               "faces": {d: {"uv": [0, 0, 16, 16], "texture": "#glow", "cullface": d} for d in faces}}]}
+        (RES / "models" / "block" / f"{name}.json").write_text(json.dumps(model, indent=2) + "\n", encoding="utf-8", newline="\n")
+
+
+def shift_palettes():
+    """Сдвиг оттенка у всех палитр материалов (п. 4.41), у каждого списка — ровно один раз."""
+    done = set()
+    pals = [BRASS, IRON, WOOD, STONE, PALE, PARCH, SILVER_BARK, SILVER_WOOD, SILVER_PLANK, SILVER_LEAF, CORRUPT, CORRUPT_GRASS,
+            DIRT, GREY, DEEP, LILAC, MOSS, ETHER_STEEL, VOID, STARSILVER, HANDLE, LEATHER]
+    pals += [p for p, _ in GOLEM_MATERIALS.values()] + list(SHAFT_PAL.values()) + list(CAP_PAL.values())
+    for p in pals:
+        if id(p) not in done:
+            hue_shift_pal(p)
+            done.add(id(p))
+
+
+
+# ---------- Значки 32×32 для всех предметов (п. 4.42): ядра, улучшения, сигилы, печати, находки ----------
+
+def circ(x, y, cx, cy, r):
+    return (x - cx) ** 2 + (y - cy) ** 2 <= r * r
+
+
+def ring_at(x, y, cx, cy, r0, r1):
+    d = math.hypot(x - cx, y - cy)
+    return r0 <= d <= r1
+
+
+def rrect(x, y, x0, y0, x1, y1, rad):
+    cx, cy = min(max(x, x0 + rad), x1 - rad), min(max(y, y0 + rad), y1 - rad)
+    return x0 <= x <= x1 and y0 <= y <= y1 and (x - cx) ** 2 + (y - cy) ** 2 <= rad * rad
+
+
+def poly(x, y, pts):
+    inside = False
+    j = len(pts) - 1
+    for i in range(len(pts)):
+        xi, yi = pts[i]
+        xj, yj = pts[j]
+        if (yi > y) != (yj > y) and x < (xj - xi) * (y - yi) / (yj - yi + 1e-9) + xi:
+            inside = not inside
+        j = i
+    return inside
+
+
+def capsule(x, y, a, b, r):
+    ax, ay = a
+    bx, by = b
+    dx, dy = bx - ax, by - ay
+    t = max(0.0, min(1.0, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy + 1e-9)))
+    return math.hypot(x - ax - t * dx, y - ay - t * dy) <= r
+
+
+def ramp_of(color):
+    return hue_shift_pal(ramp_from(color))
+
+
+SYMBOLS = {
+    "hand": ["#.#.#.#", "#.#.#.#", "#######", "#######", ".#####.", "..###..", "..###.."],
+    "box": [".#####.", "#.....#", "#######", "#..#..#", "#..#..#", "#..#..#", "#######"],
+    "shield": ["#######", "#..#..#", "#.###.#", "#..#..#", ".#...#.", "..#.#..", "...#..."],
+    "wheat": ["..#.#..", ".#.#.#.", "..###..", ".#.#.#.", "..###..", "...#...", "..###.."],
+    "axe": [".###...", "####...", "######.", "###.#..", ".#..#..", "....#..", "....#.."],
+    "crook": ["..###..", ".#...#.", ".#...#.", "......#", ".....#.", ".....#.", ".....#."],
+    "flask": ["..###..", "...#...", "...#...", "..###..", ".#####.", "#######", ".#####."],
+    "drop": ["...#...", "..###..", ".#####.", "#######", "#######", ".#####.", "..###.."],
+    "star": ["...#...", "...#...", "#######", ".#####.", "..###..", ".##.##.", "##...##"],
+    "eye": [".......", "..###..", ".#...#.", "#..#..#", ".#...#.", "..###..", "......."],
+    "flame": ["...#...", "..##...", "..###..", ".#####.", ".##.##.", ".#####.", "..###.."],
+    "clover": [".##.##.", "#######", ".#####.", "#######", ".##.##.", "...#...", "..#...."],
+    "wrench": ["##...##", "###.###", ".#####.", "..###..", "..###..", "..###..", "..###.."],
+    "mute": ["#..#..#", ".#.#.#.", "..###..", "#######", "..###..", ".#.#.#.", "#..#..#"],
+    "feather": ["....###", "...####", "..####.", ".####..", "####...", ".#.....", "#......"],
+    "bolt": ["....##.", "...##..", "..##...", ".#####.", "...##..", "..##...", ".##...."],
+    "fist": [".......", ".#####.", "#######", "#######", "#######", ".#####.", "..###.."],
+    "wave": [".......", ".#...#.", "#.#.#.#", "...#...", ".#...#.", "#.#.#.#", "...#..."],
+    "swap": ["..#....", ".##....", "#######", ".##....", "....##.", "#######", "....##."],
+    "swirl": [".####..", "#....#.", "#.##..#", "#.#.#.#", "#..##.#", ".#....#", "..####."],
+    "lantern": ["..###..", "...#...", ".#####.", ".#.#.#.", ".##.##.", ".#####.", "..###.."],
+    "up": ["...#...", "..###..", ".#####.", "...#...", "...#...", "..###..", ".#####."],
+    "rift": ["#......", ".#.....", "..##...", "...#...", "...##..", ".....#.", "......#"],
+    "hourglass": ["#######", ".#...#.", "..#.#..", "...#...", "..#.#..", ".#####.", "#######"],
+    "into": ["...#...", "...#...", ".#.#.#.", "..###..", "#..#..#", "#.....#", "#######"],
+    "step": ["..##...", ".####..", ".####..", "..##...", "....##.", "...####", "....##."],
+    "down": [".#####.", "..###..", "...#...", "#.....#", "#..#..#", "#.....#", "#######"],
+    "ask": ["..###..", ".#...#.", ".....#.", "...##..", "...#...", ".......", "...#..."],
+    "zone": ["##...##", "#.....#", ".......", "...#...", ".......", "#.....#", "##...##"],
+    "send": ["...#...", "..###..", ".#####.", "...#...", "#..#..#", "#.....#", "#######"],
+    # стихийные печати (п. 4.68)
+    "frost": ["#..#..#", ".#.#.#.", "..###..", "#######", "..###..", ".#.#.#.", "#..#..#"],
+    "heart": [".##.##.", "#######", "#######", "#######", ".#####.", "..###..", "...#..."],
+    "spikes": ["...#...", "...#...", "#..#..#", "#.###.#", "#.###.#", "#######", "#######"],
+    "vortex": ["#######", "......#", ".####.#", ".#..#.#", ".#.##.#", ".#....#", ".######"],
+    # печати п. 4.80 (без крестов и букв): серпы, волны над землёй, капля, падающая звезда, росток, грань самоцвета,
+    # подъём над землёй, мост на арке
+    "blades": ["..###..", ".#...#.", "#.....#", "..###..", ".#...#.", "#.....#", "......."],
+    "quake": ["..###..", ".#...#.", "#.....#", "#..#..#", "#.....#", ".#...#.", "..###.."],
+    "drop": ["...#...", "...#...", "..###..", ".#####.", ".#####.", ".#####.", "..###.."],
+    "meteor": ["#......", ".#..#..", "..#..#.", "#..####", ".#.####", "..#####", "...###."],
+    "sprout": ["##...##", "###.###", ".##.##.", "...#...", "...#...", "..###..", ".#####."],
+    "gem": [".#####.", "#.#.#.#", "#######", ".#...#.", "..#.#..", "...#...", "......."],
+    "rise": ["...#...", "..#.#..", ".#...#.", "...#...", "..#.#..", ".#...#.", "#######"],
+    "bridge": [".......", "#######", "#.#.#.#", "#######", "##...##", "#.....#", "#.....#"],
+}
+
+
+def symbol(ic, name, pal, x0=4.5, y0=4.5, tone=None):
+    """Знак 7×7 из SYMBOLS поверх значка (в единицах дизайна; при 32×32 — 14×14 со скруглёнными углами)."""
+    ic.ascii(SYMBOLS[name], {"#": (pal, tone)}, int(x0), int(y0))
+
+
+GOLD = [0x4A3008, 0x8A5C10, 0xC08A18, 0xE8B828, 0xF8D860, 0xFFF4B0]
+SILVERY = [0x2A2E38, 0x5A6272, 0x8E98AA, 0xBCC6D4, 0xE2E8F0, 0xFFFFFF]
+
+
+def core_icon(name, color, sym):
+    """Ядро: латунное кольцо со стеклянной сферой цвета роли и знаком внутри, блик на стекле."""
+    ic = Icon(seed_of(name))
+    orb = ramp_of(color)
+    ic.shape(lambda x, y: (BRASS, None) if ring_at(x, y, 8, 8, 5.6, 7.4) else (orb, None) if circ(x, y, 8, 8, 5.6) else None)
+    for a in range(0, 360, 90):
+        cx, cy = 8 + 6.5 * math.cos(math.radians(a + 45)), 8 + 6.5 * math.sin(math.radians(a + 45))
+        ic.shape(lambda x, y, cx=cx, cy=cy: (BRASS, 5) if circ(x, y, cx, cy, 0.7) else None)
+    if sym:
+        symbol(ic, sym, [mix(0x000000, color, 0.35)] * 6, 4.5, 4.5, 0)
+    ic.render(f"item/{name}", glints=[(5, 4, 0xFFFFFF), (6, 4, 0xFFFFFF)])
+
+
+def medallion_icon(name, color, sym):
+    """Улучшение голема: латунный медальон с зубчатым краем и эмалевой серединой, знак в эмали."""
+    ic = Icon(seed_of(name))
+    enamel = ramp_of(color)
+
+    def fn(x, y):
+        a = math.atan2(y - 8, x - 8)
+        edge = 7.2 + 0.5 * (1 if math.cos(a * 8) > 0 else -1)
+        d = math.hypot(x - 8, y - 8)
+        if d <= 5.2:
+            return (enamel, None)
+        if d <= edge:
+            return (GOLD, None)
+        return None
+    ic.shape(fn)
+    symbol(ic, sym, [0xFFF4D0] * 6, 4.5, 4.5, 0)
+    ic.render(f"item/{name}")
+
+
+# Сургуч ступени печати (п. 4.68): медь — Ученика, серебро — Адепта, золото — Мастера.
+SIGIL_SEALS = {1: [0x2A1208, 0x5A2A14, 0x8A4424, 0xB86438, 0xD88A58, 0xF0B888], 2: SILVERY, 3: GOLD}
+
+
+def sigil_icon(name, color, sym, tier=1):
+    """Сигил: пергаментная карточка с загнутым уголком и чернильным кругом с рисками. Руна (п. 4.68) — цветная, с тёмной
+    каймой, светлой гранью сверху слева и тёплым ореолом на пергаменте; в нижнем углу — сургучная печать ступени с
+    оттиском: кольцо и столько точек, какова ступень."""
+    ic = Icon(seed_of(name))
+    ink = ramp_of(color)
+    inkpal = [INK] * 6
+
+    def fn(x, y):
+        if poly(x, y, [(2.5, 1.5), (11.5, 1.5), (13.5, 3.5), (13.5, 14.5), (2.5, 14.5)]):
+            if y < 3.5 and x - 11.5 > y - 1.5:
+                return None
+            if ring_at(x, y, 8, 8, 5.0, 5.6):
+                return (inkpal, 0)
+            if (abs(x - 8) < 0.5 and (1.9 < y < 2.4 or 13.6 < y < 14.1)):  # риски сверху и снизу
+                return (inkpal, 0)
+            return (PARCH, None)
+        return None
+    ic.shape(fn)
+    ic.shape(lambda x, y: (PARCH, 2) if poly(x, y, [(11.5, 1.5), (13.5, 3.5), (11.5, 3.5)]) else None)
+    symbol(ic, sym, ink, 4.5, 4.5, 3)
+    K = ic.k
+    glyph = {p for p, (mat, _) in ic.cells.items() if mat is ink}
+    for (X, Y) in glyph:  # объём руны: светлая грань сверху слева, тень снизу справа
+        lit = (X - 1, Y) not in glyph or (X, Y - 1) not in glyph
+        dark = (X + 1, Y) not in glyph or (X, Y + 1) not in glyph
+        ic.fset(X, Y, ink, 4 if lit and not dark else 2 if dark and not lit else 3)
+    tint = [mix(p, color, 0.16) for p in PARCH]
+    near = set()
+    for (X, Y) in glyph:
+        for dy in range(-K - 1, K + 2):
+            for dx in range(-K - 1, K + 2):
+                if dx * dx + dy * dy <= (K + 1) ** 2:
+                    near.add((X + dx, Y + dy))
+    for p in near - glyph:
+        if p in ic.cells and ic.cells[p][0] is PARCH:
+            ic.fset(*p, tint, 4)
+    for (X, Y) in glyph:  # кайма — тёмный тон той же краски
+        for (dx, dy) in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            n = (X + dx, Y + dy)
+            if n not in glyph and n in ic.cells and ic.cells[n][0] is not inkpal:
+                ic.fset(*n, ink, 1)
+    seal = SIGIL_SEALS[tier]
+    cx, cy = 12.6, 13.2
+    ic.shape(lambda x, y: (seal, None) if circ(x, y, cx, cy, 1.9) else None)
+    ic.shape(lambda x, y: (seal, 1) if ring_at(x, y, cx, cy, 1.05, 1.4) else None)
+    for (dx, dy) in {1: ((0, 0),), 2: ((-0.5, 0), (0.5, 0)), 3: ((-0.5, 0.35), (0.5, 0.35), (0, -0.45))}[tier]:
+        ic.fset(int((cx + dx) * K), int((cy + dy) * K), seal, 5)
+    ic.render(f"item/{name}")
+
+
+def seal_icon(name, color, sym):
+    """Печать голема: сургучный диск с выпуклым ободом и знаком канала."""
+    ic = Icon(seed_of(name))
+    wax = ramp_of(color)
+    ic.shape(lambda x, y: (wax, None) if circ(x, y, 8, 8.5, 6.8) and math.hypot((x - 8) * 1.0, (y - 8.5) * 1.15) <= 6.8 else None)
+    symbol(ic, sym, [mix(0x000000, color, 0.4)] * 6, 4.5, 5, 0)
+    ic.render(f"item/{name}")
+
+
+def misc_icons():
+    # Ядра големов и посоха.
+    for name, color, sym in (("collector_core", 0x5AA0E0, "hand"), ("porter_core", 0xC8A060, "box"), ("guard_core", 0xD84A3A, "shield"),
+                             ("harvester_core", 0x9AC840, "wheat"), ("lumberjack_core", 0x8A6438, "axe"),
+                             ("shepherd_core", 0xE8E0C8, "crook"), ("alchemist_core", 0xB060E8, "flask"),
+                             ("cleaner_core", 0x60D0C8, "drop"), ("empty_core", 0x9A9AA8, None), ("node_core", 0xF0E8FF, "star"),
+                             ("corruption_core", 0x8A2A9A, "eye"), ("balanced_core", 0xE8C060, "swirl")):
+        core_icon(name, color, sym)
+    for name, color, sym in (("golem_upgrade_fire_resistance", 0xE8572A, "flame"), ("golem_upgrade_luck", 0x3EA83A, "clover"),
+                             ("golem_upgrade_self_repair", 0x8090A0, "wrench"), ("golem_upgrade_silence", 0x404048, "mute"),
+                             ("golem_upgrade_silk_touch", 0xE0D0C0, "feather"), ("golem_upgrade_speed", 0x3A8FD8, "bolt"),
+                             ("golem_upgrade_strength", 0xC83A3A, "fist"), ("golem_upgrade_swimming", 0x2A6AC8, "wave"),
+                             ("golem_upgrade_vision", 0x60D0B0, "eye")):
+        medallion_icon(name, color, sym)
+    for name, color, sym, tier in (("sigil_chain_lightning", 0x7FB0FF, "bolt", 3), ("sigil_exchange", 0xC8A030, "swap", 2),
+                                   ("sigil_gust", 0x9AC8D8, "swirl", 1), ("sigil_lantern", 0xF0C040, "lantern", 1), ("sigil_raise", 0x8A7A5A, "up", 3),
+                                   ("sigil_rift", 0x6A3AC8, "rift", 1), ("sigil_spark", 0xE8572A, "star", 1), ("sigil_stasis", 0x60B0E8, "hourglass", 2),
+                                   ("sigil_transfer", 0x9A6CE0, "into", 3), ("sigil_ward", 0x4A7AC8, "shield", 2), ("sigil_wind_step", 0xA8E0C8, "step", 2),
+                                   ("sigil_frost_lance", 0x6AC8F0, "frost", 2), ("sigil_mend", 0x4ABF5A, "heart", 2),
+                                   ("sigil_stone_spikes", 0xA07848, "spikes", 2), ("sigil_vortex", 0x8A4AD0, "vortex", 3),
+                                   # п. 4.80
+                                   ("sigil_wind_blades", 0x8AD8C0, "blades", 2), ("sigil_quake", 0xB08850, "quake", 2),
+                                   ("sigil_drain", 0xC02840, "drop", 2), ("sigil_meteor", 0xF07020, "meteor", 3),
+                                   ("sigil_growth", 0x5AC040, "sprout", 1), ("sigil_ore_sense", 0xE0B040, "gem", 2),
+                                   ("sigil_levitate", 0xA8B8F0, "rise", 2), ("sigil_ether_bridge", 0x40C8E8, "bridge", 2)):
+        sigil_icon(name, color, sym, tier)
+    for name, color, sym in (("golem_seal_receive", 0x3A8FD8, "down"), ("golem_seal_request", 0xE8C030, "ask"),
+                             ("golem_seal_send", 0xE8572A, "send"), ("golem_seal_zone", 0x6AC84A, "zone")):
+        seal_icon(name, color, sym)
+
+    # Амулеты, кольцо, корона.
+    for name, gem in (("reserve_amulet", 0x3A8FD8), ("silent_amulet", 0x6A6A78)):
+        ic = Icon(seed_of(name))
+        gem_pal = ramp_of(gem)
+        ic.shape(lambda x, y: (GOLD, None) if ring_at(x, y, 8, 5.5, 4.6, 5.4) and y < 6.5 else None)
+        ic.shape(lambda x, y: (GOLD, None) if poly(x, y, [(5, 7.5), (11, 7.5), (8, 14.5)]) else None)
+        ic.shape(lambda x, y, g=gem_pal: (g, None) if poly(x, y, [(6.2, 8.4), (9.8, 8.4), (8, 12.6)]) else None)
+        ic.render(f"item/{name}", glints=[(7, 9, 0xFFFFFF)])
+    ic = Icon(seed_of("step_ring"))
+    ic.shape(lambda x, y: (GOLD, None) if ring_at(x, y, 8, 9.5, 3.4, 5.0) else None)
+    ic.shape(lambda x, y: (ramp_of(0x3EA83A), None) if circ(x, y, 8, 4.4, 2.0) else None)
+    ic.render("item/step_ring", glints=[(7, 3, 0xFFFFFF)])
+    ic = Icon(seed_of("crown_of_silence"))
+    crown = [(2, 13), (2, 6), (5, 9), (8, 3.5), (11, 9), (14, 6), (14, 13)]
+    ic.shape(lambda x, y: (SILVERY, None) if poly(x, y, crown) else None)
+    for (cx, cy) in ((8, 10.5), (4.5, 11), (11.5, 11)):
+        ic.shape(lambda x, y, cx=cx, cy=cy: (ramp_of(0x2A2A3A), None) if circ(x, y, cx, cy, 1.1) else None)
+    ic.render("item/crown_of_silence")
+
+    # Ключ Изнанки и Сердце Порога.
+    ic = Icon(seed_of("underside_key"))
+    keyp = ramp_of(0x9A6CE0)
+    ic.shape(lambda x, y: (keyp, None) if ring_at(x, y, 5, 5, 1.6, 3.4) or capsule(x, y, (7.2, 7.2), (13.5, 13.5), 0.95)
+             or capsule(x, y, (11, 11), (12.8, 9.2), 0.8) or capsule(x, y, (12.6, 12.6), (14.2, 11), 0.8) else None)
+    ic.shape(lambda x, y: (ramp_of(0x7FE0FF), None) if circ(x, y, 5, 5, 1.2) else None)
+    ic.render("item/underside_key")
+    ic = Icon(seed_of("threshold_heart"))
+    heart = ramp_of(0xC84AE0)
+    ic.shape(lambda x, y: (heart, None) if (circ(x, y, 5.5, 6, 3.3) or circ(x, y, 10.5, 6, 3.3)
+                                            or poly(x, y, [(2.3, 7), (13.7, 7), (8, 14.2)])) else None)
+    ic.render("item/threshold_heart", glints=[(5, 4, 0xFFFFFF), (4, 5, 0xF8E0FF)])
+    ic = Icon(seed_of("star_fragment"))
+    starp = ramp_of(0xF8E070)
+    pts = [(8 + (6.8 if i % 2 == 0 else 2.6) * math.cos(math.radians(-90 + i * 36)),
+            8 + (6.8 if i % 2 == 0 else 2.6) * math.sin(math.radians(-90 + i * 36))) for i in range(10)]
+    ic.shape(lambda x, y: (starp, None) if poly(x, y, pts) else None)
+    ic.render("item/star_fragment", glints=[(8, 5, 0xFFFFFF)])
+
+    # Бумаги: свиток, запретный свиток, звёздная карта, карта видений, обрывки, пергамент.
+    def scroll(name, paper, seal, mark=None):
+        ic = Icon(seed_of(name))
+        ic.shape(lambda x, y: (paper, None) if rrect(x, y, 3, 3.5, 13, 12.5, 0.8) else None)
+        ic.shape(lambda x, y: (paper, 1) if capsule(x, y, (2.5, 3.5), (13.5, 3.5), 1.4) or capsule(x, y, (2.5, 12.5), (13.5, 12.5), 1.4) else None)
+        if mark:
+            mark(ic)
+        if seal:
+            ic.shape(lambda x, y: (ramp_of(seal), None) if circ(x, y, 8, 12.6, 1.9) else None)
+        return ic
+    def lines(ic):
+        for row in (5.5, 7.5, 9.5):
+            ic.shape(lambda x, y, row=row: ([INK_SOFT] * 6, 0) if 4.5 <= x <= 11.5 and abs(y - row) < 0.22 else None)
+    ic = scroll("forbidden_scroll", ramp_of(0x6A5A70), 0x9A2AB0, lambda ic: symbol(ic, "eye", [0xC860F0] * 6, 4.5, 3.5, 0))
+    ic.render("item/forbidden_scroll")
+    ic = scroll("star_chart", ramp_of(0x1A2A5A), None)
+    for (sx, sy) in ((5, 6), (9, 5), (11, 9), (6, 10), (8, 8)):
+        ic.set(sx, sy, [0xF8F0C0] * 6, 0)
+    ic.render("item/star_chart", glints=[(9, 5, 0xFFFFFF)])
+    ic = scroll("vision_map", PARCH, None, lambda ic: symbol(ic, "eye", ramp_of(0x3A8FD8), 4.5, 4.5, 3))
+    ic.render("item/vision_map")
+    ic = Icon(seed_of("journal_scraps"))
+    for (x0, y0, x1, y1) in ((2, 3, 9, 10), (7, 6, 14, 13), (4, 8, 10, 14)):
+        ic.shape(lambda x, y, b=(x0, y0, x1, y1): (PARCH, None) if (b[0] <= x <= b[2] and b[1] <= y <= b[3]
+                                                                    and (x + y * 1.7) % 3.1 > 0.25) else None)
+    ic.render("item/journal_scraps")
+    ic = Icon(seed_of("parchment"))
+    ic.shape(lambda x, y: (PARCH, None) if poly(x, y, [(3, 2), (12, 2), (13.5, 4), (13, 14), (3.5, 14), (2.5, 12)]) else None)
+    lines(ic)
+    ic.render("item/parchment")
+
+    # Перо, посох голема, нить мироздания, мешок, удобрение, шлак, зелье, батарея, кристалл эссенции.
+    ic = Icon(seed_of("quill"))
+    white = [0x8A8A94, 0xB4B4BE, 0xD4D4DC, 0xE8E8EE, 0xF6F6FA, 0xFFFFFF]
+    ic.shape(lambda x, y: ([0x2A2A30] * 6, 0) if capsule(x, y, (2.5, 13.5), (5, 11), 0.5) else None)
+    ic.shape(lambda x, y: (white, None) if poly(x, y, [(4.5, 11.5), (6, 8), (10, 4), (14, 1.5), (12, 6), (8.5, 10)]) else None)
+    ic.render("item/quill")
+    ic = Icon(seed_of("golem_staff"))
+    ic.shape(lambda x, y: (HANDLE, None) if capsule(x, y, (2.5, 13.5), (10, 6), 0.75) else None)
+    ic.shape(lambda x, y: (GOLD, None) if ring_at(x, y, 11.5, 4.5, 1.6, 3.2) else None)
+    ic.shape(lambda x, y: (ramp_of(0x3A8FD8), None) if circ(x, y, 11.5, 4.5, 1.6) else None)
+    ic.render("item/golem_staff")
+    ic = Icon(seed_of("world_thread"))
+    ic.shape(lambda x, y: (GOLD, None) if rrect(x, y, 4, 4, 12, 12, 1.5) else None)
+    for row in range(5, 12, 2):
+        ic.shape(lambda x, y, row=row: (GOLD, 5) if 4.3 <= x <= 11.7 and abs(y - row) < 0.4 else None)
+    ic.shape(lambda x, y: (HANDLE, None) if (rrect(x, y, 3, 2.5, 13, 4, 0.5) or rrect(x, y, 3, 12, 13, 13.5, 0.5)) else None)
+    ic.render("item/world_thread", glints=[(6, 6, 0xFFFFFF)])
+    ic = Icon(seed_of("bottomless_bag"))
+    bag = ramp_of(0x5A2A8A)
+    ic.shape(lambda x, y: (bag, None) if (circ(x, y, 8, 9.5, 5.3) or poly(x, y, [(6, 2.5), (10, 2.5), (11, 6), (5, 6)])) else None)
+    ic.shape(lambda x, y: (GOLD, None) if 5 <= x <= 11 and 4.6 <= y <= 5.6 else None)
+    for (sx, sy) in ((6, 9), (10, 11), (8, 12)):
+        ic.set(sx, sy, [0xF0E0FF] * 6, 0)
+    ic.render("item/bottomless_bag")
+    ic = Icon(seed_of("alchemical_fertilizer"))
+    sack = [0x5A4426, 0x7A5E36, 0x9A7A4A, 0xB8986A, 0xD0B48A, 0xE6CEA8]
+    hue_shift_pal(sack)
+    ic.shape(lambda x, y: (sack, None) if (rrect(x, y, 3.5, 6, 12.5, 14.5, 2.5) or poly(x, y, [(5.5, 4.5), (10.5, 4.5), (11.5, 7), (4.5, 7)])) else None)
+    ic.shape(lambda x, y: (ramp_of(0x3EA83A), None) if (capsule(x, y, (8, 4.5), (8, 1.5), 0.5) or circ(x, y, 6.5, 2, 1.3) or circ(x, y, 9.5, 1.8, 1.3)) else None)
+    ic.render("item/alchemical_fertilizer")
+    ic = Icon(seed_of("corruption_slag"))
+    ic.shape(lambda x, y: (CORRUPT, None) if (circ(x, y, 7, 9, 4.6) or circ(x, y, 10.5, 8, 3.2) or circ(x, y, 6, 6, 2.6)) else None)
+    ic.render("item/corruption_slag", glints=[(6, 7, 0xE080FF), (10, 9, 0xE080FF)])
+    ic = Icon(seed_of("clear_mind_draught"))
+    potion = ramp_of(0x9AD8F0)
+    ic.shape(lambda x, y: ([0x6A4A30] * 6, None) if rrect(x, y, 6.5, 1.5, 9.5, 4, 0.5) else None)
+    ic.shape(lambda x, y: (ramp_of(0xC8E4EE), None) if (rrect(x, y, 6.8, 3.5, 9.2, 6.5, 0.4) or circ(x, y, 8, 10, 4.6)) and not (circ(x, y, 8, 10, 3.6) and y > 8) else None)
+    ic.shape(lambda x, y: (potion, None) if circ(x, y, 8, 10, 3.6) and y > 8 else None)
+    ic.render("item/clear_mind_draught", glints=[(6, 8, 0xFFFFFF)])
+    ic = Icon(seed_of("ether_battery"))
+    ic.shape(lambda x, y: (GOLD, None) if (rrect(x, y, 5, 1.5, 11, 3.5, 0.6) or rrect(x, y, 5, 12.5, 11, 14.5, 0.6)) else None)
+    ic.shape(lambda x, y: (ramp_of(0x7FE0FF), None) if rrect(x, y, 5.5, 3.5, 10.5, 12.5, 1.0) else None)
+    ic.shape(lambda x, y: (ramp_of(0x3A6A9A), None) if 7 <= x <= 9 and 5 <= y <= 11 else None)
+    ic.render("item/ether_battery", glints=[(6, 5, 0xFFFFFF)])
+    crystal_icon()
+
+
+def seal_textures():
+    """Печать на блоке (32×32): каменная плита с выпуклым ободом; знаки каналов — белые с тёмной кромкой (их красит
+    цвет канала через tintindex). Поясок фильтр-трубки — светлый металл под окраску."""
+    t = Tex(901)
+    N, K = t.W, t.k
+    ys, xs = np.mgrid[0:N, 0:N]
+    d = np.hypot(xs - (N - 1) / 2, ys - (N - 1) / 2) / K
+    hm = np.where(d < 5.6, 0.2, np.where(d < 6.6, 1.0 - abs(d - 6.1) * 1.5, -0.5)) + bumps(t.rnd, N, N, 30, K * 0.6, K * 1.2, 0.2)
+    paint_lit(t, 0, 0, hm, rnd_field(t.rnd, N, N, 0.25), PALE, 2, 3, strength=1.6, relief=0.6)
+    t.save("block/golem_seal_plate")
+    for name, sym in (("receive", "down"), ("request", "ask"), ("send", "send"), ("zone", "zone")):
+        t = Tex(902 + len(name))
+        t.pattern(4, 4, SYMBOLS[sym], {"#": 0xFFFFFF})
+        rows = SYMBOLS[sym]
+        on = {(4 + x, 4 + y) for y, r in enumerate(rows) for x, ch in enumerate(r) if ch == "#"}
+        for (x, y) in on:
+            for (dx, dy) in ((1, 0), (0, 1), (1, 1)):
+                if (x + dx, y + dy) not in on:
+                    t.put(x + dx, y + dy, 0x505050)
+        t.save(f"block/golem_seal_rune_{name}")
+    t = Tex(906)
+    t.noise([0x8A8A8A, 0xA8A8A8, 0xC4C4C4, 0xDCDCDC, 0xEEEEEE, 0xFFFFFF], 3, 4)
+    t.frame(0, 0, 16, 16, 0xFFFFFF, 0x9A9A9A)
+    t.save("block/filter_tube_band")
+
+
+
+def underside_models():
+    """Устройства Изнанки круглее (п. 4.42): гранёное Сердце лабиринта на круглом основании с латунным ободом,
+    пьедестал замка с круглыми основанием, колонной и плитой."""
+    for state in ("dormant", "awake", "passed"):
+        m = Model({"particle": f"arcanum:block/labyrinth_heart_{state}", "core": f"arcanum:block/labyrinth_heart_{state}",
+                   "base": "arcanum:block/steadfast_masonry_rune", "brass": "arcanum:block/crucible_brass"}, render_type="minecraft:cutout")
+        m.box((1, 0, 1), (15, 2, 15), "base", cull=("down", "north", "south", "east", "west"))
+        round_prism(m, 8, 8, 6, 2, 3, "base")
+        m.box((4.5, 3, 4.5), (11.5, 12, 11.5), "core")
+        m.box((4.8, 3.5, 4.8), (11.2, 11.5, 11.2), "core", rot=("y", 45, (8, 8, 8)))
+        m.box((6, 12, 6), (10, 14.5, 10), "core", rot=("y", 45, (8, 8, 8)))
+        m.box((7, 14.5, 7), (9, 15.5, 9), "core", rot=("y", 45, (8, 8, 8)))
+        for (a, b) in (((2, 7.5, 2), (14, 8.5, 2.8)), ((2, 7.5, 13.2), (14, 8.5, 14)),
+                       ((2, 7.5, 2.8), (2.8, 8.5, 13.2)), ((13.2, 7.5, 2.8), (14, 8.5, 13.2))):
+            m.box(a, b, "brass")
+        for (x, z) in ((2, 2), (13, 2), (2, 13), (13, 13)):
+            m.box((x, 3, z), (x + 1, 8, z + 1), "brass", faces=SIDES)
+        if state == "awake":
+            arcane_ring(m, 9.0, 6.0, "violet")
+        arcane_motes(m, "violet" if state != "passed" else "gold", 2, above=0.5)
+        m.write(f"labyrinth_heart_{state}")
+    m = Model({"particle": "arcanum:block/lock_pedestal_top", "top": "arcanum:block/lock_pedestal_top",
+               "side": "arcanum:block/steadfast_masonry", "brass": "arcanum:block/crucible_brass"})
+    round_prism(m, 8, 8, 6.2, 0, 3, {f: "side" for f in SIDES} | {"up": "side", "down": "side"}, cull=("down",))
+    round_prism(m, 8, 8, 3.8, 3, 12, "side", faces=SIDES)
+    round_prism(m, 8, 8, 4.1, 6.5, 7.5, "brass", faces=SIDES)
+    round_prism(m, 8, 8, 5.2, 12, 14, {f: "side" for f in SIDES} | {"up": "top", "down": "side"})
+    arcane_motes(m, "violet", 2, above=1.0)
+    m.write("lock_pedestal")
+
+
+
+def devices_more():
+    """Насос-цилиндр, зеркало Изнанки в латунной раме, оболочка голема в виде спящего голема (п. 4.42)."""
+    # --- Насос: смотрит на север (раструб), сзади фланец; цилиндр вдоль оси z со ступенчатым сечением.
+    t = iron(118, 2, 3)
+    for x in range(1, 16, 3):
+        t.rivet(x, 2, IRON)
+        t.rivet(x, 12, IRON)
+    t.save("block/pump_body")
+    m = Model({"particle": "arcanum:block/suction_pump_side", "front": "arcanum:block/suction_pump_front",
+               "back": "arcanum:block/suction_pump_back", "side": "arcanum:block/pump_body",
+               "brass": "arcanum:block/crucible_brass", "gauge": "arcanum:block/gauge"})
+    def cyl(z0, z1, r, tex, faces=SIDES + ("up", "down")):
+        for a, b in ((r, r * 0.55), (r * 0.85, r * 0.85), (r * 0.55, r)):
+            m.box((8 - a, 8 - b, z0), (8 + a, 8 + b, z1), tex, faces=faces)
+    cyl(1.5, 14.5, 6.6, "side", faces=("up", "down", "east", "west"))
+    for z0 in (4, 10):
+        cyl(z0, z0 + 1, 6.9, "brass", faces=("up", "down", "east", "west"))
+    cyl(0, 1.5, 7.6, {f: ("front" if f == "north" else "brass") for f in SIDES + ("up", "down")})
+    cyl(14.5, 16, 7.0, {f: ("back" if f == "south" else "brass") for f in SIDES + ("up", "down")})
+    m.box((6, 14.4, 6), (10, 15.4, 10), {f: ("gauge" if f == "up" else "brass") for f in SIDES + ("up", "down")})
+    m.box((7.4, 13.6, 7.4), (8.6, 14.4, 8.6), "brass", faces=SIDES)
+    m.write("suction_pump")
+
+    # --- Зеркало: круглое основание из кладки, стекло в латунной раме под 45°.
+    for name, angle in (("labyrinth_mirror_slash", -45), ("labyrinth_mirror_backslash", 45)):
+        m = Model({"particle": "arcanum:block/labyrinth_mirror", "glass": "arcanum:block/labyrinth_mirror",
+                   "base": "arcanum:block/steadfast_masonry", "brass": "arcanum:block/crucible_brass"}, render_type="minecraft:cutout")
+        round_prism(m, 8, 8, 5.6, 0, 2, "base", cull=("down",))
+        round_prism(m, 8, 8, 4.2, 2, 2.8, "brass")
+        rot = ("y", angle, (8, 8, 8))
+        m.box((7.6, 2.8, 1.5), (8.4, 13, 14.5), "glass", rot=rot, rescale=True)
+        for (a, b) in (((7.3, 2.8, 0.8), (8.7, 14, 1.6)), ((7.3, 2.8, 14.4), (8.7, 14, 15.2)), ((7.3, 13, 1.6), (8.7, 14, 14.4))):
+            m.box(a, b, "brass", rot=rot, rescale=True)
+        m.write(name)
+
+    # --- Оболочка голема: спящий голем в меньшем виде — грудь, голова с тёмным забралом, руки вдоль тела, ноги.
+    m = Model({"particle": "#all"})
+    m.box((4.5, 4, 5), (11.5, 10.5, 11), "all")
+    m.box((5, 1.5, 5.5), (11, 4, 10.5), "all")
+    m.box((5.5, 10.5, 5.5), (10.5, 14.5, 10), "all")
+    m.box((5, 12, 5.2), (11, 13, 5.5), "visor")
+    m.box((7.5, 14.5, 7.2), (8.5, 15.5, 8.2), "all")
+    for x0, x1 in ((2.5, 4.5), (11.5, 13.5)):
+        m.box((x0, 8, 5.5), (x1, 10.5, 10.5), "all")
+        m.box((x0 + 0.25, 2.5, 6), (x1 - 0.25, 8, 10), "all")
+    for x0, x1 in ((5, 7.5), (8.5, 11)):
+        m.box((x0, 0, 5.5), (x1, 1.5, 10.5), "all", cull=("down",))
+    m.box((5.5, 5, 11), (10.5, 9.5, 12.8), "all")
+    m.data["textures"]["visor"] = "arcanum:block/inkwell"
+    m.write("golem_shell")
+
+
+
+# ---------- Путеводитель арканиста (п. 4.69): обложка, закладка, значок ----------
+GUIDE_LEATHER = [0x1C0907, 0x30100D, 0x461814, 0x5A221C, 0x702E25, 0x86402F]
+GUIDE_THREAD = 0xC8A878
+
+
+def guide_book_art():
+    """Переплёт книги — тёмно-красная кожа с тиснёной каймой, прострочкой светлой нитью и латунными уголками с заклёпкой
+    (nine-slice: уголки и строчка не растягиваются); закладка — красная лента с золотой кромкой и вырезом на конце;
+    значок — книга в коже с латунными уголками, застёжкой и золотым знаком на обложке, страницы видны с торца."""
+    t = Tex(820, 64, 64)
+    W, H, K = t.W, t.H, t.k
+    t.noise(GUIDE_LEATHER, 2, 3)
+    for Y in range(H):
+        for X in range(W):
+            e = min(X, Y, W - 1 - X, H - 1 - Y) / K
+            if e < 1:
+                t.fput(X, Y, GUIDE_LEATHER[0])
+            elif e < 2:
+                t.fput(X, Y, mix(t.fget(X, Y), GUIDE_LEATHER[4], 0.35) if X < Y or X < H - Y else mix(t.fget(X, Y), GUIDE_LEATHER[1], 0.5))
+            elif 6 <= e < 6.5:  # тиснёная кайма
+                t.fput(X, Y, mix(t.fget(X, Y), GUIDE_LEATHER[0], 0.55))
+    s = 4 * K
+    for X in range(s, W - s):  # прострочка: стежок 3 единицы, просвет 1 — период 4 делит середину nine-slice
+        if (X // K) % 4 != 3:
+            t.fput(X, s, GUIDE_THREAD)
+            t.fput(X, H - 1 - s, GUIDE_THREAD)
+    for Y in range(s, H - s):
+        if (Y // K) % 4 != 3:
+            t.fput(s, Y, GUIDE_THREAD)
+            t.fput(W - 1 - s, Y, GUIDE_THREAD)
+    n = 9 * K
+    for (cx, cy, dx, dy) in ((0, 0, 1, 1), (W - 1, 0, -1, 1), (0, H - 1, 1, -1), (W - 1, H - 1, -1, -1)):
+        for i in range(n):
+            for j in range(n - i):
+                tone = 4 if i + j < 2 * K else 3 if (i + j) % (3 * K) else 2
+                if i + j >= n - K:
+                    tone = 1
+                t.fput(cx + dx * i, cy + dy * j, BRASS[tone])
+        rx, ry = cx + dx * 3 * K, cy + dy * 3 * K
+        for a in range(-1, 2):
+            for b in range(-1, 2):
+                t.fput(rx + a, ry + b, BRASS[5] if a + b < 0 else BRASS[1] if a + b > 0 else BRASS[4])
+    gui_sprite("book_cover", t, border=12)
+
+    t = Tex(821, 12, 40)
+    W, H, K = t.W, t.H, t.k
+    red = hue_shift_pal([0x3A0A0A, 0x5A1414, 0x7A2020, 0x9A2A28, 0xB83A34, 0xD05A50])
+    for Y in range(H):
+        for X in range(W):
+            x, y = X / K, Y / K
+            if y > 34 and abs(x - 6) < (y - 34) * 1.1:  # вырез «ласточкин хвост»
+                continue
+            if x < 1 or x >= 11:
+                t.fput(X, Y, GOLD[3] if x < 1 else GOLD[1])
+            else:
+                v = 3 + (0.6 if x < 3 else -0.7 if x > 9 else 0) + (0.4 if (Y // K) % 5 == 0 else 0)
+                t.fput(X, Y, red[max(0, min(5, int(round(v))))])
+    gui_sprite("book_bookmark", t)
+
+    ic = Icon(seed_of("guide_book"))
+    ic.shape(lambda x, y: (PARCH, None) if 3.6 <= x <= 13.9 and 2.7 <= y <= 14.7 else None)
+    ic.shape(lambda x, y: (PARCH, 2) if ((12.9 < x <= 13.9 and 2.7 <= y <= 14.7) or (3.6 <= x <= 13.9 and 13.7 < y <= 14.7))
+             and int((x + y) * 2) % 2 == 0 else None)
+    ic.shape(lambda x, y: (GUIDE_LEATHER, None) if 2.1 <= x <= 12.9 and 1.5 <= y <= 13.7 else None)
+    ic.shape(lambda x, y: (GUIDE_LEATHER, 1) if 2.1 <= x <= 3.5 and 1.5 <= y <= 13.7 else None)
+    for (cx, cy) in ((12.9, 1.5), (12.9, 13.7)):
+        ic.shape(lambda x, y, cx=cx, cy=cy: (BRASS, None) if abs(x - cx) + abs(y - cy) <= 2.4 and 2.1 <= x <= 12.9 and 1.5 <= y <= 13.7 else None)
+    ic.shape(lambda x, y: (BRASS, None) if 11.2 <= x <= 14.3 and 6.9 <= y <= 8.5 else None)
+    ic.shape(lambda x, y: (GOLD, None) if ring_at(x, y, 7.5, 7.6, 2.5, 3.2) else None)
+    # знак — самоцвет-ромб в золотом кольце: светлая грань слева сверху, тёмная — справа снизу
+    gem = ramp_of(0x9A3AE0)
+    ic.shape(lambda x, y: (gem, 4 if x + y < 15.1 else 2) if abs(x - 7.5) + abs(y - 7.6) <= 1.9 else None)
+    ic.shape(lambda x, y: (gem, 5) if abs(x - 6.9) + abs(y - 7.0) <= 0.5 else None)
+    ic.render("item/guide_book", glints=[(6, 6, 0xFFFFFF)])
+
+
+def gui_art2():
+    """Украшения окон (п. 4.43): пергаментные кнопки, лента для названия, разделитель с завитками, чернильная стрелка,
+    рунный круг за сеткой верстака, набросок наковальни, сургучная эмблема, роза ветров для дерева журнала,
+    шестиугольники Плетения. Всё вдвое плотнее объявленного размера (mcmeta)."""
+    def button(name, fill, border, inner):
+        t = Tex(seed_of(name), 64, 20)
+        W, H, K = t.W, t.H, t.k
+        ys, xs = np.mgrid[0:H, 0:W]
+        hm = np.minimum(1.0, np.minimum(np.minimum(xs, W - 1 - xs), np.minimum(ys, H - 1 - ys)) * 0.5 / K)
+        ramp = [mix(fill, INK, 0.35), mix(fill, INK, 0.2), mix(fill, INK, 0.08), fill, mix(fill, 0xFFFFFF, 0.15), mix(fill, 0xFFFFFF, 0.3)]
+        paint_lit(t, 0, 0, hm + bumps(t.rnd, W, H, 40, K * 0.6, K * 1.2, 0.15, wrap=False), rnd_field(t.rnd, W, H, 0.2), ramp, 2, 3,
+                  strength=1.2, wrap=False)
+        t.frame(0, 0, 64, 20, border, border)
+        for X in range(2, W - 2):
+            t.fput(X, 2, mix(t.fget(X, 2), inner, 0.5))
+            t.fput(X, H - 3, mix(t.fget(X, H - 3), INK, 0.3))
+        gui_sprite(name, t, border=4)
+    button("button", PARCH[3], INK, PARCH[5])
+    button("button_hover", PARCH[4], BRASS[3], BRASS[5])
+    button("button_disabled", PARCH[2], 0x9A8A6A, PARCH[3])
+
+    # Лента под название: красная ткань с вырезанными концами и золотой каймой.
+    t = Tex(810, 96, 14)
+    W, H, K = t.W, t.H, t.k
+    red = hue_shift_pal([0x3A0A0A, 0x5A1414, 0x7A2020, 0x9A2A28, 0xB83A34, 0xD05A50])
+    for Y in range(H):
+        for X in range(W):
+            x, y = X / K, Y / K
+            notch = (x < 6 and abs(y - 7) < (6 - x) * 0.9) or (x > 90 and abs(y - 7) < (x - 90) * 0.9)
+            if notch:
+                continue
+            v = 3 + (0.8 if y < 3 else -0.9 if y > 11 else 0) + (0.4 if (X // K + Y // K) % 7 == 0 else 0)
+            if 1 <= y < 1.6 or 12.4 <= y < 13:
+                t.fput(X, Y, GOLD[4] if y < 2 else GOLD[2])
+            else:
+                t.fput(X, Y, red[max(0, min(5, int(round(v))))])
+    gui_sprite("ribbon", t, border={"left": 10, "top": 0, "right": 10, "bottom": 0})
+
+    # Разделитель: тонкая чернильная линия с завитками-спиралями на концах. Середина nine-slice повторяется
+    # плиткой, поэтому ромб посередине — отдельный спрайт divider_gem (рисуется один раз).
+    t = Tex(811, 64, 7)
+    W, H, K = t.W, t.H, t.k
+    for X in range(8 * K - 1, W - 8 * K + 1):
+        t.fput(X, int(3.25 * K), INK_SOFT)
+        t.fput(X, int(3.25 * K) + 1, mix(INK_SOFT, PARCH[3], 0.55), 140)
+    for side in (0, 1):
+        seen = set()
+        for i in range(400):
+            f = i / 400
+            a = f * 2 * math.pi * 1.6
+            r = 2.8 * (1 - f * 0.75)
+            x = 5.2 + r * math.cos(a)
+            y = 3.25 - r * math.sin(a)
+            if side:
+                x = 64 - x
+            X, Y = int(x * K), int(y * K)
+            if (X, Y) in seen:
+                continue
+            seen.add((X, Y))
+            t.fput(X, Y, INK if f < 0.8 else INK_SOFT)
+    gui_sprite("divider", t, border={"left": 12, "top": 0, "right": 12, "bottom": 0})
+    t = Tex(819, 9, 7)
+    W, H, K = t.W, t.H, t.k
+    for Y in range(H):
+        for X in range(W):
+            dx, dy = abs(X - (W - 1) / 2) / K, abs(Y - (H - 1) / 2) / K
+            d = dx / 4.2 + dy / 3.2
+            if d <= 1:
+                t.fput(X, Y, mix(INK, BRASS[4], 0.25) if (d < 0.45 and X < W / 2 and Y < H / 2) else INK if d > 0.6 else mix(INK, INK_SOFT, 0.5))
+    gui_sprite("divider_gem", t)
+
+    # Чернильная стрелка: древко с лёгким изгибом и наконечник.
+    t = Tex(812, 24, 12)
+    W, H, K = t.W, t.H, t.k
+    for X in range(2 * K, 19 * K):
+        x = X / K
+        y = 6 + math.sin((x - 2) / 17 * math.pi) * -0.8
+        for w in range(K):
+            t.fput(X, int(y * K) + w, INK)
+    for i in range(6 * K):
+        t.fput(19 * K + i // 2 + 0, 6 * K - i // 2 - K // 2, INK)
+        t.fput(19 * K + i // 2 + 0, 6 * K + i // 2, INK)
+        t.fput(19 * K + i // 2 + 1, 6 * K - i // 2 - K // 2, INK)
+        t.fput(19 * K + i // 2 + 1, 6 * K + i // 2, INK)
+    gui_sprite("ink_arrow", t)
+
+    # Рунный круг за сеткой верстака: две окружности, руны по кругу, лучи — бледные чернила.
+    t = Tex(813, 64, 64)
+    W, K = t.W, t.k
+    faint = 0x8A7A5A
+    for Y in range(W):
+        for X in range(W):
+            x, y = X / K - 32, Y / K - 32
+            d = math.hypot(x, y)
+            a = math.atan2(y, x)
+            ray = d < 24 and abs(math.sin(a * 4)) < 0.03 * 30 / max(d, 1)
+            if abs(d - 30) < 0.5 or abs(d - 26.5) < 0.35 or (ray and d > 9):
+                t.fput(X, Y, faint, 150)
+    for i in range(8):
+        a = i / 8 * 2 * math.pi + math.pi / 8
+        cx, cy = 32 + 28.25 * math.cos(a), 32 + 28.25 * math.sin(a)
+        glyph = RUNE_GLYPHS[list(RUNE_GLYPHS)[i % 6]]
+        for gy, row in enumerate(glyph):
+            for gx, ch in enumerate(row):
+                if ch == "#":
+                    t.fput(int((cx - 1.75 + gx * 0.5) * K), int((cy - 1.75 + gy * 0.5) * K), INK_SOFT, 200)
+    gui_sprite("rune_circle", t)
+
+    # Набросок наковальни для Фокус-кузни и сургучная эмблема для печати.
+    t = Tex(814, 48, 32)
+    W, H, K = t.W, t.H, t.k
+    anvil = [(4, 6), (44, 6), (44, 10), (32, 12), (30, 20), (36, 28), (12, 28), (18, 20), (16, 12), (4, 10)]
+    for i in range(len(anvil)):
+        (x0, y0), (x1, y1) = anvil[i], anvil[(i + 1) % len(anvil)]
+        n = int(max(abs(x1 - x0), abs(y1 - y0)) * K * 1.5) + 1
+        for k in range(n):
+            x, y = x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n
+            t.fput(int(x * K), int(y * K), 0x8A7A5A, 170)
+    for X in range(6 * K, 42 * K, 3):
+        t.fput(X, 8 * K, 0x8A7A5A, 110)
+    gui_sprite("anvil_sketch", t)
+    t = Tex(815, 20, 20)
+    W, K = t.W, t.k
+    wax = hue_shift_pal([0x3A0808, 0x5A1010, 0x7A1A18, 0x9A2A22, 0xB83A30, 0xD05A4A])
+    ys, xs = np.mgrid[0:W, 0:W]
+    d = np.hypot(xs - (W - 1) / 2, ys - (W - 1) / 2) / K
+    wobble = np.sin(np.arctan2(ys - W / 2, xs - W / 2) * 7) * 0.5
+    mask = (d < 8.6 + wobble).astype(float)
+    hm = np.where(d < 6, 0.4 - d * 0.02, 1.0 - np.abs(d - 7.2) * 0.6) * mask
+    paint_lit(t, 0, 0, hm, rnd_field(t.rnd, W, W, 0.2), wax, 2, 3, metal=0.6, strength=1.6, wrap=False, alpha=mask)
+    for gy, row in enumerate(RUNE_GLYPHS["seal"]):
+        for gx, ch in enumerate(row):
+            if ch == "#":
+                for sy in range(K):
+                    for sx in range(K):
+                        t.fput((6.5 + gx) * K + sx, (6.5 + gy) * K + sy, wax[1])
+    gui_sprite("wax_seal", t)
+
+    # Роза ветров под деревом журнала: бледная, большая.
+    t = Tex(816, 96, 96)
+    W, K = t.W, t.k
+    for Y in range(W):
+        for X in range(W):
+            x, y = X / K - 48, Y / K - 48
+            d = math.hypot(x, y)
+            a = math.atan2(y, x)
+            star = d < 40 * (0.25 + 0.75 * abs(math.cos(a * 2)) ** 12) + 1
+            edge = abs(d - 44) < 0.4 or abs(d - 41) < 0.3
+            if edge or (star and abs(d - 40 * (0.25 + 0.75 * abs(math.cos(a * 2)) ** 12)) < 0.8) or (d < 40 and abs(math.sin(a * 8)) < 0.01 * 40 / max(d, 1)):
+                t.fput(X, Y, 0x9A8A6A, 90)
+    gui_sprite("compass_rose", t)
+
+    # Бестиарий (п. 4.43): окно-витрина — сумеречный фон с виньеткой и бледными звёздами в чернильной рамке
+    # с латунной кромкой (nine-slice), и каменный постамент с латунным ободом под ногами существа.
+    t = Tex(820, 64, 64)
+    W, H, K = t.W, t.H, t.k
+    dusk = [0x120C16, 0x1C1420, 0x261C2C, 0x32263A, 0x3E3048, 0x4C3C58]
+    ys, xs = np.mgrid[0:H, 0:W]
+    d = np.hypot((xs - (W - 1) / 2) / W, (ys - H * 0.42) / H) * 2
+    base = np.clip(4.6 - d * 3.6 - (ys / H) * 0.8, 0, 5)
+    jitter = rnd_field(t.rnd, W, H, 0.35)
+    for Y in range(H):
+        for X in range(W):
+            v = base[Y, X] + jitter[Y, X] * 0.6
+            t.fput(X, Y, dusk[max(0, min(5, int(v)))])
+    for _ in range(26):
+        X, Y = t.rnd.randrange(6 * K, W - 6 * K), t.rnd.randrange(6 * K, H // 2)
+        t.fput(X, Y, mix(0xC8B8E0, dusk[4], t.rnd.random() * 0.6))
+    for i in range(K):
+        for X in range(W):
+            t.fput(X, i, INK)
+            t.fput(X, H - 1 - i, INK)
+        for Y in range(H):
+            t.fput(i, Y, INK)
+            t.fput(W - 1 - i, Y, INK)
+    for X in range(K, W - K):
+        t.fput(X, K, BRASS[4])
+        t.fput(X, K + 1, BRASS[2])
+        t.fput(X, H - 1 - K, BRASS[1])
+    for Y in range(K, H - K):
+        t.fput(K, Y, BRASS[3])
+        t.fput(K + 1, Y, BRASS[2])
+        t.fput(W - 1 - K, Y, BRASS[1])
+    for (cx, cy) in ((K + 1, K + 1), (W - 2 - K, K + 1), (K + 1, H - 2 - K), (W - 2 - K, H - 2 - K)):
+        for dy in range(-K, K + 1):
+            for dx in range(-K, K + 1):
+                if abs(dx) + abs(dy) <= K:
+                    t.fput(cx + dx, cy + dy, BRASS[5] if dx + dy < 0 else BRASS[3])
+    gui_sprite("bestiary_frame", t, border=6)
+
+    t = Tex(821, 48, 12)
+    W, H, K = t.W, t.H, t.k
+    ys, xs = np.mgrid[0:H, 0:W]
+    ex, ey = (xs - (W - 1) / 2) / (W / 2), (ys - H * 0.36) / (H * 0.36)
+    top = ex ** 2 + ey ** 2
+    side = (np.abs(ex) <= np.sqrt(np.clip(1 - np.minimum(ey, 0) ** 2 * 0, 0, 1))) & (ys > H * 0.36) & (ys < H * 0.86) & (np.abs(ex) < 0.97)
+    mask = ((top <= 1) | side).astype(float)
+    hm = np.where(top <= 1, 1.0 - top * 0.25, 0.4 - (ys / H) * 0.3)
+    paint_lit(t, 0, 0, hm + bumps(t.rnd, W, H, 30, K * 0.5, K * 1.2, 0.12, wrap=False), rnd_field(t.rnd, W, H, 0.3), STONE, 3, 4,
+              strength=1.3, wrap=False, alpha=mask)
+    for Y in range(H):
+        for X in range(W):
+            if mask[Y, X] and abs(top[Y, X] - 0.82) < 0.09:
+                t.fput(X, Y, BRASS[4] if ys[Y, X] < H * 0.36 else BRASS[2])
+            elif mask[Y, X] and abs(top[Y, X] - 0.42) < 0.05 and (X // K) % 3:
+                t.fput(X, Y, RUNE[2], 200)
+            elif mask[Y, X] and top[Y, X] > 1 and abs(ys[Y, X] - H * 0.66) < K * 0.5:
+                t.fput(X, Y, BRASS[3] if abs(ex[Y, X]) < 0.6 else BRASS[2])
+    gui_sprite("bestiary_plinth", t)
+
+    # Шестиугольники Плетения вдвое плотнее: заливка под окраску с мягким объёмом и чернильная кайма.
+    for name, ring in (("weave_hex", False), ("weave_hex_ring", True)):
+        t = Tex(817 + ring, 56, 64)
+        W, H, K = t.W, t.H, t.k
+        cx, cy = (W - 1) / 2, (H - 1) / 2
+        R = H / 2 - 0.5
+        for Y in range(H):
+            for X in range(W):
+                dx, dy = abs(X - cx), abs(Y - cy)
+                inside = dy <= R and dx <= R * math.sqrt(3) / 2 and dx * 0.5 + dy * math.sqrt(3) / 2 <= R * math.sqrt(3) / 2 * 1.0
+                if not inside:
+                    continue
+                dist = R * math.sqrt(3) / 2 - max(dx, dx * 0.5 + dy * math.sqrt(3) / 2)
+                if ring:
+                    if dist < 2.2 * K:
+                        t.fput(X, Y, 0xFFFFFF)
+                else:
+                    shade = 255 - int(max(0, 6 - dist / K) * 10) - (8 if Y > cy + R * 0.4 else 0) + (10 if Y < cy - R * 0.4 else 0)
+                    shade = max(150, min(255, shade))
+                    t.fput(X, Y, (shade << 16) | (shade << 8) | shade)
+        t.img.save(RES / "textures" / "gui" / f"{name}.png")
+        OWNED.append(f"gui/{name}")
+
+
+# ---------- Знаки эссенций (п. 4.62) ----------
+# Векторные знаки в клетке 18×18 (шрифт объявляет высоту 9 — в тексте и GUI знак того же размера, но вдвое чётче).
+# Смысл и силуэт — прежние (маски 7×7 из GenAssets), рисунок — заново: круги, кольца, штрихи в 2 пикселя, многоугольники
+# и дуги, сэмплированные 4×4 на пиксель; объём — «подушкой» по расстоянию до края со светом сверху слева, тонкая обводка
+# тёмным тоном того же цвета (у тёмных эссенций — светлым), диагональные углы обводки полупрозрачные.
+
+def _gx_cap(X, Y, a, b, r):
+    ax, ay = a
+    bx, by = b
+    dx, dy = bx - ax, by - ay
+    t = np.clip(((X - ax) * dx + (Y - ay) * dy) / (dx * dx + dy * dy + 1e-9), 0.0, 1.0)
+    return np.hypot(X - ax - t * dx, Y - ay - t * dy) <= r
+
+
+class GX:
+    """Фигуры знака: функции (X, Y) → маска на сетке подвыборок; координаты — пиксели клетки 18×18 (центр — 9, 9)."""
+
+    @staticmethod
+    def circle(cx, cy, r):
+        return lambda X, Y: (X - cx) ** 2 + (Y - cy) ** 2 <= r * r
+
+    @staticmethod
+    def ring(cx, cy, r, w):
+        return lambda X, Y: np.abs(np.hypot(X - cx, Y - cy) - r) <= w / 2
+
+    @staticmethod
+    def line(x0, y0, x1, y1, w):
+        return lambda X, Y: _gx_cap(X, Y, (x0, y0), (x1, y1), w / 2)
+
+    @staticmethod
+    def path(pts, w, closed=False):
+        segs = list(zip(pts, pts[1:] + (pts[:1] if closed else [])))
+
+        def f(X, Y):
+            m = np.zeros(X.shape, bool)
+            for a, b in segs:
+                m |= _gx_cap(X, Y, a, b, w / 2)
+            return m
+        return f
+
+    @staticmethod
+    def poly(pts):
+        def f(X, Y):
+            inside = np.zeros(X.shape, bool)
+            j = len(pts) - 1
+            for i in range(len(pts)):
+                (xi, yi), (xj, yj) = pts[i], pts[j]
+                cross = (yi > Y) != (yj > Y)
+                inside ^= cross & (X < (xj - xi) * (Y - yi) / (yj - yi + 1e-9) + xi)
+                j = i
+            return inside
+        return f
+
+    @staticmethod
+    def ellipse(cx, cy, rx, ry, ang=0.0):
+        c, s = math.cos(math.radians(ang)), math.sin(math.radians(ang))
+
+        def f(X, Y):
+            dx, dy = X - cx, Y - cy
+            u, v = dx * c + dy * s, -dx * s + dy * c
+            return (u / rx) ** 2 + (v / ry) ** 2 <= 1
+        return f
+
+    @staticmethod
+    def rect(x0, y0, x1, y1, rad=0.0):
+        def f(X, Y):
+            cx, cy = np.clip(X, x0 + rad, x1 - rad), np.clip(Y, y0 + rad, y1 - rad)
+            return (X >= x0) & (X <= x1) & (Y >= y0) & (Y <= y1) & ((X - cx) ** 2 + (Y - cy) ** 2 <= rad * rad + 1e-9)
+        return f
+
+    @staticmethod
+    def arc(cx, cy, r, a0, a1, w, n=24):
+        """Дуга от a0 до a1 градусов (0 — вправо; ось y вниз, так что рост угла — по часовой), концы скруглены."""
+        pts = [(cx + r * math.cos(math.radians(a0 + (a1 - a0) * i / n)), cy + r * math.sin(math.radians(a0 + (a1 - a0) * i / n)))
+               for i in range(n + 1)]
+        return GX.path(pts, w)
+
+    @staticmethod
+    def wave(x0, y0, x1, y1, amp, periods, w, phase=0.0):
+        L = math.hypot(x1 - x0, y1 - y0)
+        nx, ny = -(y1 - y0) / L, (x1 - x0) / L
+        pts = []
+        for i in range(33):
+            t = i / 32
+            o = amp * math.sin(t * periods * 2 * math.pi + phase)
+            pts.append((x0 + (x1 - x0) * t + nx * o, y0 + (y1 - y0) * t + ny * o))
+        return GX.path(pts, w)
+
+    @staticmethod
+    def star(cx, cy, R, r, n=5, rot=-90.0):
+        pts = [(cx + (R if i % 2 == 0 else r) * math.cos(math.radians(rot + 180 * i / n)),
+                cy + (R if i % 2 == 0 else r) * math.sin(math.radians(rot + 180 * i / n))) for i in range(2 * n)]
+        return GX.poly(pts)
+
+    @staticmethod
+    def lens(cx, cy, hw, hh, shrink=0.0):
+        """«Миндаль» шириной 2·hw и высотой 2·hh — пересечение двух кругов; shrink уменьшает радиус (для контура)."""
+        R = (hw * hw + hh * hh) / (2 * hh)
+        o = R - hh
+        r = R - shrink
+        return lambda X, Y: (np.hypot(X - cx, Y - cy - o) <= r) & (np.hypot(X - cx, Y - cy + o) <= r)
+
+
+def essence_glyph_specs():
+    """Знак каждой эссенции: список операций ("+" — добавить, "-" — вырезать, число — тон палитры 0…5 поверх)."""
+    G = GX
+    up_tri = [(9, 2.6), (15.3, 14.8), (2.7, 14.8)]
+    down_tri = [(2.7, 3.2), (15.3, 3.2), (9, 15.4)]
+    specs = {
+        # Уровень 1 — алхимические треугольники, квадрат и звезда хаоса
+        "ignis": [("+", G.path(up_tri, 2.0, closed=True)), ("+", G.circle(9, 11.4, 1.9)),
+                  ("+", G.poly([(9, 6.6), (10.8, 10.9), (7.2, 10.9)])), (5, G.circle(8.6, 11.2, 0.8))],
+        "aqua": [("+", G.path(down_tri, 2.0, closed=True)), ("+", G.circle(9, 9.0, 1.8)),
+                 ("+", G.poly([(9, 5.4), (10.6, 8.4), (7.4, 8.4)])), (5, G.circle(8.5, 8.8, 0.7))],
+        "terra": [("+", G.path(down_tri, 2.0, closed=True)), ("+", G.line(4.9, 7.5, 13.1, 7.5, 2.0))],
+        "ventus": [("+", G.path(up_tri, 2.0, closed=True)), ("+", G.line(5.0, 10.5, 13.0, 10.5, 2.0))],
+        "ordo": [("+", G.path([(3.2, 3.2), (14.8, 3.2), (14.8, 14.8), (3.2, 14.8)], 2.0, closed=True)),
+                 ("+", G.poly([(9, 6.2), (11.8, 9), (9, 11.8), (6.2, 9)])), (5, G.poly([(9, 6.2), (9, 9), (6.2, 9)]))],
+        "chaos": [("+", G.circle(9, 9, 2.0))]
+        + [("+", G.line(9 + 1.8 * math.cos(a), 9 + 1.8 * math.sin(a), 9 + 5.6 * math.cos(a), 9 + 5.6 * math.sin(a), 1.3))
+           for a in (math.radians(45 * k) for k in range(8))]
+        + [("+", G.poly([(9 + 7.5 * math.cos(a), 9 + 7.5 * math.sin(a)),
+                         (9 + 5.2 * math.cos(a) - 1.35 * math.sin(a), 9 + 5.2 * math.sin(a) + 1.35 * math.cos(a)),
+                         (9 + 5.2 * math.cos(a) + 1.35 * math.sin(a), 9 + 5.2 * math.sin(a) - 1.35 * math.cos(a))]))
+           for a in (math.radians(45 * k) for k in range(8))],
+        # Уровень 2
+        "vita": [("+", G.circle(6.2, 6.7, 3.3)), ("+", G.circle(11.8, 6.7, 3.3)),
+                 ("+", G.poly([(3.0, 7.7), (15.0, 7.7), (9, 15.2)])), (5, G.ellipse(5.6, 5.6, 1.2, 0.7, -35))],
+        "lux": [("+", G.circle(9, 9, 3.1))]
+        + [("+", G.line(9 + 5.0 * math.cos(a), 9 + 5.0 * math.sin(a), 9 + (7.4 if k % 2 == 0 else 6.6) * math.cos(a),
+                        9 + (7.4 if k % 2 == 0 else 6.6) * math.sin(a), 1.8 if k % 2 == 0 else 1.5))
+           for k, a in ((k, math.radians(45 * k)) for k in range(8))] + [(5, G.circle(8.2, 8.2, 1.1))],
+        "gelum": [("+", G.line(9 + 7 * math.cos(a), 9 + 7 * math.sin(a), 9 - 7 * math.cos(a), 9 - 7 * math.sin(a), 1.5))
+                  for a in (math.radians(90 + 60 * k) for k in range(3))]
+        + [("+", G.line(9 + 4.4 * math.cos(a), 9 + 4.4 * math.sin(a), 9 + 4.4 * math.cos(a) + 2.2 * math.cos(a + s),
+                        9 + 4.4 * math.sin(a) + 2.2 * math.sin(a + s), 1.2))
+           for a in (math.radians(90 + 60 * k) for k in range(6)) for s in (0.8, -0.8)] + [("+", G.circle(9, 9, 1.6))],
+        "saxum": [("+", G.poly([(3.2, 13.8), (2.6, 9.4), (4.6, 5.6), (8.4, 3.6), (12.6, 4.4), (15.2, 7.8), (15.4, 12.4),
+                                (12.8, 14.8), (6.0, 15.2)])),
+                  (4, G.poly([(4.6, 5.6), (8.4, 3.6), (12.6, 4.4), (11.0, 7.0), (6.4, 7.6)])),
+                  (2, G.poly([(15.2, 7.8), (15.4, 12.4), (12.8, 14.8), (11.2, 11.0)])),
+                  ("-", G.path([(8.6, 3.6), (9.6, 6.8), (8.4, 9.2), (9.4, 11.4)], 0.9))],
+        "motus": [("+", G.path([(3.8, 3.4), (8.8, 9), (3.8, 14.6)], 2.2)), ("+", G.path([(9.4, 3.4), (14.4, 9), (9.4, 14.6)], 2.2))],
+        "vacuum": [("+", G.ring(9, 9, 6.0, 2.0))]
+        + [("+", G.line(9 + 4.6 * math.cos(a), 9 + 4.6 * math.sin(a), 9 + 3.0 * math.cos(a), 9 + 3.0 * math.sin(a), 1.4))
+           for a in (math.radians(90 * k) for k in range(4))],
+        "venenum": [("+", G.circle(8.2, 11.2, 4.4)), ("+", G.poly([(8.2, 2.6), (12.1, 9.4), (4.3, 9.4)])),
+                    ("-", G.circle(6.8, 11.6, 1.2)), ("+", G.circle(13.6, 4.4, 1.3)), ("+", G.circle(15.0, 8.0, 0.9)),
+                    (5, G.circle(9.6, 13.0, 0.8))],
+        "potentia": [("+", G.poly([(10.4, 2.0), (14.2, 2.0), (10.6, 7.4), (13.8, 7.4), (6.2, 15.8), (8.6, 9.8), (4.8, 9.8)])),
+                     (5, G.poly([(10.4, 2.0), (11.4, 2.0), (7.6, 9.2), (6.4, 9.2)]))],
+        "cinis": [("+", G.ellipse(9, 15.6, 6.8, 5.4)), ("-", G.rect(0, 15.4, 18, 18)),
+                  ("+", G.circle(5.6, 5.0, 1.0)), ("+", G.circle(10.6, 3.2, 0.9)), ("+", G.circle(8.6, 7.2, 1.1)),
+                  ("+", G.circle(13.2, 6.6, 0.8)), (2, G.ellipse(11.4, 14.2, 2.4, 1.0))],
+        "vapor": [("+", G.wave(x, 11.4, x, 2.6, 1.0, 1.0, 1.5)) for x in (5.0, 9.0, 13.0)]
+        + [("+", G.line(3.0, 14.4, 15.0, 14.4, 2.0))],
+        "pulvis": [("+", G.circle(x, y, 1.1)) for (y, xs) in ((3.4, (9,)), (7.3, (7, 11)), (11.2, (5, 9, 13)), (15.1, (3, 7, 11, 15)))
+                   for x in xs],
+        "tempestas": [("+", G.circle(6.0, 7.8, 2.8)), ("+", G.circle(10.0, 6.0, 3.6)), ("+", G.circle(13.4, 8.4, 2.4)),
+                      ("+", G.rect(3.2, 7.8, 15.8, 10.8, 1.3)), (2, G.rect(3.2, 9.8, 15.8, 10.8)),
+                      ("+", G.line(5.6, 13.0, 4.6, 15.6, 1.3)), ("+", G.line(9.4, 13.0, 8.4, 15.6, 1.3)),
+                      ("+", G.line(13.2, 13.0, 12.2, 15.6, 1.3))],
+        # Уровень 3
+        "herba": [("+", G.path([(9, 15.0), (9, 10.6), (9.6, 7.6)], 1.6)), ("+", G.ellipse(5.8, 8.6, 3.4, 1.7, 35)),
+                  ("+", G.ellipse(12.4, 5.8, 3.6, 1.8, -40)), ("+", G.line(5.0, 15.4, 13.0, 15.4, 1.6)),
+                  (2, G.line(8.4, 10.6, 3.6, 7.2, 0.6)), (2, G.line(9.8, 7.8, 14.8, 3.8, 0.6))],
+        "bestia": [("+", G.ellipse(9, 12.4, 4.1, 3.1)), ("+", G.circle(9, 15.0, 1.6)), ("+", G.circle(3.9, 8.0, 1.5)),
+                   ("+", G.circle(7.0, 4.6, 1.5)), ("+", G.circle(11.0, 4.6, 1.5)), ("+", G.circle(14.1, 8.0, 1.5)),
+                   (5, G.ellipse(7.6, 11.4, 1.4, 0.8))],
+        "metallum": [("+", G.poly([(5.4, 6.4), (12.6, 6.4), (11.2, 2.6), (6.8, 2.6)])),
+                     ("+", G.poly([(2.4, 15.2), (15.6, 15.2), (13.6, 8.0), (4.4, 8.0)])),
+                     (5, G.poly([(6.8, 2.6), (11.2, 2.6), (11.6, 3.6), (6.4, 3.6)])),
+                     (5, G.poly([(4.4, 8.0), (13.6, 8.0), (13.9, 9.2), (4.1, 9.2)])),
+                     (2, G.poly([(13.6, 8.0), (15.6, 15.2), (14.2, 15.2), (12.6, 9.4)]))],
+        "vitrum": [("+", G.path([(9, 2.4), (15.6, 9), (9, 15.6), (2.4, 9)], 1.8, closed=True)),
+                   ("+", G.poly([(9, 5.8), (12.2, 9), (9, 12.2), (5.8, 9)])), (5, G.poly([(9, 5.8), (9, 9), (5.8, 9)])),
+                   (2, G.poly([(12.2, 9), (9, 12.2), (9, 9)]))],
+        "mors": [("+", G.circle(9, 7.6, 5.7)), ("+", G.rect(5.6, 10.4, 12.4, 15.4, 1.2)),
+                 ("-", G.circle(6.7, 8.2, 1.7)), ("-", G.circle(11.3, 8.2, 1.7)), ("-", G.poly([(9, 10.2), (8.0, 12.0), (10.0, 12.0)])),
+                 ("-", G.line(7.8, 13.6, 7.8, 16, 0.8)), ("-", G.line(10.2, 13.6, 10.2, 16, 0.8))],
+        "umbra": [("+", G.circle(9.0, 9.0, 6.6)), ("-", G.circle(12.2, 7.2, 5.6)), ("+", G.star(13.4, 12.6, 2.0, 0.6, n=4)),
+                  ("+", G.circle(15.0, 4.0, 0.8))],
+        "mens": [("+", G.lens(9, 9, 7.4, 4.8)), ("-", G.lens(9, 9, 7.4, 4.8, shrink=1.5)), ("+", G.circle(9, 9, 2.1)),
+                 ("-", G.circle(9, 9, 0.8)), ("+", G.line(9, 2.0, 9, 3.0, 1.2)), ("+", G.line(4.6, 3.6, 5.2, 4.6, 1.2)),
+                 ("+", G.line(13.4, 3.6, 12.8, 4.6, 1.2))],
+        "machina": [("+", G.circle(9, 9, 4.8))]
+        + [("+", G.line(9 + 4 * math.cos(a), 9 + 4 * math.sin(a), 9 + 6.4 * math.cos(a), 9 + 6.4 * math.sin(a), 2.6))
+           for a in (math.radians(22.5 + 45 * k) for k in range(8))] + [("-", G.circle(9, 9, 1.9))],
+        "fames": [("+", G.rect(2.6, 3.0, 15.4, 6.4, 1.4)), ("+", G.poly([(3.4, 6), (6.2, 6), (4.8, 10.6)])),
+                  ("+", G.poly([(7.4, 6), (10.6, 6), (9, 11.4)])), ("+", G.poly([(11.8, 6), (14.6, 6), (13.2, 10.6)])),
+                  ("+", G.rect(2.6, 12.4, 15.4, 15.6, 1.4)), ("+", G.poly([(5.4, 12.8), (8.0, 12.8), (6.7, 9.8)])),
+                  ("+", G.poly([(10.0, 12.8), (12.6, 12.8), (11.3, 9.8)]))],
+        "tutela": [("+", G.path([(3.2, 3.0), (14.8, 3.0), (14.8, 8.6), (9, 15.6), (3.2, 8.6)], 1.8, closed=True)),
+                   ("+", G.line(9, 5.6, 9, 11.6, 1.8)), ("+", G.line(6.2, 7.8, 11.8, 7.8, 1.8))],
+        "telum": [("+", G.poly([(9, 1.8), (13.0, 8.4), (9.9, 7.2), (8.1, 7.2), (5.0, 8.4)])), ("+", G.line(9, 7, 9, 15.6, 1.8)),
+                  ("+", G.line(9, 12.6, 6.4, 15.6, 1.3)), ("+", G.line(9, 12.6, 11.6, 15.6, 1.3)), (5, G.poly([(9, 1.8), (9, 7.2), (7.0, 7.4)]))],
+        "iter": [("+", G.line(2.8, 15.2, 4.4, 13.6, 1.8)), ("+", G.line(6.0, 12.0, 7.6, 10.4, 1.8)),
+                 ("+", G.line(9.2, 8.8, 12.4, 5.6, 1.8)), ("+", G.poly([(15.6, 2.4), (15.6, 9.6), (8.4, 2.4)]))],
+        "magia": [("+", G.star(9, 9.6, 7.4, 3.0)), ("+", G.star(15.0, 3.2, 2.0, 0.5, n=4)), ("+", G.star(3.0, 3.4, 1.5, 0.45, n=4)),
+                  (5, G.poly([(9, 2.2), (9, 9.6), (6.6, 7.2)]))],
+        # Уровень 4
+        "homo": [("+", G.circle(9, 3.8, 2.2)), ("+", G.line(9, 6.6, 9, 11.2, 2.2)),
+                 ("+", G.path([(4.0, 10.0), (5.6, 7.8), (12.4, 7.8), (14.0, 10.0)], 1.6)),
+                 ("+", G.line(9, 10.8, 5.6, 15.6, 1.8)), ("+", G.line(9, 10.8, 12.4, 15.6, 1.8))],
+        "faber": [("+", G.rect(3.0, 2.8, 15.0, 7.2, 0.8)), ("+", G.line(9, 7, 9, 15.8, 2.2)), (5, G.rect(3.6, 3.2, 14.4, 3.9)),
+                  (2, G.rect(3.0, 2.8, 4.2, 7.2)), (1, G.rect(7.4, 11.8, 10.6, 12.5)), (1, G.rect(7.4, 13.8, 10.6, 14.5))],
+        "anima": [("+", G.circle(9, 11.4, 4.4)), ("+", G.poly([(4.7, 10.6), (13.3, 10.6), (10.8, 2.2)])),
+                  (5, G.circle(9, 12.0, 2.1)), (5, G.poly([(7.1, 11.6), (10.9, 11.6), (10.2, 7.4)]))],
+        "larva": [("+", G.circle(9, 7.6, 5.4)), ("+", G.rect(3.6, 7.6, 14.4, 13.6)),
+                  ("+", G.circle(4.95, 13.6, 1.35)), ("+", G.circle(9, 13.6, 1.35)), ("+", G.circle(13.05, 13.6, 1.35)),
+                  ("-", G.circle(6.97, 15.0, 1.1)), ("-", G.circle(11.03, 15.0, 1.1)),
+                  ("-", G.ellipse(7.0, 7.6, 1.1, 1.6)), ("-", G.ellipse(11.0, 7.6, 1.1, 1.6)), ("-", G.ellipse(9, 11.0, 1.0, 0.7))],
+        "corruptio": [("+", G.ellipse(9, 6.4, 6.6, 4.4)), ("+", G.line(4.6, 8, 4.6, 12.4, 2.2)), ("+", G.circle(4.6, 12.8, 1.3)),
+                      ("+", G.line(9, 9, 9, 14.6, 2.4)), ("+", G.circle(9, 15.0, 1.5)),
+                      ("+", G.line(13.2, 8, 13.2, 10.8, 2.0)), ("+", G.circle(13.2, 11.2, 1.2)), (5, G.ellipse(6.6, 4.6, 2.0, 0.9, -15))],
+        "alienum": [("+", G.circle(9, 9.6, 2.3)), ("-", G.circle(9, 9.6, 0.8)), ("+", G.line(9, 2.4, 9, 8.0, 1.7)),
+                    ("+", G.line(4.0, 2.8, 7.4, 8.4, 1.7)), ("+", G.line(14.0, 2.8, 10.6, 8.4, 1.7)),
+                    ("+", G.line(7.8, 11.2, 4.8, 15.6, 1.7)), ("+", G.line(10.2, 11.2, 13.2, 15.6, 1.7))],
+        "tempus": [("+", G.rect(3.0, 2.0, 15.0, 4.0, 0.8)), ("+", G.rect(3.0, 14.0, 15.0, 16.0, 0.8)),
+                   ("+", G.path([(4.6, 4), (8.2, 9), (4.6, 14)], 1.3)), ("+", G.path([(13.4, 4), (9.8, 9), (13.4, 14)], 1.3)),
+                   ("+", G.poly([(6.4, 5.4), (11.6, 5.4), (9, 8.4)])), ("+", G.poly([(9, 10.6), (12.2, 14), (5.8, 14)])),
+                   ("+", G.line(8.5, 8.4, 8.5, 12.4, 0.8))],
+        "avaritia": [("+", G.circle(9, 9, 6.6)), ("-", G.ring(9, 9, 5.0, 0.8)),
+                     ("+", G.poly([(9, 5.6), (11.6, 9), (9, 12.4), (6.4, 9)])), (5, G.poly([(9, 5.6), (9, 9), (6.4, 9)])),
+                     (5, G.ellipse(6.0, 5.2, 1.4, 0.7, -40))],
+        "sensus": [("+", G.rect(4.6, 8.6, 13.6, 15.6, 2.4))]
+        + [("+", G.line(x, 9.0, x, top, 1.8)) for (x, top) in ((6.0, 4.6), (9.0, 2.8), (12.0, 4.2))]
+        + [("+", G.line(5.0, 12.4, 2.6, 9.4, 1.8)), ("-", G.circle(9.1, 12.2, 1.3))],
+        "esca": [("+", G.circle(6.8, 10.6, 4.4)), ("+", G.circle(11.2, 10.6, 4.4)), ("+", G.circle(9, 11.6, 4.4)),
+                 ("+", G.line(9, 7.0, 9.8, 3.0, 1.2)), ("+", G.ellipse(12.4, 4.0, 2.4, 1.1, -25)), (5, G.ellipse(5.6, 9.0, 1.3, 0.8, -40))],
+        "pannus": [("+", G.rect(3.4, 2.4, 14.6, 4.8, 1.0)), ("+", G.rect(3.4, 13.2, 14.6, 15.6, 1.0)), ("+", G.rect(5.2, 4.8, 12.8, 13.2)),
+                   (1, G.rect(5.2, 6.4, 12.8, 7.0)), (1, G.rect(5.2, 8.6, 12.8, 9.2)), (1, G.rect(5.2, 10.8, 12.8, 11.4))],
+        "unknown": [("+", G.arc(9, 6.4, 3.4, 180, 405, 2.0)), ("+", G.path([(11.4, 8.8), (9, 10.4), (9, 11.8)], 2.0)),
+                    ("+", G.circle(9, 14.6, 1.3))],
+    }
+    return specs
+
+
+def essence_list():
+    """Эссенции мода в порядке атласа — из tools/GenAssets.java (там же цвета и формулы)."""
+    src = pathlib.Path("tools/GenAssets.java").read_text(encoding="utf-8")
+    body = src[src.index("static final String[][] ESSENCES"):]
+    body = body[:body.index("};")]
+    return [(m.group(1), int(m.group(2), 16)) for m in re.finditer(r'\{"(\w+)", "([0-9A-Fa-f]{6})"', body)]
+
+
+def render_glyph(ops, color, S=18, ss=4):
+    """Знак размером S×S (дизайн — 18×18) как RGBA-массив: заливка тонами цвета эссенции, обводка, блик."""
+    o = (np.arange(S * ss) + 0.5) / ss * (18.0 / S)
+    X, Y = np.meshgrid(o, o)
+    inside = np.zeros(X.shape, bool)
+    tones = []
+    for op, f in ops:
+        m = f(X, Y)
+        if op == "+":
+            inside |= m
+        elif op == "-":
+            inside &= ~m
+        else:
+            tones.append((op, m))
+    cov = lambda m: m.reshape(S, ss, S, ss).mean(axis=(1, 3))
+    shape = cov(inside) >= 0.5
+    # расстояние до края (по 4 соседям) → карта высот → свет сверху слева
+    d = np.zeros((S, S))
+    cur, k = shape.copy(), 0
+    while cur.any():
+        k += 1
+        d[cur] = k
+        p = np.pad(cur, 1)
+        cur = cur & p[:-2, 1:-1] & p[2:, 1:-1] & p[1:-1, :-2] & p[1:-1, 2:]
+    diff, spec = light(np.sqrt(np.minimum(d, 4.0)), 1.1, wrap=False)
+    r, g, b = (color >> 16) & 255, (color >> 8) & 255, color & 255
+    luma = 0.299 * r + 0.587 * g + 0.114 * b
+    # тёмные эссенции (Тень, Смерть, Хаос…) светлее заливкой: тёмная обводка видна и на пергаменте, и в подсказке
+    lift = max(0.0, min(0.34, (112 - luma) / 112 * 0.6))
+    pal = hue_shift_pal(ramp_from(mix(color, 0xFFFFFF, lift)))
+    v = 0.3 + 0.7 * diff
+    tone = np.clip(np.round(0.4 + v * 3.6 + spec * 1.6), 1, 5).astype(int)
+    for t, m in tones:
+        tone[cov(m) >= 0.5] = t
+    out = np.zeros((S, S, 4), np.uint8)
+    for yy in range(S):
+        for xx in range(S):
+            if shape[yy, xx]:
+                out[yy, xx] = rgba(pal[tone[yy, xx]])
+    # обводка: по сторонам — плотная, только по диагонали — полупрозрачная (сглаживает ступеньки)
+    line = mix(0x0C0810, color, 0.22) if lift > 0 else mix(0x140E0A, color, 0.3)
+    p = np.pad(shape, 1)
+    orth = p[:-2, 1:-1] | p[2:, 1:-1] | p[1:-1, :-2] | p[1:-1, 2:]
+    diag = p[:-2, :-2] | p[:-2, 2:] | p[2:, :-2] | p[2:, 2:]
+    out[~shape & orth] = rgba(line)
+    out[~shape & ~orth & diag] = rgba(line, 150)
+    return out
+
+
+def essence_glyphs():
+    """Атлас знаков (п. 4.62) — клетки 18×18, 8 в ряд, последняя — «неизвестная эссенция»; поверх атласа GenAssets."""
+    specs = essence_glyph_specs()
+    ess = essence_list() + [("unknown", 0x8C8272)]
+    missing = [e for e, _ in ess if e not in specs]
+    assert not missing, f"нет знака: {missing}"
+    assert len(specs) == len(ess), sorted(set(specs) - {e for e, _ in ess})
+    cols, C = 8, 18
+    rows = (len(ess) + cols - 1) // cols
+    atlas = np.zeros((rows * C, cols * C, 4), np.uint8)
+    for i, (e, color) in enumerate(ess):
+        atlas[(i // cols) * C:(i // cols + 1) * C, (i % cols) * C:(i % cols + 1) * C] = render_glyph(specs[e], color)
+    Image.fromarray(atlas, "RGBA").save(RES / "textures" / "font" / "essences.png")
+    OWNED.append("font/essences")
+    return ess, specs
+
+
+def accessory_slot_icons():
+    """Силуэты пустых гнёзд аксессуаров (п. 4.63) — как силуэты брони в ванильных слотах: тёмно-серые, полупрозрачные.
+    Голова — монокль на цепочке, шея — амулет на цепи, кольцо — кольцо с камнем."""
+    G = GX
+    shapes = {
+        "accessory_head": [("+", G.ring(9.0, 7.0, 4.2, 1.4)), ("+", G.circle(4.6, 10.6, 0.7)), ("+", G.circle(3.8, 12.4, 0.7)),
+                           ("+", G.circle(3.6, 14.3, 0.7)), ("+", G.line(12.2, 3.8, 13.6, 2.4, 1.2))],
+        "accessory_neck": [("+", G.path([(3.0, 2.0), (5.6, 7.6), (8.0, 9.6)], 1.1)), ("+", G.path([(13.0, 2.0), (10.4, 7.6), (8.0, 9.6)], 1.1)),
+                           ("+", G.poly([(8.0, 9.0), (11.0, 12.0), (8.0, 15.6), (5.0, 12.0)])), ("-", G.poly([(8.0, 11.0), (9.2, 12.2), (8.0, 13.6), (6.8, 12.2)]))],
+        "accessory_ring": [("+", G.ring(8.0, 10.0, 4.4, 1.8)), ("+", G.poly([(8.0, 1.0), (10.6, 3.4), (8.0, 6.0), (5.4, 3.4)])),
+                           ("-", G.poly([(8.0, 2.6), (9.0, 3.4), (8.0, 4.4), (7.0, 3.4)]))],
+    }
+    ss = 4
+    o = (np.arange(16 * ss) + 0.5) / ss
+    X, Y = np.meshgrid(o, o)
+    for name, ops in shapes.items():
+        inside = np.zeros(X.shape, bool)
+        for op, f in ops:
+            m = f(X, Y)
+            inside = inside | m if op == "+" else inside & ~m
+        cov = inside.reshape(16, ss, 16, ss).mean(axis=(1, 3))
+        img = np.zeros((16, 16, 4), np.uint8)
+        img[cov >= 0.5] = (0x37, 0x37, 0x37, 150)
+        out = RES / "textures" / "gui" / (name + ".png")
+        Image.fromarray(img, "RGBA").save(out)
+        OWNED.append("gui/" + name)
+
+
+def essence_crystals(ess, specs):
+    """Кристалл эссенции (п. 4.62): серый гранёный кристалл (красится в цвет эссенции, tintindex 0) и метка-знак своей
+    эссенции в правом нижнем углу (слой 1, не красится) — переопределения по свойству arcanum:essence = (номер + 1) / 64."""
+    for e, color in ess:
+        if e == "unknown":
+            continue
+        img = np.zeros((32, 32, 4), np.uint8)
+        # подложка-ярлык: тёмный скруглённый квадрат с ободком в тон эссенции
+        ys, xs = np.mgrid[0:32, 0:32] + 0.5
+        inside = GX.rect(16.6, 16.6, 31.4, 31.4, 4.0)(xs, ys)
+        rim = inside & ~GX.rect(17.6, 17.6, 30.4, 30.4, 3.2)(xs, ys)
+        img[inside] = rgba(mix(0x120E0A, color, 0.18), 235)
+        img[rim] = rgba(mix(0x2A2018, color, 0.55))
+        g = render_glyph(specs[e], color, S=14)
+        a = g[..., 3:4].astype(float) / 255
+        sub = img[17:31, 17:31].astype(float)
+        img[17:31, 17:31] = (g * a + sub * (1 - a)).astype(np.uint8)
+        name = f"item/essence_badge_{e}"
+        out = RES / "textures" / (name + ".png")
+        Image.fromarray(img, "RGBA").save(out)
+        OWNED.append(name)
+        (RES / "models" / "item" / f"essence_crystal_{e}.json").write_text(json.dumps(
+            {"parent": "minecraft:item/generated",
+             "textures": {"layer0": "arcanum:item/essence_crystal", "layer1": f"arcanum:{name}"}}, indent=2) + "\n",
+            encoding="utf-8", newline="\n")
+    overrides = [{"predicate": {"arcanum:essence": round((i + 1) / 64 - 0.5 / 64, 6)}, "model": f"arcanum:item/essence_crystal_{e}"}
+                 for i, (e, _) in enumerate(ess) if e != "unknown"]
+    (RES / "models" / "item" / "essence_crystal.json").write_text(json.dumps(
+        {"parent": "minecraft:item/generated", "textures": {"layer0": "arcanum:item/essence_crystal"}, "overrides": overrides},
+        indent=2) + "\n", encoding="utf-8", newline="\n")
+
+
+# ---------- совпадающие грани в моделях блоков (п. 4.64) ----------
+# Как в GenGeo (п. 4.63): две грани элементов в одной плоскости, смотрящие в одну сторону и перекрывающиеся,
+# рисуются «наперегонки» — пиксели мигают (особенно у моделей Blender, где у каждой грани свой остров текстуры).
+# Перед записью модели грань меньшего элемента сдвигается на ELEM_EPS: внутрь, если элемент сидит внутри большего
+# (торец ножки в столешнице), иначе наружу (накладка поверх). Считаются только грани, которые у элемента есть.
+ELEM_EPS = 0.02
+_ELEM_DIRS = {"north": (2, -1), "south": (2, 1), "west": (0, -1), "east": (0, 1), "down": (1, -1), "up": (1, 1)}
+
+
+def _elem_rot(el):
+    r = el.get("rotation")
+    if not r:
+        return np.eye(3), np.zeros(3)
+    a = math.radians(r["angle"])
+    c, s = math.cos(a), math.sin(a)
+    R = {"x": [[1, 0, 0], [0, c, -s], [0, s, c]], "y": [[c, 0, s], [0, 1, 0], [-s, 0, c]],
+         "z": [[c, -s, 0], [s, c, 0], [0, 0, 1]]}[r["axis"]]
+    return np.array(R, float), np.array(r["origin"], float)
+
+
+def _elem_faces(elements):
+    out = []
+    for ei, el in enumerate(elements):
+        lo, hi = np.array(el["from"], float), np.array(el["to"], float)
+        R, o = _elem_rot(el)
+        for name in el.get("faces", {}):
+            axis, side = _ELEM_DIRS[name]
+            a1, a2 = [k for k in range(3) if k != axis]
+            area = (hi[a1] - lo[a1]) * (hi[a2] - lo[a2])
+            if area <= 1e-9:
+                continue
+            pts = []
+            for (u, v) in ((0, 0), (1, 0), (1, 1), (0, 1)):
+                q = np.zeros(3)
+                q[axis] = hi[axis] if side > 0 else lo[axis]
+                q[a1] = lo[a1] if u == 0 else hi[a1]
+                q[a2] = lo[a2] if v == 0 else hi[a2]
+                pts.append(R @ (q - o) + o)
+            n = np.zeros(3)
+            n[axis] = side
+            out.append({"ei": ei, "axis": axis, "side": side, "n": R @ n, "pts": np.array(pts), "area": area,
+                        "R": R, "o": o, "lo": lo, "hi": hi})
+    return out
+
+
+def _poly_overlap(n, P3, Q3):
+    o = P3[0]
+    u = P3[1] - o
+    u = u / np.linalg.norm(u)
+    v = np.cross(n, u)
+
+    def flat(pts):
+        P = [((p - o) @ u, (p - o) @ v) for p in pts]
+        s = sum(P[i][0] * P[i - 1][1] - P[i - 1][0] * P[i][1] for i in range(len(P)))
+        return P if s < 0 else P[::-1]
+
+    def clip(poly, a, b):
+        def inside(p):
+            return (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) >= -1e-9
+
+        def cut(p, q):
+            x1, y1, x2, y2, x3, y3, x4, y4 = p[0], p[1], q[0], q[1], a[0], a[1], b[0], b[1]
+            den = (x1 - x2) * (y3 - y4) - (y1 - y2) * (x3 - x4)
+            t = ((x1 - x3) * (y3 - y4) - (y1 - y3) * (x3 - x4)) / den
+            return (x1 + t * (x2 - x1), y1 + t * (y2 - y1))
+        res = []
+        for i in range(len(poly)):
+            cur, prev = poly[i], poly[i - 1]
+            if inside(cur):
+                if not inside(prev):
+                    res.append(cut(prev, cur))
+                res.append(cur)
+            elif inside(prev):
+                res.append(cut(prev, cur))
+        return res
+    poly, Q = flat(P3), flat(Q3)
+    for k in range(len(Q)):
+        if not poly:
+            return 0.0
+        poly = clip(poly, Q[k - 1], Q[k])
+    if len(poly) < 3:
+        return 0.0
+    return 0.5 * abs(sum(poly[i][0] * poly[i - 1][1] - poly[i - 1][0] * poly[i][1] for i in range(len(poly))))
+
+
+def coplanar_element_pairs(elements):
+    fs = _elem_faces(elements)
+    pairs = []
+    for i in range(len(fs)):
+        f = fs[i]
+        d = f["n"] @ f["pts"][0]
+        for j in range(i + 1, len(fs)):
+            g = fs[j]
+            if g["ei"] == f["ei"] or f["n"] @ g["n"] < 0.9999 or abs(g["n"] @ g["pts"][0] - d) > 1e-4:
+                continue
+            if _poly_overlap(f["n"], f["pts"], g["pts"]) > 0.01:
+                pairs.append((f, g))
+    return pairs
+
+
+def separate_coplanar_elements(name, elements):
+    moved = 0
+    for _ in range(6):
+        pairs = coplanar_element_pairs(elements)
+        if not pairs:
+            return moved
+        done = set()
+        for f, g in pairs:
+            small, big = (f, g) if f["area"] <= g["area"] else (g, f)
+            key = (small["ei"], small["axis"], small["side"])
+            if key in done:
+                continue
+            done.add(key)
+            el, k, side = elements[small["ei"]], small["axis"], small["side"]
+            mid = small["R"] @ ((small["lo"] + small["hi"]) / 2 - small["o"]) + small["o"]
+            loc = big["R"].T @ (mid - big["o"]) + big["o"]
+            thick = small["hi"][k] - small["lo"][k]
+            inner = bool(np.all(loc >= big["lo"] - 1e-6) and np.all(loc <= big["hi"] + 1e-6)) and thick > 4 * ELEM_EPS
+            step = -ELEM_EPS if inner else ELEM_EPS
+            frm, to = list(el["from"]), list(el["to"])
+            if side > 0:
+                to[k] = round(to[k] + step, 4)
+            else:
+                frm[k] = round(frm[k] - step, 4)
+            el["from"], el["to"] = frm, to
+            moved += 1
+    left = coplanar_element_pairs(elements)
+    assert not left, f"{name}: остались совпадающие грани: {len(left)}"
+    return moved
+
+
+def separate_all_models():
+    """Проход по всем JSON-моделям с элементами (assets и исходники Blender): разводит совпадающие грани."""
+    total, files = 0, 0
+    for base in (RES / "models", pathlib.Path("tools/blender/src")):
+        for path in sorted(base.rglob("*.json")):
+            if "entity" in path.parts or "geo" in path.parts:
+                continue  # модели существ и экипировки разводит GenGeo
+            data = json.loads(path.read_text(encoding="utf-8"))
+            els = data.get("elements")
+            if not els:
+                continue
+            moved = separate_coplanar_elements(path.stem, els)
+            if moved:
+                total += moved
+                files += 1
+                path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + chr(10), encoding="utf-8", newline=chr(10))
+    print(f"совпадающие грани: сдвинуто {total} в {files} моделях")
+
+
+# ---------- значки подробнее (п. 4.64): осколки, слитки, пергамент, посох голема ----------
+
+def shard_hd(name, pal):
+    """Осколок кристалла: гранёная призма остриём вверх-вправо со сколом у основания и малый осколок рядом. Грани
+    тонами: левая светлая, ребро — блик, правая в тени; остриё светлее, скол — тёмный излом."""
+    ic = Icon(seed_of(name))
+
+    def prism(x, y, s0, d, length, width, broken):
+        a, w = along((x, y), s0, d)
+        if a < 0 or a > length:
+            return None
+        tip = length * 0.72
+        half = width if a < tip else width * (length - a) / (length - tip)
+        if broken:  # неровный скол у основания
+            half *= min(1.0, 0.55 + a / 2.2 + 0.25 * math.sin(w * 5.0))
+        if abs(w) > half:
+            return None
+        if a > tip and abs(w) < half * 0.45:
+            return 5
+        if abs(w) < 0.45:
+            return 5 if a > 1.2 else 4
+        if w < 0:
+            return 4 if abs(w) < half * 0.7 else 3
+        return 2 if abs(w) < half * 0.7 else 1
+
+    def fn(x, y):
+        t = prism(x, y, (2.8, 12.6), (1, -1.0), 13.0, 2.7, True)
+        if t is not None:
+            return (pal, t)
+        # отдельный обломок справа снизу — треугольный, гранями так же
+        if poly(x, y, [(11.0, 14.6), (14.4, 13.8), (12.6, 10.8)]):
+            return (pal, 4 if x < 12.4 and y < 13.6 else 2)
+        return None
+    ic.shape(fn)
+    ic.render(name, glints=[(12, 3, 0xFFFFFF), (6, 9, 0xFFFFFF)])
+
+
+def ingot_hd(name, metal, accent=None, star=False):
+    """Слиток в три четверти, как ванильный: верхняя грань (светлая, с фаской), левый торец и передняя грань
+    (в тени), скошенные края; на верху — клеймо: светящаяся жилка (эфирная сталь, пустота) или звёздочка."""
+    ic = Icon(seed_of(name))
+    top = [(2.6, 7.4), (9.4, 4.2), (13.6, 6.0), (6.8, 9.2)]
+    front = [(6.8, 9.2), (13.6, 6.0), (13.8, 8.8), (7.0, 12.2)]
+    side = [(2.6, 7.4), (6.8, 9.2), (7.0, 12.2), (2.8, 10.2)]
+
+    def fn(x, y):
+        if poly(x, y, top):
+            # фаска по краям верха светлее
+            a, w = along((x, y), (2.6, 7.4), (6.8, 1.8))
+            edge = min(abs(w + 0.0), 99)
+            inner = poly(x, y, [(3.6, 7.4), (9.4, 4.8), (12.4, 6.1), (6.8, 8.6)])
+            return (metal, 4 if inner else 5)
+        if poly(x, y, front):
+            return (metal, 2 if y < 11.2 - (x - 7) * 0.48 else 1)
+        if poly(x, y, side):
+            return (metal, 3 if x < 6.2 else 2)
+        return None
+    ic.shape(fn)
+    if accent is not None:
+        acc = [accent] * 6
+        ic.shape(lambda x, y: (acc, 5) if capsule(x, y, (5.6, 7.1), (10.6, 4.9), 0.32) else None)
+    if star:
+        st = [0xFFFFFF] * 6
+        ic.shape(lambda x, y: (st, 5) if (abs(x - 8.3) < 0.35 and abs(y - 6.4) < 1.3) or (abs(y - 6.4) < 0.35 and abs(x - 8.3) < 1.3) else None)
+    ic.render(name, glints=[(4, 7, 0xFFFFFF), (12, 6, 0xFFFFFF)])
+
+
+def parchment_hd():
+    """Пергамент: лист с загнутыми углами (верх слева и низ справа — оборот темнее), строки, выцветшие края,
+    капля воска с оттиском."""
+    ic = Icon(seed_of("parchment"))
+    sheet = [(3.2, 2.4), (12.6, 1.8), (13.4, 12.6), (3.8, 14.2)]
+    curl_a = [(3.2, 2.4), (6.2, 2.2), (3.4, 5.2)]
+    curl_b = [(13.4, 12.6), (10.4, 13.2), (13.2, 9.8)]
+    wax = ramp_of(0xB02A2A)
+
+    def fn(x, y):
+        if poly(x, y, curl_a) or poly(x, y, curl_b):
+            return (PARCH, 1)
+        if poly(x, y, sheet):
+            if circ(x, y, 10.6, 11.2, 1.5):
+                return (wax, None)
+            row = (y - 4.3) % 1.9
+            if 4.6 < x < 11.8 and 3.8 < y < 10.2 and row < 0.45 and (x * 1.3 + y) % 4.4 > 0.8:
+                return ([0x3A2A1A] * 6, 0)
+            edge = min(x - 3.4, 13.0 - x, y - 2.4, 13.8 - y)
+            return (PARCH, 2 if edge < 0.7 else None)
+        return None
+    ic.shape(fn)
+    ic.render("item/parchment", glints=[(10, 10, 0xFFD0C0)])
+
+
+def golem_staff_hd():
+    """Посох голема: тёмное древко с латунными кольцами и обмоткой, навершие — каменная голова голема в латунной
+    оправе с синим глазом-камнем и двумя рожками."""
+    ic = Icon(seed_of("golem_staff"))
+    S, D = (2.2, 13.8), (1, -1)
+    stone = [0x2A2A30, 0x44444C, 0x5E5E68, 0x7A7A86, 0x9898A4, 0xB8B8C4]
+    eye = ramp_of(0x3A8FD8)
+
+    def fn(x, y):
+        a, w = along((x, y), S, D)
+        if circ(x, y, 11.6, 4.4, 1.3):
+            return (eye, 5 if circ(x, y, 11.2, 4.0, 0.5) else None)
+        if ring_at(x, y, 11.6, 4.4, 1.3, 2.3):
+            return (GOLD, None)
+        if rrect(x, y, 9.0, 1.8, 14.2, 7.0, 1.2):
+            return (stone, None)
+        if capsule(x, y, (9.4, 2.4), (8.6, 0.8), 0.45) or capsule(x, y, (13.8, 2.4), (14.8, 0.9), 0.45):
+            return (GOLD, None)  # рожки
+        if 0 <= a <= 11.2 and abs(w) <= 0.72:
+            for ab in (2.0, 7.4, 10.6):
+                if abs(a - ab) < 0.34:
+                    return (BRASS, None)
+            if 3.4 < a < 6.4:
+                return (LEATHER, 1 if ((a * 1.7 - w) % 1.0) < 0.3 else None)
+            return (HANDLE, None)
+        if -0.8 <= a < 0 and abs(w) <= 0.4:
+            return (BRASS, None)
+        return None
+    ic.shape(fn)
+    ic.render("item/golem_staff", glints=[(10, 3, 0xFFFFFF)])
+
+
+def items_hd():
+    """Переписывает слабые значки после items_metal / misc_icons (значки 32×32)."""
+    for name, metal, acc, star in (("item/ether_steel_ingot", ETHER_STEEL, 0x7FE0FF, False), ("item/void_matter_ingot", VOID, 0xD070FF, False),
+                                   ("item/starsilver_ingot", STARSILVER, None, True)):
+        ingot_hd(name, metal, acc, star)
+    for e, c in SHARDITE.items():
+        shard_hd(f"item/{e}_shard", ramp_from(c))
+    shard_hd("item/silent_shard", [0x1A1A22, 0x34343E, 0x50505C, 0x70707C, 0x9A9AA6, 0xC8C8D2])
+    parchment_hd()
+    golem_staff_hd()
+
+
+def chest_and_emitter():
+    """Сундук потерь — корпус, выступающая крышка, железные полосы, лапы и замок; излучатель луча — латунная оправа
+    и выступающая светящаяся линза (п. 4.43)."""
+    m = Model({"particle": "arcanum:block/loss_chest_side", "side": "arcanum:block/loss_chest_side",
+               "top": "arcanum:block/loss_chest_top", "iron": "arcanum:block/focus_forge_side", "rune": "arcanum:block/lock_pedestal_top",
+               "bone": "minecraft:block/bone_block_side"})
+    # Силуэт (п. 4.49): короб, выпуклая ступенчатая крышка, железные полосы, рунный замок, череп на крышке.
+    m.box((1.5, 1, 1.5), (14.5, 9, 14.5), {f: "side" for f in SIDES} | {"up": "top", "down": "top"})
+    m.box((1, 9, 1), (15, 12, 15), {f: "side" for f in SIDES} | {"up": "top", "down": "top"})
+    m.box((1.5, 12, 1.5), (14.5, 13.5, 14.5), {f: "side" for f in SIDES} | {"up": "top"}, faces=SIDES + ("up",))
+    m.box((3, 13.5, 1.5), (13, 14.5, 14.5), {f: "side" for f in SIDES} | {"up": "top"}, faces=SIDES + ("up",))
+    for (x, z) in ((1, 1), (13, 1), (1, 13), (13, 13)):
+        m.box((x, 0, z), (x + 2, 1, z + 2), "iron", cull=("down",))
+    for x in (3.5, 11.5):
+        m.box((x, 1, 1.25), (x + 1, 9, 14.75), "iron", faces=SIDES)
+        m.box((x, 9, 0.75), (x + 1, 12.25, 15.25), "iron", faces=SIDES + ("up",))
+        m.box((x, 12.25, 1.25), (x + 1, 13.75, 14.75), "iron", faces=SIDES + ("up",))
+    m.box((0.75, 8.75, 0.75), (15.25, 9.5, 15.25), "iron", faces=SIDES + ("down",))
+    m.box((6.25, 6.5, 0.5), (9.75, 11, 1.25), "iron")
+    arcane_rune(m, (6.75, 7.25, 0.25), (9.25, 10.25, 0.5), "violet")
+    m.box((6.5, 14.5, 6.5), (9.5, 16.5, 9.5), "bone")
+    m.box((7, 14.5, 6.25), (9, 15, 6.5), "bone")
+    glow_box(m, (6.9, 15.4, 6.35), (7.6, 15.9, 6.5), arcane_key(m, "violet"))
+    glow_box(m, (8.4, 15.4, 6.35), (9.1, 15.9, 6.5), arcane_key(m, "violet"))
+    arcane_motes(m, "violet", 2, above=0.5)
+    m.write("loss_chest")
+    m = Model({"particle": "arcanum:block/beam_emitter", "front": "arcanum:block/beam_emitter",
+               "side": "arcanum:block/steadfast_masonry", "brass": "arcanum:block/crucible_brass", "lens": "arcanum:block/beam_receiver_lit"})
+    m.box((0, 0, 0), (16, 16, 16), {f: ("front" if f == "north" else "side") for f in SIDES + ("up", "down")}, cull=SIDES + ("up", "down"))
+    for a, b in ((5.4, 3.2), (4.6, 4.6), (3.2, 5.4)):
+        m.box((8 - a, 8 - b, -1.2), (8 + a, 8 + b, 0), "brass", faces=("north", "east", "west", "up", "down"))
+    lens = len(m.elements)
+    m.box((5.6, 5.6, -1.8), (10.4, 10.4, -1.2), "lens", faces=("north", "east", "west", "up", "down"), shade=False)
+    m.elements[lens]["neoforge_data"] = dict(GLOW)
+    m.write("beam_emitter")
+
+
+# ---------- Оружие и броня на GeckoLib (п. 4.51) ----------
+# Кубики, как у мобов; исходники — в формате моделей мобов (Java-оси, их же читают GenGeo и запекание затенения
+# entity_ao), но в tools/geo_src/: в игру идут geo/item|armor/*.geo.json и ключевые кадры animations/…, их пишет
+# tools/GenGeo.py. Текстуры — textures/geo/<имя>.png и _glow.png: вне атласа блоков, GeckoLib берёт их по пути.
+# Части задаются в «верхних» координатах, как в Bedrock: y вверх (у предметов — от рукояти, у брони — от земли),
+# лицевая сторона — −z, всё абсолютно; GP переводит их в относительные Java-оси. Части с floating двигает анимация
+# (кольца знаков, парящие кристаллы, искры) — затенение под них не запекается.
+
+GEO_SRC = pathlib.Path("tools/geo_src")
+EC, VC = 0x7FE0FF, 0xD070FF  # свечение Эфирной стали и Пустоты
+GEAR_LEATHER = [0x140A06, 0x281610, 0x3E2418, 0x563422, 0x70462E, 0x8A5A3C]
+VOID_SILVER = [0x241C34, 0x40345A, 0x625482, 0x8A7CAE, 0xB4A8D6, 0xE0D8F6]
+VOID_CLOTH = [0x07050C, 0x110C1C, 0x1C142C, 0x281E3E, 0x382A54, 0x4A3A6C]
+VOID_CRYSTAL = [0x0A0414, 0x1C0C34, 0x341858, 0x52287E, 0x7A40AA, 0xA868D6]
+SOLE = [0x120806, 0x22120C, 0x341C12, 0x46281A, 0x583422, 0x6A402C]
+
+
+def gbox(lo, hi, role, inflate=0.0, mirror=False):
+    return (tuple(round(v, 3) for v in lo), tuple(round(v, 3) for v in hi), role, inflate, mirror)
+
+
+class GP:
+    """Часть снаряжения: имя кости, точка поворота и коробки — в «верхних» абсолютных координатах."""
+
+    def __init__(self, name, pivot, boxes=(), children=(), rot=(0, 0, 0), floating=False):
+        self.name, self.pivot, self.boxes = name, tuple(round(v, 3) for v in pivot), list(boxes)
+        self.children, self.rot, self.floating = list(children), rot, floating
+
+    def epart(self, parent=None):
+        px, py, pz = self.pivot
+        pj = (px, 24 - py, pz)
+        rel = pj if parent is None else tuple(round(a - b, 3) for a, b in zip(pj, parent))
+        cubes = [ECube((round(lo[0] - pj[0], 3), round(24 - hi[1] - pj[1], 3), round(lo[2] - pj[2], 3)),
+                       tuple(round(h - l, 3) for l, h in zip(lo, hi)), role, inf, mir)
+                 for lo, hi, role, inf, mir in self.boxes]
+        e = EPart(self.name, rel, cubes, rot=self.rot, children=[c.epart(pj) for c in self.children])
+        e.floating = self.floating
+        return e
+
+
+def mirror_x(boxes):
+    """Те же коробки по другую сторону (x → −x) с зеркальной развёрткой."""
+    return [gbox((-hi[0], lo[1], lo[2]), (-lo[0], hi[1], hi[2]), role, inf, not mir) for lo, hi, role, inf, mir in boxes]
+
+
+def mirror_gp(gp, name):
+    return GP(name, (-gp.pivot[0], gp.pivot[1], gp.pivot[2]), mirror_x(gp.boxes),
+              [mirror_gp(c, c.name.replace("_r", "_l")) for c in gp.children],
+              rot=(gp.rot[0], -gp.rot[1], -gp.rot[2]), floating=gp.floating)
+
+
+def orbit(name, center, r, n, size=1.0, height=None, role="glyph", rot=(0, 0, 0), phase=0.0):
+    """n светящихся знаков по кругу радиуса r вокруг вертикали через center; кость вращает анимация."""
+    cx, cy, cz = center
+    h, hy = size / 2, (height or size) / 2
+    boxes = []
+    for i in range(n):
+        a = 2 * math.pi * (i / n + phase)
+        x, z = cx + r * math.cos(a), cz + r * math.sin(a)
+        boxes.append(gbox((x - h, cy - hy, z - h), (x + h, cy + hy, z + h), role))
+    return GP(name, center, boxes, rot=rot, floating=True)
+
+
+def spark(name, at, size=0.5, role="spark"):
+    x, y, z = at
+    h = size / 2
+    return GP(name, at, [gbox((x - h, y - h, z - h), (x + h, y + h, z + h), role)], floating=True)
+
+
+def float_crystal(name, at, w=1.0, h=2.0, role="gem", tip="gem"):
+    """Парящий кристалл: тело и два острия (вверх и вниз)."""
+    x, y, z = at
+    a, b = w / 2, w / 4
+    return GP(name, at, [gbox((x - a, y - h / 2, z - a), (x + a, y + h / 2, z + a), role),
+                         gbox((x - b, y + h / 2, z - b), (x + b, y + h / 2 + w * 0.75, z + b), tip),
+                         gbox((x - b, y - h / 2 - w * 0.5, z - b), (x + b, y - h / 2, z + b), tip)], floating=True)
+
+
+# --- Кисти снаряжения (рисуют в полном разрешении: K текселей на единицу модели) ---
+
+def bevel_at(X, Y, x, y, w, h, K):
+    """Фаска (п. 4.65): светлая кромка сверху/слева и тёмная снизу/справа шириной в пиксель модели (K текселей),
+    только по стороне от 3 пикселей. Кромка в тексель на грани в пиксель давала шахматку «светлый/тёмный» —
+    без мипмапов она мерцала."""
+    lx, ly = X - x * K, Y - y * K
+    light = (h >= 3 and ly < K) or (w >= 3 and lx < K)
+    dark = not light and ((h >= 3 and ly >= (h - 1) * K) or (w >= 3 and lx >= (w - 1) * K))
+    return light, dark
+
+
+def px_loop(t, x, y, w, h):
+    K = t.k
+    for Y in range(y * K, (y + h) * K):
+        for X in range(x * K, (x + w) * K):
+            yield X, Y, (X - x * K) / max(1, w * K - 1), (Y - y * K) / max(1, h * K - 1)
+
+
+def polished(pal, tone=3):
+    """Шлифованный металл снаряжения: ровный тон с переливом сверху вниз, светлая фаска сверху и слева, тёмная
+    снизу и справа, тонкие продольные риски. Общая кисть мобов (surface) на контрастной палитре стали давала
+    пятна «камуфляжа» — для пластин и клинков нужен чистый металл."""
+    def brush(face, t, g, x, y, w, h, rnd):
+        K = t.k
+        base = tone + (1 if face == "up" else 0)  # низ — как бока (п. 4.65)
+        base = max(1, min(len(pal) - 2, base))
+        X0, Y0, X1, Y1 = x * K, y * K, (x + w) * K - 1, (y + h) * K - 1
+        for X, Y, fx, fy in px_loop(t, x, y, w, h):
+            c = mix(pal[base], pal[base + 1], 0.35 * (1 - fy)) if fy < 0.5 else mix(pal[base], pal[base - 1], 0.4 * (fy - 0.5))
+            light, dark = bevel_at(X, Y, x, y, w, h, K)
+            if light:
+                c = pal[min(len(pal) - 1, base + 2)]
+            elif dark:
+                c = pal[base - 1]
+            t.fput(X, Y, c)
+    return brush
+
+
+def blade_brush(pal):
+    """Клинок: шлифованная сталь, заточенные светлые кромки по краям широких граней, торцы — сама кромка."""
+    base = polished(pal, 4)
+
+    def brush(face, t, g, x, y, w, h, rnd):
+        base(face, t, g, x, y, w, h, rnd)
+        K = t.k
+        if face in ("front", "back"):
+            for Y in range(y * K, (y + h) * K):
+                for X, c in ((x * K, pal[5]), ((x + w) * K - 1, pal[5]), (x * K + 1, None), ((x + w) * K - 2, None)):
+                    t.fput(X, Y, c if c is not None else mix(t.fget(X, Y), pal[4], 0.55))
+        elif face in ("left", "right"):
+            for X, Y, fx, fy in px_loop(t, x, y, w, h):
+                t.fput(X, Y, pal[5] if ((Y // K) % 3) else pal[4])
+    return brush
+
+
+def rune_strip(color, dark=0x0A1620):
+    """Дол с рунами (п. 4.65): тёмный жёлоб, по его оси — светящиеся знаки в целый пиксель модели (2×2 текселя):
+    штрих, штрих, просвет, точка… Прежние ряды чёрточек в полпикселя с выпадающими точками мерцали, как помехи."""
+    pattern = (1, 1, 0, 1, 0, 1, 1, 1, 0, 1, 0, 0)
+
+    def brush(face, t, g, x, y, w, h, rnd):
+        for X, Y, fx, fy in px_loop(t, x, y, w, h):
+            t.fput(X, Y, dark)
+        if w < 1 or h < 1:
+            return
+        bright = mix(color, 0xFFFFFF, 0.35)
+        start = rnd.randrange(len(pattern))
+        if h >= w:
+            cx = x + (w - 1) // 2
+            for i, yy in enumerate(range(y, y + h)):
+                if pattern[(start + i) % len(pattern)]:
+                    t.put(cx, yy, bright if i % 4 == 0 else color)
+                    g.put(cx, yy, bright if i % 4 == 0 else color)
+        else:
+            cy = y + (h - 1) // 2
+            for i, xx in enumerate(range(x, x + w)):
+                if pattern[(start + i) % len(pattern)]:
+                    t.put(xx, cy, bright if i % 4 == 0 else color)
+                    g.put(xx, cy, bright if i % 4 == 0 else color)
+    return brush
+
+
+def gem_brush(color):
+    """Камень с гранями (п. 4.65): блик в верхнем левом углу, тень в нижнем правом — по пикселям модели; камень
+    меньше 2×2 пикселей — ровного цвета (градиент по текселям давал на нём шахматку). Весь светится."""
+    light, dark = mix(color, 0xFFFFFF, 0.6), mix(color, 0x000000, 0.3)
+
+    def brush(face, t, g, x, y, w, h, rnd):
+        for yy in range(y, y + h):
+            for xx in range(x, x + w):
+                if w >= 2 and h >= 2:
+                    sv = (xx - x) / max(1, w - 1) + (yy - y) / max(1, h - 1)
+                    c = light if sv < 0.5 else dark if sv > 1.5 else color
+                else:
+                    c = mix(color, 0xFFFFFF, 0.25) if face == "up" else color
+                t.put(xx, yy, c)
+                g.put(xx, yy, c)
+    return brush
+
+
+def wrap_brush(pal):
+    """Кожаная обмотка рукояти: косые витки и тёмные швы."""
+    def brush(face, t, g, x, y, w, h, rnd):
+        K = t.k
+        for X, Y, fx, fy in px_loop(t, x, y, w, h):
+            sv = (X // K + Y // K) % 3  # витки в целый пиксель модели (п. 4.65)
+            c = pal[4] if sv == 0 else pal[1] if sv == 2 else pal[2]
+            if (Y // K) % 4 == 3:
+                c = pal[0]
+            t.fput(X, Y, c)
+    return brush
+
+
+def veins(color, dense=6):
+    """Жилы Пустоты (п. 4.65): ломаные светящиеся трещины в целый пиксель модели, связные, только на гранях от 3×3.
+    Прежние одиночные точки в полпикселя рассыпались по всем граням и мерцали."""
+    def fn(t, g, x, y, w, h, rnd):
+        if w < 3 or h < 3:
+            return
+        glow = mix(color, 0x000000, 0.2)
+        for _ in range(max(1, w * h // (dense * 4))):
+            cx, cy = x + rnd.randrange(1, w - 1), y + rnd.randrange(1, h - 1)
+            for _ in range(rnd.randint(3, 5)):
+                if x <= cx < x + w and y <= cy < y + h:
+                    t.put(cx, cy, color)
+                    g.put(cx, cy, glow)
+                cx += rnd.choice((-1, 0, 1))
+                cy += rnd.choice((-1, 1))
+    return fn
+
+
+def engraving(color):
+    """Гравированная руна посередине грани (п. 4.65): светящийся знак — стержень и шеврон — в целый пиксель модели."""
+    def fn(t, g, x, y, w, h, rnd):
+        if w < 3 or h < 3:
+            return
+        cx, cy = x + w // 2, y + h // 2
+        r = max(1, min(w, h) // 2 - 1)
+        pts = {(cx, cy + dy) for dy in range(-r, r + 1)} | {(cx + d, cy - r + abs(d)) for d in (-1, 1)}
+        for (px_, py_) in pts:
+            if x <= px_ < x + w and y <= py_ < y + h:
+                t.put(px_, py_, color)
+                g.put(px_, py_, color)
+    return fn
+
+
+def cloth_brush(pal):
+    """Ткань: без фаски, вертикальные складки, тень к низу."""
+    base = surface(pal, 1, 2, bevel=False)
+
+    def brush(face, t, g, x, y, w, h, rnd):
+        base(face, t, g, x, y, w, h, rnd)
+        if face in ("front", "back", "left", "right"):
+            K = t.k
+            for X in range(x * K, (x + w) * K):
+                if (X - x * K) % (3 * K) == 0:
+                    for Y in range(y * K, (y + h) * K):
+                        t.fput(X, Y, mix(t.fget(X, Y), pal[0], 0.45))
+    return brush
+
+
+def hood_brush(pal, eye):
+    """Капюшон: снаружи ткань, спереди — тёмный провал с двумя светящимися глазами."""
+    cloth = cloth_brush(pal)
+
+    def brush(face, t, g, x, y, w, h, rnd):
+        cloth(face, t, g, x, y, w, h, rnd)
+        if face != "front":
+            return
+        K = t.k
+        for X, Y, fx, fy in px_loop(t, x, y, w, h):
+            if 0.12 < fx < 0.88 and fy > 0.18:
+                t.fput(X, Y, 0x050308 if fy > 0.3 else 0x0C0814)
+        ey = int((y + h * 0.45) * K)
+        for ex in (int((x + w * 0.33) * K), int((x + w * 0.62) * K)):
+            for dx in range(K):
+                for dy in range(K):
+                    t.fput(ex + dx, ey + dy, eye)
+                    g.fput(ex + dx, ey + dy, eye)
+    return brush
+
+
+def big_only(fn, w0=6, h0=5):
+    """Деталь только на крупных гранях: на мелких швы и заклёпки превращались в рябь."""
+    def g(t, gl, x, y, w, h, rnd):
+        if w >= w0 and h >= h0:
+            fn(t, gl, x, y, w, h, rnd)
+    return g
+
+
+def plate(pal, joint=None, rune=None, tone=3):
+    """Пластина брони: шлифованный металл; швы и заклёпки — только на крупных гранях; руна — светящаяся гравировка."""
+    soft = [pal[0], mix(pal[tone - 1], pal[tone], 0.5)] + list(pal[2:])
+    parts = [polished(pal, tone), on_faces(("front", "back", "left", "right"), big_only(seams(soft), 8, 6))]
+    if joint:
+        parts.append(on_faces(("front", "back", "left", "right"), big_only(rivets(joint, 4))))
+    if rune:
+        parts.append(on_faces(("front",), engraving(rune)))
+    return layered(*parts)
+
+
+def ether_skin():
+    return Skin({
+        "*": plate(ETHER_STEEL, BRASS),
+        "blade": blade_brush(ETHER_STEEL),
+        "head": plate(ETHER_STEEL, None, EC),
+        "edge": blade_brush(ETHER_STEEL),
+        "fuller": rune_strip(EC),
+        "rune": rune_strip(EC),
+        "trim": polished(BRASS, 3),
+        "guard": layered(polished(BRASS, 3), on_faces(("front", "back"), engraving(EC))),
+        "grip": wrap_brush(GEAR_LEATHER),
+        "handle": layered(surface(HANDLE, 1, 2), on_faces(ALL_FACES, grain(HANDLE))),
+        "gem": gem_brush(EC),
+        "glyph": glow_fill(EC, 0xE8FFFF),
+        "spark": glow_fill(0xE8FFFF),
+        # броня (п. 4.59): сталь голубовато-серая, без почти белого верхнего тона — под солнцем он выходил кремовым
+        "metal": plate(ARMOR_STEEL, BRASS),
+        "metal_rune": plate(ARMOR_STEEL, BRASS, EC),
+        "slit": surface([0x020204, 0x06060A, 0x0C0C12, 0x14141C, 0x1C1C26, 0x262632], 1, 2, bevel=False),
+        "sole": surface(SOLE, 1, 2),
+    })
+
+
+def void_skin():
+    dark = layered(polished(VOID, 2), on_faces(ALL_FACES, veins(VC)))
+    return Skin({
+        "*": dark,
+        "blade": layered(blade_brush(VOID), on_faces(("front", "back"), veins(VC, 4))),
+        "head": layered(plate(VOID, None, VC, tone=2), on_faces(ALL_FACES, veins(VC))),
+        "edge": blade_brush(VOID_SILVER),
+        "fuller": rune_strip(VC, 0x0A0414),
+        "core": glow_fill(VC, mix(VC, 0xFFFFFF, 0.5)),
+        "thread": glow_fill(mix(VC, 0x000000, 0.15)),
+        "rune": rune_strip(VC, 0x0A0414),
+        "trim": polished(VOID_SILVER, 3),
+        "guard": layered(polished(VOID_SILVER, 3), on_faces(("front", "back"), engraving(VC))),
+        "grip": wrap_brush([0x06040A, 0x100A18, 0x1C1228, 0x2A1C3A, 0x3A2A50, 0x4C3A66]),
+        "handle": layered(surface(VOID, 1, 2), on_faces(ALL_FACES, veins(VC, 10))),
+        "gem": gem_brush(VC),
+        "shard": layered(surface(VOID_CRYSTAL, 2, 4), on_faces(ALL_FACES, veins(mix(VC, 0xFFFFFF, 0.3), 3))),
+        "glyph": glow_fill(VC, 0xF4E0FF),
+        "spark": glow_fill(0xF4E0FF),
+        "metal": layered(plate(VOID, VOID_SILVER, tone=2), on_faces(ALL_FACES, veins(VC, 10))),
+        "mantle": layered(plate(VOID, VOID_SILVER, tone=2), on_faces(ALL_FACES, veins(VC, 10))),
+        "cloth": cloth_brush(VOID_CLOTH),
+        "cape": cloth_brush(VOID_CLOTH),
+        "hood": hood_brush(VOID_CLOTH, VC),
+        "wrap": layered(cloth_brush(VOID_CLOTH), lambda face, t, g, x, y, w, h, rnd: [
+            t.put(xx, yy, VOID_SILVER[2]) for yy in range(y, y + h) for xx in range(x, x + w) if (yy - y) % 2 == 1 and face != "up"]),
+        "rift": gem_brush(VC),
+        "rune_band": glow_fill(VC, mix(VC, 0xFFFFFF, 0.4)),
+        "shade": surface([0x010002, 0x030106, 0x06030A, 0x0A050F, 0x0E0814, 0x120A1A], 1, 2, bevel=False),
+        "sole": surface(SOLE, 1, 2),
+    })
+
+
+def clean_plate(pal, tone=3, rivet=None, rune=None):
+    """Чистая пластина брони (п. 4.60): ровный перелив сверху вниз, светлая фаска сверху-слева, тёмная снизу-справа —
+    без рисок, швов и ряби; заклёпки — по одной в углах крупных граней, руна — светящаяся гравировка спереди."""
+    def brush(face, t, g, x, y, w, h, rnd):
+        K = t.k
+        base = max(1, min(len(pal) - 2, tone + (1 if face == "up" else 0)))  # низ — как бока (п. 4.65)
+        X0, Y0, X1, Y1 = x * K, y * K, (x + w) * K - 1, (y + h) * K - 1
+        for X, Y, fx, fy in px_loop(t, x, y, w, h):
+            c = mix(pal[base], pal[base + 1], 0.3 * (1 - 2 * fy)) if fy < 0.5 else mix(pal[base], pal[base - 1], 0.35 * (2 * fy - 1))
+            light, dark = bevel_at(X, Y, x, y, w, h, K)
+            if light:
+                c = mix(c, pal[min(len(pal) - 1, base + 2)], 0.6)
+            elif dark:
+                c = mix(c, pal[base - 1], 0.6)
+            t.fput(X, Y, c)
+        if rivet and face in ("front", "back", "left", "right") and w >= 4 and h >= 4:
+            for (RX, RY) in ((X0 + K, Y0 + K), (X1 - 2 * K + 1, Y0 + K), (X0 + K, Y1 - 2 * K + 1), (X1 - 2 * K + 1, Y1 - 2 * K + 1)):
+                for dy in range(K):
+                    for dx in range(K):
+                        t.fput(RX + dx, RY + dy, rivet[-2] if dx + dy == 0 else rivet[3] if dx + dy < K else rivet[2])
+    parts = [brush]
+    if rune:
+        parts.append(on_faces(("front",), engraving(rune)))
+    return layered(*parts)
+
+
+def clean_cloth(pal, tone=2):
+    """Чистая ткань (п. 4.60): к низу темнее, редкие мягкие складки, без бугорков."""
+    def brush(face, t, g, x, y, w, h, rnd):
+        K = t.k
+        base = max(1, min(len(pal) - 2, tone + (1 if face == "up" else 0)))  # низ — как бока (п. 4.65)
+        for X, Y, fx, fy in px_loop(t, x, y, w, h):
+            c = mix(pal[base + 1], pal[base], min(1.0, fy * 1.6)) if face not in ("up", "down") else pal[base]
+            if fy > 0.65 and face not in ("up", "down"):
+                c = mix(c, pal[base - 1], (fy - 0.65) * 1.4)
+            if face not in ("up", "down") and w >= 3 and ((X - x * K) // K) % 4 == 2:
+                c = mix(c, pal[base - 1], 0.3)
+            t.fput(X, Y, c)
+    return brush
+
+
+def sole_plate(pal, tone=2):
+    """Подошва (п. 4.65): пластина как у брони, снизу — протектор: поперечные рёбра через пиксель модели, светлее
+    желобков. Прежняя подошва снизу была почти чёрной — это и видно, когда персонаж над головой или прыгает."""
+    plate_brush = clean_plate(pal, tone + 1)
+
+    def tread(t, g, x, y, w, h, rnd):
+        for yy in range(y, y + h):
+            for xx in range(x, x + w):
+                if (yy - y) % 2 == 1 and 0 < xx - x < w - 1:
+                    t.put(xx, yy, pal[max(1, tone)])
+    return layered(plate_brush, on_faces(("down",), tread))
+
+
+def ether_armor_skin():
+    """Броня Эфирной стали — чистые пластины (п. 4.60); камни, знаки и прорези — как у оружия."""
+    sk = ether_skin()
+    plate_b = clean_plate(ARMOR_STEEL, 3, rivet=BRASS)
+    sk.brushes.update({"*": plate_b, "metal": plate_b, "metal_rune": clean_plate(ARMOR_STEEL, 3, rivet=BRASS, rune=EC),
+                       # п. 4.71: прорези забрала светятся, табард — синее сукно
+                       "eye": glow_fill(mix(EC, 0x000000, 0.25), EC),
+                       "slit": flat_dark(0x05070B),  # п. 4.77: смотровая щель и отдушины поднятого забрала
+                       "tabard": clean_cloth([0x060C1C, 0x0C1830, 0x14264A, 0x1E3666, 0x2C4C88, 0x3E66AA], 2),
+                       # п. 4.73: стёганый поддоспешник — синее сукно с ромбами стёжки; кожаные ремни и пояс
+                       "gambeson": layered(clean_cloth([0x081022, 0x10203C, 0x1A3058, 0x264474, 0x345A92, 0x4A74AE], 2),
+                                           lambda face, t, g, x, y, w, h, rnd: [
+                                               t.put(xx, yy, mix(t.get(xx, yy), 0x050A16, 0.45))
+                                               for yy in range(y, y + h) for xx in range(x, x + w)
+                                               if face not in ("up", "down") and ((xx - x + yy - y) % 4 == 0 or (xx - x - (yy - y)) % 4 == 0)]),
+                       "leather": clean_plate(GEAR_LEATHER, 3),
+                       "trim": clean_plate(BRASS, 3), "sole": sole_plate(ARMOR_STEEL, 2),
+                       "liner": clean_cloth([0x06070A, 0x0C0E14, 0x14161E, 0x1C1F2A, 0x262A36, 0x323644], 2)})
+    return sk
+
+
+def face_shade_brush():
+    """Тень капюшона на лице (п. 4.72): почти чёрный фиолетовый, полупрозрачный — у козырька гуще всего, по краям
+    гуще, к низу и середине тает до нуля; только лицевая грань, остальные прозрачны. Альфа — по пикселю модели."""
+    def brush(face, t, g, x, y, w, h, rnd):
+        if face != "front":
+            return
+        for yy in range(y, y + h):
+            fy = (yy - y + 0.5) / h
+            for xx in range(x, x + w):
+                fx = abs((xx - x + 0.5) / w - 0.5) * 2
+                a = max(0.0, 0.8 - 1.35 * fy) + max(0.0, fx - 0.6) * 1.1 * (1 - 0.7 * fy)
+                a = min(0.82, a)
+                if a >= 0.05:
+                    t.put(xx, yy, 0x07030E, int(round(a * 255)))
+    return brush
+
+
+def void_armor_skin():
+    """Мантия Пустоты — чистая ткань (п. 4.60, 4.70): жилы Пустоты редкие и только спереди и сзади на пелерине;
+    подвёрнутый край капюшона светлее, шов и пояс — с серебром."""
+    sk = void_skin()
+    mantle_pal = [0x0C0816, 0x1A1230, 0x2A1E48, 0x3E2E64, 0x564284, 0x7660A8]
+    cloth = clean_cloth(VOID_CLOTH, 2)
+    silver = [0x2A2238, 0x433A58, 0x605476, 0x807498, 0x9E94B6, 0xC0B8D4]
+    sk.brushes.update({"*": cloth, "cloth": cloth, "cape": cloth, "hood": cloth,
+                       "brim": clean_cloth(mantle_pal, 3),
+                       "pelerine": layered(clean_cloth(mantle_pal, 2), on_faces(("front", "back"), veins(VC, 60))),
+                       "seam": clean_plate(silver, 3),
+                       "tunic": clean_cloth([0x040208, 0x08050E, 0x0E0918, 0x140E22, 0x1C142E, 0x261C3C], 2),
+                       "face_shade": face_shade_brush(),
+                       "sash": layered(clean_cloth(VOID_CLOTH, 3), lambda face, t, g, x, y, w, h, rnd: [
+                           t.put(xx, yy, silver[2]) for yy in range(y, y + h) for xx in range(x, x + w)
+                           if (xx - x) % 3 == 1 and face not in ("up", "down")]),
+                       "mantle": layered(clean_plate(mantle_pal, 3, rivet=VOID_SILVER), on_faces(("front", "back"), veins(VC, 60))),
+                       "trim": clean_plate([0x2A2238, 0x433A58, 0x605476, 0x807498, 0x9E94B6, 0xC0B8D4], 3),
+                       "wrap": layered(clean_cloth(VOID_CLOTH, 2), lambda face, t, g, x, y, w, h, rnd: [
+                           t.put(xx, yy, VOID_SILVER[1]) for yy in range(y, y + h) for xx in range(x, x + w)
+                           if (yy - y) % 2 == 1 and face not in ("up", "down")]),
+                       # подошва — тёмный фиолетовый металл (п. 4.63): коричневая кожа на чёрно-фиолетовых латах читалась дырой
+                       "sole": sole_plate([0x08050C, 0x1A1228, 0x2A2040, 0x3A2E56, 0x4C3E6E, 0x625488], 2),
+                       "liner": clean_cloth([0x040208, 0x08050E, 0x0E0918, 0x140E22, 0x1C142E, 0x261C3C], 2)})
+    return sk
+
+
+def gear_model(name, parts, skin, tw, th):
+    entity_model(name, [p.epart() for p in parts], {name: skin}, tw, th, out_dir=GEO_SRC, tex_dir="geo")
+
+
+# --- Оружие и инструменты: рукоять в начале координат, клинок или боёк — вверх (+y), лицо клинка — к −z ---
+
+def ring_y(y0, y1, r, role="trim"):
+    """Кольцо (поясок) вокруг рукояти: квадратное сечение полушириной r."""
+    return gbox((-r, y0, -r), (r, y1, r), role)
+
+
+def sword_parts(void):
+    """Меч (п. 4.57): рукоять с серединой в 0, остриё на 28. Навершие гранёное, обмотка с кольцами, муфта, гарда со
+    ступенчатыми крыльями, рикассо, клинок 6 пикселей со скошенными кромками и светящимся долом, остриё в пять ступеней."""
+    hilt = [
+        gbox((-1, -3.5, -1), (1, 3, 1), "grip"),
+        ring_y(-2.25, -1.75, 1.25), ring_y(0.75, 1.25, 1.25),
+        gbox((-1.5, 3, -1.5), (1.5, 3.75, 1.5), "trim"),                      # муфта над обмоткой
+    ]
+    if not void:
+        hilt += [gbox((-1.5, -5.25, -1.5), (1.5, -3.5, 1.5), "trim"),          # навершие
+                 gbox((-1, -6, -1), (1, -5.25, 1), "trim"),
+                 gbox((-2.5, 3.75, -1.75), (2.5, 6, 1.75), "guard")]          # сердце гарды
+        wing = [gbox((-5.5, 4.25, -1.25), (-2.5, 5.75, 1.25), "guard"),
+                gbox((-7.5, 4.75, -1), (-5.5, 6.25, 1), "guard"),
+                gbox((-8.5, 5.5, -0.75), (-7.5, 7.25, 0.75), "trim")]         # загнутый вверх конец
+        hilt += wing + mirror_x(wing)
+        blade = [gbox((-2, 6, -0.75), (2, 8, 0.75), "blade"),                 # рикассо — толще клинка
+                 gbox((-2.5, 8, -0.5), (2.5, 19, 0.5), "blade"),
+                 gbox((-2, 19, -0.5), (2, 22, 0.5), "blade"),
+                 gbox((-1.5, 22, -0.5), (1.5, 24.5, 0.5), "blade"),
+                 gbox((-1, 24.5, -0.45), (1, 26.5, 0.45), "blade"),
+                 gbox((-0.5, 26.5, -0.35), (0.5, 28, 0.35), "edge"),
+                 gbox((-0.5, 8.5, -0.75), (0.5, 22, 0.75), "fuller")]        # дол с рунами — на обе стороны
+        edges = [gbox((-3, 8.5, -0.25), (-2.5, 19, 0.25), "edge"), gbox((-2.5, 19, -0.25), (-2, 22, 0.25), "edge"),
+                 gbox((-2, 22, -0.25), (-1.5, 24.5, 0.25), "edge"), gbox((-1.5, 24.5, -0.25), (-1, 26.5, 0.25), "edge")]
+        hilt += blade + edges + mirror_x(edges)
+        return [GP("sword", (0, 0, 0), hilt, children=[
+            GP("gem", (0, 4.9, 0), [gbox((-1, 4, -2.25), (1, 5.75, 2.25), "gem")]),
+            GP("pommel_gem", (0, -4.4, 0), [gbox((-0.5, -5, -1.75), (0.5, -3.75, 1.75), "gem")]),
+            orbit("orbit", (0, 15, 0), 3.75, 4, 1.0, 1.5),
+            spark("spark_a", (-8, 7.75, 0)), spark("spark_b", (8, 7.75, 0)), spark("spark_c", (0, 8.5, -1.5)),
+        ])]
+    # Пустота: расколотый клинок — четыре обломка с кромками парят над гардой на светящейся нити; гарда — крылья
+    # с шипами вниз, навершие — тёмный осколок.
+    hilt += [gbox((-1.25, -5.25, -1.25), (1.25, -3.5, 1.25), "trim"),
+             gbox((-0.5, -7.25, -0.5), (0.5, -5.25, 0.5), "shard"),
+             gbox((-2, 3.75, -1.5), (2, 6, 1.5), "trim")]
+    wing = [gbox((-4.5, 4, -1), (-2, 5.5, 1), "guard"), gbox((-6.5, 2.5, -0.75), (-4.5, 5, 0.75), "guard"),
+            gbox((-7.25, 0.75, -0.5), (-6.5, 3.5, 0.5), "shard")]
+    hilt += wing + mirror_x(wing)
+    hilt += [gbox((-0.25, 6, -0.6), (0.25, 27.5, 0.6), "thread")]
+    segs = [("seg_a", 6.75, 12, 2.5, 2.0), ("seg_b", 13, 18, 2.0, 1.5), ("seg_c", 19, 23.5, 1.5, 1.0), ("seg_d", 24.5, 28.5, 1.0, 0.5)]
+    children = []
+    for n, y0, y1, w0, w1 in segs:
+        boxes = [gbox((-w0, y0, -0.5), (w0, y0 + (y1 - y0) * 0.6, 0.5), "blade"),
+                 gbox((-w1, y0 + (y1 - y0) * 0.6, -0.5), (w1, y1, 0.5), "blade"),
+                 gbox((-w0 - 0.5, y0 + 0.5, -0.25), (-w0, y0 + (y1 - y0) * 0.6, 0.25), "edge"),
+                 gbox((w0, y0 + 0.5, -0.25), (w0 + 0.5, y0 + (y1 - y0) * 0.6, 0.25), "edge")]
+        children.append(GP(n, (0, (y0 + y1) / 2, 0), boxes, floating=True))
+    children += [GP("gem", (0, 4.9, 0), [gbox((-0.75, 4.1, -2), (0.75, 5.6, 2), "gem")]),
+                 orbit("orbit", (0, 14, 0), 3.75, 3, 0.75, 2.0, role="shard", rot=(15, 0, 0))]
+    return [GP("sword", (0, 0, 0), hilt, children=children)]
+
+
+def tool_handle(void, top):
+    """Рукоять инструмента: середина хвата в 0, обмотка с кольцами, пояски, наконечник снизу."""
+    return [gbox((-1, -4.5, -1), (1, top, 1), "handle"),
+            gbox((-1.5, -5.5, -1.5), (1.5, -4.5, 1.5), "trim"),
+            gbox((-1.25, -3.5, -1.25), (1.25, 3, 1.25), "grip"),
+            ring_y(3, 3.5, 1.5), ring_y(-4, -3.5, 1.5), ring_y(top * 0.55, top * 0.55 + 0.75, 1.25)]
+
+
+def pickaxe_parts(void):
+    """Кирка (п. 4.57): боёк на 20 — высокая муфта с руной, плечи изогнуты ступенями вниз к остриям, сверху кромка."""
+    base = tool_handle(void, 19) + [gbox((-2, 17, -1.75), (2, 22.5, 1.75), "trim"),
+                                    gbox((-1.5, 22.5, -1.25), (1.5, 23.25, 1.25), "trim")]
+    arm = [gbox((-6.5, 18.5, -1.25), (-2, 21.5, 1.25), "head"), gbox((-6.5, 21.5, -1), (-2, 22, 1), "edge"),
+           gbox((-9, 17.5, -1), (-6.5, 20.75, 1), "head"), gbox((-11, 15.75, -0.75), (-9, 19.5, 0.75), "head"),
+           gbox((-12, 13.25, -0.5), (-11, 17.5, 0.5), "edge")]
+    kids = [orbit("orbit", (0, 10, 0), 2.75, 3, 0.75, 1.0, role="glyph" if not void else "shard")]
+    if not void:
+        base += arm + mirror_x(arm) + [gbox((-1.25, 18, -2), (1.25, 21.5, 2), "rune")]
+        kids += [float_crystal("crystal", (0, 26.5, 0), 1.0, 2.0)]
+    else:
+        # Пустота: боёк разошёлся на две парящие половины, между ними — сгусток Пустоты.
+        kids += [GP("arm_r", (-6, 18.5, 0), [gbox((lo[0] - 0.75, lo[1], lo[2]), (hi[0] - 0.75, hi[1], hi[2]), r)
+                                            for lo, hi, r, _, _ in arm], floating=True),
+                 GP("arm_l", (6, 18.5, 0), mirror_x([gbox((lo[0] - 0.75, lo[1], lo[2]), (hi[0] - 0.75, hi[1], hi[2]), r)
+                                                    for lo, hi, r, _, _ in arm]), floating=True),
+                 GP("core", (0, 19.75, 0), [gbox((-1, 18.5, -2), (1, 21, 2), "core")]),
+                 float_crystal("crystal", (0, 26.5, 0), 1.0, 2.0, role="shard", tip="gem")]
+    return [GP("tool", (0, 0, 0), base, children=kids)]
+
+
+def axe_parts(void):
+    """Топор (п. 4.57): полумесяц лезвия с бородой и верхним рогом, кромкой и руной; сзади — обух-шип."""
+    base = tool_handle(void, 21) + [gbox((-1.75, 15, -1.5), (1.75, 21, 1.5), "trim"),
+                                    gbox((-1.25, 21, -1.25), (1.25, 22, 1.25), "trim"),
+                                    gbox((-4, 17, -0.75), (-1.75, 19.5, 0.75), "head"),
+                                    gbox((-5.5, 17.5, -0.5), (-4, 19, 0.5), "edge")]
+    blade = [gbox((1.75, 16, -0.75), (4, 20, 0.75), "head"), gbox((4, 13.5, -0.5), (7, 22.5, 0.5), "head"),
+             gbox((7, 12.5, -0.5), (8.5, 23.5, 0.5), "head"), gbox((8.5, 12.5, -0.3), (9.25, 23.5, 0.3), "edge"),
+             gbox((6, 11.25, -0.4), (8.5, 12.5, 0.4), "head"), gbox((6, 23.5, -0.4), (8.5, 24.75, 0.4), "head"),
+             gbox((4.5, 16, -0.75), (6.5, 20, 0.75), "rune")]
+    kids = [orbit("orbit", (0, 9, 0), 2.75, 3, 0.75, 1.0, role="glyph" if not void else "shard")]
+    if not void:
+        base += blade
+        kids += [float_crystal("crystal", (-4.5, 23.5, 0), 0.75, 1.5)]
+    else:
+        kids += [GP("blade", (5.5, 18, 0), [gbox((lo[0] + 0.75, lo[1], lo[2]), (hi[0] + 0.75, hi[1], hi[2]), r)
+                                             for lo, hi, r, _, _ in blade], floating=True),
+                 GP("core", (2.1, 18, 0), [gbox((1.75, 16, -1), (2.5, 20, 1), "core")]),
+                 float_crystal("crystal", (-4.5, 23.5, 0), 0.75, 1.5, role="shard", tip="gem")]
+    return [GP("tool", (0, 0, 0), base, children=kids)]
+
+
+def shovel_parts(void):
+    """Лопата (п. 4.57): штык 7 пикселей с упором для ноги, скруглённым носом, кромками и рунным ребром."""
+    base = tool_handle(void, 15) + [gbox((-1.5, 14, -1.25), (1.5, 16.5, 1.25), "trim")]
+    blade = [gbox((-3.5, 16.5, -0.6), (3.5, 23, 0.6), "head"), gbox((-3.25, 16, -0.75), (3.25, 16.75, 0.75), "trim"),
+             gbox((-3, 23, -0.5), (3, 24.5, 0.5), "head"), gbox((-2, 24.5, -0.5), (2, 25.5, 0.5), "head"),
+             gbox((-1, 25.5, -0.4), (1, 26.25, 0.4), "edge"),
+             gbox((-4, 17, -0.3), (-3.5, 23, 0.3), "edge"), gbox((3.5, 17, -0.3), (4, 23, 0.3), "edge"),
+             gbox((-0.75, 16.75, -0.85), (0.75, 22, 0.85), "rune")]
+    kids = [orbit("orbit", (0, 8, 0), 2.75, 3, 0.75, 1.0, role="glyph" if not void else "shard")]
+    if not void:
+        base += blade
+        kids += [float_crystal("crystal", (0, 29, 0), 0.75, 1.5)]
+    else:
+        kids += [GP("blade", (0, 21, 0), [gbox((lo[0], lo[1] + 0.75, lo[2]), (hi[0], hi[1] + 0.75, hi[2]), r)
+                                          for lo, hi, r, _, _ in blade], floating=True),
+                 GP("core", (0, 16.25, 0), [gbox((-1.5, 15.75, -1), (1.5, 16.75, 1), "core")]),
+                 float_crystal("crystal", (0, 29.5, 0), 0.75, 1.5, role="shard", tip="gem")]
+    return [GP("tool", (0, 0, 0), base, children=kids)]
+
+
+TOOL_PARTS = {"sword": sword_parts, "pickaxe": pickaxe_parts, "axe": axe_parts, "shovel": shovel_parts}
+
+# Как держать 3D-модель (п. 4.56, переделано в п. 4.57). Размер и хват — как у ванильных меча и инструментов:
+# модель кладётся на место плоского спрайта (по его диагонали: рукоять внизу слева, остриё вверху справа, лицом
+# к зрителю, длиной с ванильный меч — ≈ 20 пикселей), а дальше — ровно ванильные трансформы handheld/generated.
+# Так в руке от первого и третьего лица, на земле и в рамке предмет там же и того же размера, что ванильный.
+# Порядок в ItemTransform: перенос, поворот Rx·Ry·Rz, масштаб.
+GEAR_GRIP = {"sword": 0.0, "pickaxe": 0.0, "axe": 0.0, "shovel": 0.0}
+GEAR_TURN = {"axe": 180}  # поворот вокруг рукояти в руке (п. 4.63)
+# п. 4.57: середина рукояти — в точке спрайта, которая у ванили приходится на середину кулака (от третьего лица,
+# обратным ванильным трансформом), остриё — по диагонали; масштаб общий для всех (пиксель модели одинаков), подобран
+# так, чтобы предметы были чуть крупнее ванильных: меч ≈ 1.15 ванильного, инструменты — так же.
+SPRITE_GRIP = (-4.8, -5.4, 0.0)   # пиксели от середины спрайта, y вверх (ванильный кулак — пиксель (3.2, 13.5))
+GEAR_SCALE = 0.68                 # пиксель модели в пикселях спрайта
+VANILLA_HANDHELD = {
+    "thirdperson_righthand": ([0, -90, 55], [0, 4.0, 0.5], 0.85),
+    "firstperson_righthand": ([0, -90, 25], [1.13, 3.2, 1.13], 0.68),
+    "ground": ([0, 0, 0], [0, 2, 0], 0.5),
+    "fixed": ([0, 180, 0], [0, 0, 0], 1.0),
+}
+
+
+def rot_xyz(a, b, c):
+    """Матрица ItemTransform для углов (градусы): Rx(a)·Ry(b)·Rz(c), как JOML rotationXYZ."""
+    a, b, c = (math.radians(v) for v in (a, b, c))
+    rx = np.array([[1, 0, 0], [0, math.cos(a), -math.sin(a)], [0, math.sin(a), math.cos(a)]])
+    ry = np.array([[math.cos(b), 0, math.sin(b)], [0, 1, 0], [-math.sin(b), 0, math.cos(b)]])
+    rz = np.array([[math.cos(c), -math.sin(c), 0], [math.sin(c), math.cos(c), 0], [0, 0, 1]])
+    return rx @ ry @ rz
+
+
+def euler_xyz(r):
+    """Обратно: углы (a, b, c) с r = Rx(a)·Ry(b)·Rz(c). При b = ±90° (складывание рамок) важна лишь сумма a и c —
+    тогда c = 0. Проверяется сборкой обратно."""
+    b = math.asin(max(-1.0, min(1.0, r[0, 2])))
+    if abs(r[0, 2]) > 0.9999:
+        a, c = math.atan2(r[2, 1], r[1, 1]), 0.0
+    else:
+        a, c = math.atan2(-r[1, 2], r[2, 2]), math.atan2(-r[0, 1], r[0, 0])
+    out = [round(math.degrees(v), 2) for v in (a, b, c)]
+    assert np.allclose(rot_xyz(*out), r, atol=2e-3), (out, r)
+    return out
+
+
+def frame_to(d, toward):
+    """Поворот, ведущий ось y модели (рукоять → остриё) в d, а лицо (ось z) — как можно ближе к toward."""
+    y = np.array(d, float) / np.linalg.norm(d)
+    z = np.array(toward, float)
+    z = z - z.dot(y) * y
+    z /= np.linalg.norm(z)
+    return np.column_stack([np.cross(y, z), y, z])
+
+
+def gp_extent(parts):
+    ys = []
+
+    def walk(gp):
+        for lo, hi, *_ in gp.boxes:
+            ys.extend((lo[1], hi[1]))
+        for ch in gp.children:
+            walk(ch)
+    for gp in parts:
+        walk(gp)
+    return min(ys), max(ys)
+
+
+def gear_display(kind, parts):
+    k = GEAR_SCALE
+    # модель → плоскость спрайта: лицом (−z) к зрителю, остриё (+y) — по диагонали вверх вправо, рукоять — в кулаке.
+    # Топор (п. 4.63) ещё повёрнут на 180° вокруг рукояти: GeckoLib зеркалит x, и лезвие (+x модели) смотрело назад,
+    # на игрока; теперь оно, как у ванильного топора, смотрит вперёд.
+    pre = rot_xyz(0, 0, -45) @ rot_xyz(0, 180, 0) @ rot_xyz(0, GEAR_TURN.get(kind, 0), 0)
+    grip = np.array([0.0, GEAR_GRIP[kind], 0.0])
+    anchor = np.array(SPRITE_GRIP)
+    out = {}
+    for view, (angles, trans, scale) in VANILLA_HANDHELD.items():
+        rv = rot_xyz(*angles)
+        r = rv @ pre
+        t = np.array(trans, float) + scale * (rv @ anchor) - scale * k * (r @ grip)
+        entry = {"rotation": euler_xyz(r), "translation": [round(float(v), 3) for v in t], "scale": [round(scale * k, 4)] * 3}
+        out[view] = entry
+        if view.endswith("_righthand"):
+            a, tt = entry["rotation"], entry["translation"]
+            out[view.replace("right", "left")] = {"rotation": [a[0], -a[1], -a[2]], "translation": [-tt[0], tt[1], tt[2]],
+                                                  "scale": entry["scale"]}
+    return out
+
+
+def gear_item_json(name, kind, parts):
+    """3D-модель на GeckoLib во всех видах, кроме инвентаря: там — значок, отрисованный из этой же модели (п. 4.56)."""
+    out = RES / "models" / "item" / f"{name}.json"
+    out.write_text(json.dumps({
+        "loader": "neoforge:separate_transforms", "gui_light": "front",
+        "base": {"parent": "minecraft:builtin/entity", "textures": {"particle": f"arcanum:item/{name}"},
+                 "display": gear_display(kind, parts)},
+        "perspectives": {"gui": {"parent": "minecraft:item/handheld", "textures": {"layer0": f"arcanum:item/{name}"}}},
+        "_comment": "Пишет tools/GenArt.py (п. 4.51, 4.56): геометрия geo/item, анимации animations/item, текстура textures/geo.",
+    }, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+
+
+# --- Броня: кости GeckoLib (armorHead и т. д.) в позе игрока; у armorBody две ветви — кираса и пояс поножей ---
+
+def armor_boxes(cubes):
+    """Коробки из прежней кубической брони (п. 4.45): там шея — начало, z вверх, лицо к +y → «верхние» координаты."""
+    return [gbox((lo[0], 24 + lo[2], -hi[1]), (hi[0], 24 + hi[2], -lo[1]), role) for lo, hi, role in cubes]
+
+
+def ab_arm(cubes):
+    """Правая рука прежней брони: смещение (−5, 0, −2) от шеи."""
+    return armor_boxes([((lo[0] - 5, lo[1], lo[2] - 2), (hi[0] - 5, hi[1], hi[2] - 2), r) for lo, hi, r in cubes])
+
+
+def ab_leg(cubes, x=-2):
+    return armor_boxes([((lo[0] + x, lo[1], lo[2] - 12), (hi[0] + x, hi[1], hi[2] - 12), r) for lo, hi, r in cubes])
+
+
+def chamfer_y(lo, hi, c, role):
+    """Брусок со срезанными вертикальными рёбрами (в сечении — восьмиугольник, п. 4.71): два перекрещённых бруска."""
+    (x0, y0, z0), (x1, y1, z1) = lo, hi
+    # второй брусок ниже и выше на 0,03: верх и низ не в одной плоскости (иначе GenGeo гоняет совпадающие грани)
+    return [gbox((x0, y0, z0 + c), (x1, y1, z1 - c), role), gbox((x0 + c, y0 + 0.03, z0), (x1 - c, y1 - 0.03, z1), role)]
+
+
+def round_sole(x0, x1, z0, z1, y0, y1, role="sole"):
+    """Подошва со скруглёнными носком и пяткой (п. 4.71): середина во всю ширину, к носку и пятке — уже ступенями."""
+    return [gbox((x0, y0, z0 + 0.7), (x1, y1, z1 - 0.6), role),
+            gbox((x0 + 0.4, y0 + 0.03, z0 + 0.25), (x1 - 0.4, y1 - 0.03, z1 - 0.2), role),
+            gbox((x0 + 1.1, y0 + 0.06, z0 - 0.3), (x1 - 1.1, y1 - 0.06, z1 + 0.15), role)]
+
+
+def armor_bones(head, chest, belt, arm_r, leg_r, boot_r, head_liner=True, head_extra=()):
+    # Подкладка (п. 4.65): тёмная внутренняя оболочка в 0,2 пикселя от тела под каждой частью брони — в щелях между
+    # пластинами (наплечник из пластин, стык шлема и ворота) просвечивал скин, на любом скине разного цвета. На стыках
+    # частей (шея, кисть, ступня, между ног) подкладка вровень с телом, чтобы не вылезать из-под брони.
+    if head_liner:  # у открытого капюшона Мантии Пустоты лицо видно — подкладки головы нет (п. 4.70)
+        head.boxes.append(gbox((-4.2, 24.01, -4.2), (4.2, 32.2, 4.2), "liner"))
+    chest.boxes.append(gbox((-4.2, 12.01, -2.2), (4.2, 24.2, 2.2), "liner"))
+    arm_r.boxes.append(gbox((-8.2, 12.0, -2.2), (-3.99, 24.2, 2.2), "liner"))
+    leg_r.boxes.append(gbox((-4.15, 0.02, -2.15), (-0.03, 12.0, 2.15), "liner"))
+    # у сапог подкладка уже (±2.05 при ноге ±2): гранёные голенища п. 4.71 срезают углы — подкладка не торчит
+    boot_r.boxes.append(gbox((-4.2, 0.0, -2.05), (-0.02, 4.6, 2.05), "liner"))
+    return [GP("armorHead", (0, 24, 0), children=[head, *head_extra]),
+            GP("armorBody", (0, 24, 0), children=[chest, belt]),
+            GP("armorRightArm", (-5, 22, 0), children=[arm_r]),
+            GP("armorLeftArm", (5, 22, 0), children=[mirror_gp(arm_r, arm_r.name.replace("_r", "_l"))]),
+            GP("armorRightLeg", (-2, 12, 0), children=[leg_r]),
+            GP("armorLeftLeg", (2, 12, 0), children=[mirror_gp(leg_r, leg_r.name.replace("_r", "_l"))]),
+            GP("armorRightBoot", (-2, 12, 0), children=[boot_r]),
+            GP("armorLeftBoot", (2, 12, 0), children=[mirror_gp(boot_r, boot_r.name.replace("_r", "_l"))])]
+
+
+def phys(name, child):
+    """Кость-обёртка для физики (п. 4.73): без кубиков, в шарнире детали; её поворот каждый кадр задаёт
+    GearRenderers (ArmorPhysics) — анимации её не трогают, анимированная деталь качается внутри."""
+    return GP(name, child.pivot, [], children=[child])
+
+
+def ether_armor():
+    """Латы Эфирной стали (п. 4.73; прежде — латы целиком, п. 4.59, 4.71): рыцарь-маг в открытых латах. Шлем
+    открытый — лицо видно: стальной купол с золотым гребнем, лобная пластина с обручем и камнем, нащёчники по краям
+    лица, назатыльник, крылья по бокам, над головой — нимб знаков. Нагрудник и наспинник с килем поверх синего
+    стёганого поддоспешника, на боках — кожаные ремни с пряжками; сердце-камень в золотой рамке. Наплечники из трёх
+    пластин, наручи с рунным пояском и кольцом знаков; рукава поддоспешника видны. На ногах — стёганые штаны, спереди
+    набедренник с руной, наколенник, гранёные поножи; сапоги — как в п. 4.71. На поясе — табарды спереди и сзади и
+    кушак сбоку: висят на физике (phys_*). Координаты «верхние» абсолютные: голова x −4…4, y 24…32; туловище y 12…24,
+    z −2…2; правая рука x −8…−4; правая нога x −4…0; лицо — −z."""
+    H0, H1 = 4.6, 5.1  # шлем: изнутри — за вторым слоем скина (4.5)
+    shell = [gbox((-4.45, 32.6, -4.45), (4.45, 33.2, 4.45), "metal"),
+             gbox((-3.6, 33.2, -3.6), (3.6, 33.7, 3.6), "metal"),
+             gbox((-0.45, 33.7, -3.4), (0.45, 34.3, 3.9), "trim"),                   # гребень
+             gbox((-H1, 26.0, -4.45), (-H0, 32.45, 4.3), "metal"), gbox((H0, 26.0, -4.45), (H1, 32.45, 4.3), "metal"),
+             gbox((-H1, 24.6, -3.2), (-H0, 26.05, 4.3), "metal"), gbox((H0, 24.6, -3.2), (H1, 26.05, 4.3), "metal"),
+             gbox((-4.45, 24.6, H0), (4.45, 32.45, H1), "metal"),
+             gbox((-4.95, 24.65, 4.3), (-4.3, 32.3, 4.95), "metal"), gbox((4.3, 24.65, 4.3), (4.95, 32.3, 4.95), "metal"),
+             gbox((-4.95, 32.35, -4.45), (-4.3, 32.95, 4.3), "metal"), gbox((4.3, 32.35, -4.45), (4.95, 32.95, 4.3), "metal"),
+             gbox((-4.4, 32.4, 4.3), (4.4, 32.9, 4.95), "metal"),
+             gbox((-H1, 31.0, -4.95), (H1, 32.6, -4.45), "metal"),                    # лобная пластина
+             gbox((-H1 - 0.1, 30.2, -5.05), (H1 + 0.1, 31.0, -4.45), "trim"),         # золотой обруч
+             gbox((-4.3, 24.0, 4.9), (4.3, 25.2, 5.6), "metal"),                       # назатыльник
+             gbox((-4.4, 23.7, 5.0), (4.4, 24.0, 5.7), "trim")]
+    cheek = [gbox((-H1, 24.6, -4.95), (-4.15, 30.2, -3.2), "metal"),                 # нащёчник — по краю лица
+             gbox((-H1 - 0.15, 25.0, -4.7), (-H1, 29.6, -3.5), "trim")]
+    wing = [gbox((-5.55, 29.25, -0.25), (-5.1, 31.75, 3), "metal"), gbox((-5.8, 30.75, 1.5), (-5.3, 33.25, 4.25), "metal"),
+            gbox((-6.05, 32.25, 3), (-5.55, 34.25, 5), "metal"), gbox((-6.05, 31, 2), (-5.8, 32.75, 3.75), "glyph")]
+    wing_r = GP("wing_r", (-5.1, 30.5, 1), wing, floating=True)
+    # п. 4.77: забрало с клювом и смотровой щелью; поднято на петлях у висков и не заперто — болтается (phys_visor)
+    arm_v = [gbox((-5.65, 28.6, -5.8), (-4.35, 30.0, -5.45), "metal"),                 # угол забрала к петле
+             gbox((-5.65, 28.6, -5.45), (-5.35, 30.0, -1.0), "metal"),                 # плечо петли
+             gbox((-5.85, 28.95, -1.7), (-5.6, 29.65, -0.9), "trim")]                  # заклёпка-петля
+    visor = GP("visor", (0, 29.3, -1.3), [gbox((-4.4, 25.2, -5.8), (4.4, 30.4, -5.5), "metal"),
+                                          gbox((-1.2, 25.6, -6.5), (1.2, 29.6, -5.78), "metal"),  # клюв
+                                          gbox((-0.6, 26.4, -7.0), (0.6, 28.8, -6.48), "metal"),
+                                          gbox((-4.0, 28.3, -5.85), (-1.3, 28.9, -5.75), "slit"),
+                                          gbox((1.3, 28.3, -5.85), (4.0, 28.9, -5.75), "slit"),
+                                          gbox((1.9, 26.0, -5.85), (2.3, 26.4, -5.75), "slit"),     # отдушины
+                                          gbox((2.7, 26.0, -5.85), (3.1, 26.4, -5.75), "slit"),
+                                          gbox((2.3, 26.8, -5.85), (2.7, 27.2, -5.75), "slit"),
+                                          gbox((-4.55, 24.9, -5.9), (4.55, 25.25, -5.45), "trim"),
+                                          gbox((-0.45, 29.6, -6.3), (0.45, 30.6, -5.75), "trim")]   # ручка подъёма
+                  + arm_v + mirror_x(arm_v), rot=(-55, 0, 0))
+    head = GP("helmet", (0, 24, 0), shell + cheek + mirror_x(cheek), children=[
+        phys("phys_visor", visor),
+        GP("brow_gem", (0, 30.6, -5.15), [gbox((-0.55, 30.1, -5.35), (0.55, 31.1, -5.05), "gem")]),
+        wing_r, mirror_gp(wing_r, "wing_l"),
+        orbit("halo", (0, 36.5, 0), 4.0, 6, 0.75, 1.0)])
+    # --- нагрудник и наспинник с килем поверх поддоспешника; ремни с пряжками на боках, сердце-камень в рамке
+    chest_boxes = [gbox((-4.5, 11.75, -2.75), (4.5, 24.25, 2.75), "gambeson"),
+                   gbox((-4.05, 16.25, -3.25), (4.05, 23.75, -2.75), "metal"),
+                   gbox((-1.4, 15.6, -3.5), (1.4, 23.4, -3.25), "metal_rune"),
+                   gbox((-4.15, 15.9, -3.3), (4.15, 16.25, -2.7), "trim"),
+                   gbox((-4.05, 16.25, 2.75), (4.05, 23.75, 3.25), "metal"),
+                   gbox((-1.2, 16.6, 3.25), (1.2, 23.4, 3.45), "metal"),
+                   gbox((-4.15, 15.9, 2.7), (4.15, 16.25, 3.3), "trim"),
+                   gbox((-3.2, 23.75, -3.2), (3.2, 24.85, 3.2), "metal"),                 # ворот
+                   gbox((-3.35, 24.85, -3.35), (3.35, 25.15, 3.35), "trim"),
+                   # рамка сердца — золото; знак на спине парит
+                   gbox((-1.6, 19.85, -3.7), (1.6, 20.2, -3.45), "trim"), gbox((-1.6, 22.0, -3.7), (1.6, 22.35, -3.45), "trim"),
+                   gbox((-1.6, 20.2, -3.7), (-1.25, 22.0, -3.45), "trim"), gbox((1.25, 20.2, -3.7), (1.6, 22.0, -3.45), "trim")]
+    for side in (-1, 1):  # кожаные ремни с пряжками связывают нагрудник и наспинник
+        for y0 in (17.6, 21.2):
+            x0, x1 = (-4.65, -4.5) if side < 0 else (4.5, 4.65)
+            chest_boxes += [gbox((x0, y0, -2.85), (x1, y0 + 0.7, 2.85), "leather"),
+                            gbox((x0 - 0.1 if side < 0 else x1, y0 - 0.05, -0.45), (x0 if side < 0 else x1 + 0.1, y0 + 0.75, 0.45), "trim")]
+    sigil = [gbox((-3, 21, 3.65), (3, 21.5, 4.15), "glyph"), gbox((-3, 15.5, 3.65), (3, 16, 4.15), "glyph"),
+             gbox((-3, 16, 3.65), (-2.5, 21, 4.15), "glyph"), gbox((2.5, 16, 3.65), (3, 21, 4.15), "glyph"),
+             gbox((-0.5, 19.5, 3.65), (0.5, 20.5, 4.15), "glyph"), gbox((-0.5, 16.5, 3.65), (0.5, 17.5, 4.15), "glyph"),
+             gbox((-2, 18, 3.65), (-1, 19, 4.15), "glyph"), gbox((1, 18, 3.65), (2, 19, 4.15), "glyph")]
+    chest = GP("chest_plate", (0, 24, 0), chest_boxes, children=[
+        GP("heart", (0, 21.1, -3.6), [gbox((-0.9, 20.2, -3.8), (0.9, 22.0, -3.5), "gem")]),
+        GP("sigil", (0, 18.5, 3.9), sigil, floating=True)])
+    # --- пояс: пряжка-камень; спереди набедренник-пластина и табард, сзади — табард, сбоку кушак (всё на физике)
+    tabard = GP("tabard", (0, 11.4, -3.75), [gbox((-1.6, 3.0, -3.85), (1.6, 11.4, -3.65), "tabard"),
+                                            gbox((-1.75, 2.65, -3.9), (1.75, 3.0, -3.6), "trim"),
+                                            gbox((-0.35, 4.0, -3.95), (0.35, 7.0, -3.85), "glyph")])
+    # п. 4.77: набедренник над каждым бедром — три пластины внахлёст с каймой и заклёпками; на ходу нога толкает
+    # его вперёд, он отлетает и падает обратно на бедро (ArmorPhysics: упор в ногу)
+    lames = [gbox((-4.7, 10.2, -3.25), (-0.5, 11.6, -2.95), "metal"),
+             gbox((-4.75, 8.75, -3.38), (-0.45, 10.35, -3.08), "metal"),
+             gbox((-4.8, 7.3, -3.51), (-0.4, 8.9, -3.21), "metal_rune"),
+             gbox((-4.9, 7.0, -3.56), (-0.3, 7.32, -3.16), "trim"),
+             gbox((-4.45, 10.95, -3.32), (-4.05, 11.35, -3.22), "trim"), gbox((-1.15, 10.95, -3.32), (-0.75, 11.35, -3.22), "trim")]
+    tasset_r = GP("tasset_r", (-2.6, 11.6, -3.05), lames)
+    tabard_b = GP("tabard_b", (0, 11.0, 3.2), [gbox((-2.2, 3.0, 3.1), (2.2, 11.0, 3.3), "tabard"),
+                                               gbox((-2.35, 2.65, 3.05), (2.35, 3.0, 3.35), "trim")])
+    sash = GP("sash", (3.8, 12.0, -2.7), [gbox((3.35, 6.8, -2.95), (4.25, 12.0, -2.75), "tabard"),
+                                          gbox((3.3, 6.4, -3.0), (4.3, 6.8, -2.7), "trim")])
+    belt = GP("belt", (0, 12, 0), [gbox((-4.6, 11.5, -2.85), (4.6, 13.0, 2.85), "leather"),
+                                   gbox((-1.25, 11.6, -3.15), (1.25, 12.9, -2.85), "trim")], children=[
+        GP("buckle", (0, 12.25, -3.2), [gbox((-0.6, 11.75, -3.4), (0.6, 12.75, -3.15), "gem")]),
+        phys("phys_tasset_r", tasset_r), mirror_gp(phys("phys_tasset_r", tasset_r), "phys_tasset_l"), phys("phys_tabard", tabard),
+        phys("phys_tabard_b", tabard_b), phys("phys_sash", sash)])
+    # --- наплечник из трёх пластин с золотой каймой, рукав поддоспешника, наруч с рунным пояском и кольцом знаков
+    arm = (chamfer_y((-8.9, 22.2, -2.9), (-3.7, 24.9, 2.9), 0.5, "metal")
+           + [gbox((-8.4, 24.9, -2.4), (-4.2, 25.3, 2.4), "metal"),
+              gbox((-9.15, 20.9, -2.75), (-3.95, 22.3, 2.75), "metal"),
+              gbox((-9.25, 20.6, -2.85), (-3.9, 20.9, 2.85), "trim"),
+              gbox((-9.0, 19.7, -2.55), (-4.2, 20.6, 2.55), "metal"),
+              gbox((-9.1, 19.4, -2.65), (-4.15, 19.7, 2.65), "trim"),
+              gbox((-9.1, 22.9, -0.6), (-8.9, 24.2, 0.6), "glyph"),
+              gbox((-8.45, 12.6, -2.45), (-3.55, 21.0, 2.45), "gambeson"),               # рукав поддоспешника
+              gbox((-8.75, 15.9, -1.0), (-8.45, 17.4, 1.0), "metal"),                    # налокотник
+              gbox((-8.6, 12.0, -2.6), (-3.4, 12.75, 2.6), "metal")]                     # манжета рукавицы
+           + chamfer_y((-8.6, 12.75, -2.6), (-3.4, 16.25, 2.6), 0.45, "metal")          # наруч
+           + [gbox((-8.7, 14.25, -2.7), (-3.3, 15.0, 2.7), "glyph"),
+              gbox((-8.7, 16.25, -2.7), (-3.3, 16.6, 2.7), "trim"),
+              gbox((-8.8, 13.0, -0.45), (-8.6, 13.9, 0.45), "gem")])
+    arm_r = GP("pauldron_r", (-5, 22, 0), arm, children=[orbit("ring_r", (-6, 14.6, 0), 3.7, 4, 0.5, 0.75)])
+    # --- стёганые штаны, набедренник с руной, наколенник, гранёные поножи
+    leg = ([gbox((-4.45, 7.0, -2.45), (-0.05, 12.75, 2.45), "gambeson"),
+            gbox((-4.3, 8.2, -2.85), (-0.3, 11.2, -2.45), "metal_rune"),
+            gbox((-4.4, 7.9, -2.9), (-0.2, 8.2, -2.4), "trim")]
+           + chamfer_y((-4.4, 3.75, -2.6), (0.0, 7.0, 2.4), 0.5, "metal")
+           + [gbox((-3.25, 5.0, -3.1), (-0.75, 7.25, -2.6), "metal"),
+              gbox((-2.9, 5.3, -3.3), (-1.1, 6.95, -3.1), "metal"),
+              gbox((-4.6, 5.4, -1.8), (-4.4, 6.9, -0.2), "metal"),                       # крылышко наколенника
+              gbox((-2.2, 4.0, -2.8), (-1.8, 4.9, -2.6), "glyph")])
+    leg_r = GP("greave_r", (-2, 12, 0), leg, children=[
+        GP("knee_r", (-2, 6.1, -3.4), [gbox((-2.5, 5.6, -3.55), (-1.5, 6.6, -3.3), "gem")])])
+    # сапог (п. 4.71): голенище гранёное, носок и пятка скруглены ступенями, подошва — овальная, без квадратного низа
+    boot = (chamfer_y((-4.6, 0.25, -2.75), (0.6, 4.75, 2.6), 0.5, "metal")
+            + round_sole(-4.85, 0.85, -3.75, 3.0, -0.25, 0.35)
+            + [gbox((-4.35, 0.35, -3.45), (0.35, 2.5, -2.75), "metal"),       # носок: ярус 1
+               gbox((-3.85, 0.35, -4.0), (-0.15, 1.9, -3.45), "metal"),       # ярус 2
+               gbox((-3.2, 0.35, -4.4), (-0.8, 1.3, -4.0), "metal"),          # кончик
+               gbox((-2.25, 1.9, -3.55), (-1.75, 2.4, -3.45), "glyph"),       # руна на носке
+               gbox((-4.3, 0.35, 2.6), (0.3, 2.2, 3.0), "metal"),             # пятка: ярус 1
+               gbox((-3.6, 0.35, 3.0), (-0.4, 1.5, 3.3), "metal")]            # ярус 2
+            + chamfer_y((-4.85, 4.5, -2.95), (0.85, 5.25, 2.8), 0.6, "trim")
+            + [gbox((-2.5, 0.6, 3.3), (-1.5, 1.6, 4.1), "trim"),              # шпора
+               gbox((-2.6, 2.85, -3.0), (-1.4, 3.85, -2.7), "gem"),
+               gbox((-4.75, 1.5, -0.4), (-4.6, 3.75, 0.4), "glyph")])
+    fin = [gbox((-5.25, 2, 0.5), (-4.75, 4.5, 2.5), "metal"), gbox((-5.25, 3.5, 2.5), (-4.75, 6, 4), "metal"),
+           gbox((-5.5, 2.5, 2), (-5.25, 6, 4), "glyph")]
+    boot_r = GP("boot_r", (-2, 12, 0), boot, children=[GP("fin_r", (-5, 3.5, 0.5), fin, floating=True)])
+    # шлем открытый (п. 4.73): подкладки головы нет, ArmorFit не прячет голову — лицо видно
+    gear_model("ether_steel_armor", armor_bones(head, chest, belt, arm_r, leg_r, boot_r, head_liner=False), ether_armor_skin(), 128, 256)  # с подкладкой (п. 4.65) — выше
+
+
+
+def void_armor():
+    """Мантия Пустоты (п. 4.70; прежде — латы с глухим капюшоном, п. 4.59). Капюшон открытый — лицо видно: оболочка
+    вокруг головы за вторым слоем скина, толстый подвёрнутый край обрамляет лицо, по краю проёма — светящийся кант,
+    над лбом — камень, острый кончик свисает на спину, над головой кружат осколки. Наплечная пелерина с серебряной
+    каймой и брошью; мантия с открытым передом (серебряные края, тёмная туника, рунная линия); плащ из трёх звеньев до
+    щиколоток, шире тела и расширяется книзу (развевается на ходу, кайма светится). Рукава — колокола со светящимися манжетами, над плечом парит кристалл,
+    вокруг манжеты — кольцо осколков. Полы мантии на ногах расширяются книзу, спереди — длинная рунная лента;
+    мягкие сапоги с обмотками. Координаты — как у брони Эфирной стали."""
+    H0, H1 = 4.6, 5.15  # капюшон: изнутри — за вторым слоем скина (4.5), снаружи
+    # п. 4.72: оболочка со срезанными рёбрами (задние углы, верхние рёбра, купол) — капюшон круглится, а не коробка;
+    # уровни подобраны так, чтобы верх и низ соседних брусков не лежали в одной плоскости
+    hood = [gbox((-H1, 24.0, -4.4), (-H0, 32.45, 4.25), "hood"), gbox((H0, 24.0, -4.4), (H1, 32.45, 4.25), "hood"),
+            gbox((-4.45, 24.0, H0), (4.45, 32.45, H1), "hood"),
+            gbox((-4.95, 24.05, 4.3), (-4.3, 32.3, 4.95), "hood"), gbox((4.3, 24.05, 4.3), (4.95, 32.3, 4.95), "hood"),
+            gbox((-4.95, 32.35, -4.4), (-4.3, 32.95, 4.3), "hood"), gbox((4.3, 32.35, -4.4), (4.95, 32.95, 4.3), "hood"),
+            gbox((-4.4, 32.4, 4.3), (4.4, 32.9, 4.95), "hood"),
+            gbox((-4.45, 32.6, -4.4), (4.45, 33.15, 4.45), "hood"),
+            gbox((-3.6, 33.15, -3.4), (3.6, 33.7, 3.8), "hood"),
+            gbox((-2.2, 33.7, -2.0), (2.2, 34.0, 2.6), "hood"),
+            # подвёрнутый край: сверху — нависающий козырёк (от него тень на лоб), по бокам сужается книзу
+            gbox((-5.35, 31.6, -5.0), (5.35, 32.6, -4.4), "brim"),
+            gbox((-4.85, 32.55, -5.0), (4.85, 33.4, -4.4), "brim"),
+            gbox((-4.6, 31.95, -5.5), (4.6, 33.25, -5.0), "brim"),
+            gbox((-5.35, 28.0, -5.0), (-4.15, 31.6, -4.4), "brim"), gbox((4.15, 28.0, -5.0), (5.35, 31.6, -4.4), "brim"),
+            gbox((-5.2, 24.0, -4.85), (-4.15, 28.0, -4.4), "brim"), gbox((4.15, 24.0, -4.85), (5.2, 28.0, -4.4), "brim"),
+            # светящийся кант по краю проёма
+            gbox((-4.15, 31.4, -5.1), (4.15, 31.6, -4.9), "rune_band"),
+            gbox((-4.35, 24.2, -5.1), (-4.15, 31.4, -4.9), "rune_band"),
+            gbox((4.15, 24.2, -5.1), (4.35, 31.4, -4.9), "rune_band"),
+            # шов серебряной нитью по куполу и спине, руны-вышивки на боках
+            gbox((-0.2, 34.0, -1.6), (0.2, 34.1, 2.2), "seam"),
+            gbox((-0.2, 25.0, H1 + 0.02), (0.2, 32.3, H1 + 0.12), "seam"),
+            *[gbox((sx * H1 if sx > 0 else -5.25, y0, z0), (5.25 if sx > 0 else -H1, y0 + 0.35, z0 + 0.35), "rune_band")
+              for sx in (-1, 1) for (y0, z0) in ((29.85, -0.18), (27.95, -0.18), (28.9, -1.05), (28.9, 0.7), (28.9, -0.18))]]
+    # тень капюшона на лице: полупрозрачная пластина перед лицом — сверху и по краям гуще, к низу тает (рисует
+    # слой GearRenderers.FaceShade; в основном проходе кость скрыта: «вырезающий» рендер сделал бы её чёрной)
+    face_shade = GP("face_shade", (0, 24, 0), [gbox((-4.15, 24.2, -4.62), (4.15, 31.6, -4.56), "face_shade")])
+    head = GP("hood", (0, 24, 0), hood, children=[
+        GP("brow_gem", (0, 32.5, -5.2), [gbox((-0.6, 31.9, -5.35), (0.6, 33.1, -5.0), "gem")]),
+        GP("hood_tip", (0, 32.5, H1), [gbox((-2.5, 29.5, H1), (2.5, 33.0, 6.4), "hood"),
+                                       gbox((-1.6, 28.0, 6.4), (1.6, 31.6, 7.6), "hood"),
+                                       gbox((-0.7, 26.6, 7.6), (0.7, 29.8, 8.8), "hood"),
+                                       gbox((-0.35, 26.0, 8.8), (0.35, 27.2, 9.3), "rune_band")]),
+        orbit("crown", (0, 36.5, 0), 4.5, 3, 1.0, 2.0, role="shard")])
+    robe = [gbox((-4.5, 11.75, -2.75), (4.5, 24.5, 2.75), "cloth"),
+            gbox((-5.25, 20.25, -3.3), (5.25, 24.6, 3.3), "pelerine"),
+            gbox((-5.4, 19.85, -3.45), (5.4, 20.25, 3.45), "trim"),
+            # открытый перед: полы с серебряными краями, между ними — тёмная туника и светящаяся руна
+            gbox((-1.3, 14.0, -2.95), (-0.9, 19.85, -2.75), "seam"), gbox((0.9, 14.0, -2.95), (1.3, 19.85, -2.75), "seam"),
+            gbox((-0.9, 14.0, -2.85), (0.9, 19.85, -2.75), "tunic"),
+            gbox((-0.2, 14.75, -2.95), (0.2, 19.25, -2.85), "rune_band"),
+            gbox((-4.75, 13.0, -3.0), (4.75, 14.0, 3.0), "sash")]
+    # п. 4.72: зубчатый край пелерины спереди — серебряные зубцы со светящимися кончиками
+    for i in range(6):
+        x0 = -4.85 + i * 1.72
+        robe += [gbox((x0, 19.2, -3.45), (x0 + 0.8, 19.85, -3.3), "trim"),
+                 gbox((x0 + 0.25, 18.95, -3.45), (x0 + 0.55, 19.2, -3.3), "rune_band")]
+    # цепочки от броши к краям пелерины — провисают, звенья поочерёдно вдоль и поперёк
+    for side in (-1, 1):
+        for i, (cx, cy) in enumerate(((1.75, 21.55), (2.5, 21.2), (3.25, 21.05), (4.0, 21.2), (4.7, 21.55))):
+            w, h = (0.7, 0.35) if i % 2 == 0 else (0.35, 0.6)
+            robe.append(gbox((side * cx - w / 2, cy - h / 2, -3.6), (side * cx + w / 2, cy + h / 2, -3.42), "trim"))
+    def diamond(cx, cy, z0, z1, r=1.1):
+        """Вышитая руна-ромб (п. 4.72): контур ступенями и точка в середине."""
+        return [gbox((cx - 0.3, cy + r - 0.35, z0), (cx + 0.3, cy + r, z1), "rune_band"),
+                gbox((cx - 0.3, cy - r, z0), (cx + 0.3, cy - r + 0.35, z1), "rune_band"),
+                gbox((cx - r, cy - 0.35, z0), (cx - r + 0.35, cy + 0.35, z1), "rune_band"),
+                gbox((cx + r - 0.35, cy - 0.35, z0), (cx + r, cy + 0.35, z1), "rune_band"),
+                gbox((cx - r + 0.35, cy + 0.35, z0), (cx - 0.3, cy + r - 0.35, z1), "rune_band"),
+                gbox((cx + 0.3, cy + 0.35, z0), (cx + r - 0.35, cy + r - 0.35, z1), "rune_band"),
+                gbox((cx - r + 0.35, cy - r + 0.35, z0), (cx - 0.3, cy - 0.35, z1), "rune_band"),
+                gbox((cx + 0.3, cy - r + 0.35, z0), (cx + r - 0.35, cy - 0.35, z1), "rune_band"),
+                gbox((cx - 0.2, cy - 0.2, z0), (cx + 0.2, cy + 0.2, z1), "rune_band")]
+    cape_low = GP("cape_low", (0, 8.0, 3.55), [gbox((-5.8, 1.5, 3.25), (5.8, 8.0, 3.85), "cape"),
+                                               gbox((-5.95, 0.9, 3.2), (5.95, 1.5, 3.9), "rune_band"),
+                                               gbox((-1.0, 5.8, 3.85), (1.0, 6.15, 4.0), "rune_band"),
+                                               gbox((-0.6, 5.2, 3.85), (0.6, 5.8, 4.0), "rune_band"),
+                                               gbox((-0.25, 4.6, 3.85), (0.25, 5.2, 4.0), "rune_band")])
+    cape_mid = GP("cape_mid", (0, 15.0, 3.55), [gbox((-5.4, 8.0, 3.25), (5.4, 15.0, 3.85), "cape"),
+                                                *diamond(0, 11.5, 3.85, 4.0, r=0.9)], children=[phys("phys_cape_low", cape_low)])
+    cape = GP("cape", (0, 22.0, 3.55), [gbox((-5.0, 15.0, 3.25), (5.0, 22.0, 3.85), "cape")]
+              + diamond(0, 18.3, 3.85, 4.0), children=[phys("phys_cape_mid", cape_mid)])
+    # знак Пустоты за спиной: кольцо осколков и ромб вокруг тёмного камня, медленно вращается (п. 4.72)
+    sigil = []
+    for k in range(8):
+        a = math.tau * k / 8
+        cx, cy = 3.1 * math.cos(a), 18.5 + 3.1 * math.sin(a)
+        sigil.append(gbox((cx - 0.35, cy - 0.35, 6.1), (cx + 0.35, cy + 0.35, 6.4), "rune_band"))
+    for (dx, dy) in ((0, 1.5), (0, -1.5), (1.5, 0), (-1.5, 0)):
+        sigil.append(gbox((dx - 0.3, 18.5 + dy - 0.3, 6.1), (dx + 0.3, 18.5 + dy + 0.3, 6.4), "shard"))
+    sigil.append(gbox((-0.5, 18.0, 6.05), (0.5, 19.0, 6.45), "rift"))
+    void_sigil = GP("void_sigil", (0, 18.5, 6.25), sigil, floating=True)
+    chest = GP("chest_plate", (0, 24, 0), robe, children=[
+        GP("brooch", (0, 22, -3.45), [gbox((-1.3, 21.0, -3.6), (1.3, 23.0, -3.3), "trim"),
+                                      gbox((-0.65, 21.35, -3.85), (0.65, 22.65, -3.6), "rift")]),
+        phys("phys_cape", cape), void_sigil])
+    # талисманы на поясе: камень Пустоты на цепочке у бедра, качается (п. 4.72)
+    talisman = GP("talisman_r", (-3.6, 11.5, -3.1), [gbox((-3.75, 10.0, -3.2), (-3.45, 11.5, -3.0), "trim"),
+                                                    gbox((-4.15, 9.85, -3.35), (-3.05, 10.1, -2.85), "trim"),
+                                                    gbox((-4.05, 8.6, -3.3), (-3.15, 9.85, -2.9), "rift")])
+    # п. 4.77: полы спереди — по одной на ногу (между ними разрез), из двух звеньев: верхнее толкает бедро, нижнее
+    # запаздывает волной, как ткань; на каждой — ромбы Пустоты (без лент: лента с ромбом читалась крестом),
+    # серебряная кайма снизу и по краю разреза
+    flap_low = GP("flap_low_r", (-2.05, 6.4, -3.45), [gbox((-3.9, 1.3, -3.62), (-0.35, 6.4, -3.3), "cape"),
+                                                     gbox((-4.05, 0.75, -3.67), (-0.2, 1.3, -3.25), "trim"),
+                                                     gbox((-0.5, 1.3, -3.66), (-0.3, 6.4, -3.6), "trim"),
+                                                     *diamond(-2.05, 3.9, -3.75, -3.6, r=0.7)])
+    flap_r = GP("flap_r", (-2.0, 11.5, -3.4), [gbox((-3.8, 6.35, -3.58), (-0.35, 11.5, -3.28), "cape"),
+                                              gbox((-0.5, 6.35, -3.62), (-0.3, 11.5, -3.56), "trim"),
+                                              *diamond(-2.05, 9.0, -3.7, -3.55, r=1.0)],
+                children=[phys("phys_flap_low_r", flap_low)])
+    belt = GP("belt", (0, 12, 0), [gbox((-4.75, 11.5, -3.0), (4.75, 13.0, 3.0), "sash"),
+                                   gbox((-1.0, 11.6, -3.25), (1.0, 12.9, -3.0), "trim")], children=[
+        phys("phys_talisman_r", talisman), mirror_gp(phys("phys_talisman_r", talisman), "phys_talisman_l"),
+        phys("phys_flap_r", flap_r), mirror_gp(phys("phys_flap_r", flap_r), "phys_flap_l")])
+    sleeve = GP("sleeve_r", (-6.0, 19.0, 0), [gbox((-8.65, 15.0, -2.7), (-3.35, 19.0, 2.7), "cloth"),
+                                             *[gbox((-8.75, y0, z0), (-8.65, y0 + 0.35, z0 + 0.35), "rune_band")
+                                               for (y0, z0) in ((17.85, -0.18), (16.15, -0.18), (17.0, -1.0), (17.0, 0.65), (17.0, -0.18))],
+                                             gbox((-8.9, 11.2, -2.95), (-3.1, 15.0, 2.95), "cloth"),
+                                             gbox((-9.05, 10.6, -3.1), (-2.95, 11.2, 3.1), "rune_band")])
+    arm_r = GP("mantle_r", (-5, 22, 0), [gbox((-8.5, 19.0, -2.6), (-3.5, 24.6, 2.6), "cloth"),
+                                         gbox((-8.8, 21.6, -2.9), (-3.4, 24.8, 2.9), "pelerine"),
+                                         gbox((-8.95, 21.25, -3.05), (-3.3, 21.6, 3.05), "trim"),
+                                         gbox((-9.0, 22.4, -0.8), (-8.8, 24.2, 0.8), "rune_band")],
+               children=[sleeve, orbit("ring_r", (-6, 12.0, 0), 4.3, 3, 0.5, 0.75, role="shard")])  # без кристалла над плечом (п. 4.73)
+    leg_r = GP("skirt_r", (-2, 12, 0), [gbox((-4.55, 7.0, -2.85), (0.0, 12.8, 2.85), "cloth"),
+                                        gbox((-4.9, 2.0, -2.55), (0.0, 7.0, 2.55), "cloth"),   # подол — со скошенными
+                                        gbox((-4.4, 2.0, -3.05), (0.0, 7.0, 3.05), "cloth"),   # углами (п. 4.71)
+                                        gbox((-4.75, 6.75, -2.95), (0.0, 7.25, 2.95), "trim"),
+                                        gbox((-5.0, 1.4, -2.65), (0.0, 2.0, 2.65), "rune_band"),
+                                        gbox((-4.5, 1.4, -3.15), (0.0, 2.0, 3.15), "rune_band")])
+    # мягкий сапог (п. 4.71): голенище гранёное, носок острый и скруглённый ступенями, пятка круглая, подошва овальная
+    boot_r = GP("boot_r", (-2, 12, 0), chamfer_y((-4.5, 0, -3), (0.5, 4.5, 2.5), 0.45, "wrap")
+                + round_sole(-4.85, 0.85, -5.0, 2.95, -0.5, 0.0)
+                + [gbox((-4.25, 0, -4.1), (0.25, 2, -3.0), "mantle"),
+                   gbox((-3.6, 0.1, -4.75), (-0.4, 1.5, -4.1), "mantle"),
+                   gbox((-2.9, 0.2, -5.3), (-1.1, 1.0, -4.75), "mantle"),
+                   gbox((-3.9, 0, 2.5), (-0.4, 1.8, 2.9), "mantle"),
+                   gbox((-3.4, 0, 2.9), (-0.6, 1.2, 3.2), "mantle")]
+                + chamfer_y((-4.75, 2.5, -3.25), (0.75, 3.0, 2.75), 0.6, "rune_band"),
+                children=[orbit("mote_r", (-2, 2.5, 0), 3.5, 1, 0.75, 1.25, role="shard")])
+    # подкладки головы нет: лицо открыто, голову и второй слой скина ArmorFit не прячет
+    gear_model("void_armor", armor_bones(head, chest, belt, arm_r, leg_r, boot_r, head_liner=False, head_extra=(face_shade,)),
+               void_armor_skin(), 128, 256)
+
+
+def gear():
+    for void, prefix, skin in ((False, "ether_steel", ether_skin), (True, "void_matter", void_skin)):
+        for kind, fn in TOOL_PARTS.items():
+            name = f"{prefix}_{kind}"
+            parts = fn(void)
+            for tw, th in ((64, 64), (128, 64), (128, 128)):
+                try:
+                    gear_model(name, parts, skin(), tw, th)
+                    break
+                except ValueError:
+                    continue
+            gear_item_json(name, kind, parts)
+    ether_armor()
+    void_armor()
+
+
+def scale(k):
+    global SCALE
+    SCALE = k
+
+
+def main():
+    shift_palettes()
+    scale(2)  # устройства, предметы, мобы — 32×32 (п. 4.42)
+    detail_textures()
+    arcane_textures()
+    parchment_and_ink()
+    crucible()
+    runic_workbench()
+    aural_stand()
+    altar()
+    research_table()
+    distiller()
+    filter_column()
+    jars()
+    tubes()
+    pump_and_siphon()
+    scale(1)  # блоки мира и GUI — 16×16, чтобы вписывались в ванильный мир
+    shardite()
+    scale(2)
+    focus_forge()
+    sigil_table()
+    ether_lamp()
+    purity_ward()
+    absorber_totem()
+    scale(1)  # блоки мира и GUI — 16×16, чтобы вписывались в ванильный мир
+    world_blocks()
+    world_blocks_hd()
+    ether_bridge_tex()
+    scale(2)
+    items_metal()
+    armor_layers("ether_steel", ETHER_STEEL, 0x7FE0FF, 301)
+    armor_layers("void", VOID, 0xD070FF, 311)
+    scale(1)  # блоки мира и GUI — 16×16, чтобы вписывались в ванильный мир
+    labyrinth_blocks()
+    scale(2)
+    underside_models()
+    devices_more()
+    chest_and_emitter()
+    items_misc()
+    misc_icons()
+    items_hd()
+    seal_textures()
+    staff()
+    sigil_sockets()
+    monocle_worn()
+    accessory_worn_models()
+    mobs()
+    gear()
+    scale(2)  # GUI — вдвое плотнее при прежнем объявленном размере (mcmeta)
+    gui_art()
+    gui_art2()
+    guide_book_art()
+    ess, specs = essence_glyphs()
+    essence_crystals(ess, specs)
+    accessory_slot_icons()
+    scale(1)
+    fx_textures()
+    glow_blocks()
+    scale(2)
+    separate_all_models()
+    # Заглушки, которые новым моделям не нужны: удаляются, и GenAssets их больше не пишет.
+    for name in RETIRED:
+        (RES / "textures" / (name + ".png")).unlink(missing_ok=True)
+    manifest = pathlib.Path("tools/art_manifest.txt")
+    manifest.write_text("# Текстуры, которые пишет tools/GenArt.py или которые он упразднил (GenAssets.java их не трогает)\n"
+                        + "\n".join(sorted(set(OWNED) | set(RETIRED))) + "\n", encoding="utf-8", newline="\n")
+    print(f"моделей и текстур готово; текстур: {len(set(OWNED))}")
+
+
+if __name__ == "__main__":
+    main()

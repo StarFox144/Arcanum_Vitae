@@ -1,0 +1,8 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:artifacts/staff",
+  "crystals": { "arcanum:ignis": 1 },
+  "pattern": [" C ", "C C"],
+  "key": { "C": { "tag": "c:ingots/copper" } },
+  "result": { "id": "arcanum:copper_cap" }
+}

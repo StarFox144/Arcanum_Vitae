@@ -1,0 +1,6 @@
+{
+  "parent": "arcanum:block/shardite_cluster",
+  "textures": {
+    "crystal": "arcanum:block/ordo_shardite_crystal"
+  }
+}

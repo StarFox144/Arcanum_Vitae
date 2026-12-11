@@ -1,0 +1,9 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:artifacts/staff_upgrades",
+  "ether": 20,
+  "crystals": { "arcanum:ignis": 1, "arcanum:aqua": 1, "arcanum:terra": 1, "arcanum:ventus": 1, "arcanum:ordo": 1, "arcanum:chaos": 1 },
+  "pattern": ["A"],
+  "key": { "A": { "item": "minecraft:amethyst_shard" } },
+  "result": { "id": "arcanum:balanced_core" }
+}

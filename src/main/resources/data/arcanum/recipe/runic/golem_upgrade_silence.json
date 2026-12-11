@@ -1,0 +1,9 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:golems/upgrades",
+  "ether": 30,
+  "crystals": { "arcanum:vacuum": 1, "arcanum:machina": 1 },
+  "pattern": [" A ", "BDB", " A "],
+  "key": { "A": { "tag": "minecraft:wool" }, "B": { "item": "arcanum:silent_dust" }, "D": { "item": "arcanum:insight_dust" } },
+  "result": { "id": "arcanum:golem_upgrade_silence" }
+}

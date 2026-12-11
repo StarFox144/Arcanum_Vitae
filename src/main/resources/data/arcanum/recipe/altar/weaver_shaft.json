@@ -1,0 +1,30 @@
+{
+  "type": "arcanum:altar",
+  "research": "arcanum:underside/weaver_staff",
+  "center": {
+    "item": "arcanum:void_shaft"
+  },
+  "components": [
+    {
+      "item": "arcanum:world_thread"
+    },
+    {
+      "item": "arcanum:void_matter_ingot"
+    },
+    {
+      "item": "arcanum:void_matter_ingot"
+    },
+    {
+      "item": "arcanum:silent_shard"
+    }
+  ],
+  "essences": {
+    "arcanum:magia": 40,
+    "arcanum:mens": 30,
+    "arcanum:tempus": 20
+  },
+  "difficulty": 16,
+  "result": {
+    "id": "arcanum:weaver_shaft"
+  }
+}

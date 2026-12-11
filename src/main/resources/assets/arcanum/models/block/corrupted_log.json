@@ -1,0 +1,4 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": { "end": "arcanum:block/corrupted_log_top", "side": "arcanum:block/corrupted_log" }
+}

@@ -1,0 +1,27 @@
+{
+  "tab": "arcanum:forbidden",
+  "position": [
+    -1,
+    2
+  ],
+  "icon": {
+    "item": "arcanum:silent_dust"
+  },
+  "parents": [
+    "arcanum:forbidden/forbidden_knowledge"
+  ],
+  "hidden": true,
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "warp",
+          "amount": 80
+        }
+      ],
+      "pages": [
+        "arcanum:forbidden/call/1"
+      ]
+    }
+  ]
+}

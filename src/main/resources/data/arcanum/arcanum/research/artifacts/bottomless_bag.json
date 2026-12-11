@@ -1,0 +1,36 @@
+{
+  "tab": "arcanum:artifacts",
+  "position": [
+    12,
+    8
+  ],
+  "icon": {
+    "item": "arcanum:bottomless_bag"
+  },
+  "parents": [
+    "arcanum:artifacts/ether_battery"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "points",
+          "category": "arcanum:artifacts",
+          "kind": "theory",
+          "amount": 6
+        },
+        {
+          "type": "item",
+          "item": "arcanum:void_dust",
+          "amount": 1
+        }
+      ],
+      "pages": [
+        "arcanum:artifacts/bottomless_bag/1",
+        {
+          "recipe": "arcanum:runic/bottomless_bag"
+        }
+      ]
+    }
+  ]
+}

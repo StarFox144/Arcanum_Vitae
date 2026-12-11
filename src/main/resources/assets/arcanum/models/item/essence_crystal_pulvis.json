@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "arcanum:item/essence_crystal",
+    "layer1": "arcanum:item/essence_badge_pulvis"
+  }
+}

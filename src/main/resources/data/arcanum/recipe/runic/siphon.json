@@ -1,0 +1,9 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:alchemy/siphon",
+  "ether": 15,
+  "crystals": { "arcanum:aqua": 1 },
+  "pattern": [" T ", "CBC", " C "],
+  "key": { "T": { "item": "arcanum:essence_tube" }, "C": { "tag": "c:ingots/copper" }, "B": { "item": "minecraft:bucket" } },
+  "result": { "id": "arcanum:siphon" }
+}

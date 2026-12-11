@@ -1,0 +1,11 @@
+{
+  "tab": "arcanum:underside",
+  "position": [17, 6],
+  "icon": { "item": "arcanum:whisper_echo" },
+  "parents": ["arcanum:underside/labyrinths"],
+  "stages": [
+    { "requirements": [ { "type": "scan", "target": "entity:arcanum:choir_singer" } ],
+      "pages": ["arcanum:underside/choir_voices/1", { "entity": "arcanum:choir_singer" }, "arcanum:underside/choir_voices/2",
+                { "recipe": "arcanum:choir_bell" }] }
+  ]
+}

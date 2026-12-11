@@ -1,0 +1,15 @@
+{
+  "type": "arcanum:crucible",
+  "research": "arcanum:alchemy/transmutation",
+  "catalyst": {
+    "item": "arcanum:quicksilver"
+  },
+  "essences": {
+    "arcanum:metallum": 4,
+    "arcanum:ignis": 2
+  },
+  "result": {
+    "id": "minecraft:copper_ingot",
+    "count": 2
+  }
+}

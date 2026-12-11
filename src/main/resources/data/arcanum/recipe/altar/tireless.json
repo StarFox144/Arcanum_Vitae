@@ -1,0 +1,9 @@
+{
+  "type": "arcanum:altar",
+  "research": "arcanum:artifacts/infusion",
+  "center": { "tag": "arcanum:infusable/tools" },
+  "components": [ { "type": "neoforge:components", "items": "arcanum:essence_crystal", "components": { "arcanum:essence": "arcanum:faber" } }, { "type": "neoforge:components", "items": "arcanum:essence_crystal", "components": { "arcanum:essence": "arcanum:faber" } }, { "item": "arcanum:starsilver_ingot" } ],
+  "essences": { "arcanum:faber": 12, "arcanum:ordo": 8, "arcanum:magia": 6 },
+  "difficulty": 7,
+  "infusion": "arcanum:tireless"
+}

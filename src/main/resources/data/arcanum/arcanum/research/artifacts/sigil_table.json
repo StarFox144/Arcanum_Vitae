@@ -1,0 +1,30 @@
+{
+  "tab": "arcanum:artifacts",
+  "position": [
+    6,
+    -2
+  ],
+  "icon": {
+    "item": "arcanum:sigil_table"
+  },
+  "parents": [
+    "arcanum:artifacts/sigils"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "craft",
+          "item": "arcanum:staff"
+        }
+      ],
+      "pages": [
+        "arcanum:artifacts/sigil_table/1",
+        {
+          "recipe": "arcanum:runic/sigil_table"
+        },
+        "arcanum:artifacts/sigil_table/2"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "type": "arcanum:altar",
+  "research": "arcanum:golems/lumberjack",
+  "center": { "item": "arcanum:empty_core" },
+  "components": [ { "tag": "minecraft:axes" }, { "tag": "minecraft:saplings" }, { "tag": "minecraft:logs" }, { "type": "neoforge:components", "items": "arcanum:essence_crystal", "components": { "arcanum:essence": "arcanum:herba" } } ],
+  "essences": { "arcanum:mens": 12, "arcanum:herba": 10, "arcanum:faber": 8 },
+  "difficulty": 5,
+  "result": { "id": "arcanum:lumberjack_core" }
+}

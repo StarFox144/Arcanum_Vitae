@@ -1,0 +1,10 @@
+{
+  "tab": "arcanum:golems",
+  "position": [8, 7],
+  "icon": { "item": "arcanum:alchemist_core" },
+  "parents": ["arcanum:golems/golemancy", "arcanum:alchemy/crucible"],
+  "stages": [
+    { "requirements": [ { "type": "weave", "anchors": ["arcanum:aqua", "arcanum:magia", "arcanum:machina"], "radius": 5 } ],
+      "pages": ["arcanum:golems/alchemist/1", { "recipe": "arcanum:altar/alchemist_core" }, "arcanum:golems/alchemist/2"] }
+  ]
+}

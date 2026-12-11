@@ -1,0 +1,15 @@
+{
+  "tab": "arcanum:alchemy",
+  "position": [4, 0],
+  "icon": { "item": "arcanum:essence_crystal" },
+  "parents": ["arcanum:alchemy/crucible"],
+  "stages": [
+    { "requirements": [
+        { "type": "points", "category": "arcanum:alchemy", "kind": "observation", "amount": 4 },
+        { "type": "scan", "target": "#arcanum:shardite" } ],
+      "pages": ["arcanum:alchemy/essence_crystals/1", { "recipes": "arcanum:alchemy/essence_crystals" }] },
+    { "requirements": [ { "type": "essence", "essence": "arcanum:vitrum" } ],
+      "pages": ["arcanum:alchemy/essence_crystals/2"] }
+  ],
+  "rewards": { "points": { "arcanum:alchemy": { "theory": 1 } } }
+}

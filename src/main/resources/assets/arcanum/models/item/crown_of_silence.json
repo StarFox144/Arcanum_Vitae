@@ -1,0 +1,15 @@
+{
+  "loader": "neoforge:separate_transforms",
+  "gui_light": "front",
+  "base": {
+    "parent": "minecraft:item/generated",
+    "textures": {
+      "layer0": "arcanum:item/crown_of_silence"
+    }
+  },
+  "perspectives": {
+    "head": {
+      "parent": "arcanum:item/crown_of_silence_worn"
+    }
+  }
+}

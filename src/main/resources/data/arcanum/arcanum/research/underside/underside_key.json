@@ -1,0 +1,12 @@
+{
+  "tab": "arcanum:underside",
+  "position": [8, 4],
+  "icon": { "item": "arcanum:underside_key" },
+  "parents": ["arcanum:underside/threshold_passed", "arcanum:artifacts/silence"],
+  "stages": [
+    { "requirements": [ { "type": "weave", "anchors": ["arcanum:alienum", "arcanum:magia", "arcanum:ordo"], "radius": 5 } ],
+      "pages": ["arcanum:underside/underside_key/1", { "recipe": "arcanum:crucible/void_dust" },
+                { "recipe": "arcanum:crucible/ether_stone" },
+                { "recipe": "arcanum:altar/underside_key" }, "arcanum:underside/underside_key/2"] }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "tab": "arcanum:basics",
+  "position": [6, 2],
+  "icon": { "item": "minecraft:glow_ink_sac" },
+  "parents": ["arcanum:basics/composites"],
+  "stages": [
+    { "requirements": [ { "type": "essence_count", "tier": 3, "amount": 2 } ],
+      "pages": ["arcanum:basics/noticed/1"] }
+  ],
+  "rewards": { "points": { "arcanum:basics": { "theory": 1 } } }
+}

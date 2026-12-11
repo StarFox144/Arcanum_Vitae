@@ -1,0 +1,12 @@
+{
+  "type": "arcanum:altar",
+  "research": "arcanum:underside/silent_amulet",
+  "center": { "item": "arcanum:ether_steel_ingot" },
+  "components": [ { "item": "arcanum:silent_dust" }, { "item": "arcanum:silent_dust" },
+                  { "item": "arcanum:silent_dust" }, { "item": "arcanum:silent_dust" },
+                  { "type": "neoforge:components", "items": "arcanum:essence_crystal", "components": { "arcanum:essence": "arcanum:mens" } },
+                  { "type": "neoforge:components", "items": "arcanum:essence_crystal", "components": { "arcanum:essence": "arcanum:mens" } } ],
+  "essences": { "arcanum:vacuum": 20, "arcanum:mens": 15, "arcanum:ordo": 10 },
+  "difficulty": 10,
+  "result": { "id": "arcanum:silent_amulet" }
+}

@@ -1,0 +1,29 @@
+{
+  "tab": "arcanum:basics",
+  "position": [
+    8,
+    6
+  ],
+  "icon": {
+    "item": "arcanum:vision_map"
+  },
+  "parents": [
+    "arcanum:basics/warp"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "warp",
+          "amount": 5
+        }
+      ],
+      "pages": [
+        "arcanum:basics/vision_map/1",
+        {
+          "recipe": "arcanum:crucible/vision_map"
+        }
+      ]
+    }
+  ]
+}

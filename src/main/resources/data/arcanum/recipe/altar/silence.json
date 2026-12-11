@@ -1,0 +1,10 @@
+{
+  "type": "arcanum:altar",
+  "research": "arcanum:artifacts/silence",
+  "center": { "tag": "minecraft:swords" },
+  "components": [ { "item": "arcanum:silent_dust" }, { "item": "arcanum:silent_dust" },
+                  { "item": "arcanum:silent_dust" }, { "item": "arcanum:silent_dust" } ],
+  "essences": { "arcanum:vacuum": 12, "arcanum:ordo": 8 },
+  "difficulty": 9,
+  "infusion": "arcanum:silence"
+}

@@ -1,0 +1,10 @@
+{
+  "tab": "arcanum:underside",
+  "position": [11, 4],
+  "icon": { "item": "arcanum:underside_moss" },
+  "parents": ["arcanum:underside/underside_key"],
+  "stages": [
+    { "requirements": [ { "type": "item", "item": "arcanum:underside_moss", "amount": 1 } ],
+      "pages": ["arcanum:underside/underside/1", "arcanum:underside/underside/2"] }
+  ]
+}

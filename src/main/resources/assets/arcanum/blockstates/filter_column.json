@@ -1,0 +1,3 @@
+{ "variants": {
+    "clogged=false": { "model": "arcanum:block/filter_column" },
+    "clogged=true": { "model": "arcanum:block/filter_column_clogged" } } }

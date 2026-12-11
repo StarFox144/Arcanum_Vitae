@@ -1,0 +1,41 @@
+{
+  "tab": "arcanum:artifacts",
+  "position": [
+    10,
+    -2
+  ],
+  "icon": {
+    "item": "arcanum:sigil_frost_lance"
+  },
+  "parents": [
+    "arcanum:artifacts/sigils_adept"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "weave",
+          "anchors": [
+            "arcanum:gelum",
+            "arcanum:vita",
+            "arcanum:saxum"
+          ],
+          "radius": 4
+        }
+      ],
+      "pages": [
+        "arcanum:artifacts/sigils_elements/1",
+        {
+          "recipe": "arcanum:runic/sigil_frost_lance"
+        },
+        {
+          "recipe": "arcanum:runic/sigil_mend"
+        },
+        "arcanum:artifacts/sigils_elements/2",
+        {
+          "recipe": "arcanum:runic/sigil_stone_spikes"
+        }
+      ]
+    }
+  ]
+}

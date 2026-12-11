@@ -1,0 +1,7 @@
+{
+  "type": "arcanum:crucible",
+  "research": "arcanum:alchemy/clear_mind",
+  "catalyst": { "item": "minecraft:glass_bottle" },
+  "essences": { "arcanum:mens": 6, "arcanum:ordo": 4, "arcanum:lux": 4, "arcanum:aqua": 2 },
+  "result": { "id": "arcanum:clear_mind_draught" }
+}

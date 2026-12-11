@@ -1,0 +1,9 @@
+{
+  "type": "arcanum:altar",
+  "research": "arcanum:golems/shepherd",
+  "center": { "item": "arcanum:empty_core" },
+  "components": [ { "item": "minecraft:lead" }, { "item": "minecraft:wheat" }, { "item": "minecraft:shears" }, { "type": "neoforge:components", "items": "arcanum:essence_crystal", "components": { "arcanum:essence": "arcanum:bestia" } } ],
+  "essences": { "arcanum:mens": 12, "arcanum:bestia": 10, "arcanum:vita": 8 },
+  "difficulty": 5,
+  "result": { "id": "arcanum:shepherd_core" }
+}

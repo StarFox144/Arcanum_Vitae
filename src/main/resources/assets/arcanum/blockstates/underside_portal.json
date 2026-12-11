@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "axis=x": {
+      "model": "arcanum:block/underside_portal_ns"
+    },
+    "axis=z": {
+      "model": "arcanum:block/underside_portal_ew"
+    }
+  }
+}

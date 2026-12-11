@@ -1,0 +1,9 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:golems/seals",
+  "ether": 10,
+  "crystals": { "arcanum:ordo": 1 },
+  "pattern": ["PDP", " M "],
+  "key": { "P": { "item": "arcanum:parchment" }, "D": { "item": "arcanum:insight_dust" }, "M": { "item": "minecraft:stick" } },
+  "result": { "id": "arcanum:golem_seal_zone", "count": 4 }
+}

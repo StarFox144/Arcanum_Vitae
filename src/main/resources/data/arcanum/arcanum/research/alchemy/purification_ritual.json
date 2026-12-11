@@ -1,0 +1,11 @@
+{
+  "tab": "arcanum:alchemy",
+  "position": [8, 0],
+  "icon": { "item": "arcanum:node_core" },
+  "parents": ["arcanum:alchemy/purification", "arcanum:artifacts/silence"],
+  "stages": [
+    { "requirements": [ { "type": "item", "item": "arcanum:node_core", "amount": 1 },
+                        { "type": "weave", "anchors": ["arcanum:lux", "arcanum:chaos", "arcanum:vita"], "radius": 5 } ],
+      "pages": ["arcanum:alchemy/purification_ritual/1", { "recipe": "arcanum:altar/purification" }] }
+  ]
+}

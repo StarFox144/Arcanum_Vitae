@@ -1,0 +1,29 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:artifacts/sigil_sockets",
+  "ether": 35,
+  "crystals": {
+    "arcanum:ordo": 2,
+    "arcanum:potentia": 1
+  },
+  "pattern": [
+    " S ",
+    "SCS",
+    " S "
+  ],
+  "key": {
+    "S": {
+      "item": "arcanum:starsilver_ingot"
+    },
+    "C": {
+      "type": "neoforge:components",
+      "items": "arcanum:essence_crystal",
+      "components": {
+        "arcanum:essence": "arcanum:ordo"
+      }
+    }
+  },
+  "result": {
+    "id": "arcanum:star_sigil_socket"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:artifacts/sigils_wayfarer",
+  "ether": 25,
+  "crystals": {
+    "arcanum:metallum": 2,
+    "arcanum:sensus": 1
+  },
+  "pattern": [
+    " C ",
+    "APA",
+    " C "
+  ],
+  "key": {
+    "C": {
+      "item": "minecraft:compass"
+    },
+    "A": {
+      "item": "minecraft:amethyst_shard"
+    },
+    "P": {
+      "item": "arcanum:parchment"
+    }
+  },
+  "result": {
+    "id": "arcanum:sigil_ore_sense"
+  }
+}

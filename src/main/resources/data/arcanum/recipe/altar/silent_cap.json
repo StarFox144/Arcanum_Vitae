@@ -1,0 +1,36 @@
+{
+  "type": "arcanum:altar",
+  "research": "arcanum:underside/silent_cap",
+  "center": {
+    "item": "arcanum:ether_steel_cap"
+  },
+  "components": [
+    {
+      "item": "arcanum:silent_shard"
+    },
+    {
+      "item": "arcanum:silent_shard"
+    },
+    {
+      "item": "arcanum:silent_dust"
+    },
+    {
+      "item": "arcanum:silent_dust"
+    },
+    {
+      "item": "arcanum:silent_dust"
+    },
+    {
+      "item": "arcanum:silent_dust"
+    }
+  ],
+  "essences": {
+    "arcanum:vacuum": 24,
+    "arcanum:ordo": 16,
+    "arcanum:mens": 12
+  },
+  "difficulty": 12,
+  "result": {
+    "id": "arcanum:silent_cap"
+  }
+}

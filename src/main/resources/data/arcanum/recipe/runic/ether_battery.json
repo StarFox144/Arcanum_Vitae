@@ -1,0 +1,10 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:artifacts/ether_battery",
+  "ether": 40,
+  "crystals": { "arcanum:potentia": 1 },
+  "pattern": [" E ", "GCG", " E "],
+  "key": { "E": { "item": "arcanum:ether_steel_ingot" }, "G": { "tag": "c:glass_blocks" },
+           "C": { "type": "neoforge:components", "items": "arcanum:essence_crystal", "components": { "arcanum:essence": "arcanum:potentia" } } },
+  "result": { "id": "arcanum:ether_battery" }
+}

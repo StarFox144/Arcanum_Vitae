@@ -1,0 +1,2 @@
+{ "parent": "arcanum:block/filter_tube_core",
+  "display": { "gui": { "rotation": [30, 225, 0], "scale": [1.2, 1.2, 1.2] } } }

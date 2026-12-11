@@ -1,0 +1,30 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:artifacts/sigil_table",
+  "ether": 10,
+  "crystals": {
+    "arcanum:ordo": 1
+  },
+  "pattern": [
+    "PAP",
+    "SSS",
+    "W W"
+  ],
+  "key": {
+    "P": {
+      "item": "arcanum:parchment"
+    },
+    "A": {
+      "item": "minecraft:amethyst_shard"
+    },
+    "S": {
+      "item": "minecraft:smooth_stone_slab"
+    },
+    "W": {
+      "tag": "minecraft:planks"
+    }
+  },
+  "result": {
+    "id": "arcanum:sigil_table"
+  }
+}

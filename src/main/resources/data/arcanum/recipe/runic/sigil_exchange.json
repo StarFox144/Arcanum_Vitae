@@ -1,0 +1,9 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:artifacts/sigils_adept",
+  "ether": 30,
+  "crystals": { "arcanum:terra": 2, "arcanum:ordo": 1 },
+  "pattern": [" X ", "XPX", " X "],
+  "key": { "X": { "tag": "c:ingots/gold" }, "P": { "item": "arcanum:parchment" } },
+  "result": { "id": "arcanum:sigil_exchange" }
+}

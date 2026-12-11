@@ -1,0 +1,9 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:golems/upgrades",
+  "ether": 30,
+  "crystals": { "arcanum:vita": 1, "arcanum:machina": 1 },
+  "pattern": [" A ", "BDB", " A "],
+  "key": { "A": { "item": "arcanum:starsilver_ingot" }, "B": { "item": "minecraft:glistering_melon_slice" }, "D": { "item": "arcanum:insight_dust" } },
+  "result": { "id": "arcanum:golem_upgrade_self_repair" }
+}

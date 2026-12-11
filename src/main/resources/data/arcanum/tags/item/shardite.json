@@ -1,0 +1,4 @@
+{ "_comment": "Всё, что изучается как Шардит: кластеры в мире и осколки.",
+  "values": ["#arcanum:shardite_shards",
+  "arcanum:ignis_shardite", "arcanum:aqua_shardite", "arcanum:terra_shardite",
+  "arcanum:ventus_shardite", "arcanum:ordo_shardite", "arcanum:chaos_shardite"] }

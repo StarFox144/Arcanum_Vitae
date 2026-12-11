@@ -1,0 +1,26 @@
+{
+  "tab": "arcanum:forbidden",
+  "position": [
+    -2,
+    0
+  ],
+  "icon": {
+    "item": "arcanum:corruption_core"
+  },
+  "parents": [],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "warp",
+          "kind": "permanent",
+          "amount": 10
+        }
+      ],
+      "pages": [
+        "arcanum:forbidden/forbidden_knowledge/1",
+        "arcanum:forbidden/forbidden_knowledge/2"
+      ]
+    }
+  ]
+}

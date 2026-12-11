@@ -1,0 +1,12 @@
+{
+  "tab": "arcanum:alchemy",
+  "position": [2, 0],
+  "icon": { "item": "minecraft:cauldron" },
+  "parents": ["arcanum:alchemy/insight_dust"],
+  "stages": [
+    { "requirements": [
+        { "type": "craft", "item": "arcanum:insight_dust" },
+        { "type": "scan", "target": "minecraft:cauldron" } ],
+      "pages": ["arcanum:alchemy/crucible/1", "arcanum:alchemy/crucible/2"] }
+  ]
+}

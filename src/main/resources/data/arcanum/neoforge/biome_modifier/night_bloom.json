@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#arcanum:has_night_bloom",
+  "features": "arcanum:night_bloom",
+  "step": "vegetal_decoration"
+}

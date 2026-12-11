@@ -1,0 +1,9 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:artifacts/altar",
+  "ether": 10,
+  "pattern": ["SSS", " P ", "BBB"],
+  "key": { "S": { "item": "minecraft:stone_brick_slab" }, "P": { "item": "arcanum:silverwood_planks" },
+           "B": { "item": "minecraft:stone_bricks" } },
+  "result": { "id": "arcanum:altar_pedestal", "count": 2 }
+}

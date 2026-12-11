@@ -1,0 +1,260 @@
+{
+  "loader": "neoforge:separate_transforms",
+  "gui_light": "front",
+  "base": {
+    "parent": "minecraft:builtin/entity",
+    "textures": {
+      "particle": "arcanum:item/staff_shaft_oak"
+    }
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "minecraft:item/handheld",
+      "textures": {
+        "layer0": "arcanum:item/staff_icon_oak_copper",
+        "layer1": "arcanum:item/staff_icon_core_copper"
+      }
+    }
+  },
+  "_comment": "Свойства — номера древка и навершия (StaffParts). Переопределения идут по возрастанию: выигрывает последнее подходящее. Файл пишет tools/GenArt.py (веха «Арт», часть 4).",
+  "overrides": [
+    {
+      "predicate": {
+        "arcanum:shaft": 0,
+        "arcanum:cap": 1
+      },
+      "model": "arcanum:item/staff_oak_gold"
+    },
+    {
+      "predicate": {
+        "arcanum:shaft": 0,
+        "arcanum:cap": 2
+      },
+      "model": "arcanum:item/staff_oak_starsilver"
+    },
+    {
+      "predicate": {
+        "arcanum:shaft": 0,
+        "arcanum:cap": 3
+      },
+      "model": "arcanum:item/staff_oak_ether_steel"
+    },
+    {
+      "predicate": {
+        "arcanum:shaft": 0,
+        "arcanum:cap": 4
+      },
+      "model": "arcanum:item/staff_oak_silent"
+    },
+    {
+      "predicate": {
+        "arcanum:shaft": 1,
+        "arcanum:cap": 0
+      },
+      "model": "arcanum:item/staff_bone_copper"
+    },
+    {
+      "predicate": {
+        "arcanum:shaft": 1,
+        "arcanum:cap": 1
+      },
+      "model": "arcanum:item/staff_bone_gold"
+    },
+    {
+      "predicate": {
+        "arcanum:shaft": 1,
+        "arcanum:cap": 2
+      },
+      "model": "arcanum:item/staff_bone_starsilver"
+    },
+    {
+      "predicate": {
+        "arcanum:shaft": 1,
+        "arcanum:cap": 3
+      },
+      "model": "arcanum:item/staff_bone_ether_steel"
+    },
+    {
+      "predicate": {
+        "arcanum:shaft": 1,
+        "arcanum:cap": 4
+      },
+      "model": "arcanum:item/staff_bone_silent"
+    },
+    {
+      "predicate": {
+        "arcanum:shaft": 2,
+        "arcanum:cap": 0
+      },
+      "model": "arcanum:item/staff_silverwood_copper"
+    },
+    {
+      "predicate": {
+        "arcanum:shaft": 2,
+        "arcanum:cap": 1
+      },
+      "model": "arcanum:item/staff_silverwood_gold"
+    },
+    {
+      "predicate": {
+        "arcanum:shaft": 2,
+        "arcanum:cap": 2
+      },
+      "model": "arcanum:item/staff_silverwood_starsilver"
+    },
+    {
+      "predicate": {
+        "arcanum:shaft": 2,
+        "arcanum:cap": 3
+      },
+      "model": "arcanum:item/staff_silverwood_ether_steel"
+    },
+    {
+      "predicate": {
+        "arcanum:shaft": 2,
+        "arcanum:cap": 4
+      },
+      "model": "arcanum:item/staff_silverwood_silent"
+    },
+    {
+      "predicate": {
+        "arcanum:shaft": 3,
+        "arcanum:cap": 0
+      },
+      "model": "arcanum:item/staff_starsilver_copper"
+    },
+    {
+      "predicate": {
+        "arcanum:shaft": 3,
+        "arcanum:cap": 1
+      },
+      "model": "arcanum:item/staff_starsilver_gold"
+    },
+    {
+      "predicate": {
+        "arcanum:shaft": 3,
+        "arcanum:cap": 2
+      },
+      "model": "arcanum:item/staff_starsilver_starsilver"
+    },
+    {
+      "predicate": {
+        "arcanum:shaft": 3,
+        "arcanum:cap": 3
+      },
+      "model": "arcanum:item/staff_starsilver_ether_steel"
+    },
+    {
+      "predicate": {
+        "arcanum:shaft": 3,
+        "arcanum:cap": 4
+      },
+      "model": "arcanum:item/staff_starsilver_silent"
+    },
+    {
+      "predicate": {
+        "arcanum:shaft": 4,
+        "arcanum:cap": 0
+      },
+      "model": "arcanum:item/staff_ether_steel_copper"
+    },
+    {
+      "predicate": {
+        "arcanum:shaft": 4,
+        "arcanum:cap": 1
+      },
+      "model": "arcanum:item/staff_ether_steel_gold"
+    },
+    {
+      "predicate": {
+        "arcanum:shaft": 4,
+        "arcanum:cap": 2
+      },
+      "model": "arcanum:item/staff_ether_steel_starsilver"
+    },
+    {
+      "predicate": {
+        "arcanum:shaft": 4,
+        "arcanum:cap": 3
+      },
+      "model": "arcanum:item/staff_ether_steel_ether_steel"
+    },
+    {
+      "predicate": {
+        "arcanum:shaft": 4,
+        "arcanum:cap": 4
+      },
+      "model": "arcanum:item/staff_ether_steel_silent"
+    },
+    {
+      "predicate": {
+        "arcanum:shaft": 5,
+        "arcanum:cap": 0
+      },
+      "model": "arcanum:item/staff_void_copper"
+    },
+    {
+      "predicate": {
+        "arcanum:shaft": 5,
+        "arcanum:cap": 1
+      },
+      "model": "arcanum:item/staff_void_gold"
+    },
+    {
+      "predicate": {
+        "arcanum:shaft": 5,
+        "arcanum:cap": 2
+      },
+      "model": "arcanum:item/staff_void_starsilver"
+    },
+    {
+      "predicate": {
+        "arcanum:shaft": 5,
+        "arcanum:cap": 3
+      },
+      "model": "arcanum:item/staff_void_ether_steel"
+    },
+    {
+      "predicate": {
+        "arcanum:shaft": 5,
+        "arcanum:cap": 4
+      },
+      "model": "arcanum:item/staff_void_silent"
+    },
+    {
+      "predicate": {
+        "arcanum:shaft": 6,
+        "arcanum:cap": 0
+      },
+      "model": "arcanum:item/staff_weaver_copper"
+    },
+    {
+      "predicate": {
+        "arcanum:shaft": 6,
+        "arcanum:cap": 1
+      },
+      "model": "arcanum:item/staff_weaver_gold"
+    },
+    {
+      "predicate": {
+        "arcanum:shaft": 6,
+        "arcanum:cap": 2
+      },
+      "model": "arcanum:item/staff_weaver_starsilver"
+    },
+    {
+      "predicate": {
+        "arcanum:shaft": 6,
+        "arcanum:cap": 3
+      },
+      "model": "arcanum:item/staff_weaver_ether_steel"
+    },
+    {
+      "predicate": {
+        "arcanum:shaft": 6,
+        "arcanum:cap": 4
+      },
+      "model": "arcanum:item/staff_weaver_silent"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "loader": "neoforge:obj",
+  "model": "arcanum:models/block/essence_tube_arm_east.obj",
+  "flip_v": true,
+  "emissive_ambient": false,
+  "textures": {
+    "baked": "arcanum:block/baked/essence_tube_arm_east",
+    "particle": "arcanum:block/essence_tube"
+  },
+  "render_type": "minecraft:translucent"
+}

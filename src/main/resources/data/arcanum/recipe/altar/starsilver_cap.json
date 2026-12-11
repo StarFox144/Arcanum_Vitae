@@ -1,0 +1,9 @@
+{
+  "type": "arcanum:altar",
+  "research": "arcanum:artifacts/starsilver_parts",
+  "center": { "item": "arcanum:gold_cap" },
+  "components": [ { "item": "arcanum:starsilver_ingot" }, { "item": "arcanum:starsilver_ingot" } ],
+  "essences": { "arcanum:magia": 8, "arcanum:ordo": 6 },
+  "difficulty": 3,
+  "result": { "id": "arcanum:starsilver_cap" }
+}

@@ -1,0 +1,432 @@
+{
+  "_comment": "Составы предметов самого мода, которые нельзя вывести из рецептов (они создаются Скверной, тиглем или генерацией).",
+  "entries": [
+    {
+      "target": "arcanum:corrupted_grass_block",
+      "essences": {
+        "arcanum:terra": 2,
+        "arcanum:corruptio": 1
+      }
+    },
+    {
+      "target": "arcanum:corrupted_leaves",
+      "essences": {
+        "arcanum:herba": 1,
+        "arcanum:corruptio": 1
+      }
+    },
+    {
+      "target": "arcanum:corrupted_log",
+      "essences": {
+        "arcanum:herba": 2,
+        "arcanum:corruptio": 1
+      }
+    },
+    {
+      "target": "arcanum:purity_flower",
+      "essences": {
+        "arcanum:herba": 1,
+        "arcanum:vita": 1,
+        "arcanum:lux": 1
+      }
+    },
+    {
+      "target": "arcanum:purifying_salt",
+      "essences": {
+        "arcanum:ordo": 2,
+        "arcanum:lux": 1
+      }
+    },
+    {
+      "target": "arcanum:ignis_shard",
+      "essences": {
+        "arcanum:ignis": 4,
+        "arcanum:vitrum": 1
+      }
+    },
+    {
+      "target": "arcanum:aqua_shard",
+      "essences": {
+        "arcanum:aqua": 4,
+        "arcanum:vitrum": 1
+      }
+    },
+    {
+      "target": "arcanum:terra_shard",
+      "essences": {
+        "arcanum:terra": 4,
+        "arcanum:vitrum": 1
+      }
+    },
+    {
+      "target": "arcanum:ventus_shard",
+      "essences": {
+        "arcanum:ventus": 4,
+        "arcanum:vitrum": 1
+      }
+    },
+    {
+      "target": "arcanum:ordo_shard",
+      "essences": {
+        "arcanum:ordo": 4,
+        "arcanum:vitrum": 1
+      }
+    },
+    {
+      "target": "arcanum:chaos_shard",
+      "essences": {
+        "arcanum:chaos": 4,
+        "arcanum:vitrum": 1
+      }
+    },
+    {
+      "target": "arcanum:ignis_shardite",
+      "essences": {
+        "arcanum:ignis": 6,
+        "arcanum:vitrum": 2
+      }
+    },
+    {
+      "target": "arcanum:aqua_shardite",
+      "essences": {
+        "arcanum:aqua": 6,
+        "arcanum:vitrum": 2
+      }
+    },
+    {
+      "target": "arcanum:terra_shardite",
+      "essences": {
+        "arcanum:terra": 6,
+        "arcanum:vitrum": 2
+      }
+    },
+    {
+      "target": "arcanum:ventus_shardite",
+      "essences": {
+        "arcanum:ventus": 6,
+        "arcanum:vitrum": 2
+      }
+    },
+    {
+      "target": "arcanum:ordo_shardite",
+      "essences": {
+        "arcanum:ordo": 6,
+        "arcanum:vitrum": 2
+      }
+    },
+    {
+      "target": "arcanum:chaos_shardite",
+      "essences": {
+        "arcanum:chaos": 6,
+        "arcanum:vitrum": 2
+      }
+    },
+    {
+      "target": "arcanum:salt",
+      "essences": {
+        "arcanum:ordo": 2,
+        "arcanum:saxum": 1
+      }
+    },
+    {
+      "target": "arcanum:salt_ore",
+      "essences": {
+        "arcanum:saxum": 2,
+        "arcanum:ordo": 2
+      }
+    },
+    {
+      "target": "arcanum:deepslate_salt_ore",
+      "essences": {
+        "arcanum:saxum": 3,
+        "arcanum:ordo": 2
+      }
+    },
+    {
+      "target": "arcanum:silverwood_log",
+      "essences": {
+        "arcanum:herba": 2,
+        "arcanum:magia": 1,
+        "arcanum:lux": 1
+      }
+    },
+    {
+      "target": "arcanum:silverwood_wood",
+      "essences": {
+        "arcanum:herba": 2,
+        "arcanum:magia": 1,
+        "arcanum:lux": 1
+      }
+    },
+    {
+      "target": "arcanum:stripped_silverwood_log",
+      "essences": {
+        "arcanum:herba": 2,
+        "arcanum:magia": 1
+      }
+    },
+    {
+      "target": "arcanum:stripped_silverwood_wood",
+      "essences": {
+        "arcanum:herba": 2,
+        "arcanum:magia": 1
+      }
+    },
+    {
+      "target": "arcanum:silverwood_leaves",
+      "essences": {
+        "arcanum:herba": 1,
+        "arcanum:magia": 1
+      }
+    },
+    {
+      "target": "arcanum:silverwood_sapling",
+      "essences": {
+        "arcanum:herba": 2,
+        "arcanum:vita": 1,
+        "arcanum:magia": 1
+      }
+    },
+    {
+      "target": "arcanum:silverwood_shaft",
+      "essences": {
+        "arcanum:herba": 4,
+        "arcanum:magia": 3,
+        "arcanum:ordo": 1
+      }
+    },
+    {
+      "target": "arcanum:essence_jar",
+      "essences": {
+        "arcanum:vitrum": 2,
+        "arcanum:herba": 1
+      }
+    },
+    {
+      "target": "arcanum:distiller",
+      "essences": {
+        "arcanum:metallum": 4,
+        "arcanum:ignis": 2,
+        "arcanum:vitrum": 1
+      }
+    },
+    {
+      "target": "arcanum:filter_column",
+      "essences": {
+        "arcanum:metallum": 2,
+        "arcanum:ordo": 2,
+        "arcanum:cinis": 1
+      }
+    },
+    {
+      "target": "arcanum:corruption_slag",
+      "essences": {
+        "arcanum:corruptio": 2,
+        "arcanum:cinis": 1
+      }
+    },
+    {
+      "target": "arcanum:starsilver_ingot",
+      "essences": {
+        "arcanum:metallum": 4,
+        "arcanum:magia": 3,
+        "arcanum:lux": 1
+      }
+    },
+    {
+      "target": "arcanum:starsilver_shaft",
+      "essences": {
+        "arcanum:metallum": 10,
+        "arcanum:magia": 8,
+        "arcanum:herba": 2
+      }
+    },
+    {
+      "target": "arcanum:starsilver_cap",
+      "essences": {
+        "arcanum:metallum": 6,
+        "arcanum:magia": 5,
+        "arcanum:avaritia": 1
+      }
+    },
+    {
+      "target": "arcanum:ritual_matrix",
+      "essences": {
+        "arcanum:magia": 8,
+        "arcanum:ordo": 4,
+        "arcanum:vitrum": 2
+      }
+    },
+    {
+      "target": "arcanum:altar_pedestal",
+      "essences": {
+        "arcanum:saxum": 4,
+        "arcanum:herba": 1
+      }
+    },
+    {
+      "target": "arcanum:absorber_totem",
+      "essences": {
+        "arcanum:tutela": 4,
+        "arcanum:ordo": 3,
+        "arcanum:herba": 2
+      }
+    },
+    {
+      "target": "arcanum:purity_ward",
+      "essences": {
+        "arcanum:tutela": 4,
+        "arcanum:saxum": 2,
+        "arcanum:lux": 1
+      }
+    },
+    {
+      "target": "arcanum:empty_core",
+      "essences": {
+        "arcanum:mens": 4,
+        "arcanum:metallum": 3,
+        "arcanum:magia": 2
+      }
+    },
+    {
+      "target": "arcanum:essence_tube",
+      "essences": {
+        "arcanum:metallum": 1,
+        "arcanum:vitrum": 1
+      }
+    },
+    {
+      "target": "arcanum:essence_valve",
+      "essences": {
+        "arcanum:metallum": 2,
+        "arcanum:vitrum": 1,
+        "arcanum:machina": 1
+      }
+    },
+    {
+      "target": "arcanum:filter_tube",
+      "essences": {
+        "arcanum:metallum": 1,
+        "arcanum:vitrum": 1,
+        "arcanum:ordo": 1
+      }
+    },
+    {
+      "target": "arcanum:suction_pump",
+      "essences": {
+        "arcanum:metallum": 6,
+        "arcanum:motus": 3,
+        "arcanum:machina": 2
+      }
+    },
+    {
+      "target": "arcanum:siphon",
+      "essences": {
+        "arcanum:metallum": 4,
+        "arcanum:aqua": 2,
+        "arcanum:vitrum": 1
+      }
+    },
+    {
+      "target": "arcanum:clear_mind_draught",
+      "essences": {
+        "arcanum:mens": 2,
+        "arcanum:lux": 1,
+        "arcanum:vitrum": 1
+      }
+    },
+    {
+      "target": "arcanum:research_table",
+      "essences": {
+        "arcanum:herba": 4,
+        "arcanum:mens": 2,
+        "arcanum:ordo": 1
+      }
+    },
+    {
+      "target": "arcanum:parchment",
+      "essences": {
+        "arcanum:mens": 1,
+        "arcanum:bestia": 1
+      }
+    },
+    {
+      "target": "arcanum:quill",
+      "essences": {
+        "arcanum:ventus": 1,
+        "arcanum:mens": 1,
+        "arcanum:umbra": 1
+      }
+    },
+    {
+      "target": "arcanum:silent_dust",
+      "essences": {
+        "arcanum:vacuum": 2,
+        "arcanum:ordo": 1
+      }
+    },
+    {
+      "target": "arcanum:node_core",
+      "essences": {
+        "arcanum:magia": 8,
+        "arcanum:potentia": 4,
+        "arcanum:ordo": 2
+      }
+    },
+    {
+      "target": "arcanum:night_bloom",
+      "essences": {
+        "arcanum:lux": 2,
+        "arcanum:magia": 1,
+        "arcanum:herba": 1
+      }
+    },
+    {
+      "target": "arcanum:corpse_flower",
+      "essences": {
+        "arcanum:mors": 2,
+        "arcanum:corruptio": 1,
+        "arcanum:herba": 1
+      }
+    },
+    {
+      "target": "arcanum:star_ore",
+      "essences": {
+        "arcanum:saxum": 2,
+        "arcanum:lux": 2,
+        "arcanum:metallum": 1
+      }
+    },
+    {
+      "target": "arcanum:mercury_stone",
+      "essences": {
+        "arcanum:saxum": 2,
+        "arcanum:metallum": 1,
+        "arcanum:aqua": 1
+      }
+    },
+    {
+      "target": "arcanum:star_fragment",
+      "essences": {
+        "arcanum:lux": 2,
+        "arcanum:metallum": 2,
+        "arcanum:magia": 1
+      }
+    },
+    {
+      "target": "arcanum:quicksilver",
+      "essences": {
+        "arcanum:metallum": 2,
+        "arcanum:motus": 1,
+        "arcanum:aqua": 1
+      }
+    },
+    {
+      "target": "arcanum:node_stone",
+      "essences": {
+        "arcanum:saxum": 2,
+        "arcanum:magia": 2
+      }
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:artifacts/sigils_battle",
+  "ether": 25,
+  "crystals": {
+    "arcanum:saxum": 2,
+    "arcanum:terra": 1
+  },
+  "pattern": [
+    " T ",
+    "DPD",
+    " T "
+  ],
+  "key": {
+    "T": {
+      "item": "minecraft:tuff"
+    },
+    "D": {
+      "item": "minecraft:cobbled_deepslate"
+    },
+    "P": {
+      "item": "arcanum:parchment"
+    }
+  },
+  "result": {
+    "id": "arcanum:sigil_quake"
+  }
+}

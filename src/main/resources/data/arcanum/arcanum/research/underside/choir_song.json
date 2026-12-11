@@ -1,0 +1,11 @@
+{
+  "tab": "arcanum:underside",
+  "position": [26, 9],
+  "icon": { "item": "arcanum:silent_dust" },
+  "parents": ["arcanum:underside/silent_choir"],
+  "hidden": true,
+  "stages": [
+    { "requirements": [ { "type": "item", "item": "arcanum:silent_shard", "amount": 3 } ],
+      "pages": ["arcanum:underside/choir_song/1"] }
+  ]
+}

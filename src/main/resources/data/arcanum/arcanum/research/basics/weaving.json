@@ -1,0 +1,11 @@
+{
+  "tab": "arcanum:basics",
+  "position": [8, 2],
+  "icon": { "item": "arcanum:research_table" },
+  "parents": ["arcanum:basics/threshold"],
+  "stages": [
+    { "requirements": [],
+      "pages": ["arcanum:basics/weaving/1", { "recipe": "arcanum:research_table" }, "arcanum:basics/weaving/2",
+                "arcanum:basics/weaving/3", { "recipe": "arcanum:parchment" }, { "recipe": "arcanum:quill" }] }
+  ]
+}

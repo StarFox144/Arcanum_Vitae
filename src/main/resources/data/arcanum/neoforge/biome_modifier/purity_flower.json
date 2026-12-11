@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#c:is_flower_forest",
+  "features": "arcanum:purity_flower",
+  "step": "vegetal_decoration"
+}

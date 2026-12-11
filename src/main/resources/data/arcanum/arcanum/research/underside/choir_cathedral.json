@@ -1,0 +1,10 @@
+{
+  "tab": "arcanum:underside",
+  "position": [20, 7],
+  "icon": { "item": "arcanum:choir_bell" },
+  "parents": ["arcanum:underside/choir_voices"],
+  "stages": [
+    { "requirements": [ { "type": "item", "item": "arcanum:choir_bell", "amount": 1 } ],
+      "pages": ["arcanum:underside/choir_cathedral/1", "arcanum:underside/choir_cathedral/2"] }
+  ]
+}

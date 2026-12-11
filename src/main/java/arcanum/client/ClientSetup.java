@@ -1,0 +1,231 @@
+package arcanum.client;
+
+import arcanum.ArcanumMod;
+import arcanum.aura.AuraNode;
+import arcanum.content.CrucibleBlockEntity;
+import arcanum.content.EssenceCrystalItem;
+import arcanum.core.Reg;
+import arcanum.essence.Essences;
+import arcanum.research.Scanning;
+import arcanum.staff.StaffItem;
+import arcanum.staff.StaffParts;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.item.ItemProperties;
+import net.minecraft.resources.ResourceLocation;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
+import net.neoforged.neoforge.client.event.RegisterDimensionSpecialEffectsEvent;
+import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
+
+/** Клиентские регистрации на шине мода: цвета, рендеры, экраны, клавиши и слои HUD. */
+@EventBusSubscriber(modid = ArcanumMod.ID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
+public final class ClientSetup {
+    private ClientSetup() {}
+
+    /** Изнанка: id совпадает с полем effects в dimension_type/underside.json. */
+    @SubscribeEvent
+    static void onDimensionEffects(RegisterDimensionSpecialEffectsEvent event) {
+        event.register(ArcanumMod.rl("underside"), new UndersideEffects());
+    }
+
+    @SubscribeEvent
+    static void onBlockColors(RegisterColorHandlersEvent.Block event) {
+        // Цвет воды в тигле = смесь цветов эссенций, взвешенная по количеству (раздел 9.3 плана).
+        event.register((state, getter, pos, tintIndex) -> {
+            if (getter == null || pos == null || Minecraft.getInstance().level == null) return Essences.WATER_COLOR;
+            if (getter.getBlockEntity(pos) instanceof CrucibleBlockEntity be) {
+                return Essences.mixColor(Minecraft.getInstance().level.registryAccess(), be.solution(), 40);
+            }
+            return Essences.WATER_COLOR;
+        }, Reg.CRUCIBLE.get());
+        // Банка эссенции: жидкость (tintindex 0) — цвет её эссенции (12.2).
+        event.register((state, getter, pos, tintIndex) -> {
+            Minecraft mc = Minecraft.getInstance();
+            if (getter == null || pos == null || mc.level == null) return 0xFFFFFF;
+            if (getter.getBlockEntity(pos) instanceof arcanum.logistics.EssenceJarBlockEntity jar && jar.essence() != null) {
+                return Essences.color(mc.level.registryAccess(), jar.essence());
+            }
+            return 0xFFFFFF;
+        }, Reg.ESSENCE_JAR.get());
+        // Фильтрующая трубка: поясок (tintindex 0) — цвет эссенции фильтра, без фильтра — белый.
+        event.register((state, getter, pos, tintIndex) -> {
+            Minecraft mc = Minecraft.getInstance();
+            if (getter == null || pos == null || mc.level == null) return 0xFFFFFF;
+            if (getter.getBlockEntity(pos) instanceof arcanum.logistics.TubeBlockEntity tube && tube.filter() != null) {
+                return Essences.color(mc.level.registryAccess(), tube.filter());
+            }
+            return 0xFFFFFF;
+        }, Reg.FILTER_TUBE.get());
+        // Печать-метка: знак (tintindex 0) — цвет её канала.
+        event.register((state, getter, pos, tintIndex) -> tintIndex == 0
+                        ? net.minecraft.world.item.DyeColor.byId(state.getValue(arcanum.golem.GolemSealBlock.COLOR)).getTextureDiffuseColor() & 0xFFFFFF
+                        : 0xFFFFFF,
+                Reg.GOLEM_SEALS.values().stream().map(net.neoforged.neoforge.registries.DeferredBlock::get)
+                        .toArray(net.minecraft.world.level.block.Block[]::new));
+    }
+
+    @SubscribeEvent
+    static void onItemColors(RegisterColorHandlersEvent.Item event) {
+        // Кристалл эссенции: камень (слой 0) — в цвет эссенции, метка-знак (слой 1, п. 4.62) — своими цветами.
+        event.register((stack, tintIndex) -> {
+            ResourceLocation essence = EssenceCrystalItem.essenceOf(stack);
+            Minecraft mc = Minecraft.getInstance();
+            if (tintIndex != 0 || essence == null || mc.level == null) return 0xFFFFFFFF;
+            return 0xFF000000 | Essences.color(mc.level.registryAccess(), essence);
+        }, Reg.ESSENCE_CRYSTAL.get());
+        // Посох: сердечник в цвет его эссенции — слой 1 значка (п. 4.56) и материал t0 3D-модели (tintindex 2).
+        event.register((stack, tintIndex) -> {
+            Minecraft mc = Minecraft.getInstance();
+            if ((tintIndex != 1 && tintIndex != 2) || mc.level == null) return 0xFFFFFFFF;
+            return 0xFF000000 | StaffItem.coreColor(stack, mc.level.registryAccess());
+        }, Reg.STAFF.get());
+        event.register((stack, tintIndex) -> {
+            Minecraft mc = Minecraft.getInstance();
+            var d = arcanum.logistics.EssenceJarItem.data(stack);
+            if (tintIndex != 0 || mc.level == null || d.isEmpty()) return 0xFFFFFFFF;
+            return 0xFF000000 | Essences.color(mc.level.registryAccess(), d.essence().get());
+        }, Reg.ESSENCE_JAR_ITEM.get());
+    }
+
+    @SubscribeEvent
+    static void onParticles(net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent event) {
+        event.registerSpriteSet(Reg.ESSENCE_PARTICLE.get(), s -> new ArcanumParticles.Provider(s, ArcanumParticles.Essence::new));
+        event.registerSpriteSet(Reg.CORRUPTION_PARTICLE.get(), s -> new ArcanumParticles.Provider(s, ArcanumParticles.Corruption::new));
+        event.registerSpriteSet(Reg.RUNE_PARTICLE.get(), s -> new ArcanumParticles.Provider(s, ArcanumParticles.Rune::new));
+        event.registerSpriteSet(Reg.SPARK_FX.get(), s -> new FxParticles.Provider(s, FxParticles.Spark::new));
+        event.registerSpriteSet(Reg.GLYPH_FX.get(), s -> new FxParticles.Provider(s, FxParticles.Glyph::new));
+        event.registerSpriteSet(Reg.RING_FX.get(), s -> new FxParticles.Provider(s, FxParticles.Ring::new));
+        event.registerSpriteSet(Reg.PUFF_FX.get(), s -> new FxParticles.Provider(s, FxParticles.Puff::new));
+        event.registerSpriteSet(Reg.CIRCLE_FX.get(), s -> new FxParticles.Provider(s, FxParticles.Circle::new));
+        event.registerSpriteSet(Reg.GLOW_FX.get(), s -> new FxParticles.Provider(s, FxParticles.Glow::new));
+        event.registerSpriteSet(Reg.BOLT_FX.get(), s -> new FxParticles.Provider(s, (l, x, y, z, dx, dy, dz, sp, c) ->
+                new FxParticles.Bolt(l, x, y, z, dx, dy, dz, sp, c, true)));
+        event.registerSpriteSet(Reg.BEAM_FX.get(), s -> new FxParticles.Provider(s, (l, x, y, z, dx, dy, dz, sp, c) ->
+                new FxParticles.Bolt(l, x, y, z, dx, dy, dz, sp, c, false)));
+        event.registerSpriteSet(Reg.CRESCENT_FX.get(), s -> new FxParticles.Provider(s, FxParticles.Crescent::new));
+        event.registerSpriteSet(Reg.METEOR_FX.get(), s -> new FxParticles.Provider(s, FxParticles.Meteor::new));
+    }
+
+    /** Аксессуары на персонаже (п. 4.63) — у обеих моделей игрока, широкой и тонкой. */
+    @SubscribeEvent
+    @SuppressWarnings("unchecked")
+    static void onLayers(EntityRenderersEvent.AddLayers event) {
+        for (var model : event.getSkins()) {
+            if (event.getSkin(model) instanceof net.minecraft.client.renderer.entity.player.PlayerRenderer r) {
+                r.addLayer(new AccessoryLayer(r, event.getContext().getItemInHandRenderer()));
+            }
+        }
+    }
+
+    @SubscribeEvent
+    static void onRenderers(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerEntityRenderer(Reg.AURA_NODE.get(), AuraNodeRenderer::new);
+        event.registerEntityRenderer(Reg.SPARK.get(), ctx -> new GlowRenderer<>(ctx, 0xFF8A3A, 0.55f));
+        event.registerEntityRenderer(Reg.WISP.get(), ctx -> new GlowRenderer<>(ctx, 0xFFF0B0, 0.8f));
+        // Порченые мобы — на GeckoLib (п. 4.54): окрасы, рога и размер по UUID, причуды, вздрагивание.
+        event.registerEntityRenderer(Reg.CORRUPTED_BEAST.get(), ctx -> new BossGeoRenderer<arcanum.mob.CorruptedBeast>(ctx, "corrupted_beast",
+                "corrupted_beast", 1f, 0.7f).textures("corrupted_beast", "corrupted_beast_ash", "corrupted_beast_blight")
+                .oneOf("horns_a", "horns_b").jitter(0.12f));
+        // Шепчущий виден только в Монокле (13.3).
+        event.registerEntityRenderer(Reg.WHISPERER.get(), ctx -> new BossGeoRenderer<arcanum.mob.Whisperer>(ctx, "whisperer", "whisperer", 1f, 0f)
+                .textures("whisperer", "whisperer_violet").jitter(0.06f)
+                .visibleWhen(e -> Minecraft.getInstance().player != null && arcanum.research.Scanning.hasMonocle(Minecraft.getInstance().player)));
+        event.registerEntityRenderer(Reg.CREEPING_SLIME.get(), ctx -> new BossGeoRenderer.Slimy<>(ctx, "creeping_slime", 0.25f));
+        event.registerEntityRenderer(Reg.TUMOR.get(), ctx -> new BossGeoRenderer<arcanum.mob.Tumor>(ctx, "tumor", "tumor", 1f, 0.8f).jitter(0.1f));
+        // Существа мира (п. 4.75): окрасы по UUID, у Друзника — по стихии, скат клонится носом по движению.
+        event.registerEntityRenderer(Reg.ETHER_MOTH.get(), ctx -> new BossGeoRenderer<arcanum.mob.EtherMoth>(ctx, "ether_moth", "ether_moth", 1.35f, 0.25f)
+                .textures("ether_moth", "ether_moth_azure", "ether_moth_violet").jitter(0.12f));
+        event.registerEntityRenderer(Reg.SHARDBACK.get(), ctx -> new BossGeoRenderer<arcanum.mob.Shardback>(ctx, "shardback", "shardback_terra", 1f, 0.7f)
+                .textures("shardback_ignis", "shardback_aqua", "shardback_terra", "shardback_ventus", "shardback_ordo", "shardback_chaos")
+                .skinBy(arcanum.mob.Shardback::elementIndex).jitter(0.1f));
+        event.registerEntityRenderer(Reg.STORM_WISP.get(), ctx -> new BossGeoRenderer<arcanum.mob.StormWisp>(ctx, "storm_wisp", "storm_wisp", 1f, 0f)
+                .textures("storm_wisp", "storm_wisp_violet").jitter(0.08f));
+        event.registerEntityRenderer(Reg.GROVE_KEEPER.get(), ctx -> new BossGeoRenderer<arcanum.mob.GroveKeeper>(ctx, "grove_keeper", "grove_keeper", 0.85f, 1.1f)
+                .textures("grove_keeper", "grove_keeper_oak", "grove_keeper_autumn").jitter(0.08f));
+        event.registerEntityRenderer(Reg.VOID_RAY.get(), ctx -> new BossGeoRenderer<arcanum.mob.VoidRay>(ctx, "void_ray", "void_ray", 1f, 0f)
+                .textures("void_ray", "void_ray_abyss").pitchWithMotion().jitter(0.12f));
+        event.registerEntityRenderer(Reg.GOLEM.get(), GolemRenderer::new);
+        // Боссы — на GeckoLib (п. 4.50): кости, ключевые кадры с плавными переходами, удары и заклинания по сигналу сервера.
+        // Страж и часовые — одна модель (п. 4.54); у часовых нет короны, обелисков и камней на орбите.
+        // п. 4.86: в фазе 3 Страж сбрасывает доспех — плиты (armor) пропадают, их обломки (shards) кружат вокруг;
+        // у привратников — своя модель
+        event.registerEntityRenderer(Reg.THRESHOLD_GUARDIAN.get(), ctx -> new BossGeoRenderer<arcanum.boss.ThresholdGuardian>(ctx,
+                "threshold_guardian", "construct_guardian", 1.6f, 1.4f).hideWhen(arcanum.boss.ThresholdGuardian::shed, "armor", "pauldron_r", "pauldron_l", "kneeplate_r", "kneeplate_l")
+                .hideWhen(e -> !e.shed(), "shards"));
+        event.registerEntityRenderer(Reg.THRESHOLD_SENTINEL.get(), ctx -> new BossGeoRenderer<arcanum.boss.ThresholdSentinel>(ctx,
+                "threshold_sentinel", "construct_sentinel", 1.1f, 0.6f));
+        event.registerEntityRenderer(Reg.RUNE_ANCHOR.get(), BossRenderers.AnchorRenderer::new);
+        // п. 4.82: Матерь и дочери — девы из студня (полупрозрачные); растворённая в полу Матерь не видна
+        event.registerEntityRenderer(Reg.MOTHER_OF_SLIME.get(), ctx -> new BossGeoRenderer<arcanum.boss.MotherOfSlime>(ctx, "mother_of_slime",
+                "mother_of_slime", 1.4f, 1.2f).translucent(e -> -1).visibleWhen(e -> !e.melted()));
+        // п. 4.83: у каждой дочери своя модель и свой окрас
+        event.registerEntityRenderer(Reg.SLIME_DAUGHTER.get(), ctx -> new BossGeoRenderer<arcanum.boss.SlimeDaughter>(ctx, "slime_daughter_caustic",
+                "slime_daughter_caustic", 1.05f, 0.75f).textures("slime_daughter_caustic", "slime_daughter_mire", "slime_daughter_brood")
+                .skinBy(e -> e.kind().ordinal()).modelBy(e -> "slime_daughter_" + e.kind().name().toLowerCase()).translucent(e -> -1));
+        event.registerEntityRenderer(Reg.SLIME_GLOB.get(), ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.6f, false));
+        // п. 4.85: у каждого голоса Хора своя модель и свой окрас; нота — только частицы
+        event.registerEntityRenderer(Reg.CHOIR_SINGER.get(), ctx -> new BossGeoRenderer<arcanum.boss.ChoirSinger>(ctx, "choir_silencer",
+                "choir_silencer", 1.35f, 0.5f).textures("choir_silencer", "choir_herald", "choir_healer").skinBy(e -> e.voice().ordinal())
+                .modelBy(e -> e.voice().model()).translucent(e -> 0xF0FFFFFF));
+        event.registerEntityRenderer(Reg.CHOIR_NOTE.get(), net.minecraft.client.renderer.entity.NoopRenderer::new);
+        event.registerEntityRenderer(Reg.WEAVER_SHUTTLE.get(), net.minecraft.client.renderer.entity.NoopRenderer::new);
+        event.registerEntityRenderer(Reg.WORLD_WEAVER.get(), ctx -> new BossGeoRenderer<arcanum.boss.WorldWeaver>(ctx, "world_weaver",
+                "world_weaver", 1.65f, 1.0f).translucent(e -> 0xE8FFFFFF).hideWhen(arcanum.boss.WorldWeaver::shuttleOut, "shuttle"));
+        event.registerBlockEntityRenderer(Reg.AURAL_STAND_BE.get(), AuralStandRenderer::new);
+        event.registerBlockEntityRenderer(Reg.PEDESTAL_BE.get(), PedestalRenderer::new);
+        event.registerBlockEntityRenderer(Reg.LOCK_PEDESTAL_BE.get(), LockPedestalRenderer::new);
+    }
+
+    @SubscribeEvent
+    static void onLayers(EntityRenderersEvent.RegisterLayerDefinitions event) {
+        event.registerLayerDefinition(GolemRenderer.LAYER, () -> JsonEntityModels.load("golem"));
+    }
+
+    @SubscribeEvent
+    static void onMenuScreens(RegisterMenuScreensEvent event) {
+        event.register(Reg.ACCESSORY_MENU.get(), AccessoryScreen::new);
+        event.register(Reg.RUNIC_MENU.get(), RunicWorkbenchScreen::new);
+        event.register(Reg.SEAL_MENU.get(), SealScreen::new);
+        event.register(Reg.FOCUS_FORGE_MENU.get(), FocusForgeScreen::new);
+        event.register(Reg.SIGIL_TABLE_MENU.get(), SigilTableScreen::new);
+    }
+
+    @SubscribeEvent
+    static void onKeys(RegisterKeyMappingsEvent event) {
+        event.register(StaffHud.NEXT_SIGIL);
+    }
+
+    @SubscribeEvent
+    static void onClientSetup(FMLClientSetupEvent event) {
+        // Узлы видны и «щёлкаются» только через Монокль (раздел 7.3).
+        AuraNode.clientCanSee = () -> {
+            Minecraft mc = Minecraft.getInstance();
+            return mc.player != null && Scanning.hasMonocle(mc.player);
+        };
+        // Модель посоха собирается из слоёв (раздел 27.1): древко и навершие выбираются переопределениями модели.
+        event.enqueueWork(() -> {
+            ItemProperties.register(Reg.STAFF.get(), ArcanumMod.rl("shaft"),
+                    (stack, level, entity, seed) -> StaffItem.data(stack).shaftType().ordinal());
+            ItemProperties.register(Reg.STAFF.get(), ArcanumMod.rl("cap"),
+                    (stack, level, entity, seed) -> StaffItem.data(stack).capType().ordinal());
+            // Банка в инвентаре показывает уровень содержимого: ступень 0–8, как у блока.
+            ItemProperties.register(Reg.ESSENCE_JAR_ITEM.get(), ArcanumMod.rl("fill"),
+                    (stack, level, entity, seed) -> arcanum.logistics.EssenceJarItem.fillStep(stack));
+            // Кристалл эссенции (п. 4.62): метка со знаком своей эссенции — переопределение модели по (номер + 1) / 64.
+            ItemProperties.register(Reg.ESSENCE_CRYSTAL.get(), ArcanumMod.rl("essence"),
+                    (stack, level, entity, seed) -> EssenceCrystalItem.badgeIndex(stack) / 64f);
+        });
+    }
+
+    @SubscribeEvent
+    static void onGuiLayers(RegisterGuiLayersEvent event) {
+        event.registerAboveAll(ArcanumMod.rl("monocle_hud"), MonocleHud::render);
+        event.registerAboveAll(ArcanumMod.rl("staff_hud"), StaffHud::render);
+    }
+}

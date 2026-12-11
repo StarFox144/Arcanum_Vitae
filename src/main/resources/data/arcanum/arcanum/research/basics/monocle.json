@@ -1,0 +1,9 @@
+{
+  "tab": "arcanum:basics",
+  "position": [2, 0],
+  "icon": { "item": "arcanum:monocle" },
+  "parents": ["arcanum:basics/awakening"],
+  "stages": [
+    { "requirements": [ { "type": "craft", "item": "arcanum:monocle" } ], "pages": ["arcanum:basics/monocle/1"] }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "tab": "arcanum:artifacts",
+  "position": [
+    14,
+    2
+  ],
+  "icon": {
+    "item": "arcanum:ether_lamp"
+  },
+  "parents": [
+    "arcanum:artifacts/focus_forge"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "points",
+          "category": "arcanum:artifacts",
+          "kind": "theory",
+          "amount": 5
+        }
+      ],
+      "pages": [
+        "arcanum:artifacts/ether_lamp/1",
+        {
+          "recipe": "arcanum:runic/ether_lamp"
+        }
+      ]
+    }
+  ]
+}

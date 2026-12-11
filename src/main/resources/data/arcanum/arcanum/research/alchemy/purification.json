@@ -1,0 +1,13 @@
+{
+  "tab": "arcanum:alchemy",
+  "position": [6, 2],
+  "icon": { "item": "arcanum:purity_flower" },
+  "parents": ["arcanum:alchemy/fertilizer", "arcanum:basics/corruption"],
+  "stages": [
+    { "requirements": [
+        { "type": "scan", "target": "#arcanum:corrupted" },
+        { "type": "points", "category": "arcanum:alchemy", "kind": "observation", "amount": 4 } ],
+      "pages": ["arcanum:alchemy/purification/1", { "recipe": "arcanum:crucible/purity_flower" },
+                { "recipe": "arcanum:crucible/purifying_salt" }, "arcanum:alchemy/purification/2"] }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:artifacts/sigils_master",
+  "ether": 40,
+  "crystals": { "arcanum:iter": 1, "arcanum:chaos": 1 },
+  "pattern": [" P ", "OSO", "OOO"],
+  "key": { "P": { "item": "minecraft:ender_pearl" }, "S": { "item": "arcanum:ether_steel_ingot" }, "O": { "item": "minecraft:obsidian" } },
+  "result": { "id": "arcanum:travel_anchor" }
+}

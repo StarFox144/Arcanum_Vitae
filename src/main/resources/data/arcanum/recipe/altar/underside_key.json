@@ -1,0 +1,13 @@
+{
+  "type": "arcanum:altar",
+  "research": "arcanum:underside/underside_key",
+  "center": { "item": "minecraft:ender_eye" },
+  "components": [ { "item": "arcanum:node_core" }, { "item": "arcanum:node_core" },
+                  { "item": "arcanum:void_dust" }, { "item": "arcanum:void_dust" }, { "item": "arcanum:void_dust" }, { "item": "arcanum:void_dust" },
+                  { "type": "neoforge:components", "items": "arcanum:essence_crystal", "components": { "arcanum:essence": "arcanum:umbra" } },
+                  { "type": "neoforge:components", "items": "arcanum:essence_crystal", "components": { "arcanum:essence": "arcanum:umbra" } },
+                  { "item": "arcanum:threshold_heart" } ],
+  "essences": { "arcanum:alienum": 40, "arcanum:vacuum": 30, "arcanum:magia": 30 },
+  "difficulty": 15,
+  "result": { "id": "arcanum:underside_key" }
+}

@@ -1,0 +1,9 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:artifacts/sigils",
+  "ether": 15,
+  "crystals": { "arcanum:ventus": 2 },
+  "pattern": [" E ", "EPE", " E "],
+  "key": { "E": { "item": "minecraft:feather" }, "P": { "item": "minecraft:paper" } },
+  "result": { "id": "arcanum:sigil_gust" }
+}

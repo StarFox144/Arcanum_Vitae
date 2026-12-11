@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "facing=up": { "model": "arcanum:block/golem_seal_send" },
+    "facing=down": { "model": "arcanum:block/golem_seal_send", "x": 180 },
+    "facing=north": { "model": "arcanum:block/golem_seal_send", "x": 90 },
+    "facing=south": { "model": "arcanum:block/golem_seal_send", "x": 90, "y": 180 },
+    "facing=east": { "model": "arcanum:block/golem_seal_send", "x": 90, "y": 90 },
+    "facing=west": { "model": "arcanum:block/golem_seal_send", "x": 90, "y": 270 }
+  }
+}

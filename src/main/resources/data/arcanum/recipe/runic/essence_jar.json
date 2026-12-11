@@ -1,0 +1,8 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:alchemy/essence_jars",
+  "ether": 5,
+  "pattern": [" W ", "G G", "GGG"],
+  "key": { "W": { "tag": "minecraft:planks" }, "G": { "item": "minecraft:glass" } },
+  "result": { "id": "arcanum:essence_jar", "count": 2 }
+}

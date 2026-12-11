@@ -1,0 +1,1 @@
+{ "parent": "minecraft:block/cube_bottom_top", "textures": { "top": "arcanum:block/threshold_core_top_dormant", "side": "arcanum:block/threshold_core_side_dormant", "bottom": "minecraft:block/deepslate" } }

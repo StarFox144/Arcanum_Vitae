@@ -1,0 +1,25 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:artifacts/reserve_amulet",
+  "ether": 40,
+  "crystals": {
+    "arcanum:potentia": 2,
+    "arcanum:ordo": 1
+  },
+  "pattern": [
+    "S S",
+    " S ",
+    " B "
+  ],
+  "key": {
+    "S": {
+      "item": "arcanum:starsilver_ingot"
+    },
+    "B": {
+      "item": "arcanum:ether_battery"
+    }
+  },
+  "result": {
+    "id": "arcanum:reserve_amulet"
+  }
+}

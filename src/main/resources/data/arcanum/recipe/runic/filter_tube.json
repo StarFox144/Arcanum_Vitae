@@ -1,0 +1,9 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:alchemy/essence_tubes",
+  "ether": 10,
+  "crystals": { "arcanum:ordo": 1 },
+  "pattern": [" N ", "NTN", " N "],
+  "key": { "N": { "tag": "c:nuggets/gold" }, "T": { "item": "arcanum:essence_tube" } },
+  "result": { "id": "arcanum:filter_tube" }
+}

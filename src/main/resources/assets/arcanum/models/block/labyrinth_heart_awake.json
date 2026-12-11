@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "loader": "neoforge:obj",
+  "model": "arcanum:models/block/labyrinth_heart_awake.obj",
+  "flip_v": true,
+  "emissive_ambient": true,
+  "textures": {
+    "baked": "arcanum:block/baked/labyrinth_heart_awake",
+    "particle": "arcanum:block/labyrinth_heart_awake"
+  },
+  "render_type": "minecraft:cutout"
+}

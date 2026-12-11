@@ -1,0 +1,10 @@
+{
+  "tab": "arcanum:underside",
+  "position": [14, 7],
+  "icon": { "item": "arcanum:lock_pedestal" },
+  "parents": ["arcanum:underside/labyrinths"],
+  "stages": [
+    { "requirements": [ { "type": "item", "item": "arcanum:lock_pedestal", "amount": 1 } ],
+      "pages": ["arcanum:underside/labyrinth_puzzles/1", "arcanum:underside/labyrinth_puzzles/2"] }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "tab": "arcanum:alchemy",
+  "position": [0, 0],
+  "icon": { "item": "arcanum:insight_dust" },
+  "parents": ["arcanum:basics/monocle"],
+  "stages": [
+    { "requirements": [
+        { "type": "scan", "target": "minecraft:redstone" },
+        { "type": "scan", "target": "minecraft:lapis_lazuli" } ],
+      "pages": ["arcanum:alchemy/insight_dust/1", { "recipe": "arcanum:insight_dust" }] }
+  ]
+}

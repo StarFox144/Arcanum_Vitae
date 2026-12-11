@@ -1,0 +1,10 @@
+{
+  "tab": "arcanum:basics",
+  "position": [0, 2],
+  "icon": { "item": "arcanum:ignis_shardite" },
+  "parents": ["arcanum:basics/monocle"],
+  "stages": [
+    { "requirements": [ { "type": "scan", "target": "#arcanum:shardite" } ],
+      "pages": ["arcanum:basics/shardite/1", "arcanum:basics/shardite/2"] }
+  ]
+}
