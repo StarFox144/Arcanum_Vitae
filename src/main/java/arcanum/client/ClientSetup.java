@@ -163,12 +163,16 @@ public final class ClientSetup {
         event.registerEntityRenderer(Reg.RUNE_ANCHOR.get(), BossRenderers.AnchorRenderer::new);
         // п. 4.82: Матерь и дочери — девы из студня (полупрозрачные); растворённая в полу Матерь не видна
         event.registerEntityRenderer(Reg.MOTHER_OF_SLIME.get(), ctx -> new BossGeoRenderer<arcanum.boss.MotherOfSlime>(ctx, "mother_of_slime",
-                "mother_of_slime", 1.4f, 1.2f).translucent(e -> -1).visibleWhen(e -> !e.melted()));
+                "mother_of_slime", 1.4f, 1.2f).translucent(e -> -1).visibleWhen(e -> !e.melted()).minLight(10));
         // п. 4.83: у каждой дочери своя модель и свой окрас
         event.registerEntityRenderer(Reg.SLIME_DAUGHTER.get(), ctx -> new BossGeoRenderer<arcanum.boss.SlimeDaughter>(ctx, "slime_daughter_caustic",
                 "slime_daughter_caustic", 1.05f, 0.75f).textures("slime_daughter_caustic", "slime_daughter_mire", "slime_daughter_brood")
-                .skinBy(e -> e.kind().ordinal()).modelBy(e -> "slime_daughter_" + e.kind().name().toLowerCase()).translucent(e -> -1));
+                .skinBy(e -> e.kind().ordinal()).modelBy(e -> "slime_daughter_" + e.kind().name().toLowerCase()).translucent(e -> -1).minLight(7));
         event.registerEntityRenderer(Reg.SLIME_GLOB.get(), ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.6f, false));
+        // п. 4.88: пузырь (поймав, раздувается вокруг пойманного) и щупальце (пока пол пузырится — не видно)
+        event.registerEntityRenderer(Reg.SLIME_BUBBLE.get(), BossRenderers.BubbleRenderer::new);
+        event.registerEntityRenderer(Reg.SLIME_TENDRIL.get(), ctx -> new BossGeoRenderer<arcanum.boss.SlimeTendril>(ctx, "slime_tendril",
+                "slime_tendril", 1.0f, 0.5f).translucent(e -> -1).visibleWhen(arcanum.boss.SlimeTendril::risen).minLight(9));
         // п. 4.85: у каждого голоса Хора своя модель и свой окрас; нота — только частицы
         event.registerEntityRenderer(Reg.CHOIR_SINGER.get(), ctx -> new BossGeoRenderer<arcanum.boss.ChoirSinger>(ctx, "choir_silencer",
                 "choir_silencer", 1.35f, 0.5f).textures("choir_silencer", "choir_herald", "choir_healer").skinBy(e -> e.voice().ordinal())

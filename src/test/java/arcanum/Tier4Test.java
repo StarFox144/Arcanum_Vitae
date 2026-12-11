@@ -30,6 +30,29 @@ class Tier4Test {
     // ---------- Матерь Слизи ----------
 
     @Test
+    void motherLureNeedsLookingAtHer() {
+        assertTrue(BossMath.lookingAt(0, 0, 1, 0, 0, 5), "прямо на неё");
+        assertTrue(BossMath.lookingAt(0, -0.3, 1, 0, 0, 5), "чуть ниже — всё ещё видит");
+        double a = Math.toRadians(BossMath.LURE_CONE + 3);
+        assertFalse(BossMath.lookingAt(Math.sin(a), 0, Math.cos(a), 0, 0, 5), "отвёл взгляд дальше конуса — тяга отпускает");
+        assertFalse(BossMath.lookingAt(0, 0, -1, 0, 0, 5), "спиной к ней");
+        assertFalse(BossMath.lookingAt(0, 0, 0, 0, 0, 5), "без взгляда — нет");
+    }
+
+    @Test
+    void motherGeysersStartNearPlayers() {
+        double[][] pools = {{10, 0}, {1, 0}, {5, 5}, {0, 9}};
+        double[][] players = {{0, 0}};
+        org.junit.jupiter.api.Assertions.assertArrayEquals(new int[]{1, 2, 3, 0}, BossMath.geyserOrder(pools, players, 10), "ближняя лужа — первой");
+        org.junit.jupiter.api.Assertions.assertArrayEquals(new int[]{1, 2}, BossMath.geyserOrder(pools, players, 2), "не больше max");
+        double[][] two = {{0, 0}, {10, 1}};
+        int[] both = BossMath.geyserOrder(pools, two, 2);
+        assertTrue(both[0] + both[1] == 1, "у каждого игрока — по ближней луже");
+        assertEquals(0, BossMath.geyserOrder(new double[0][], players, 10).length);
+        org.junit.jupiter.api.Assertions.assertArrayEquals(new int[]{0, 1}, BossMath.geyserOrder(new double[][]{{3, 3}, {1, 1}}, new double[0][], 5), "без игроков — как есть");
+    }
+
+    @Test
     void motherPhasesByHealth() {
         float max = BossMath.MOTHER_HEALTH;
         assertEquals(1, BossMath.motherPhase(max, max));

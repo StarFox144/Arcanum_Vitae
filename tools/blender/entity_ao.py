@@ -36,7 +36,7 @@ SKINS = {"golem": [f"golem_{m}" for m in ("straw", "clay", "wood", "stone", "iro
          "storm_wisp": ["storm_wisp", "storm_wisp_violet"],
          "grove_keeper": ["grove_keeper", "grove_keeper_oak", "grove_keeper_autumn"],
          "void_ray": ["void_ray", "void_ray_abyss"]}
-SKIP = {"creeping_slime", "mother_of_slime", "slime_daughter_caustic", "slime_daughter_mire", "slime_daughter_brood",
+SKIP = {"creeping_slime", "slime_bubble", "slime_tendril", "mother_of_slime", "slime_daughter_caustic", "slime_daughter_mire", "slime_daughter_brood",
         "choir_silencer", "choir_herald", "choir_healer"}  # голоса Хора (п. 4.85) — полупрозрачные, светятся  # девы из студня (п. 4.82) — тоже полупрозрачные
 
 

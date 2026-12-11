@@ -5,6 +5,6 @@
   "parents": ["arcanum:underside/mother_chamber"],
   "stages": [
     { "requirements": [ { "type": "scan", "target": "entity:arcanum:mother_of_slime" } ],
-      "pages": ["arcanum:underside/mother_of_slime/1", { "entity": "arcanum:mother_of_slime" }, "arcanum:underside/mother_of_slime/2"] }
+      "pages": ["arcanum:underside/mother_of_slime/1", { "entity": "arcanum:mother_of_slime" }, "arcanum:underside/mother_of_slime/2", "arcanum:underside/mother_of_slime/3"] }
   ]
 }

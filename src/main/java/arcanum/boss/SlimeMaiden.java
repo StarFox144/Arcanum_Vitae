@@ -52,8 +52,11 @@ import java.util.Map;
  * анимация, в её кадр — удар, затем короткая пауза; что умеет каждая, решает {@link #chooseAction}.
  */
 public abstract class SlimeMaiden extends Monster implements ArenaBoss, GeoEntity {
-    /** Действия дев: удар хлыстом, сгустки, объятие, роды выводка, растворение в полу, слизистый дождь, тина. */
-    public enum Action { NONE, LASH, SPIT, EMBRACE, BIRTH, MELT, RAIN, PULL }
+    /**
+     * Действия дев: удар хлыстом, сгустки, объятие, роды выводка, растворение в полу, слизистый дождь, тина; п. 4.88 —
+     * пузыри, щупальца, зов, гейзеры и смена фазы (Матерь).
+     */
+    public enum Action { NONE, LASH, SPIT, EMBRACE, BIRTH, MELT, RAIN, PULL, BUBBLE, TENDRIL, LURE, GEYSER, PHASE }
 
     private final AnimatableInstanceCache geoCache = GeckoLibUtil.createInstanceCache(this);
     protected final ServerBossEvent bar;
@@ -101,6 +104,11 @@ public abstract class SlimeMaiden extends Monster implements ArenaBoss, GeoEntit
             case MELT -> 18;
             case RAIN -> 30;
             case PULL -> 20;
+            case BUBBLE -> 24;
+            case TENDRIL -> 26;
+            case LURE -> 10 + BossMath.LURE_TICKS + 8;
+            case GEYSER -> 28;
+            case PHASE -> 32;
             default -> 1;
         };
     }
@@ -115,8 +123,17 @@ public abstract class SlimeMaiden extends Monster implements ArenaBoss, GeoEntit
             case MELT -> 360;
             case RAIN -> 320;
             case PULL -> 140;
+            case BUBBLE -> BossMath.BUBBLE_COOLDOWN;
+            case TENDRIL -> BossMath.TENDRIL_COOLDOWN;
+            case LURE -> BossMath.LURE_COOLDOWN;
+            case GEYSER -> BossMath.GEYSER_COOLDOWN;
             default -> 0;
         };
+    }
+
+    /** Цвет серпа хлыста (п. 4.88). */
+    protected int lashColor() {
+        return 0xB8F080;
     }
 
     /** Пауза после действия. */
@@ -315,7 +332,7 @@ public abstract class SlimeMaiden extends Monster implements ArenaBoss, GeoEntit
 
     /** Кого задевают её удары: игроки (кроме творческих и наблюдателей) и чужие существа — не девы и не слизи. */
     protected boolean foe(LivingEntity e) {
-        if (e == this || !e.isAlive()) return false;
+        if (e == this || !e.isAlive() || e instanceof SlimeBubble || e instanceof SlimeTendril) return false;
         if (e instanceof Player p) return !p.isSpectator() && !p.isCreative();
         return !(e instanceof SlimeMaiden) && !(e instanceof Slime);
     }
@@ -333,6 +350,9 @@ public abstract class SlimeMaiden extends Monster implements ArenaBoss, GeoEntit
             hit++;
         }
         float yaw = getYRot() * Mth.DEG_TO_RAD;
+        Vec3 fwd = new Vec3(-Mth.sin(yaw), 0, Mth.cos(yaw)); // п. 4.88: серп-след хлыста
+        arcanum.core.Fx.send(level, arcanum.core.Fx.Kind.BLADE, position().add(0, getBbHeight() * 0.42, 0).add(fwd.scale(0.6)), fwd.scale(BossMath.LASH_RANGE - 0.6),
+                lashColor(), 1.7f);
         for (int i = 0; i < 10; i++) {
             double a = yaw + (i / 9.0 - 0.5) * Math.toRadians(BossMath.LASH_HALF_ANGLE * 2), r = 1.5 + (i % 3) * 1.1;
             level.sendParticles(ParticleTypes.ITEM_SLIME, getX() - Math.sin(a) * r, getY() + 1.3, getZ() + Math.cos(a) * r, 3, 0.1, 0.1, 0.1, 0.05);

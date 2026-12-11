@@ -158,6 +158,65 @@ public final class BossMath {
         return ticks >= EMBRACE_TICKS || damageTaken >= EMBRACE_BREAK;
     }
 
+    // ---------- п. 4.88: новые удары Матери ----------
+
+    /**
+     * Пузыри (весь бой): раз в 9 сек по три, на арене не больше пяти; плывут к цели по 0.12 блока за тик, живут 10 сек.
+     * Задевший — в пузыре 2 сек (поднимает, не уйти), затем пузырь лопается: 4 урона и Тошнота. Удар по пузырю лопает
+     * его без вреда.
+     */
+    public static final int BUBBLE_COOLDOWN = 180, BUBBLE_COUNT = 3, BUBBLE_MAX = 5, BUBBLE_LIFE = 200, BUBBLE_HOLD = 40;
+    public static final double BUBBLE_SPEED = 0.12, BUBBLE_CATCH = 0.75;
+    public static final float BUBBLE_DAMAGE = 4f;
+    /**
+     * Щупальца (весь бой): под тремя игроками (у одного — вокруг него) пол пузырится 1 сек, затем вырастает щупальце —
+     * 6 урона и подброс в 1.4 блока; стоит 3.5 сек и раз в 0.75 сек хлещет вокруг на 2.6 блока (3 урона, отброс); 30
+     * здоровья (Пламя — вдвое), срубленное растекается.
+     */
+    public static final int TENDRIL_COOLDOWN = 240, TENDRIL_MAX = 3, TENDRIL_WARN = 20, TENDRIL_LIFE = 70, TENDRIL_SWING = 15;
+    public static final double TENDRIL_RISE_RADIUS = 1.4, TENDRIL_REACH = 2.6;
+    public static final float TENDRIL_RISE_DAMAGE = 6f, TENDRIL_SWING_DAMAGE = 3f, TENDRIL_HEALTH = 30f;
+    /**
+     * Зов (фаза 2–3): 2.5 сек от неё расходятся розовые кольца; кто в 18 блоках смотрит на неё (взгляд не дальше 28° от
+     * неё), того тянет к ней по 0.2 блока за тик; дотянутого — объятие. Отвести взгляд — и тяга отпускает.
+     */
+    public static final int LURE_TICKS = 50, LURE_COOLDOWN = 420;
+    public static final double LURE_RANGE = 18, LURE_CONE = 28, LURE_PULL = 0.2, LURE_GRAB = 2.4;
+    /**
+     * Гейзеры (фаза 3): лужи порченой слизи на арене (до 10, ближние к игрокам — первыми; если луж меньше трёх — под
+     * самими игроками) взрываются по очереди через 0.2 сек: 1 сек пузырятся, затем столб — 6 урона и подброс в 1.2
+     * блока; лужа уходит.
+     */
+    public static final int GEYSER_COOLDOWN = 300, GEYSER_MAX = 10, GEYSER_MIN_POOLS = 3, GEYSER_WARN = 20, GEYSER_STEP = 4;
+    public static final double GEYSER_RADIUS = 1.2;
+    public static final float GEYSER_DAMAGE = 6f;
+
+    /** Смотрит ли на неё: взгляд (lx, ly, lz) и направление от глаз к ней (tx, ty, tz) — не дальше LURE_CONE градусов. */
+    public static boolean lookingAt(double lx, double ly, double lz, double tx, double ty, double tz) {
+        double ll = Math.sqrt(lx * lx + ly * ly + lz * lz), tl = Math.sqrt(tx * tx + ty * ty + tz * tz);
+        if (ll < 1e-6 || tl < 1e-6) return false;
+        return (lx * tx + ly * ty + lz * tz) / (ll * tl) >= Math.cos(Math.toRadians(LURE_CONE));
+    }
+
+    /**
+     * Порядок гейзеров: индексы луж (x, z) по расстоянию до ближнего игрока, не больше max. Без игроков — как есть.
+     */
+    public static int[] geyserOrder(double[][] pools, double[][] players, int max) {
+        Integer[] idx = new Integer[pools.length];
+        double[] d = new double[pools.length];
+        for (int i = 0; i < pools.length; i++) {
+            idx[i] = i;
+            double best = Double.MAX_VALUE;
+            for (double[] p : players) best = Math.min(best, Math.hypot(pools[i][0] - p[0], pools[i][1] - p[1]));
+            d[i] = players.length == 0 ? i : best;
+        }
+        java.util.Arrays.sort(idx, (a, b) -> Double.compare(d[a], d[b]));
+        int n = Math.min(max, pools.length);
+        int[] out = new int[n];
+        for (int i = 0; i < n; i++) out[i] = idx[i];
+        return out;
+    }
+
     /** Какая из трёх дочерей у лабиринта: по его началу (одинаково при каждой загрузке). */
     public static int daughterVariant(long labyrinthStart) {
         long h = labyrinthStart * 0x9E3779B97F4A7C15L;

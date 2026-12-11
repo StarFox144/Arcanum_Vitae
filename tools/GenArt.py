@@ -4757,10 +4757,480 @@ def maiden_parts(kind):
     return [GP("root", (0, 0, 0), children=[gown_bone, torso] + extra)]
 
 
-def slime_flesh(pal, alpha, grad=1.4, streak=0.0, specks=0.0, speck=0xFFFFFF, glow_specks=False, ripples=False, gloss=0.0):
+def mother_parts():
+    """Матерь Слизи (п. 4.88): дева из студня «песочными часами». Юбка-колокол: ярусы-восьмигранники книзу шире,
+    поверх — восемь лепестков-плавников (свои кости, расходятся книзу на 28°, с прожилками), под ними — кайма из пены
+    и широкие оборки на полу, сзади — шлейф. Лиф с кружевной каймой, сердце-ядро в форме сердца, жемчужное ожерелье
+    с каплей-подвеской; на плечах оборки, рукава — прозрачные колокола. Голова крупнее: светлое лицо, большие глаза
+    с ресницами и бровями, румянец, губы; чёлка набок, объём волос до плеч, локоны-спирали у лица, сзади — волны
+    до бёдер; венец — золотой обруч с каплями студня (средняя выше, с камнем), вуаль от затылка до подола; на орбите —
+    яйца-зародыши. Кости действий — те же, что у дочерей (maiden_parts): анимации общие по именам.
+    По снимкам: кубики-капли по юбке и нимб над головой убраны (читались парящими кубиками), шпиль тиары («свечка
+    на торте») — заменён каплями, подвеска — капля без перекладины (с кружевом читалась крестиком)."""
+    rnd = random.Random(488)
+    B = gbox
+
+    def R(lo, hi, role, r, role2=None):
+        (x0, y0, z0), (x1, y1, z1) = lo, hi
+        r = min(r, (x1 - x0) / 3, (z1 - z0) / 3)
+        return [B((x0 + r, y0, z0), (x1 - r, y1, z1), role), B((x0, y0, z0 + r), (x1, y1, z1 - r), role2 or role)]
+
+    def ROUND(lo, hi, role):
+        """Круглее, чем R: крест и середина (ступенчатый круг, без выемок по углам)."""
+        (x0, y0, z0), (x1, y1, z1) = lo, hi
+        cx, cz, hx, hz = (x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2
+        return [B((cx - hx * 0.45, y0, cz - hz), (cx + hx * 0.45, y1, cz + hz), role),
+                B((cx - hx, y0, cz - hz * 0.45), (cx + hx, y1, cz + hz * 0.45), role),
+                B((cx - hx * 0.8, y0, cz - hz * 0.8), (cx + hx * 0.8, y1, cz + hz * 0.8), role)]
+
+    # ---------- юбка-колокол ----------
+    tiers = [(10.6, 0.3, 1.7), (9.0, 1.5, 3.8), (7.0, 3.6, 6.3), (5.6, 6.1, 9.0), (4.8, 8.8, 11.6), (4.2, 11.4, 14.3)]
+    tier_bones = []
+    for k, (h, y0, y1) in enumerate(tiers):
+        hz = h * (0.96 if k < 5 else 0.9)
+        boxes = ROUND((-h, y0, -hz), (h, y1, hz + (0.5 if k < 2 else 0)), "skirt")
+        if k == 5:  # оборка по бёдрам
+            boxes += ROUND((-h - 0.5, 12.9, -hz - 0.5), (h + 0.5, 13.6, hz + 0.5), "frill")
+        tier_bones.append(GP(f"gown_{k}", (0, y0, 0), boxes))
+    gown_children = list(tier_bones)
+
+    # лепестки: в «неповёрнутом» виде — пластина перед точкой поворота, повёрнута на угол a вокруг вертикали и
+    # отклонена книзу наружу (rot x < 0 у висящей части); на шести — потёки с нижнего края
+    drip_on = {0: 0.15, 1: -0.2, 3: 0.25, 4: -0.1, 5: 0.2, 7: -0.25}
+    drip_i = 0
+    for i in range(8):
+        a = i * 45
+        r0 = 4.9 + (0.25 if i % 2 else 0)
+        px, pz = -r0 * math.sin(math.radians(a)), -r0 * math.cos(math.radians(a))
+        z0, z1 = pz - 0.6, pz
+        boxes = [B((px - 2.4, 9.6, z0), (px + 2.4, 13.6, z1), "petal"), B((px - 3.2, 5.4, z0), (px + 3.2, 9.6, z1), "petal"),
+                 B((px - 4.0, 1.8, z0), (px + 4.0, 5.4, z1), "petal"), B((px - 2.8, 1.1, z0 - 0.05), (px + 2.8, 1.8, z1 + 0.05), "frill")]
+        kids = []
+        if i in drip_on:
+            x = px + drip_on[i] * 6
+            kids.append(GP(f"drip_{drip_i}", (x, 1.4, pz - 0.3), [B((x - 0.4, -0.2, pz - 0.65), (x + 0.4, 1.4, pz + 0.05), "fold"),
+                                                                    B((x - 0.5, -0.8, pz - 0.75), (x + 0.5, -0.2, pz + 0.15), "fold")]))
+            drip_i += 1
+        gown_children.append(GP(f"petal_{i}", (px, 13.6, pz), boxes, children=kids, rot=(-28 - (2 if i % 2 else 0), a, 0)))
+
+    # оборки подола: широкие лопасти на полу между лепестками (кость — основание, кончик — свой)
+    for i in range(8):
+        a = 22.5 + 45 * i
+        px, pz = -10.2 * math.sin(math.radians(a)), -10.2 * math.cos(math.radians(a))
+        tip = GP(f"hemtip_{i}", (px, 0.4, pz - 3.0), [B((px - 1.9, 0.06, pz - 4.9), (px + 1.9, 0.62, pz - 3.0), "frill")])
+        gown_children.append(GP(f"hem_{i}", (px, 0.5, pz), [B((px - 2.7, 0.06, pz - 3.0), (px + 2.7, 0.95, pz), "skirt")],
+                                children=[tip], rot=(0, a, 0)))
+    gown_children.append(GP("foam", (0, 1.9, 0), ring_boxes(0, 1.95, 0, 10.0, 24, 0.75, "foam", dy=0.22)))
+    gown_children.append(GP("puddle", (0, 0, 0), [B((-12.5, 0, -12.0), (12.5, 0.45, 12.5), "puddle")]))
+    gown_children.append(GP("womb", (0, 4.0, 0), R((-3.4, 1.6, -2.4), (-1.0, 4.2, 0.0), "inner", 0.5) + R((1.2, 2.6, 0.4), (3.4, 5.0, 2.6), "inner", 0.5)
+                            + R((-1.0, 5.4, -3.6), (1.0, 7.6, -1.6), "inner", 0.5), floating=True))
+    tip = GP("train_tip", (0, 0.4, 18.0), [B((-3.4, 0.06, 18.0), (3.4, 0.8, 21.0), "skirt"), B((-2.4, 0.06, 21.0), (2.4, 0.6, 22.6), "frill")])
+    mid = GP("train_mid", (0, 0.5, 13.5), [B((-4.2, 0.06, 13.5), (4.2, 1.0, 18.0), "skirt"), B((-4.6, 0.06, 13.5), (-4.2, 0.7, 17.6), "frill"),
+                                           B((4.2, 0.06, 13.5), (4.6, 0.7, 17.6), "frill")], children=[tip])
+    gown_children.append(GP("train", (0, 0.6, 9.5), [B((-4.8, 0.06, 9.0), (4.8, 1.4, 13.5), "skirt")], children=[mid]))
+    gown_bone = GP("gown", (0, 0, 0), children=gown_children)
+
+    # ---------- торс ----------
+    bust = R((-3.7, 19.4, -3.7), (-0.35, 22.8, -2.7), "body", 0.5) + [B((-3.2, 19.9, -4.2), (-0.8, 22.3, -3.7), "body"),
+                                                                     B((-2.8, 20.4, -4.5), (-1.2, 21.8, -4.2), "body")]
+    lace = [B((-3.8, 22.6, -3.05), (-0.45, 23.1, -2.5), "lace")]
+    pearls = []
+    for i in range(9):
+        x = -2.8 + 0.7 * i
+        f = 1 - (x / 2.95) ** 2
+        y, z = 24.75 - 1.05 * f, -1.8 - 0.55 * f
+        pearls.append(B((x - 0.3, y - 0.3, z - 0.3), (x + 0.3, y + 0.3, z + 0.3), "pearl"))
+    body = (R((-2.7, 14.0, -2.3), (2.7, 16.3, 2.4), "body", 0.6) + R((-3.2, 16.2, -2.5), (3.2, 18.3, 2.6), "body", 0.7)
+            + R((-3.9, 18.2, -2.7), (3.9, 22.6, 2.8), "body", 0.8) + R((-4.5, 22.4, -2.1), (4.5, 24.4, 2.1), "body", 0.7)
+            + R((-3.3, 24.4, -1.7), (3.3, 25.0, 1.7), "body", 0.5) + R((-3.0, 13.8, -2.6), (3.0, 14.6, 2.7), "sash", 0.6)
+            + bust + mirror_x(bust) + lace + mirror_x(lace) + pearls)
+    heart = GP("heart", (0, 18.0, -1.2), [B((-1.4, 18.0, -3.1), (-0.1, 19.4, 0.4), "heart"), B((0.1, 18.0, -3.1), (1.4, 19.4, 0.4), "heart"),
+                                          B((-1.0, 17.0, -3.1), (1.0, 18.2, 0.4), "heart"), B((-0.45, 16.3, -3.0), (0.45, 17.0, 0.3), "heart")])
+    # подвеска — капля острием вверх: книзу шире, без перекладины
+    pendant = GP("pendant", (0, 23.7, -2.6), [B((-0.15, 23.0, -2.75), (0.15, 23.7, -2.45), "crown"),
+                                              B((-0.3, 22.45, -3.2), (0.3, 23.0, -2.7), "gem"), B((-0.5, 21.6, -3.35), (0.5, 22.45, -2.65), "gem"),
+                                              B((-0.3, 21.2, -3.25), (0.3, 21.6, -2.75), "gem")])
+    veil_tip = GP("veil_tip", (0, 10.0, 4.85), [B((-5.45, 4.6, 4.6), (5.45, 10.0, 5.1), "veil"), B((-5.45, 4.0, 4.6), (5.45, 4.6, 5.1), "lace")], rot=(16, 0, 0))
+    veil_mid = GP("veil_mid", (0, 18.0, 4.85), [B((-4.4, 10.0, 4.6), (4.4, 18.0, 5.1), "veil")], children=[veil_tip], rot=(6, 0, 0))
+    veil = GP("veil", (0, 26.2, 4.6), [B((-3.0, 18.0, 4.6), (3.0, 26.2, 5.1), "veil"), B((-2.2, 25.6, 4.2), (2.2, 26.6, 5.0), "veil")],
+              children=[veil_mid], rot=(6, 0, 0))
+    torso_children = [heart, pendant, veil]
+
+    # ---------- голова и волосы ----------
+    head_boxes = (R((-3.4, 26.6, -3.4), (3.4, 34.4, 3.1), "face", 0.5, "body") + [B((-2.2, 26.0, -3.0), (2.2, 26.8, 0.9), "body")]
+                  + R((-3.75, 32.6, -3.75), (3.75, 35.2, 3.75), "hair", 0.8)
+                  + [B((-3.0, 35.1, -2.9), (3.0, 35.8, 3.1), "hair"),
+                     # чёлка набок: справа (−x) гуще и ниже, прядь к виску
+                     B((-3.9, 31.9, -3.95), (-1.5, 33.1, -3.55), "hair"), B((-1.5, 32.3, -3.95), (0.9, 33.1, -3.55), "hair"),
+                     B((0.9, 32.6, -3.9), (2.9, 33.1, -3.55), "hair"), B((-3.95, 30.4, -3.7), (-3.05, 31.9, -2.6), "hairtip"),
+                     # объём по бокам — до плеч
+                     B((-4.3, 27.2, -2.4), (-3.4, 32.8, 3.6), "hair"), B((3.4, 27.6, -2.4), (4.3, 32.8, 3.6), "hair"),
+                     B((-4.0, 26.4, -1.6), (-3.4, 27.2, 3.2), "hairtip"), B((3.4, 26.8, -1.6), (4.0, 27.6, 3.2), "hairtip")]
+                  + R((-3.7, 24.6, 2.8), (3.7, 34.2, 4.7), "hair", 0.6))
+    # венец: тонкий золотой обруч по линии волос и на нём капли студня — к середине выше; в средней — камень
+    band_y0, band_y1 = 33.35, 33.8
+    crown = [B((-2.95, band_y0, -3.98), (2.95, band_y1, -3.78), "crown"), B((-3.98, band_y0, -2.95), (-3.78, band_y1, 2.4), "crown"),
+             B((3.78, band_y0, -2.95), (3.98, band_y1, 2.4), "crown"), B((-3.7, band_y0, -3.7), (-2.9, band_y1, -2.9), "crown"),
+             B((2.9, band_y0, -3.7), (3.7, band_y1, -2.9), "crown"), B((-0.55, 33.05, -4.18), (0.55, 34.0, -3.9), "gem")]
+
+    def drop(x, z, h, w, d=0.36):
+        y0 = band_y1 - 0.02
+        return [B((x - w / 2, y0, z - d / 2), (x + w / 2, y0 + h * 0.45, z + d / 2), "jelly"),
+                B((x - w * 0.31, y0 + h * 0.45, z - d * 0.4), (x + w * 0.31, y0 + h * 0.8, z + d * 0.4), "jelly"),
+                B((x - w * 0.14, y0 + h * 0.8, z - d * 0.3), (x + w * 0.14, y0 + h, z + d * 0.3), "jelly")]
+    crown += drop(0, -3.88, 2.7, 1.1) + drop(-1.35, -3.88, 1.9, 0.85) + drop(1.35, -3.88, 1.9, 0.85)
+    crown += drop(-2.5, -3.88, 1.3, 0.7) + drop(2.5, -3.88, 1.3, 0.7)
+    crown += [B((-3.88 - 0.18, band_y1 - 0.02, -1.6 - 0.3), (-3.88 + 0.18, band_y1 + 0.55, -1.6 + 0.3), "jelly"),
+              B((3.88 - 0.18, band_y1 - 0.02, -1.6 - 0.3), (3.88 + 0.18, band_y1 + 0.55, -1.6 + 0.3), "jelly")]
+    head = GP("head", (0, 27.0, -0.1), head_boxes, children=[GP("crown", (0, 34.6, 0), crown)])
+
+    # волосы от шеи: пять прядей волнами (звено — два бруска со сдвигом) и кончики завитком
+    w = 7.2 / 5
+    strands = []
+    for k in range(5):
+        x0, x1 = -3.6 + w * k, -3.6 + w * (k + 1)
+        cx, sh = (x0 + x1) / 2, 0.28 if k % 2 else -0.28
+        tip = GP(f"hairtip_{k}", (cx, 17.4, 3.8), [B((cx - w * 0.42 - sh, 14.4 - (k % 2) * 0.7, 3.2), (cx + w * 0.42 - sh, 17.4, 4.3), "hairtip")],
+                 rot=(14 * (1.0 if k % 2 else 0.6), 0, 0))
+        strands.append(GP(f"hair_{k}", (cx, 22.6, 3.8), [B((x0 + 0.05, 20.0, 3.05), (x1 - 0.05, 22.6, 4.45), "hair"),
+                                                        B((x0 + 0.05 + sh, 17.4, 3.1), (x1 - 0.05 + sh, 20.0, 4.4), "hair")], children=[tip]))
+    hair = [GP("hair_back", (0, 25.0, 3.8), [B((-3.6, 22.4, 3.0), (3.6, 25.6, 4.6), "hair")], children=strands)]
+    # локоны-спирали у лица: кубики по винту, кончик — тоньше
+    spiral = []
+    for j in range(6):
+        y1 = 30.0 - j * 1.35
+        dx, dz = 0.35 * math.sin(j * math.pi / 2), 0.35 * math.cos(j * math.pi / 2)
+        spiral.append(B((-4.25 + dx, y1 - 1.5, -3.0 + dz), (-3.15 + dx, y1, -1.9 + dz), "hair"))
+    tipc = [B((-4.15, 20.9, -2.9), (-3.25, 22.1, -2.0), "hair"), B((-4.05, 19.9, -2.75), (-3.35, 20.9, -2.05), "hairtip"),
+            B((-3.95, 19.2, -2.6), (-3.45, 19.9, -2.1), "hairtip")]
+    lock = GP("lock_r", (-3.7, 30.0, -2.45), spiral, children=[GP("locktip_r", (-3.7, 22.1, -2.45), tipc)])
+    neck = GP("neck", (0, 25.0, 0), [B((-1.15, 24.6, -1.1), (1.15, 27.2, 1.2), "body")], children=[head] + hair + side(lock))
+    torso_children.append(neck)
+
+    # ---------- руки: оборки на плечах, рукава-колокола ----------
+    fingers = [B((-6.1, 8.3, -1.2), (-5.65, 9.6, -0.7), "finger"), B((-5.6, 7.9, -1.2), (-5.15, 9.6, -0.7), "finger"),
+               B((-5.1, 8.2, -1.2), (-4.7, 9.6, -0.7), "finger"), B((-4.9, 9.8, -1.7), (-4.45, 11.0, -1.2), "finger")]
+    hand = GP("hand_r", (-5.4, 11.8, 0), R((-6.05, 9.6, -1.15), (-4.75, 11.9, 0.75), "body", 0.3) + [B((-5.85, 11.6, -0.8), (-4.95, 12.3, 0.5), "body")],
+              children=[GP("fingers_r", (-5.4, 9.6, -0.95), fingers)])
+    # рукав-раструб: от локтя расширяется тремя ступенями, кисть выходит из-под оборки (не «фонарь» вокруг кисти)
+    sleeve = GP("sleeve_r", (-5.4, 15.4, 0), [B((-6.7, 13.6, -1.7), (-4.1, 15.5, 1.7), "sleeve"), B((-7.05, 12.3, -2.05), (-3.75, 13.7, 2.05), "sleeve"),
+                                              B((-7.3, 11.8, -2.3), (-3.5, 12.35, 2.3), "frill")])
+    fore = GP("forearm_r", (-5.4, 17.8, 0), R((-5.9, 11.8, -0.9), (-4.7, 17.9, 0.9), "body", 0.3)
+              + [B((-6.0, 17.2, -1.0), (-4.6, 18.3, 1.0), "body"), B((-6.35, 15.4, -1.3), (-4.45, 17.6, 1.3), "sleeve")], children=[hand, sleeve])
+    sdrip = GP("sdrip_r", (-6.6, 21.4, -1.6), [B((-6.95, 19.6, -1.85), (-6.35, 21.4, -1.4), "fold"), B((-7.05, 19.0, -1.9), (-6.25, 19.6, -1.35), "fold")])
+    ruffle = [B((-6.5, 22.8, -1.8), (-3.9, 23.5, 1.8), "frill"), B((-6.8, 22.1, -2.05), (-4.2, 22.8, 2.05), "frill"),
+              B((-7.1, 21.4, -2.3), (-4.6, 22.1, 2.3), "frill")]
+    arm = GP("arm_r", (-5.0, 24.2, 0), R((-6.1, 21.8, -1.3), (-4.2, 24.5, 1.3), "body", 0.5) + R((-5.9, 17.6, -1.0), (-4.4, 22.4, 1.0), "body", 0.35)
+             + ruffle, children=[fore, sdrip])
+    torso = GP("torso", (0, 14.0, 0), body, children=torso_children + side(arm))
+
+    extra = [GP("bubbles", (0, 2, 0), [B((x - 0.35, y, z - 0.35), (x + 0.35, y + 0.7, z + 0.35), "bubble")
+                                       for (x, y, z) in ((-2.2, 1.5, 1.4), (2.0, 2.2, -1.6), (0.4, 1.2, 2.6), (-1.0, 2.8, -2.0), (3.0, 1.8, 0.8))],
+                floating=True)]
+    # яйца выводка: овал (крест посередине, донце и макушка уже), внутри — светящийся зародыш
+    brood = []
+    for i in range(4):
+        a = 2 * math.pi * (i / 4 + 0.125)
+        x, z, y = 11.5 * math.cos(a), 11.5 * math.sin(a), 6.0 + 2.0 * (i % 2)
+        brood += [B((x - 1.0, y - 0.7, z - 0.65), (x + 1.0, y + 0.6, z + 0.65), "embryo"), B((x - 0.65, y - 0.7, z - 1.0), (x + 0.65, y + 0.6, z + 1.0), "embryo"),
+                  B((x - 0.6, y - 1.25, z - 0.6), (x + 0.6, y - 0.7, z + 0.6), "embryo"), B((x - 0.72, y + 0.6, z - 0.72), (x + 0.72, y + 1.35, z + 0.72), "embryo"),
+                  B((x - 0.35, y + 1.35, z - 0.35), (x + 0.35, y + 1.7, z + 0.35), "embryo"),
+                  B((x - 0.4, y - 0.5, z - 0.4), (x + 0.4, y + 0.35, z + 0.4), "embryo_core")]
+    extra.append(GP("brood", (0, 6, 0), brood, floating=True))
+    return [GP("root", (0, 0, 0), children=[gown_bone, torso] + extra)]
+
+
+def bubble_parts():
+    """Пузырь Матери (п. 4.88): плёнка — светящийся спрайт-шар (BubbleRenderer, slime_bubble_film.png, всегда к
+    камере: из кубиков шар читался телевизором), в модели — капли студня, кружат внутри, и искра-блик (своя кость)."""
+    motes = [gbox((-2.6, 6.2, -0.6), (-1.4, 7.4, 0.6), "mote"), gbox((1.6, 9.0, 0.8), (2.5, 9.9, 1.7), "mote"),
+             gbox((-0.2, 10.6, -2.2), (0.6, 11.4, -1.4), "mote"), gbox((0.9, 5.0, -1.9), (1.5, 5.6, -1.3), "mote")]
+    shine = [gbox((-3.4, 10.4, -3.4), (-2.8, 11.0, -2.8), "shine")]
+    return [GP("root", (0, 0, 0), children=[GP("bubble", (0, 8, 0), motes), GP("shine", (0, 8, 0), shine)])]
+
+
+def bubble_film():
+    """Плёнка пузыря (п. 4.88): спрайт 32×32 под RenderType.eyes (сложение: яркость — в RGB, чёрное прозрачно).
+    Опаловая кромка (перелив по кругу), к середине почти пусто — как отражение по краю шара; блик слева сверху,
+    отсвет справа снизу; по кромке — тёмный зазор в пиксель, чтобы шар не сливался с небом."""
+    n = 32
+    t = Tex(seed_of("slime_bubble_film"), n, n, k=1)
+    c0 = (n - 1) / 2
+    for y in range(n):
+        for x in range(n):
+            dx, dy = (x - c0) / (n / 2), (y - c0) / (n / 2)
+            d = math.hypot(dx, dy)
+            if d > 1.0:
+                continue
+            rim = max(0.0, (d - 0.42) / 0.58) ** 2.0
+            k = 0.04 + 0.5 * rim
+            col = iris_color(math.atan2(dy, dx) / (2 * math.pi) * 4 + d * 1.4 + 0.4 * math.sin(dx * 5 + dy * 3))
+            col = mix(col, {0: 0xFF40B0, 1: 0x4080FF, 2: 0x30E0A0, 3: 0xFFC040}[int(((math.atan2(dy, dx) / (2 * math.pi) * 4 + d * 1.4) % 4))], 0.35)
+            if d > 0.93:
+                k = 0.62
+            for (hx, hy, hr, hk) in ((-0.36, -0.42, 0.17, 1.0), (-0.12, -0.6, 0.07, 0.9), (0.45, 0.4, 0.13, 0.45)):
+                hd = math.hypot(dx - hx, dy - hy)
+                if hd < hr:
+                    col, k = mix(col, 0xFFFFFF, 0.85), max(k, hk * (1 - (hd / hr) ** 3))
+            r, g, b, _ = rgba(col)
+            t.fput(x, y, (int(r * k) << 16) | (int(g * k) << 8) | int(b * k), int(255 * k))
+    t.save("entity/slime_bubble_film")
+
+
+def tendril_parts():
+    """Щупальце Матери (п. 4.88): холм студня у пола и пять звеньев (по два сужающихся отрезка — без ступенек-колец,
+    из-за которых читалось вышкой); спереди — светлое брюшко с парами присосок, сзади — гребень-плавник,
+    на кончике — светящийся бутон (своя кость). В покое изогнуто вопросом вперёд."""
+    B = gbox
+
+    def R(lo, hi, role, r):
+        (x0, y0, z0), (x1, y1, z1) = lo, hi
+        r = min(r, (x1 - x0) / 3, (z1 - z0) / 3)
+        return [B((x0 + r, y0, z0), (x1 - r, y1, z1), role), B((x0, y0, z0 + r), (x1, y1, z1 - r), role)]
+    base = GP("base", (0, 0, 0), R((-7.5, 0, -7.5), (7.5, 1.2, 7.5), "mound", 2.4) + R((-5.6, 1.1, -5.6), (5.6, 2.4, 5.6), "mound", 1.8)
+              + R((-4.2, 2.3, -4.2), (4.2, 3.4, 4.2), "mound", 1.4)
+              + [B((x - s, 0, z - s), (x + s, s * 1.6, z + s), "drop")
+                 for (x, z, s) in ((8.4, 1.5, 0.7), (-6.2, 6.4, 0.55), (-8.8, -2.2, 0.8), (3.0, -8.6, 0.5), (5.6, 6.9, 0.45))])
+    segs = [(2.6, 12.0), (12.0, 20.6), (20.6, 28.4), (28.4, 35.4), (35.4, 41.0)]
+    radii = [3.7, 3.3, 2.95, 2.6, 2.3, 2.0, 1.7, 1.42, 1.15, 0.85, 0.6]
+    tilt = [-6, -2, 12, 18, 22]
+    child = None
+    for k in reversed(range(5)):
+        y0, y1 = segs[k]
+        ym = (y0 + y1) / 2
+        boxes = []
+        for j, (a, b) in enumerate(((y0, ym), (ym, y1))):
+            r = radii[2 * k + j]
+            boxes += R((-r, a, -r), (r, b, r), "flesh", r * 0.45)
+            # брюшко спереди — светлая полоса, на нём пара присосок
+            bw = r * 0.5
+            boxes.append(B((-bw, a + 0.05, -r - 0.12), (bw, b - 0.05, -r + 0.3), "belly"))
+            s = max(0.3, r * 0.26)
+            yy = a + (b - a) * 0.3
+            boxes += [B((-bw * 0.9 - 0.05, yy, -r - 0.32), (-bw * 0.9 + 2 * s - 0.05, yy + 2 * s, -r - 0.05), "sucker"),
+                      B((bw * 0.9 - 2 * s + 0.05, yy, -r - 0.32), (bw * 0.9 + 0.05, yy + 2 * s, -r - 0.05), "sucker")]
+            # гребень сзади — тонкий плавник, к кончику ниже
+            fh = max(0.4, r * 0.5)
+            boxes.append(B((-0.18, a + 0.2, r - 0.1), (0.18, b - 0.2, r + fh), "frill"))
+        kids = [child] if child else []
+        if k == 4:
+            kids.append(GP("bud", (0, y1, 0), [B((-0.75, y1 - 0.2, -0.75), (0.75, y1 + 1.2, 0.75), "bud"), B((-0.45, y1 + 1.2, -0.45), (0.45, y1 + 2.0, 0.45), "bud"),
+                                                B((-0.2, y1 + 2.0, -0.2), (0.2, y1 + 2.5, 0.2), "bud")]))
+        child = GP(f"seg_{k}", (0, y0, 0), boxes, children=kids, rot=(tilt[k], 0, 0))
+    return [GP("root", (0, 0, 0), children=[base, child])]
+
+
+IRIS = [0xFF9CD8, 0x9CC8FF, 0xB0FFD8, 0xFFE4A0]
+
+
+def iris_color(p):
+    """Опаловый перелив: p — фаза (1 — один цвет дальше), по кругу розовый → голубой → мятный → золотой."""
+    p = p % len(IRIS)
+    i = int(p)
+    return mix(IRIS[i], IRIS[(i + 1) % len(IRIS)], p - i)
+
+
+def fin_ribs(color, n=3, alpha=205, glow=True):
+    """Прожилки лепестка-плавника: n тонких лучей вдоль широкой грани (glow — светятся вполсилы)."""
+    def brush(face, t, g, x, y, w, h, rnd):
+        if face not in ("front", "back"):
+            return
+        X, Y, W, H = _full(t, x, y, w, h)
+        for r in range(n):
+            u, ph = (r + 0.5 + rnd.uniform(-0.12, 0.12)) / n, rnd.uniform(0, 6.28)
+            for j in range(H):
+                i = int(u * W + math.sin(j * 0.22 + ph) * 0.7)
+                if 0 <= i < W:
+                    t.fput(X + i, Y + j, color, alpha)
+                    if glow:
+                        g.fput(X + i, Y + j, mix(color, 0x000000, 0.6))
+    return brush
+
+
+def lace_brush(c, alpha=228):
+    """Кружево: светлая кромка сверху, ажур — сквозные точки по косой сетке."""
+    def brush(face, t, g, x, y, w, h, rnd):
+        X, Y, W, H = _full(t, x, y, w, h)
+        for j in range(H):
+            for i in range(W):
+                hole = (i + 2 * j) % 4 == 0 and 0 < j < H - 1
+                t.fput(X + i, Y + j, mix(c, 0xFFFFFF, 0.3) if j == 0 else c, 70 if hole else alpha)
+    return brush
+
+
+def pearl_brush(c, hi=0xFFFFFF, glow=None):
+    """Жемчужина, пена: к нижнему правому краю темнее, в углу — блик (glow — свечение блика)."""
+    def brush(face, t, g, x, y, w, h, rnd):
+        X, Y, W, H = _full(t, x, y, w, h)
+        for j in range(H):
+            for i in range(W):
+                k = (i + j) / max(1, W + H - 2)
+                t.fput(X + i, Y + j, mix(c, mix(c, 0x5A3A7A, 0.45), k), 250)
+        t.fput(X, Y, hi, 255)
+        if glow is not None:
+            g.fput(X, Y, glow)
+    return brush
+
+
+def gold_brush(c=0xD8A848):
+    """Золото обруча: светлая кромка сверху (светится вполсилы), к низу темнее, редкие искры."""
+    def brush(face, t, g, x, y, w, h, rnd):
+        X, Y, W, H = _full(t, x, y, w, h)
+        for j in range(H):
+            k = j / max(1, H - 1)
+            for i in range(W):
+                col = mix(mix(c, 0xFFF0B8, 0.55), mix(c, 0x704818, 0.45), k)
+                t.fput(X + i, Y + j, col, 255)
+                if j == 0 or rnd.random() < 0.06:
+                    g.fput(X + i, Y + j, mix(col, 0x000000, 0.35))
+    return brush
+
+
+def jelly_drop(c, alpha=200):
+    """Капля студня (венец, брызги): полупрозрачная, светится, к низу плотнее и темнее, блик в верхнем углу."""
+    def brush(face, t, g, x, y, w, h, rnd):
+        X, Y, W, H = _full(t, x, y, w, h)
+        for j in range(H):
+            k = j / max(1, H - 1)
+            for i in range(W):
+                col = mix(mix(c, 0xFFFFFF, 0.4), mix(c, 0x40104A, 0.25), k)
+                t.fput(X + i, Y + j, col, int(alpha * (0.78 + 0.22 * k)))
+                g.fput(X + i, Y + j, mix(col, 0x000000, 0.5))
+        if face not in ("up", "down"):
+            t.fput(X, Y, 0xFFFFFF, 255)
+            g.fput(X, Y, 0xFFFFFF)
+    return brush
+
+
+def sucker_brush(c, ring):
+    """Присоска: светлая подушечка, тёмное кольцо по краю, в середине — ямка."""
+    def brush(face, t, g, x, y, w, h, rnd):
+        X, Y, W, H = _full(t, x, y, w, h)
+        for j in range(H):
+            for i in range(W):
+                edge = i in (0, W - 1) or j in (0, H - 1)
+                mid = W > 2 and H > 2 and abs(i - (W - 1) / 2) < 0.6 and abs(j - (H - 1) / 2) < 0.6
+                t.fput(X + i, Y + j, ring if mid else mix(c, ring, 0.45) if edge else c, 240)
+        t.fput(X, Y, 0xFFFFFF, 255)
+    return brush
+
+
+def soap_film(alpha=64):
+    """Мыльная плёнка пузыря: разводы перелива по грани, к краям плотнее (как отражение), кромка чуть светится."""
+    def brush(face, t, g, x, y, w, h, rnd):
+        X, Y, W, H = _full(t, x, y, w, h)
+        ph = rnd.uniform(0, 4)
+        for j in range(H):
+            for i in range(W):
+                u, v = i / max(1, W - 1), j / max(1, H - 1)
+                edge = 1 - min(u, 1 - u, v, 1 - v) * 2
+                p = ph + u * 1.6 + v * 0.9 + math.sin(v * 5 + u * 3 + ph) * 0.45
+                c = mix(iris_color(p), 0xFFFFFF, 0.25)
+                t.fput(X + i, Y + j, c, int(alpha + 90 * edge ** 2))
+                if edge > 0.86:
+                    g.fput(X + i, Y + j, mix(c, 0x000000, 0.62))
+    return brush
+
+
+def mother_face(pal, alpha, eye, lips, brow):
+    """Лицо Матери (п. 4.88): студень светлее тела, большие миндалевидные глаза — ресницы со стрелкой, светящаяся
+    радужка с бликом, нижняя тень; дугой брови; румянец; губы с глянцем. Рисуется в полном разрешении (K = 2:
+    грань лица 12×16)."""
+    base = slime_flesh(pal, alpha, grad=0.5, gloss=0.4, iris=0.25)
+
+    def brush(face, t, g, x, y, w, h, rnd):
+        base(face, t, g, x, y, w, h, rnd)
+        if face != "front":
+            return
+        X, Y, W, H = _full(t, x, y, w, h)
+
+        def P(i, j, c, a=255, glow=None):
+            t.fput(X + i, Y + j, c, a)
+            if glow is not None:
+                g.fput(X + i, Y + j, glow)
+        cx = W // 2
+        ey = int(round(H * 0.56))  # верхний ряд радужки; выше — ресницы, ещё выше — брови (под чёлкой не прячутся)
+        blush = mix(pal[5], 0xFF7CC0, 0.6)
+        white = mix(pal[6], 0xFFFFFF, 0.6)
+        for sgn in (-1, 1):
+            inner = cx - 2 if sgn < 0 else cx + 1
+            cols = [inner + sgn * k for k in range(4)]  # от переносицы наружу
+            for i in cols:
+                P(i, ey - 1, pal[0])
+            P(cols[3] + sgn, ey - 2, pal[0])  # стрелка
+            # глаз — три ряда: по краям белок, в середине радужка (книзу темнее), блик сверху
+            for row in range(3):
+                for k, i in enumerate(cols):
+                    if k in (1, 2):
+                        c = eye if row < 2 else mix(eye, pal[1], 0.5)
+                        P(i, ey + row, c, 255, c if row < 2 else mix(eye, 0x000000, 0.55))
+                    elif row < 2:
+                        P(i, ey + row, white, 250)
+            P(cols[1], ey, mix(eye, 0xFFFFFF, 0.85), 255, 0xFFFFFF)  # блик
+            P(cols[0], ey + 2, pal[2], 160)
+            P(cols[3], ey + 2, pal[1], 210)  # нижнее веко к уголку
+            P(cols[0], ey - 2, brow, 200)
+            P(cols[1], ey - 3, brow, 215)
+            P(cols[2], ey - 3, brow, 215)
+            P(cols[3], ey - 2, brow, 190)
+            P(cols[2], ey + 3, blush, 190)
+            P(cols[3], ey + 3, blush, 150)
+        P(cx - 1, ey + 3, pal[6], min(255, alpha + 15))  # спинка носа
+        my = min(H - 3, ey + 4)
+        for k in range(4):
+            P(cx - 2 + k, my, mix(lips, 0x000000, 0.2) if k in (0, 3) else lips, 252)
+        for k in (1, 2):
+            P(cx - 2 + k, my + 1, mix(lips, 0xFFFFFF, 0.18), 252)
+        P(cx - 1, my + 1, mix(lips, 0xFFFFFF, 0.65), 255)  # глянец
+    return brush
+
+
+MOTHER_OPAL = [0x24102E, 0x3C1A50, 0x5A2A74, 0x7A3E98, 0x9C5AB8, 0xBC7ED4, 0xDCA8EC]
+MOTHER_ROSE = [0x2A0A26, 0x4A1240, 0x6E1E5E, 0x92307C, 0xB44A9A, 0xD26CB6, 0xF0A0D4]
+
+
+def mother_skin():
+    """Окрас Матери (п. 4.88): орхидейно-фиолетовый студень с опаловым переливом, лицо светлее, волосы — роза
+    с бликом, лепестки — с прожилками, оборки — розовее, вуаль — почти прозрачная с блёстками, тиара — бледное
+    золото с розовыми камнями, сердце и глаза — светящаяся зелень."""
+    body = MOTHER_OPAL
+    light = [mix(c, 0xF0C8FF, 0.16) for c in body]
+    frill = [mix(c, 0xFFA0DC, 0.3) for c in light]
+    face = [mix(c, 0xFFE4F4, 0.4) for c in body]
+    vein = 0xE8B8FF
+    fl = slime_flesh(body, 160, grad=0.8, specks=0.25, speck=mix(body[6], 0xFFFFFF, 0.5), gloss=1.0, iris=0.3)
+    membrane = [mix(c, 0xFFD8F0, 0.35) for c in body]
+    return Skin({
+        "*": fl, "body": layered(fl, glow_veins(vein, 0.35)),
+        "skirt": slime_flesh(body, 146, grad=0.7, streak=0.8, specks=0.3, speck=mix(body[6], 0xFFFFFF, 0.5), gloss=0.7, iris=0.35),
+        "petal": layered(slime_flesh(light, 150, grad=1.2, streak=1.0, gloss=0.8, iris=0.5), fin_ribs(mix(light[5], vein, 0.45), 2, 120, False)),
+        "frill": slime_flesh(frill, 205, grad=0.5, gloss=0.6, iris=0.4),
+        "fold": slime_flesh(body, 182, grad=1.8, streak=0.6, gloss=0.6),
+        "sleeve": slime_flesh(light, 96, grad=0.8, streak=1.2, iris=0.6),
+        "veil": slime_flesh([mix(c, 0xF4E0FF, 0.45) for c in body], 72, grad=0.4, streak=0.6, specks=1.2, speck=0xFFFFFF, glow_specks=True, iris=0.7),
+        "lace": lace_brush(0xF4D0EC),
+        "pearl": pearl_brush(0xEEE6F6, 0xFFFFFF, 0x7A7080),
+        "foam": pearl_brush(0xE4D4F4, 0xFFFFFF),
+        "puddle": slime_flesh(body, 105, grad=0.4, ripples=True, iris=0.4),
+        "finger": slime_flesh(body, 185, grad=0.6),
+        "sash": slime_flesh(frill, 232, grad=0.3, gloss=1.0),
+        "face": mother_face(face, 240, 0x5CF0C8, 0xC0408A, MOTHER_ROSE[2]),
+        "hair": maiden_hair(MOTHER_ROSE, 236, shine=MOTHER_ROSE[6]),
+        "hairtip": maiden_hair(MOTHER_ROSE, 236, tips=True),
+        "heart": glow_fill(0xFF5CB0, mix(0xFF5CB0, 0xFFFFFF, 0.55)),
+        "bubble": glow_fill(mix(body[6], 0xFFFFFF, 0.55), 0xFFFFFF),
+        "crown": gold_brush(), "gem": glow_fill(0xFF70D8, 0xFFD0F0), "jelly": jelly_drop(0xFF8CD8),
+        "embryo": slime_flesh(membrane, 165, grad=0.5, specks=0.6, speck=0xFFFFFF),
+        "embryo_core": nucleus(BROOD_GREEN, 0xE8FFB0),
+        "inner": slime_flesh(membrane, 190, grad=0.5),
+    })
+
+
+def slime_flesh(pal, alpha, grad=1.4, streak=0.0, specks=0.0, speck=0xFFFFFF, glow_specks=False, ripples=False, gloss=0.0, iris=0.0):
     """Студень девы: полупрозрачный, книзу темнее, по левому краю — влажный блик (плотнее), внутри — пузырьки
     (specks — на 16×16 пикселей дизайна), потёки — вертикальные полосы (streak). Светлой кромки сверху нет: ярусы
-    подола и части тела ложились бы полосами."""
+    подола и части тела ложились бы полосами. iris (п. 4.88) — опаловый перелив: цвет смешивается с радугой IRIS по
+    диагонали грани (сильнее — в полосе блика)."""
     def brush(face, t, g, x, y, w, h, rnd):
         K = t.k
         X, Y, W, H = _full(t, x, y, w, h)
@@ -4795,10 +5265,17 @@ def slime_flesh(pal, alpha, grad=1.4, streak=0.0, specks=0.0, speck=0xFFFFFF, gl
             tone = np.where(ring, tone + 1.2, tone)
             a = np.where(ring, min(255, alpha + 40), a)
         n = len(pal)
+        if iris:
+            iu, iv = xs / max(1, W - 1), ys / max(1, H - 1)
+            phase = rnd.uniform(0, 4) + iu * 1.3 + iv * 0.8
+            band2 = np.exp(-((iu * 0.8 + iv * 0.6 - 0.45) ** 2) / 0.06)
         for j in range(H):
             for i in range(W):
                 k = tone[j, i] + BAYER[j % 2, i % 2] * 0.3
-                t.fput(X + i, Y + j, pal[int(max(0, min(n - 1, round(k))))], int(a[j, i]))
+                c = pal[int(max(0, min(n - 1, round(k))))]
+                if iris:
+                    c = mix(c, iris_color(phase[j, i]), iris * (0.14 + 0.3 * band2[j, i]))
+                t.fput(X + i, Y + j, c, int(a[j, i]))
         for _ in range(int(specks * W * H / (16 * K * K) + rnd.random())):
             i, j = rnd.randrange(W), rnd.randrange(H)
             t.fput(X + i, Y + j, speck, 235)
@@ -4918,10 +5395,20 @@ def maidens():
     """Матерь и три дочери — у каждой своя модель (п. 4.83) и свой окрас."""
     embryo = slime_flesh(BROOD_GREEN, 215, grad=0.6)
     embryo_core = nucleus(CORRUPT, 0xE080FF)
-    mother = maiden_skin(MOTHER_JELLY, MOTHER_HAIR, 0xC8FF80, 0x8A2A70, 0x9CF070, embryo, extra={
-        "crown": glow_fill(0xA8F080, 0xE8FFD0), "gem": glow_fill(0xFF70D8, 0xFFFFFF),
-        "droplet": glow_fill(0xC8FF90, 0xFFFFFF), "embryo": embryo, "embryo_core": embryo_core})
-    entity_model("mother_of_slime", [p.epart() for p in maiden_parts("mother")], {"mother_of_slime": mother}, 512, 256)
+    # п. 4.88: у Матери своя модель (mother_parts) и окрас; её пузырь и щупальце
+    entity_model("mother_of_slime", [p.epart() for p in mother_parts()], {"mother_of_slime": mother_skin()}, 512, 256)
+    entity_model("slime_bubble", [p.epart() for p in bubble_parts()],
+                 {"slime_bubble": Skin({"*": jelly_drop(0xE8A8F0, 190), "shine": glow_fill(0xFFFFFF, 0xFFFFFF)})}, 64, 32)
+    bubble_film()
+    frill = [mix(mix(c, 0xF0C8FF, 0.16), 0xFFA0DC, 0.3) for c in MOTHER_OPAL]
+    tendril = Skin({"*": slime_flesh(MOTHER_OPAL, 205, grad=1.2, streak=0.8, gloss=0.8, iris=0.35),
+                    "mound": slime_flesh(MOTHER_OPAL, 150, grad=0.4, ripples=True, iris=0.4),
+                    "frill": slime_flesh(frill, 215, grad=0.5, gloss=0.6, iris=0.4),
+                    "belly": slime_flesh([mix(c, 0xFFC8EC, 0.4) for c in MOTHER_OPAL], 215, grad=0.6, gloss=0.6, iris=0.3),
+                    "sucker": sucker_brush(0xF4C0E4, 0x8A3A78),
+                    "drop": jelly_drop(0xD8A8F0, 200),
+                    "bud": glow_fill(0xFF6CC0, mix(0xFF6CC0, 0xFFFFFF, 0.6))})
+    entity_model("slime_tendril", [p.epart() for p in tendril_parts()], {"slime_tendril": tendril}, 256, 128)
 
     acid = [0x1E2A06, 0x34460C, 0x4E6414, 0x6A8420, 0x8AA830, 0xAECC48, 0xD4EC70]
     caustic = maiden_skin(acid, [0x2A1C02, 0x4A3206, 0x6E4C0C, 0x947014, 0xB89420, 0xD8B634, 0xF0D458],

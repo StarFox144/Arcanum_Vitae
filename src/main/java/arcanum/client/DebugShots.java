@@ -675,6 +675,79 @@ public final class DebugShots {
             }
             return;
         }
+        // Матерь Слизи (п. 4.88). «mother» — площадка днём: Матерь вплотную со всех сторон, пузырь и щупальце, движения
+        // (игра — 1 тик в секунду, анимацию запускает клиент); «mother_fx» — Чертог: удары на деле (игра — 5 тиков
+        // в секунду): пузыри, щупальца, фаза 2, зов, всплытие, фаза 3, гейзеры, дождь. Каждая часть — меньше 10 минут.
+        if (SCREEN.equals("mother") || SCREEN.equals("mother_fx")) {
+            boolean fxOnly = SCREEN.equals("mother_fx");
+            int nv = fxOnly ? 0 : MOTHER_VIEWS.length, last = fxOnly ? MOTHER_ACTS.length : MOTHER_FX_FROM;
+            long tick = fxOnly ? 200 : 1000; // длина тика, мс (5 или 1 тик в секунду)
+            if (ticks == 60) {
+                mc.options.hideGui = true;
+                motherStep(mc, fxOnly ? 1 : 0);
+            }
+            if (ticks == 200) shot(mc, fxOnly ? "chamber" : "platform");
+            for (int v = 0; v < nv; v++) {
+                if (ticks == 210 + v * 40) motherStep(mc, 10 + v);
+                if (ticks == 210 + v * 40 + 32) shot(mc, MOTHER_VIEWS[v].name());
+            }
+            int extra = fxOnly ? 0 : 3;
+            for (int s = 0; s < extra; s++) { // пузырь и щупальце вплотную
+                if (ticks == 210 + nv * 40 + s * 40) motherStep(mc, 30 + s);
+                if (ticks == 210 + nv * 40 + s * 40 + 30 && s > 0) shot(mc, s == 1 ? "tendril" : "bubble");
+            }
+            long now = net.minecraft.Util.getMillis();
+            int actsAt = 210 + nv * 40 + extra * 40;
+            if (ticks == actsAt) {
+                motherStep(mc, 100);
+                motherAct = fxOnly ? MOTHER_FX_FROM : 0;
+                motherNext = now + 4000;
+            }
+            if (motherAct >= 0 && motherAct < last && now >= motherNext) {
+                MaidenAct act = MOTHER_ACTS[motherAct];
+                if (act.view() > 0) {
+                    motherStep(mc, act.view());
+                    MOTHER_ACTS[motherAct] = new MaidenAct(act.who(), act.anim(), act.at(), 0);
+                    motherNext = now + 3000;
+                } else {
+                    if (act.anim().startsWith("fx_")) {
+                        motherStep(mc, switch (act.anim()) {
+                            case "fx_bubble" -> 150;
+                            case "fx_tendril" -> 151;
+                            case "fx_phase2" -> 152;
+                            case "fx_lure" -> 153;
+                            case "fx_erupt" -> 154;
+                            case "fx_phase3" -> 155;
+                            case "fx_geyser" -> 156;
+                            default -> 157;
+                        });
+                    } else if (mc.level.getEntity(motherId) instanceof software.bernie.geckolib.animatable.GeoEntity g) {
+                        g.triggerAnim(arcanum.boss.BossAnims.ACTION, act.anim());
+                    }
+                    for (double t : act.at()) shotAfter("mother_" + act.anim() + "_" + Math.round(t * 100), Math.round((3 + 20 * t) * tick));
+                    ArcanumMod.LOG.info("Arcanum debug: mother act {}", act.anim());
+                    motherNext = now + Math.round((5 + 20 * act.at()[act.at().length - 1]) * tick);
+                    motherAct++;
+                }
+            }
+            if (motherAct == last && now >= motherNext) {
+                motherAct = -2;
+                motherStep(mc, 200);
+                motherEnd = ticks;
+            }
+            if (motherEnd > 0) {
+                int k = ticks - motherEnd;
+                if (fxOnly) {
+                    if (k == 40) shot(mc, "final_front");
+                    if (k == 50) motherStep(mc, 201);
+                    if (k == 85) shot(mc, "final_hall");
+                    if (k == 95) finish("mother_fx");
+                } else if (k == 30) {
+                    finish("mother");
+                }
+            }
+            return;
+        }
         if (SCREEN.equals("staff")) {
             if (ticks == 60) staffStep(mc, 0);
             if (ticks == 120) shot(mc, "front");
@@ -2804,6 +2877,165 @@ public final class DebugShots {
                 }
                 case 201 -> view(sp, g, 40, 8.5, 2.2);
                 case 202 -> view(sp, g, 160, 8.5, 2.6);
+                default -> {
+                }
+            }
+        });
+    }
+
+    // ---------- Матерь Слизи (п. 4.88) ----------
+
+    /** Кадры вплотную: угол к взгляду, расстояние, высота точки взгляда над её ногами (Матерь — 3.6 блока). */
+    private static final MaidenView[] MOTHER_VIEWS = {new MaidenView("mother", 0, 0, 7.5, 1.9), new MaidenView("mother_34", 0, 40, 7.5, 1.9),
+            new MaidenView("mother_side", 0, 90, 7.5, 1.9), new MaidenView("mother_back34", 0, 140, 7.5, 1.9),
+            new MaidenView("mother_back", 0, 180, 8.0, 1.9), new MaidenView("mother_face", 0, 8, 2.6, 2.6),
+            new MaidenView("mother_bust", 0, 25, 3.6, 2.1), new MaidenView("mother_crown", 0, 30, 2.6, 3.3),
+            new MaidenView("mother_skirt", 0, 30, 5.6, 0.7), new MaidenView("mother_hem", 0, 60, 5.0, 0.1)};
+    /** Движения (кадры по времени от запуска, игра 1 тик в секунду), затем удары на деле («fx_…», 5 тиков в секунду). */
+    private static final MaidenAct[] MOTHER_ACTS = {
+            new MaidenAct(0, "lash", new double[]{0.35, 0.5}, 110), new MaidenAct(0, "embrace", new double[]{0.25, 0.45}, 0),
+            new MaidenAct(0, "birth", new double[]{0.4, 0.65}, 0), new MaidenAct(0, "rain", new double[]{0.25}, 0),
+            new MaidenAct(0, "bubble", new double[]{0.3, 0.45}, 0), new MaidenAct(0, "tendril", new double[]{0.3, 0.55}, 0),
+            new MaidenAct(0, "lure", new double[]{0.35, 1.2}, 0), new MaidenAct(0, "geyser", new double[]{0.25, 0.45}, 0),
+            new MaidenAct(0, "phase", new double[]{0.4, 0.55, 0.9}, 0), new MaidenAct(0, "preen", new double[]{0.7}, 0),
+            new MaidenAct(0, "cradle", new double[]{0.6, 1.5}, 0), new MaidenAct(0, "twirl", new double[]{0.5, 1.1}, 0),
+            new MaidenAct(0, "fx_bubble", new double[]{0.3, 2.4, 4.4}, 112), new MaidenAct(0, "fx_tendril", new double[]{0.5, 1.15, 1.9, 4.6}, 0),
+            new MaidenAct(0, "fx_phase2", new double[]{0.65, 0.9}, 110), new MaidenAct(0, "fx_lure", new double[]{0.4, 1.0, 1.9}, 112),
+            new MaidenAct(0, "fx_erupt", new double[]{0.1, 0.35}, 110), new MaidenAct(0, "fx_phase3", new double[]{0.75}, 0),
+            new MaidenAct(0, "fx_geyser", new double[]{0.4, 1.25, 1.8}, 113), new MaidenAct(0, "fx_rain", new double[]{0.9, 2.0}, 112)};
+    /** С какого действия начинаются удары на деле (часть «mother_fx»). */
+    private static final int MOTHER_FX_FROM = 12;
+    private static int motherId = -1, motherAct = -1, motherEnd = -1;
+    private static final java.util.List<Integer> MOTHER_PIGS = new java.util.ArrayList<>();
+    private static long motherNext;
+    private static net.minecraft.core.BlockPos motherCenter = net.minecraft.core.BlockPos.ZERO;
+
+    /**
+     * 0 — площадка днём (высота 200), Матерь без ИИ лицом на юг; 1 — Чертог (Колыбель вскрыта, Матерь без ИИ),
+     * три свиньи-мишени перед ней (лицом к ней); 10… — кадры вплотную по MOTHER_VIEWS; 30 — рядом пузырь и
+     * вырвавшееся щупальце; 31 — щупальце вплотную; 32 — пузырь вплотную; 100 — игра медленнее (1 или 5 тиков в
+     * секунду); 110 — Матерь наискосок; 112 — Матерь и мишени сверху; 113 — пол Чертога сверху; 150… — удары на деле;
+     * 200 — игра снова 20 тиков, Матерь спереди; 201 — зал Чертога.
+     */
+    private static void motherStep(Minecraft mc, int step) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) return;
+        var uuid = mc.player.getUUID();
+        server.execute(() -> {
+            var sp = server.getPlayerList().getPlayer(uuid);
+            if (sp == null) return;
+            var level = sp.serverLevel();
+            sp.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+            sp.getAbilities().flying = true;
+            sp.onUpdateAbilities();
+            if (step == 0 || step == 1) {
+                level.setDayTime(6000);
+                level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DOMOBSPAWNING).set(false, server);
+                level.setWeatherParameters(12000, 0, false, false);
+                server.setDifficulty(net.minecraft.world.Difficulty.NORMAL, true);
+                arcanum.boss.MotherOfSlime m;
+                net.minecraft.core.BlockPos c;
+                if (step == 0) {
+                    c = net.minecraft.core.BlockPos.containing(sp.getX() + 96, 200, sp.getZ());
+                    for (int dx = -16; dx <= 16; dx++) for (int dz = -16; dz <= 16; dz++) {
+                        level.setBlockAndUpdate(c.offset(dx, 0, dz), Math.floorMod(dx + dz, 5) == 0
+                                ? net.minecraft.world.level.block.Blocks.POLISHED_DEEPSLATE.defaultBlockState()
+                                : net.minecraft.world.level.block.Blocks.DEEPSLATE_TILES.defaultBlockState());
+                        for (int dy = 1; dy <= 8; dy++) level.setBlockAndUpdate(c.offset(dx, dy, dz), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                    }
+                    c = c.above();
+                    m = arcanum.core.Reg.MOTHER_OF_SLIME.get().create(level);
+                    if (m == null) return;
+                    m.setArena(c, null);
+                    m.moveTo(c.getX() + 0.5, c.getY(), c.getZ() + 0.5, 0f, 0f);
+                    level.addFreshEntity(m);
+                } else {
+                    c = new net.minecraft.core.BlockPos(net.minecraft.util.Mth.floor(sp.getX()) + 200, arcanum.underside.MotherChamber.FLOOR_Y, net.minecraft.util.Mth.floor(sp.getZ()));
+                    arcanum.underside.MotherChamber.ensure(level, c);
+                    m = arcanum.underside.MotherChamber.awaken(level, arcanum.underside.MotherChamber.cradle(c));
+                    if (m == null) return;
+                    c = m.blockPosition();
+                }
+                motherCenter = c;
+                m.setNoAi(true);
+                m.setYRot(0f);
+                m.setYHeadRot(0f);
+                m.setYBodyRot(0f);
+                motherId = m.getId();
+                MOTHER_PIGS.clear();
+                if (step == 1) {
+                    for (double[] p : new double[][]{{1.5, 7.0}, {-4.0, 8.5}, {5.0, 10.0}}) {
+                        var pig = net.minecraft.world.entity.EntityType.PIG.create(level);
+                        if (pig == null) continue;
+                        pig.moveTo(m.getX() + p[0], m.getY() + 0.2, m.getZ() + p[1], 180f, 0f);
+                        pig.setYHeadRot(180f);
+                        pig.setNoAi(true);
+                        pig.setInvulnerable(true);
+                        level.addFreshEntity(pig);
+                        MOTHER_PIGS.add(pig.getId());
+                    }
+                }
+                lookFrom(sp, m.getX() + 6, m.getY() + 4.5, m.getZ() + 12, m.getX(), m.getY() + 1.8, m.getZ());
+                return;
+            }
+            var m = level.getEntity(motherId) instanceof arcanum.boss.MotherOfSlime mm ? mm : null;
+            if (m == null) return;
+            java.util.List<net.minecraft.world.entity.LivingEntity> pigs = new java.util.ArrayList<>();
+            for (int id : MOTHER_PIGS) if (level.getEntity(id) instanceof net.minecraft.world.entity.LivingEntity l) pigs.add(l);
+            var pig = pigs.isEmpty() ? null : pigs.get(0);
+            if (step >= 10 && step < 10 + MOTHER_VIEWS.length || step == 110) {
+                MaidenView v = step == 110 ? new MaidenView("act", 0, 25, 8.0, 1.9) : MOTHER_VIEWS[step - 10];
+                view(sp, m, v.around(), v.dist(), v.aim());
+                return;
+            }
+            switch (step) {
+                case 30 -> lookFrom(sp, m.getX() - 2.0, m.getY() + 2.5, m.getZ() + 6.0, m.getX() - 5.5, m.getY() + 1.4, m.getZ() - 1.0);
+                case 31 -> { // щупальце справа от неё (стоит 3.5 сек — снимок через 1.5)
+                    var t = arcanum.boss.SlimeTendril.create(level, m, m.position().add(-6.0, 0, -3.0));
+                    level.addFreshEntity(t);
+                    t.rise(level);
+                    lookFrom(sp, m.getX() - 5.0, m.getY() + 2.2, m.getZ() + 3.5, m.getX() - 6.0, m.getY() + 1.4, m.getZ() - 3.0);
+                }
+                case 32 -> {
+                    var b = arcanum.boss.SlimeBubble.create(level, m, m.position().add(-5.0, 2.2, 1.0), null);
+                    level.addFreshEntity(b);
+                    lookFrom(sp, m.getX() - 3.0, m.getY() + 2.4, m.getZ() + 3.8, m.getX() - 5.0, m.getY() + 1.8, m.getZ() + 1.0);
+                }
+                case 100 -> {
+                    server.tickRateManager().setTickRate(MOTHER_PIGS.isEmpty() ? 1f : 5f);
+                    view(sp, m, 25, 8.0, 1.9);
+                }
+                case 112 -> lookFrom(sp, m.getX() + 9, m.getY() + 7, m.getZ() + 15, m.getX() + 0.5, m.getY() + 1, m.getZ() + 5);
+                case 113 -> lookFrom(sp, m.getX() + 2, m.getY() + 6.5, m.getZ() + 15, m.getX() + 0.5, m.getY(), m.getZ() + 6);
+                case 150 -> {
+                    arcanum.boss.BossAnims.play(m, "bubble");
+                    m.blowBubbles(level, pig);
+                }
+                case 151 -> {
+                    arcanum.boss.BossAnims.play(m, "tendril");
+                    m.tendrils(level, pig);
+                }
+                case 152 -> m.setHealth(m.getMaxHealth() * 0.55f);
+                case 153 -> {
+                    arcanum.boss.BossAnims.play(m, "lure");
+                    m.lure(level);
+                }
+                case 154 -> m.erupt(level);
+                case 155 -> m.setHealth(m.getMaxHealth() * 0.25f);
+                case 156 -> {
+                    for (var p : pigs) {
+                        for (int[] o : new int[][]{{0, 0}, {2, 1}, {-2, -1}}) m.layOoze(level, p.blockPosition().offset(o[0], 0, o[1]));
+                    }
+                    for (int[] o : new int[][]{{3, 3}, {-3, 4}, {0, 5}}) m.layOoze(level, m.blockPosition().offset(o[0], 0, o[1]));
+                    arcanum.boss.BossAnims.play(m, "geyser");
+                    m.geysers(level);
+                }
+                case 157 -> m.forceAction(arcanum.boss.SlimeMaiden.Action.RAIN);
+                case 200 -> {
+                    server.tickRateManager().setTickRate(20f);
+                    view(sp, m, 0, 8.0, 1.9);
+                }
+                case 201 -> lookFrom(sp, m.getX() + 7, m.getY() + 8, m.getZ() + 18, m.getX(), m.getY() + 1, m.getZ() + 2);
                 default -> {
                 }
             }

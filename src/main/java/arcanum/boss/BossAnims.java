@@ -37,7 +37,10 @@ public final class BossAnims {
             // п. 4.86: цепь, луч из ядра, рёв (смена фазы); у привратника — своя модель, удар копьём и щит
             Map.entry("threshold_guardian", new Spec(true, List.of("attack", "slam", "dash", "chain", "sweep", "roar"), List.of("flex"))),
             Map.entry("threshold_sentinel", new Spec(true, List.of("attack", "guard"), List.of("flex"))),
-            Map.entry("mother_of_slime", new Spec(true, List.of("lash", "spit", "embrace", "birth", "melt", "rise", "rain"), List.of("preen"))),
+            Map.entry("mother_of_slime", new Spec(true, List.of("lash", "spit", "embrace", "birth", "melt", "rise", "rain",
+                    "bubble", "tendril", "lure", "geyser", "phase"), List.of("preen", "cradle", "twirl"))),
+            Map.entry("slime_bubble", new Spec(false, List.of(), List.of())),
+            Map.entry("slime_tendril", new Spec(false, List.of("rise", "slam", "sink"), List.of())),
             // п. 4.83: у каждой дочери своя модель; ключи анимаций у них общие — см. ANIM_PREFIX
             Map.entry("slime_daughter_caustic", new Spec(true, List.of("lash", "cast"), List.of("preen"))),
             Map.entry("slime_daughter_mire", new Spec(true, List.of("lash", "cast"), List.of("preen"))),

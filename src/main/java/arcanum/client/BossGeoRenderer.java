@@ -49,6 +49,7 @@ public class BossGeoRenderer<T extends Mob & GeoEntity> extends GeoEntityRendere
     private Predicate<T> visible = e -> true;
     private ToIntFunction<T> skin;
     private boolean pitch;
+    private int minLight;
     private java.util.function.Function<T, String> modelBy;
     private final List<java.util.Map.Entry<Predicate<T>, String[]>> hiddenWhen = new ArrayList<>();
     private final Map<T, long[]> ticks = new WeakHashMap<>();
@@ -127,6 +128,20 @@ public class BossGeoRenderer<T extends Mob & GeoEntity> extends GeoEntityRendere
 
     String modelName(T e) {
         return modelBy == null ? name : modelBy.apply(e);
+    }
+
+    /**
+     * п. 4.88: светится изнутри — освещённость модели не ниже level (0…15): студень Матери в тёмном Чертоге иначе
+     * сливался с полом.
+     */
+    public BossGeoRenderer<T> minLight(int level) {
+        this.minLight = level;
+        return this;
+    }
+
+    @Override
+    protected int getBlockLightLevel(T entity, net.minecraft.core.BlockPos pos) {
+        return Math.max(minLight, super.getBlockLightLevel(entity, pos));
     }
 
     /** Наклон носом по движению (п. 4.75: скат пикирует и набирает высоту) — по xRot существа. */

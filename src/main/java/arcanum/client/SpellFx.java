@@ -50,6 +50,9 @@ final class SpellFx {
             case ORE -> OreSight.add(level, net.minecraft.core.BlockPos.containing(at.add(0.5, 0.5, 0.5)), c, (int) dir.x);
             case WAVE -> wave(level, at, dir, c, s, r);
             case SHRIEK -> shriek(level, at, dir, c, r);
+            case MARK -> mark(level, at, c, s, r);
+            case SPLASH -> splash(level, at, c, s, r);
+            case GEYSER -> geyser(level, at, c, s, r);
             default -> {
             }
         }
@@ -519,6 +522,51 @@ final class SpellFx {
      * Кольцо звука Хора (п. 4.85): лежит на полу на нынешнем радиусе, светлое внутреннее кольцо, по ободу вверх летят
      * искры цвета голоса. Сервер шлёт его каждые 2 тика — кольцо будто растёт.
      */
+    /** п. 4.88: метка под ударом из-под пола — тонкий круг (без знаков), огоньки и капли слизи вверх. */
+    static void mark(ClientLevel level, Vec3 at, int c, float s, RandomSource r) {
+        // гладкие кольца, не рунный круг (CIRCLE_FX — с узором, п. 4.88 — без знаков)
+        spawn(level, Reg.RING_FX.get(), c, at.add(0, 0.05, 0), new Vec3(s, 0, 0));
+        spawn(level, Reg.RING_FX.get(), lighter(c), at.add(0, 0.07, 0), new Vec3(s * 0.55, 0, 0));
+        for (int i = 0; i < 12; i++) {
+            double a = r.nextDouble() * Mth.TWO_PI, d = Math.sqrt(r.nextDouble()) * s;
+            Vec3 p = at.add(Math.cos(a) * d, 0.05, Math.sin(a) * d);
+            spawn(level, Reg.GLOW_FX.get(), i % 3 == 0 ? lighter(c) : c, p, new Vec3(0, 0.02 + r.nextDouble() * 0.03, 0));
+            if (i % 2 == 0) level.addParticle(ParticleTypes.ITEM_SLIME, p.x, p.y, p.z, 0, 0.15, 0);
+        }
+    }
+
+    /** п. 4.88: всплеск студня — капли врассыпную, блёстки трёх цветов (опал), вспышка и кольцо. */
+    static void splash(ClientLevel level, Vec3 at, int c, float s, RandomSource r) {
+        int[] opal = {0xFFFFFF, lighter(c), c, 0xB8FFE8, 0xFFC8E8};
+        for (int i = 0; i < 18 * s; i++) spawn(level, Reg.GLOW_FX.get(), opal[i % opal.length], at.add(jitter(r, 0.3 * s)),
+                jitter(r, 0.1 * s).add(0, 0.03, 0));
+        for (int i = 0; i < 12 * s; i++) level.addParticle(ParticleTypes.ITEM_SLIME, at.x, at.y, at.z,
+                (r.nextDouble() - 0.5) * 0.5 * s, 0.1 + r.nextDouble() * 0.3 * s, (r.nextDouble() - 0.5) * 0.5 * s);
+        spawn(level, Reg.SPARK_FX.get(), 0xFFFFFF, at, Vec3.ZERO, 1.8f);
+        spawn(level, Reg.RING_FX.get(), c, at, new Vec3(0.55 * s, 0, 0));
+    }
+
+    /** п. 4.88: столб студня из пола — капли и огоньки летят вверх на strength блоков, кольца у основания, брызги вокруг. */
+    static void geyser(ClientLevel level, Vec3 at, int c, float s, RandomSource r) {
+        spawn(level, Reg.RING_FX.get(), c, at.add(0, 0.05, 0), new Vec3(1.1, 0, 0));
+        spawn(level, Reg.RING_FX.get(), lighter(c), at.add(0, 0.08, 0), new Vec3(1.9, 0, 0));
+        double v = 0.2 + 0.06 * s;
+        for (int i = 0; i < 30; i++) {
+            Vec3 p = at.add((r.nextDouble() - 0.5) * 0.7, r.nextDouble() * 0.5, (r.nextDouble() - 0.5) * 0.7);
+            spawn(level, Reg.GLOW_FX.get(), i % 3 == 0 ? 0xFFFFFF : i % 2 == 0 ? lighter(c) : c, p,
+                    new Vec3((r.nextDouble() - 0.5) * 0.05, v * (0.6 + r.nextDouble() * 0.7), (r.nextDouble() - 0.5) * 0.05), 1.3f);
+        }
+        for (int i = 0; i < 26; i++) level.addParticle(ParticleTypes.ITEM_SLIME, at.x + (r.nextDouble() - 0.5) * 0.6, at.y + 0.3,
+                at.z + (r.nextDouble() - 0.5) * 0.6, (r.nextDouble() - 0.5) * 0.25, 0.45 + r.nextDouble() * 0.12 * s, (r.nextDouble() - 0.5) * 0.25);
+        for (int i = 0; i < 8; i++) {
+            double a = Mth.TWO_PI * i / 8 + r.nextDouble() * 0.4;
+            Vec3 out = new Vec3(Math.cos(a), 0, Math.sin(a));
+            spawn(level, Reg.PUFF_FX.get(), 0x6A3A8A, at.add(out.scale(0.5)).add(0, 0.1, 0), out.scale(0.08).add(0, 0.02, 0), 0.9f);
+            level.addParticle(ParticleTypes.FALLING_OBSIDIAN_TEAR, at.x + out.x * 1.2, at.y + s * 0.8, at.z + out.z * 1.2, 0, 0, 0);
+        }
+        WorldFx.shake(at, 0.18f, 3, 9);
+    }
+
     static void wave(ClientLevel level, Vec3 at, Vec3 dir, int c, float s, RandomSource r) {
         double rad = Math.max(0.4, dir.x);
         int n = (int) Math.max(10, Math.round(rad * 6));

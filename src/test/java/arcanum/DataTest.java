@@ -860,7 +860,7 @@ class DataTest {
                 models++;
             }
         }
-        assertEquals(20, models, "исходников существ: голем и девятнадцать существ на GeckoLib (боссы, порченые мобы — п. 4.54, существа мира — п. 4.75, три дочери Матери — п. 4.83, три голоса Хора — п. 4.85, привратник — п. 4.86)");
+        assertEquals(22, models, "исходников существ: голем и двадцать одно существо на GeckoLib (боссы, порченые мобы — п. 4.54, существа мира — п. 4.75, три дочери Матери — п. 4.83, три голоса Хора — п. 4.85, привратник — п. 4.86, пузырь и щупальце Матери — п. 4.88)");
     }
 
     /**
@@ -915,6 +915,8 @@ class DataTest {
                 "corrupted_beast", new String[]{"corrupted_beast", "corrupted_beast_ash", "corrupted_beast_blight"},
                 "whisperer", new String[]{"whisperer", "whisperer_violet"}, "tumor", new String[]{"tumor"},
                 "creeping_slime", new String[]{"creeping_slime"},
+                // п. 4.88: пузырь и щупальце Матери
+                "slime_bubble", new String[]{"slime_bubble"}, "slime_tendril", new String[]{"slime_tendril"},
                 // существа мира (п. 4.75); у Друзника окрас по стихии — первый для проверки свечения
                 "ether_moth", new String[]{"ether_moth", "ether_moth_azure", "ether_moth_violet"},
                 "shardback", new String[]{"shardback_terra", "shardback_ignis", "shardback_aqua", "shardback_ventus", "shardback_ordo", "shardback_chaos"},

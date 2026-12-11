@@ -39,6 +39,8 @@ public final class ArcanumMod {
             e.put(arcanum.core.Reg.THRESHOLD_SENTINEL.get(), arcanum.boss.ThresholdSentinel.attributes().build());
             e.put(arcanum.core.Reg.MOTHER_OF_SLIME.get(), arcanum.boss.MotherOfSlime.attributes().build());
             e.put(arcanum.core.Reg.SLIME_DAUGHTER.get(), arcanum.boss.SlimeDaughter.attributes().build());
+            e.put(arcanum.core.Reg.SLIME_BUBBLE.get(), arcanum.boss.SlimeBubble.attributes().build());
+            e.put(arcanum.core.Reg.SLIME_TENDRIL.get(), arcanum.boss.SlimeTendril.attributes().build());
             e.put(arcanum.core.Reg.CHOIR_SINGER.get(), arcanum.boss.ChoirSinger.attributes().build());
             e.put(arcanum.core.Reg.WORLD_WEAVER.get(), arcanum.boss.WorldWeaver.attributes().build());
         });

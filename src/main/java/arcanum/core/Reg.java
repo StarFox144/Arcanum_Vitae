@@ -416,6 +416,13 @@ public final class Reg {
     public static final Supplier<EntityType<arcanum.boss.SlimeGlob>> SLIME_GLOB = ENTITIES.register("slime_glob",
             () -> EntityType.Builder.<arcanum.boss.SlimeGlob>of(arcanum.boss.SlimeGlob::new, MobCategory.MISC)
                     .sized(0.4f, 0.4f).clientTrackingRange(8).updateInterval(5).build(ArcanumMod.ID + ":slime_glob"));
+    /** п. 4.88: пузырь Матери — плывёт к игроку и заключает его в себя; щупальце из пола. */
+    public static final Supplier<EntityType<arcanum.boss.SlimeBubble>> SLIME_BUBBLE = ENTITIES.register("slime_bubble",
+            () -> EntityType.Builder.<arcanum.boss.SlimeBubble>of(arcanum.boss.SlimeBubble::new, MobCategory.MISC)
+                    .sized(1.0f, 1.0f).eyeHeight(0.5f).clientTrackingRange(10).updateInterval(2).build(ArcanumMod.ID + ":slime_bubble"));
+    public static final Supplier<EntityType<arcanum.boss.SlimeTendril>> SLIME_TENDRIL = ENTITIES.register("slime_tendril",
+            () -> EntityType.Builder.<arcanum.boss.SlimeTendril>of(arcanum.boss.SlimeTendril::new, MobCategory.MISC)
+                    .sized(0.9f, 3.0f).eyeHeight(2.6f).clientTrackingRange(10).build(ArcanumMod.ID + ":slime_tendril"));
     /** Колыбель Матери на троне чертога: неразрушима, без предмета. */
     public static final DeferredBlock<arcanum.underside.MotherCradleBlock> MOTHER_CRADLE = BLOCKS.register("mother_cradle",
             () -> new arcanum.underside.MotherCradleBlock(BlockBehaviour.Properties.of().mapColor(net.minecraft.world.level.material.MapColor.COLOR_LIGHT_GREEN)

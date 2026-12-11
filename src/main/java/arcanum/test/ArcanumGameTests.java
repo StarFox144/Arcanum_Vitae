@@ -3643,6 +3643,111 @@ public final class ArcanumGameTests {
         helper.succeedWhen(() -> helper.assertTrue(player.getVehicle() == null && m.held() == null, "выплюнула"));
     }
 
+    /** п. 4.88: пузырь ловит и через 2 сек лопается с уроном и Тошнотой; удар лопает пузырь; на арене не больше пяти. */
+    @GameTest(template = "empty", timeoutTicks = 200, batch = "mother_bubble")
+    public static void motherBubble(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        var m = mother(helper, new BlockPos(2, 1, 0));
+        var victim = pig(helper, new BlockPos(2, 1, 4));
+        float hp = victim.getHealth();
+        var b = arcanum.boss.SlimeBubble.create(level, m, victim.position().add(0, 1.0, 0), victim);
+        level.addFreshEntity(b);
+        var spare = arcanum.boss.SlimeBubble.create(level, m, victim.position().add(-2, 3, 0), null);
+        level.addFreshEntity(spare);
+        strike(spare, level.damageSources().generic(), 1f);
+        helper.assertTrue(spare.isRemoved(), "удар лопает пузырь");
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(b.holds(victim), "поймал"))
+                .thenWaitUntil(() -> helper.assertTrue(b.isRemoved(), "лопнул"))
+                .thenExecute(() -> {
+                    helper.assertTrue(victim.getHealth() <= hp - arcanum.boss.logic.BossMath.BUBBLE_DAMAGE + 0.01f, "с уроном: " + victim.getHealth());
+                    helper.assertTrue(victim.hasEffect(net.minecraft.world.effect.MobEffects.CONFUSION), "и мутит");
+                    var blown = m.blowBubbles(level, victim);
+                    helper.assertTrue(blown.size() == arcanum.boss.logic.BossMath.BUBBLE_COUNT, "выдула " + blown.size());
+                    var more = m.blowBubbles(level, victim);
+                    helper.assertTrue(more.size() == arcanum.boss.logic.BossMath.BUBBLE_MAX - arcanum.boss.logic.BossMath.BUBBLE_COUNT,
+                            "не больше пяти: ещё " + more.size());
+                    for (var x : m.bubbles(level)) x.discard();
+                    victim.discard();
+                })
+                .thenSucceed();
+    }
+
+    /** п. 4.88: щупальце — пока пол пузырится, не задеть; вырывается (урон тому, кто над ним), хлещет вокруг; Пламя срубает. */
+    @GameTest(template = "empty", timeoutTicks = 200, batch = "mother_tendril")
+    public static void motherTendril(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        var m = mother(helper, new BlockPos(0, 1, 0));
+        var victim = pig(helper, new BlockPos(3, 1, 3));
+        var side = pig(helper, new BlockPos(3, 1, 1));
+        float hv = victim.getHealth(), hs = side.getHealth();
+        var t = arcanum.boss.SlimeTendril.create(level, m, victim.position());
+        level.addFreshEntity(t);
+        float th = t.getHealth();
+        strike(t, level.damageSources().generic(), 5f);
+        helper.assertTrue(t.getHealth() == th, "пока пол пузырится — не задеть");
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(t.risen(), "вырвалось"))
+                .thenExecute(() -> {
+                    helper.assertTrue(victim.getHealth() <= hv - arcanum.boss.logic.BossMath.TENDRIL_RISE_DAMAGE + 0.01f, "удар снизу: " + victim.getHealth());
+                    helper.assertTrue(side.getHealth() == hs, "в двух блоках — цел");
+                })
+                .thenWaitUntil(() -> helper.assertTrue(side.getHealth() < hs, "хлещет вокруг"))
+                .thenExecute(() -> {
+                    strike(t, level.damageSources().inFire(), arcanum.boss.logic.BossMath.TENDRIL_HEALTH / 2);
+                    helper.assertTrue(t.isDeadOrDying(), "Пламя срубает вдвое быстрее");
+                    victim.discard();
+                    side.discard();
+                })
+                .thenSucceed();
+    }
+
+    /** п. 4.88: зов тянет к ней того, кто на неё смотрит; отвернувшегося — нет. */
+    @GameTest(template = "empty", timeoutTicks = 100, batch = "mother_lure")
+    public static void motherLure(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        var m = mother(helper, new BlockPos(2, 1, 0));
+        var looking = pig(helper, new BlockPos(2, 1, 4));
+        var away = pig(helper, new BlockPos(4, 1, 4));
+        looking.setYRot(180f);
+        looking.setYHeadRot(180f);
+        looking.setXRot(-15f);
+        away.setYRot(0f);
+        away.setYHeadRot(0f);
+        helper.assertTrue(m.looksAtHer(looking) && !m.looksAtHer(away), "один смотрит на неё, другой — нет");
+        m.lure(level);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(looking.getDeltaMovement().z < -0.05, "смотрящего тянет: " + looking.getDeltaMovement()))
+                .thenExecute(() -> {
+                    helper.assertTrue(away.getDeltaMovement().horizontalDistance() < 0.05, "отвернувшегося — нет: " + away.getDeltaMovement());
+                    helper.assertTrue(m.luring(), "зов идёт");
+                    looking.discard();
+                    away.discard();
+                })
+                .thenSucceed();
+    }
+
+    /** п. 4.88: гейзеры — лужа её слизи под свиньёй взрывается: урон, лужа уходит. */
+    @GameTest(template = "empty", timeoutTicks = 160, batch = "mother_geyser")
+    public static void motherGeyser(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        var m = mother(helper, new BlockPos(0, 1, 0));
+        var victim = pig(helper, new BlockPos(3, 1, 3));
+        BlockPos pool = helper.absolutePos(new BlockPos(3, 1, 3));
+        helper.assertTrue(m.layOoze(level, pool), "лужа под свиньёй");
+        float hp = victim.getHealth();
+        int n = m.geysers(level);
+        helper.assertTrue(n == 1 && m.geysersPending() == 1, "один гейзер — из лужи: " + n);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(m.geysersPending() == 0, "ударил"))
+                .thenExecute(() -> {
+                    helper.assertTrue(victim.getHealth() <= hp - arcanum.boss.logic.BossMath.GEYSER_DAMAGE + 0.01f, "столб ранит: " + victim.getHealth());
+                    helper.assertTrue(!level.getBlockState(pool).is(Reg.CORRUPTED_OOZE.get()), "лужа ушла в гейзер");
+                    victim.discard();
+                })
+                .thenSucceed();
+    }
+
     /** Растворение: в полу урон не проходит, у цели — выныривает с ударом; дети вливаются в неё и лечат (своя партия: Матерь велика, соседние тесты задевали её). */
     @GameTest(template = "empty", timeoutTicks = 160, batch = "mother_melt")
     public static void motherMeltAndBrood(GameTestHelper helper) {
