@@ -826,6 +826,26 @@
       }
      }
     },
+    "rose": {
+     "rotation": {
+      "0.00": {
+       "vector": [
+        0,
+        0,
+        0
+       ],
+       "easing": "linear"
+      },
+      "6.00": {
+       "vector": [
+        0,
+        0,
+        36
+       ],
+       "easing": "linear"
+      }
+     }
+    },
     "portal": {
      "scale": {
       "0.00": {

@@ -305,6 +305,8 @@ def guardian_anims():
            "orbit": {"rotation": lin({0: (0, 0, 0), L: (0, -180, 0)}), "position": pos(osc(L, (0, 1.0, 0)), "linear")},
            "shards": {"rotation": lin({0: (0, 0, 0), L: (0, 240, 0)}), "position": pos(osc(L, (0, 1.4, 0), cycles=2), "linear")},
            "core": {"scale": scl(beat, "linear")},
+           # п. 4.90: роза из десяти камней вокруг ядра медленно вращается — 36° за цикл, шва нет
+           "rose": {"rotation": lin({0: (0, 0, 0), L: (0, 0, 36)})},
            "portal": {"scale": scl(osc(L, (0.04, 0.03, 0), base=(1, 1, 1), cycles=3), "linear")},
            "armor": {"position": pos(osc(L, (0, 0.35, -0.3), cycles=2), "linear")}}
     both_pos(osc(L, (0, 0.4, 0), phase=0.2, cycles=2), "pauldron", amb, "linear")
@@ -415,7 +417,10 @@ def guardian_anims():
 def sentinel_anims():
     """Привратник: щит слева перед собой, копьё справа; выпад копьём, щит вверх; кристалл на спине мерцает."""
     a = {"ambient": anim(4.0, {"crown": {"position": pos(osc(4.0, (0, 0.4, 0), cycles=2), "linear")}}, True)}
-    rest = {"arm_r": (-10, 0, 6), "forearm_r": (-30, 0, 0), "arm_l": (-24, 0, -4), "forearm_l": (-40, 0, 0)}
+    # п. 4.90: копьё — своя кость с осью в кулаке, в привязке древко вдоль z сквозь кулак. Сумма поворотов по x
+    # (торс 10 + плечо + предплечье + копьё) задаёт его наклон: −90 — стоймя остриём вверх, 0 — остриём вперёд.
+    # В покое локоть согнут, копьё стоит у бока пяткой к земле (−86 — чуть вперёд)
+    rest = {"arm_r": (6, 0, 3), "forearm_r": (-80, 0, -3), "spear": (-22, 0, 0), "arm_l": (-24, 0, -4), "forearm_l": (-40, 0, 0)}
     b = {"torso": {"rotation": rot({0: (0, 0, 0), 1.5: (3, 0, 0), 3: (0, 0, 0)})},
          "neck": {"rotation": rot({0: (0, 0, 0), 0.75: (-2, 10, 0), 2.25: (-2, -10, 0), 3: (0, 0, 0)})}}
     for n, v in rest.items():
@@ -437,11 +442,14 @@ def sentinel_anims():
                 f = {0: rest[n]} | f | {length: rest[n]}
             out[n] = {"rotation": rot(f)}
         return out
-    a["attack"] = anim(0.6, act({"arm_r": {0.15: (-30, 0, 20), 0.3: (-85, 0, 4)}, "forearm_r": {0.15: (-60, 0, 0), 0.3: (-5, 0, 0)},
+    # выпад: замах — копьё отведено назад горизонтально (сумма −6), удар — остриём вперёд (сумма 3)
+    a["attack"] = anim(0.6, act({"arm_r": {0.15: (20, 0, 10), 0.3: (-75, 0, 4)}, "forearm_r": {0.15: (-95, 0, 0), 0.3: (-12, 0, 0)},
+                                 "spear": {0.15: (65, 0, 0), 0.3: (70, 0, 0)},
                                  "torso": {0: (0, 0, 0), 0.15: (-6, 14, 0), 0.3: (10, -10, 0), 0.6: (0, 0, 0)}}, 0.6))
     a["guard"] = anim(1.0, act({"arm_l": {0.15: (-70, 0, -14), 0.8: (-70, 0, -14)}, "forearm_l": {0.15: (-25, 0, 0), 0.8: (-25, 0, 0)},
                                 "neck": {0: (0, 0, 0), 0.15: (8, 0, 0), 1.0: (0, 0, 0)}}, 1.0))
-    a["flex"] = anim(2.0, act({"arm_r": {0.5: (-120, 0, -10), 1.4: (-120, 0, -10)}, "forearm_r": {0.5: (-10, 0, 0)},
+    a["flex"] = anim(2.0, act({"arm_r": {0.5: (-120, 0, -10), 1.4: (-120, 0, -10)}, "forearm_r": {0.5: (-10, 0, 0), 1.4: (-10, 0, 0)},
+                               "spear": {0.5: (30, 0, 0), 1.4: (30, 0, 0)},
                                "neck": {0: (0, 0, 0), 0.5: (-14, 0, 0), 1.4: (-14, 0, 0), 2.0: (0, 0, 0)}}, 2.0))
     a["hurt"] = anim(0.4, {"torso": {"rotation": rot({0: (0, 0, 0), 0.1: (-10, 0, 4), 0.4: (0, 0, 0)})}})
     b = {"torso": {"rotation": rot({0: (0, 0, 0), 0.35: (16, 0, 4), 1.0: (75, 0, 8)}, "easeInQuad"),
@@ -692,7 +700,7 @@ def maiden_ambient(bones, sc, L=4.0):
     for k, n in enumerate(("train", "train_mid", "train_tip")):
         if has(n):
             amb[n] = {"rotation": lin(osc(L, (3 + 2.5 * k, 0, 1 + k), base=(-1, 0, 0), phase=k * 0.1))}
-    for k in range(5):
+    for k in range(7):
         if has(f"hair_{k}"):
             amb[f"hair_{k}"] = {"rotation": lin(osc(L, (2.5, 0, 1.5), base=(3, 0, 0), phase=k * 0.17))}
         if has(f"hairtip_{k}"):
@@ -987,7 +995,7 @@ def mother_extra_anims(a):
     b["torso"]["rotation"] = rot({0: (0, 0, 0), 0.5: (-6, 0, -5), 1.7: (-6, 0, -5), L: (0, 0, 0)})
     for p in petals:
         b[p] = {"rotation": rot({0: (0, 0, 0), 0.5: (-12, 0, 0), 1.7: (-12, 0, 0), L: (0, 0, 0)})}
-    for k in range(5):
+    for k in range(7):  # п. 4.89: семь прядей
         b[f"hair_{k}"] = {"rotation": rot({0: (0, 0, 0), 0.6: (18, 0, 0), 1.7: (18, 0, 0), L: (0, 0, 0)})}
     a["twirl"] = anim(L, b)
 
@@ -1046,8 +1054,14 @@ VOICE_POSE = {
     # покой: (arm_r, forearm_r, hand_r, arm_l, forearm_l, hand_l)
     "silencer": ((-10, 0, 8), (-35, 0, 0), (45, 0, 0), (-22, 0, -6), (-62, 0, 0), (-10, 0, 0)),
     "herald": ((-14, 0, 10), (-42, 0, 0), (0, 0, 0), (-18, -18, -8), (-52, 0, 0), (0, 0, 0)),
-    "healer": ((-22, 0, -6), (-48, 20, 0), (-10, 0, 0), (-4, 0, -6), (-6, 0, 0), (0, 0, 0)),
+    "healer": ((-22, 0, -6), (-48, 20, 0), (-10, 0, 0), (-8, 0, -6), (-40, 0, 0), (0, 0, 0)),
 }
+
+# п. 4.91: предмет — своя кость с осью в кулаке; покой: посох стоймя, фанфара раструбом вниз-вперёд (стяг висит),
+# лира стоймя перед левым боком. Ключи жестов посчитаны по цепочке костей (поворот = bind + ключ, Rz·Ry·Rx;
+# сумма x по цепочке задаёт наклон): посох и лира в поднятой руке — вверх, мундштук фанфары в песне — у губ.
+VOICE_ITEM = {"silencer": {"staff": (0, 0, -8)}, "herald": {"horn": (126, 16, 0), "banner": (-70, 0, 10)},
+              "healer": {"lyre": (38, 0, 8)}}
 
 
 def voice_anims(voice):
@@ -1067,7 +1081,7 @@ def voice_anims(voice):
             amb[f"hem_{i}"] = {"rotation": lin(osc(L, (12, 0, 6), phase=i * 0.15, cycles=2))}
     for i in range(2):
         if has(f"ribbon_{i}"):
-            amb[f"ribbon_{i}"] = {"rotation": lin(osc(L, (14, 0, 8), base=(10, 0, 0), phase=i * 0.3, cycles=2))}
+            amb[f"ribbon_{i}"] = {"rotation": lin(osc(L, (8, 0, 6), base=(16, 0, 0), phase=i * 0.3, cycles=2))}
     both(osc(L, (0, 6, 2), phase=0.1), "wing", amb, fn=lin)
     both(osc(L, (0, 10, 3), phase=0.25), "wingtip", amb, fn=lin)
     if has("wing2_r"):
@@ -1091,12 +1105,16 @@ def voice_anims(voice):
          "neck": {"rotation": rot({0: (0, 0, 0), 2: (-6, 0, 0), 4: (0, 0, 0)})}}
     for name, v in (("arm_r", ar), ("forearm_r", fr), ("hand_r", hr), ("arm_l", al), ("forearm_l", fl), ("hand_l", hl)):
         b[name] = {"rotation": rot({0: v, 2: tuple(x + d for x, d in zip(v, (-3, 0, 2))), 4: v})}
+    item = VOICE_ITEM[voice]
+    for name, v in item.items():  # предмет держит позу; стяг слегка колышется
+        sway = (6, 0, 5) if name == "banner" else (0, 0, 0)
+        b[name] = {"rotation": rot({0: v, 2: tuple(x + d for x, d in zip(v, sway)), 4: v})}
     a["idle"] = anim(4.0, b, True)
 
     def keyed(frames_by_bone, length, easing=None):
         """Действие: кадры рук вокруг позы покоя (t=0 и t=length — поза)."""
         out = {}
-        rest = {"arm_r": ar, "forearm_r": fr, "hand_r": hr, "arm_l": al, "forearm_l": fl, "hand_l": hl}
+        rest = {"arm_r": ar, "forearm_r": fr, "hand_r": hr, "arm_l": al, "forearm_l": fl, "hand_l": hl} | item
         for name, frames in frames_by_bone.items():
             kind = "rotation"
             if isinstance(frames, tuple):
@@ -1109,9 +1127,11 @@ def voice_anims(voice):
 
     # ---------- нота: короткий жест к цели (0.15 с) ----------
     if voice == "silencer":
-        note = {"arm_r": {0.15: (-55, 0, 10)}, "forearm_r": {0.15: (-30, 0, 0)}, "hand_r": {0.15: (85, 0, 0)}}
-    elif voice == "herald":
-        note = {"arm_r": {0.15: (-60, 0, 6)}, "forearm_r": {0.15: (-20, 0, 0)}, "neck": {0: (0, 0, 0), 0.15: (8, 0, 0), 0.6: (0, 0, 0)}}
+        note = {"arm_r": {0.15: (-55, 0, 10)}, "forearm_r": {0.15: (-30, 0, 0)}, "hand_r": {0.15: (85, 0, 0)},
+                "staff": {0.15: (50, 0, -10)}}  # навершие к цели
+    elif voice == "herald":  # раструб на цель
+        note = {"arm_r": {0.15: (-60, 0, 6)}, "forearm_r": {0.15: (-20, 0, 0)}, "neck": {0: (0, 0, 0), 0.15: (8, 0, 0), 0.6: (0, 0, 0)},
+                "horn": {0.15: (84, -6, 0)}, "banner": {0.15: (-4, 0, -12)}}
     else:
         note = {"arm_r": {0.12: (-40, 0, -14), 0.2: (-26, 0, -4)}, "forearm_r": {0.12: (-60, 30, 0), 0.2: (-44, 16, 0)}}
     a["note"] = anim(0.6, keyed(note, 0.6, "easeOutQuad"))
@@ -1120,13 +1140,17 @@ def voice_anims(voice):
     if voice == "silencer":  # вскинуть посох — и ударить им вниз, крылья распахнуть
         cast = {"arm_r": {0.2: (-150, 0, -15), 0.35: (-40, 0, 12), 0.6: (-30, 0, 10)}, "forearm_r": {0.2: (-10, 0, 0), 0.35: (-30, 0, 0)},
                 "hand_r": {0.2: (20, 0, 0), 0.35: (60, 0, 0)}, "arm_l": {0.2: (-40, 0, -60), 0.35: (-10, 0, -40)},
+                "staff": {0.2: (144, 0, -18), 0.35: (8, 0, -12), 0.6: (6, 0, -10)},
                 "torso": {0: (0, 0, 0), 0.2: (-8, 0, 0), 0.35: (10, 0, 0), 1.0: (0, 0, 0)},
                 "wing_r": {0: (0, 0, 0), 0.25: (0, 70, 0), 0.6: (0, 60, 0), 1.0: (0, 0, 0)},
                 "wing_l": {0: (0, 0, 0), 0.25: (0, -70, 0), 0.6: (0, -60, 0), 1.0: (0, 0, 0)},
                 "wingtip_r": {0: (0, 0, 0), 0.25: (0, 50, 0), 1.0: (0, 0, 0)}, "wingtip_l": {0: (0, 0, 0), 0.25: (0, -50, 0), 1.0: (0, 0, 0)}}
-    elif voice == "herald":  # горн к губам, откинуться — и вперёд; крылья вверх
-        cast = {"arm_r": {0.2: (-95, 0, 14), 0.35: (-90, 0, 8), 0.7: (-88, 0, 8)}, "forearm_r": {0.2: (-60, 0, 0), 0.35: (-45, 0, 0)},
-                "hand_r": {0.2: (40, 0, 0), 0.35: (30, 0, 0)}, "arm_l": {0.2: (-80, -30, -10), 0.35: (-80, -30, -6)},
+    elif voice == "herald":  # фанфару к губам (мундштук у рта во всех кадрах), откинуться — и вперёд; крылья вверх
+        cast = {"arm_r": {0.2: (-65, -30, 10), 0.35: (-80, -30, 10), 0.7: (-75, -30, 10)},
+                "forearm_r": {0.2: (-90, 0, 0), 0.35: (-75, 0, 0), 0.7: (-75, 0, 0)}, "hand_r": {0.2: (20, 0, 0), 0.35: (0, 0, 0)},
+                "horn": {0.2: (144, -44, 0), 0.35: (132, -52, 0), 0.7: (138, -44, 0)},
+                "banner": {0.2: (14, 0, -38), 0.35: (18, 0, -34), 0.7: (10, 0, -32)},
+                "arm_l": {0.2: (-80, -30, -10), 0.35: (-80, -30, -6)},
                 "forearm_l": {0.2: (-60, 0, 0)},
                 "torso": {0: (0, 0, 0), 0.2: (-14, 0, 0), 0.35: (12, 0, 0), 0.7: (8, 0, 0), 1.0: (0, 0, 0)},
                 "neck": {0: (0, 0, 0), 0.2: (-12, 0, 0), 0.35: (6, 0, 0), 1.0: (0, 0, 0)},
@@ -1134,6 +1158,7 @@ def voice_anims(voice):
                 "wing_l": {0: (0, 0, 0), 0.35: (0, -25, 20), 0.7: (0, -20, 15), 1.0: (0, 0, 0)}}
     else:  # лиру вверх, правую руку раскрыть, крылья раскрыть
         cast = {"arm_l": {0.25: (-150, 0, 20), 0.6: (-145, 0, 18)}, "forearm_l": {0.25: (-20, 0, 0)},
+                "lyre": {0.25: (166, 0, 20), 0.6: (170, 0, 18)},
                 "arm_r": {0.25: (-60, 0, 60), 0.6: (-55, 0, 55)}, "forearm_r": {0.25: (-10, 0, 0)},
                 "neck": {0: (0, 0, 0), 0.25: (-16, 0, 0), 1.0: (0, 0, 0)},
                 "wing_r": {0: (0, 0, 0), 0.3: (0, -30, -10), 0.7: (0, -25, -8), 1.0: (0, 0, 0)},
@@ -1160,6 +1185,9 @@ def voice_anims(voice):
               "torso": {0: (0, 0, 0), 0.4: (-8, 0, 0), 1.6: (0, 0, 0)},
               "root": ("position", {0: (0, 0, 0), 0.4: (0, -2.5, 0), 1.2: (0, -2.2, 0), 1.6: (0, 0, 0)}),
               "halo": ("scale", {0: (1, 1, 1), 0.55: (1.35, 1.35, 1.35), 1.2: (1.25, 1.25, 1.25), 1.6: (1, 1, 1)})}
+    chorus |= {"silencer": {"staff": {0.4: (136, 0, -22), 1.2: (128, 0, -34)}},
+               "herald": {"horn": {0.4: (118, 16, 0), 1.2: (110, 38, 0)}, "banner": {0.4: (56, 0, 58), 1.2: (56, 0, 82)}},
+               "healer": {"lyre": {0.4: (178, 0, 16), 1.2: (168, 0, 20)}}}[voice]
     spread = 60 if voice != "silencer" else 95
     chorus["wing_r"] = {0: (0, 0, 0), 0.45: (0, spread if voice == "silencer" else 30, -12), 1.2: (0, spread * 0.9 if voice == "silencer" else 26, -10),
                         1.6: (0, 0, 0)}
@@ -1167,9 +1195,11 @@ def voice_anims(voice):
     a["chorus"] = anim(1.6, keyed(chorus, 1.6))
 
     # ---------- встать вновь (Хор подхватил голос) ----------
+    rise_item = {"silencer": {"staff": {0.3: (142, 0, -24)}}, "herald": {"horn": {0.3: (132, 14, 0)}, "banner": {0.3: (56, 0, 52)}},
+                 "healer": {"lyre": {0.3: (190, 0, 18)}}}[voice]
     a["rise"] = anim(0.8, keyed({"root": ("scale", {0: (0.3, 1.6, 0.3), 0.35: (1.15, 0.9, 1.15), 0.6: (0.97, 1.03, 0.97), 0.8: (1, 1, 1)}),
                                  "arm_r": {0.3: (-150, 0, -30)}, "arm_l": {0.3: (-150, 0, 30)},
-                                 "neck": {0: (-30, 0, 0), 0.4: (-10, 0, 0), 0.8: (0, 0, 0)}}, 0.8))
+                                 "neck": {0: (-30, 0, 0), 0.4: (-10, 0, 0), 0.8: (0, 0, 0)}} | rise_item, 0.8))
 
     # ---------- причуда: напев — покачивание, голова набок, рука ведёт мелодию ----------
     hymn = {"neck": {0: (0, 0, 0), 0.7: (-10, 10, 6), 1.4: (-14, 0, 0), 2.1: (-10, -10, -6), 2.8: (0, 0, 0)},
@@ -1186,7 +1216,10 @@ def voice_anims(voice):
                             "neck": {"rotation": rot({0: (0, 0, 0), 0.1: (-12, 0, 0), 0.35: (0, 0, 0)})}})
     a["death"] = anim(1.0, keyed({"neck": {0: (0, 0, 0), 0.35: (-32, 0, 0), 1.0: (-36, 0, 0)},
                                   "root": ("position", {0: (0, 0, 0), 0.35: (0, -3, 0), 1.0: (0, -10, 0)}),
-                                  "arm_r": {0.35: (-178, 0, -50), 1.0: (-178, 0, -60)}, "arm_l": {0.35: (-178, 0, 50), 1.0: (-178, 0, 60)}}, 1.0)
+                                  "arm_r": {0.35: (-178, 0, -50), 1.0: (-178, 0, -60)}, "arm_l": {0.35: (-178, 0, 50), 1.0: (-178, 0, 60)}}
+                                 | {"silencer": {"staff": {0.35: (170, 0, -34)}},
+                                    "herald": {"horn": {0.35: (156, 34, 0)}, "banner": {0.35: (64, 0, 72)}},
+                                    "healer": {"lyre": {0.35: (210, 0, 40)}}}[voice], 1.0)
                       | {"root": {"position": pos({0: (0, 0, 0), 0.35: (0, -3, 0), 1.0: (0, -10, 0)}, "easeInQuad"),
                                   "scale": scl({0: (1, 1, 1), 0.35: (1.05, 1.05, 1.05), 1.0: (0.04, 1.7, 0.04)}, "easeInCubic")}},
                       "hold_on_last_frame")
@@ -1216,6 +1249,11 @@ def weaver_anims():
     def keyed(frames, length, easing=None):
         """Действие: у рук кадры вокруг позы покоя (t=0 и t=length — поза); ключ «arm» — обе руки зеркально."""
         out = {}
+        if isinstance(frames.get("low"), dict) and "lhand" not in frames:
+            # кисть нижней руки гасит 80 % наклона предплечья — веретено остаётся почти отвесным (п. 4.92)
+            lh, lo = R["lhand_r"], R["low_r"]
+            frames = dict(frames)
+            frames["lhand"] = {t: (lh[0] - 0.8 * (q[0] - lo[0]), lh[1], lh[2]) for t, q in frames["low"].items()}
         for name, fr in frames.items():
             kind = "rotation"
             if isinstance(fr, tuple):
@@ -1855,7 +1893,10 @@ def write_anims(name, kind, anims, bones):
 
 
 def main():
+    only = set(__import__("sys").argv[1:])  # п. 4.93: имена моделей — пересобрать только их (полный прогон ~15 мин)
     for entity, (source, walks, actions, fidgets) in ENTITIES.items():
+        if only and entity not in only:
+            continue
         bones = geo(entity, source, None)
         anims = ANIMS[entity]()
         need = {"ambient", "idle", "death", "hurt"} | set(actions) | set(fidgets) | ({"walk"} if walks else set())
@@ -1871,6 +1912,8 @@ def main():
         path.write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8", newline="\n")
         print(entity, len(bones), "костей,", len(anims), "анимаций:", " ".join(anims))
     for name, (kind, fn) in GEAR.items():
+        if only and name not in only:
+            continue
         bones = geo(name, name, None, GEAR_SRC, kind)
         if kind == "armor":
             need = {"armorHead", "armorBody", "armorRightArm", "armorLeftArm", "armorRightLeg", "armorLeftLeg",

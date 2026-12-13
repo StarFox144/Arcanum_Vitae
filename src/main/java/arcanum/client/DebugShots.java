@@ -2498,8 +2498,11 @@ public final class DebugShots {
             new MaidenView("mother_side", 1, 90, 5.4, 2.0), new MaidenView("mother_back", 1, 180, 5.4, 2.0),
             new MaidenView("mother_skirt", 1, 25, 3.6, 0.7), new MaidenView("mother_skirt2", 1, 25, 3.6, 0.7),
             new MaidenView("caustic", 0, 0, 3.8, 1.4), new MaidenView("caustic_back", 0, 150, 3.8, 1.4),
+            new MaidenView("caustic_34", 0, -45, 3.6, 1.3), new MaidenView("caustic_head", 0, 20, 2.0, 1.9),
             new MaidenView("mire", 2, 0, 3.8, 1.4), new MaidenView("mire_back", 2, 150, 3.8, 1.4),
-            new MaidenView("brood", 3, 0, 3.8, 1.4), new MaidenView("brood_back", 3, 150, 3.8, 1.4)};
+            new MaidenView("mire_34", 2, -45, 3.6, 1.3), new MaidenView("mire_head", 2, 20, 2.1, 1.85),
+            new MaidenView("brood", 3, 0, 3.8, 1.4), new MaidenView("brood_back", 3, 150, 3.8, 1.4),
+            new MaidenView("brood_34", 3, -45, 3.6, 1.3), new MaidenView("brood_head", 3, 20, 2.0, 1.9)};
     private static final MaidenAct[] MAIDEN_ACTS = {
             new MaidenAct(1, "lash", new double[]{0.2, 0.35, 0.55}, 0), new MaidenAct(1, "spit", new double[]{0.25, 0.4}, 0),
             new MaidenAct(1, "embrace", new double[]{0.25, 0.5}, 0), new MaidenAct(1, "birth", new double[]{0.4, 0.65}, 0),
