@@ -54,6 +54,16 @@ public class ChoirNote extends AbstractHurtingProjectile {
         setDeltaMovement(target.getEyePosition().subtract(position()).normalize().scale(BossMath.NOTE_SPEED));
     }
 
+    /** п. 4.97: осколок витража — нота цвета voice из точки from (владелец — живой голос Хора). */
+    public ChoirNote(Level level, ChoirSinger owner, Vec3 from, LivingEntity target, ChoirSinger.Voice voice) {
+        this(Reg.CHOIR_NOTE.get(), level);
+        setOwner(owner);
+        entityData.set(VOICE, voice.ordinal());
+        setPos(from.x, from.y, from.z);
+        this.target = target.getUUID();
+        setDeltaMovement(target.getEyePosition().subtract(from).normalize().scale(BossMath.NOTE_SPEED));
+    }
+
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);

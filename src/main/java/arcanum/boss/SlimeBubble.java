@@ -37,9 +37,13 @@ import java.util.UUID;
  * Пузырь Матери (п. 4.88): переливчатый шар студня, плывёт к цели. Кого коснётся — заключает в себя: держит 2 сек
  * (Левитация — поднимает, Замедление — не уйти), затем лопается — 4 урона и Тошнота. Любой удар по пузырю лопает его
  * без вреда; живёт 10 сек. Модель — GeckoLib (slime_bubble), поймав, пузырь раздувается вокруг пойманного.
+ * <p>
+ * П. 4.95: яйцо Плодовитой дочери — тот же пузырь, но лежит на полу и держит в себе зародыша (Ползучий слизень без
+ * разума); через {@link BossMath#EGG_HATCH} тиков лопается и выпускает его, удар по яйцу лопает его вместе с зародышем.
  */
 public class SlimeBubble extends Mob implements GeoEntity {
     private static final EntityDataAccessor<Boolean> HOLDING = SynchedEntityData.defineId(SlimeBubble.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> EGG = SynchedEntityData.defineId(SlimeBubble.class, EntityDataSerializers.BOOLEAN);
 
     private final AnimatableInstanceCache geoCache = GeckoLibUtil.createInstanceCache(this);
     @Nullable
@@ -69,10 +73,36 @@ public class SlimeBubble extends Mob implements GeoEntity {
         return b;
     }
 
+    /** Яйцо дочери (п. 4.95) на полу в точке at: внутри — зародыш, её выводок. */
+    @Nullable
+    public static SlimeBubble egg(ServerLevel level, SlimeMaiden mother, Vec3 at) {
+        SlimeBubble b = new SlimeBubble(Reg.SLIME_BUBBLE.get(), level);
+        b.moveTo(at.x, at.y + 0.35, at.z, level.random.nextFloat() * 360f, 0f);
+        b.mother = mother.getUUID();
+        b.entityData.set(EGG, true);
+        arcanum.mob.CreepingSlime c = Reg.CREEPING_SLIME.get().create(level);
+        if (c == null) return null;
+        c.setSize(1, true);
+        c.setNoAi(true);
+        c.moveTo(at.x, at.y + 0.35 + b.getBbHeight() / 2 - c.getBbHeight() / 2, at.z, level.random.nextFloat() * 360f, 0f);
+        c.getPersistentData().putUUID(MotherOfSlime.BROOD_TAG, mother.getUUID());
+        level.addFreshEntity(c);
+        b.held = c.getUUID();
+        b.entityData.set(HOLDING, true);
+        level.addFreshEntity(b);
+        return b;
+    }
+
+    /** Яйцо дочери, а не пузырь Матери. */
+    public boolean isEgg() {
+        return entityData.get(EGG);
+    }
+
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
         builder.define(HOLDING, false);
+        builder.define(EGG, false);
     }
 
     /** Клиент: насколько раздут вокруг пойманного (0…1). */
@@ -100,7 +130,7 @@ public class SlimeBubble extends Mob implements GeoEntity {
         super.tick();
         if (level().isClientSide) {
             inflateO = inflate;
-            inflate = Mth.approach(inflate, holding() ? 1f : 0f, 0.15f);
+            inflate = Mth.approach(inflate, holding() ? (isEgg() ? 0.4f : 1f) : 0f, 0.15f); // яйцо — поменьше, лежит на полу
             if (random.nextInt(holding() ? 2 : 4) == 0) {
                 double r = holding() ? 1.1 : 0.5, a = random.nextDouble() * Mth.TWO_PI, b = random.nextDouble() * Math.PI;
                 int c = random.nextBoolean() ? 0xE8C8FF : random.nextBoolean() ? 0xB8FFE8 : 0xFFC8E8;
@@ -111,6 +141,10 @@ public class SlimeBubble extends Mob implements GeoEntity {
         }
         if (!(level() instanceof ServerLevel level)) return;
         life++;
+        if (isEgg()) {
+            tickEgg(level);
+            return;
+        }
         LivingEntity h = heldEntity(level);
         if (h != null) {
             holdTicks++;
@@ -150,6 +184,28 @@ public class SlimeBubble extends Mob implements GeoEntity {
                 break;
             }
         }
+    }
+
+    /** Яйцо: лежит, зародыш внутри покачивается; срок вышел — лопается и выпускает его. */
+    private void tickEgg(ServerLevel level) {
+        setDeltaMovement(Vec3.ZERO);
+        LivingEntity h = heldEntity(level);
+        if (h == null) {
+            pop(level, false);
+            return;
+        }
+        h.setPos(getX(), getY() + getBbHeight() / 2 - h.getBbHeight() / 2 + Math.sin(life * 0.2) * 0.04, getZ());
+        h.setDeltaMovement(Vec3.ZERO);
+        if (life % 20 == 0) level.playSound(null, blockPosition(), SoundEvents.SLIME_SQUISH_SMALL, SoundSource.HOSTILE, 0.6f, 1.4f + life / 100f);
+        if (life >= BossMath.EGG_HATCH) hatch(level);
+    }
+
+    /** Вылупился: зародыш оживает, яйцо лопается. */
+    public void hatch(ServerLevel level) {
+        LivingEntity h = heldEntity(level);
+        if (h instanceof Mob m) m.setNoAi(false);
+        held = null;
+        pop(level, false);
     }
 
     /** Кого пузырь ловит: игроков (не творческих) и чужих существ — не дев, не слизей и не её созданий. */
@@ -204,7 +260,11 @@ public class SlimeBubble extends Mob implements GeoEntity {
         }
         if (h != null) h.removeEffect(MobEffects.LEVITATION);
         Vec3 c = position().add(0, getBbHeight() / 2, 0);
-        Fx.send(level, Fx.Kind.SPLASH, c, new Vec3(0, 0, 0), 0xD8A8F8, holding() ? 1.6f : 0.9f);
+        if (isEgg() && h != null) { // лопнуло раньше срока — зародыш гибнет
+            level.sendParticles(ParticleTypes.ITEM_SLIME, h.getX(), h.getY() + 0.2, h.getZ(), 12, 0.2, 0.2, 0.2, 0.08);
+            h.discard();
+        }
+        Fx.send(level, Fx.Kind.SPLASH, c, new Vec3(0, 0, 0), isEgg() ? 0xF0A0D0 : 0xD8A8F8, holding() ? 1.6f : 0.9f);
         level.sendParticles(ParticleTypes.BUBBLE_POP, c.x, c.y, c.z, holding() ? 24 : 12, 0.5, 0.5, 0.5, 0.02);
         level.playSound(null, blockPosition(), SoundEvents.BUBBLE_COLUMN_BUBBLE_POP, SoundSource.HOSTILE, 2f, 0.8f);
         level.playSound(null, blockPosition(), SoundEvents.SLIME_SQUISH_SMALL, SoundSource.HOSTILE, 1.4f, 1.2f);
@@ -269,13 +329,17 @@ public class SlimeBubble extends Mob implements GeoEntity {
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         tag.putInt("Life", life);
+        tag.putBoolean("Egg", isEgg());
         if (mother != null) tag.putUUID("Mother", mother);
+        if (held != null) tag.putUUID("Held", held);
     }
 
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         life = tag.getInt("Life");
+        entityData.set(EGG, tag.getBoolean("Egg"));
         if (tag.hasUUID("Mother")) mother = tag.getUUID("Mother");
+        if (tag.hasUUID("Held")) held = tag.getUUID("Held");
     }
 }

@@ -53,6 +53,21 @@ final class SpellFx {
             case MARK -> mark(level, at, c, s, r);
             case SPLASH -> splash(level, at, c, s, r);
             case GEYSER -> geyser(level, at, c, s, r);
+            case FISSURE -> fissure(level, at, dir, c, s, r);
+            case GATE -> gate(level, at, c, s, r);
+            case SHATTER -> shatter(level, at, c, s, r);
+            case AIM -> aim(level, at, c, s, r);
+            case PILLAR -> pillar(level, at, c, s, r);
+            case FANFARE -> fanfare(level, at, dir, c, r);
+            case BLOSSOM -> blossom(level, at, c, s, r);
+            case TIDE -> tide(level, at, dir, c, r);
+            case ORGAN -> organ(level, at, dir, c, s, r);
+            case TOLL -> toll(level, at, dir, c, s, r);
+            case LAMENT -> lament(level, at, dir, c, r);
+            case REEL -> net.minecraft.client.Minecraft.getInstance().particleEngine.add(new FxParticles.Reel(level, at, dir.x, dir.y,
+                    (int) dir.z / 256, (int) dir.z % 256, c));
+            case CANOPY -> canopy(level, at, dir, c, s, r);
+            case NEEDLE -> needle(level, at, dir, c, s, r);
             default -> {
             }
         }
@@ -546,6 +561,92 @@ final class SpellFx {
         spawn(level, Reg.RING_FX.get(), c, at, new Vec3(0.55 * s, 0, 0));
     }
 
+    /**
+     * п. 4.94: трещина разлома — по полу от точки на dir светится тонкая щель (лента луча у самого пола), из неё сыплются
+     * крошки пола, вдоль неё поднимаются огоньки и клубы пыли. Сервер шлёт её каждые 4 тика, пока трещина «бежит».
+     */
+    static void fissure(ClientLevel level, Vec3 at, Vec3 dir, int c, float s, RandomSource r) {
+        double len = dir.length();
+        if (len < 1e-3) return;
+        Vec3 d = dir.scale(1 / len), side = new Vec3(-d.z, 0, d.x);
+        spawn(level, Reg.BEAM_FX.get(), c, at.add(0, 0.04, 0), dir, 0.32f * s);
+        for (double k = 0.3; k < len; k += 0.45) {
+            double w = (r.nextDouble() - 0.5) * 0.35;
+            Vec3 p = at.add(d.scale(k)).add(side.scale(w));
+            var ground = level.getBlockState(net.minecraft.core.BlockPos.containing(p.x, p.y - 0.5, p.z));
+            if (!ground.isAir() && r.nextInt(3) == 0) level.addParticle(new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK, ground),
+                    p.x, p.y + 0.05, p.z, w * 0.2, 0.12 + r.nextDouble() * 0.15, 0);
+            if (r.nextInt(3) == 0) MagicLight.glow(level, r.nextInt(3) == 0 ? lighter(c) : c, p.x, p.y + 0.08, p.z, 0, 0.02 + r.nextDouble() * 0.02, 0, 0.9f);
+            if (r.nextInt(7) == 0) spawn(level, Reg.PUFF_FX.get(), 0x8A7E90, p.add(0, 0.1, 0), new Vec3(side.x * w * 0.1, 0.015, side.z * w * 0.1), 0.7f);
+        }
+        WorldFx.shake(at, 0.1f, len * 0.6, len + 6);
+    }
+
+    /**
+     * п. 4.94: портал Врат на полу — кольца (наружное тёмное, внутреннее светлое), вихрь частиц портала к середине,
+     * обратный портал поднимается столбом, огоньки бегут по ободу. Сервер шлёт его каждые 4 тика, пока портал открыт.
+     */
+    static void gate(ClientLevel level, Vec3 at, int c, float s, RandomSource r) {
+        spawn(level, Reg.RING_FX.get(), c, at.add(0, 0.05, 0), new Vec3(s, 0, 0));
+        spawn(level, Reg.RING_FX.get(), lighter(c), at.add(0, 0.07, 0), new Vec3(s * 0.6, 0, 0));
+        spawn(level, Reg.RING_FX.get(), 0x2A1A3A, at.add(0, 0.04, 0), new Vec3(s * 0.85, 0, 0));
+        double spin = (level.getGameTime() % 40) / 40.0 * Mth.TWO_PI;
+        for (int i = 0; i < 10; i++) {
+            double a = spin + Mth.TWO_PI * i / 10;
+            Vec3 rim = new Vec3(Math.cos(a) * s, 0.12, Math.sin(a) * s);
+            MagicLight.glow(level, i % 2 == 0 ? lighter(c) : c, at.x + rim.x, at.y + rim.y, at.z + rim.z, -Math.sin(a) * 0.05, 0.02, Math.cos(a) * 0.05, 1.1f);
+            level.addParticle(ParticleTypes.PORTAL, at.x + rim.x, at.y + 0.3, at.z + rim.z, -rim.x * 0.9, 0.1, -rim.z * 0.9);
+        }
+        for (int i = 0; i < 4; i++) {
+            level.addParticle(ParticleTypes.REVERSE_PORTAL, at.x + (r.nextDouble() - 0.5) * s, at.y + 0.1, at.z + (r.nextDouble() - 0.5) * s,
+                    0, 0.08 + r.nextDouble() * 0.06, 0);
+        }
+    }
+
+    /**
+     * п. 4.94: камень разбился о пол — вспышка, осколки сланца и крошки пола врассыпную, клубы пыли кольцом на весь
+     * радиус, светлое кольцо, искры цвета удара вверх, тряска по силе.
+     */
+    static void shatter(ClientLevel level, Vec3 at, int c, float s, RandomSource r) {
+        var slate = new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK, net.minecraft.world.level.block.Blocks.DEEPSLATE_TILES.defaultBlockState());
+        var ground = level.getBlockState(net.minecraft.core.BlockPos.containing(at.x, at.y - 0.5, at.z));
+        var crumbs = ground.isAir() ? slate : new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK, ground);
+        for (int i = 0; i < 24 + 12 * s; i++) {
+            double a = r.nextDouble() * Mth.TWO_PI, v = 0.12 + r.nextDouble() * 0.25 * s;
+            level.addParticle(i % 2 == 0 ? slate : crumbs, at.x, at.y + 0.4, at.z, Math.cos(a) * v, 0.25 + r.nextDouble() * 0.45, Math.sin(a) * v);
+        }
+        int n = (int) (8 + 4 * s);
+        for (int i = 0; i < n; i++) {
+            double a = Mth.TWO_PI * i / n + r.nextDouble() * 0.3;
+            Vec3 out = new Vec3(Math.cos(a), 0, Math.sin(a));
+            spawn(level, Reg.PUFF_FX.get(), 0x6E6672, at.add(out.scale(0.4 * s)).add(0, 0.15, 0), out.scale(0.06 + 0.03 * s).add(0, 0.02, 0), 0.8f + 0.25f * s);
+        }
+        spawn(level, Reg.RING_FX.get(), c, at.add(0, 0.05, 0), new Vec3(s, 0, 0));
+        spawn(level, Reg.RING_FX.get(), lighter(c), at.add(0, 0.07, 0), new Vec3(s * 0.55, 0, 0));
+        for (int i = 0; i < 10 + 4 * s; i++) spawn(level, Reg.SPARK_FX.get(), i % 3 == 0 ? 0xFFFFFF : i % 2 == 0 ? lighter(c) : c, at.add(0, 0.3, 0),
+                jitter(r, 0.3).multiply(1, 0.5, 1).add(0, 0.3, 0), 1.3f);
+        if (s >= 2.5f) level.addParticle(ParticleTypes.EXPLOSION, at.x, at.y + 0.5, at.z, 0, 0, 0);
+        WorldFx.shake(at, Math.min(1f, 0.25f + 0.15f * s), s + 4, s + 18);
+    }
+
+    /**
+     * п. 4.94: метка, куда упадёт камень или приземлится Страж (strength — радиус): гладкие кольца (не рунный круг),
+     * сверху сыплется каменная пыль, по ободу — огоньки. Сервер шлёт её каждые 4 тика, пока камень летит.
+     */
+    static void aim(ClientLevel level, Vec3 at, int c, float s, RandomSource r) {
+        spawn(level, Reg.RING_FX.get(), c, at.add(0, 0.05, 0), new Vec3(s, 0, 0));
+        spawn(level, Reg.RING_FX.get(), lighter(c), at.add(0, 0.07, 0), new Vec3(s * 0.45, 0, 0));
+        var dust = new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.FALLING_DUST, net.minecraft.world.level.block.Blocks.DEEPSLATE.defaultBlockState());
+        for (int i = 0; i < 3 + s; i++) {
+            double a = r.nextDouble() * Mth.TWO_PI, d = Math.sqrt(r.nextDouble()) * s;
+            level.addParticle(dust, at.x + Math.cos(a) * d, at.y + 4 + r.nextDouble() * 2, at.z + Math.sin(a) * d, 0, 0, 0);
+        }
+        for (int i = 0; i < 6; i++) {
+            double a = r.nextDouble() * Mth.TWO_PI;
+            MagicLight.glow(level, i % 2 == 0 ? lighter(c) : c, at.x + Math.cos(a) * s, at.y + 0.1, at.z + Math.sin(a) * s, 0, 0.03, 0, 0.8f);
+        }
+    }
+
     /** п. 4.88: столб студня из пола — капли и огоньки летят вверх на strength блоков, кольца у основания, брызги вокруг. */
     static void geyser(ClientLevel level, Vec3 at, int c, float s, RandomSource r) {
         spawn(level, Reg.RING_FX.get(), c, at.add(0, 0.05, 0), new Vec3(1.1, 0, 0));
@@ -673,6 +774,236 @@ final class SpellFx {
     }
 
     /** Цветение: круг на земле во весь радиус, спираль зелёных огоньков вверх, лепестки, искорки жизни, знаки. */
+    /** п. 4.95: столп тишины — сверху вниз падают огоньки и души, по столпу — кольца, у основания — тёмная пыль. */
+    static void pillar(ClientLevel level, Vec3 at, int c, float s, RandomSource r) {
+        spawn(level, Reg.RING_FX.get(), c, at.add(0, 0.05, 0), new Vec3(1.7, 0, 0));
+        spawn(level, Reg.RING_FX.get(), lighter(c), at.add(0, 0.07, 0), new Vec3(0.9, 0, 0));
+        for (int k = 1; k <= 5; k++) {
+            spawn(level, Reg.RING_FX.get(), k % 2 == 0 ? lighter(c) : c, at.add(0, s * k / 5.5, 0), new Vec3(0.75 - k * 0.07, 0, 0));
+        }
+        for (int i = 0; i < 46; i++) {
+            double h = r.nextDouble() * s, a = r.nextDouble() * Mth.TWO_PI, w = 0.2 + r.nextDouble() * 0.45;
+            Vec3 p = at.add(Math.cos(a) * w, h, Math.sin(a) * w);
+            spawn(level, Reg.GLOW_FX.get(), i % 4 == 0 ? 0xFFFFFF : i % 2 == 0 ? lighter(c) : c, p,
+                    new Vec3(0, -0.3 - r.nextDouble() * 0.25, 0), 1.3f);
+            if (i % 2 == 0) level.addParticle(ParticleTypes.SCULK_SOUL, p.x, p.y, p.z, 0, -0.12, 0);
+        }
+        for (int i = 0; i < 12; i++) {
+            double a = Mth.TWO_PI * i / 12 + r.nextDouble() * 0.3;
+            Vec3 out = new Vec3(Math.cos(a), 0, Math.sin(a));
+            spawn(level, Reg.PUFF_FX.get(), 0x1E2A36, at.add(out.scale(0.6)).add(0, 0.1, 0), out.scale(0.12).add(0, 0.015, 0), 1.1f);
+            spawn(level, Reg.SPARK_FX.get(), i % 2 == 0 ? c : 0xFFFFFF, at.add(out.scale(0.4)).add(0, 0.2, 0), out.scale(0.25).add(0, 0.08, 0), 1f);
+        }
+        level.addParticle(ParticleTypes.SONIC_BOOM, at.x, at.y + 1.0, at.z, 0, 0, 0);
+        WorldFx.shake(at, 0.3f, 4, 12);
+    }
+
+    /** п. 4.95: фанфара — вдох (искры к раструбу) или удар: кольца вширь, сноп золотых искр во все стороны, тряска. */
+    static void fanfare(ClientLevel level, Vec3 at, Vec3 dir, int c, RandomSource r) {
+        if (dir.x <= 0) {
+            for (int i = 0; i < 14; i++) {
+                Vec3 off = new Vec3(r.nextGaussian(), r.nextGaussian() * 0.6, r.nextGaussian());
+                if (off.lengthSqr() < 1e-4) continue;
+                off = off.normalize().scale(2.4 + r.nextDouble() * 1.6);
+                spawn(level, Reg.GLOW_FX.get(), i % 3 == 0 ? 0xFFFFFF : i % 2 == 0 ? lighter(c) : c, at.add(off), off.scale(-0.085), 1.1f);
+            }
+            MagicLight.glow(level, lighter(c), at.x, at.y, at.z, 0, 0, 0, 1.6f);
+            return;
+        }
+        double range = dir.x;
+        for (int i = 0; i < 72; i++) {
+            double a = Mth.TWO_PI * i / 72 + r.nextDouble() * 0.05;
+            Vec3 out = new Vec3(Math.cos(a), (r.nextDouble() - 0.4) * 0.25, Math.sin(a));
+            spawn(level, Reg.SPARK_FX.get(), i % 3 == 0 ? 0xFFFFFF : i % 2 == 0 ? lighter(c) : c, at, out.scale(0.9 + r.nextDouble() * 0.5), 1.5f);
+            if (i % 4 == 0) spawn(level, Reg.GLOW_FX.get(), c, at, out.scale(0.5), 1.4f);
+        }
+        for (int k = 1; k <= 3; k++) spawn(level, Reg.RING_FX.get(), k == 2 ? 0xFFFFFF : c, at.add(0, -1.0 + k * 0.5, 0), new Vec3(0.8 + k * 0.6, 0, 0));
+        level.addParticle(ParticleTypes.FLASH, at.x, at.y, at.z, 0, 0, 0);
+        WorldFx.shake(at, 0.6f, 6, range + 6);
+    }
+
+    /** п. 4.95: цветущий круг — кольца, лепестки сверху, огоньки вверх; растоптан (s &lt; 0) — лепестки врассыпную. */
+    static void blossom(ClientLevel level, Vec3 at, int c, float s, RandomSource r) {
+        if (s < 0) {
+            double rad = -s;
+            for (int i = 0; i < 40; i++) {
+                double a = r.nextDouble() * Mth.TWO_PI, v = 0.1 + r.nextDouble() * 0.2;
+                level.addParticle(ParticleTypes.CHERRY_LEAVES, at.x + Math.cos(a) * rad * 0.5, at.y + 0.3, at.z + Math.sin(a) * rad * 0.5,
+                        Math.cos(a) * v, 0.15 + r.nextDouble() * 0.2, Math.sin(a) * v);
+                if (i % 3 == 0) spawn(level, Reg.SPARK_FX.get(), i % 2 == 0 ? c : 0xFFFFFF, at.add(0, 0.2, 0),
+                        new Vec3(Math.cos(a) * v * 2, 0.1, Math.sin(a) * v * 2), 1f);
+            }
+            spawn(level, Reg.RING_FX.get(), 0xFFFFFF, at.add(0, 0.05, 0), new Vec3(rad, 0, 0));
+            return;
+        }
+        spawn(level, Reg.RING_FX.get(), c, at.add(0, 0.05, 0), new Vec3(s, 0, 0));
+        spawn(level, Reg.RING_FX.get(), lighter(c), at.add(0, 0.07, 0), new Vec3(s * 0.5, 0, 0));
+        for (int i = 0; i < 5; i++) {
+            double a = r.nextDouble() * Mth.TWO_PI, d = Math.sqrt(r.nextDouble()) * s;
+            level.addParticle(ParticleTypes.CHERRY_LEAVES, at.x + Math.cos(a) * d, at.y + 1.6 + r.nextDouble(), at.z + Math.sin(a) * d, 0, 0, 0);
+            MagicLight.glow(level, i % 2 == 0 ? 0xFFFFFF : c, at.x + Math.cos(a) * d * 0.8, at.y + 0.1, at.z + Math.sin(a) * d * 0.8,
+                    0, 0.04 + r.nextDouble() * 0.03, 0, 1f);
+        }
+        if (r.nextInt(2) == 0) level.addParticle(ParticleTypes.SPORE_BLOSSOM_AIR, at.x, at.y + 0.4, at.z, 0, 0, 0);
+    }
+
+    /** п. 4.96: вал прилива — стенка студня по кольцу: кольца у пола и на высоте, огоньки в толще, брызги и пена к середине. */
+    static void tide(ClientLevel level, Vec3 at, Vec3 dir, int c, RandomSource r) {
+        double rad = Math.max(0.6, dir.x);
+        spawn(level, Reg.RING_FX.get(), c, at.add(0, 0.08, 0), new Vec3(rad, 0, 0));
+        spawn(level, Reg.RING_FX.get(), lighter(c), at.add(0, 0.55, 0), new Vec3(rad - 0.15, 0, 0));
+        int n = (int) Math.max(14, Math.round(rad * 5));
+        for (int i = 0; i < n; i++) {
+            double a = Mth.TWO_PI * i / n + r.nextDouble() * 0.2;
+            Vec3 out = new Vec3(Math.cos(a), 0, Math.sin(a));
+            Vec3 p = at.add(out.scale(rad + (r.nextDouble() - 0.5) * 0.5));
+            spawn(level, Reg.GLOW_FX.get(), i % 4 == 0 ? 0xFFFFFF : i % 2 == 0 ? lighter(c) : c, p.add(0, 0.15 + r.nextDouble() * 0.75, 0),
+                    out.scale(-0.06).add(0, 0.02, 0), 1.3f);
+            if (i % 2 == 0) level.addParticle(ParticleTypes.ITEM_SLIME, p.x, at.y + 0.6 + r.nextDouble() * 0.5, p.z, -out.x * 0.18, 0.2 + r.nextDouble() * 0.15, -out.z * 0.18);
+            if (i % 5 == 0) spawn(level, Reg.PUFF_FX.get(), 0xD8F0C0, p.add(0, 0.9, 0), out.scale(-0.05).add(0, 0.02, 0), 0.9f);
+        }
+    }
+
+    /** п. 4.97: орган — вдох трубы (ноты вверх) или звуковая стена поперёк дорожки: ноты, огоньки стеной, искры вперёд. */
+    static void organ(ClientLevel level, Vec3 at, Vec3 dir, int c, float s, RandomSource r) {
+        if (s < 0) {
+            for (int i = 0; i < 4; i++) {
+                level.addParticle(ParticleTypes.NOTE, at.x + (r.nextDouble() - 0.5) * 1.6, at.y + r.nextDouble(), at.z + (r.nextDouble() - 0.5) * 0.6,
+                        r.nextInt(25) / 24.0, 0, 0);
+            }
+            for (int i = 0; i < 6; i++) MagicLight.glow(level, i % 2 == 0 ? lighter(c) : c, at.x + (r.nextDouble() - 0.5) * 2, at.y + r.nextDouble() * 2,
+                    at.z + (r.nextDouble() - 0.5) * 0.8, 0, 0.05 + r.nextDouble() * 0.04, 0, 1.2f);
+            return;
+        }
+        Vec3 d = dir.lengthSqr() > 1e-4 ? dir.normalize() : new Vec3(0, 0, 1);
+        Vec3 across = new Vec3(d.z, 0, -d.x);
+        double half = s / 2;
+        for (int i = 0; i < 16; i++) {
+            double a = (r.nextDouble() * 2 - 1) * half, h = 0.1 + r.nextDouble() * 2.6;
+            Vec3 p = at.add(across.scale(a)).add(0, h, 0);
+            spawn(level, Reg.GLOW_FX.get(), i % 4 == 0 ? 0xFFFFFF : i % 2 == 0 ? lighter(c) : c, p, d.scale(0.25 + r.nextDouble() * 0.2), 1.4f);
+            if (i % 3 == 0) spawn(level, Reg.SPARK_FX.get(), i % 2 == 0 ? 0xFFFFFF : c, p, d.scale(0.6).add(0, 0.05, 0), 1f);
+        }
+        for (int i = 0; i < 3; i++) {
+            double a = (r.nextDouble() * 2 - 1) * half;
+            level.addParticle(ParticleTypes.NOTE, at.x + across.x * a, at.y + 0.5 + r.nextDouble() * 2, at.z + across.z * a, r.nextInt(25) / 24.0, 0, 0);
+        }
+        spawn(level, Reg.RING_FX.get(), c, at.add(0, 0.06, 0), new Vec3(half * 0.9, 0, 0));
+        spawn(level, Reg.PUFF_FX.get(), 0xC8C0D8, at.add(0, 0.2, 0), d.scale(0.15).add(0, 0.02, 0), 1.2f);
+        // сама стена звука — светящийся лист поперёк дорожки, едет с фронтом (не ленты: те оставляли «лесенку»)
+        net.minecraft.client.Minecraft.getInstance().particleEngine.add(new FxParticles.OrganWall(level, at, d, half, c));
+    }
+
+    /** п. 4.97: Безмолвный колокол — удар (кольца у колокола), граница круга или волна во весь круг со столбом колец сверху. */
+    static void toll(ClientLevel level, Vec3 at, Vec3 dir, int c, float s, RandomSource r) {
+        if (s < 0) {
+            for (int k = 0; k < 3; k++) spawn(level, Reg.RING_FX.get(), k == 1 ? 0xFFFFFF : c, at.add(0, -0.4 - k * 0.5, 0), new Vec3(0.9 + k * 0.7, 0, 0));
+            for (int i = 0; i < 24; i++) {
+                double a = r.nextDouble() * Mth.TWO_PI, w = 0.4 + r.nextDouble() * 1.4;
+                spawn(level, Reg.GLOW_FX.get(), i % 3 == 0 ? 0xFFFFFF : c, at.add(Math.cos(a) * w, -0.5, Math.sin(a) * w),
+                        new Vec3(Math.cos(a) * 0.05, -0.12 - r.nextDouble() * 0.1, Math.sin(a) * 0.05), 1.3f);
+            }
+            MagicLight.glow(level, lighter(c), at.x, at.y - 0.5, at.z, 0, 0, 0, 2.4f);
+            return;
+        }
+        double rad = s;
+        if (dir.x == 0) { // граница: тонкое кольцо по полу и огоньки по ободу вверх
+            spawn(level, Reg.RING_FX.get(), c, at.add(0, 0.06, 0), new Vec3(rad, 0, 0));
+            int n = (int) Math.round(rad * 3);
+            for (int i = 0; i < n; i++) {
+                double a = Mth.TWO_PI * i / n + r.nextDouble() * 0.2;
+                MagicLight.glow(level, i % 3 == 0 ? 0xFFFFFF : c, at.x + Math.cos(a) * rad, at.y + 0.1, at.z + Math.sin(a) * rad, 0,
+                        0.05 + r.nextDouble() * 0.05, 0, 1.1f);
+            }
+            return;
+        }
+        double h = Math.max(2, dir.y);
+        for (int k = 0; k <= 8; k++) {
+            double y = h * (1 - k / 8.0);
+            spawn(level, Reg.RING_FX.get(), k % 2 == 0 ? c : 0xFFFFFF, at.add(0, y, 0), new Vec3(1.2 + k * 0.25, 0, 0));
+        }
+        for (int k = 1; k <= 4; k++) spawn(level, Reg.RING_FX.get(), k % 2 == 0 ? 0xFFFFFF : c, at.add(0, 0.05 + k * 0.02, 0), new Vec3(rad * k / 4, 0, 0));
+        for (int i = 0; i < 90; i++) {
+            double a = r.nextDouble() * Mth.TWO_PI, d = Math.sqrt(r.nextDouble()) * rad;
+            Vec3 p = at.add(Math.cos(a) * d, 0.2 + r.nextDouble() * 0.6, Math.sin(a) * d);
+            spawn(level, Reg.SPARK_FX.get(), i % 3 == 0 ? 0xFFFFFF : c, p, new Vec3(Math.cos(a) * 0.35, 0.15 + r.nextDouble() * 0.2, Math.sin(a) * 0.35), 1.2f);
+            if (i % 3 == 0) level.addParticle(ParticleTypes.SCULK_SOUL, p.x, p.y, p.z, Math.cos(a) * 0.05, 0.05, Math.sin(a) * 0.05);
+        }
+        for (int i = 0; i < 40; i++) {
+            double y = r.nextDouble() * h;
+            spawn(level, Reg.GLOW_FX.get(), i % 2 == 0 ? 0xFFFFFF : c, at.add((r.nextDouble() - 0.5) * 1.2, y, (r.nextDouble() - 0.5) * 1.2),
+                    new Vec3(0, -0.6, 0), 1.6f);
+        }
+        level.addParticle(ParticleTypes.SONIC_BOOM, at.x, at.y + 1, at.z, 0, 0, 0);
+        level.addParticle(ParticleTypes.FLASH, at.x, at.y + 1, at.z, 0, 0, 0);
+        WorldFx.shake(at, 0.9f, rad + 2, rad + 20);
+    }
+
+    /** п. 4.97: плач витража — осколки стекла (того, что за точкой) и огоньки цвета голоса летят в неф, вспышка. */
+    static void lament(ClientLevel level, Vec3 at, Vec3 dir, int c, RandomSource r) {
+        Vec3 in = dir.lengthSqr() > 1e-4 ? dir.normalize() : new Vec3(0, 0, 0);
+        var glass = level.getBlockState(net.minecraft.core.BlockPos.containing(at.subtract(in.scale(0.7))));
+        if (glass.isAir()) glass = net.minecraft.world.level.block.Blocks.GLASS.defaultBlockState();
+        var shards = new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK, glass);
+        for (int i = 0; i < 40; i++) {
+            Vec3 p = at.add(0, (r.nextDouble() - 0.5) * 3, (r.nextDouble() - 0.5) * 2.4);
+            Vec3 v = in.scale(0.2 + r.nextDouble() * 0.3).add(jitter(r, 0.12));
+            level.addParticle(shards, p.x, p.y, p.z, v.x, v.y + 0.1, v.z);
+            if (i % 2 == 0) spawn(level, Reg.GLOW_FX.get(), i % 4 == 0 ? 0xFFFFFF : c, p, v.scale(0.6), 1.3f);
+        }
+        MagicLight.glow(level, lighter(c), at.x, at.y, at.z, 0, 0, 0, 3f);
+        level.addParticle(ParticleTypes.FLASH, at.x, at.y, at.z, 0, 0, 0);
+    }
+
+    /** п. 4.98: полог Ткача — опускается (своя частица-полотно) или упал: клочья ткани у пола, золотые искры, волны, тряска. */
+    static void canopy(ClientLevel level, Vec3 at, Vec3 dir, int c, float s, RandomSource r) {
+        long seed = Math.round(dir.x);
+        int n = (int) Math.round(dir.y);
+        if (s > 0) {
+            net.minecraft.client.Minecraft.getInstance().particleEngine.add(new FxParticles.Canopy(level, at, seed, n, (int) Math.round(dir.z), s, c));
+            return;
+        }
+        double rad = -s;
+        double[][] holes = arcanum.boss.logic.WeaverMath.canopyHoles(seed, n);
+        for (int i = 0; i < 220; i++) {
+            double d = rad * Math.sqrt(r.nextDouble()), a = r.nextDouble() * Mth.TWO_PI, px = Math.cos(a) * d, pz = Math.sin(a) * d;
+            if (arcanum.boss.logic.WeaverMath.inHole(holes, px, pz)) continue;
+            Vec3 p = at.add(px, 0.3 + r.nextDouble() * 0.5, pz);
+            if (i % 2 == 0) spawn(level, Reg.PUFF_FX.get(), i % 6 == 0 ? lighter(c) : c, p, new Vec3(Math.cos(a) * 0.06, 0.02, Math.sin(a) * 0.06), 2.2f);
+            else if (i % 5 == 1) spawn(level, Reg.SPARK_FX.get(), i % 3 == 0 ? 0xFFFFFF : 0xF8D860, p, new Vec3(0, 0.15 + r.nextDouble() * 0.2, 0).add(jitter(r, 0.08)));
+        }
+        for (int k = 0; k < 3; k++) spawn(level, Reg.RING_FX.get(), k == 1 ? 0xF8D860 : lighter(c), at.add(0, 0.08 + k * 0.02, 0), new Vec3(rad * (0.45 + k * 0.28), 0, 0));
+        for (double[] h : holes) {
+            for (int i = 0; i < 10; i++) MagicLight.glow(level, 0xFFF2C0, at.x + h[0] + (r.nextDouble() - 0.5) * 2, at.y + 0.2, at.z + h[1] + (r.nextDouble() - 0.5) * 2,
+                    0, 0.12 + r.nextDouble() * 0.1, 0, 1.3f);
+        }
+        WorldFx.shake(at, 0.8f, rad, rad + 16);
+    }
+
+    /** п. 4.98: игла Ткача — метка (кольца, пыль сверху, тонкая нить с неба) или удар (луч с неба, искры, кольцо, тряска). */
+    static void needle(ClientLevel level, Vec3 at, Vec3 dir, int c, float s, RandomSource r) {
+        double h = dir.y > 0 ? dir.y : 14;
+        Vec3 top = at.add(0, h, 0);
+        if (s < 0) {
+            aim(level, at, c, -s, r);
+            spawn(level, Reg.BEAM_FX.get(), lighter(c), top, new Vec3(0, -h + 0.2, 0), 0.25f);
+            for (int i = 0; i < 6; i++) MagicLight.glow(level, c, at.x, at.y + h * r.nextDouble(), at.z, 0, -0.1, 0, 0.8f);
+            return;
+        }
+        spawn(level, Reg.BEAM_FX.get(), lighter(c), top, new Vec3(0, -h, 0), 1.6f);
+        spawn(level, Reg.RING_FX.get(), c, at.add(0, 0.07, 0), new Vec3(s + 0.4, 0, 0));
+        spawn(level, Reg.RING_FX.get(), 0xFFFFFF, at.add(0, 0.09, 0), new Vec3(s * 0.5, 0, 0));
+        for (int i = 0; i < 18; i++) {
+            double a = r.nextDouble() * Mth.TWO_PI;
+            spawn(level, Reg.SPARK_FX.get(), i % 3 == 0 ? 0xFFFFFF : c, at.add(0, 0.2, 0),
+                    new Vec3(Math.cos(a) * 0.25, 0.2 + r.nextDouble() * 0.3, Math.sin(a) * 0.25));
+        }
+        for (int i = 0; i < 6; i++) spawn(level, Reg.PUFF_FX.get(), 0x5E5866, at.add(jitter(r, 0.5)).add(0, 0.1, 0), jitter(r, 0.06).add(0, 0.03, 0));
+        MagicLight.glow(level, lighter(c), at.x, at.y + 0.5, at.z, 0, 0, 0, 2.4f);
+        level.addParticle(ParticleTypes.FLASH, at.x, at.y + 0.4, at.z, 0, 0, 0);
+        WorldFx.shake(at, 0.35f, 3, 10);
+    }
+
     static void growth(ClientLevel level, Vec3 at, int c, float s, RandomSource r) {
         Vec3 up = new Vec3(0, 1, 0);
         ring(level, at.add(0, 0.05, 0), up, c, s + 0.5, 0.7f);

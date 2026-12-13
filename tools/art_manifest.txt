@@ -20,6 +20,10 @@ block/book_red
 block/candle_flame
 block/candle_wax
 block/chaos_shardite_crystal
+block/choir_glass_hymn
+block/choir_glass_pale
+block/choir_glass_silence
+block/choir_glass_whisper
 block/choir_lectern_book
 block/corpse_flower
 block/corrupted_grass_side

@@ -34,23 +34,27 @@ public final class BossAnims {
     public record Spec(boolean walks, List<String> actions, List<String> fidgets) {}
 
     public static final Map<String, Spec> SPECS = Map.ofEntries(
-            // п. 4.86: цепь, луч из ядра, рёв (смена фазы); у привратника — своя модель, удар копьём и щит
-            Map.entry("threshold_guardian", new Spec(true, List.of("attack", "slam", "dash", "chain", "sweep", "roar"), List.of("flex"))),
+            // п. 4.86: цепь, луч из ядра, рёв (смена фазы); у привратника — своя модель, удар копьём и щит;
+            // п. 4.94: разлом, бросок валуна, уход во Врата и выход из них, прыжок, залп плит
+            Map.entry("threshold_guardian", new Spec(true, List.of("attack", "slam", "dash", "chain", "sweep", "roar", "fissure", "throw",
+                    "gate", "emerge", "leap", "volley"), List.of("flex"))),
             Map.entry("threshold_sentinel", new Spec(true, List.of("attack", "guard"), List.of("flex"))),
-            Map.entry("mother_of_slime", new Spec(true, List.of("lash", "spit", "embrace", "birth", "melt", "rise", "rain",
+            // п. 4.96: прилив и зов колонн
+            Map.entry("mother_of_slime", new Spec(true, List.of("lash", "spit", "embrace", "birth", "melt", "rise", "rain", "tide", "columns",
                     "bubble", "tendril", "lure", "geyser", "phase"), List.of("preen", "cradle", "twirl"))),
             Map.entry("slime_bubble", new Spec(false, List.of(), List.of())),
             Map.entry("slime_tendril", new Spec(false, List.of("rise", "slam", "sink"), List.of())),
             // п. 4.83: у каждой дочери своя модель; ключи анимаций у них общие — см. ANIM_PREFIX
-            Map.entry("slime_daughter_caustic", new Spec(true, List.of("lash", "cast"), List.of("preen"))),
-            Map.entry("slime_daughter_mire", new Spec(true, List.of("lash", "cast"), List.of("preen"))),
-            Map.entry("slime_daughter_brood", new Spec(true, List.of("lash", "cast"), List.of("preen"))),
-            // п. 4.85: у каждого голоса Хора своя модель; ключи анимаций общие — «animation.choir_singer.*»
-            Map.entry("choir_silencer", new Spec(false, List.of("cast", "note", "call", "chorus", "rise"), List.of("hymn"))),
-            Map.entry("choir_herald", new Spec(false, List.of("cast", "note", "call", "chorus", "rise"), List.of("hymn"))),
-            Map.entry("choir_healer", new Spec(false, List.of("cast", "note", "call", "chorus", "rise"), List.of("hymn"))),
+            Map.entry("slime_daughter_caustic", new Spec(true, List.of("lash", "cast", "leap", "slam", "rain", "twirl"), List.of("preen"))),
+            Map.entry("slime_daughter_mire", new Spec(true, List.of("lash", "cast", "leap", "slam", "rain", "twirl"), List.of("preen"))),
+            Map.entry("slime_daughter_brood", new Spec(true, List.of("lash", "cast", "leap", "slam", "rain", "twirl"), List.of("preen"))),
+            // п. 4.85: у каждого голоса Хора своя модель; ключи анимаций общие — «animation.choir_singer.*»;
+            // п. 4.95: веер нот и особая песнь голоса (столпы тишины, фанфара, цветущие круги)
+            Map.entry("choir_silencer", new Spec(false, List.of("cast", "note", "call", "chorus", "rise", "volley", "song", "toll"), List.of("hymn"))),
+            Map.entry("choir_herald", new Spec(false, List.of("cast", "note", "call", "chorus", "rise", "volley", "song", "toll"), List.of("hymn"))),
+            Map.entry("choir_healer", new Spec(false, List.of("cast", "note", "call", "chorus", "rise", "volley", "song", "toll"), List.of("hymn"))),
             // п. 4.87: челнок, петля, полосы Основы, разрыв, рёв на смене фазы
-            Map.entry("world_weaver", new Spec(false, List.of("whip", "weave", "throw", "snare", "warp", "rend", "roar"), List.of("spin"))),
+            Map.entry("world_weaver", new Spec(false, List.of("whip", "weave", "throw", "snare", "warp", "rend", "roar", "reel", "canopy", "needles"), List.of("spin"))),
             Map.entry("corrupted_beast", new Spec(true, List.of("attack"), List.of("howl", "sniff"))),
             Map.entry("whisperer", new Spec(true, List.of("attack"), List.of("whisper"))),
             Map.entry("tumor", new Spec(false, List.of("spawn"), List.of("quiver", "lash"))),

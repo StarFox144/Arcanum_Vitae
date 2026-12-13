@@ -322,6 +322,7 @@ public final class ElementSigils {
      */
     static final class SpikeDisplay extends Display.BlockDisplay {
         static final int RISE = 2, SINK = 16, GONE = 23;
+        private final int sink, gone;
         /** Сегменты: ширина, высота и низ над основанием шипа (в долях его размера). */
         static final float[][] SEGMENTS = {{0.8f, 0.6f, 0f}, {0.56f, 0.55f, 0.5f}, {0.34f, 0.5f, 0.95f}, {0.15f, 0.42f, 1.36f}};
         static final float HEIGHT = 1.8f;
@@ -329,9 +330,15 @@ public final class ElementSigils {
         private int age;
 
         SpikeDisplay(ServerLevel level, double x, double y, double z, Quaternionf lean, float size, int seg, float twist) {
+            this(level, x, y, z, lean, size, seg, twist, Blocks.DRIPSTONE_BLOCK.defaultBlockState(), SINK);
+        }
+
+        SpikeDisplay(ServerLevel level, double x, double y, double z, Quaternionf lean, float size, int seg, float twist, BlockState block, int sink) {
             super(EntityType.BLOCK_DISPLAY, level);
+            this.sink = sink;
+            this.gone = sink + GONE - SINK;
             setPos(x, y, z);
-            setBlockState(Blocks.DRIPSTONE_BLOCK.defaultBlockState());
+            setBlockState(block);
             float[] s = SEGMENTS[seg];
             Quaternionf rot = new Quaternionf(lean).rotateY((float) Math.PI / 4 + twist * seg);
             up = place(rot, lean, s[0] * size, s[1] * size, s[2] * size, -0.18f * size);
@@ -356,8 +363,8 @@ public final class ElementSigils {
             super.tick();
             age++;
             if (age == RISE) move(up, 3);
-            else if (age == SINK) move(down, 6);
-            else if (age >= GONE) discard();
+            else if (age == sink) move(down, 6);
+            else if (age >= gone) discard();
         }
 
         private void move(Transformation to, int ticks) {
@@ -369,6 +376,20 @@ public final class ElementSigils {
         @Override
         public boolean shouldBeSaved() {
             return false;
+        }
+    }
+
+    /**
+     * п. 4.94: каменный шип для ударов босса (разлом и прыжок Стража Порога) — те же четыре сегмента, но из своих блоков:
+     * нижние три — body, острие — tip (у Стража — кристалл аметиста); стоит hold тиков. Вид и урон — у того, кто зовёт.
+     */
+    public static void raiseSpike(ServerLevel level, double x, double y, double z, float size, BlockState body, BlockState tip, int hold) {
+        RandomSource r = level.random;
+        Quaternionf lean = new Quaternionf().rotateY(r.nextFloat() * Mth.TWO_PI).rotateX((r.nextFloat() - 0.5f) * 0.4f);
+        float twist = r.nextFloat() * 0.6f - 0.3f;
+        for (int seg = 0; seg < SpikeDisplay.SEGMENTS.length; seg++) {
+            level.addFreshEntity(new SpikeDisplay(level, x, y, z, lean, size, seg, twist, seg == SpikeDisplay.SEGMENTS.length - 1 ? tip : body,
+                    SpikeDisplay.RISE + hold));
         }
     }
 

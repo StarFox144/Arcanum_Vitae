@@ -116,7 +116,7 @@ public class WorldWeaver extends Monster implements ArenaBoss, GeoEntity {
     private double weaveAngle;
     /** Удар отбитым челноком — мимо щита поля. */
     private boolean piercing;
-    private static final int GOLD = 0xF8D860, DIM_GOLD = 0x9A7A3A, RIFT = 0x8A5AD0;
+    private static final int GOLD = 0xF8D860, DIM_GOLD = 0x9A7A3A, RIFT = 0x8A5AD0, CLOTH = 0x3A2A6E;
 
     /** Нить поля Плетения: якоря A и C, узел между ними; done — связана. */
     public static final class Link {
@@ -168,6 +168,25 @@ public class WorldWeaver extends Monster implements ArenaBoss, GeoEntity {
     private final List<BlockPos> cells = new ArrayList<>();
     private final List<Thread> threads = new ArrayList<>();
     private final java.util.Map<UUID, Long> zapped = new java.util.HashMap<>();
+
+    // п. 4.98: прялка, полог, иглы
+    private int reelIn = WeaverMath.REEL_FIRST, canopyIn = WeaverMath.CANOPY_FIRST, needleIn = WeaverMath.NEEDLE_FIRST;
+    /** Прялка: тик хода (−1 — нет), стартовый угол нити; кого уже задела. */
+    private int reelAge = -1;
+    private double reelStart;
+    private final Set<UUID> reelHit = new HashSet<>();
+    /** Полог: тик хода (−1 — нет), зерно прорех и их число. */
+    private int canopyAge = -1, canopyCount;
+    private long canopySeed;
+
+    /** Метка иглы: за кем следит, на каком тике ставится. */
+    public record NeedleMark(UUID target, int at) {}
+
+    /** Игла: куда падает (пол), на каком тике. */
+    public record Needle(Vec3 at, int due) {}
+
+    private final List<NeedleMark> needleMarks = new ArrayList<>();
+    private final List<Needle> needles = new ArrayList<>();
 
     public WorldWeaver(EntityType<? extends WorldWeaver> type, Level level) {
         super(type, level);
@@ -303,6 +322,9 @@ public class WorldWeaver extends Monster implements ArenaBoss, GeoEntity {
         tickSnares(level);
         tickStripes(level);
         tickRifts(level);
+        tickReel(level);
+        tickCanopy(level);
+        tickNeedles(level);
     }
 
     /** Где рука с челноком (правая верхняя): перед грудью и чуть вправо. */
@@ -346,7 +368,8 @@ public class WorldWeaver extends Monster implements ArenaBoss, GeoEntity {
     public void tickFight(ServerLevel level) {
         if (!scaled) scaleHealth(level);
         bar.setProgress(getHealth() / getMaxHealth());
-        Vec3 target = orbitPoint(tickCount);
+        // п. 4.98: на время прялки — в середину арены, над Матрицей (нить идёт из-под неё)
+        Vec3 target = reelAge >= 0 ? Vec3.atBottomCenterOf(home()).add(0, WeaverMath.REEL_HOVER, 0) : orbitPoint(tickCount);
         Vec3 d = target.subtract(position());
         if (d.lengthSqr() > 100) teleportTo(target.x, target.y, target.z);
         else setDeltaMovement(d.scale(0.1));
@@ -359,7 +382,10 @@ public class WorldWeaver extends Monster implements ArenaBoss, GeoEntity {
         updatePhase(level);
         ServerPlayer near = null;
         for (ServerPlayer p : players) if (near == null || p.distanceToSqr(this) < near.distanceToSqr(this)) near = p;
-        if (near != null) face(near.position());
+        if (reelAge >= 0) {
+            double a = WeaverMath.reelAngle(reelStart, reelAge);
+            face(position().add(Math.cos(a) * 4, 0, Math.sin(a) * 4)); // смотрит вдоль нити
+        } else if (near != null) face(near.position());
         // п. 4.87: отбитый челнок сбил плетение — Ткач оседает, атаки ждут
         if (stagger > 0) {
             stagger--;
@@ -372,20 +398,36 @@ public class WorldWeaver extends Monster implements ArenaBoss, GeoEntity {
             threadIn = WeaverMath.THREAD_INTERVAL[phase - 1];
             weaveThread(level);
         }
-        if (whipIn == BossAnims.lead(this, 0.42) + 1) BossAnims.play(this, "whip");
-        if (--whipIn <= 0) {
-            whipIn = WeaverMath.WHIP_INTERVAL;
-            whip(level, players);
+        // п. 4.98: прялка (все фазы), полог (с фазы 2), иглы (фаза 3); прялка и полог — не вместе
+        if (--reelIn <= 0 && reelAge < 0 && canopyAge < 0) {
+            reelIn = WeaverMath.REEL_INTERVAL;
+            reel(level, near);
         }
-        if (shuttleIn == BossAnims.lead(this, 0.3) + 1) BossAnims.play(this, "throw");
-        if (--shuttleIn <= 0) {
-            shuttleIn = WeaverMath.SHUTTLE_INTERVAL;
-            throwShuttle(level, players);
+        if (phase >= 2 && --canopyIn <= 0 && reelAge < 0 && canopyAge < 0) {
+            canopyIn = WeaverMath.CANOPY_INTERVAL;
+            canopy(level, players.size());
         }
-        if (snareIn == BossAnims.lead(this, 0.35) + 1) BossAnims.play(this, "snare");
-        if (--snareIn <= 0) {
-            snareIn = WeaverMath.SNARE_INTERVAL;
-            snare(level, players);
+        if (phase == 3 && --needleIn <= 0) {
+            needleIn = WeaverMath.NEEDLE_INTERVAL;
+            needles(level, players);
+        }
+        // пока идут прялка и полог, руки заняты: хлыст, челнок и петли ждут
+        if (reelAge < 0 && canopyAge < 0) {
+            if (whipIn == BossAnims.lead(this, 0.42) + 1) BossAnims.play(this, "whip");
+            if (--whipIn <= 0) {
+                whipIn = WeaverMath.WHIP_INTERVAL;
+                whip(level, players);
+            }
+            if (shuttleIn == BossAnims.lead(this, 0.3) + 1) BossAnims.play(this, "throw");
+            if (--shuttleIn <= 0) {
+                shuttleIn = WeaverMath.SHUTTLE_INTERVAL;
+                throwShuttle(level, players);
+            }
+            if (snareIn == BossAnims.lead(this, 0.35) + 1) BossAnims.play(this, "snare");
+            if (--snareIn <= 0) {
+                snareIn = WeaverMath.SNARE_INTERVAL;
+                snare(level, players);
+            }
         }
         if (phase >= 2) {
             if (warpIn == BossAnims.lead(this, 0.4) + 1) BossAnims.play(this, "warp");
@@ -686,6 +728,153 @@ public class WorldWeaver extends Monster implements ArenaBoss, GeoEntity {
         }
     }
 
+    // ---------- п. 4.98: прялка, полог, иглы ----------
+
+    public boolean reeling() {
+        return reelAge >= 0;
+    }
+
+    public boolean canopyFalling() {
+        return canopyAge >= 0;
+    }
+
+    public int needlesPending() {
+        return needleMarks.size() + needles.size();
+    }
+
+    /** Прялка: нить начинает напротив ближнего игрока (успеет её увидеть и перепрыгнуть) и обходит круг. */
+    public void reel(ServerLevel level, @Nullable LivingEntity near) {
+        Vec3 c = Vec3.atBottomCenterOf(home());
+        startReel(level, near == null ? random.nextDouble() * Math.PI * 2 : Math.atan2(near.getZ() - c.z, near.getX() - c.x) + Math.PI * 0.6);
+    }
+
+    /** Прялка с заданного угла (тесты, отладка): клиент рисует весь ход сам по одному сообщению. */
+    public void startReel(ServerLevel level, double start) {
+        reelAge = 0;
+        reelStart = start;
+        reelHit.clear();
+        Vec3 c = Vec3.atBottomCenterOf(home());
+        Fx.send(level, Fx.Kind.REEL, new Vec3(c.x, c.y + WeaverMath.REEL_HEIGHT, c.z),
+                new Vec3(start, WeaverMath.REEL_LENGTH, WeaverMath.REEL_WARN * 256 + WeaverMath.REEL_SWEEP), GOLD, 1f);
+        BossAnims.play(this, "reel");
+        level.playSound(null, blockPosition(), SoundEvents.CROSSBOW_LOADING_START.value(), SoundSource.HOSTILE, 1.8f, 0.5f);
+        for (ServerPlayer p : bar.getPlayers()) p.displayClientMessage(Component.translatable("message.arcanum.weaver_reel"), true);
+    }
+
+    private void tickReel(ServerLevel level) {
+        if (reelAge < 0) return;
+        int age = reelAge++;
+        if (age > WeaverMath.REEL_WARN + WeaverMath.REEL_SWEEP) {
+            reelAge = -1;
+            return;
+        }
+        Vec3 c = Vec3.atBottomCenterOf(home());
+        if (age == WeaverMath.REEL_WARN) level.playSound(null, BlockPos.containing(c), SoundEvents.TRIDENT_RIPTIDE_2.value(), SoundSource.HOSTILE, 2f, 1.3f);
+        if (age <= WeaverMath.REEL_WARN) return;
+        double from = WeaverMath.reelAngle(reelStart, age - 1), to = WeaverMath.reelAngle(reelStart, age);
+        if (age % 8 == 0) {
+            Vec3 tip = c.add(Math.cos(to) * WeaverMath.REEL_LENGTH, 0.5, Math.sin(to) * WeaverMath.REEL_LENGTH);
+            level.playSound(null, BlockPos.containing(tip), SoundEvents.PHANTOM_FLAP, SoundSource.HOSTILE, 1.2f, 1.7f);
+        }
+        for (LivingEntity e : foesNear(level, c, WeaverMath.REEL_LENGTH + 1)) {
+            if (reelHit.contains(e.getUUID())) continue;
+            if (!WeaverMath.reelSweeps(from, to, e.getX() - c.x, e.getZ() - c.z, e.getY() - c.y)) continue;
+            reelHit.add(e.getUUID());
+            e.hurt(damageSources().indirectMagic(this, this), WeaverMath.REEL_DAMAGE);
+            // нить сбивает с ног по ходу вращения
+            e.setDeltaMovement(-Math.sin(to) * 0.9, 0.35, Math.cos(to) * 0.9);
+            e.hurtMarked = true;
+            Fx.send(level, Fx.Kind.HIT, e.position().add(0, 0.4, 0), GOLD, 1f);
+        }
+    }
+
+    /** Полог: число прорех — по игрокам на арене. */
+    public void canopy(ServerLevel level, int players) {
+        startCanopy(level, random.nextInt(1 << 20), WeaverMath.canopyCount(players));
+    }
+
+    /** Полог с заданным зерном (тесты, отладка): прорехи считает и клиент — по тому же зерну. */
+    public double[][] startCanopy(ServerLevel level, long seed, int n) {
+        canopyAge = 0;
+        canopySeed = seed;
+        canopyCount = n;
+        Vec3 c = Vec3.atBottomCenterOf(home());
+        Fx.send(level, Fx.Kind.CANOPY, c, new Vec3(seed, n, WeaverMath.CANOPY_WARN), CLOTH, WeaverMath.FLOOR_RADIUS);
+        BossAnims.play(this, "canopy");
+        level.playSound(null, blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.HOSTILE, 2f, 0.5f);
+        level.playSound(null, blockPosition(), SoundEvents.ELYTRA_FLYING, SoundSource.HOSTILE, 0.8f, 0.6f);
+        for (ServerPlayer p : bar.getPlayers()) p.displayClientMessage(Component.translatable("message.arcanum.weaver_canopy").withStyle(ChatFormatting.GOLD), true);
+        return WeaverMath.canopyHoles(seed, n);
+    }
+
+    private void tickCanopy(ServerLevel level) {
+        if (canopyAge < 0) return;
+        int age = canopyAge++;
+        Vec3 c = Vec3.atBottomCenterOf(home());
+        if (age < WeaverMath.CANOPY_WARN) {
+            if (age % 15 == 0) level.playSound(null, BlockPos.containing(c).above(8), SoundEvents.WOOL_PLACE, SoundSource.HOSTILE, 2f, 0.5f);
+            return;
+        }
+        canopyAge = -1;
+        double[][] holes = WeaverMath.canopyHoles(canopySeed, canopyCount);
+        Fx.send(level, Fx.Kind.CANOPY, c, new Vec3(canopySeed, canopyCount, 0), CLOTH, -WeaverMath.FLOOR_RADIUS);
+        level.playSound(null, BlockPos.containing(c), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 1.4f, 0.5f);
+        level.playSound(null, BlockPos.containing(c), SoundEvents.WOOL_BREAK, SoundSource.HOSTILE, 2f, 0.5f);
+        for (LivingEntity e : foesNear(level, c, WeaverMath.FLOOR_RADIUS + 1)) {
+            double feet = e.getY() - c.y;
+            if (feet > 3.5 || feet < -1 || WeaverMath.inHole(holes, e.getX() - c.x, e.getZ() - c.z)) continue;
+            e.hurt(damageSources().indirectMagic(this, this), WeaverMath.CANOPY_DAMAGE);
+            e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 1));
+            e.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 30, 0));
+            if (e instanceof ServerPlayer sp) sp.displayClientMessage(Component.translatable("message.arcanum.weaver_wrapped"), true);
+        }
+    }
+
+    /** Иглы: каждому (до четырёх) — серия игл туда, где он окажется; бегущего догоняют, стоящего — бьют. */
+    public int needles(ServerLevel level, List<? extends LivingEntity> targets) {
+        int n = 0;
+        for (LivingEntity t : targets) {
+            if (n >= WeaverMath.NEEDLE_MAX) break;
+            n++;
+            for (int k = 0; k < WeaverMath.NEEDLE_COUNT; k++) needleMarks.add(new NeedleMark(t.getUUID(), tickCount + k * WeaverMath.NEEDLE_GAP));
+        }
+        if (n > 0) {
+            BossAnims.play(this, "needles");
+            level.playSound(null, blockPosition(), SoundEvents.ENCHANTMENT_TABLE_USE, SoundSource.HOSTILE, 2f, 1.6f);
+            level.playSound(null, blockPosition(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.HOSTILE, 2f, 1.4f);
+        }
+        return n;
+    }
+
+    private void tickNeedles(ServerLevel level) {
+        Vec3 c = Vec3.atBottomCenterOf(home());
+        for (Iterator<NeedleMark> it = needleMarks.iterator(); it.hasNext(); ) {
+            NeedleMark m = it.next();
+            if (m.at() > tickCount) continue;
+            it.remove();
+            if (!(level.getEntity(m.target()) instanceof LivingEntity t) || !t.isAlive()) continue;
+            Vec3 off = new Vec3(t.getX() - c.x, 0, t.getZ() - c.z);
+            if (off.length() > WeaverMath.FLOOR_RADIUS) off = off.normalize().scale(WeaverMath.FLOOR_RADIUS);
+            Vec3 at = c.add(off);
+            needles.add(new Needle(at, tickCount + WeaverMath.NEEDLE_DELAY));
+            Fx.send(level, Fx.Kind.NEEDLE, at, new Vec3(0, WeaverMath.NEEDLE_HEIGHT, 0), GOLD, (float) -WeaverMath.NEEDLE_RADIUS);
+            level.playSound(null, BlockPos.containing(at), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.HOSTILE, 1.6f, 1.8f);
+        }
+        for (Iterator<Needle> it = needles.iterator(); it.hasNext(); ) {
+            Needle n = it.next();
+            if (n.due() > tickCount) continue;
+            it.remove();
+            Fx.send(level, Fx.Kind.NEEDLE, n.at(), new Vec3(0, WeaverMath.NEEDLE_HEIGHT, 0), GOLD, (float) WeaverMath.NEEDLE_RADIUS);
+            level.playSound(null, BlockPos.containing(n.at()), SoundEvents.TRIDENT_HIT_GROUND, SoundSource.HOSTILE, 1.6f, 1.5f);
+            level.playSound(null, BlockPos.containing(n.at()), SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.HOSTILE, 1.2f, 1.2f);
+            for (LivingEntity e : foesNear(level, n.at(), WeaverMath.NEEDLE_RADIUS + 1)) {
+                if (!WeaverMath.needleHits(e.getX() - n.at().x, e.getZ() - n.at().z, e.getY() - n.at().y)) continue;
+                e.hurt(damageSources().indirectMagic(this, this), WeaverMath.NEEDLE_DAMAGE);
+                if (e instanceof ServerPlayer pl) Warp.addEvent(pl, 1);
+            }
+        }
+    }
+
     // ---------- Фаза 2: поле Плетения ----------
 
     /** Три нити: концы — как у Эссенциального замка (уровни 1–2, не родственны), клетки — по WeaverMath.linkCells. */
@@ -871,6 +1060,12 @@ public class WorldWeaver extends Monster implements ArenaBoss, GeoEntity {
         snares.clear();
         stripes.clear();
         rifts.clear();
+        reelAge = canopyAge = -1;
+        needleMarks.clear();
+        needles.clear();
+        reelIn = WeaverMath.REEL_FIRST;
+        canopyIn = WeaverMath.CANOPY_FIRST;
+        needleIn = WeaverMath.NEEDLE_FIRST;
         for (WeaverShuttle s : level.getEntitiesOfClass(WeaverShuttle.class, new AABB(home()).inflate(40))) s.discard();
         clearField(level);
         for (LivingEntity e : echoEntities()) e.discard();

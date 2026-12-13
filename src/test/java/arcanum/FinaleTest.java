@@ -129,4 +129,63 @@ class FinaleTest {
         assertEquals(8, offsets.size());
         assertTrue(WeaverMath.ORBIT_RADIUS > 5, "Ткач кружит над краем поля алтаря, не над Матрицей");
     }
+
+    /** П. 4.98: прялка обходит круг после тления, бьёт по полу и пропускает прыгнувших. */
+    @Test
+    void weaverReel() {
+        assertEquals(1.0, WeaverMath.reelAngle(1.0, 0), 1e-9);
+        assertEquals(1.0, WeaverMath.reelAngle(1.0, WeaverMath.REEL_WARN), 1e-9, "пока тлеет — стоит");
+        assertEquals(1.0 + Math.PI, WeaverMath.reelAngle(1.0, WeaverMath.REEL_WARN + WeaverMath.REEL_SWEEP / 2), 1e-9);
+        assertEquals(1.0 + 2 * Math.PI, WeaverMath.reelAngle(1.0, WeaverMath.REEL_WARN + WeaverMath.REEL_SWEEP + 20), 1e-9, "ровно круг");
+        assertTrue(WeaverMath.reelSweeps(0, 0.3, 5 * Math.cos(0.15), 5 * Math.sin(0.15), 0), "нить прошла по ногам");
+        assertFalse(WeaverMath.reelSweeps(0, 0.3, 5 * Math.cos(1.0), 5 * Math.sin(1.0), 0), "нить ещё не дошла");
+        assertFalse(WeaverMath.reelSweeps(0, 0.3, 5 * Math.cos(0.15), 5 * Math.sin(0.15), 1.2), "перепрыгнул");
+        assertFalse(WeaverMath.reelSweeps(0, 0.3, 0.5, 0, 0), "у самой оси нити нет");
+        assertFalse(WeaverMath.reelSweeps(0, 0.3, WeaverMath.REEL_LENGTH + 1, 0, 0), "за краем арены");
+        // переход через 2π: от 6,1 до 6,5 рад задевает точку под углом 0,1
+        assertTrue(WeaverMath.reelSweeps(6.1, 6.5, 5 * Math.cos(0.1), 5 * Math.sin(0.1), 0), "угол заворачивает");
+        // за весь круг — задета любая точка пола в кольце
+        for (int k = 0; k < 16; k++) {
+            double a = k * Math.PI / 8;
+            assertTrue(WeaverMath.reelSweeps(0, 2 * Math.PI, 7 * Math.cos(a), 7 * Math.sin(a), 0.2), "круг: " + k);
+        }
+        assertTrue(WeaverMath.REEL_CLEAR < 1.0, "перепрыгнуть можно обычным прыжком (1,25)");
+    }
+
+    /** П. 4.98: прорехи полога — одинаковы по зерну, на поле арены и не слипаются. */
+    @Test
+    void weaverCanopy() {
+        assertEquals(2, WeaverMath.canopyCount(0));
+        assertEquals(2, WeaverMath.canopyCount(1));
+        assertEquals(4, WeaverMath.canopyCount(3));
+        assertEquals(4, WeaverMath.canopyCount(9));
+        for (int n = 2; n <= 4; n++) {
+            for (long seed = 0; seed < 300; seed++) {
+                double[][] h = WeaverMath.canopyHoles(seed, n);
+                assertArrayEquals(h[0], WeaverMath.canopyHoles(seed, n)[0], 1e-12, "детерминировано");
+                assertEquals(n, h.length);
+                for (int i = 0; i < n; i++) {
+                    double d = Math.hypot(h[i][0], h[i][1]);
+                    assertTrue(d >= WeaverMath.CANOPY_MIN_R - 1e-9 && d <= WeaverMath.CANOPY_MAX_R + 1e-9, "радиус " + d);
+                    assertTrue(d + WeaverMath.CANOPY_HOLE <= WeaverMath.FLOOR_RADIUS, "прореха на полу");
+                    for (int j = i + 1; j < n; j++)
+                        assertTrue(Math.hypot(h[i][0] - h[j][0], h[i][1] - h[j][1]) >= WeaverMath.CANOPY_GAP, "прорехи врозь: " + seed);
+                }
+            }
+        }
+        double[][] h = WeaverMath.canopyHoles(4242, 3);
+        assertTrue(WeaverMath.inHole(h, h[1][0] + 1, h[1][1]));
+        assertFalse(WeaverMath.inHole(h, 0, 0), "у алтаря прорех нет");
+    }
+
+    /** П. 4.98: игла бьёт в круг у метки и не достаёт высоко. */
+    @Test
+    void weaverNeedles() {
+        assertTrue(WeaverMath.needleHits(0, 0, 0));
+        assertTrue(WeaverMath.needleHits(1.0, 0.5, 1));
+        assertFalse(WeaverMath.needleHits(1.5, 0.5, 0), "отошёл от метки");
+        assertFalse(WeaverMath.needleHits(0, 0, 3), "над иглой");
+        assertTrue(WeaverMath.NEEDLE_GAP * WeaverMath.NEEDLE_COUNT >= 40, "серия длится пару секунд — можно бежать");
+        assertTrue(WeaverMath.NEEDLE_DELAY >= 15, "метку видно заранее");
+    }
 }

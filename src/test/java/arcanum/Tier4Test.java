@@ -125,6 +125,101 @@ class Tier4Test {
         assertTrue(BossMath.SLAM_RADIUS < BossMath.LEASH && BossMath.SWEEP_LENGTH < BossMath.LEASH, "удары — в пределах арены");
     }
 
+    /** п. 4.95: ходы дочерей по виду и расстоянию; прыжок — в пределах арены. */
+    @Test
+    void daughterMovesByKind() {
+        // п. 4.95: прыжок — с 4 до 12 блоков; у каждой — свои силы
+        var caustic = BossMath.daughterMoves(0, 6, 0);
+        assertTrue(caustic.containsAll(List.of(BossMath.DaughterMove.LEAP, BossMath.DaughterMove.SPIT, BossMath.DaughterMove.CRYSTALS,
+                BossMath.DaughterMove.ACID)), "Едкая: " + caustic);
+        assertFalse(BossMath.daughterMoves(0, 2, 0).contains(BossMath.DaughterMove.LEAP), "вплотную не прыгает");
+        assertFalse(BossMath.daughterMoves(0, 2, 0).contains(BossMath.DaughterMove.SPIT), "вплотную не плюёт");
+        assertFalse(BossMath.daughterMoves(0, 11, 0).contains(BossMath.DaughterMove.CRYSTALS), "друзы — до 10 блоков");
+        var mire = BossMath.daughterMoves(1, 5, 0);
+        assertTrue(mire.containsAll(List.of(BossMath.DaughterMove.LEAP, BossMath.DaughterMove.PULL, BossMath.DaughterMove.BOG,
+                BossMath.DaughterMove.REEDS)), "Тинная: " + mire);
+        assertFalse(BossMath.daughterMoves(1, 8, 0).contains(BossMath.DaughterMove.REEDS), "камыш — пока цель в кольце");
+        var brood = BossMath.daughterMoves(2, 3, 0);
+        assertTrue(brood.containsAll(List.of(BossMath.DaughterMove.BIRTH, BossMath.DaughterMove.EGGS, BossMath.DaughterMove.POLLEN)), "Плодовитая: " + brood);
+        var full = BossMath.daughterMoves(2, 3, BossMath.DAUGHTER_BROOD_MAX);
+        assertFalse(full.contains(BossMath.DaughterMove.EGGS) || full.contains(BossMath.DaughterMove.BIRTH), "выводок полон — не рожает и не кладёт");
+        double[] c = BossMath.clampTo(10, 0, 0, 0, BossMath.LAIR_RADIUS);
+        assertEquals(BossMath.LAIR_RADIUS, c[0], 1e-9, "прыжок не дальше пола арены");
+        assertArrayEquals(new double[]{2, 3}, BossMath.clampTo(2, 3, 0, 0, BossMath.LAIR_RADIUS), 1e-9);
+    }
+
+    /** п. 4.96: прилив сходится от стен к середине; бросок колонны по дуге приходит в цель (как летят снаряды). */
+    @Test
+    void motherTideAndLob() {
+        assertEquals(BossMath.CHAMBER_LEASH + BossMath.TIDE_EXTRA, BossMath.tideRadius(0, BossMath.CHAMBER_LEASH), 1e-9);
+        assertTrue(BossMath.tideRadius(40, BossMath.CHAMBER_LEASH) < BossMath.TIDE_END, "за 2 сек вал доходит до середины");
+        double[] v = BossMath.lob(0, 5, 0, 7, 0, -3, BossMath.COLUMN_FLIGHT, 0.04, 0.99);
+        double x = 0, y = 5, z = 0, vx = v[0], vy = v[1], vz = v[2];
+        for (int i = 0; i < BossMath.COLUMN_FLIGHT; i++) { // шаг снаряда Minecraft: сдвиг, сопротивление, гравитация
+            x += vx;
+            y += vy;
+            z += vz;
+            vx *= 0.99;
+            vy = vy * 0.99 - 0.04;
+            vz *= 0.99;
+        }
+        assertEquals(7, x, 1e-6);
+        assertEquals(0, y, 1e-6);
+        assertEquals(-3, z, 1e-6);
+        assertTrue(v[1] > 0, "колонна бросает вверх-вперёд, по дуге");
+    }
+
+    /** п. 4.94: какие большие удары доступны Стражу, дуга броска, трещина разлома, выход из Врат и броски — в арене. */
+    @Test
+    void cathedralOrganAndToll() {
+        for (int lane = 0; lane < BossMath.ORGAN_LANES; lane++) {
+            assertEquals(lane, BossMath.organLane(BossMath.organOffset(lane)), "середина дорожки " + lane);
+            assertTrue(BossMath.organSounds(lane, 0) != BossMath.organSounds(lane, 1), "дорожка звучит ровно в одной волне");
+        }
+        double edge = BossMath.ORGAN_LANE * BossMath.ORGAN_LANES / 2;
+        assertEquals(-1, BossMath.organLane(-edge - 0.1), "левее дорожек");
+        assertEquals(-1, BossMath.organLane(edge + 0.1), "правее дорожек");
+        assertEquals(-1, BossMath.organFront(BossMath.ORGAN_WARN - 1), "пока светятся — стены нет");
+        assertEquals(0, BossMath.organFront(BossMath.ORGAN_WARN), 1e-9);
+        assertTrue(BossMath.ORGAN_GAP + BossMath.ORGAN_WARN > BossMath.ORGAN_WARN + 37 / BossMath.ORGAN_SPEED * 0.5,
+                "вторая волна катится, когда первая уже ушла за середину нефа");
+        assertTrue(BossMath.tollHits(BossMath.TOLL_RADIUS - 0.1, BossMath.TOLL_RADIUS));
+        assertFalse(BossMath.tollHits(BossMath.TOLL_RADIUS + 0.1, BossMath.TOLL_RADIUS));
+    }
+
+    @Test
+    void guardianMovesAndGeometry() {
+        var p1 = BossMath.guardianMoves(1, 10, true, true);
+        assertTrue(p1.containsAll(java.util.List.of(BossMath.GuardianMove.SLAM, BossMath.GuardianMove.FISSURE, BossMath.GuardianMove.CHAIN,
+                BossMath.GuardianMove.BOULDER, BossMath.GuardianMove.GATE)), "фаза 1: " + p1);
+        assertFalse(p1.contains(BossMath.GuardianMove.LEAP) || p1.contains(BossMath.GuardianMove.VOLLEY), "прыжок и залп — только в ярости");
+        var p2 = BossMath.guardianMoves(2, 10, true, true);
+        assertEquals(java.util.List.of(BossMath.GuardianMove.FISSURE, BossMath.GuardianMove.BOULDER), p2, "под щитом — только разлом и валун");
+        var p3 = BossMath.guardianMoves(3, 3, true, false);
+        assertTrue(p3.contains(BossMath.GuardianMove.LEAP) && p3.contains(BossMath.GuardianMove.VOLLEY), "фаза 3: " + p3);
+        assertFalse(p3.contains(BossMath.GuardianMove.BOULDER) || p3.contains(BossMath.GuardianMove.CHAIN) || p3.contains(BossMath.GuardianMove.GATE),
+                "вблизи — без валуна и цепи, Врата не готовы");
+        assertFalse(BossMath.guardianMoves(1, 12, false, true).contains(BossMath.GuardianMove.BOULDER), "не видит — не бросает");
+        assertEquals(0, BossMath.arc(0, 5), 1e-9);
+        assertEquals(5, BossMath.arc(0.5, 5), 1e-9, "вершина дуги — посередине");
+        assertEquals(0, BossMath.arc(1, 5), 1e-9);
+        assertTrue(BossMath.onFissure(0, 6, 0, 8), "на трещине (yaw 0 — юг)");
+        assertFalse(BossMath.onFissure(0, 6, 0, 4), "трещина ещё не доросла");
+        assertFalse(BossMath.onFissure(1.5, 6, 0, 8), "в стороне");
+        assertFalse(BossMath.onFissure(0, -3, 0, 8), "за спиной");
+        assertEquals(3, BossMath.fissureLanes(3).length);
+        assertEquals(1, BossMath.fissureLanes(1).length);
+        double[] g = BossMath.gateSpot(0, 0, 0, 6, 0, 0);
+        assertEquals(0, g[0], 1e-9);
+        assertEquals(6 + BossMath.GATE_BEHIND, g[1], 1e-9, "за спиной цели");
+        double[] edge = BossMath.gateSpot(0, 0, 0, 14, 0, 0);
+        assertEquals(BossMath.ARENA_RADIUS, Math.hypot(edge[0], edge[1]), 1e-9, "не за краем арены");
+        double[] c = BossMath.clampToArena(30, 0, 0, 0);
+        assertEquals(BossMath.ARENA_RADIUS, c[0], 1e-9);
+        assertTrue(BossMath.ARENA_RADIUS + 2 < BossMath.LEASH, "удары — в пределах арены и поводка");
+        assertTrue(BossMath.FISSURE_LENGTH <= BossMath.ARENA_RADIUS && BossMath.BOULDER_RANGE < BossMath.LEASH + BossMath.ARENA_RADIUS);
+    }
+
     @Test
     void choirSongsGeometry() {
         assertTrue(BossMath.inCone(0, 5, 0f, BossMath.SHRIEK_RANGE, BossMath.SHRIEK_HALF_ANGLE), "вопль — прямо перед Вестником");

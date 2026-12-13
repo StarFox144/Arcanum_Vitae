@@ -202,4 +202,73 @@ public final class WeaverMath {
         if (d > RIFT_PULL || d < 0.3) return 0;
         return 0.035 + 0.09 * (1 - d / RIFT_PULL);
     }
+
+    // ---------- п. 4.98: прялка, полог, иглы ----------
+
+    /** Прялка: нить от середины арены по щиколотку тлеет на месте REEL_WARN тиков, потом за REEL_SWEEP обходит круг. */
+    public static final int REEL_INTERVAL = 360, REEL_WARN = 30, REEL_SWEEP = 60, REEL_FIRST = 240;
+    public static final double REEL_LENGTH = FLOOR_RADIUS + 0.5, REEL_HEIGHT = 0.45, REEL_CLEAR = 0.9, REEL_INNER = 1.2, REEL_WIDTH = 0.7;
+    /** Высота Ткача над полом во время прялки — над Матрицей алтаря (она в 2–3 блоках над полом), а не в ней. */
+    public static final double REEL_HOVER = 4.2;
+    public static final float REEL_DAMAGE = 6f;
+
+    /** Угол нити (радианы, от +x к +z) на тике age хода: до конца тления — стартовый, потом ровно круг. */
+    public static double reelAngle(double start, int age) {
+        if (age <= REEL_WARN) return start;
+        return start + Math.PI * 2 * Math.min(1.0, (age - REEL_WARN) / (double) REEL_SWEEP);
+    }
+
+    /** Прошла ли нить, повернувшись от угла from до to (to ≥ from), по точке (dx, dz от середины; ноги над полом). */
+    public static boolean reelSweeps(double from, double to, double dx, double dz, double feetAboveFloor) {
+        if (feetAboveFloor > REEL_CLEAR || feetAboveFloor < -1) return false;
+        double r = Math.hypot(dx, dz);
+        if (r < REEL_INNER || r > REEL_LENGTH) return false;
+        double pad = REEL_WIDTH / r, rel = Math.atan2(dz, dx) - (from - pad);
+        rel -= Math.floor(rel / (Math.PI * 2)) * Math.PI * 2;
+        return rel <= (to - from) + 2 * pad;
+    }
+
+    /** Полог: звёздное полотно падает на всю арену через CANOPY_WARN тиков; спасают только прорехи радиуса CANOPY_HOLE. */
+    public static final int CANOPY_INTERVAL = 420, CANOPY_WARN = 60, CANOPY_FIRST = 140;
+    public static final double CANOPY_HOLE = 2.2, CANOPY_MIN_R = 6, CANOPY_MAX_R = 10.5, CANOPY_HEIGHT = 12, CANOPY_GAP = 6;
+    public static final float CANOPY_DAMAGE = 8f;
+
+    /** Сколько прорех: на одну больше, чем игроков, но от двух до четырёх. */
+    public static int canopyCount(int players) {
+        return Math.max(2, Math.min(4, players + 1));
+    }
+
+    /**
+     * Прорехи по зерну — одинаково на сервере и у клиента (он рисует полотно с дырами сам): по кругу равными долями с
+     * разбросом в четверть доли, радиус 6–10,5. Так соседние прорехи не ближе CANOPY_GAP, а на алтарь и катушки не
+     * попадают.
+     */
+    public static double[][] canopyHoles(long seed, int n) {
+        java.util.Random r = new java.util.Random(seed);
+        double base = r.nextDouble() * Math.PI * 2;
+        double[][] out = new double[n][2];
+        for (int i = 0; i < n; i++) {
+            double a = base + Math.PI * 2 * i / n + (r.nextDouble() - 0.5) * (Math.PI / (2 * n));
+            double d = CANOPY_MIN_R + r.nextDouble() * (CANOPY_MAX_R - CANOPY_MIN_R);
+            out[i][0] = Math.cos(a) * d;
+            out[i][1] = Math.sin(a) * d;
+        }
+        return out;
+    }
+
+    /** В прорехе ли точка (dx, dz от середины). */
+    public static boolean inHole(double[][] holes, double dx, double dz) {
+        for (double[] h : holes) if (Math.hypot(dx - h[0], dz - h[1]) <= CANOPY_HOLE) return true;
+        return false;
+    }
+
+    /** Иглы: каждому игроку (до NEEDLE_MAX) — NEEDLE_COUNT игл туда, где он стоит; метка через NEEDLE_GAP, удар через NEEDLE_DELAY. */
+    public static final int NEEDLE_INTERVAL = 300, NEEDLE_COUNT = 5, NEEDLE_GAP = 9, NEEDLE_DELAY = 18, NEEDLE_MAX = 4, NEEDLE_FIRST = 100;
+    public static final double NEEDLE_RADIUS = 1.3, NEEDLE_HEIGHT = 14;
+    public static final float NEEDLE_DAMAGE = 4f;
+
+    /** Задела ли игла точку (dx, dz от места удара; ноги над полом). */
+    public static boolean needleHits(double dx, double dz, double feetAboveFloor) {
+        return dx * dx + dz * dz <= NEEDLE_RADIUS * NEEDLE_RADIUS && feetAboveFloor > -1 && feetAboveFloor < 2.5;
+    }
 }

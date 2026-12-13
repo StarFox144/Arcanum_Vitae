@@ -504,10 +504,10 @@
             "arcanum:ether_stone"
           ]
         },
-        "Round arenas — **Thresholds** — stand here and there in the mountains: the wreck of an ancient gate, anchor pillars and broken columns. Approach the Core and the Guardian wakes — a stone construct with a portal arch on its back and a blazing core in its chest.",
-        "**Phase 1.** A fist slam sends a ring wave across the floor (jump). The Threshold Chain drags back those who flee. **Gatekeepers** come in pairs: while they stand near, the Guardian takes up to half less damage — strike them from behind, from the front they raise their shields.",
-        "**Phase 2** (below 60%). Invulnerable while the anchor crystals on the pillars stand; the floor runes flare one by one; the core sweeps a beam around the floor — jump.",
-        "**Phase 3** (below a quarter). Sheds its armour — less defence, but faster: it lunges, slams a double wave and brings the vault down — step off the marks.",
+        "Round arenas — **Thresholds** — stand here and there in the mountains: an amphitheatre cut into the rock, a ring of arched columns, a tall pointed Gate to the north, anchor pillars and amethyst geodes in the floor. Approach the Core and the Guardian wakes — a stone construct with a portal arch on its back and a blazing core in its chest.",
+        "**Phase 1.** The Guardian makes one big attack at a time — its wind-up shows which. **Wave**: fists into the floor — a ring runs across it (jump). **Fissure**: a stomp — a glowing crack races towards you and stone spikes tipped with crystal burst from it a moment later (step aside). **Boulder**: it tears a rock from the floor and hurls it — it lands where the mark glows. The **Threshold Chain** drags back those who flee. **Step through the Gate**: it sinks into a portal at its feet and comes out of a portal behind you with a blow (while it is inside the Gate, hitting it is useless — get away from the glowing circle). **Gatekeepers** step out of portals in pairs: while they stand near, the Guardian takes up to half less damage — strike them from behind, from the front they raise their shields.",
+        "**Phase 2** (below 60%). The Gate opens — a beam into the sky and a wave across the floor. Invulnerable while the anchor crystals on the pillars stand (beams run from them to it); the floor runes flare one by one; the core sweeps a beam around the floor — jump; every second time there are two beams, sweeping opposite ways. It still hurls boulders and splits the floor.",
+        "**Phase 3** (below a quarter). Its armour bursts — the plates crash down across the arena on marks. Less defence, but faster: lunges, a double wave, a fissure of three cracks in a fan, the vault falling (step off the marks), a **leap** — a high arc onto a mark at your feet with a crown of spikes bursting around the impact — and a **volley**: five armour plates thrown at the players one after another.",
         "Drop — the **Heart of the Threshold** for the **Underside Key** (altar) and 20 Theory.",
         {
           "tip": "If everyone leaves the arena, the fight resets. The Map of Visions shows where the nearest Threshold is."
@@ -548,7 +548,7 @@
         {
           "h": "Daughters of the Mother"
         },
-        "Labyrinth arenas are guarded by the **daughters of the Mother** — maidens of jelly with 160 health. All of them lash with a whip-like arm; the **Caustic** one hurls acid globs, the **Mire** one drags you in, the **Fertile** one gives birth to slimes. Each drops her own piece: a **Caustic Drop**, a **Mire Knot**, a **Brood Seed**.",
+        "Labyrinth arenas are guarded by the **daughters of the Mother** — maidens of jelly with 160 health. All of them lash with a whip-like arm; the **Caustic** one hurls acid globs, the **Mire** one drags you in, the **Fertile** one gives birth to slimes. All of them **leap** at their target with a ring of splashes; the Caustic one grows **druses** — fans of acid crystals (step aside) — and calls an **acid rain**, the Mire one spreads a **bog** underfoot and a **reed wave** around her, the Fertile one lays **bubble eggs** (break them before they hatch) and whirls a **pollen storm**. Each drops her own piece: a **Caustic Drop**, a **Mire Knot**, a **Brood Seed**.",
         {
           "items": [
             "arcanum:caustic_drop",
@@ -560,11 +560,11 @@
         {
           "h": "Mother of Slime"
         },
-        "Three pieces and a slimeball make a **Brood Heart**. Right-click an Ether Stone frame with it for a portal to the **Mother's Chamber**, a grotto on an Underside island; place the Heart in the **Cradle** on the throne. 500 health: lash, globs, **embrace** (strike her from within — 30 damage and you are free), **bubbles** (a friend's hit pops them) and **tendrils** from the bubbling floor; from 60% — brood (children heal her), diving under the floor and the **call** (don't look at her while pink rings converge); from 30% — a rain of slime and **geysers** from her pools. She fears Flame and Light. Drop — a jar of Blight essence and the **Core of Corruption**.",
+        "Three pieces and a slimeball make a **Brood Heart**. Right-click an Ether Stone frame with it for a portal to the **Mother's Chamber**, a grotto on an Underside island; place the Heart in the **Cradle** on the throne. 500 health: lash, globs, **embrace** (strike her from within — 30 damage and you are free), **bubbles** (a friend's hit pops them) and **tendrils** from the bubbling floor; from 60% — brood (children heal her), diving under the floor and the **call** (don't look at her while pink rings converge), plus the **tide** — a wall of jelly closes in from the walls: jump it or wait on a lily pad; the Chamber's **columns** lob globs at those who stay far; from 30% — a rain of slime and **geysers** from her pools. She fears Flame and Light. Drop — a jar of Blight essence and the **Core of Corruption**.",
         {
           "h": "Voices of the Choir"
         },
-        "Above some labyrinth arenas a single **voice of the Choir** sings, 170 health. The **Silencer** snuffs out sigils and sends a wave of silence across the floor (jump the ring), the **Herald** shrieks in a cone and whispers Warp, the **Healer** mends itself, hides in a sanctuary and sings a lullaby. Strike their notes to deflect them. Each drops its echo: of **silence**, **whisper**, **hymn**.",
+        "Above some labyrinth arenas a single **voice of the Choir** sings, 170 health. The **Silencer** snuffs out sigils and sends a wave of silence across the floor (jump the ring), the **Herald** shrieks in a cone and whispers Warp, the **Healer** mends itself, hides in a sanctuary and sings a lullaby. Every third attack is a **volley** of five notes in a fan. Each also has its own song: the Silencer drops **pillars of silence** on glowing marks, the Herald blows a **fanfare** at everyone in sight (hide behind a column), the Healer grows **blooming circles** that heal the voice — trample them. Strike their notes to deflect them. Each drops its echo: of **silence**, **whisper**, **hymn**.",
         {
           "items": [
             "arcanum:hush_echo",
@@ -576,14 +576,14 @@
         {
           "h": "The Silent Choir"
         },
-        "Three echoes and an amethyst shard make a **Choir Bell**: right-click an Ether Stone frame for a portal to the **Choir Cathedral**; ring it at the **Lectern**. Three figures of 180: they fall silent only in order — the Herald's vision gives the hint. Every 20 seconds a **chorus**: rings of sound across the floor — jump. Drop — Silent Shards.",
+        "Three echoes and an amethyst shard make a **Choir Bell**: right-click an Ether Stone frame for a portal to the **Choir Cathedral**; ring it at the **Lectern**. Three figures of 180: they fall silent only in order — the Herald's vision gives the hint. Every 20 seconds a **chorus**: rings of sound across the floor — jump. The **organ**: a wall of sound rolls down the nave in two waves along six lanes — stand on a dark lane. The **Silent Bell** swings three times and strikes everyone in the circle below it — run past the white rim. When a voice falls silent, the **windows** of its colour shatter into note shards. Drop — Silent Shards.",
         {
           "h": "Weaver of Worlds"
         },
         "The **Heart of the Underside** is an arena above the middle of the world, reached with the Key and Shift; the Great Loom stands at its north edge. The **Great Ritual** (Core of Corruption, Silent Shards) calls the Weaver: 800 health.",
-        "**All fight long:** threads cross the arena at shin height, so jump them. The **shuttle** flies at the farthest player and returns; strike it back and it wounds the Weaver and breaks its weaving. Golden **snares** light up under your feet: step out of the circle within a second and a half.",
-        "**60%**: a Weaving field with a shield; link three pairs of anchors with link crystals. **Warp** stripes lie across the arena: stand between them.",
-        "**30%**: echoes of the earlier bosses and **rifts**, which pull you in and, right at the rift, deal damage and Warp.",
+        "**All fight long:** threads cross the arena at shin height, so jump them. The **shuttle** flies at the farthest player and returns; strike it back and it wounds the Weaver and breaks its weaving. Golden **snares** light up under your feet: step out of the circle within a second and a half. **Spinning wheel:** the Weaver moves to the centre and a golden thread sweeps a full circle along the floor; jump it.",
+        "**60%**: a Weaving field with a shield; link three pairs of anchors with link crystals. **Warp** stripes lie across the arena: stand between them. **Canopy:** a starry cloth sinks over the arena; stand in a gap ringed with gold (or on a spool).",
+        "**30%**: echoes of the earlier bosses and **rifts**, which pull you in and, right at the rift, deal damage and Warp. **Needles:** marks light up under your feet and a needle strikes from the sky a moment later; keep moving.",
         {
           "items": [
             "arcanum:world_thread",

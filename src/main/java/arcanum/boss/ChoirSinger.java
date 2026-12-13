@@ -128,6 +128,21 @@ public class ChoirSinger extends Monster implements ArenaBoss, Echo, GeoEntity {
     /** Кольцо звука по полу: середина, тик начала, скорость, предел, урон, цвет, глушит ли, кого уже задело. */
     private record Ring(Vec3 center, int start, double speed, double max, float damage, int color, boolean hush, Set<UUID> hit) {}
 
+    /** п. 4.95: столп тишины — метка на полу, в fallAt обрушивается. */
+    private record Pillar(Vec3 at, int fallAt) {}
+
+    /** п. 4.95: цветущий круг Целителя — лечит, пока не растоптали. */
+    private static final class Bloom {
+        final Vec3 at;
+        final int born;
+        int trampled;
+
+        Bloom(Vec3 at, int born) {
+            this.at = at;
+            this.born = born;
+        }
+    }
+
     private final ServerBossEvent bar = new ServerBossEvent(Component.translatable("entity.arcanum.choir_singer"),
             BossEvent.BossBarColor.WHITE, BossEvent.BossBarOverlay.NOTCHED_6);
     private UUID choir = UUID.randomUUID();
@@ -136,6 +151,10 @@ public class ChoirSinger extends Monster implements ArenaBoss, Echo, GeoEntity {
     private boolean scaled, cathedral;
     private int noteIn = BossMath.NOTE_INTERVAL, castIn, callIn, chorusIn = BossMath.CHORUS_INTERVAL / 2;
     private int noteAt = -1, castAt = -1, idle;
+    /** п. 4.95: счёт нот (каждая третья — веер), особая песнь голоса, фанфара. */
+    private int notes, songIn = BossMath.SONG_INTERVAL_SILENCER / 2, volleyAt = -1, songAt = -1, fanfareAt = -1;
+    private final List<Pillar> pillars = new ArrayList<>();
+    private final List<Bloom> blooms = new ArrayList<>();
     @Nullable
     private UUID noteTarget;
     private final List<Ring> rings = new ArrayList<>();
@@ -356,6 +375,12 @@ public class ChoirSinger extends Monster implements ArenaBoss, Echo, GeoEntity {
         if (level() instanceof ServerLevel level && isAlive()) {
             if (entityData.get(SHIELD) > 0) entityData.set(SHIELD, entityData.get(SHIELD) - 1);
             tickRings(level);
+            tickPillars(level);
+            tickFanfare(level);
+            tickBlooms(level);
+            tickOrgan(level);
+            tickToll(level);
+            tickShards(level);
         }
     }
 
@@ -385,6 +410,16 @@ public class ChoirSinger extends Monster implements ArenaBoss, Echo, GeoEntity {
         };
     }
 
+    /** Особая песнь голоса (п. 4.95): в Соборе — в полтора раза реже. */
+    private int songInterval() {
+        int base = switch (voice()) {
+            case SILENCER -> BossMath.SONG_INTERVAL_SILENCER;
+            case HERALD -> BossMath.SONG_INTERVAL_HERALD;
+            case HEALER -> BossMath.SONG_INTERVAL_HEALER;
+        };
+        return solo() || members().size() <= 1 ? base : (int) (base * BossMath.CATHEDRAL_SONG_SLOWER); // последний голос поёт чаще
+    }
+
     private int callInterval() {
         return voice() == Voice.HEALER ? BossMath.HEAL_INTERVAL : BossMath.HERALD_INTERVAL;
     }
@@ -401,18 +436,31 @@ public class ChoirSinger extends Monster implements ArenaBoss, Echo, GeoEntity {
         Player player = nearestPlayer(level);
         if (player != null) {
             getLookControl().setLookAt(player, 30f, 30f);
-            if (--noteIn <= 0) {
+            boolean singing = fanfareAt >= 0 || songAt > tickCount;
+            if (--noteIn <= 0 && !singing) {
                 noteIn = BossMath.NOTE_INTERVAL;
-                BossAnims.play(this, "note");
-                noteAt = tickCount + 6;
                 noteTarget = player.getUUID();
+                if (++notes % BossMath.VOLLEY_EVERY == 0) {
+                    BossAnims.play(this, "volley");
+                    volleyAt = tickCount + BossAnims.lead(this, 0.3);
+                } else {
+                    BossAnims.play(this, "note");
+                    noteAt = tickCount + 6;
+                }
             }
-            if (--castIn <= 0) {
+            if (--castIn <= 0 && !singing) {
                 castIn = castInterval();
                 BossAnims.play(this, "cast");
                 castAt = tickCount + 10;
             }
+            if (--songIn <= 0 && !singing && castAt < tickCount) {
+                songIn = songInterval();
+                song(level, player);
+                castIn = Math.max(castIn, 50);
+                noteIn = Math.max(noteIn, 30);
+            }
         }
+        if (tickCount == volleyAt && noteTarget != null && level.getPlayerByUUID(noteTarget) instanceof Player p && p.isAlive()) volley(level, p);
         if (voice() != Voice.SILENCER && --callIn <= 0) {
             callIn = callInterval();
             int done = voice() == Voice.HEALER ? heal(level) : herald(level);
@@ -428,6 +476,7 @@ public class ChoirSinger extends Monster implements ArenaBoss, Echo, GeoEntity {
             level.sendParticles(ParticleTypes.SCULK_SOUL, getX(), getY() + 1.2, getZ(), 2, 0.4, 0.5, 0.4, 0.01);
         }
         if (cathedral && conductor() && tickCount % 20 == 0) tickIdle(level);
+        if (cathedral && !solo() && conductor() && player != null) tickCathedral(level);
     }
 
     /** Ведёт хорал и следит за Собором — живая фигура Хора с наименьшим номером голоса. */
@@ -613,6 +662,227 @@ public class ChoirSinger extends Monster implements ArenaBoss, Echo, GeoEntity {
         for (ServerPlayer p : playersAtArena(level)) p.displayClientMessage(Component.translatable("message.arcanum.choir_chorus"), true);
     }
 
+    // ---------- п. 4.95: веер нот и особые песни ----------
+
+    /** Веер: пять нот разом через 24° (доворачивают к цели — сходятся на ней). Сколько выпущено. */
+    public List<ChoirNote> volley(ServerLevel level, LivingEntity target) {
+        List<ChoirNote> out = new ArrayList<>();
+        float yaw = (float) (Mth.atan2(target.getZ() - getZ(), target.getX() - getX()) * Mth.RAD_TO_DEG) - 90f;
+        setYRot(yaw);
+        yBodyRot = yaw;
+        yHeadRot = yaw;
+        for (float a : BossMath.volleyYaws(0f, BossMath.VOLLEY_NOTES, BossMath.VOLLEY_SPREAD)) {
+            ChoirNote n = new ChoirNote(level, this, target);
+            n.setDeltaMovement(n.getDeltaMovement().yRot(a * Mth.DEG_TO_RAD));
+            level.addFreshEntity(n);
+            out.add(n);
+        }
+        Fx.send(level, Fx.Kind.CHORD, position().add(0, 1.2, 0), voice().tint & 0xFFFFFF, 1.1f);
+        level.playSound(null, blockPosition(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.HOSTILE, 1.6f, 0.4f + voice().ordinal() * 0.25f);
+        level.playSound(null, blockPosition(), SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.HOSTILE, 1.2f, 0.6f);
+        return out;
+    }
+
+    /** Особая песнь голоса: столпы тишины, фанфара или цветущие круги. */
+    public void song(ServerLevel level, @Nullable Player target) {
+        BossAnims.play(this, "song");
+        switch (voice()) {
+            case SILENCER -> pillars(level, BossAnims.lead(this, 1.5));
+            case HERALD -> startFanfare(level, BossAnims.lead(this, 2.0));
+            case HEALER -> later(BossAnims.lead(this, 0.6), () -> blooms(level));
+        }
+    }
+
+    private Runnable pending;
+    private int pendingAt = -1;
+
+    private void later(int ticks, Runnable r) {
+        pending = r;
+        pendingAt = tickCount + ticks;
+        songAt = pendingAt;
+    }
+
+    /** Глушитель: метки под каждым игроком у арены и рядом (всего до четырёх); через fallIn тиков — столпы. */
+    public List<Vec3> pillars(ServerLevel level, int fallIn) {
+        List<Vec3> spots = new ArrayList<>();
+        Vec3 c = Vec3.atBottomCenterOf(home());
+        double radius = solo() ? BossMath.LAIR_RADIUS : 12;
+        for (ServerPlayer p : playersAtArena(level)) {
+            if (spots.size() >= BossMath.PILLAR_COUNT) break;
+            spots.add(new Vec3(p.getX(), c.y, p.getZ()));
+        }
+        Vec3 base = spots.isEmpty() ? c : spots.get(0);
+        for (int guard = 0; spots.size() < BossMath.PILLAR_COUNT && guard < 20; guard++) {
+            double a = random.nextDouble() * Math.PI * 2, d = 1.8 + random.nextDouble() * BossMath.PILLAR_SCATTER;
+            double[] xz = BossMath.clampTo(base.x + Math.cos(a) * d, base.z + Math.sin(a) * d, c.x, c.z, radius);
+            Vec3 s = new Vec3(xz[0], c.y, xz[1]);
+            boolean apart = true;
+            for (Vec3 o : spots) apart &= o.distanceToSqr(s) > 2.2 * 2.2;
+            if (apart) spots.add(s);
+        }
+        songAt = tickCount + fallIn;
+        for (Vec3 s : spots) pillars.add(new Pillar(s, tickCount + fallIn));
+        level.playSound(null, blockPosition(), SoundEvents.SCULK_SHRIEKER_SHRIEK, SoundSource.HOSTILE, 1.4f, 0.5f);
+        level.playSound(null, blockPosition(), SoundEvents.WARDEN_HEARTBEAT, SoundSource.HOSTILE, 2f, 0.7f);
+        return spots;
+    }
+
+    /** Метки дрожат; в срок — столп: урон, тишина печатям, подбрасывает. */
+    private void tickPillars(ServerLevel level) {
+        if (pendingAt >= 0 && tickCount >= pendingAt) {
+            Runnable r = pending;
+            pending = null;
+            pendingAt = -1;
+            if (r != null) r.run();
+        }
+        int color = voice().tint & 0xFFFFFF;
+        for (Iterator<Pillar> it = pillars.iterator(); it.hasNext(); ) {
+            Pillar p = it.next();
+            int left = p.fallAt() - tickCount;
+            if (left > 0) {
+                if (left % 5 == 0) Fx.send(level, Fx.Kind.AIM, p.at().add(0, 0.02, 0), Vec3.ZERO, color, (float) BossMath.PILLAR_RADIUS);
+                if (left % 3 == 0) level.sendParticles(ParticleTypes.SCULK_SOUL, p.at().x, p.at().y + 0.2, p.at().z, 2, 0.5, 0.05, 0.5, 0.02);
+                continue;
+            }
+            it.remove();
+            Fx.send(level, Fx.Kind.PILLAR, p.at(), Vec3.ZERO, color, 7f);
+            level.playSound(null, BlockPos.containing(p.at()), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.HOSTILE, 1.2f, 0.5f);
+            for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(p.at(), p.at()).inflate(BossMath.PILLAR_RADIUS + 0.5, 3, BossMath.PILLAR_RADIUS + 0.5), this::foe)) {
+                if (Math.hypot(e.getX() - p.at().x, e.getZ() - p.at().z) > BossMath.PILLAR_RADIUS + e.getBbWidth() / 2) continue;
+                if (e.getY() - p.at().y > 3) continue;
+                e.hurt(damageSources().indirectMagic(this, this), BossMath.PILLAR_DAMAGE);
+                hush(e, BossMath.PILLAR_SILENCE);
+                e.setDeltaMovement(e.getDeltaMovement().multiply(0.2, 0, 0.2).add(0, 0.55, 0));
+                e.hurtMarked = true;
+            }
+        }
+    }
+
+    /** Вестник: набирает воздух ticks тиков (искры стягиваются к раструбу) — потом фанфара. */
+    public void startFanfare(ServerLevel level, int ticks) {
+        fanfareAt = tickCount + ticks;
+        songAt = fanfareAt;
+        level.playSound(null, blockPosition(), SoundEvents.BEACON_POWER_SELECT, SoundSource.HOSTILE, 2f, 0.5f);
+        for (ServerPlayer p : playersAtArena(level)) p.displayClientMessage(Component.translatable("message.arcanum.choir_fanfare"), true);
+    }
+
+    public boolean charging() {
+        return fanfareAt >= 0;
+    }
+
+    private void tickFanfare(ServerLevel level) {
+        if (fanfareAt < 0) return;
+        int left = fanfareAt - tickCount;
+        Vec3 horn = getEyePosition().add(getLookAngle().scale(0.8));
+        if (left > 0) {
+            if (left % 3 == 0) Fx.send(level, Fx.Kind.FANFARE, horn, Vec3.ZERO, voice().tint & 0xFFFFFF, 1f);
+            if (left % 10 == 0) level.playSound(null, blockPosition(), SoundEvents.NOTE_BLOCK_DIDGERIDOO.value(), SoundSource.HOSTILE, 1.4f,
+                    0.5f + (1 - left / 40f) * 0.5f);
+            return;
+        }
+        fanfareAt = -1;
+        fanfare(level);
+    }
+
+    /** Фанфара: всем в 18 блоках, кого Вестник видит (за колонной — цел), 9 урона, отброс и Тьма. Скольких задело. */
+    public int fanfare(ServerLevel level) {
+        int color = voice().tint & 0xFFFFFF;
+        Vec3 eye = getEyePosition();
+        int hit = 0;
+        for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(BossMath.FANFARE_RANGE), this::foe)) {
+            if (e.distanceTo(this) > BossMath.FANFARE_RANGE || !seen(level, eye, e)) continue;
+            e.hurt(damageSources().indirectMagic(this, this), BossMath.FANFARE_DAMAGE);
+            Vec3 away = e.position().subtract(position()).multiply(1, 0, 1);
+            away = away.lengthSqr() < 1e-4 ? Vec3.ZERO : away.normalize();
+            e.setDeltaMovement(e.getDeltaMovement().add(away.x * 1.1, 0.45, away.z * 1.1));
+            e.hurtMarked = true;
+            e.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 60));
+            Fx.send(level, Fx.Kind.RAY, eye, e.getEyePosition().subtract(eye), color, 0.9f); // звук бьёт лучом в того, кого видно
+            hit++;
+        }
+        Vec3 floor = new Vec3(getX(), home().getY(), getZ());
+        for (int k = 0; k < 2; k++) rings.add(new Ring(floor, tickCount + k * 5, 0.9, BossMath.FANFARE_RANGE, 0f, color, false, new HashSet<>()));
+        Fx.send(level, Fx.Kind.FANFARE, eye, new Vec3(BossMath.FANFARE_RANGE, 0, 0), color, 1f);
+        level.playSound(null, blockPosition(), SoundEvents.RAID_HORN.value(), SoundSource.HOSTILE, 3f, 1.1f);
+        level.playSound(null, blockPosition(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.HOSTILE, 1.4f, 1.4f);
+        return hit;
+    }
+
+    /** Видна ли цель от глаз — до её глаз или середины тела не мешает ни один блок. */
+    private boolean seen(ServerLevel level, Vec3 eye, LivingEntity e) {
+        for (Vec3 to : new Vec3[]{e.getEyePosition(), e.position().add(0, e.getBbHeight() * 0.5, 0)}) {
+            var hit = level.clip(new net.minecraft.world.level.ClipContext(eye, to, net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                    net.minecraft.world.level.ClipContext.Fluid.NONE, this));
+            if (hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS) return true;
+        }
+        return false;
+    }
+
+    /** Целитель: три цветущих круга вокруг середины арены. */
+    public List<Vec3> blooms(ServerLevel level) {
+        List<Vec3> out = new ArrayList<>();
+        Vec3 c = Vec3.atBottomCenterOf(home());
+        double ring = solo() ? BossMath.BLOOM_RING : 8;
+        for (double[] xz : BossMath.bloomSpots(c.x, c.z, BossMath.BLOOM_COUNT, ring, random.nextDouble() * Math.PI * 2)) {
+            Vec3 at = new Vec3(xz[0], c.y, xz[1]);
+            blooms.add(new Bloom(at, tickCount));
+            out.add(at);
+            Fx.send(level, Fx.Kind.BLOSSOM, at.add(0, 0.02, 0), Vec3.ZERO, voice().tint & 0xFFFFFF, (float) BossMath.BLOOM_RADIUS + 0.3f);
+        }
+        level.playSound(null, blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.HOSTILE, 2f, 1.2f);
+        level.playSound(null, blockPosition(), SoundEvents.CHERRY_LEAVES_PLACE, SoundSource.HOSTILE, 2f, 0.8f);
+        for (ServerPlayer p : playersAtArena(level)) p.displayClientMessage(Component.translatable("message.arcanum.choir_bloom"), true);
+        return out;
+    }
+
+    public int bloomCount() {
+        return blooms.size();
+    }
+
+    /** Круги цветут: раз в секунду лечат самую раненую фигуру Хора; кто простоял в круге секунду — растоптал. */
+    private void tickBlooms(ServerLevel level) {
+        int color = voice().tint & 0xFFFFFF;
+        for (Iterator<Bloom> it = blooms.iterator(); it.hasNext(); ) {
+            Bloom b = it.next();
+            int age = tickCount - b.born;
+            boolean stood = false;
+            for (LivingEntity e : level.getEntitiesOfClass(Player.class, new AABB(b.at, b.at).inflate(BossMath.BLOOM_RADIUS + 0.5, 2, BossMath.BLOOM_RADIUS + 0.5), this::foe)) {
+                if (Math.hypot(e.getX() - b.at.x, e.getZ() - b.at.z) <= BossMath.BLOOM_RADIUS + 0.3 && Math.abs(e.getY() - b.at.y) < 1.5) stood = true;
+            }
+            if (stood && ++b.trampled >= BossMath.BLOOM_TRAMPLE) {
+                it.remove();
+                Fx.send(level, Fx.Kind.BLOSSOM, b.at.add(0, 0.1, 0), Vec3.ZERO, color, -(float) BossMath.BLOOM_RADIUS);
+                level.playSound(null, BlockPos.containing(b.at), SoundEvents.CHERRY_LEAVES_BREAK, SoundSource.HOSTILE, 2f, 0.7f);
+                level.playSound(null, BlockPos.containing(b.at), SoundEvents.AMETHYST_BLOCK_BREAK, SoundSource.HOSTILE, 1.2f, 1.3f);
+                continue;
+            }
+            if (age >= BossMath.BLOOM_TICKS) {
+                it.remove();
+                continue;
+            }
+            if (age % 8 == 0) Fx.send(level, Fx.Kind.BLOSSOM, b.at.add(0, 0.02, 0), Vec3.ZERO, color, (float) BossMath.BLOOM_RADIUS + 0.3f);
+            if (age > 0 && age % BossMath.BLOOM_PULSE == 0) bloomHeal(level, b.at);
+        }
+    }
+
+    private void bloomHeal(ServerLevel level, Vec3 from) {
+        List<ChoirSinger> m = solo() ? List.of(this) : members();
+        float[] hp = new float[m.size()], max = new float[m.size()];
+        for (int i = 0; i < m.size(); i++) {
+            hp[i] = m.get(i).getHealth();
+            max[i] = m.get(i).getMaxHealth();
+        }
+        int k = BossMath.mostWounded(hp, max, 1.0);
+        if (k < 0) return;
+        ChoirSinger s = m.get(k);
+        s.heal(BossMath.BLOOM_HEAL);
+        Vec3 step = s.position().add(0, 1.2, 0).subtract(from);
+        for (int i = 0; i <= 8; i++) {
+            Vec3 at = from.add(step.scale(i / 8.0));
+            level.sendParticles(i % 2 == 0 ? ParticleTypes.HEART : ParticleTypes.CHERRY_LEAVES, at.x, at.y + 0.3, at.z, 1, 0.05, 0.05, 0.05, 0);
+        }
+    }
+
     /** Кольца растут; кто на полу в кольце — урон (волна тишины ещё и глушит печати). */
     private void tickRings(ServerLevel level) {
         for (Iterator<Ring> it = rings.iterator(); it.hasNext(); ) {
@@ -625,6 +895,7 @@ public class ChoirSinger extends Monster implements ArenaBoss, Echo, GeoEntity {
                 continue;
             }
             if (age % 2 == 0) Fx.send(level, Fx.Kind.WAVE, ring.center(), new Vec3(r, 0, 0), ring.color(), 1f);
+            if (ring.damage() <= 0) continue; // кольца фанфары — только вид
             for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(ring.center(), ring.center()).inflate(r + 2, 3, r + 2), this::foe)) {
                 if (ring.hit().contains(e.getUUID())) continue;
                 double d = Math.hypot(e.getX() - ring.center().x, e.getZ() - ring.center().z);
@@ -641,6 +912,223 @@ public class ChoirSinger extends Monster implements ArenaBoss, Echo, GeoEntity {
     /** Колец звука сейчас (для тестов и отладки). */
     public int rings() {
         return rings.size();
+    }
+
+    // ---------- п. 4.97: Собор — орган, Безмолвный колокол, плач витражей ----------
+
+    /** Волна органа: откуда (ось нефа у труб, на уровне ног), куда, длина нефа, чётность дорожек, начало, кого задела. */
+    private static final class OrganWave {
+        final Vec3 origin, dir;
+        final double length;
+        final int parity, start, lanes;
+        final Set<UUID> hit = new HashSet<>();
+
+        OrganWave(Vec3 origin, Vec3 dir, double length, int parity, int start, int lanes) {
+            this.origin = origin;
+            this.dir = dir;
+            this.length = length;
+            this.parity = parity;
+            this.start = start;
+            this.lanes = lanes;
+        }
+    }
+
+    /** Осколок плача: когда вылетит, откуда, чьего цвета. */
+    private record Shard(int at, Vec3 from, Voice voice) {
+    }
+
+    private final List<OrganWave> organ = new ArrayList<>();
+    private final List<Shard> shards = new ArrayList<>();
+    private int organIn = BossMath.ORGAN_INTERVAL * 3 / 4, tollIn = BossMath.TOLL_INTERVAL, tollStart = -1;
+    @Nullable
+    private Vec3 tollCenter;
+    private double tollRadius;
+    @Nullable
+    private BlockPos tollBell;
+
+    /** Катится ли звук органа (или светятся дорожки). */
+    public boolean organPlaying() {
+        return !organ.isEmpty();
+    }
+
+    /** Качается ли Безмолвный колокол (удар ещё впереди). */
+    public boolean tolling() {
+        return tollStart >= 0;
+    }
+
+    public int organWaves() {
+        return organ.size();
+    }
+
+    public int shardsPending() {
+        return shards.size();
+    }
+
+    /** Дирижёр в Соборе: орган и колокол по очереди, не поверх друг друга; хорал после них ждёт. */
+    private void tickCathedral(ServerLevel level) {
+        organIn--;
+        tollIn--;
+        if (organPlaying() || tolling() || heart == null) return;
+        BlockPos c = arcanum.underside.ChoirCathedral.centerOf(heart);
+        if (organIn <= 0) {
+            organIn = BossMath.ORGAN_INTERVAL;
+            tollIn = Math.max(tollIn, 160);
+            chorusIn = Math.max(chorusIn, 120);
+            organ(level, arcanum.underside.ChoirCathedral.organOrigin(c), new Vec3(0, 0, 1), arcanum.underside.ChoirCathedral.ORGAN_LENGTH);
+        } else if (tollIn <= 0) {
+            tollIn = BossMath.TOLL_INTERVAL;
+            organIn = Math.max(organIn, 160);
+            chorusIn = Math.max(chorusIn, 120);
+            toll(level, Vec3.atBottomCenterOf(arcanum.underside.ChoirCathedral.hall(c)), BossMath.TOLL_RADIUS, arcanum.underside.ChoirCathedral.bell(c));
+        }
+    }
+
+    /**
+     * Орган: Хор поёт к своду, трубы набирают воздух, по чётным дорожкам (вдоль dir от origin) светятся полосы — и
+     * катится звуковая стена; через ORGAN_GAP тиков — по нечётным.
+     */
+    public void organ(ServerLevel level, Vec3 origin, Vec3 dir, double length) {
+        organ(level, origin, dir, length, BossMath.ORGAN_LANES);
+    }
+
+    /** Орган на lanes дорожек (в Соборе — ORGAN_LANES во всю ширину нефа). */
+    public void organ(ServerLevel level, Vec3 origin, Vec3 dir, double length, int lanes) {
+        Vec3 d = dir.multiply(1, 0, 1).normalize();
+        organ.add(new OrganWave(origin, d, length, 0, tickCount, lanes));
+        organ.add(new OrganWave(origin, d, length, 1, tickCount + BossMath.ORGAN_GAP, lanes));
+        for (ChoirSinger s : members()) BossAnims.play(s, "chorus");
+        level.playSound(null, BlockPos.containing(origin), SoundEvents.NOTE_BLOCK_DIDGERIDOO.value(), SoundSource.HOSTILE, 3f, 0.5f);
+        level.playSound(null, BlockPos.containing(origin), SoundEvents.BEACON_POWER_SELECT, SoundSource.HOSTILE, 2.5f, 0.5f);
+        for (ServerPlayer p : playersAtArena(level)) p.displayClientMessage(Component.translatable("message.arcanum.choir_organ"), true);
+    }
+
+    private void tickOrgan(ServerLevel level) {
+        for (Iterator<OrganWave> it = organ.iterator(); it.hasNext(); ) {
+            OrganWave w = it.next();
+            int age = tickCount - w.start;
+            if (age < 0) continue;
+            double front = BossMath.organFront(age);
+            if (front > w.length + 1) {
+                it.remove();
+                continue;
+            }
+            Vec3 across = new Vec3(w.dir.z, 0, -w.dir.x);
+            if (age == BossMath.ORGAN_WARN) {
+                level.playSound(null, BlockPos.containing(w.origin), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.HOSTILE, 2.5f, 0.6f);
+                level.playSound(null, BlockPos.containing(w.origin), SoundEvents.NOTE_BLOCK_BASS.value(), SoundSource.HOSTILE, 3f, 0.5f);
+            }
+            if (front >= 0 && age % 3 == 0) {
+                Vec3 at = w.origin.add(w.dir.scale(Math.min(front, w.length)));
+                level.playSound(null, BlockPos.containing(at), SoundEvents.NOTE_BLOCK_DIDGERIDOO.value(), SoundSource.HOSTILE, 2f,
+                        0.5f + (float) (front / w.length) * 0.5f);
+            }
+            for (int lane = 0; lane < w.lanes; lane++) {
+                if (!BossMath.organSounds(lane, w.parity)) continue;
+                Vec3 start = w.origin.add(across.scale(BossMath.organOffset(lane, w.lanes)));
+                int color = Voice.values()[lane % 3].tint & 0xFFFFFF;
+                if (front < 0) {
+                    if (age % 4 == 0) Fx.send(level, Fx.Kind.FISSURE, start.add(0, 0.02, 0), w.dir.scale(w.length), color, 1f);
+                    if (age % 6 == 0) Fx.send(level, Fx.Kind.ORGAN, start.add(0, 2.5, 0), w.dir, color, -1f);
+                    continue;
+                }
+                Vec3 at = start.add(w.dir.scale(Math.min(front, w.length)));
+                if (age % 2 == 0) Fx.send(level, Fx.Kind.ORGAN, at, w.dir, color, (float) BossMath.ORGAN_LANE);
+                double reach = Math.max(BossMath.ORGAN_LANE, BossMath.ORGAN_SPEED + 1.5);
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(at, at).inflate(reach, 4, reach), this::foe)) {
+                    Vec3 rel = e.position().subtract(w.origin);
+                    if (BossMath.organLane(rel.dot(across), w.lanes) != lane || Math.abs(rel.dot(w.dir) - front) > BossMath.ORGAN_SPEED * 0.5 + 0.9) continue;
+                    if (Math.abs(e.getY() - w.origin.y) > 4 || !w.hit.add(e.getUUID())) continue;
+                    e.hurt(damageSources().indirectMagic(this, this), BossMath.ORGAN_DAMAGE);
+                    e.setDeltaMovement(w.dir.x * 0.9, 0.35, w.dir.z * 0.9);
+                    e.hurtMarked = true;
+                }
+            }
+        }
+    }
+
+    /**
+     * Безмолвный колокол: Хор тянется к своду, колокол качается трижды, граница круга radius у center светится; на
+     * TOLL_WARN — удар: всем в круге урон, отброс и немота. bell — сам колокол (качнуть его), может не быть.
+     */
+    public void toll(ServerLevel level, Vec3 center, double radius, @Nullable BlockPos bell) {
+        tollStart = tickCount;
+        tollCenter = center;
+        tollRadius = radius;
+        tollBell = bell == null ? null : bell.immutable();
+        for (ChoirSinger s : members()) BossAnims.play(s, "toll");
+        for (ServerPlayer p : playersAtArena(level)) p.displayClientMessage(Component.translatable("message.arcanum.choir_toll"), true);
+    }
+
+    private void tickToll(ServerLevel level) {
+        if (tollStart < 0 || tollCenter == null) return;
+        int age = tickCount - tollStart;
+        int color = Voice.SILENCER.tint & 0xFFFFFF;
+        Vec3 top = tollBell != null ? Vec3.atBottomCenterOf(tollBell) : tollCenter.add(0, 8, 0);
+        if (age < BossMath.TOLL_WARN) {
+            if (age % 20 == 0) knell(level, top, color);
+            if (age % 4 == 0) Fx.send(level, Fx.Kind.TOLL, tollCenter, Vec3.ZERO, color, (float) tollRadius);
+            return;
+        }
+        tollStart = -1;
+        Fx.send(level, Fx.Kind.TOLL, tollCenter, new Vec3(1, top.y - tollCenter.y, 0), color, (float) tollRadius);
+        level.playSound(null, BlockPos.containing(top), SoundEvents.BELL_RESONATE, SoundSource.HOSTILE, 3f, 0.5f);
+        level.playSound(null, BlockPos.containing(tollCenter), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.HOSTILE, 3f, 0.5f);
+        double h = top.y - tollCenter.y + 2;
+        for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(tollCenter, tollCenter).inflate(tollRadius + 1, h, tollRadius + 1), this::foe)) {
+            Vec3 d = e.position().subtract(tollCenter);
+            if (!BossMath.tollHits(d.horizontalDistance(), tollRadius) || d.y < -1.5) continue;
+            e.hurt(damageSources().indirectMagic(this, this), BossMath.TOLL_DAMAGE);
+            hush(e, BossMath.TOLL_HUSH);
+            e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 1));
+            Vec3 out = d.horizontalDistanceSqr() > 1e-4 ? d.multiply(1, 0, 1).normalize() : new Vec3(1, 0, 0);
+            e.setDeltaMovement(out.x * 0.9, 0.45, out.z * 0.9);
+            e.hurtMarked = true;
+        }
+    }
+
+    /** Удар колокола: качнуть настоящий колокол (если он есть), звон, кольца света вокруг него. */
+    private void knell(ServerLevel level, Vec3 top, int color) {
+        if (tollBell != null && level.getBlockState(tollBell).getBlock() instanceof net.minecraft.world.level.block.BellBlock bell) {
+            bell.attemptToRing(level, tollBell, net.minecraft.core.Direction.NORTH);
+        }
+        level.playSound(null, BlockPos.containing(top), SoundEvents.BELL_BLOCK, SoundSource.HOSTILE, 3f, 0.5f);
+        level.playSound(null, BlockPos.containing(top), SoundEvents.BELL_RESONATE, SoundSource.HOSTILE, 1.5f, 0.6f);
+        Fx.send(level, Fx.Kind.TOLL, top, Vec3.ZERO, color, -1f);
+    }
+
+    /**
+     * Плач витражей: пал голос — из каждой точки from (окна его цвета) по LAMENT_SHARDS осколков-нот его цвета в
+     * ближнего, раз в LAMENT_GAP тиков. Сколько осколков полетит.
+     */
+    public int lament(ServerLevel level, Voice voice, List<Vec3> from) {
+        Vec3 mid = Vec3.atCenterOf(home());
+        for (Vec3 p : from) {
+            for (int k = 0; k < BossMath.LAMENT_SHARDS; k++) shards.add(new Shard(tickCount + 8 + k * BossMath.LAMENT_GAP, p, voice));
+            Vec3 in = mid.subtract(p).multiply(1, 0, 1);
+            Fx.send(level, Fx.Kind.LAMENT, p, in.lengthSqr() > 1e-4 ? in.normalize() : Vec3.ZERO, voice.tint & 0xFFFFFF, 1f);
+            level.playSound(null, BlockPos.containing(p), SoundEvents.GLASS_BREAK, SoundSource.HOSTILE, 2f, 0.6f);
+        }
+        return from.size() * BossMath.LAMENT_SHARDS;
+    }
+
+    private void tickShards(ServerLevel level) {
+        for (Iterator<Shard> it = shards.iterator(); it.hasNext(); ) {
+            Shard s = it.next();
+            if (tickCount < s.at()) continue;
+            it.remove();
+            LivingEntity t = null;
+            double best = BossMath.CHOIR_RANGE * BossMath.CHOIR_RANGE;
+            for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(s.from(), s.from()).inflate(BossMath.CHOIR_RANGE), this::foe)) {
+                double dd = e.distanceToSqr(s.from()); // ближний к окну
+                if (dd < best) {
+                    best = dd;
+                    t = e;
+                }
+            }
+            if (t == null) continue;
+            level.addFreshEntity(new ChoirNote(level, this, s.from(), t, s.voice()));
+            level.playSound(null, BlockPos.containing(s.from()), SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.HOSTILE, 1.5f, 0.8f);
+        }
     }
 
     /** Собор пуст полминуты — Хор уходит, Колокольчик ложится у аналоя (п. 4.85). */
@@ -709,7 +1197,15 @@ public class ChoirSinger extends Monster implements ArenaBoss, Echo, GeoEntity {
             return;
         }
         spawnAtLocation(new ItemStack(Reg.SILENT_SHARD.get()));
-        if (!members().isEmpty()) return;
+        List<ChoirSinger> rest = members();
+        if (cathedral && heart != null && !rest.isEmpty()) { // п. 4.97: витражи павшего голоса плачут осколками
+            rest.get(0).lament(level, voice(), arcanum.underside.ChoirCathedral.windows(arcanum.underside.ChoirCathedral.centerOf(heart), voice().ordinal()));
+            for (ChoirSinger s : rest) BossAnims.play(s, "call");
+            for (ServerPlayer p : playersAtArena(level)) {
+                p.displayClientMessage(Component.translatable("message.arcanum.choir_lament", Component.translatable("entity.arcanum.choir_singer." + voice().id)), true);
+            }
+        }
+        if (!rest.isEmpty()) return;
         for (Player p : level.getEntitiesOfClass(Player.class, new AABB(home()).inflate(48))) {
             if (!(p instanceof ServerPlayer sp)) continue;
             ResearchLogic.grant(sp, RESEARCH);

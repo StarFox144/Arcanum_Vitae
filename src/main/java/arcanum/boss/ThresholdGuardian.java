@@ -9,6 +9,7 @@ import arcanum.boss.logic.BossMath;
 import arcanum.core.Config;
 import arcanum.core.Fx;
 import arcanum.core.Reg;
+import arcanum.staff.ElementSigils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ColorParticleOption;
@@ -60,17 +61,24 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 /**
  * Страж Порога (19.1; переработан в п. 4.86): живые врата — каменный исполин с аркой портала за спиной, ядром в груди
  * и парящими плитами доспеха. Босс тира 3 и вход в тир 4. 360 HP, +50 % за каждого лишнего игрока рядом.
  * <ul>
- *   <li>всегда: тяжёлый удар руками; <b>ударная волна</b> — кольцо по полу (перепрыгни); <b>Цепь Порога</b> — дальнего
- *       игрока притягивает к себе; <b>привратники</b> (по двое, на 100 % и 80 %) через связь забирают по 25 % урона;</li>
- *   <li>фаза 2 (60 %): 4 кристалла-якоря — пока цел хоть один, Страж неуязвим; руны арены жгут; <b>луч из ядра</b> низко
- *       над полом обходит арену за 3 сек (перепрыгни);</li>
- *   <li>фаза 3 (25 %): сбрасывает доспех (броня −8) и ярится (+50 % скорости), рывки, волна — двойная, <b>обвал</b> —
- *       камни падают на метки у игроков.</li>
+ *   <li>всегда: тяжёлый удар руками; <b>привратники</b> (по двое, на 100 % и 80 %, выходят из порталов) через связь
+ *       забирают по 25 % урона. Большие удары (п. 4.94) не наслаиваются — раз в 3 сек Страж выбирает один:
+ *       <b>ударная волна</b> — кольцо по полу (перепрыгни); <b>Цепь Порога</b> — дальнего притягивает к себе;
+ *       <b>разлом</b> — к цели бежит трещина, из неё растут шипы с кристаллами (уйди в сторону); <b>валун</b> — глыба
+ *       из пола летит по дуге на метку; <b>шаг сквозь Врата</b> — уходит в арку и выходит из портала за спиной цели
+ *       с ударом;</li>
+ *   <li>фаза 2 (60 %): Врата раскрываются — луч в небо и волна; 4 кристалла-якоря — пока цел хоть один, Страж
+ *       неуязвим (лучи от них к нему); руны арены жгут; <b>луч из ядра</b> низко над полом обходит арену за 3 сек
+ *       (перепрыгни), каждый второй раз — два луча навстречу; из больших — разлом и валун;</li>
+ *   <li>фаза 3 (25 %): доспех взрывается — плиты падают по арене (броня −8), ярость (+50 % скорости), рывки, волна —
+ *       двойная, разлом — тремя трещинами, <b>обвал</b> — камни на метки у игроков, <b>прыжок</b> — по высокой дуге на
+ *       метку у цели, венец шипов и волна, <b>залп плит</b> — пять плит доспеха в игроков.</li>
  * </ul>
  * Дроп — Сердце Порога, +20 Теории и запись «Порог пройден».
  */
@@ -92,6 +100,8 @@ public class ThresholdGuardian extends Monster implements Construct, Echo, GeoEn
     private static final ResourceLocation SHED_ID = ArcanumMod.rl("guardian_shed");
     public static final ResourceLocation PASSED = ArcanumMod.rl("underside/threshold_passed");
     private static final EntityDataAccessor<Integer> PHASE = SynchedEntityData.defineId(ThresholdGuardian.class, EntityDataSerializers.INT);
+    /** п. 4.94: держит валун над головой (для модели — кость boulder видна). */
+    private static final EntityDataAccessor<Boolean> HOLD = SynchedEntityData.defineId(ThresholdGuardian.class, EntityDataSerializers.BOOLEAN);
     public static final int VIOLET = 0xB070F0;
 
     /** Кольцо ударной волны по полу. */
@@ -115,9 +125,45 @@ public class ThresholdGuardian extends Monster implements Construct, Echo, GeoEn
     private final List<Ring> rings = new ArrayList<>();
     private final List<Rock> rocks = new ArrayList<>();
     private final Set<UUID> sweepHit = new HashSet<>();
-    private int slamIn = BossMath.SLAM_INTERVAL, runeIn, dashIn = BossMath.DASH_INTERVAL, idle;
-    private int chainIn = BossMath.CHAIN_INTERVAL / 2, chainAt = -1, sweepIn = 40, sweepAge = -1, rockIn = BossMath.ROCKFALL_INTERVAL / 2;
+    private int runeIn, dashIn = BossMath.DASH_INTERVAL, idle;
+    private int chainAt = -1, sweepIn = 40, sweepAge = -1, rockIn = BossMath.ROCKFALL_INTERVAL / 2;
     private float sweepStart;
+    /** п. 4.94: каждый второй луч фазы 2 — двойной (два луча навстречу, по полоборота). */
+    private int sweeps;
+    private boolean twinSweep;
+
+    // ---------- п. 4.94: выбор больших ударов, отложенные удары, разлом, Врата, прыжок ----------
+
+    /** Отложенный удар: на тике due — действие (замах уже виден в анимации). */
+    private record Pending(int due, Consumer<ServerLevel> act) {}
+
+    /** Трещина разлома: начало на полу, направление (yaw), тик, с которого растут шипы, где упёрлась, кого задела. */
+    private static final class Fissure {
+        final Vec3 start;
+        final float yaw;
+        final int grow;
+        int stop = BossMath.FISSURE_LENGTH;
+        final Set<UUID> hit = new HashSet<>();
+
+        Fissure(Vec3 start, float yaw, int grow) {
+            this.start = start;
+            this.yaw = yaw;
+            this.grow = grow;
+        }
+    }
+
+    private final List<Pending> pending = new ArrayList<>();
+    private final List<Fissure> fissures = new ArrayList<>();
+    private int moveIn = BossMath.GUARDIAN_GAP / 2, busyUntil, rootedUntil, gateReadyAt;
+    @Nullable
+    private BossMath.GuardianMove lastMove;
+    /** Портал, из которого выйдет Страж, и тик выхода. */
+    @Nullable
+    private Vec3 gateSpot;
+    private int gateAt;
+    /** Прыжок: откуда, куда, тики отрыва и приземления (leapStart < 0 — не прыгает). */
+    private Vec3 leapFrom = Vec3.ZERO, leapTo = Vec3.ZERO;
+    private int leapStart = -1, leapEnd;
     @Nullable
     private UUID chainTarget;
     private int attackAnim;
@@ -146,6 +192,7 @@ public class ThresholdGuardian extends Monster implements Construct, Echo, GeoEn
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
         builder.define(PHASE, 1);
+        builder.define(HOLD, false);
     }
 
     @Override
@@ -169,6 +216,16 @@ public class ThresholdGuardian extends Monster implements Construct, Echo, GeoEn
 
     public int phase() {
         return phase;
+    }
+
+    /** Держит валун над головой — от «вырвал из пола» до броска. */
+    public boolean holding() {
+        return entityData.get(HOLD);
+    }
+
+    /** Для отладочной сцены: показать валун в руках без броска. */
+    public void setHolding(boolean hold) {
+        entityData.set(HOLD, hold);
     }
 
     /** Доспех сброшен (фаза 3) — для модели: плиты разлетаются по орбите. */
@@ -215,9 +272,13 @@ public class ThresholdGuardian extends Monster implements Construct, Echo, GeoEn
     public void tick() {
         super.tick();
         if (level() instanceof ServerLevel level && isAlive()) {
+            tickPending(level);
             tickRings(level);
             tickSweep(level);
             tickRocks(level);
+            tickFissures(level);
+            tickGate(level);
+            tickLeap(level);
             if (tickCount % 10 == 0) tickLinks(level);
         }
     }
@@ -242,20 +303,12 @@ public class ThresholdGuardian extends Monster implements Construct, Echo, GeoEn
         } else if (++idle > BossMath.RESET_IDLE && level.getNearestPlayer(center.x, center.y, center.z, 40, false) == null) {
             reset(level);
         }
-        // замах виден заранее: кадр удара анимации совпадает с ударом (п. 4.50)
-        if (phase != 2 && slamIn == BossAnims.lead(this, 0.6) + 1 && target != null && onGround()) BossAnims.play(this, "slam");
-        if (phase != 2 && --slamIn <= 0) {
-            slamIn = phase == 3 ? BossMath.SLAM_INTERVAL_RAGE : BossMath.SLAM_INTERVAL;
-            if (target != null && onGround()) slam(level);
-        }
-        if (phase != 2 && --chainIn <= 0 && target != null) {
-            chainIn = BossMath.CHAIN_INTERVAL;
-            double d = distanceTo(target);
-            if (d > BossMath.CHAIN_MIN && d <= BossMath.CHAIN_RANGE && hasLineOfSight(target)) {
-                BossAnims.play(this, "chain");
-                chainAt = tickCount + BossMath.CHAIN_LEAD;
-                chainTarget = target.getUUID();
-            }
+        if (tickCount < rootedUntil) getNavigation().stop();
+        // п. 4.94: большие удары по очереди — замах виден заранее, кадр удара анимации совпадает с ударом (п. 4.50)
+        if (moveIn > 0) moveIn--;
+        if (moveIn <= 0 && target != null && free()) {
+            moveIn = phase == 3 ? BossMath.GUARDIAN_GAP_RAGE : phase == 2 ? BossMath.GUARDIAN_GAP_SHIELD : BossMath.GUARDIAN_GAP;
+            chooseMove(level, target);
         }
         if (tickCount == chainAt && chainTarget != null && level.getEntity(chainTarget) instanceof LivingEntity t && t.isAlive()) chain(level, t);
         if (phase == 2 && --runeIn <= 0) {
@@ -264,10 +317,14 @@ public class ThresholdGuardian extends Monster implements Construct, Echo, GeoEn
             runes.add(new long[]{home().offset(o[0], 0, o[1]).asLong(), 0});
         }
         if (phase == 2 && sweepAge < 0 && --sweepIn <= 0 && shielded()) {
-            sweepIn = BossMath.SWEEP_INTERVAL;
-            startSweep(level);
+            if (free()) {
+                sweepIn = BossMath.SWEEP_INTERVAL;
+                startSweep(level);
+            } else {
+                sweepIn = 10;
+            }
         }
-        if (phase == 3 && --dashIn <= 0 && target != null) {
+        if (phase == 3 && --dashIn <= 0 && target != null && free()) {
             dashIn = BossMath.DASH_INTERVAL;
             dash(level, target);
         }
@@ -290,6 +347,7 @@ public class ThresholdGuardian extends Monster implements Construct, Echo, GeoEn
         BossAnims.play(this, "roar");
         if (p == 2) {
             spawnAnchors(level);
+            openGates(level);
             announce(level, "message.arcanum.guardian_phase2");
         } else if (p == 3) {
             AttributeInstance speed = getAttribute(Attributes.MOVEMENT_SPEED);
@@ -303,6 +361,7 @@ public class ThresholdGuardian extends Monster implements Construct, Echo, GeoEn
             level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.DEEPSLATE_TILES.defaultBlockState()),
                     getX(), getY() + 2.5, getZ(), 80, 1.2, 1.5, 1.2, 0.3);
             level.playSound(null, blockPosition(), SoundEvents.ANVIL_DESTROY, SoundSource.HOSTILE, 1.5f, 0.5f);
+            burstArmor(level);
             announce(level, "message.arcanum.guardian_phase3");
         }
     }
@@ -331,6 +390,9 @@ public class ThresholdGuardian extends Monster implements Construct, Echo, GeoEn
             s.moveTo(getX() + Math.cos(a) * 3, getY(), getZ() + Math.sin(a) * 3, random.nextFloat() * 360f, 0f);
             s.setPersistenceRequired();
             level.addFreshEntity(s);
+            // п. 4.94: привратник выходит из портала на полу
+            Fx.send(level, Fx.Kind.GATE, s.position().add(0, 0.02, 0), Vec3.ZERO, VIOLET, 1.3f);
+            Fx.send(level, Fx.Kind.GATE, s.position().add(0, 0.02, 0), Vec3.ZERO, VIOLET, 1.2f); // TELEPORT рисует рунные круги со звездой
             level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.DEEPSLATE.defaultBlockState()),
                     s.getX(), s.getY() + 0.5, s.getZ(), 30, 0.4, 0.5, 0.4, 0.1);
         }
@@ -347,6 +409,7 @@ public class ThresholdGuardian extends Monster implements Construct, Echo, GeoEn
                 a.moveTo(p.getX() + 0.5, p.getY() + 1, p.getZ() + 0.5); // на вершине столба (он высотой ANCHOR_HEIGHT − 1)
                 level.addFreshEntity(a);
                 anchors.add(a.getUUID());
+                Fx.send(level, Fx.Kind.GATE, a.position().add(0, 0.02, 0), Vec3.ZERO, VIOLET, 1.2f);
             }
         }
     }
@@ -433,6 +496,8 @@ public class ThresholdGuardian extends Monster implements Construct, Echo, GeoEn
         sweepAge = 0;
         sweepStart = getYRot();
         sweepHit.clear();
+        twinSweep = ++sweeps % 2 == 0;
+        busyUntil = Math.max(busyUntil, tickCount + BossMath.SWEEP_TICKS + 10);
         getNavigation().stop();
         BossAnims.play(this, "sweep");
         level.playSound(null, blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.HOSTILE, 1.6f, 0.5f);
@@ -449,22 +514,25 @@ public class ThresholdGuardian extends Monster implements Construct, Echo, GeoEn
             sweepAge = -1;
             return;
         }
-        float yaw = (float) (sweepStart + BossMath.sweepAngle(sweepAge));
+        // двойной луч — два навстречу, каждый на полоборота (вместе — тот же полный круг)
+        float yaw = (float) (sweepStart + BossMath.sweepAngle(sweepAge) * (twinSweep ? 0.5 : 1));
         setYRot(yaw);
         yBodyRot = yaw;
         yHeadRot = yaw;
         setDeltaMovement(Vec3.ZERO);
         double floor = Math.floor(getY() + 0.01);
-        Vec3 dir = Vec3.directionFromRotation(0f, yaw);
-        Vec3 from = new Vec3(getX(), floor + 0.6, getZ()).add(dir.scale(0.8));
-        if (sweepAge % 2 == 0) Fx.send(level, Fx.Kind.RAY, from, dir.scale(BossMath.SWEEP_LENGTH), VIOLET, 1.4f);
-        for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(BossMath.SWEEP_LENGTH, 2, BossMath.SWEEP_LENGTH), this::foe)) {
-            if (sweepHit.contains(e.getUUID())) continue;
-            if (!BossMath.inSweep(e.getX() - getX(), e.getZ() - getZ(), yaw, e.getY() - floor)) continue;
-            sweepHit.add(e.getUUID());
-            e.hurt(damageSources().indirectMagic(this, this), BossMath.SWEEP_DAMAGE);
-            e.knockback(0.8, -dir.z, dir.x);
-            e.hurtMarked = true;
+        for (float beam : twinSweep ? new float[]{yaw, yaw + 180f} : new float[]{yaw}) {
+            Vec3 dir = Vec3.directionFromRotation(0f, beam);
+            Vec3 from = new Vec3(getX(), floor + 0.6, getZ()).add(dir.scale(0.8));
+            if (sweepAge % 2 == 0) Fx.send(level, Fx.Kind.RAY, from, dir.scale(BossMath.SWEEP_LENGTH), VIOLET, 1.4f);
+            for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(BossMath.SWEEP_LENGTH, 2, BossMath.SWEEP_LENGTH), this::foe)) {
+                if (sweepHit.contains(e.getUUID())) continue;
+                if (!BossMath.inSweep(e.getX() - getX(), e.getZ() - getZ(), beam, e.getY() - floor)) continue;
+                sweepHit.add(e.getUUID());
+                e.hurt(damageSources().indirectMagic(this, this), BossMath.SWEEP_DAMAGE);
+                e.knockback(0.8, -dir.z, dir.x);
+                e.hurtMarked = true;
+            }
         }
         sweepAge++;
     }
@@ -505,7 +573,7 @@ public class ThresholdGuardian extends Monster implements Construct, Echo, GeoEn
                 if (Math.hypot(e.getX() - at.x, e.getZ() - at.z) > BossMath.ROCKFALL_RADIUS + 0.3) continue;
                 e.hurt(damageSources().mobAttack(this), BossMath.ROCKFALL_DAMAGE);
             }
-            Fx.send(level, Fx.Kind.QUAKE, at, Vec3.ZERO, 0x8A7A64, 1.2f);
+            Fx.send(level, Fx.Kind.SHATTER, at, Vec3.ZERO, 0x8A7A64, (float) BossMath.ROCKFALL_RADIUS); // QUAKE рисует рунный круг
             level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.DEEPSLATE_TILES.defaultBlockState()), at.x, at.y + 0.5, at.z,
                     40, 0.6, 0.4, 0.6, 0.2);
             level.playSound(null, BlockPos.containing(at), SoundEvents.DEEPSLATE_BREAK, SoundSource.HOSTILE, 2f, 0.6f);
@@ -524,6 +592,14 @@ public class ThresholdGuardian extends Monster implements Construct, Echo, GeoEn
         for (ThresholdSentinel s : linked()) {
             Vec3 from = s.position().add(0, s.getBbHeight() * 0.6, 0);
             Fx.send(level, Fx.Kind.RAY, from, core.subtract(from), 0x9A6CE0, 0.35f);
+        }
+        // п. 4.94: щит фазы 2 виден — от каждого якоря к ядру тянется луч
+        if (phase == 2) {
+            for (UUID id : anchors) {
+                if (!(level.getEntity(id) instanceof RuneAnchor a) || !a.isAlive()) continue;
+                Vec3 from = a.position().add(0, 0.9, 0);
+                Fx.send(level, Fx.Kind.RAY, from, core.subtract(from), 0xC090FF, 0.5f);
+            }
         }
     }
 
@@ -563,6 +639,380 @@ public class ThresholdGuardian extends Monster implements Construct, Echo, GeoEn
         level.playSound(null, blockPosition(), SoundEvents.RAVAGER_ROAR, SoundSource.HOSTILE, 1f, 0.8f);
     }
 
+    // ---------- п. 4.94: выбор удара и новые удары ----------
+
+    /** Свободен ли для нового большого удара: прошлый закончен, не прыгает, не во Вратах, луч не идёт. */
+    public boolean free() {
+        return tickCount >= busyUntil && leapStart < 0 && gateSpot == null && sweepAge < 0;
+    }
+
+    private void later(int ticks, Consumer<ServerLevel> act) {
+        pending.add(new Pending(tickCount + Math.max(0, ticks), act));
+    }
+
+    private void tickPending(ServerLevel level) {
+        if (pending.isEmpty()) return;
+        List<Pending> due = new ArrayList<>();
+        for (Pending p : pending) if (p.due() <= tickCount) due.add(p);
+        pending.removeAll(due);
+        for (Pending p : due) if (isAlive()) p.act().accept(level);
+    }
+
+    /** Занят ударом ещё ticks тиков (и стоит на месте, если rooted). */
+    private void busy(int ticks, boolean rooted) {
+        busyUntil = Math.max(busyUntil, tickCount + ticks);
+        if (rooted) rootedUntil = Math.max(rootedUntil, tickCount + ticks);
+    }
+
+    private Vec3 center() {
+        return Vec3.atBottomCenterOf(home());
+    }
+
+    private double floorY() {
+        return Math.floor(getY() + 0.01);
+    }
+
+    private void chooseMove(ServerLevel level, LivingEntity target) {
+        double d = distanceTo(target);
+        List<BossMath.GuardianMove> moves = new ArrayList<>(BossMath.guardianMoves(echo ? 1 : phase, d, hasLineOfSight(target),
+                !echo && tickCount >= gateReadyAt));
+        if (!onGround()) moves.removeIf(m -> m == BossMath.GuardianMove.SLAM || m == BossMath.GuardianMove.LEAP || m == BossMath.GuardianMove.GATE);
+        if (moves.size() > 1) moves.remove(lastMove);
+        if (moves.isEmpty()) return;
+        perform(level, moves.get(random.nextInt(moves.size())), target);
+    }
+
+    /** Начать большой удар по цели — с анимацией замаха; сам удар — по её ключевому кадру. */
+    public void perform(ServerLevel level, BossMath.GuardianMove move, LivingEntity target) {
+        lastMove = move;
+        switch (move) {
+            case SLAM -> {
+                BossAnims.play(this, "slam");
+                int at = BossAnims.lead(this, 0.6);
+                later(at, this::slam);
+                busy(at + 12, false);
+            }
+            case CHAIN -> {
+                BossAnims.play(this, "chain");
+                chainAt = tickCount + BossMath.CHAIN_LEAD;
+                chainTarget = target.getUUID();
+                busy(BossMath.CHAIN_LEAD + 10, true);
+            }
+            case FISSURE -> {
+                BossAnims.play(this, "fissure");
+                int at = BossAnims.lead(this, 0.5);
+                UUID id = target.getUUID();
+                Vec3 aim = target.position();
+                later(at, l -> fissure(l, l.getEntity(id) instanceof LivingEntity t && t.isAlive() ? t.position() : aim));
+                busy(at + BossMath.FISSURE_WARN + 8, true);
+            }
+            case BOULDER -> {
+                BossAnims.play(this, "throw");
+                int release = BossAnims.lead(this, 1.05);
+                later(BossAnims.lead(this, 0.3), l -> {
+                    tear(l);
+                    entityData.set(HOLD, true);
+                });
+                UUID id = target.getUUID();
+                Vec3 aim = target.position();
+                later(release, l -> {
+                    entityData.set(HOLD, false);
+                    throwBoulder(l, l.getEntity(id) instanceof LivingEntity t && t.isAlive() ? t.position() : aim);
+                });
+                busy(release + 12, true);
+            }
+            case GATE -> {
+                double[] xz = BossMath.gateSpot(getX(), getZ(), target.getX(), target.getZ(), center().x, center().z);
+                gateTo(level, new Vec3(xz[0], Math.floor(target.getY() + 0.01), xz[1]));
+            }
+            case LEAP -> {
+                double[] xz = BossMath.clampToArena(target.getX(), target.getZ(), center().x, center().z);
+                leapTo(level, new Vec3(xz[0], Math.floor(target.getY() + 0.01), xz[1]));
+            }
+            case VOLLEY -> {
+                BossAnims.play(this, "volley");
+                int first = BossAnims.lead(this, 0.4);
+                for (int i = 0; i < BossMath.VOLLEY_COUNT; i++) {
+                    int n = i;
+                    later(first + i * BossMath.VOLLEY_GAP, l -> volleyPlate(l, n));
+                }
+                busy(first + BossMath.VOLLEY_COUNT * BossMath.VOLLEY_GAP + 10, true);
+            }
+        }
+    }
+
+    /**
+     * Разлом: топот — к точке aim по полу бежит трещина (в ярости — три веером), через FISSURE_WARN тиков из неё по
+     * блоку за тик растут шипы. Возвращает число трещин.
+     */
+    public int fissure(ServerLevel level, Vec3 aim) {
+        double floor = floorY();
+        float yaw = (float) Math.toDegrees(Math.atan2(-(aim.x - getX()), aim.z - getZ()));
+        int lanes = 0;
+        for (double off : BossMath.fissureLanes(echo ? 1 : phase)) {
+            float y = (float) (yaw + off);
+            Vec3 dir = Vec3.directionFromRotation(0f, y);
+            fissures.add(new Fissure(new Vec3(getX(), floor, getZ()).add(dir.scale(1.0)), y, tickCount + BossMath.FISSURE_WARN));
+            lanes++;
+        }
+        swingArms();
+        Fx.send(level, Fx.Kind.DUST, position(), VIOLET, 1.2f);
+        level.playSound(null, blockPosition(), SoundEvents.DEEPSLATE_BREAK, SoundSource.HOSTILE, 2f, 0.5f);
+        level.playSound(null, blockPosition(), SoundEvents.WARDEN_DIG, SoundSource.HOSTILE, 1.4f, 0.7f);
+        return lanes;
+    }
+
+    /** Трещин разлома сейчас (для тестов и отладки). */
+    public int fissures() {
+        return fissures.size();
+    }
+
+    private void tickFissures(ServerLevel level) {
+        for (Iterator<Fissure> it = fissures.iterator(); it.hasNext(); ) {
+            Fissure f = it.next();
+            int age = tickCount - f.grow;
+            Vec3 dir = Vec3.directionFromRotation(0f, f.yaw);
+            if (age < 0) {
+                if (age % 4 == 0) Fx.send(level, Fx.Kind.FISSURE, f.start.add(0, 0.02, 0), dir.scale(f.stop), VIOLET, 1f);
+                if (age == -BossMath.FISSURE_WARN + 1) {
+                    // трещина упирается в стену или колонну — дальше не растёт
+                    for (int k = 1; k <= BossMath.FISSURE_LENGTH; k++) {
+                        Vec3 p = f.start.add(dir.scale(k));
+                        BlockPos at = BlockPos.containing(p.x, f.start.y + 0.5, p.z);
+                        var shape = level.getBlockState(at).getCollisionShape(level, at); // мох-ковёр — не преграда
+                        if (!shape.isEmpty() && shape.max(net.minecraft.core.Direction.Axis.Y) > 0.5 || level.getBlockState(at.below()).isAir()) {
+                            f.stop = k - 1;
+                            break;
+                        }
+                    }
+                }
+                continue;
+            }
+            if (age > f.stop + 1) {
+                it.remove();
+                continue;
+            }
+            if (age >= 1 && age <= f.stop) {
+                Vec3 p = f.start.add(dir.scale(age));
+                double j = (random.nextDouble() - 0.5) * 0.5;
+                // гребень: крупный шип по оси и через шаг — шип поменьше сбоку (п. 4.94: мелкие терялись на арене)
+                ElementSigils.raiseSpike(level, p.x - dir.z * j, f.start.y, p.z + dir.x * j, 1.5f + random.nextFloat() * 0.45f + age * 0.02f,
+                        (age % 3 == 0 ? Blocks.COBBLED_DEEPSLATE : Blocks.DEEPSLATE).defaultBlockState(), Blocks.AMETHYST_BLOCK.defaultBlockState(), 22);
+                if (age % 2 == 0) {
+                    double side = (age % 4 == 0 ? 0.85 : -0.85) + j;
+                    ElementSigils.raiseSpike(level, p.x - dir.z * side, f.start.y, p.z + dir.x * side, 0.95f + random.nextFloat() * 0.3f,
+                            Blocks.TUFF.defaultBlockState(), Blocks.AMETHYST_BLOCK.defaultBlockState(), 18);
+                }
+                if (age % 2 == 1) {
+                    BlockPos at = BlockPos.containing(p);
+                    level.playSound(null, at, SoundEvents.POINTED_DRIPSTONE_LAND, SoundSource.HOSTILE, 1.4f, 0.6f + random.nextFloat() * 0.3f);
+                    level.playSound(null, at, SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.HOSTILE, 1f, 0.7f);
+                }
+            }
+            double reach = Math.min(age, f.stop);
+            AABB box = new AABB(f.start, f.start.add(dir.scale(reach))).inflate(1.5, 2.5, 1.5);
+            for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box, this::foe)) {
+                if (f.hit.contains(e.getUUID()) || e.getY() - f.start.y > 2.2) continue;
+                if (!BossMath.onFissure(e.getX() - f.start.x, e.getZ() - f.start.z, f.yaw, reach)) continue;
+                f.hit.add(e.getUUID());
+                e.hurt(damageSources().mobAttack(this), BossMath.FISSURE_DAMAGE);
+                e.setDeltaMovement(e.getDeltaMovement().add(dir.x * 0.2, 0.75, dir.z * 0.2));
+                e.hurtMarked = true;
+            }
+        }
+    }
+
+    /** Вырвать глыбу из пола (кадр анимации «бросок»): крошки и пыль у рук, треск. */
+    private void tear(ServerLevel level) {
+        Vec3 f = Vec3.directionFromRotation(0f, yBodyRot);
+        Vec3 at = new Vec3(getX() + f.x * 1.4, floorY(), getZ() + f.z * 1.4);
+        level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.DEEPSLATE_TILES.defaultBlockState()), at.x, at.y + 0.3, at.z,
+                40, 0.6, 0.2, 0.6, 0.2);
+        Fx.send(level, Fx.Kind.DUST, at, VIOLET, 1f);
+        level.playSound(null, BlockPos.containing(at), SoundEvents.DEEPSLATE_TILES_BREAK, SoundSource.HOSTILE, 2f, 0.5f);
+        level.playSound(null, BlockPos.containing(at), SoundEvents.ROOTED_DIRT_BREAK, SoundSource.HOSTILE, 1.5f, 0.6f);
+    }
+
+    /** Валун: из-над головы по дуге на точку aim (в пределах арены); там всё время полёта видна метка. */
+    public GuardianBoulder throwBoulder(ServerLevel level, Vec3 aim) {
+        double[] xz = BossMath.clampToArena(aim.x, aim.z, center().x, center().z);
+        Vec3 to = new Vec3(xz[0], Math.floor(aim.y + 0.01), xz[1]);
+        Vec3 f = Vec3.directionFromRotation(0f, yBodyRot);
+        Vec3 from = position().add(f.x * 0.6, getBbHeight() + 0.9, f.z * 0.6);
+        swingArms();
+        level.playSound(null, blockPosition(), SoundEvents.RAVAGER_ROAR, SoundSource.HOSTILE, 1.2f, 0.6f);
+        level.playSound(null, blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.HOSTILE, 1.5f, 0.5f);
+        return GuardianBoulder.launch(level, this, from, to, BossMath.BOULDER_FLIGHT, BossMath.BOULDER_ARC, false);
+    }
+
+    /**
+     * Шаг сквозь Врата: арка за спиной вспыхивает, Страж уходит в неё (неуязвим), в точке spot открывается портал;
+     * через анимацию «уход» он выходит оттуда и бьёт (8 урона в 3 блока, волна по полу).
+     */
+    public void gateTo(ServerLevel level, Vec3 spot) {
+        gateReadyAt = tickCount + BossMath.GATE_COOLDOWN;
+        BossAnims.play(this, "gate");
+        gateSpot = spot;
+        gateAt = tickCount + BossAnims.lead(this, 1.2);
+        getNavigation().stop();
+        busy(gateAt - tickCount + BossAnims.lead(this, 0.55) + 12, true);
+        level.playSound(null, blockPosition(), SoundEvents.PORTAL_TRIGGER, SoundSource.HOSTILE, 1.2f, 0.6f);
+        level.playSound(null, BlockPos.containing(spot), SoundEvents.RESPAWN_ANCHOR_CHARGE, SoundSource.HOSTILE, 1.6f, 0.5f);
+    }
+
+    /** Ушёл во Врата и ещё не вышел. */
+    public boolean inGate() {
+        return gateSpot != null && tickCount >= gateAt - 10;
+    }
+
+    private void tickGate(ServerLevel level) {
+        if (gateSpot == null) return;
+        if (tickCount < gateAt) {
+            setDeltaMovement(0, getDeltaMovement().y, 0);
+            if ((gateAt - tickCount) % 4 == 0) {
+                Fx.send(level, Fx.Kind.GATE, gateSpot.add(0, 0.02, 0), Vec3.ZERO, VIOLET, (float) BossMath.GATE_RADIUS);
+                Fx.send(level, Fx.Kind.GATE, new Vec3(getX(), floorY() + 0.02, getZ()), Vec3.ZERO, VIOLET, 1.8f);
+            }
+            return;
+        }
+        Vec3 spot = gateSpot;
+        gateSpot = null;
+        Fx.send(level, Fx.Kind.GATE, position().add(0, 0.02, 0), Vec3.ZERO, VIOLET, 1.5f);
+        teleportTo(spot.x, spot.y, spot.z);
+        getNavigation().stop();
+        Fx.send(level, Fx.Kind.GATE, spot.add(0, 0.02, 0), Vec3.ZERO, VIOLET, (float) BossMath.GATE_RADIUS + 0.5f);
+        level.playSound(null, BlockPos.containing(spot), SoundEvents.PORTAL_TRAVEL, SoundSource.HOSTILE, 0.6f, 0.7f);
+        BossAnims.play(this, "emerge");
+        later(BossAnims.lead(this, 0.55), this::gateStrike);
+    }
+
+    /** Выход из Врат: удар о пол — 8 урона в 3 блока с отбросом и волна по полу. */
+    private void gateStrike(ServerLevel level) {
+        Vec3 c = new Vec3(getX(), floorY(), getZ());
+        for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(c, c).inflate(BossMath.GATE_RADIUS + 0.5, 3, BossMath.GATE_RADIUS + 0.5), this::foe)) {
+            if (Math.hypot(e.getX() - c.x, e.getZ() - c.z) > BossMath.GATE_RADIUS + 0.3) continue;
+            e.hurt(damageSources().mobAttack(this), BossMath.GATE_DAMAGE);
+            Vec3 away = e.position().subtract(c).multiply(1, 0, 1);
+            away = away.lengthSqr() < 1e-4 ? Vec3.ZERO : away.normalize();
+            e.setDeltaMovement(e.getDeltaMovement().add(away.x * 0.9, 0.6, away.z * 0.9));
+            e.hurtMarked = true;
+        }
+        rings.add(new Ring(c, tickCount, new HashSet<>()));
+        Fx.send(level, Fx.Kind.SLAM, position(), VIOLET, 1.1f);
+        Fx.send(level, Fx.Kind.SHATTER, c, Vec3.ZERO, VIOLET, (float) BossMath.GATE_RADIUS);
+        swingArms();
+        level.playSound(null, blockPosition(), Reg.sfx("fx.slam"), SoundSource.HOSTILE, 1.6f, 0.8f);
+    }
+
+    /**
+     * Прыжок (фаза 3): присед — по высокой дуге на точку spot (метка видна весь прыжок) — удар: 12 урона в 4 блока,
+     * отброс, венец шипов и волна по полу.
+     */
+    public void leapTo(ServerLevel level, Vec3 spot) {
+        BossAnims.play(this, "leap");
+        int launch = BossAnims.lead(this, 0.6), land = BossAnims.lead(this, 1.6);
+        leapTo = spot;
+        leapStart = tickCount + launch;
+        leapEnd = tickCount + land;
+        getNavigation().stop();
+        busy(land + 14, true);
+        Fx.send(level, Fx.Kind.AIM, spot.add(0, 0.02, 0), Vec3.ZERO, VIOLET, (float) BossMath.LEAP_RADIUS);
+        level.playSound(null, blockPosition(), SoundEvents.RAVAGER_ROAR, SoundSource.HOSTILE, 1.4f, 0.5f);
+    }
+
+    /** В прыжке (от замаха до приземления). */
+    public boolean leaping() {
+        return leapStart >= 0;
+    }
+
+    private void tickLeap(ServerLevel level) {
+        if (leapStart < 0) return;
+        if ((leapEnd - tickCount) % 4 == 0) Fx.send(level, Fx.Kind.AIM, leapTo.add(0, 0.02, 0), Vec3.ZERO, VIOLET, (float) BossMath.LEAP_RADIUS);
+        if (tickCount < leapStart) {
+            setDeltaMovement(0, getDeltaMovement().y, 0);
+            return;
+        }
+        if (tickCount == leapStart) {
+            leapFrom = position();
+            setNoGravity(true);
+            Fx.send(level, Fx.Kind.SHATTER, new Vec3(getX(), floorY(), getZ()), Vec3.ZERO, 0x9A8A74, 1.6f);
+            level.playSound(null, blockPosition(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 0.8f, 1.2f);
+        }
+        double t = (double) (tickCount - leapStart) / Math.max(1, leapEnd - leapStart);
+        Vec3 p = leapFrom.lerp(leapTo, Math.min(1, t)).add(0, BossMath.arc(t, BossMath.LEAP_HEIGHT), 0);
+        setPos(p.x, p.y, p.z);
+        setDeltaMovement(Vec3.ZERO);
+        if (t < 1) return;
+        leapStart = -1;
+        setNoGravity(false);
+        land(level);
+    }
+
+    private void land(ServerLevel level) {
+        Vec3 c = new Vec3(getX(), floorY(), getZ());
+        for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(c, c).inflate(BossMath.LEAP_RADIUS + 0.5, 3, BossMath.LEAP_RADIUS + 0.5), this::foe)) {
+            if (Math.hypot(e.getX() - c.x, e.getZ() - c.z) > BossMath.LEAP_RADIUS + 0.3) continue;
+            e.hurt(damageSources().mobAttack(this), BossMath.LEAP_DAMAGE);
+            Vec3 away = e.position().subtract(c).multiply(1, 0, 1);
+            away = away.lengthSqr() < 1e-4 ? Vec3.ZERO : away.normalize();
+            e.setDeltaMovement(e.getDeltaMovement().add(away.x * 1.1, 0.7, away.z * 1.1));
+            e.hurtMarked = true;
+        }
+        // венец шипов вокруг места удара и волна по полу
+        for (int i = 0; i < 12; i++) {
+            double a = Math.PI * 2 * i / 12 + random.nextDouble() * 0.2;
+            double r = BossMath.LEAP_CROWN + (random.nextDouble() - 0.5) * 0.4;
+            ElementSigils.raiseSpike(level, c.x + Math.cos(a) * r, c.y, c.z + Math.sin(a) * r, 1.2f + random.nextFloat() * 0.4f,
+                    Blocks.DEEPSLATE.defaultBlockState(), Blocks.AMETHYST_BLOCK.defaultBlockState(), 26);
+        }
+        rings.add(new Ring(c, tickCount + 4, new HashSet<>()));
+        swingArms();
+        Fx.send(level, Fx.Kind.SLAM, position(), VIOLET, 1.4f);
+        Fx.send(level, Fx.Kind.SHATTER, c, Vec3.ZERO, VIOLET, (float) BossMath.LEAP_RADIUS);
+        level.playSound(null, blockPosition(), Reg.sfx("fx.slam"), SoundSource.HOSTILE, 2f, 0.7f);
+        level.playSound(null, blockPosition(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 1.4f, 0.6f);
+    }
+
+    /** Плита залпа n: в игрока по очереди (с упреждением), из кольца над плечами. */
+    private void volleyPlate(ServerLevel level, int n) {
+        List<Player> foes = level.getEntitiesOfClass(Player.class, new AABB(home()).inflate(BossMath.LEASH, 8, BossMath.LEASH), this::foe);
+        LivingEntity t = foes.isEmpty() ? getTarget() : foes.get(n % foes.size());
+        if (t == null) return;
+        Vec3 aim = t.position().add(t.getDeltaMovement().multiply(1, 0, 1).scale(BossMath.PLATE_FLIGHT * 0.6));
+        launchPlate(level, aim, n);
+    }
+
+    /** Плита доспеха летит из кольца над плечами (место n из пяти) на точку aim (в пределах арены). */
+    public GuardianBoulder launchPlate(ServerLevel level, Vec3 aim, int n) {
+        double[] xz = BossMath.clampToArena(aim.x, aim.z, center().x, center().z);
+        Vec3 to = new Vec3(xz[0], Math.floor(aim.y + 0.01), xz[1]);
+        double a = Math.toRadians(yBodyRot) + Math.PI * 2 * n / BossMath.VOLLEY_COUNT;
+        Vec3 from = position().add(Math.cos(a) * 2.0, getBbHeight() * 0.85, Math.sin(a) * 2.0);
+        level.playSound(null, blockPosition(), SoundEvents.TRIDENT_THROW.value(), SoundSource.HOSTILE, 1.2f, 0.5f);
+        return GuardianBoulder.launch(level, this, from, to, BossMath.PLATE_FLIGHT, BossMath.PLATE_ARC, true);
+    }
+
+    /** Фаза 2: Врата раскрываются — луч из ядра в небо, вспышка, волна по полу отбрасывает всех. */
+    private void openGates(ServerLevel level) {
+        Vec3 core = position().add(0, getBbHeight() * 0.55, 0);
+        for (int i = 0; i < 4; i++) later(i * 5, l -> Fx.send(l, Fx.Kind.RAY, core, new Vec3(0, 16, 0), 0xC090FF, 1.8f));
+        Fx.send(level, Fx.Kind.GATE, new Vec3(getX(), floorY() + 0.02, getZ()), Vec3.ZERO, VIOLET, 4f);
+        rings.add(new Ring(new Vec3(getX(), floorY(), getZ()), tickCount + 6, new HashSet<>()));
+        level.playSound(null, blockPosition(), SoundEvents.BEACON_POWER_SELECT, SoundSource.HOSTILE, 2f, 0.5f);
+    }
+
+    /** Фаза 3: доспех взрывается — восемь плит разлетаются по арене и падают на метки. */
+    private void burstArmor(ServerLevel level) {
+        for (int i = 0; i < 8; i++) {
+            double a = Math.PI * 2 * (i + random.nextDouble() * 0.5) / 8, r = 5 + random.nextDouble() * 4;
+            Vec3 c = center();
+            Vec3 to = new Vec3(getX() + Math.cos(a) * r, floorY(), getZ() + Math.sin(a) * r);
+            double[] xz = BossMath.clampToArena(to.x, to.z, c.x, c.z);
+            Vec3 from = position().add(Math.cos(a) * 1.2, getBbHeight() * 0.6, Math.sin(a) * 1.2);
+            GuardianBoulder.launch(level, this, from, new Vec3(xz[0], to.y, xz[1]), BossMath.PLATE_FLIGHT + 4, 3.5, true);
+        }
+    }
+
     /** Без игроков — бой сбрасывается: полное здоровье, фаза 1, якоря, руны, волны и метки убраны, доспех на месте. */
     public void reset(ServerLevel level) {
         idle = 0;
@@ -574,6 +1024,14 @@ public class ThresholdGuardian extends Monster implements Construct, Echo, GeoEn
         rings.clear();
         rocks.clear();
         sweepAge = -1;
+        pending.clear();
+        fissures.clear();
+        entityData.set(HOLD, false);
+        gateSpot = null;
+        if (leapStart >= 0) setNoGravity(false);
+        leapStart = -1;
+        busyUntil = rootedUntil = 0;
+        moveIn = BossMath.GUARDIAN_GAP / 2;
         AttributeInstance speed = getAttribute(Attributes.MOVEMENT_SPEED);
         if (speed != null) speed.removeModifier(RAGE_ID);
         AttributeInstance armor = getAttribute(Attributes.ARMOR);
@@ -586,6 +1044,8 @@ public class ThresholdGuardian extends Monster implements Construct, Echo, GeoEn
     @Override
     public boolean hurt(DamageSource source, float amount) {
         if (source.is(DamageTypeTags.IS_FALL)) return false;
+        // п. 4.94: ушёл во Врата — удары проходят сквозь пустоту
+        if (inGate() && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return false;
         if (!level().isClientSide && shielded() && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
             if (level() instanceof ServerLevel level && source.getEntity() instanceof Player) {
                 level.sendParticles(Reg.ESSENCE_PARTICLE.get(), getX(), getY() + 1.5, getZ(), 10, 0.6, 0.8, 0.6, 0.05);
@@ -609,7 +1069,14 @@ public class ThresholdGuardian extends Monster implements Construct, Echo, GeoEn
     public void die(DamageSource source) {
         boolean wasAlive = !isRemoved() && !dead;
         super.die(source);
-        if (!wasAlive || echo || !(level() instanceof ServerLevel level)) return;
+        if (!wasAlive || !(level() instanceof ServerLevel level)) return;
+        // п. 4.94: Врата гаснут — вспышка, обломки доспеха и арки разлетаются, пол вздрагивает
+        Fx.send(level, Fx.Kind.BOSS_DEATH, position(), Vec3.ZERO, VIOLET, 1.4f);
+        Fx.send(level, Fx.Kind.SHATTER, position(), Vec3.ZERO, VIOLET, 4f);
+        level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.OBSIDIAN.defaultBlockState()), getX(), getY() + 2.5, getZ(),
+                60, 1.2, 1.6, 1.2, 0.25);
+        level.playSound(null, blockPosition(), SoundEvents.RESPAWN_ANCHOR_DEPLETE.value(), SoundSource.HOSTILE, 2f, 0.5f);
+        if (echo) return;
         spawnAtLocation(new ItemStack(Reg.THRESHOLD_HEART.get()));
         Set<ServerPlayer> winners = new HashSet<>(bar.getPlayers());
         for (Player p : level.getEntitiesOfClass(Player.class, new AABB(home()).inflate(48))) {
@@ -662,7 +1129,7 @@ public class ThresholdGuardian extends Monster implements Construct, Echo, GeoEn
 
     @Override
     public boolean doHurtTarget(Entity entity) {
-        if (sweeping()) return false;
+        if (sweeping() || inGate() || leaping()) return false;
         swingArms();
         BossAnims.play(this, "attack");
         return super.doHurtTarget(entity);

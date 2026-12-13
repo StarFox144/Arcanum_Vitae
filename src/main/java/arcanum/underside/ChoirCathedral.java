@@ -64,6 +64,40 @@ public final class ChoirCathedral {
         return center.offset(0, 1, -2);
     }
 
+    /** Середина Собора по его аналою (обратное к {@link #lectern}). */
+    public static BlockPos centerOf(BlockPos lectern) {
+        return lectern.offset(0, -3, 18);
+    }
+
+    /** п. 4.97: Безмолвный колокол на цепи над кругом Хора. */
+    public static BlockPos bell(BlockPos center) {
+        return hall(center).above(vault(0) - 2);
+    }
+
+    /** п. 4.97: откуда катится звук органа — ось нефа у труб, на уровне ног; длина — до южного края нефа. */
+    public static Vec3 organOrigin(BlockPos center) {
+        return new Vec3(center.getX() + 0.5, center.getY() + 1, center.getZ() + NAVE_N + 1.5);
+    }
+
+    public static final double ORGAN_LENGTH = NAVE_S - NAVE_N - 1;
+
+    /**
+     * п. 4.97: витражи цвета голоса voice (0 — голубой Глушителя, 1 — фиолетовый Вестника, 2 — лаймовый Целителя):
+     * точки в нефе у середины каждого окна.
+     */
+    public static List<Vec3> windows(BlockPos center, int voice) {
+        List<Vec3> out = new java.util.ArrayList<>();
+        int k = 0;
+        for (int z = NAVE_N + 7; z <= NAVE_S - 4; z += 6, k++) {
+            for (int sx : new int[]{-1, 1}) {
+                if ((k + (sx > 0 ? 1 : 0)) % 3 != voice) continue;
+                double face = sx > 0 ? center.getX() + NAVE_HALF + 1 : center.getX() - NAVE_HALF;
+                out.add(new Vec3(face - sx * 0.4, center.getY() + 5.5, center.getZ() + z + 0.5));
+            }
+        }
+        return out;
+    }
+
     /** Высота свода над полом на расстоянии |dx| от оси нефа: стрельчатая арка. */
     static int vault(int dx) {
         return 10 + (int) Math.floor((NAVE_HALF - Math.abs(dx)) * 0.75);
@@ -83,6 +117,101 @@ public final class ChoirCathedral {
     public static void ensure(ServerLevel level, BlockPos center) {
         for (int cx = -2; cx <= 2; cx++) for (int cz = -2; cz <= 2; cz++) level.getChunk((center.getX() >> 4) + cx, (center.getZ() >> 4) + cz);
         if (!built(level, center)) build(level, center);
+        else if (!decorated(level, center)) decorate(level, center); // Собор из мира до п. 4.97
+    }
+
+    /** п. 4.97: убран ли Собор по-новому — в середине розы над входом витраж шёпота. */
+    public static boolean decorated(ServerLevel level, BlockPos center) {
+        return level.getBlockState(center.offset(0, 9, NAVE_S + 1)).is(Reg.CHOIR_GLASS_WHISPER.get());
+    }
+
+    /** Витражи голосов по номеру голоса (0 — тишина, 1 — шёпот, 2 — гимн). */
+    private static BlockState voiceGlass(int voice) {
+        return (voice == 0 ? Reg.CHOIR_GLASS_SILENCE : voice == 1 ? Reg.CHOIR_GLASS_WHISPER : Reg.CHOIR_GLASS_HYMN).get().defaultBlockState();
+    }
+
+    /** Верх труб органа по |dx| от оси: башня в середине, плоскости ниже, боковые башни, низкие края — всё под сводом. */
+    private static final int[] ORGAN_TOP = {14, 13, 11, 10, 10, 11, 10, 8, 7};
+
+    /**
+     * п. 4.97: убранство Собора. Колонны — пучком (база 3×3, ствол из пяти, аметистовая капитель 3×3, пята — до ребра
+     * свода): за ними прячутся от фанфары. Орган — трубы из кварцевых столбов башнями перед корпусом тёмного дуба; у
+     * аналоя — костры душ. Витражи по стенам и роза над входом — свои светящиеся стёкла голосов (мозаика без рамки на
+     * блоке). Граница круга Хора (её не переступить под ударом колокола) — белая кайма с фонарями. К югу от круга —
+     * скамьи по обе стороны прохода с дорожкой. Невидимый свет у органа и под сводом.
+     */
+    public static void decorate(ServerLevel level, BlockPos center) {
+        BlockState air = Blocks.AIR.defaultBlockState(), calcite = Blocks.CALCITE.defaultBlockState(), amethyst = Blocks.AMETHYST_BLOCK.defaultBlockState();
+        BlockState deep = Blocks.POLISHED_DEEPSLATE.defaultBlockState();
+        // колонны пучком
+        for (int z = NAVE_N + 4; z <= NAVE_S - 2; z += 6) {
+            for (int sx : new int[]{-7, 7}) {
+                for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+                    int x = sx + dx;
+                    level.setBlock(center.offset(x, 1, z + dz), deep, 2);
+                    for (int dy = 2; dy <= 9; dy++) level.setBlock(center.offset(x, dy, z + dz), Math.abs(dx) + Math.abs(dz) <= 1 ? calcite : air, 2);
+                    level.setBlock(center.offset(x, 10, z + dz), amethyst, 2);
+                    for (int dy = 11; dy <= vault(x); dy++) level.setBlock(center.offset(x, dy, z + dz), deep, 2);
+                }
+            }
+        }
+        // орган: у стены — корпус тёмного дуба (на ступень выше труб, по верху — золото над башнями, плиты над плоскостями),
+        // перед ним — трубы из кварцевых столбов: тёмная подошва, резной пояс губ, ствол; каждая вторая выдвинута на блок —
+        // по стыкам тени, трубы не сливаются в стену (а зазоры между ними читались бы прутьями); у аналоя — костры душ
+        BlockState oak = Blocks.DARK_OAK_PLANKS.defaultBlockState(), pipe = Blocks.QUARTZ_PILLAR.defaultBlockState();
+        for (int dx = -8; dx <= 8; dx++) {
+            int a = Math.abs(dx), base = a <= 5 ? 3 : 2, top = ORGAN_TOP[a];
+            boolean tower = a <= 1 || a == 5;
+            for (int dy = base; dy <= vault(dx); dy++) for (int dz = 0; dz <= 2; dz++) level.setBlock(center.offset(dx, dy, NAVE_N + dz), air, 2);
+            int pz = NAVE_N + 1 + a % 2;
+            for (int dy = base; dy <= top + 1; dy++) level.setBlock(center.offset(dx, dy, NAVE_N), oak, 2);
+            if (top + 2 <= vault(dx)) {
+                level.setBlock(center.offset(dx, top + 2, NAVE_N), tower ? Blocks.GOLD_BLOCK.defaultBlockState() : Blocks.DARK_OAK_SLAB.defaultBlockState(), 2);
+            }
+            if (pz > NAVE_N + 1) for (int dy = base; dy <= top; dy++) level.setBlock(center.offset(dx, dy, NAVE_N + 1), oak, 2);
+            level.setBlock(center.offset(dx, base, pz), Blocks.POLISHED_BLACKSTONE.defaultBlockState(), 2);
+            level.setBlock(center.offset(dx, base + 1, pz), Blocks.CHISELED_QUARTZ_BLOCK.defaultBlockState(), 2);
+            for (int dy = base + 2; dy <= top; dy++) level.setBlock(center.offset(dx, dy, pz), pipe, 2);
+        }
+        for (int dx : new int[]{-4, 4}) level.setBlock(center.offset(dx, 3, -18), Blocks.SOUL_CAMPFIRE.defaultBlockState(), 3);
+        // витражи между колоннами: стекло голоса, верх стрельчатый — светлое стекло; три цвета голосов по очереди
+        BlockState pale = Reg.CHOIR_GLASS_PALE.get().defaultBlockState();
+        int k = 0;
+        for (int z = NAVE_N + 7; z <= NAVE_S - 4; z += 6, k++) {
+            for (int sx : new int[]{-1, 1}) {
+                BlockState g = voiceGlass((k + (sx > 0 ? 1 : 0)) % 3);
+                for (int w = -1; w <= 1; w++) for (int dy = 3; dy <= 7; dy++) {
+                    level.setBlock(center.offset(sx * (NAVE_HALF + 1), dy, z + w), dy == 7 && w != 0 ? pale : g, 2);
+                }
+                level.setBlock(center.offset(sx * (NAVE_HALF + 1), 8, z), pale, 2);
+            }
+        }
+        // роза над входом: кольца витражей (шёпот, тишина, гимн, светлая кайма)
+        for (int dx = -5; dx <= 5; dx++) for (int dy = -5; dy <= 5; dy++) {
+            double d = Math.sqrt(dx * dx + dy * dy);
+            if (d > 4.6) continue;
+            level.setBlock(center.offset(dx, 9 + dy, NAVE_S + 1), d < 1.3 ? voiceGlass(1) : d < 2.4 ? voiceGlass(0) : d < 3.5 ? voiceGlass(2) : pale, 2);
+        }
+        // невидимый свет: у органа и вдоль нефа под сводом (в Соборе было темно)
+        BlockState light = Blocks.LIGHT.defaultBlockState().setValue(net.minecraft.world.level.block.LightBlock.LEVEL, 12);
+        for (int sx : new int[]{-3, 3}) level.setBlock(center.offset(sx, 7, NAVE_N + 3), light, 2);
+        level.setBlock(center.offset(0, 12, NAVE_N + 3), light, 2);
+        for (int z = -10; z <= 10; z += 10) for (int sx : new int[]{-4, 4}) level.setBlock(center.offset(sx, 9, z), light, 2);
+        // граница круга Хора — белая кайма, фонари остаются
+        BlockPos hall = hall(center).below();
+        for (int dx = -NAVE_HALF; dx <= NAVE_HALF; dx++) for (int dz = -13; dz <= 9; dz++) {
+            double d = Math.sqrt(dx * dx + dz * dz);
+            if (d >= 8.5 && d < 9.5 && Math.floorMod(dx + dz, 3) != 0) level.setBlock(hall.offset(dx, 0, dz), Blocks.SMOOTH_QUARTZ.defaultBlockState(), 2);
+        }
+        // скамьи лицом к алтарю и дорожка по проходу
+        BlockState pew = Blocks.DARK_OAK_STAIRS.defaultBlockState().setValue(net.minecraft.world.level.block.StairBlock.FACING, Direction.SOUTH);
+        for (int z = 9; z <= 15; z += 2) {
+            for (int x = 2; x <= 5; x++) {
+                level.setBlock(center.offset(x, 1, z), pew, 2);
+                level.setBlock(center.offset(-x, 1, z), pew, 2);
+            }
+        }
+        for (int z = 8; z <= NAVE_S; z++) for (int x = -1; x <= 1; x++) level.setBlock(center.offset(x, 1, z), Blocks.PURPLE_CARPET.defaultBlockState(), 2);
     }
 
     public static void build(ServerLevel level, BlockPos center) {
@@ -123,34 +252,11 @@ public final class ChoirCathedral {
             }
             for (int dx = -NAVE_HALF; dx <= NAVE_HALF; dx++) level.setBlock(center.offset(dx, vault(dx) + 1, z), ether, 2);
         }
-        // витражи между колоннами: стекло в стене, за ним — морской фонарь; три цвета голосов по очереди
-        BlockState[] glass = {Blocks.LIGHT_BLUE_STAINED_GLASS.defaultBlockState(), Blocks.PURPLE_STAINED_GLASS.defaultBlockState(),
-                Blocks.LIME_STAINED_GLASS.defaultBlockState()};
-        int k = 0;
-        for (int z = NAVE_N + 7; z <= NAVE_S - 4; z += 6, k++) {
-            for (int sx : new int[]{-1, 1}) {
-                BlockState g = glass[(k + (sx > 0 ? 1 : 0)) % 3];
-                for (int w = -1; w <= 1; w++) for (int dy = 3; dy <= 7; dy++) {
-                    level.setBlock(center.offset(sx * (NAVE_HALF + 1), dy, z + w), g, 2);
-                    level.setBlock(center.offset(sx * (NAVE_HALF + 2), dy, z + w), lantern, 2);
-                }
-                level.setBlock(center.offset(sx * (NAVE_HALF + 1), 8, z), g, 2);
-                level.setBlock(center.offset(sx * (NAVE_HALF + 2), 8, z), lantern, 2);
-            }
-        }
-        // алтарная часть: две ступени, аналой, «трубы органа» и свечи-стержни
+        // алтарная часть: две ступени и аналой (витражи, орган и костры — в decorate)
         for (int dx = -8; dx <= 8; dx++) for (int dz = NAVE_N; dz <= APSE_Z; dz++) {
             level.setBlock(center.offset(dx, 1, dz), masonry, 2);
             if (Math.abs(dx) <= 5 && dz <= APSE_Z - 2) level.setBlock(center.offset(dx, 2, dz), masonry, 2);
         }
-        for (int dx = -8; dx <= 8; dx += 1) {
-            if (dx == 0) continue;
-            int h = 4 + (8 - Math.abs(dx)) / 2 + (Math.abs(dx) % 2);
-            int base = Math.abs(dx) <= 5 ? 3 : 2;
-            for (int dy = base; dy < 3 + h; dy++) level.setBlock(center.offset(dx, dy, NAVE_N), Math.abs(dx) % 2 == 0 ? amethyst : calcite, 2);
-            level.setBlock(center.offset(dx, 3 + h, NAVE_N), Blocks.END_ROD.defaultBlockState(), 2);
-        }
-        for (int dx : new int[]{-4, 4}) level.setBlock(center.offset(dx, 3, -18), Blocks.END_ROD.defaultBlockState(), 2);
         level.setBlock(lectern(center), Reg.CHOIR_LECTERN.get().defaultBlockState(), 3);
         // Безмолвный колокол на цепях над кругом Хора и люстры-фонари вдоль нефа
         BlockPos top = hall(center).above(vault(0) - 2);
@@ -179,6 +285,7 @@ public final class ChoirCathedral {
         }
         for (int dx = -2; dx <= 1; dx++) level.setBlock(center.offset(dx, 4, FRAME_Z), ether, 2);
         for (int dx = -1; dx <= 0; dx++) for (int dy = 1; dy <= 3; dy++) level.setBlock(center.offset(dx, dy, FRAME_Z), air, 2);
+        decorate(level, center);
     }
 
     /** Вход в Собор: построен, точка возврата запомнена (Сундук потерь и путь домой — как у Изнанки). */

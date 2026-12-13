@@ -60,6 +60,121 @@ public final class BossMath {
     /** Фаза 3: доспех сброшен — броня −8. */
     public static final double SHED_ARMOR = 8;
 
+    // ---------- п. 4.94: разлом, валун, шаг сквозь Врата, прыжок, залп плит; выбор удара ----------
+
+    /** Пол арены «Порог» (п. 4.94): круг радиуса 17; удары, что переносят Стража или камни, держатся в пределах 15. */
+    public static final double ARENA_RADIUS = 15;
+    /**
+     * Большие удары не наслаиваются: раз в GUARDIAN_GAP тиков (в ярости — короче, в фазе 2 — длиннее) Страж выбирает
+     * один из доступных ({@link #guardianMoves}), не повторяя прошлый.
+     */
+    public static final int GUARDIAN_GAP = 64, GUARDIAN_GAP_RAGE = 44, GUARDIAN_GAP_SHIELD = 80;
+    /**
+     * Разлом: топот — по полу к цели бежит светящаяся трещина (FISSURE_WARN тиков), затем из неё по блоку за тик
+     * вырастают каменные шипы с кристаллами на 14 блоков: 8 урона и подброс (уйди в сторону). В ярости — три трещины веером.
+     */
+    public static final int FISSURE_WARN = 16, FISSURE_LENGTH = 14;
+    public static final double FISSURE_HALF_WIDTH = 0.9, FISSURE_FAN = 24;
+    public static final float FISSURE_DAMAGE = 8f;
+    /**
+     * Валун: Страж вырывает глыбу из пола и бросает в дальнего (от 7 блоков) по дуге; там, куда упадёт, видна метка.
+     * Полёт 22 тика, высота дуги 5; удар — 10 урона в 2.5 блока и отброс.
+     */
+    public static final int BOULDER_FLIGHT = 22;
+    public static final double BOULDER_MIN = 7, BOULDER_RANGE = 22, BOULDER_ARC = 5, BOULDER_RADIUS = 2.5;
+    public static final float BOULDER_DAMAGE = 10f;
+    /**
+     * Шаг сквозь Врата: Страж уходит в арку за спиной, за спиной цели открывается портал (метка видна GATE_SINK тиков),
+     * оттуда он выходит с ударом: 8 урона в 3 блока и волна по полу. Не чаще раза в 13 сек.
+     */
+    public static final int GATE_SINK = 24, GATE_COOLDOWN = 260;
+    public static final double GATE_MIN = 5, GATE_BEHIND = 3, GATE_RADIUS = 3;
+    public static final float GATE_DAMAGE = 8f;
+    /**
+     * Прыжок (фаза 3): присед — прыжок к цели по высокой дуге (метка у цели видна весь прыжок) — приземление: 12 урона
+     * в 4 блока, отброс, вокруг вырастает венец шипов радиуса 3 и бежит волна.
+     */
+    public static final double LEAP_HEIGHT = 7, LEAP_RADIUS = 4, LEAP_CROWN = 3;
+    public static final float LEAP_DAMAGE = 12f;
+    /** Залп плит (фаза 3): сброшенные плиты доспеха летят в игроков одна за другой — 5 урона в 1.3 блока каждая. */
+    public static final int VOLLEY_COUNT = 5, VOLLEY_GAP = 4, PLATE_FLIGHT = 14;
+    public static final double PLATE_ARC = 2, PLATE_RADIUS = 1.3;
+    public static final float PLATE_DAMAGE = 5f;
+
+    /** Большие удары Стража. */
+    public enum GuardianMove { SLAM, FISSURE, CHAIN, BOULDER, GATE, LEAP, VOLLEY }
+
+    /**
+     * Какие большие удары доступны: фаза, расстояние до цели, видна ли она, готов ли шаг сквозь Врата. В фазе 2 Страж
+     * стоит под щитом якорей — только разлом и валун (луч из ядра идёт своим счётом); в фазе 3 — ещё прыжок и залп.
+     */
+    public static java.util.List<GuardianMove> guardianMoves(int phase, double dist, boolean sees, boolean gateReady) {
+        var moves = new java.util.ArrayList<GuardianMove>();
+        if (phase != 2) moves.add(GuardianMove.SLAM);
+        moves.add(GuardianMove.FISSURE);
+        if (phase != 2 && sees && dist > CHAIN_MIN && dist <= CHAIN_RANGE) moves.add(GuardianMove.CHAIN);
+        if (sees && dist >= BOULDER_MIN && dist <= BOULDER_RANGE) moves.add(GuardianMove.BOULDER);
+        if (phase != 2 && gateReady && dist >= GATE_MIN) moves.add(GuardianMove.GATE);
+        if (phase == 3) {
+            moves.add(GuardianMove.LEAP);
+            moves.add(GuardianMove.VOLLEY);
+        }
+        return moves;
+    }
+
+    /** Точка на дуге броска: доля полёта t (0…1), высота дуги h над прямой — 4·h·t·(1 − t). */
+    public static double arc(double t, double h) {
+        double c = Math.max(0, Math.min(1, t));
+        return 4 * h * c * (1 - c);
+    }
+
+    /**
+     * Задевает ли трещина разлома точку (dx, dz) от её начала: трещина смотрит по yaw (0 — юг, +z), уже выросла на reach
+     * блоков, ширина — FISSURE_HALF_WIDTH в обе стороны.
+     */
+    public static boolean onFissure(double dx, double dz, double yaw, double reach) {
+        double fx = -Math.sin(Math.toRadians(yaw)), fz = Math.cos(Math.toRadians(yaw));
+        double along = dx * fx + dz * fz, across = Math.abs(-dx * fz + dz * fx);
+        return along > -0.5 && along <= reach + 0.5 && across <= FISSURE_HALF_WIDTH;
+    }
+
+    /** Направления трещин разлома (градусы к направлению на цель): одна, в ярости — три веером. */
+    public static double[] fissureLanes(int phase) {
+        return phase == 3 ? new double[]{-FISSURE_FAN, 0, FISSURE_FAN} : new double[]{0};
+    }
+
+    /**
+     * Куда выйти из Врат: на GATE_BEHIND за спиной цели (от Стража через цель), но не дальше ARENA_RADIUS от центра
+     * (cx, cz). Возвращает {x, z}.
+     */
+    public static double[] gateSpot(double gx, double gz, double tx, double tz, double cx, double cz) {
+        double dx = tx - gx, dz = tz - gz, len = Math.hypot(dx, dz);
+        if (len < 1e-3) {
+            dx = 1;
+            dz = 0;
+            len = 1;
+        }
+        double x = tx + dx / len * GATE_BEHIND, z = tz + dz / len * GATE_BEHIND;
+        double ox = x - cx, oz = z - cz, d = Math.hypot(ox, oz);
+        if (d > ARENA_RADIUS) {
+            x = cx + ox / d * ARENA_RADIUS;
+            z = cz + oz / d * ARENA_RADIUS;
+        }
+        return new double[]{x, z};
+    }
+
+    /** Точку броска — в пределах арены: если дальше ARENA_RADIUS от центра, придвинуть к нему. Возвращает {x, z}. */
+    public static double[] clampToArena(double x, double z, double cx, double cz) {
+        return clampTo(x, z, cx, cz, ARENA_RADIUS);
+    }
+
+    /** Точка (x, z), притянутая внутрь круга радиуса r вокруг (cx, cz). */
+    public static double[] clampTo(double x, double z, double cx, double cz, double r) {
+        double ox = x - cx, oz = z - cz, d = Math.hypot(ox, oz);
+        if (d <= r) return new double[]{x, z};
+        return new double[]{cx + ox / d * r, cz + oz / d * r};
+    }
+
     /** Доля урона, что доходит до Стража при n живых привратниках рядом. */
     public static float linkFactor(int sentinels) {
         return (float) (1 - Math.min(LINK_MAX, Math.max(0, sentinels) * LINK_SHARE));
@@ -190,6 +305,38 @@ public final class BossMath {
     public static final int GEYSER_COOLDOWN = 300, GEYSER_MAX = 10, GEYSER_MIN_POOLS = 3, GEYSER_WARN = 20, GEYSER_STEP = 4;
     public static final double GEYSER_RADIUS = 1.2;
     public static final float GEYSER_DAMAGE = 6f;
+    /**
+     * п. 4.96. Прилив (фаза 2+): вал студня сходится от стен к середине — от радиуса арены + 1.5 до 2 по 0.45 блока за
+     * тик; кто на полу на гребне — 7 урона, Замедление III на 3 сек, тянет к середине. Спасают прыжок и кувшинки (высота
+     * блока).
+     */
+    public static final int TIDE_COOLDOWN = 380;
+    public static final double TIDE_EXTRA = 1.5, TIDE_END = 2, TIDE_SPEED = 0.45;
+    public static final float TIDE_DAMAGE = 7f;
+    /** Зов колонн: колонны Чертога (вне Чертога — точки на краю арены) бьют сгустками по игрокам, до шести, 5 урона и лужа. */
+    public static final int COLUMNS_COOLDOWN = 240, COLUMN_SHOTS = 6, COLUMN_FLIGHT = 22;
+    public static final double COLUMN_HEIGHT = 5;
+    public static final float COLUMN_DAMAGE = 5f;
+
+    /** Радиус вала прилива через age тиков от начала (арена радиуса leash). */
+    public static double tideRadius(int age, double leash) {
+        return leash + TIDE_EXTRA - age * TIDE_SPEED;
+    }
+
+    /**
+     * Скорость броска по дуге: из from в to за ticks тиков при гравитации gravity и сопротивлении drag (доля скорости,
+     * что остаётся за тик) — как летят снаряды Minecraft: шаг на v, затем v·drag и минус gravity по y. Возвращает {vx, vy, vz}.
+     */
+    public static double[] lob(double fx, double fy, double fz, double tx, double ty, double tz, int ticks, double gravity, double drag) {
+        double sum = 0, fall = 0, k = 1;
+        for (int i = 0; i < ticks; i++) {
+            sum += k;                       // путь от начальной скорости: v·(1 + d + d² + …)
+            fall += gravity * (sum - k);    // на i-м шаге гравитация уже отняла g·(1 + d + … + d^(i−1))
+            k *= drag;
+        }
+        // смещение за ticks шагов = v·sum − fall (по y)
+        return new double[]{(tx - fx) / sum, (ty - fy + fall) / sum, (tz - fz) / sum};
+    }
 
     /** Смотрит ли на неё: взгляд (lx, ly, lz) и направление от глаз к ней (tx, ty, tz) — не дальше LURE_CONE градусов. */
     public static boolean lookingAt(double lx, double ly, double lz, double tx, double ty, double tz) {
@@ -221,6 +368,74 @@ public final class BossMath {
     public static int daughterVariant(long labyrinthStart) {
         long h = labyrinthStart * 0x9E3779B97F4A7C15L;
         return Math.floorMod((int) (h ^ (h >>> 29)), 3);
+    }
+
+    // ---------- п. 4.95: дочери — прыжок с брызгами; Едкая — друзы и кислотный дождь; Тинная — трясина и камышовая
+    //            волна; Плодовитая — кладка и вихрь пыльцы ----------
+
+    /** Пол арены лабиринта — 14×14 вокруг Сердца: куда дочь прыгает и где ложатся её удары — не дальше 6 блоков от центра. */
+    public static final double LAIR_RADIUS = 6;
+    /**
+     * Прыжок (все дочери): присела — прыжок по дуге к цели (метка видна весь полёт) — шлепок: 7 урона в 2.6 блока,
+     * от места по полу бежит кольцо брызг до 6 блоков (4 урона, перепрыгни). Цель — от 4 до 12 блоков.
+     */
+    public static final int DAUGHTER_LEAP_FLIGHT = 16;
+    public static final double DAUGHTER_LEAP_MIN = 4, DAUGHTER_LEAP_RANGE = 12, DAUGHTER_LEAP_ARC = 3.5, DAUGHTER_LEAP_RADIUS = 2.6;
+    public static final float DAUGHTER_LEAP_DAMAGE = 7f;
+    public static final double SPLASH_RING_MAX = 6, RING_STEP = 0.5;
+    public static final float SPLASH_RING_DAMAGE = 4f;
+    /** Едкая — друзы: ладони в пол, к цели веером бегут три полосы (CRYSTAL_WARN тиков), из них — кислотные кристаллы на 8 блоков: 6 урона и Отравление. */
+    public static final int CRYSTAL_WARN = 12, CRYSTAL_LENGTH = 8;
+    public static final double CRYSTAL_FAN = 26;
+    public static final float CRYSTAL_DAMAGE = 6f;
+    /** Едкая — кислотный дождь: над каждым врагом круг (ACID_WARN тиков), затем 2.5 сек капает кислота: 2 урона раз в 10 тиков и Отравление. */
+    public static final int ACID_WARN = 20, ACID_TICKS = 50;
+    public static final double ACID_RADIUS = 2.2;
+    public static final float ACID_DAMAGE = 2f;
+    /** Тинная — трясина: под каждым врагом бурлит ил (BOG_WARN тиков) — выплеск: 6 урона, подброс и вязнет на 2 сек. */
+    public static final int BOG_WARN = 22, BOG_ROOT = 40;
+    public static final double BOG_RADIUS = 1.8;
+    public static final float BOG_DAMAGE = 6f;
+    /** Тинная — камышовая волна: от неё кругом бежит кольцо камыша до 7 блоков — 6 урона и подброс (перепрыгни). */
+    public static final double REED_MAX = 7;
+    public static final float REED_DAMAGE = 6f;
+    /** Плодовитая — кладка: три яйца-пузыря с зародышем; через 5 сек из каждого вылупляется слизень, удар лопает яйцо. */
+    public static final int EGG_COUNT = 3, EGG_HATCH = 100;
+    /** Плодовитая — вихрь пыльцы: лепестки кругом в 6 блоках — 3 урона, Слабость, Тошнота и отброс наружу. */
+    public static final double POLLEN_RADIUS = 6;
+    public static final float POLLEN_DAMAGE = 3f;
+
+    /** Ходы дочери (кроме хлыста — он у всех в ближнем бою): прыжок у всех, остальное — по виду. */
+    public enum DaughterMove { LEAP, CRYSTALS, ACID, BOG, REEDS, EGGS, POLLEN, SPIT, PULL, BIRTH }
+
+    /**
+     * Что дочь kind (0 — Едкая, 1 — Тинная, 2 — Плодовитая) может начать на расстоянии dist: прыжок — к цели от 4 до
+     * 12 блоков; свои силы — Едкая: сгустки (от 3), друзы (до 10), дождь; Тинная: тяга (2.5–9), трясина, камыш (до 6);
+     * Плодовитая: роды и кладка (пока детей меньше 4), пыльца (до 5).
+     */
+    public static java.util.List<DaughterMove> daughterMoves(int kind, double dist, int brood) {
+        var m = new java.util.ArrayList<DaughterMove>();
+        if (dist >= DAUGHTER_LEAP_MIN && dist <= DAUGHTER_LEAP_RANGE) m.add(DaughterMove.LEAP);
+        switch (kind) {
+            case 0 -> {
+                if (dist >= 3) m.add(DaughterMove.SPIT);
+                if (dist <= 10) m.add(DaughterMove.CRYSTALS);
+                m.add(DaughterMove.ACID);
+            }
+            case 1 -> {
+                if (dist > 2.5 && dist < MIRE_PULL_RADIUS) m.add(DaughterMove.PULL);
+                m.add(DaughterMove.BOG);
+                if (dist <= REED_MAX - 1) m.add(DaughterMove.REEDS);
+            }
+            default -> {
+                if (brood < DAUGHTER_BROOD_MAX) {
+                    m.add(DaughterMove.BIRTH);
+                    m.add(DaughterMove.EGGS);
+                }
+                if (dist <= POLLEN_RADIUS - 1) m.add(DaughterMove.POLLEN);
+            }
+        }
+        return m;
     }
 
     // ---------- Безмолвный Хор (19.3) ----------
@@ -272,6 +487,97 @@ public final class BossMath {
     public static final float CHORUS_DAMAGE = 6f;
     /** Ширина кольца волны; кто выше пола на JUMP_CLEAR — перепрыгнул. */
     public static final double RING_BAND = 0.9, JUMP_CLEAR = 0.6;
+
+    // ---------- п. 4.95: новые песни голосов (солисты лабиринта и Собор) ----------
+
+    /** Веер нот: каждая третья нота — пять сразу веером через 24° (доворачивают к цели и сходятся на ней). */
+    public static final int VOLLEY_EVERY = 3, VOLLEY_NOTES = 5;
+    public static final float VOLLEY_SPREAD = 24f;
+    /** Особая песнь голоса — раз в 11–16 сек (в Соборе реже: там поют трое). */
+    public static final int SONG_INTERVAL_SILENCER = 220, SONG_INTERVAL_HERALD = 300, SONG_INTERVAL_HEALER = 320;
+    public static final double CATHEDRAL_SONG_SLOWER = 1.5;
+    /** Глушитель: столпы тишины — метки под игроками и рядом, потом столп: 6 урона в 1.6 блока и 4 сек без печатей. */
+    public static final int PILLAR_COUNT = 4, PILLAR_SILENCE = 80;
+    public static final double PILLAR_RADIUS = 1.6, PILLAR_SCATTER = 3.5;
+    public static final float PILLAR_DAMAGE = 6f;
+    /** Вестник: фанфара — 2 сек набирает воздух, потом бьёт всех в 18 блоках, кого видит: 9 урона, отброс, Тьма. За колонной — цел. */
+    public static final double FANFARE_RANGE = 18;
+    public static final float FANFARE_DAMAGE = 9f;
+    /** Целитель: цветущие круги — три круга 8 сек, каждый раз в секунду +3 ей; кто простоял в круге секунду — растоптал. */
+    public static final int BLOOM_COUNT = 3, BLOOM_TICKS = 160, BLOOM_PULSE = 20, BLOOM_TRAMPLE = 20;
+    public static final double BLOOM_RADIUS = 1.4, BLOOM_RING = 4.5;
+    public static final float BLOOM_HEAL = 3f;
+
+    /** Повороты нот веера: count лучей через spread градусов, посередине — yaw. */
+    public static float[] volleyYaws(float yaw, int count, float spread) {
+        float[] out = new float[count];
+        for (int i = 0; i < count; i++) out[i] = yaw + (i - (count - 1) / 2f) * spread;
+        return out;
+    }
+
+    /** Места цветущих кругов: count точек поровну на кольце радиуса ring вокруг (cx, cz), первая — под углом a0. */
+    public static double[][] bloomSpots(double cx, double cz, int count, double ring, double a0) {
+        double[][] out = new double[count][];
+        for (int i = 0; i < count; i++) {
+            double a = a0 + Math.PI * 2 * i / count;
+            out[i] = new double[]{cx + Math.cos(a) * ring, cz + Math.sin(a) * ring};
+        }
+        return out;
+    }
+
+    // ---------- п. 4.97: полный Хор в Соборе — орган, Безмолвный колокол, плач витражей ----------
+
+    /**
+     * Орган: шесть дорожек по 3 блока вдоль нефа от труб; через ORGAN_WARN тиков (дорожки светятся) по чётным катится
+     * звуковая стена (ORGAN_SPEED блока за тик), ещё через ORGAN_GAP — по нечётным: 7 урона и отброс вдоль нефа.
+     * Спасение — шаг вбок на тёмную дорожку, потом обратно.
+     */
+    public static final int ORGAN_INTERVAL = 460, ORGAN_WARN = 26, ORGAN_GAP = 34, ORGAN_LANES = 6;
+    public static final double ORGAN_LANE = 3, ORGAN_SPEED = 1.5;
+    public static final float ORGAN_DAMAGE = 7f;
+    /**
+     * Безмолвный колокол: качнулся трижды (TOLL_WARN тиков), по полу светится граница — круг TOLL_RADIUS под ним; затем
+     * удар: кто в круге — 9 урона, отброс от середины, 5 сек без печатей. Спасение — выбежать из круга.
+     */
+    public static final int TOLL_INTERVAL = 620, TOLL_WARN = 50, TOLL_HUSH = 100;
+    public static final double TOLL_RADIUS = 8.5;
+    public static final float TOLL_DAMAGE = 9f;
+    /** Плач витражей: пал голос — каждое окно его цвета выпускает два осколка-ноты в ближнего игрока (через 6 тиков). */
+    public static final int LAMENT_SHARDS = 2, LAMENT_GAP = 6;
+
+    /** Смещение середины дорожки органа lane поперёк нефа (дорожки поровну по обе стороны оси). */
+    public static double organOffset(int lane) {
+        return organOffset(lane, ORGAN_LANES);
+    }
+
+    public static double organOffset(int lane, int lanes) {
+        return (lane - (lanes - 1) / 2.0) * ORGAN_LANE;
+    }
+
+    /** На какой дорожке органа тот, кто в across блоках поперёк оси (−1 — вне дорожек). */
+    public static int organLane(double across) {
+        return organLane(across, ORGAN_LANES);
+    }
+
+    public static int organLane(double across, int lanes) {
+        int lane = (int) Math.floor(across / ORGAN_LANE + lanes / 2.0);
+        return lane >= 0 && lane < lanes ? lane : -1;
+    }
+
+    /** Звучит ли дорожка lane в волне parity (0 — первая волна, чётные дорожки; 1 — вторая, нечётные). */
+    public static boolean organSounds(int lane, int parity) {
+        return lane >= 0 && lane % 2 == parity;
+    }
+
+    /** Где фронт звуковой стены органа через age тиков после начала волны (−1 — ещё светятся дорожки). */
+    public static double organFront(int age) {
+        return age < ORGAN_WARN ? -1 : (age - ORGAN_WARN) * ORGAN_SPEED;
+    }
+
+    /** Накрывает ли удар колокола того, кто в dist от середины круга. */
+    public static boolean tollHits(double dist, double radius) {
+        return dist < radius;
+    }
 
     /** Радиус кольца волны через age тиков. */
     public static double ringRadius(int age, double speed) {

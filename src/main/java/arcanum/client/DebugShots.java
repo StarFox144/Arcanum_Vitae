@@ -485,6 +485,44 @@ public final class DebugShots {
             }
             return;
         }
+        // п. 4.97: Собор — убранство с разных сторон, затем на деле (игра 1 тик в секунду): орган, колокол, плач витражей.
+        // Собор строится, когда зритель уже висит над ним (чанки у клиента — свет он досчитает сам).
+        if (SCREEN.equals("choir_fx")) {
+            if (ticks == 60) {
+                mc.options.hideGui = true;
+                cathStep(mc, 0);
+            }
+            if (ticks == 200) cathStep(mc, 1);
+            for (int v = 0; v < CATH_VIEWS.length; v++) {
+                if (ticks == 300 + v * 40) cathStep(mc, 10 + v);
+                if (ticks == 300 + v * 40 + 34) shot(mc, CATH_VIEWS[v]);
+            }
+            long now = net.minecraft.Util.getMillis();
+            if (ticks == 300 + CATH_VIEWS.length * 40) {
+                cathStep(mc, 100);
+                cathAct = 0;
+                cathNext = now + 3000;
+            }
+            if (cathAct >= 0 && cathAct < CATH_ACTS.length && now >= cathNext) {
+                MaidenAct act = CATH_ACTS[cathAct];
+                if (act.view() > 0) {
+                    cathStep(mc, act.view());
+                    CATH_ACTS[cathAct] = new MaidenAct(act.who(), act.anim(), act.at(), 0);
+                    cathNext = now + 3000;
+                } else {
+                    cathStep(mc, 150 + cathAct);
+                    for (double t : act.at()) shotAfter("cath_" + act.anim() + "_" + Math.round(t * 100), Math.round((3 + 20 * t) * 1000));
+                    ArcanumMod.LOG.info("Arcanum debug: cathedral act {}", act.anim());
+                    cathNext = now + Math.round((5 + 20 * act.at()[act.at().length - 1]) * 1000);
+                    cathAct++;
+                }
+            }
+            if (cathAct == CATH_ACTS.length && now >= cathNext) {
+                cathAct = -2;
+                finish("choir_fx");
+            }
+            return;
+        }
         // Безмолвный Хор (п. 4.85): три голоса в ряд, каждый вплотную; жесты — игра замедлена до 1 тика в секунду,
         // анимацию запускает клиент; песни на деле (волна тишины, вопль, ноты); затем Собор: прихожая, неф, аналой, Хор.
         if (SCREEN.equals("choir")) {
@@ -545,29 +583,85 @@ public final class DebugShots {
         }
         // Страж Порога (п. 4.86): арена из шаблона, Страж и двое Привратников; вплотную со всех сторон; действия —
         // игра 1 тик в секунду, анимацию запускает клиент; удары на деле (волна, цепь, луч, обвал); фазы 2 и 3.
-        if (SCREEN.equals("guardian")) {
+        // п. 4.94 — две части (каждая меньше 10 минут): «guardian» — арена, Страж вплотную и все движения; «guardian_fx» —
+        // арена с разных сторон и удары на деле (разлом, валун, Врата, прыжок, залп, луч, обвал), фазы 2 и 3.
+        // п. 4.95: арены лабиринта — шесть комнат в ряд с убранством по хозяйке (сверху из угла и от входа), затем удары
+        // дочерей на деле (игра замедлена до 1 тика в секунду, кадр t — через 3 + 20·t секунд)
+        if (SCREEN.equals("lairs") || SCREEN.equals("lairs_mire") || SCREEN.equals("lairs_choir")) {
+            // вся сцена не укладывается в 10 минут фонового запуска: «lairs» — арены и Едкая, «lairs_mire» — Тинная и
+            // Плодовитая, «lairs_choir» — голоса-солисты; первые 20 сек зритель висит над комнатами — мир прогружается
+            boolean choirOnly = !SCREEN.equals("lairs");
+            if (ticks == 60) {
+                mc.options.hideGui = true;
+                lairStep(mc, 0);
+            }
+            if (ticks == 200) lairStep(mc, 1);
+            for (int i = 0; i < LAIR_NAMES.length && !choirOnly; i++) {
+                int at = 400 + i * 80;
+                if (ticks == at) lairStep(mc, 10 + i);
+                if (ticks == at + 36) shot(mc, "lair_" + LAIR_NAMES[i]);
+                if (ticks == at + 40) lairStep(mc, 20 + i);
+                if (ticks == at + 76) shot(mc, "lair_" + LAIR_NAMES[i] + "_door");
+            }
+            long now = net.minecraft.Util.getMillis();
+            int base = choirOnly ? 400 : 400 + LAIR_NAMES.length * 80;
+            if (ticks == base) {
+                lairStep(mc, 100);
+                lairAct = 0;
+                lairNext = now + 3000;
+            }
+            while (lairAct >= 0 && lairAct < LAIR_ACTS.length && !lairWants(lairAct)) lairAct++;
+            if (lairAct >= 0 && lairAct < LAIR_ACTS.length && now >= lairNext) {
+                MaidenAct act = LAIR_ACTS[lairAct];
+                if (act.view() > 0) {
+                    lairStep(mc, act.view());
+                    LAIR_ACTS[lairAct] = new MaidenAct(act.who(), act.anim(), act.at(), 0);
+                    lairNext = now + 3000;
+                } else {
+                    lairStep(mc, 150 + lairAct);
+                    for (double t : act.at()) shotAfter(LAIR_NAMES[act.who()] + "_" + act.anim() + "_" + Math.round(t * 100), Math.round((3 + 20 * t) * 1000));
+                    ArcanumMod.LOG.info("Arcanum debug: lairs act {} {}", LAIR_NAMES[act.who()], act.anim());
+                    lairNext = now + Math.round((5 + 20 * act.at()[act.at().length - 1]) * 1000);
+                    lairAct++;
+                }
+            }
+            if (lairAct == LAIR_ACTS.length && now >= lairNext) {
+                lairAct = -2;
+                finish(SCREEN);
+            }
+            return;
+        }
+        if (SCREEN.equals("guardian") || SCREEN.equals("guardian_fx")) {
+            boolean fx = SCREEN.equals("guardian_fx");
+            MaidenAct[] acts = fx ? GUARD_FX_ACTS : GUARD_ACTS;
+            int views = fx ? 0 : GUARD_VIEWS.length;
             if (ticks == 60) {
                 mc.options.hideGui = true;
                 guardStep(mc, 0);
             }
             if (ticks == 170) shot(mc, "arena");
-            if (ticks == 180) guardStep(mc, 1);
-            if (ticks == 215) shot(mc, "lineup");
-            for (int v = 0; v < GUARD_VIEWS.length; v++) {
-                if (ticks == 230 + v * 40) guardStep(mc, 2 + v);
-                if (ticks == 230 + v * 40 + 32) shot(mc, GUARD_VIEWS[v].name());
+            if (ticks == 180) guardStep(mc, fx ? 120 : 1);
+            if (ticks == 215) shot(mc, fx ? "arena_gate" : "lineup");
+            if (fx && ticks == 225) guardStep(mc, 121);
+            if (fx && ticks == 260) shot(mc, "arena_colonnade");
+            if (fx && ticks == 270) guardStep(mc, 122);
+            if (fx && ticks == 305) shot(mc, "arena_floor");
+            int base = fx ? 320 : 230;
+            for (int v = 0; v < views; v++) {
+                if (ticks == base + v * 40) guardStep(mc, 2 + v);
+                if (ticks == base + v * 40 + 32) shot(mc, GUARD_VIEWS[v].name());
             }
             long now = net.minecraft.Util.getMillis();
-            if (ticks == 230 + GUARD_VIEWS.length * 40) {
+            if (ticks == base + views * 40) {
                 guardStep(mc, 100);
                 guardAct = 0;
                 guardNext = now + 4000;
             }
-            if (guardAct >= 0 && guardAct < GUARD_ACTS.length && now >= guardNext) {
-                MaidenAct act = GUARD_ACTS[guardAct];
+            if (guardAct >= 0 && guardAct < acts.length && now >= guardNext) {
+                MaidenAct act = acts[guardAct];
                 if (act.view() > 0) {
                     guardStep(mc, act.view());
-                    GUARD_ACTS[guardAct] = new MaidenAct(act.who(), act.anim(), act.at(), 0);
+                    acts[guardAct] = new MaidenAct(act.who(), act.anim(), act.at(), 0);
                     guardNext = now + 3000;
                 } else {
                     String who = new String[]{"guardian", "sentinel"}[Math.max(0, act.who())];
@@ -577,9 +671,17 @@ public final class DebugShots {
                             case "fx_sweep" -> 151;
                             case "fx_rocks" -> 152;
                             case "fx_phase2" -> 153;
+                            case "fx_fissure" -> 155;
+                            case "fx_boulder" -> 156;
+                            case "fx_gate" -> 157;
+                            case "fx_leap" -> 158;
+                            case "fx_volley" -> 159;
+                            case "fx_twin" -> 160;
                             default -> 154;
                         });
                     } else if (mc.level.getEntity(GUARD_IDS.get(act.who())) instanceof software.bernie.geckolib.animatable.GeoEntity g) {
+                        // п. 4.94: валун в руках виден, только пока Страж его держит — на время броска держит
+                        guardStep(mc, act.anim().equals("throw") ? 161 : 162);
                         g.triggerAnim(arcanum.boss.BossAnims.ACTION, act.anim());
                     }
                     for (double t : act.at()) shotAfter(who + "_" + act.anim() + "_" + Math.round(t * 100), Math.round((3 + 20 * t) * 1000));
@@ -588,20 +690,50 @@ public final class DebugShots {
                     guardAct++;
                 }
             }
-            if (guardAct == GUARD_ACTS.length && now >= guardNext) {
+            if (guardAct == acts.length && now >= guardNext) {
                 guardAct = -2;
-                guardStep(mc, 200);
+                guardStep(mc, fx ? 200 : 199);
                 guardEnd = ticks;
             }
             if (guardEnd > 0) {
                 int k = ticks - guardEnd;
-                if (k == 40) shot(mc, "shed_front");
-                if (k == 50) guardStep(mc, 201);
-                if (k == 85) shot(mc, "shed_34");
-                if (k == 95) guardStep(mc, 202);
-                if (k == 130) shot(mc, "shed_back");
-                if (k == 140) finish("guardian");
+                if (!fx && k == 10) finish("guardian");
+                if (fx && k == 40) shot(mc, "shed_front");
+                if (fx && k == 50) guardStep(mc, 201);
+                if (fx && k == 85) shot(mc, "shed_34");
+                if (fx && k == 95) guardStep(mc, 202);
+                if (fx && k == 130) shot(mc, "shed_back");
+                if (fx && k == 140) finish("guardian_fx");
             }
+            return;
+        }
+        // п. 4.98: новые удары Ткача (прялка, полог, иглы) и убранство Сердца (спираль, катушки) — «weaver_moves».
+        // Движения — игра 4 тика в секунду (в 5 раз медленнее), удары на деле — 5 тиков в секунду; план — по часам.
+        if (SCREEN.equals("weaver_moves")) {
+            if (ticks == 60) {
+                mc.options.hideGui = true;
+                weaveStep(mc, 0);
+            }
+            if (ticks == 200) shot(mc, "arena");
+            String[] views = {"heart_top", "heart_spool", "heart_spiral"};
+            for (int v = 0; v < views.length; v++) {
+                if (ticks == 210 + v * 40) weaveStep(mc, 120 + v);
+                if (ticks == 210 + v * 40 + 32) shot(mc, views[v]);
+            }
+            long now = net.minecraft.Util.getMillis();
+            if (ticks == 340) {
+                movesAt = now;
+                movesStep = 0;
+            }
+            while (movesStep >= 0 && movesStep < WEAVE_MOVES.length && now - movesAt >= WEAVE_MOVES[movesStep].ms()) {
+                WeaveMove m = WEAVE_MOVES[movesStep++];
+                if (m.step() > 0) weaveStep(mc, m.step());
+                if (m.anim() != null && mc.level.getEntity(weaveId) instanceof software.bernie.geckolib.animatable.GeoEntity g)
+                    g.triggerAnim(arcanum.boss.BossAnims.ACTION, m.anim());
+                for (int i = 0; i < m.shots().length; i++) shotAfter(m.shots()[i], m.after()[i]);
+                if (m.step() == 200) movesEnd = ticks;
+            }
+            if (movesEnd > 0 && ticks - movesEnd == 40) finish("weaver_moves");
             return;
         }
         // Ткач Миров (п. 4.87): арена Сердца на высоте, Ткач без ИИ; станок, низ диска, вплотную со всех сторон;
@@ -687,6 +819,12 @@ public final class DebugShots {
                 motherStep(mc, fxOnly ? 1 : 0);
             }
             if (ticks == 200) shot(mc, fxOnly ? "chamber" : "platform");
+            if (fxOnly) { // п. 4.96: зал сверху и трон
+                if (ticks == 205) motherStep(mc, 114);
+                if (ticks == 240) shot(mc, "chamber_hall");
+                if (ticks == 245) motherStep(mc, 115);
+                if (ticks == 280) shot(mc, "chamber_throne");
+            }
             for (int v = 0; v < nv; v++) {
                 if (ticks == 210 + v * 40) motherStep(mc, 10 + v);
                 if (ticks == 210 + v * 40 + 32) shot(mc, MOTHER_VIEWS[v].name());
@@ -697,7 +835,7 @@ public final class DebugShots {
                 if (ticks == 210 + nv * 40 + s * 40 + 30 && s > 0) shot(mc, s == 1 ? "tendril" : "bubble");
             }
             long now = net.minecraft.Util.getMillis();
-            int actsAt = 210 + nv * 40 + extra * 40;
+            int actsAt = 210 + nv * 40 + extra * 40 + (fxOnly ? 80 : 0);
             if (ticks == actsAt) {
                 motherStep(mc, 100);
                 motherAct = fxOnly ? MOTHER_FX_FROM : 0;
@@ -719,6 +857,8 @@ public final class DebugShots {
                             case "fx_erupt" -> 154;
                             case "fx_phase3" -> 155;
                             case "fx_geyser" -> 156;
+                            case "fx_tide" -> 158;
+                            case "fx_columns" -> 159;
                             default -> 157;
                         });
                     } else if (mc.level.getEntity(motherId) instanceof software.bernie.geckolib.animatable.GeoEntity g) {
@@ -2736,6 +2876,109 @@ public final class DebugShots {
         });
     }
 
+    // ---------- п. 4.97: Собор — убранство и совместные песни Хора ----------
+
+    private static final String[] CATH_VIEWS = {"cath_nave", "cath_organ", "cath_rose", "cath_columns", "cath_pews", "cath_top", "cath_window"};
+    /** Совместные песни на деле: орган (две волны), колокол (три удара и удар), плач витражей Вестника. */
+    private static final MaidenAct[] CATH_ACTS = {
+            new MaidenAct(-1, "organ", new double[]{0.6, 1.45, 1.9, 3.2, 3.6}, 120),
+            new MaidenAct(-1, "toll", new double[]{0.5, 1.6, 2.55, 2.75}, 121),
+            new MaidenAct(-1, "lament", new double[]{0.45, 0.8, 1.2}, 122)};
+    private static final java.util.List<Integer> CATH_IDS = new java.util.ArrayList<>();
+    private static int cathAct = -1;
+    private static long cathNext;
+    private static net.minecraft.core.BlockPos cathCenter = net.minecraft.core.BlockPos.ZERO;
+
+    /**
+     * 0 — зритель над местом Собора; 1 — Собор построен, Хор (без ИИ) по кругу, свиньи на дорожках органа и в круге;
+     * 10… — виды (CATH_VIEWS); 100 — игра 1 тик в секунду; 120–122 — камеры к органу, колоколу, витражам; 150… — песни.
+     */
+    private static void cathStep(Minecraft mc, int step) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) return;
+        var uuid = mc.player.getUUID();
+        server.execute(() -> {
+            var sp = server.getPlayerList().getPlayer(uuid);
+            if (sp == null) return;
+            var level = sp.serverLevel();
+            sp.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+            sp.getAbilities().flying = true;
+            sp.onUpdateAbilities();
+            var c = cathCenter;
+            if (step == 0) {
+                level.setDayTime(6000);
+                level.setWeatherParameters(12000, 0, false, false);
+                server.setDifficulty(net.minecraft.world.Difficulty.NORMAL, true);
+                c = new net.minecraft.core.BlockPos((int) sp.getX() + 160, arcanum.underside.ChoirCathedral.FLOOR_Y, (int) sp.getZ());
+                cathCenter = c;
+                sp.teleportTo(level, c.getX() + 0.5, c.getY() + 34, c.getZ() + 0.5, 0f, 90f);
+                return;
+            }
+            if (step == 1) {
+                arcanum.underside.ChoirCathedral.ensure(level, c);
+                arcanum.underside.ChoirCathedral.decorate(level, c); // мир сцены живёт между запусками — убранство заново
+                var lectern = arcanum.underside.ChoirCathedral.lectern(c);
+                CATH_IDS.clear();
+                var choir = arcanum.underside.ChoirCathedral.awaken(level, lectern);
+                var hall = net.minecraft.world.phys.Vec3.atBottomCenterOf(arcanum.underside.ChoirCathedral.hall(c));
+                for (int i = 0; i < choir.size(); i++) {
+                    var s = choir.get(i);
+                    s.setNoAi(true);
+                    double a = Math.toRadians(150 + i * 120);
+                    double x = hall.x + Math.sin(a) * 5.5, z = hall.z + Math.cos(a) * 5.5;
+                    float yaw = (float) Math.toDegrees(Math.atan2(-(hall.x - x), hall.z - z));
+                    s.moveTo(x, hall.y + 1.5, z, yaw, 0f);
+                    s.setYHeadRot(yaw);
+                    s.setYBodyRot(yaw);
+                    CATH_IDS.add(s.getId());
+                }
+                // свиньи: на дорожках органа (через одну — первая и вторая волна) и в круге колокола
+                double[][] pigs = {{-4.5, 3}, {-1.5, 5}, {1.5, 3}, {4.5, 5}, {0.5, -6}, {7.5, 9}};
+                for (double[] q : pigs) {
+                    var pig = net.minecraft.world.entity.EntityType.PIG.create(level);
+                    if (pig == null) continue;
+                    pig.moveTo(c.getX() + 0.5 + q[0], c.getY() + 1, c.getZ() + 0.5 + q[1], 180f, 0f);
+                    pig.setNoAi(true);
+                    pig.setInvulnerable(false);
+                    level.addFreshEntity(pig);
+                }
+                sp.teleportTo(level, c.getX() + 0.5, c.getY() + 2.4, c.getZ() + 15.5, 180f, 6f);
+                ArcanumMod.LOG.info("Arcanum debug: cathedral at {} decorated {}", c, arcanum.underside.ChoirCathedral.decorated(level, c));
+                return;
+            }
+            double cx = c.getX() + 0.5, cy = c.getY(), cz = c.getZ() + 0.5;
+            switch (step) {
+                case 10 -> lookFrom(sp, cx, cy + 2.6, cz + 15.5, cx, cy + 4, cz - 10); // неф от входа
+                case 11 -> lookFrom(sp, cx, cy + 4.5, cz - 7, cx, cy + 6.5, cz - 22); // орган и аналой
+                case 12 -> lookFrom(sp, cx, cy + 3.5, cz - 6, cx, cy + 8.5, cz + 17); // роза над входом
+                case 13 -> lookFrom(sp, cx - 3.5, cy + 2.2, cz - 2, cx + 7, cy + 6, cz + 1); // колонна пучком
+                case 14 -> lookFrom(sp, cx + 6, cy + 5, cz + 6, cx - 1, cy + 1, cz + 13); // скамьи и дорожка
+                case 15 -> lookFrom(sp, cx, cy + 13, cz + 15, cx, cy + 1, cz - 6); // неф сверху
+                case 16 -> lookFrom(sp, cx + 1, cy + 4.5, cz + 5, cx + 10, cy + 5.5, cz + 3); // витраж шёпота вблизи
+                case 100 -> server.tickRateManager().setTickRate(1f);
+                case 120 -> lookFrom(sp, cx + 1.5, cy + 11, cz + 15.5, cx, cy + 1, cz - 10); // орган: дорожки вдоль нефа
+                case 121 -> lookFrom(sp, cx, cy + 12, cz + 15.5, cx, cy + 2, cz - 3); // колокол и круг
+                case 122 -> lookFrom(sp, cx + 1, cy + 4.5, cz + 7, cx + 10, cy + 5.5, cz + 3); // витраж шёпота плачет
+                default -> {
+                    if (step < 150 || step - 150 >= CATH_ACTS.length) return;
+                    var lectern = arcanum.underside.ChoirCathedral.lectern(c);
+                    var choir = arcanum.underside.ChoirCathedral.choir(level, lectern);
+                    if (choir.isEmpty()) return;
+                    var s = choir.get(0);
+                    switch (CATH_ACTS[step - 150].anim()) {
+                        case "organ" -> s.organ(level, arcanum.underside.ChoirCathedral.organOrigin(c), new net.minecraft.world.phys.Vec3(0, 0, 1),
+                                arcanum.underside.ChoirCathedral.ORGAN_LENGTH);
+                        case "toll" -> s.toll(level, net.minecraft.world.phys.Vec3.atBottomCenterOf(arcanum.underside.ChoirCathedral.hall(c)),
+                                arcanum.boss.logic.BossMath.TOLL_RADIUS, arcanum.underside.ChoirCathedral.bell(c));
+                        case "lament" -> s.lament(level, arcanum.boss.ChoirSinger.Voice.HERALD, arcanum.underside.ChoirCathedral.windows(c, 1));
+                        default -> {
+                        }
+                    }
+                }
+            }
+        });
+    }
+
     // ---------- Страж Порога (п. 4.86) ----------
 
     /** Кадры вплотную: кто (0 — Страж, 1 — Привратник), угол к взгляду, расстояние, высота точки взгляда. */
@@ -2749,9 +2992,171 @@ public final class DebugShots {
             new MaidenAct(0, "attack", new double[]{0.2, 0.35}, 110), new MaidenAct(0, "slam", new double[]{0.35, 0.6, 0.85}, 0),
             new MaidenAct(0, "chain", new double[]{0.15, 0.3, 0.5}, 0), new MaidenAct(0, "roar", new double[]{0.35, 0.8}, 0),
             new MaidenAct(0, "dash", new double[]{0.2, 0.4}, 0), new MaidenAct(0, "sweep", new double[]{0.4, 1.4}, 0),
-            new MaidenAct(1, "attack", new double[]{0.2, 0.32}, 111), new MaidenAct(1, "guard", new double[]{0.35}, 0),
-            new MaidenAct(0, "fx_slam", new double[]{0.1, 0.25, 0.45}, 112), new MaidenAct(0, "fx_sweep", new double[]{0.2, 0.5, 0.9}, 114),
-            new MaidenAct(0, "fx_rocks", new double[]{0.15, 0.95, 1.05}, 112), new MaidenAct(0, "fx_phase2", new double[]{0.3}, 112)};
+            // п. 4.94
+            new MaidenAct(0, "fissure", new double[]{0.3, 0.5}, 0), new MaidenAct(0, "throw", new double[]{0.3, 0.55, 0.75, 0.95, 1.05}, 0),
+            new MaidenAct(0, "gate", new double[]{0.35, 0.95, 1.15}, 0), new MaidenAct(0, "emerge", new double[]{0.2, 0.35, 0.55}, 0),
+            new MaidenAct(0, "leap", new double[]{0.6, 1.0, 1.6}, 0), new MaidenAct(0, "volley", new double[]{0.3, 0.6}, 0),
+            new MaidenAct(1, "attack", new double[]{0.2, 0.32}, 111), new MaidenAct(1, "guard", new double[]{0.35}, 0)};
+    /** п. 4.94: удары на деле по свинье-мишени (кадры — секунды игры при 20 тиках в секунду; игра — 1 тик в секунду). */
+    private static final MaidenAct[] GUARD_FX_ACTS = {
+            new MaidenAct(0, "fx_fissure", new double[]{0.65, 1.0, 1.5, 2.1, 2.8}, 115), new MaidenAct(0, "fx_boulder", new double[]{0.5, 0.9, 1.4, 2.2}, 0),
+            new MaidenAct(0, "fx_gate", new double[]{0.5, 1.2, 1.6, 2.0}, 0), new MaidenAct(0, "fx_leap", new double[]{0.5, 1.1, 1.65, 1.85}, 0),
+            new MaidenAct(0, "fx_volley", new double[]{0.55, 0.85, 1.25}, 0), new MaidenAct(0, "fx_slam", new double[]{0.1, 0.25, 0.45}, 112),
+            new MaidenAct(0, "fx_rocks", new double[]{0.15, 1.05}, 0), new MaidenAct(0, "fx_phase2", new double[]{0.15, 0.6}, 0),
+            new MaidenAct(0, "fx_twin", new double[]{0.3, 0.9}, 114)};
+    // ---------- п. 4.95: арены лабиринта ----------
+    private static final String[] LAIR_NAMES = {"caustic", "mire", "brood", "silencer", "herald", "healer"};
+    /** Удары дочерей: who — комната (0–2), anim — действие, view — камера (130 + комната). */
+    private static final MaidenAct[] LAIR_ACTS = {
+            new MaidenAct(0, "leap", new double[]{0.3, 0.75, 1.1, 1.4, 1.7}, 130), new MaidenAct(0, "crystals", new double[]{0.5, 0.9, 1.3, 1.8}, 0),
+            new MaidenAct(0, "acid", new double[]{0.45, 1.0, 1.6, 2.6}, 130),
+            new MaidenAct(1, "reeds", new double[]{0.5, 0.7, 0.9, 1.15}, 131), new MaidenAct(1, "bog", new double[]{0.4, 1.0, 1.55, 1.9}, 0),
+            new MaidenAct(2, "eggs", new double[]{0.6, 1.4, 3.0, 5.7}, 132), new MaidenAct(2, "pollen", new double[]{0.3, 0.6, 0.75, 1.0}, 0),
+            // п. 4.95: голоса-солисты (комнаты 3–5): веер нот и особая песнь
+            new MaidenAct(3, "volley", new double[]{0.35, 0.6, 0.9}, 133), new MaidenAct(3, "song", new double[]{0.4, 1.0, 1.45, 1.6, 1.9}, 0),
+            new MaidenAct(4, "song", new double[]{0.5, 1.2, 1.9, 2.1, 2.3}, 134), new MaidenAct(4, "volley", new double[]{0.35, 0.6}, 0),
+            new MaidenAct(5, "song", new double[]{0.5, 0.75, 1.5, 3.0}, 135), new MaidenAct(5, "volley", new double[]{0.35, 0.6}, 0)};
+    private static final java.util.List<Integer> LAIR_IDS = new java.util.ArrayList<>(), LAIR_PIGS = new java.util.ArrayList<>();
+    private static net.minecraft.core.BlockPos lairOrigin = net.minecraft.core.BlockPos.ZERO;
+    private static int lairAct = -1;
+    private static long lairNext;
+
+    /** Чьи удары снимает эта часть сцены. */
+    /** Какие действия (по номеру в LAIR_ACTS) снимает эта часть сцены: кислотный дождь Едкой — с Тинной и Плодовитой. */
+    private static boolean lairWants(int act) {
+        int who = LAIR_ACTS[act].who();
+        return switch (SCREEN) {
+            case "lairs" -> who == 0 && !LAIR_ACTS[act].anim().equals("acid");
+            case "lairs_mire" -> who == 1 || who == 2 || LAIR_ACTS[act].anim().equals("acid");
+            default -> who >= 3;
+        };
+    }
+
+    /** Начало лабиринта, у которого хозяйка арены — нужная дочь или голос. */
+    private static long lairStart(int theme) {
+        for (long s = 1; s < 10000; s++) {
+            int v = theme < 3 ? arcanum.boss.logic.BossMath.daughterVariant(s) : arcanum.boss.logic.BossMath.voiceVariant(s);
+            if (v == theme % 3) return s;
+        }
+        return 0;
+    }
+
+    private static void lairStep(Minecraft mc, int step) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) return;
+        var uuid = mc.player.getUUID();
+        server.execute(() -> {
+            var sp = server.getPlayerList().getPlayer(uuid);
+            if (sp == null) return;
+            var level = sp.serverLevel();
+            sp.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+            sp.getAbilities().flying = true;
+            sp.onUpdateAbilities();
+            if (step == 0) {
+                level.setDayTime(6000);
+                level.setWeatherParameters(12000, 0, false, false);
+                server.setDifficulty(net.minecraft.world.Difficulty.NORMAL, true);
+                var o = net.minecraft.core.BlockPos.containing(sp.getX() + 100, 200, sp.getZ());
+                lairOrigin = o;
+                sp.teleportTo(level, o.getX() + 58, o.getY() + 40, o.getZ() + 8, 0f, 90f); // над серединой ряда комнат
+                return;
+            }
+            if (step == 1) { // комнаты — когда чанки уже у клиента: свет он досчитает сам (дальние комнаты оставались тёмными)
+                var o = lairOrigin;
+                LAIR_IDS.clear();
+                LAIR_PIGS.clear();
+                for (int i = 0; i < LAIR_NAMES.length; i++) {
+                    var min = o.offset(i * 20, 0, 0);
+                    var box = new net.minecraft.world.level.levelgen.structure.BoundingBox(min.getX(), min.getY(), min.getZ(), min.getX() + 15,
+                            min.getY() + arcanum.underside.logic.LabyrinthMath.ARENA_HEIGHT - 1, min.getZ() + 15);
+                    var piece = new arcanum.underside.LabyrinthRoomPiece(arcanum.underside.logic.LabyrinthLayout.Room.BOSS,
+                            arcanum.underside.logic.LabyrinthLayout.N | arcanum.underside.logic.LabyrinthLayout.S, 0, 4242 + i, lairStart(i), box, i < 3 ? 0 : 1);
+                    piece.build(level, box, level.random);
+                    if (i < 3) {
+                        var d = arcanum.core.Reg.SLIME_DAUGHTER.get().create(level);
+                        if (d != null) {
+                            d.setKind(arcanum.boss.SlimeDaughter.Kind.values()[i]);
+                            d.setArena(min.offset(8, 1, 8), null);
+                            d.moveTo(min.getX() + 8.5, min.getY() + 1, min.getZ() + 5.5, 0f, 0f);
+                            d.setNoAi(true);
+                            level.addFreshEntity(d);
+                            LAIR_IDS.add(d.getId());
+                        }
+                        var pig = net.minecraft.world.entity.EntityType.PIG.create(level);
+                        if (pig != null) {
+                            pig.moveTo(min.getX() + 8.5, min.getY() + 1, min.getZ() + 11.5, 180f, 0f);
+                            pig.setNoAi(true);
+                            pig.setInvulnerable(true);
+                            level.addFreshEntity(pig);
+                            LAIR_PIGS.add(pig.getId());
+                        }
+                    } else {
+                        var s = arcanum.boss.ChoirSinger.summonSolo(level, min.offset(8, 1, 8), null, arcanum.boss.ChoirSinger.Voice.values()[i - 3]);
+                        if (s != null) {
+                            s.setNoAi(true);
+                            s.moveTo(min.getX() + 8.5, min.getY() + 2.5, min.getZ() + 5.5, 0f, 0f);
+                            LAIR_IDS.add(s.getId());
+                        }
+                        var pig = net.minecraft.world.entity.EntityType.PIG.create(level);
+                        if (pig != null) {
+                            pig.moveTo(min.getX() + 8.5, min.getY() + 1, min.getZ() + 11.5, 180f, 0f);
+                            pig.setNoAi(true);
+                            pig.setInvulnerable(true);
+                            level.addFreshEntity(pig);
+                            LAIR_PIGS.add(pig.getId());
+                        }
+                    }
+                }
+                return;
+            }
+            var o = lairOrigin;
+            if (step >= 10 && step < 10 + LAIR_NAMES.length) { // сверху от южной стены (из угла вид закрывала колонна)
+                var m = o.offset((step - 10) * 20, 0, 0);
+                lookFrom(sp, m.getX() + 8, m.getY() + 9.5, m.getZ() + 14.5, m.getX() + 8, m.getY() + 1, m.getZ() + 6);
+                return;
+            }
+            if (step >= 20 && step < 20 + LAIR_NAMES.length) { // от южного входа
+                var m = o.offset((step - 20) * 20, 0, 0);
+                lookFrom(sp, m.getX() + 8, m.getY() + 3.2, m.getZ() + 16.5, m.getX() + 8, m.getY() + 2.2, m.getZ() + 4);
+                return;
+            }
+            if (step == 100) {
+                server.tickRateManager().setTickRate(1f);
+                return;
+            }
+            if (step >= 130 && step < 136) { // удары: с востока, вдоль оси дочь (голос) — мишень
+                var m = o.offset((step - 130) * 20, 0, 0);
+                lookFrom(sp, m.getX() + 14.2, m.getY() + 5.2, m.getZ() + 8.5, m.getX() + 7.5, m.getY() + 1.2, m.getZ() + 8.5);
+                return;
+            }
+            if (step >= 150 && step < 150 + LAIR_ACTS.length) {
+                MaidenAct act = LAIR_ACTS[step - 150];
+                var m = o.offset(act.who() * 20, 0, 0);
+                if (act.who() >= 3) {
+                    if (!(level.getEntity(LAIR_IDS.get(act.who())) instanceof arcanum.boss.ChoirSinger s)) return;
+                    s.moveTo(m.getX() + 8.5, m.getY() + 2.5, m.getZ() + 5.5, 0f, 0f);
+                    s.setYHeadRot(0f);
+                    s.setYBodyRot(0f);
+                    if (act.anim().equals("song")) s.song(level, null);
+                    else if (level.getEntity(LAIR_PIGS.get(act.who())) instanceof net.minecraft.world.entity.LivingEntity pig) {
+                        arcanum.boss.BossAnims.play(s, "volley");
+                        s.volley(level, pig);
+                    }
+                    return;
+                }
+                if (!(level.getEntity(LAIR_IDS.get(act.who())) instanceof arcanum.boss.SlimeDaughter d)) return;
+                d.moveTo(m.getX() + 8.5, m.getY() + 1, m.getZ() + 5.5, 0f, 0f);
+                d.setYHeadRot(0f);
+                d.setYBodyRot(0f);
+                if (level.getEntity(LAIR_PIGS.get(act.who())) instanceof net.minecraft.world.entity.LivingEntity pig) {
+                    pig.moveTo(m.getX() + 8.5, m.getY() + 1, m.getZ() + 11.5, 180f, 0f);
+                    pig.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+                }
+                d.forceAction(arcanum.boss.SlimeMaiden.Action.valueOf(act.anim().toUpperCase()));
+            }
+        });
+    }
+
     private static final java.util.List<Integer> GUARD_IDS = new java.util.ArrayList<>();
     private static int guardPig = -1, guardAct = -1, guardEnd = -1;
     private static long guardNext;
@@ -2782,13 +3187,13 @@ public final class DebugShots {
                 server.setDifficulty(net.minecraft.world.Difficulty.NORMAL, true);
                 c = net.minecraft.core.BlockPos.containing(sp.getX() + 120, 200, sp.getZ());
                 guardCenter = c;
-                for (int dx = -18; dx <= 18; dx++) for (int dz = -18; dz <= 18; dz++) {
+                for (int dx = -24; dx <= 24; dx++) for (int dz = -24; dz <= 24; dz++) {
                     level.setBlockAndUpdate(c.offset(dx, -1, dz), net.minecraft.world.level.block.Blocks.DEEPSLATE.defaultBlockState());
-                    for (int dy = 0; dy <= 14; dy++) level.setBlockAndUpdate(c.offset(dx, dy, dz), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                    for (int dy = 0; dy <= 24; dy++) level.setBlockAndUpdate(c.offset(dx, dy, dz), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
                 }
                 var t = level.getStructureManager().get(ArcanumMod.rl("threshold"));
                 if (t.isPresent()) {
-                    var at = c.offset(-13, 0, -13);
+                    var at = c.offset(-20, 0, -20);
                     t.get().placeInWorld(level, at, at, new net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings(), level.random, 2);
                 }
                 // Ядро разбудило бы второго Стража — гасим его
@@ -2824,7 +3229,7 @@ public final class DebugShots {
                     level.addFreshEntity(pig);
                     guardPig = pig.getId();
                 }
-                sp.teleportTo(level, c.getX() + 0.5, c.getY() + 13, c.getZ() + 24.5, 180f, 26f);
+                sp.teleportTo(level, c.getX() + 0.5, c.getY() + 19, c.getZ() + 33.5, 180f, 27f);
                 return;
             }
             var g = level.getEntity(GUARD_IDS.isEmpty() ? -1 : GUARD_IDS.get(0)) instanceof arcanum.boss.ThresholdGuardian tg ? tg : null;
@@ -2842,7 +3247,24 @@ public final class DebugShots {
                 return;
             }
             if (step == 112) {
-                sp.teleportTo(level, c.getX() + 9.5, c.getY() + 11, c.getZ() + 15.5, 148f, 34f);
+                lookFrom(sp, c.getX() + 7.5, c.getY() + 6.5, c.getZ() + 10.5, c.getX() + 0.5, c.getY() + 1, c.getZ() + 0.5);
+                return;
+            }
+            // п. 4.94: арена — Врата с юга вдоль оси, колоннада изнутри, пол сверху; удары сбоку с востока
+            if (step == 120) {
+                sp.teleportTo(level, c.getX() + 0.5, c.getY() + 5, c.getZ() + 9.5, 180f, -6f);
+                return;
+            }
+            if (step == 121) {
+                sp.teleportTo(level, c.getX() - 6.5, c.getY() + 4, c.getZ() + 6.5, 125f, 2f);
+                return;
+            }
+            if (step == 122) {
+                sp.teleportTo(level, c.getX() + 0.5, c.getY() + 34, c.getZ() + 0.5, 180f, 90f);
+                return;
+            }
+            if (step == 115) { // внутри кольца колонн (на r 15 камера попадала в колонну)
+                sp.teleportTo(level, c.getX() + 7.5, c.getY() + 4.5, c.getZ() + 5.0, 90f, 22f);
                 return;
             }
             if (step == 114) { // луч по полу — низко, вполоборота
@@ -2854,7 +3276,39 @@ public final class DebugShots {
                 return;
             }
             var pig = level.getEntity(guardPig) instanceof net.minecraft.world.entity.LivingEntity l ? l : null;
+            // п. 4.94: перед каждым ударом — Страж в центре лицом к мишени, мишень на месте
+            if (step >= 155 && step <= 160) {
+                g.teleportTo(c.getX() + 0.5, c.getY() + 1, c.getZ() + 0.5);
+                g.setYRot(0f);
+                g.setYBodyRot(0f);
+                g.setYHeadRot(0f);
+                if (pig != null) pig.teleportTo(c.getX() + 2.5, c.getY() + 1, c.getZ() + 10.5);
+            }
             switch (step) {
+                case 155 -> {
+                    if (pig != null) g.perform(level, arcanum.boss.logic.BossMath.GuardianMove.FISSURE, pig);
+                }
+                case 156 -> {
+                    if (pig != null) g.perform(level, arcanum.boss.logic.BossMath.GuardianMove.BOULDER, pig);
+                }
+                case 157 -> {
+                    if (pig != null) g.perform(level, arcanum.boss.logic.BossMath.GuardianMove.GATE, pig);
+                }
+                case 158 -> {
+                    if (pig != null) g.perform(level, arcanum.boss.logic.BossMath.GuardianMove.LEAP, pig);
+                }
+                case 159 -> {
+                    if (pig != null) g.perform(level, arcanum.boss.logic.BossMath.GuardianMove.VOLLEY, pig);
+                }
+                case 160 -> {
+                    g.startSweep(level); // фаза 2 уже идёт: второй луч — двойной
+                    g.startSweep(level);
+                }
+                case 161 -> g.setHolding(true);
+                case 162 -> g.setHolding(false);
+                case 199 -> {
+                    for (var s : level.getEntitiesOfClass(arcanum.boss.GuardianBoulder.class, g.getBoundingBox().inflate(30))) s.discard();
+                }
                 case 150 -> {
                     g.slam(level);
                     if (pig != null) g.chain(level, pig);
@@ -2902,12 +3356,15 @@ public final class DebugShots {
             new MaidenAct(0, "lure", new double[]{0.35, 1.2}, 0), new MaidenAct(0, "geyser", new double[]{0.25, 0.45}, 0),
             new MaidenAct(0, "phase", new double[]{0.4, 0.55, 0.9}, 0), new MaidenAct(0, "preen", new double[]{0.7}, 0),
             new MaidenAct(0, "cradle", new double[]{0.6, 1.5}, 0), new MaidenAct(0, "twirl", new double[]{0.5, 1.1}, 0),
+            new MaidenAct(0, "tide", new double[]{0.6, 0.9, 1.6}, 0), new MaidenAct(0, "columns", new double[]{0.3, 0.55}, 0),
             new MaidenAct(0, "fx_bubble", new double[]{0.3, 2.4, 4.4}, 112), new MaidenAct(0, "fx_tendril", new double[]{0.5, 1.15, 1.9, 4.6}, 0),
             new MaidenAct(0, "fx_phase2", new double[]{0.65, 0.9}, 110), new MaidenAct(0, "fx_lure", new double[]{0.4, 1.0, 1.9}, 112),
             new MaidenAct(0, "fx_erupt", new double[]{0.1, 0.35}, 110), new MaidenAct(0, "fx_phase3", new double[]{0.75}, 0),
-            new MaidenAct(0, "fx_geyser", new double[]{0.4, 1.25, 1.8}, 113), new MaidenAct(0, "fx_rain", new double[]{0.9, 2.0}, 112)};
+            new MaidenAct(0, "fx_geyser", new double[]{0.4, 1.25, 1.8}, 113), new MaidenAct(0, "fx_rain", new double[]{0.9, 2.0}, 112),
+            // п. 4.96: прилив (вал от стен к середине) и зов колонн — сверху над залом
+            new MaidenAct(0, "fx_tide", new double[]{0.6, 1.2, 1.6, 2.0, 2.4}, 114), new MaidenAct(0, "fx_columns", new double[]{0.4, 0.8, 1.2, 1.7, 2.2}, 0)};
     /** С какого действия начинаются удары на деле (часть «mother_fx»). */
-    private static final int MOTHER_FX_FROM = 12;
+    private static final int MOTHER_FX_FROM = 14;
     private static int motherId = -1, motherAct = -1, motherEnd = -1;
     private static final java.util.List<Integer> MOTHER_PIGS = new java.util.ArrayList<>();
     private static long motherNext;
@@ -3010,6 +3467,14 @@ public final class DebugShots {
                 }
                 case 112 -> lookFrom(sp, m.getX() + 9, m.getY() + 7, m.getZ() + 15, m.getX() + 0.5, m.getY() + 1, m.getZ() + 5);
                 case 113 -> lookFrom(sp, m.getX() + 2, m.getY() + 6.5, m.getZ() + 15, m.getX() + 0.5, m.getY(), m.getZ() + 6);
+                // середина зала Чертога — в 9.5 блока перед Матерью (она на нижней ступени трона), пол — на 1 ниже её ног
+                case 114 -> lookFrom(sp, m.getX() + 0.5, m.getY() + 10, m.getZ() + 24, m.getX() + 0.5, m.getY() - 1, m.getZ() + 7);
+                case 115 -> lookFrom(sp, m.getX() + 6.5, m.getY() + 4, m.getZ() + 6, m.getX() + 0.5, m.getY() + 1.5, m.getZ() - 3.5);
+                case 158 -> m.forceAction(arcanum.boss.SlimeMaiden.Action.TIDE);
+                case 159 -> {
+                    if (pig != null) m.setTarget(pig);
+                    m.forceAction(arcanum.boss.SlimeMaiden.Action.COLUMNS);
+                }
                 case 150 -> {
                     arcanum.boss.BossAnims.play(m, "bubble");
                     m.blowBubbles(level, pig);
@@ -3061,6 +3526,24 @@ public final class DebugShots {
             new MaidenAct(0, "fx_threads", new double[]{0.3}, 112), new MaidenAct(0, "fx_shuttle", new double[]{0.35, 0.75}, 0),
             new MaidenAct(0, "fx_snare", new double[]{0.3, 1.55}, 0), new MaidenAct(0, "fx_stripes", new double[]{0.5, 1.6}, 0),
             new MaidenAct(0, "fx_phase2", new double[]{0.3}, 0), new MaidenAct(0, "fx_rift", new double[]{0.3, 1.0}, 0)};
+    /** Шаг «weaver_moves»: через ms от начала — шаг weaveStep (0 — нет), движение (или null), снимки через after мс. */
+    private record WeaveMove(long ms, int step, String anim, String[] shots, long[] after) {}
+
+    /** Движения: игра в 5 раз медленнее, кадр анимации t — через 1 + 5t с; удары: тик — 200 мс. */
+    private static final WeaveMove[] WEAVE_MOVES = {
+            new WeaveMove(0, 103, null, new String[0], new long[0]),
+            new WeaveMove(2000, 0, "reel", new String[]{"move_reel_40", "move_reel_200", "move_reel_350"}, new long[]{3000, 11000, 18500}),
+            new WeaveMove(26000, 0, "canopy", new String[]{"move_canopy_100", "move_canopy_260", "move_canopy_305"}, new long[]{6000, 14000, 16250}),
+            new WeaveMove(46000, 0, "needles", new String[]{"move_needles_30", "move_needles_70", "move_needles_130"}, new long[]{2500, 4500, 7500}),
+            new WeaveMove(57000, 115, null, new String[0], new long[0]),
+            new WeaveMove(59000, 160, null, new String[]{"fx_reel_warn", "fx_reel_quarter", "fx_reel_three"}, new long[]{3400, 9400, 15400}),
+            new WeaveMove(80000, 161, null, new String[]{"fx_canopy_high", "fx_canopy_low", "fx_canopy_hit", "fx_canopy_after"},
+                    new long[]{1800, 9200, 12400, 13600}),
+            new WeaveMove(97000, 162, null, new String[]{"fx_needle_marks", "fx_needle_strike", "fx_needle_rain"}, new long[]{1400, 4000, 8200}),
+            new WeaveMove(108000, 200, null, new String[]{"final_front"}, new long[]{1500})};
+    private static int movesStep = -1, movesEnd = -1;
+    private static long movesAt;
+
     /** С какого действия начинаются атаки на деле (часть «weaver_fx»). */
     private static final int WEAVE_FX_FROM = 8;
     private static int weaveId = -1, weaveAct = -1, weaveEnd = -1;
@@ -3077,7 +3560,7 @@ public final class DebugShots {
     }
 
     /**
-     * 0 — арена Сердца в 120 блоках к востоку на высоте 200, Ткач без ИИ лицом на юг в 2 блоках над полом, три
+     * 0 — арена Сердца в 120 блоках к востоку и 140 к северу на высоте 200, Ткач без ИИ лицом на юг в 2 блоках над полом, три
      * свиньи-мишени; зритель над ареной с юга; 1 — Великий станок изнутри арены; 2 — низ диска (цепи с фонарями);
      * 10… — кадры вплотную по WEAVE_VIEWS; 100 — игра 1 тик в секунду; 110 — Ткач целиком спереди; 112 — арена сверху
      * наискосок; 150 — нити и хлыст; 151 — челнок; 152 — петли; 153 — полосы Основы; 154 — фаза 2 (поле Плетения,
@@ -3100,7 +3583,9 @@ public final class DebugShots {
                 level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DOMOBSPAWNING).set(false, server);
                 level.setWeatherParameters(12000, 0, false, false);
                 server.setDifficulty(net.minecraft.world.Difficulty.NORMAL, true);
-                c = net.minecraft.core.BlockPos.containing(sp.getX() + 120, 200, sp.getZ());
+                // в 140 к северу: на 120 к востоку на высоте 200 сцены Стража и логов строят свои арены (мир отладки
+                // живёт между запусками — их стены заслоняли кадры)
+                c = net.minecraft.core.BlockPos.containing(sp.getX() + 120, 200, sp.getZ() - 140);
                 weaveCenter = c;
                 arcanum.underside.WorldHeart.build(level, c);
                 var w = arcanum.core.Reg.WORLD_WEAVER.get().create(level);
@@ -3141,6 +3626,41 @@ public final class DebugShots {
             if (step >= 10 && step < 10 + WEAVE_VIEWS.length || step == 110) {
                 MaidenView v = step == 110 ? new MaidenView("act", 0, 25, 7.5, 2.6) : WEAVE_VIEWS[step - 10];
                 view(sp, w, v.around(), v.dist(), v.aim());
+                return;
+            }
+            // п. 4.98 («weaver_moves»): 103 — игра 4 тика в секунду, Ткач спереди; 115 — 5 тиков, арена наискосок сверху;
+            // 120–122 — арена сверху, катушка, спираль; 160 — прялка из середины; 161 — полог; 162 — иглы по свиньям
+            if (step == 103) {
+                server.tickRateManager().setTickRate(4f);
+                view(sp, w, 25, 7.5, 2.6);
+                return;
+            }
+            if (step == 115) { // с юга, между катушками (с юго-востока середину заслоняла катушка)
+                server.tickRateManager().setTickRate(5f);
+                lookFrom(sp, c.getX() + 3.5, c.getY() + 12.5, c.getZ() + 19.5, c.getX() + 0.5, c.getY() + 1, c.getZ() + 0.5);
+                return;
+            }
+            if (step >= 120 && step <= 122) {
+                arcanum.underside.WorldHeart.decorate(level, c); // мир отладки живёт между запусками — убранство заново
+                switch (step) {
+                    case 120 -> lookFrom(sp, c.getX() + 0.5, c.getY() + 26, c.getZ() + 14.5, c.getX() + 0.5, c.getY(), c.getZ() + 0.5);
+                    case 121 -> lookFrom(sp, c.getX() + 4.5, c.getY() + 4.5, c.getZ() + 5, c.getX() + 9.5, c.getY() + 3.5, c.getZ() + 9.5);
+                    default -> lookFrom(sp, c.getX() - 7.5, c.getY() + 9, c.getZ() + 12.5, c.getX() + 1.5, c.getY(), c.getZ() - 1.5);
+                }
+                return;
+            }
+            if (step == 160) {
+                w.moveTo(c.getX() + 0.5, c.getY() + 1 + arcanum.boss.logic.WeaverMath.REEL_HOVER, c.getZ() + 0.5, 0f, 0f);
+                w.startReel(level, -Math.PI / 2);
+                return;
+            }
+            if (step == 161) {
+                w.startCanopy(level, 4242, 3);
+                return;
+            }
+            if (step == 162) {
+                w.moveTo(c.getX() + 0.5, c.getY() + 3, c.getZ() + 6.5, 0f, 0f);
+                w.needles(level, pigs);
                 return;
             }
             if (step == 112) {

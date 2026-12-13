@@ -50,6 +50,10 @@ public class GenAssets {
     };
 
     public static void main(String[] args) throws IOException {
+        if (args.length > 0 && args[0].equals("threshold_arena")) { // п. 4.94: только шаблон арены «Порог»
+            thresholdArena();
+            return;
+        }
         Map<String, Integer> tiers = new LinkedHashMap<>();
         for (String[] e : ESSENCES) {
             int tier = e[2].isEmpty() ? 1 : Math.max(tiers.get(e[2]), tiers.get(e[3])) + 1;
@@ -662,65 +666,241 @@ public class GenAssets {
                 ".....MM.........",
                 "................");
 
-        // Шаблон арены (п. 4.86) 27×12×27: круг плитки радиуса 13 с каймой, кольцо рун радиуса 6 (там же, где руны
-        // босса), второе кольцо из кирпича на 10, 4 столба под кристаллы-якоря (вершина — плачущий обсидиан на высоте 4),
-        // по краю — 8 обломанных колонн, на севере — большие разбитые врата, 3 жаровни душ; Ядро в центре; над полом —
-        // воздух (расчищает рельеф).
-        List<String> palette = List.of("minecraft:air", "minecraft:deepslate_tiles", "minecraft:cracked_deepslate_tiles",
+        thresholdArena();
+    }
+
+    /**
+     * Шаблон арены «Порог» (п. 4.94; было 27×12×27, п. 4.86) — 41×24×41, амфитеатр, вырезанный в горе: всё над полом в
+     * радиусе 19 — воздух. Пол — круг радиуса 17 из колец (не лучей — лучи от середины читались звездой): у Ядра —
+     * чёрный кирпич и светящееся кольцо Эфирного камня, плитка сланца, кольцо рун на 6 (там же, где руны босса), светлое
+     * кольцо туфа, кольцо кирпича на 10, выветренная плитка с мхом, кайма. 4 столба под кристаллы-якоря (вершина —
+     * плачущий обсидиан на высоте 4). Колоннада на 15: 12 колонн 2×2 (база, ствол с поясом туфа, капитель) и арки между
+     * ними с замковым камнем из Эфирного камня и фонарём душ на цепи; три пролёта обрушены (обломки на полу, две колонны
+     * обломаны). На севере за колоннадой на помосте — Врата Порога: стрельчатая арка 11×15 из обсидиана и чёрного кирпича,
+     * по проёму — светящийся обод из Эфирного камня, на ключе — плачущий обсидиан. На юге — проход. Жаровни душ на
+     * постаментах, четыре аметистовые жеоды в полу (кристаллы светятся), мох у края и у колонн.
+     */
+    static void thresholdArena() throws IOException {
+        Random rnd = new Random(1794);
+        List<String> palette = new ArrayList<>(List.of("minecraft:air", "minecraft:deepslate_tiles", "minecraft:cracked_deepslate_tiles",
                 "minecraft:chiseled_deepslate", "minecraft:polished_deepslate", "minecraft:deepslate_bricks",
                 "minecraft:crying_obsidian", "minecraft:obsidian", "arcanum:threshold_core", "minecraft:cracked_deepslate_bricks",
-                "minecraft:cobbled_deepslate", "minecraft:soul_lantern", "minecraft:polished_blackstone_bricks");
+                "minecraft:cobbled_deepslate", "minecraft:soul_lantern[hanging=true,waterlogged=false]", "minecraft:polished_blackstone_bricks",
+                "minecraft:tuff_bricks", "minecraft:chiseled_tuff_bricks", "minecraft:polished_tuff", "minecraft:chiseled_tuff",
+                "minecraft:amethyst_block", "minecraft:amethyst_cluster[facing=up,waterlogged=false]",
+                "minecraft:large_amethyst_bud[facing=up,waterlogged=false]", "minecraft:moss_carpet", "minecraft:chain[axis=y,waterlogged=false]",
+                "minecraft:soul_campfire[facing=north,lit=true,signal_fire=false,waterlogged=false]", "arcanum:ether_stone",
+                "minecraft:calcite", "minecraft:smooth_basalt", "minecraft:deepslate_tile_slab[type=bottom,waterlogged=false]",
+                "minecraft:cracked_polished_blackstone_bricks", "minecraft:moss_block", "minecraft:polished_blackstone"));
+        final int AIR = 0, TILE = 1, CRACKED = 2, RUNE = 3, POLISHED = 4, BRICK = 5, CRYING = 6, OBSIDIAN = 7, CORE = 8, CRACKED_BRICK = 9,
+                COBBLED = 10, LANTERN = 11, BLACK_BRICK = 12, TUFF_BRICK = 13, TUFF_CAP = 14, TUFF = 15, TUFF_CHISELED = 16, AMETHYST = 17,
+                CLUSTER = 18, BUD = 19, MOSS = 20, CHAIN = 21, FIRE = 22, ETHER = 23, CALCITE = 24, BASALT = 25, SLAB = 26, BLACK_CRACKED = 27,
+                MOSS_BLOCK = 28, BLACK = 29;
+        final int S = 41, H = 24, C = 20;
+        int[][][] grid = new int[S][H][S];
+        for (int[][] a : grid) for (int[] b : a) java.util.Arrays.fill(b, -1);
+        java.util.function.BiFunction<Integer, Integer, Boolean> inside = (x, z) -> x >= 0 && z >= 0 && x < S && z < S;
+        // воздух над полом в радиусе 19 и над помостом Врат
+        for (int dx = -C; dx <= C; dx++) for (int dz = -C; dz <= C; dz++) {
+            boolean dais = dz <= -16 && Math.abs(dx) <= 7;
+            if (Math.hypot(dx, dz) > 19.2 && !dais) continue;
+            for (int y = 1; y < H; y++) grid[dx + C][y][dz + C] = AIR;
+        }
+        // ---------- пол: кольца ----------
         Set<Long> runes = new HashSet<>();
         for (int i = 0; i < 8; i++) {
             double a = 2 * Math.PI * i / 8;
             runes.add(key((int) Math.round(Math.cos(a) * 6), (int) Math.round(Math.sin(a) * 6)));
         }
-        java.util.Map<Long, Integer> columns = new java.util.HashMap<>();
-        int[] heights = {7, 5, 8, 3, 6, 8, 4, 6};
-        for (int i = 0; i < 8; i++) {
-            double a = 2 * Math.PI * (i + 0.5) / 8;
-            columns.put(key((int) Math.round(Math.cos(a) * 12), (int) Math.round(Math.sin(a) * 12)), heights[i]);
-        }
-        Set<Long> braziers = Set.of(key(10, 0), key(-10, 0), key(0, 10));
-        Set<Long> rubble = new HashSet<>();
-        for (var c : columns.entrySet()) {
-            if (c.getValue() < 6) rubble.add(c.getKey() + 1); // обломки у невысокой колонны — на клетку дальше по x
-        }
-        List<int[]> blocks = new ArrayList<>();
-        for (int x = 0; x < 27; x++) for (int z = 0; z < 27; z++) {
-            int dx = x - 13, dz = z - 13;
+        for (int dx = -C; dx <= C; dx++) for (int dz = -C; dz <= C; dz++) {
             double d = Math.hypot(dx, dz);
-            if (d > 13.4) continue;
-            int floor;
-            if (dx == 0 && dz == 0) floor = 8;
-            else if (runes.contains(key(dx, dz))) floor = 3;
-            else if (Math.abs(d - 6) < 0.5) floor = 4;
-            else if (Math.abs(d - 10) < 0.5) floor = rnd.nextInt(100) < 20 ? 9 : 5;
-            else if (d > 12.5) floor = 4;
-            else if (d < 1.6) floor = 12;
-            else floor = rnd.nextInt(100) < 15 ? 2 : 1;
-            blocks.add(new int[]{x, 0, z, floor});
-            boolean pillar = Math.abs(dx) == 8 && Math.abs(dz) == 8;
-            Integer column = columns.get(key(dx, dz));
-            for (int y = 1; y < 12; y++) {
-                int b = 0;
-                if (pillar && y <= 4) b = y == 4 ? 6 : (y == 1 ? 12 : 5);
-                if (column != null && y <= column) b = y == column && column >= 7 ? 6 : (y + dx) % 3 == 0 ? 9 : 5;
-                if (braziers.contains(key(dx, dz)) && y <= 2) b = y == 1 ? 12 : 11;
-                // большие врата на севере: стрельчатая арка уступами (проём 5 в ширину, 7 в высоту) из обсидиана с
-                // плачущим, целая (обломанная читалась буквой «Г»); разбитость — осыпь обломков у подножия
-                if (dz == -12 && Math.abs(dx) <= 3) {
-                    int ax = Math.abs(dx);
-                    boolean frame = (ax == 3 && y <= 6) || (ax == 2 && (y == 6 || y == 7)) || (ax == 1 && (y == 7 || y == 8))
-                            || (dx == 0 && (y == 8 || y == 9));
-                    if (frame) b = (dx + y) % 3 == 0 || (dx == 0 && y == 9) ? 6 : 7;
+            boolean dais = dz <= -15 && dz >= -20 && Math.abs(dx) <= 7;
+            if (d > 17.45 && !dais) continue;
+            int f;
+            if (dx == 0 && dz == 0) f = CORE;
+            else if (d < 1.6) f = BLACK_BRICK;
+            else if (Math.abs(d - 2.6) < 0.5) f = ETHER;
+            else if (d < 5.5) f = rnd.nextInt(100) < 14 ? CRACKED : TILE;
+            else if (runes.contains(key(dx, dz))) f = RUNE;
+            else if (Math.abs(d - 6) < 0.5) f = POLISHED;
+            else if (d < 9.5) f = rnd.nextInt(100) < 10 ? TUFF_CHISELED : TUFF_BRICK;
+            else if (Math.abs(d - 10) < 0.5) f = rnd.nextInt(100) < 22 ? CRACKED_BRICK : BRICK;
+            else if (d < 15.5) {
+                int r = rnd.nextInt(100);
+                f = r < 14 ? CRACKED : r < 14 + (int) ((d - 10.5) * 3) ? COBBLED : TILE;
+            } else if (Math.abs(d - 16) < 0.55) f = POLISHED;
+            else if (d <= 17.45) f = BRICK;
+            else f = POLISHED; // помост Врат
+            grid[dx + C][0][dz + C] = f;
+        }
+        // помост Врат: кайма из чёрного кирпича, порог — Эфирный камень
+        for (int dx = -7; dx <= 7; dx++) for (int dz = -20; dz <= -15; dz++) {
+            if (Math.hypot(dx, dz) <= 16.6) continue;
+            if (Math.abs(dx) == 7 || dz == -20) grid[dx + C][0][dz + C] = BLACK_BRICK;
+            if (dz == -17 && Math.abs(dx) <= 3) grid[dx + C][0][dz + C] = ETHER;
+        }
+        // ---------- столбы под кристаллы-якоря: база, ствол, капитель туфа, вершина — плачущий обсидиан на высоте 4 ----------
+        for (int sx : new int[]{-8, 8}) for (int sz : new int[]{-8, 8}) {
+            int x = sx + C, z = sz + C;
+            grid[x][1][z] = BLACK_BRICK;
+            grid[x][2][z] = POLISHED;
+            grid[x][3][z] = TUFF_CAP;
+            grid[x][4][z] = CRYING;
+            for (int[] o : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) grid[x + o[0]][1][z + o[1]] = SLAB;
+        }
+        // ---------- колоннада: 12 колонн 2×2 на радиусе 15, север и юг — между колоннами (Врата и проход) ----------
+        int cols = 12;
+        double[] ang = new double[cols];
+        int[][] foot = new int[cols][2];
+        int[] heights = new int[cols];
+        boolean[] arch = new boolean[cols]; // арка от колонны k к k + 1
+        Set<Integer> gap = Set.of(5, 11), broken = Set.of(2, 6, 10);
+        for (int k = 0; k < cols; k++) {
+            ang[k] = Math.toRadians(-75 + 30 * k);
+            foot[k][0] = (int) Math.round(15 * Math.cos(ang[k])) - 1;
+            foot[k][1] = (int) Math.round(15 * Math.sin(ang[k])) - 1;
+            arch[k] = !gap.contains(k) && !broken.contains(k);
+        }
+        for (int k = 0; k < cols; k++) {
+            int before = (k + cols - 1) % cols;
+            boolean leftOk = arch[before], rightOk = arch[k];
+            heights[k] = leftOk || rightOk ? 9 : (k % 2 == 0 ? 5 : 4);
+        }
+        for (int k = 0; k < cols; k++) {
+            int h = heights[k];
+            for (int ix = 0; ix < 2; ix++) for (int iz = 0; iz < 2; iz++) {
+                int x = foot[k][0] + ix + C, z = foot[k][1] + iz + C;
+                for (int y = 1; y <= h; y++) {
+                    int b;
+                    if (y == 1) b = BLACK_BRICK;
+                    else if (h == 9 && y == 8) b = TUFF_CAP;
+                    else if (h == 9 && y == 9) b = POLISHED;
+                    else if (y == 5) b = TUFF_BRICK;
+                    else b = (y % 2 == 0) ? BRICK : POLISHED;
+                    if (h < 9 && y == h) b = (ix + iz) % 2 == 0 ? CRACKED_BRICK : BRICK;
+                    if (h < 9 && y == h && ix == 1 && iz == 1) b = AIR; // обломанный верх неровный
+                    grid[x][y][z] = b;
                 }
-                if (y == 1 && ((dz == -12 && Math.abs(dx) == 4) || (dz == -11 && (dx == 2 || dx == 3 || dx == -3)))) b = dx == 3 ? 6 : 10;
-                if (y == 1 && b == 0 && rubble.contains(key(dx, dz))) b = 10;
-                blocks.add(new int[]{x, y, z, b});
+                if (h < 9 && ix == 0 && iz == 0) grid[x][h + 1][z] = MOSS;
+            }
+            // база шире ствола: плиты вокруг
+            for (int ix = -1; ix <= 2; ix++) for (int iz = -1; iz <= 2; iz++) {
+                if (ix >= 0 && ix <= 1 && iz >= 0 && iz <= 1) continue;
+                if ((ix == -1 || ix == 2) && (iz == -1 || iz == 2)) continue;
+                int x = foot[k][0] + ix + C, z = foot[k][1] + iz + C;
+                if (inside.apply(x, z) && grid[x][1][z] == AIR) grid[x][1][z] = SLAB;
             }
         }
-        structure("threshold", new int[]{27, 12, 27}, palette, blocks);
+        // арки между колоннами по кругу r = 15: исподом — дуга от капители (y 8) до 10 посередине; верх — 10; над целыми
+        // пролётами и колоннами — карниз на 11; в замке — Эфирный камень, под ним — фонарь душ на цепи
+        for (int k = 0; k < cols; k++) {
+            int next = (k + 1) % cols;
+            boolean stub = broken.contains(k) && k == 2; // у обрушенного пролёта 2 — обломок арки у колонны 2
+            if (!arch[k] && !stub) continue;
+            double a0 = ang[k], a1 = ang[next] + (next == 0 ? 2 * Math.PI : 0);
+            double gapA = 1.2 / 15; // полширины колонны в радианах
+            Set<Long> done = new HashSet<>();
+            for (double t = a0; t <= a1; t += 0.004) {
+                double u = (t - a0 - gapA) / (a1 - a0 - 2 * gapA);
+                if (stub && u > 0.32) break;
+                for (double rr : new double[]{14.6, 15.4}) {
+                    int x = (int) Math.round(rr * Math.cos(t)) + C, z = (int) Math.round(rr * Math.sin(t)) + C;
+                    if (!inside.apply(x, z) || !done.add(key(x, z))) continue;
+                    double soffit = u <= 0 || u >= 1 ? 8 : 8 + 2.2 * Math.sqrt(Math.max(0, 1 - (2 * u - 1) * (2 * u - 1)));
+                    for (int y = (int) Math.round(soffit); y <= 10; y++) {
+                        if (grid[x][y][z] > 0 && grid[x][y][z] != AIR) continue;
+                        boolean key = Math.abs(u - 0.5) < 0.07 && y == 10;
+                        grid[x][y][z] = key && !stub ? ETHER : (y == 10 && rnd.nextInt(100) < 12 ? CRACKED_BRICK : BRICK);
+                    }
+                    if (!stub) grid[x][11][z] = POLISHED;
+                }
+            }
+            if (!stub) {
+                double mid = (a0 + a1) / 2;
+                int x = (int) Math.round(15 * Math.cos(mid)) + C, z = (int) Math.round(15 * Math.sin(mid)) + C;
+                if (grid[x][9][z] == AIR) grid[x][9][z] = CHAIN;
+                if (grid[x][8][z] == AIR) grid[x][8][z] = LANTERN;
+            }
+        }
+        // обломки под обрушенными пролётами: колотый сланец, плиты, лежачий барабан колонны
+        for (int k : broken) {
+            int next = (k + 1) % cols;
+            double a0 = ang[k], a1 = ang[next] + (next == 0 ? 2 * Math.PI : 0);
+            for (int i = 0; i < 9; i++) {
+                double t = a0 + (a1 - a0) * (0.15 + 0.7 * rnd.nextDouble()), rr = 12.5 + rnd.nextDouble() * 3.5;
+                int x = (int) Math.round(rr * Math.cos(t)) + C, z = (int) Math.round(rr * Math.sin(t)) + C;
+                if (inside.apply(x, z) && grid[x][1][z] == AIR && grid[x][0][z] > 0) grid[x][1][z] = i % 3 == 0 ? SLAB : i % 3 == 1 ? COBBLED : CRACKED_BRICK;
+            }
+            double t = (a0 + a1) / 2;
+            int bx = (int) Math.round(13.2 * Math.cos(t)) + C, bz = (int) Math.round(13.2 * Math.sin(t)) + C;
+            int tx = (int) Math.round(-Math.sin(t) * 1.0), tz = (int) Math.round(Math.cos(t) * 1.0);
+            for (int i = -1; i <= 1; i++) {
+                int x = bx + tx * i, z = bz + tz * i;
+                if (inside.apply(x, z) && grid[x][1][z] == AIR) grid[x][1][z] = i == 0 ? TUFF_BRICK : POLISHED;
+            }
+        }
+        // ---------- Врата Порога на севере: стрельчатая арка (проём 7, дуги радиуса 6 и 8 из точек ±2.5 на высоте 8) ----------
+        for (int dx = -5; dx <= 5; dx++) for (int y = 1; y < H; y++) {
+            int ax = Math.abs(dx);
+            double inner = y <= 8 ? 99 : 8 + Math.sqrt(Math.max(0, 36 - (ax + 2.5) * (ax + 2.5)));
+            double outer = y <= 8 ? 99 : 8 + Math.sqrt(Math.max(0, 64 - (ax + 2.5) * (ax + 2.5)));
+            boolean open = ax <= 3 && y <= inner;
+            boolean solid = !open && y <= outer && (ax <= 5);
+            if (!solid) continue;
+            // обод проёма — Эфирный камень (светится), снаружи — чёрный кирпич, в замке — плачущий обсидиан
+            boolean rim = (ax == 4 && y <= 9) || (ax <= 3 && y <= inner + 1.2);
+            for (int dz : new int[]{-19, -18}) {
+                int b = dz == -19 ? OBSIDIAN : rim ? ETHER : (y + ax) % 4 == 0 ? BLACK_CRACKED : BLACK_BRICK;
+                if (y <= 2 && ax >= 4) b = TUFF_CAP;
+                if (dx == 0 && y >= 13 && dz == -18) b = CRYING;
+                grid[dx + C][y][dz + C] = b;
+            }
+        }
+        // фонарь душ на цепи из замка Врат
+        for (int y = 11; y <= 12; y++) if (grid[C][y][-18 + C] == AIR) grid[C][y][-18 + C] = CHAIN;
+        if (grid[C][10][-18 + C] == AIR) grid[C][10][-18 + C] = LANTERN;
+        // ---------- жаровни душ на постаментах ----------
+        for (int deg : new int[]{-30, 30, 150, 210}) {
+            double a = Math.toRadians(deg);
+            int x = (int) Math.round(12.5 * Math.cos(a)) + C, z = (int) Math.round(12.5 * Math.sin(a)) + C;
+            grid[x][1][z] = BLACK;
+            grid[x][2][z] = FIRE;
+        }
+        // ---------- аметистовые жеоды в полу: аметист, кальцит, базальт; кристаллы сверху ----------
+        for (int deg : new int[]{0, 180, 62, 118}) {
+            double a = Math.toRadians(deg), r = deg % 180 == 0 ? 13 : 13.6;
+            int gx = (int) Math.round(r * Math.cos(a)), gz = (int) Math.round(r * Math.sin(a));
+            // центр — между блоками (ядро 2×2) и неровный край: с центром в блоке ядро и кальцит по углам
+            // складывались в «плюс» с белыми углами
+            for (int dx = -3; dx <= 3; dx++) for (int dz = -3; dz <= 3; dz++) {
+                double ox = dx - 0.5, oz = dz - 0.5;
+                double d = Math.hypot(ox, oz) * (1 + 0.2 * Math.sin(Math.atan2(oz, ox) * 3 + a * 2.3));
+                int x = gx + dx + C, z = gz + dz + C;
+                if (!inside.apply(x, z) || grid[x][0][z] <= 0 || d > 2.75) continue;
+                grid[x][0][z] = d < 1.25 ? AMETHYST : d < 2.05 ? CALCITE : BASALT;
+                int h = Math.floorMod(dx * 73 + dz * 151 + deg * 7, 5);
+                if (d < 1.25 && grid[x][1][z] == AIR) {
+                    if (d < 0.8 && h < 3) grid[x][1][z] = CLUSTER;
+                    else if (h == 1 || h == 3) grid[x][1][z] = BUD;
+                }
+            }
+        }
+        // ---------- мох: пятна у края и у колонн (не на кольцах рун и не на помосте) ----------
+        for (int dx = -C; dx <= C; dx++) for (int dz = -C; dz <= C; dz++) {
+            double d = Math.hypot(dx, dz);
+            if (d < 11 || d > 17.4 || dz < -15) continue;
+            double n = Math.sin(dx * 0.55 + 1.3) * Math.cos(dz * 0.5 - 0.7) + 0.6 * Math.sin((dx - dz) * 0.31 + 2.1);
+            int x = dx + C, z = dz + C;
+            if (n > 0.75 && grid[x][1][z] == AIR && grid[x][0][z] > 0 && grid[x][0][z] != AMETHYST && grid[x][0][z] != CALCITE) {
+                grid[x][1][z] = MOSS;
+                if (n > 1.2) grid[x][0][z] = MOSS_BLOCK;
+            }
+        }
+        List<int[]> blocks = new ArrayList<>();
+        for (int x = 0; x < S; x++) for (int y = 0; y < H; y++) for (int z = 0; z < S; z++) {
+            if (grid[x][y][z] >= 0) blocks.add(new int[]{x, y, z, grid[x][y][z]});
+        }
+        structure("threshold", new int[]{S, H, S}, palette, blocks);
     }
 
     static long key(int dx, int dz) {

@@ -68,6 +68,26 @@ public final class MotherChamber {
     public static void ensure(ServerLevel level, BlockPos center) {
         for (int cx = -2; cx <= 2; cx++) for (int cz = -2; cz <= 2; cz++) level.getChunk((center.getX() >> 4) + cx, (center.getZ() >> 4) + cz);
         if (!built(level, center)) build(level, center);
+        else if (!decorated(level, center)) decorate(level, center); // чертог из мира до п. 4.96 — достроить убранство
+    }
+
+    /** п. 4.96: кувшинки-островы (от прилива), середина каждой — перламутровый фонарь. */
+    public static final int[][] PADS = {{10, 0}, {-10, 0}, {6, 8}, {-6, 8}, {8, -7}, {-8, -7}};
+
+    /** Колонны зала (середины, на уровне пола): по кругу r 13.5, кроме места у трона и у прохода. */
+    public static List<BlockPos> columns(BlockPos center) {
+        List<BlockPos> out = new java.util.ArrayList<>();
+        for (int i = 0; i < 8; i++) {
+            double a = Math.PI / 8 + i * Math.PI / 4;
+            int px = (int) Math.round(Math.cos(a) * 13.5), pz = (int) Math.round(Math.sin(a) * 13.5);
+            if (pz < -9 && Math.abs(px) < 7 || pz > 10 && Math.abs(px) < 5) continue;
+            out.add(center.offset(px, 0, pz));
+        }
+        return out;
+    }
+
+    public static boolean decorated(ServerLevel level, BlockPos center) {
+        return level.getBlockState(center.offset(PADS[0][0], 1, PADS[0][1])).is(Blocks.PEARLESCENT_FROGLIGHT);
     }
 
     public static void build(ServerLevel level, BlockPos center) {
@@ -104,17 +124,6 @@ public final class MotherChamber {
         }
         for (int dx = -3; dx <= 3; dx += 2) level.setBlock(center.offset(dx, 8 - Math.abs(dx) / 2 + 1, -16), slime, 2);
         level.setBlock(cradle(center), Reg.MOTHER_CRADLE.get().defaultBlockState(), 3);
-        // колонны по кругу (не у трона и не у прохода): камень в слизи, наверху — лягушачий фонарь
-        for (int i = 0; i < 8; i++) {
-            double a = Math.PI / 8 + i * Math.PI / 4;
-            int px = (int) Math.round(Math.cos(a) * 13.5), pz = (int) Math.round(Math.sin(a) * 13.5);
-            if (pz < -9 && Math.abs(px) < 7 || pz > 10 && Math.abs(px) < 5) continue;
-            for (int dy = 1; dy <= 9; dy++) {
-                BlockPos p = center.offset(px, dy, pz);
-                if (!level.getBlockState(p).isAir()) break;
-                level.setBlock(p, dy == 7 ? frog : (dy + i) % 4 == 0 ? slime : stone, 2);
-            }
-        }
         // сосульки слизи и огни на куполе
         for (int k = 0; k < 46; k++) {
             int dx = r.nextInt(31) - 15, dz = r.nextInt(31) - 15;
@@ -145,6 +154,114 @@ public final class MotherChamber {
         }
         for (int dx = -2; dx <= 1; dx++) level.setBlock(center.offset(dx, 4, FRAME_Z), ether, 2);
         for (int dx = -1; dx <= 0; dx++) for (int dy = 1; dy <= 3; dy++) level.setBlock(center.offset(dx, dy, FRAME_Z), air, 2);
+        decorate(level, center);
+    }
+
+    /**
+     * п. 4.96: убранство зала — лужи студня в полу (лаймовое стекло над лягушачьими фонарями), шесть кувшинок-островов
+     * (от прилива), студенистые колонны (стекло вокруг светящейся сердцевины), фонари-икринки над кувшинками, слизепады
+     * по сторонам трона с лужами у подножия, яйца выводка и перламутровые фонари на троне, мох и слизь на стенах купола.
+     */
+    public static void decorate(ServerLevel level, BlockPos center) {
+        RandomSource r = RandomSource.create(center.asLong() * 17 + 96);
+        BlockState masonry = Reg.STEADFAST_MASONRY.get().defaultBlockState(), stone = Reg.UNDERSIDE_STONE.get().defaultBlockState();
+        BlockState glass = Blocks.LIME_STAINED_GLASS.defaultBlockState(), frog = Blocks.VERDANT_FROGLIGHT.defaultBlockState();
+        BlockState pearl = Blocks.PEARLESCENT_FROGLIGHT.defaultBlockState(), slime = Blocks.SLIME_BLOCK.defaultBlockState();
+        BlockState moss = Blocks.MOSS_BLOCK.defaultBlockState(), air = Blocks.AIR.defaultBlockState();
+        // лужи студня: пятна по шуму между кольцами, не у трона и не у прохода
+        for (int dx = -HALL_RADIUS; dx <= HALL_RADIUS; dx++) for (int dz = -HALL_RADIUS; dz <= HALL_RADIUS; dz++) {
+            double d = Math.sqrt(dx * dx + dz * dz);
+            if (d < 8 || d > 15.2 || d >= 12.4 && d < 13.6) continue;
+            if (dz < -7 && Math.abs(dx) <= 7 || dz > 12 && Math.abs(dx) <= 3) continue;
+            double n = Math.sin(dx * 0.61 + 1.3) * Math.cos(dz * 0.53 - 0.7) + 0.6 * Math.sin((dx - dz) * 0.37 + 2.1) + 0.35 * Math.cos(d * 1.1);
+            if (n < 0.82) continue;
+            level.setBlock(center.offset(dx, -1, dz), frog, 2);
+            level.setBlock(center.offset(dx, 0, dz), glass, 2);
+        }
+        // кувшинки: круглый остров в блок высотой — мох, кромкой — мох-ковёр и лепестки, в середине перламутровый фонарь
+        for (int[] pad : PADS) {
+            for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
+                double d2 = dx * dx + dz * dz;
+                if (d2 > 4.6) continue;
+                BlockPos p = center.offset(pad[0] + dx, 1, pad[1] + dz);
+                level.setBlock(p, dx == 0 && dz == 0 ? pearl : moss, 2);
+                BlockState top = d2 > 2.5 ? (r.nextInt(3) == 0 ? Blocks.PINK_PETALS.defaultBlockState()
+                        .setValue(net.minecraft.world.level.block.PinkPetalsBlock.AMOUNT, 1 + r.nextInt(4))
+                        .setValue(net.minecraft.world.level.block.PinkPetalsBlock.FACING, net.minecraft.core.Direction.Plane.HORIZONTAL.getRandomDirection(r))
+                        : Blocks.MOSS_CARPET.defaultBlockState()) : air;
+                level.setBlock(p.above(), top, 2);
+            }
+            // фонарь-икринка над кувшинкой: цепь с купола, под ней — перламутровый фонарь в студне
+            BlockPos ceil = center.offset(pad[0], 6, pad[1]);
+            while (ceil.getY() < center.getY() + 15 && level.getBlockState(ceil).isAir()) ceil = ceil.above();
+            if (ceil.getY() < center.getY() + 15) {
+                int bottom = center.getY() + 7;
+                for (BlockPos q = ceil.below(); q.getY() > bottom + 1; q = q.below()) level.setBlock(q, Blocks.CHAIN.defaultBlockState(), 2);
+                level.setBlock(new BlockPos(ceil.getX(), bottom + 1, ceil.getZ()), slime, 2);
+                level.setBlock(new BlockPos(ceil.getX(), bottom, ceil.getZ()), pearl, 2);
+            }
+        }
+        // студенистые колонны: подножие и капитель из кладки 3×3, ствол — крест из лаймового стекла вокруг светящейся
+        // сердцевины (лягушачьи фонари через слизь), до купола
+        for (BlockPos c : columns(center)) {
+            // высота свода над внешним краем колонны (купол — эллипсоид 17.5 × 12); старый столб на её месте не мерило
+            double hd = Math.sqrt(Math.pow(c.getX() - center.getX(), 2) + Math.pow(c.getZ() - center.getZ(), 2)) + 1;
+            int top = Math.max(4, (int) Math.floor(12 * Math.sqrt(Math.max(0, 1 - hd * hd / (17.5 * 17.5)))));
+            for (int dy = 1; dy <= top + 1; dy++) {
+                for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+                    BlockPos p = c.offset(dx, dy, dz);
+                    boolean core = dx == 0 && dz == 0, corner = dx != 0 && dz != 0;
+                    BlockState s;
+                    if (dy <= 2 || dy >= top) s = corner && dy == 2 ? air : masonry;
+                    else if (core) s = dy % 3 == 0 ? slime : frog;
+                    else s = corner ? air : glass;
+                    if (dy > top && !level.getBlockState(p).isAir()) continue;
+                    level.setBlock(p, s, 2);
+                }
+            }
+            for (int k = 0; k < 2; k++) { // слизь стекает с капители
+                BlockPos drip = c.offset(r.nextBoolean() ? -1 : 1, top - 1, r.nextBoolean() ? -1 : 1);
+                if (level.getBlockState(drip).isAir()) level.setBlock(drip, slime, 2);
+            }
+        }
+        // слизепады по сторонам трона: от купола до пола, у подножия — лужа студня
+        for (int sx : new int[]{-7, 7}) {
+            BlockPos base = center.offset(sx, 1, -12);
+            BlockPos q = base;
+            while (q.getY() < center.getY() + 14 && level.getBlockState(q).isAir()) {
+                level.setBlock(q, (q.getY() - base.getY()) % 4 == 3 ? frog : slime, 2);
+                q = q.above();
+            }
+            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+                if (dx == 0 && dz == 0) continue;
+                level.setBlock(base.offset(dx, -2, dz), frog, 2);
+                level.setBlock(base.offset(dx, -1, dz), glass, 2);
+            }
+        }
+        // трон: перламутровые фонари по краям верхней ступени, яйца выводка у колыбели, лепестки на ступенях
+        for (int sx : new int[]{-3, 3}) level.setBlock(center.offset(sx, 3, -11), pearl, 2);
+        for (int sx : new int[]{-2, 2}) level.setBlock(center.offset(sx, 3, -14), Blocks.SNIFFER_EGG.defaultBlockState(), 2);
+        for (int dx = -4; dx <= 4; dx++) {
+            BlockPos p = center.offset(dx, 2, -9);
+            if (level.getBlockState(p).isAir() && r.nextInt(2) == 0) level.setBlock(p, Blocks.PINK_PETALS.defaultBlockState()
+                    .setValue(net.minecraft.world.level.block.PinkPetalsBlock.AMOUNT, 1 + r.nextInt(4)), 2);
+        }
+        // стены купола: пятна мха и слизи, редкие светящиеся вкрапления
+        for (int dx = -18; dx <= 18; dx++) for (int dz = -18; dz <= 18; dz++) for (int dy = 1; dy <= 13; dy++) {
+            BlockPos p = center.offset(dx, dy, dz);
+            if (!level.getBlockState(p).is(stone.getBlock())) continue;
+            boolean faces = false;
+            for (net.minecraft.core.Direction dir : net.minecraft.core.Direction.values()) {
+                BlockPos n = p.relative(dir);
+                double hd = Math.sqrt(Math.pow(n.getX() - center.getX(), 2) + Math.pow(n.getZ() - center.getZ(), 2));
+                if (hd < 18 && level.getBlockState(n).isAir() && n.getY() > center.getY()) faces = true;
+            }
+            if (!faces) continue;
+            double n = Math.sin(dx * 0.4 + dy * 0.7) + Math.cos(dz * 0.45 - dy * 0.5);
+            if (n > 1.1) level.setBlock(p, moss, 2);
+            else if (n < -1.45) level.setBlock(p, slime, 2);
+            else if (r.nextInt(60) == 0) level.setBlock(p, frog, 2);
+        }
     }
 
     /** Вход в чертог: зал готов, точка возврата запомнена (Сундук потерь и путь домой — как у Изнанки). */

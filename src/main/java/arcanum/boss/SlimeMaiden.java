@@ -56,7 +56,11 @@ public abstract class SlimeMaiden extends Monster implements ArenaBoss, GeoEntit
      * Действия дев: удар хлыстом, сгустки, объятие, роды выводка, растворение в полу, слизистый дождь, тина; п. 4.88 —
      * пузыри, щупальца, зов, гейзеры и смена фазы (Матерь).
      */
-    public enum Action { NONE, LASH, SPIT, EMBRACE, BIRTH, MELT, RAIN, PULL, BUBBLE, TENDRIL, LURE, GEYSER, PHASE }
+    public enum Action { NONE, LASH, SPIT, EMBRACE, BIRTH, MELT, RAIN, PULL, BUBBLE, TENDRIL, LURE, GEYSER, PHASE,
+        // п. 4.96: Матерь — прилив и зов колонн
+        TIDE, COLUMNS,
+        // п. 4.95: дочери
+        LEAP, CRYSTALS, ACID, BOG, REEDS, EGGS, POLLEN }
 
     private final AnimatableInstanceCache geoCache = GeckoLibUtil.createInstanceCache(this);
     protected final ServerBossEvent bar;
@@ -109,6 +113,8 @@ public abstract class SlimeMaiden extends Monster implements ArenaBoss, GeoEntit
             case LURE -> 10 + BossMath.LURE_TICKS + 8;
             case GEYSER -> 28;
             case PHASE -> 32;
+            case TIDE -> 46;
+            case COLUMNS -> 30;
             default -> 1;
         };
     }
@@ -127,6 +133,8 @@ public abstract class SlimeMaiden extends Monster implements ArenaBoss, GeoEntit
             case TENDRIL -> BossMath.TENDRIL_COOLDOWN;
             case LURE -> BossMath.LURE_COOLDOWN;
             case GEYSER -> BossMath.GEYSER_COOLDOWN;
+            case TIDE -> BossMath.TIDE_COOLDOWN;
+            case COLUMNS -> BossMath.COLUMNS_COOLDOWN;
             default -> 0;
         };
     }

@@ -3158,21 +3158,159 @@ public final class ArcanumGameTests {
         });
     }
 
-    /** Шаблон «Порога» (п. 4.86 — 27×12×27): одно Ядро в центре, 8 рун и 4 вершины столбов под якоря. */
+    /**
+     * Шаблон «Порога» (п. 4.94 — 41×24×41): одно Ядро в центре, 8 рун, 4 вершины столбов под якоря, пол круглый радиуса 17
+     * (удары Стража — в пределах арены), над полом в центре — воздух.
+     */
     @GameTest(template = "empty")
     public static void thresholdStructure(GameTestHelper helper) {
         var template = helper.getLevel().getStructureManager().get(e("threshold"));
         helper.assertTrue(template.isPresent(), "шаблон arcanum:threshold должен грузиться");
         var t = template.get();
-        helper.assertTrue(t.getSize().equals(new net.minecraft.core.Vec3i(27, 12, 27)), "размер " + t.getSize());
+        helper.assertTrue(t.getSize().equals(new net.minecraft.core.Vec3i(41, 24, 41)), "размер " + t.getSize());
         var settings = new net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings();
         var cores = t.filterBlocks(BlockPos.ZERO, settings, Reg.THRESHOLD_CORE.get());
-        helper.assertTrue(cores.size() == 1 && cores.get(0).pos().equals(new BlockPos(13, 0, 13)), "Ядро — в центре пола");
+        helper.assertTrue(cores.size() == 1 && cores.get(0).pos().equals(new BlockPos(20, 0, 20)), "Ядро — в центре пола");
         helper.assertTrue(t.filterBlocks(BlockPos.ZERO, settings, Blocks.CHISELED_DEEPSLATE).size() == 8, "8 рун");
         var tops = t.filterBlocks(BlockPos.ZERO, settings, Blocks.CRYING_OBSIDIAN).stream().filter(b -> b.pos().getY() == arcanum.boss.logic.BossMath.ANCHOR_HEIGHT - 1
-                && Math.abs(b.pos().getX() - 13) == arcanum.boss.logic.BossMath.ANCHOR_OFFSET && Math.abs(b.pos().getZ() - 13) == arcanum.boss.logic.BossMath.ANCHOR_OFFSET).count();
+                && Math.abs(b.pos().getX() - 20) == arcanum.boss.logic.BossMath.ANCHOR_OFFSET && Math.abs(b.pos().getZ() - 20) == arcanum.boss.logic.BossMath.ANCHOR_OFFSET).count();
         helper.assertTrue(tops == 4, "4 вершины столбов под якоря: " + tops);
+        // пол — до радиуса удара: точка на ARENA_RADIUS от центра в любую сторону стоит на полу
+        var floor = new java.util.HashSet<Long>();
+        var air = new java.util.HashSet<Long>();
+        t.filterBlocks(BlockPos.ZERO, settings, Blocks.AIR).forEach(b -> air.add(b.pos().asLong()));
+        for (var b : List.of(Blocks.DEEPSLATE_TILES, Blocks.CRACKED_DEEPSLATE_TILES, Blocks.COBBLED_DEEPSLATE, Blocks.MOSS_BLOCK, Blocks.DEEPSLATE_BRICKS,
+                Blocks.CRACKED_DEEPSLATE_BRICKS, Blocks.POLISHED_DEEPSLATE, Blocks.CALCITE, Blocks.SMOOTH_BASALT, Blocks.AMETHYST_BLOCK, Blocks.TUFF_BRICKS)) {
+            t.filterBlocks(BlockPos.ZERO, settings, b).forEach(i -> {
+                if (i.pos().getY() == 0) floor.add(i.pos().asLong());
+            });
+        }
+        for (int i = 0; i < 16; i++) {
+            double a = Math.PI * 2 * i / 16, r = arcanum.boss.logic.BossMath.ARENA_RADIUS;
+            BlockPos p = new BlockPos(20 + (int) Math.round(Math.cos(a) * r), 0, 20 + (int) Math.round(Math.sin(a) * r));
+            helper.assertTrue(floor.contains(p.asLong()), "пол на краю удара: " + p);
+        }
+        helper.assertTrue(air.contains(new BlockPos(20, 1, 20).asLong()) && air.contains(new BlockPos(20, 20, 20).asLong()), "над Ядром — воздух");
         helper.succeed();
+    }
+
+    // ---------- п. 4.94: разлом, валун, Врата, прыжок, плиты ----------
+
+    /** Каменный пол полосой от Стража (2, 0, 2) на юг до z = 12 — по нему бежит трещина и катится волна. */
+    private static void guardianFloor(GameTestHelper helper) {
+        for (int x = 0; x < 5; x++) for (int z = 0; z <= 12; z++) helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
+        guardianChunks(helper, true);
+    }
+
+    /**
+     * Пол Стража уходит за площадку теста, а сущности обновляются только в загруженных тестом чанках:
+     * валун над соседним чанком висел бы в воздухе — держим чанки под всем полом.
+     */
+    private static void guardianChunks(GameTestHelper helper, boolean on) {
+        BlockPos a = helper.absolutePos(new BlockPos(-3, 0, -3)), b = helper.absolutePos(new BlockPos(7, 0, 15));
+        for (int cx = Math.min(a.getX(), b.getX()) >> 4; cx <= Math.max(a.getX(), b.getX()) >> 4; cx++)
+            for (int cz = Math.min(a.getZ(), b.getZ()) >> 4; cz <= Math.max(a.getZ(), b.getZ()) >> 4; cz++)
+                helper.getLevel().setChunkForced(cx, cz, on);
+    }
+
+    private static void clearGuardianFx(GameTestHelper helper) {
+        var area = new net.minecraft.world.phys.AABB(helper.absolutePos(new BlockPos(2, 1, 2))).inflate(20);
+        helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.Display.BlockDisplay.class, area).forEach(net.minecraft.world.entity.Entity::discard);
+        helper.getLevel().getEntitiesOfClass(arcanum.boss.GuardianBoulder.class, area).forEach(net.minecraft.world.entity.Entity::discard);
+        for (int x = 0; x < 5; x++) for (int z = 0; z <= 12; z++) helper.setBlock(new BlockPos(x, 0, z), Blocks.AIR);
+        guardianChunks(helper, false);
+    }
+
+    /**
+     * Разлом: трещина бежит к мишени, из неё растут шипы (показные блоки) — мишень ранена и подброшена; в стороне — цела.
+     * Площадка теста обнесена барьером — трещина упирается в него, как в стену арены: Страж у северного края.
+     */
+    @GameTest(template = "empty", timeoutTicks = 120, batch = "guardian_fissure")
+    public static void guardianFissure(GameTestHelper helper) {
+        guardianFloor(helper);
+        ServerLevel level = helper.getLevel();
+        var g = guardian(helper);
+        g.moveTo(g.getX(), g.getY(), g.getZ() - 2);
+        var target = pig(helper, new BlockPos(2, 1, 4));
+        var aside = pig(helper, new BlockPos(4, 1, 3));
+        helper.assertTrue(g.fissure(level, target.position()) == 1 && g.fissures() == 1, "одна трещина");
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(target.getHealth() < target.getMaxHealth(), "шипы задели мишень"))
+                .thenExecute(() -> {
+                    helper.assertTrue(!level.getEntitiesOfClass(net.minecraft.world.entity.Display.BlockDisplay.class,
+                            new net.minecraft.world.phys.AABB(target.blockPosition()).inflate(12)).isEmpty(), "шипы выросли");
+                    helper.assertTrue(aside.getHealth() == aside.getMaxHealth(), "в стороне от трещины — цел");
+                })
+                .thenWaitUntil(() -> helper.assertTrue(g.fissures() == 0, "трещина отжила"))
+                .thenExecute(() -> {
+                    target.discard();
+                    aside.discard();
+                    g.discard();
+                    clearGuardianFx(helper);
+                })
+                .thenSucceed();
+    }
+
+    /** Валун летит по дуге на метку и бьёт там; плита доспеха — тоже (слабее). */
+    @GameTest(template = "empty", timeoutTicks = 120, batch = "guardian_boulder")
+    public static void guardianBoulderAndPlate(GameTestHelper helper) {
+        guardianFloor(helper);
+        ServerLevel level = helper.getLevel();
+        var g = guardian(helper);
+        var far = pig(helper, new BlockPos(2, 1, 11));
+        far.setHealth(far.getMaxHealth()); // не умрёт от 10 — проверяем, что ранена
+        var boulder = g.throwBoulder(level, far.position());
+        helper.assertTrue(boulder.target().distanceTo(far.position()) < 0.6 && !boulder.plate(), "валун летит на мишень");
+        var near = pig(helper, new BlockPos(0, 1, 5));
+        var plate = g.launchPlate(level, near.position(), 0);
+        helper.assertTrue(plate.plate(), "плита доспеха");
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(boulder.isRemoved() && plate.isRemoved(), "камни упали"))
+                .thenExecute(() -> {
+                    helper.assertTrue(far.isDeadOrDying() || far.getHealth() < far.getMaxHealth(), "валун ранил мишень");
+                    helper.assertTrue(near.getHealth() < near.getMaxHealth(), "плита ранила мишень");
+                    far.discard();
+                    near.discard();
+                    g.discard();
+                    clearGuardianFx(helper);
+                })
+                .thenSucceed();
+    }
+
+    /** Шаг сквозь Врата: Страж уходит (неуязвим), выходит из портала у мишени и бьёт; прыжок — по дуге, удар при приземлении. */
+    @GameTest(template = "empty", timeoutTicks = 200, batch = "guardian_gate")
+    public static void guardianGateAndLeap(GameTestHelper helper) {
+        guardianFloor(helper);
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        var g = guardian(helper);
+        // в 2 блоках от выхода: вплотную тело Стража выталкивало мишень за край удара
+        var first = pig(helper, new BlockPos(2, 1, 6));
+        Vec3 spot = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(2, 1, 8)));
+        g.gateTo(level, spot);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(g.inGate(), "ушёл во Врата"))
+                .thenExecute(() -> helper.assertTrue(!g.hurt(level.damageSources().playerAttack(player), 5f), "во Вратах — неуязвим"))
+                .thenWaitUntil(() -> helper.assertTrue(!g.inGate() && g.position().distanceTo(spot) < 0.5, "вышел у мишени: " + g.position()))
+                .thenWaitUntil(() -> helper.assertTrue(first.getHealth() < first.getMaxHealth(), "выход из Врат ранил мишень"))
+                .thenExecute(() -> {
+                    first.discard();
+                    var second = pig(helper, new BlockPos(2, 1, 3));
+                    second.addTag("leap");
+                    g.leapTo(level, Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(2, 1, 3))));
+                    helper.assertTrue(g.leaping(), "прыгает");
+                })
+                .thenWaitUntil(() -> helper.assertTrue(!g.leaping(), "приземлился"))
+                .thenExecute(() -> {
+                    var second = level.getEntitiesOfClass(net.minecraft.world.entity.animal.Pig.class,
+                            new net.minecraft.world.phys.AABB(helper.absolutePos(new BlockPos(2, 1, 3))).inflate(6), p -> p.getTags().contains("leap"));
+                    helper.assertTrue(!second.isEmpty() && second.get(0).getHealth() < second.get(0).getMaxHealth(), "прыжок ранил мишень");
+                    helper.assertTrue(g.position().distanceTo(Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(2, 1, 3)))) < 1.0, "приземлился на метку");
+                    second.forEach(net.minecraft.world.entity.Entity::discard);
+                    g.discard();
+                    clearGuardianFx(helper);
+                })
+                .thenSucceed();
     }
 
     /** Ключ Изнанки (11.5): Око Края + 2 Ядра узла + 4 Пустотные пыли + 2 кристалла Тьмы + Сердце Порога. */
@@ -3748,6 +3886,55 @@ public final class ArcanumGameTests {
                 .thenSucceed();
     }
 
+    /** п. 4.96: прилив — вал сходится к середине: кто на полу — ранен, кто на кувшинке (блок выше) — цел. */
+    @GameTest(template = "empty", timeoutTicks = 120, batch = "mother_tide")
+    public static void motherTide(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        var m = mother(helper, new BlockPos(2, 1, 2));
+        m.setArena(helper.absolutePos(new BlockPos(2, 1, 2)), null, 4.0);
+        helper.setBlock(new BlockPos(0, 1, 0), Blocks.MOSS_BLOCK);
+        var ground = pig(helper, new BlockPos(4, 1, 4));
+        var pad = pig(helper, new BlockPos(0, 2, 0));
+        m.tide(level);
+        helper.assertTrue(m.tideRadius() > 4, "вал начинается у стен: " + m.tideRadius());
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(m.tideRadius() < 0, "вал сошёлся"))
+                .thenExecute(() -> {
+                    helper.assertTrue(ground.getHealth() < ground.getMaxHealth(), "на полу — ранен");
+                    helper.assertTrue(pad.getHealth() == pad.getMaxHealth(), "на кувшинке — цел");
+                    ground.discard();
+                    pad.discard();
+                    m.discard();
+                })
+                .thenSucceed();
+    }
+
+    /** п. 4.96: зов колонн — вне Чертога шесть точек на краю арены бросают сгустки по дуге в цель. */
+    @GameTest(template = "empty_tall", timeoutTicks = 120, batch = "mother_columns")
+    public static void motherColumns(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        guardianChunks(helper, true);
+        // площадка обнесена барьером (и сверху) — точки бросков внутри неё: поводок 2, высокий шаблон
+        var m = mother(helper, new BlockPos(2, 1, 2));
+        m.setArena(helper.absolutePos(new BlockPos(2, 1, 2)), null, 2.0);
+        var victim = pig(helper, new BlockPos(4, 1, 0));
+        helper.assertTrue(m.columnTops().size() == 6, "вне Чертога — шесть точек");
+        var globs = m.columns(level, victim);
+        helper.assertTrue(globs.size() == arcanum.boss.logic.BossMath.COLUMN_SHOTS, "сгустков: " + globs.size());
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(globs.stream().allMatch(net.minecraft.world.entity.Entity::isRemoved), "сгустки упали"))
+                .thenExecute(() -> {
+                    helper.assertTrue(victim.getHealth() < victim.getMaxHealth(), "мишень ранена");
+                    victim.discard();
+                    m.discard();
+                    for (BlockPos p : BlockPos.betweenClosed(helper.absolutePos(new BlockPos(-2, 0, -2)), helper.absolutePos(new BlockPos(6, 3, 6)))) {
+                        if (level.getBlockState(p).is(Reg.CORRUPTED_OOZE.get())) level.removeBlock(p, false);
+                    }
+                    guardianChunks(helper, false);
+                })
+                .thenSucceed();
+    }
+
     /** Растворение: в полу урон не проходит, у цели — выныривает с ударом; дети вливаются в неё и лечат (своя партия: Матерь велика, соседние тесты задевали её). */
     @GameTest(template = "empty", timeoutTicks = 160, batch = "mother_melt")
     public static void motherMeltAndBrood(GameTestHelper helper) {
@@ -3836,6 +4023,108 @@ public final class ArcanumGameTests {
         d.setNoAi(true);
         level.addFreshEntity(d);
         return d;
+    }
+
+    private static void daughterFloor(GameTestHelper helper) {
+        for (int x = 0; x < 5; x++) for (int z = 0; z < 5; z++) helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
+    }
+
+    private static final arcanum.boss.SlimeDaughter.Kind CAUSTIC = arcanum.boss.SlimeDaughter.Kind.CAUSTIC,
+            MIRE = arcanum.boss.SlimeDaughter.Kind.MIRE, BROOD = arcanum.boss.SlimeDaughter.Kind.BROOD;
+
+    /** п. 4.95: прыжок — метка у цели, шлепок бьёт рядом, кольцо брызг докатывается до дальнего. */
+    @GameTest(template = "empty", timeoutTicks = 100, batch = "daughter_leap")
+    public static void daughterLeapAndSplash(GameTestHelper helper) {
+        daughterFloor(helper);
+        ServerLevel level = helper.getLevel();
+        var d = daughter(helper, new BlockPos(0, 1, 0), CAUSTIC);
+        var target = pig(helper, new BlockPos(3, 1, 3));
+        var far = pig(helper, new BlockPos(0, 1, 4));
+        var to = d.aimLeap(level, target);
+        helper.assertTrue(to.distanceTo(target.position()) < 0.01, "метка — у цели: " + to);
+        helper.assertTrue(d.land(level) == 1 && target.getHealth() < target.getMaxHealth(), "шлепок задел цель");
+        helper.assertTrue(far.getHealth() == far.getMaxHealth(), "дальний цел до волны");
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(far.getHealth() < far.getMaxHealth(), "кольцо брызг докатилось"))
+                .thenExecute(() -> {
+                    for (var e : List.of(d, target, far)) e.discard();
+                })
+                .thenSucceed();
+    }
+
+    /** п. 4.95: Едкая — кристаллы бегут к цели и травят; кислотный дождь над другим. */
+    @GameTest(template = "empty", timeoutTicks = 160, batch = "daughter_caustic")
+    public static void causticCrystalsAndAcid(GameTestHelper helper) {
+        daughterFloor(helper);
+        ServerLevel level = helper.getLevel();
+        var d = daughter(helper, new BlockPos(0, 1, 2), CAUSTIC);
+        var target = pig(helper, new BlockPos(4, 1, 2));
+        var other = pig(helper, new BlockPos(1, 1, 4));
+        helper.assertTrue(d.crystals(level, target) == 3, "три полосы веером");
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(target.getHealth() < target.getMaxHealth()
+                        && target.hasEffect(net.minecraft.world.effect.MobEffects.POISON), "кристаллы задели и отравили"))
+                .thenExecute(() -> {
+                    helper.assertTrue(other.getHealth() == other.getMaxHealth(), "в стороне от полос — цел");
+                    helper.assertTrue(d.zones(level, true) == 2, "круги кислоты над обоими");
+                })
+                .thenWaitUntil(() -> helper.assertTrue(other.getHealth() < other.getMaxHealth()
+                        && other.hasEffect(net.minecraft.world.effect.MobEffects.POISON), "кислотный дождь"))
+                .thenExecute(() -> {
+                    for (var e : List.of(d, target, other)) e.discard();
+                    clearGuardianFx(helper);
+                })
+                .thenSucceed();
+    }
+
+    /** п. 4.95: Тинная — кольцо камыша задевает стоящего рядом, трясина под ним держит (Замедление V). */
+    @GameTest(template = "empty", timeoutTicks = 120, batch = "daughter_mire")
+    public static void mireReedsAndBog(GameTestHelper helper) {
+        daughterFloor(helper);
+        ServerLevel level = helper.getLevel();
+        var d = daughter(helper, new BlockPos(2, 1, 2), MIRE);
+        var near = pig(helper, new BlockPos(2, 1, 4));
+        d.reeds(level);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(near.getHealth() < near.getMaxHealth(), "камыш задел"))
+                .thenExecute(() -> helper.assertTrue(d.zones(level, false) == 1, "трясина под ним"))
+                .thenWaitUntil(() -> {
+                    var slow = near.getEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN);
+                    helper.assertTrue(slow != null && slow.getAmplifier() == 4, "трясина держит");
+                })
+                .thenExecute(() -> {
+                    for (var e : List.of(d, near)) e.discard();
+                    clearGuardianFx(helper);
+                })
+                .thenSucceed();
+    }
+
+    /** п. 4.95: Плодовитая — вихрь пыльцы отбрасывает и ослабляет; яйца: лопнутое губит зародыша, целое вылупляется. */
+    @GameTest(template = "empty", timeoutTicks = 200, batch = "daughter_brood")
+    public static void broodEggsAndPollen(GameTestHelper helper) {
+        daughterFloor(helper);
+        ServerLevel level = helper.getLevel();
+        var d = daughter(helper, new BlockPos(2, 1, 2), BROOD);
+        var pig = pig(helper, new BlockPos(4, 1, 2));
+        helper.assertTrue(d.pollen(level) == 1 && pig.hasEffect(net.minecraft.world.effect.MobEffects.WEAKNESS), "пыльца ослабила");
+        helper.assertTrue(pig.getDeltaMovement().x > 0, "и отбросила от неё");
+        pig.discard();
+        var e1 = arcanum.boss.SlimeBubble.egg(level, d, net.minecraft.world.phys.Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(0, 1, 0))));
+        var e2 = arcanum.boss.SlimeBubble.egg(level, d, net.minecraft.world.phys.Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(4, 1, 0))));
+        helper.assertTrue(e1 != null && e2 != null && e1.isEgg() && d.brood(level).size() == 2, "два яйца с зародышами её выводка");
+        e2.hurt(level.damageSources().generic(), 1f);
+        helper.assertTrue(e2.isRemoved() && d.brood(level).size() == 1, "лопнутое яйцо — зародыш гибнет");
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(e1.isRemoved(), "яйцо вылупилось"))
+                .thenExecute(() -> {
+                    var kids = d.brood(level);
+                    helper.assertTrue(kids.size() == 1 && !kids.get(0).isNoAi(), "детёныш ожил: " + kids);
+                    d.kill();
+                    helper.assertTrue(d.brood(level).isEmpty(), "с ней уходят и дети");
+                    for (var item : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                            new net.minecraft.world.phys.AABB(helper.absolutePos(BlockPos.ZERO)).inflate(8))) item.discard();
+                })
+                .thenSucceed();
     }
 
     /** Дочери: Тинная тянет, Плодовитая рожает; каждая роняет свою часть Сердца Выводка; из трёх частей — Сердце. */
@@ -4013,6 +4302,166 @@ public final class ArcanumGameTests {
                 .thenSucceed();
     }
 
+    /** п. 4.95: столпы тишины — метка под игроком (и ещё рядом), через срок столп: игрок без печатей, свинья под столпом ранена. */
+    @GameTest(template = "empty", timeoutTicks = 120, batch = "choir_pillar")
+    public static void choirPillars(GameTestHelper helper) {
+        for (int x = 0; x < 5; x++) for (int z = 0; z < 5; z++) helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
+        ServerLevel level = helper.getLevel();
+        BlockPos home = helper.absolutePos(new BlockPos(2, 1, 2));
+        var s = arcanum.boss.ChoirSinger.summonSolo(level, home, null, arcanum.boss.ChoirSinger.Voice.SILENCER);
+        s.setNoAi(true);
+        s.moveTo(home.getX() + 0.5, home.getY() + 1.5, home.getZ() + 0.5);
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        player.teleportTo(level, home.getX() + 2.5, home.getY(), home.getZ() + 2.5, 0f, 0f);
+        var pig = pig(helper, new BlockPos(4, 1, 4));
+        var spots = s.pillars(level, 12);
+        helper.assertTrue(spots.size() >= 2 && spots.get(0).distanceTo(new Vec3(player.getX(), home.getY(), player.getZ())) < 0.1,
+                "метка под игроком и ещё рядом: " + spots);
+        helper.assertTrue(!arcanum.boss.ChoirSinger.hushed(player), "до удара — печати работают");
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(arcanum.boss.ChoirSinger.hushed(player), "столп заглушил игрока"))
+                .thenExecute(() -> {
+                    helper.assertTrue(pig.getHealth() < pig.getMaxHealth(), "свинья под столпом ранена");
+                    pig.discard();
+                    s.discard();
+                })
+                .thenSucceed();
+    }
+
+    /** п. 4.95: фанфара — Вестник набирает воздух, потом бьёт всех, кого видит; за стеной — цел. Веер — пять нот разом. */
+    @GameTest(template = "empty", timeoutTicks = 120, batch = "choir_fanfare")
+    public static void choirFanfareAndVolley(GameTestHelper helper) {
+        for (int x = 0; x < 5; x++) for (int z = 0; z < 5; z++) helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
+        for (int y = 1; y <= 4; y++) for (int[] p : new int[][]{{1, 1}, {1, 0}, {0, 1}}) helper.setBlock(new BlockPos(p[0], y, p[1]), Blocks.STONE);
+        ServerLevel level = helper.getLevel();
+        BlockPos home = helper.absolutePos(new BlockPos(3, 1, 3));
+        var herald = arcanum.boss.ChoirSinger.summonSolo(level, home, null, arcanum.boss.ChoirSinger.Voice.HERALD);
+        herald.setNoAi(true);
+        herald.moveTo(home.getX() + 0.5, home.getY(), home.getZ() + 0.5);
+        var open = pig(helper, new BlockPos(4, 1, 1));
+        var hidden = pig(helper, new BlockPos(0, 1, 0));
+        herald.startFanfare(level, 8);
+        helper.assertTrue(herald.charging(), "набирает воздух");
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(!herald.charging(), "протрубил"))
+                .thenExecute(() -> {
+                    helper.assertTrue(open.getHealth() < open.getMaxHealth() && open.hasEffect(net.minecraft.world.effect.MobEffects.DARKNESS),
+                            "на виду — ранен и во Тьме");
+                    helper.assertTrue(hidden.getHealth() == hidden.getMaxHealth(), "за стеной — цел");
+                    var notes = herald.volley(level, open);
+                    helper.assertTrue(notes.size() == arcanum.boss.logic.BossMath.VOLLEY_NOTES, "веер — пять нот");
+                    // по горизонтали: ноты летят и вниз, к цели, а веер раскрыт поворотом вокруг вертикали
+                    var a = notes.get(0).getDeltaMovement().multiply(1, 0, 1).normalize();
+                    var b = notes.get(notes.size() - 1).getDeltaMovement().multiply(1, 0, 1).normalize();
+                    helper.assertTrue(a.dot(b) < Math.cos(Math.toRadians(arcanum.boss.logic.BossMath.VOLLEY_SPREAD * 3)), "крайние ноты разошлись веером");
+                    notes.forEach(net.minecraft.world.entity.Entity::discard);
+                    open.discard();
+                    hidden.discard();
+                    herald.discard();
+                })
+                .thenSucceed();
+    }
+
+    /** п. 4.95: цветущие круги лечат Целителя; кто простоял в круге секунду — растоптал его. */
+    @GameTest(template = "empty", timeoutTicks = 160, batch = "choir_bloom")
+    public static void choirBloom(GameTestHelper helper) {
+        for (int x = -3; x < 8; x++) for (int z = -3; z < 8; z++) helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
+        ServerLevel level = helper.getLevel();
+        BlockPos home = helper.absolutePos(new BlockPos(2, 1, 2));
+        var s = arcanum.boss.ChoirSinger.summonSolo(level, home, null, arcanum.boss.ChoirSinger.Voice.HEALER);
+        s.setNoAi(true);
+        s.moveTo(home.getX() + 0.5, home.getY() + 1.5, home.getZ() + 0.5);
+        strike(s, level.damageSources().generic(), 40f);
+        float hurt = s.getHealth();
+        var spots = s.blooms(level);
+        helper.assertTrue(spots.size() == arcanum.boss.logic.BossMath.BLOOM_COUNT && s.bloomCount() == arcanum.boss.logic.BossMath.BLOOM_COUNT, "три круга");
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(s.getHealth() >= hurt + arcanum.boss.logic.BossMath.BLOOM_HEAL * 2, "круги лечат: " + s.getHealth()))
+                .thenExecute(() -> player.teleportTo(level, spots.get(0).x, spots.get(0).y, spots.get(0).z, 0f, 0f))
+                .thenWaitUntil(() -> helper.assertTrue(s.bloomCount() == arcanum.boss.logic.BossMath.BLOOM_COUNT - 1, "круг растоптан"))
+                .thenExecute(() -> {
+                    s.discard();
+                    for (int x = -3; x < 8; x++) for (int z = -3; z < 8; z++) helper.setBlock(new BlockPos(x, 0, z), Blocks.AIR);
+                })
+                .thenSucceed();
+    }
+
+    // ---------- п. 4.97: Собор — орган, колокол, плач витражей ----------
+
+    /** Орган: первая волна — по чётным дорожкам (мишень на ней ранена, на соседней — цела), вторая — по нечётным. */
+    @GameTest(template = "empty", timeoutTicks = 160, batch = "choir_organ")
+    public static void choirOrgan(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos home = helper.absolutePos(new BlockPos(2, 1, 2));
+        // не Глушитель: живой Глушитель глушит печати соседних тестов
+        var s = arcanum.boss.ChoirSinger.summonSolo(level, home, null, arcanum.boss.ChoirSinger.Voice.HERALD);
+        s.setNoAi(true);
+        s.moveTo(home.getX() + 0.5, home.getY() + 2.5, home.getZ() + 0.5);
+        // две дорожки (шесть доставали до соседних тестов), ось — x 2.5: дорожка 0 (первая волна) — x −0.5…2.5, 1 (вторая) — 2.5…5.5
+        var origin = net.minecraft.world.phys.Vec3.atLowerCornerOf(helper.absolutePos(new BlockPos(2, 1, 0))).add(0.5, 0, 0.2);
+        var first = pig(helper, new BlockPos(1, 1, 3));
+        var second = pig(helper, new BlockPos(4, 1, 3));
+        s.organ(level, origin, new net.minecraft.world.phys.Vec3(0, 0, 1), 4.6, 2);
+        helper.assertTrue(s.organWaves() == 2, "две волны");
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(first.getHealth() < first.getMaxHealth(), "первая волна задела свою дорожку"))
+                .thenExecute(() -> helper.assertTrue(second.getHealth() == second.getMaxHealth(), "соседняя дорожка пока цела"))
+                .thenWaitUntil(() -> helper.assertTrue(second.getHealth() < second.getMaxHealth(), "вторая волна — по соседней"))
+                .thenWaitUntil(() -> helper.assertTrue(!s.organPlaying(), "орган отзвучал"))
+                .thenExecute(s::discard)
+                .thenSucceed();
+    }
+
+    /** Колокол: три удара — потом в круге ранен и нем, за кругом — цел. */
+    @GameTest(template = "empty", timeoutTicks = 120, batch = "choir_toll")
+    public static void choirToll(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos home = helper.absolutePos(new BlockPos(2, 1, 2));
+        var s = arcanum.boss.ChoirSinger.summonSolo(level, home, null, arcanum.boss.ChoirSinger.Voice.HERALD);
+        s.setNoAi(true);
+        s.moveTo(home.getX() + 0.5, home.getY() + 2.5, home.getZ() + 0.5);
+        var in = pig(helper, new BlockPos(2, 1, 2));
+        var out = pig(helper, new BlockPos(4, 1, 4));
+        s.toll(level, net.minecraft.world.phys.Vec3.atBottomCenterOf(home), 1.6, null);
+        helper.assertTrue(s.tolling(), "колокол качается");
+        helper.startSequence()
+                .thenExecuteAfter(arcanum.boss.logic.BossMath.TOLL_WARN - 5, () -> helper.assertTrue(in.getHealth() == in.getMaxHealth(), "до удара цел"))
+                .thenWaitUntil(() -> helper.assertTrue(!s.tolling(), "колокол ударил"))
+                .thenExecute(() -> {
+                    helper.assertTrue(in.getHealth() < in.getMaxHealth() && arcanum.boss.ChoirSinger.hushed(in), "в круге — ранен и нем");
+                    helper.assertTrue(out.getHealth() == out.getMaxHealth(), "за кругом — цел");
+                    s.discard();
+                })
+                .thenSucceed();
+    }
+
+    /** Плач витражей: из каждого окна — по два осколка-ноты цвета павшего голоса, летят в ближнего. */
+    @GameTest(template = "empty", timeoutTicks = 160, batch = "choir_lament")
+    public static void choirLament(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos home = helper.absolutePos(new BlockPos(2, 1, 2));
+        var s = arcanum.boss.ChoirSinger.summonSolo(level, home, null, arcanum.boss.ChoirSinger.Voice.HEALER);
+        s.setNoAi(true);
+        s.moveTo(home.getX() + 0.5, home.getY() + 2.5, home.getZ() + 0.5);
+        var target = pig(helper, new BlockPos(2, 1, 4));
+        var area = new net.minecraft.world.phys.AABB(home).inflate(8);
+        var windows = java.util.List.of(net.minecraft.world.phys.Vec3.atCenterOf(helper.absolutePos(new BlockPos(0, 3, 0))),
+                net.minecraft.world.phys.Vec3.atCenterOf(helper.absolutePos(new BlockPos(4, 3, 0))));
+        int n = s.lament(level, arcanum.boss.ChoirSinger.Voice.HERALD, windows);
+        helper.assertTrue(n == 2 * arcanum.boss.logic.BossMath.LAMENT_SHARDS && s.shardsPending() == n, "осколков: " + n);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(s.shardsPending() == 0, "осколки вылетели"))
+                .thenWaitUntil(() -> helper.assertTrue(target.getHealth() < target.getMaxHealth(), "осколок попал"))
+                .thenExecute(() -> {
+                    level.getEntitiesOfClass(arcanum.boss.ChoirNote.class, area).forEach(net.minecraft.world.entity.Entity::discard);
+                    s.discard();
+                })
+                .thenSucceed();
+    }
+
     /** Вестник: вопль конусом бьёт того, кто впереди, и не трогает того, кто сзади. Целитель: покров и колыбельная. */
     @GameTest(template = "empty", timeoutTicks = 100, batch = "choir_songs")
     public static void choirShriekAndSanctuary(GameTestHelper helper) {
@@ -4104,8 +4553,25 @@ public final class ArcanumGameTests {
         BlockPos at = arcanum.underside.ChoirCathedral.arrival(c);
         helper.assertTrue(level.getBlockState(at).isAir() && level.getBlockState(at.below()).is(Reg.STEADFAST_MASONRY.get()), "место прибытия");
         for (int dz = arcanum.underside.ChoirCathedral.VESTIBULE_Z; dz >= arcanum.underside.ChoirCathedral.APSE_Z + 1; dz--) {
-            helper.assertTrue(level.getBlockState(c.offset(0, 1, dz)).isAir() && level.getBlockState(c.offset(0, 2, dz)).isAir(), "проход по нефу свободен: " + dz);
+            var floor = level.getBlockState(c.offset(0, 1, dz)); // п. 4.97: по проходу — ковровая дорожка
+            helper.assertTrue((floor.isAir() || floor.is(Blocks.PURPLE_CARPET)) && level.getBlockState(c.offset(0, 2, dz)).isAir(), "проход по нефу свободен: " + dz);
         }
+        // п. 4.97: убран; витражи каждого голоса — свои светящиеся стёкла, точки плача — у них, внутри нефа этого Собора
+        helper.assertTrue(arcanum.underside.ChoirCathedral.decorated(level, c), "Собор убран (роза)");
+        Block[] glass = {Reg.CHOIR_GLASS_SILENCE.get(), Reg.CHOIR_GLASS_WHISPER.get(), Reg.CHOIR_GLASS_HYMN.get()};
+        for (int v = 0; v < 3; v++) {
+            var points = arcanum.underside.ChoirCathedral.windows(c, v);
+            helper.assertTrue(points.size() >= 2, "витражей голоса " + v + ": " + points.size());
+            for (var p : points) {
+                double rx = p.x - c.getX() - 0.5, rz = p.z - c.getZ();
+                helper.assertTrue(Math.abs(rx) < arcanum.underside.ChoirCathedral.NAVE_HALF + 1 && rz > arcanum.underside.ChoirCathedral.NAVE_N
+                        && rz < arcanum.underside.ChoirCathedral.NAVE_S, "точка плача в нефе: " + rx + ", " + rz);
+                var behind = level.getBlockState(BlockPos.containing(p.add(Math.signum(rx) * 0.7, 0, 0)));
+                helper.assertTrue(behind.is(glass[v]), "за точкой плача — витраж голоса " + v + ": " + behind);
+            }
+        }
+        var pipe = level.getBlockState(c.offset(0, 10, arcanum.underside.ChoirCathedral.NAVE_N + 1));
+        helper.assertTrue(pipe.is(Blocks.QUARTZ_PILLAR), "труба органа: " + pipe);
         helper.succeed();
     }
 
@@ -4266,6 +4732,14 @@ public final class ArcanumGameTests {
         level.setBlock(arcanum.underside.WorldHeart.loomKey(c), Blocks.AIR.defaultBlockState(), 2);
         arcanum.underside.WorldHeart.ensure(level, c);
         helper.assertTrue(arcanum.underside.WorldHeart.decorated(level, c), "у старой арены станок достраивается");
+        // п. 4.98: катушки с пряжей по диагоналям и золотая спираль по полу
+        BlockPos sp = arcanum.underside.WorldHeart.spool(c, 1);
+        helper.assertTrue(level.getBlockState(sp.above(1)).is(Blocks.DARK_OAK_PLANKS) && level.getBlockState(sp.above(5)).is(Blocks.DARK_OAK_PLANKS),
+                "щёчки катушки");
+        helper.assertTrue(level.getBlockState(sp.above(3)).is(Blocks.YELLOW_WOOL) && level.getBlockState(sp.offset(2, 3, 0)).isAir(), "пряжа внутри щёчек");
+        int spiral = 0;
+        for (int dx = -12; dx <= 12; dx++) for (int dz = -12; dz <= 12; dz++) if (level.getBlockState(c.offset(dx, 0, dz)).is(Blocks.GOLD_BLOCK)) spiral++;
+        helper.assertTrue(spiral > 100, "золотая нить по полу: " + spiral);
         helper.succeed();
     }
 
@@ -4480,20 +4954,116 @@ public final class ArcanumGameTests {
                 .thenSucceed();
     }
 
-    /** Разрыв: тянет к себе, у самого разрыва ранит. */
-    @GameTest(template = "empty", timeoutTicks = 200, batch = "weaver_rift")
+    /**
+     * Разрыв: тянет к себе, у самого разрыва ранит. Чанки, удержанные принудительно, начинают тикать сущности не сразу,
+     * а разрыв живёт 6 с: открываем его, только когда и свинья, и Ткач уже тикают (п. 4.97–4.98: тест падал через раз).
+     */
+    @GameTest(template = "empty", timeoutTicks = 400, batch = "weaver_rift")
     public static void weaverRift(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos c = heartTicking(helper);
         var w = idleWeaver(helper, c);
-        var pig = heartPig(helper, c, 4.5, 4, true);
-        var rift = w.openRift(level, new net.minecraft.world.phys.Vec3(c.getX() + 0.5, c.getY() + 2.2, c.getZ() + 4.5));
-        double start = Math.hypot(pig.getX() - rift.at().x, pig.getZ() - rift.at().z);
+        var pig = heartPig(helper, c, 2.8, 4, true);
+        var at = new net.minecraft.world.phys.Vec3(c.getX() + 0.5, c.getY() + 2.2, c.getZ() + 4.5);
+        double start = Math.hypot(pig.getX() - at.x, pig.getZ() - at.z);
+        int[] born = {0};
         helper.startSequence()
-                // чанки, удержанные принудительно, начинают тикать сущности не сразу — ждём, а не считаем тики
-                .thenWaitUntil(() -> helper.assertTrue(Math.hypot(pig.getX() - rift.at().x, pig.getZ() - rift.at().z) < start - 1,
-                        "тянет к себе: " + start + " → " + Math.hypot(pig.getX() - rift.at().x, pig.getZ() - rift.at().z)))
-                .thenWaitUntil(() -> helper.assertTrue(pig.getHealth() < pig.getMaxHealth(), "у разрыва — урон"))
+                .thenWaitUntil(() -> helper.assertTrue(pig.tickCount > 3 && w.tickCount > 3, "сущности на арене тикают"))
+                .thenExecute(() -> {
+                    w.openRift(level, at);
+                    born[0] = w.tickCount;
+                })
+                .thenWaitUntil(() -> helper.assertTrue(Math.hypot(pig.getX() - at.x, pig.getZ() - at.z) < start - 1,
+                        "тянет к себе: " + start + " → " + Math.hypot(pig.getX() - at.x, pig.getZ() - at.z)))
+                .thenWaitUntil(() -> {
+                    // ядро бьёт раз в секунду; не попал за жизнь разрыва (свинья вывернулась) — новый разрыв
+                    if (w.tickCount - born[0] > arcanum.boss.logic.WeaverMath.RIFT_LIFE) {
+                        w.openRift(level, at);
+                        born[0] = w.tickCount;
+                    }
+                    helper.assertTrue(pig.getHealth() < pig.getMaxHealth(), "у разрыва — урон");
+                })
+                .thenExecute(() -> {
+                    w.discard();
+                    heartRelease(helper, c);
+                    pig.discard();
+                })
+                .thenSucceed();
+    }
+
+    /** П. 4.98: прялка — нить по полу обходит круг: стоящего на полу сбивает, стоящего выше нити не трогает. */
+    @GameTest(template = "empty", timeoutTicks = 200, batch = "weaver_reel")
+    public static void weaverReel(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos c = heartTicking(helper);
+        var w = idleWeaver(helper, c);
+        var floor = heartPig(helper, c, 6, 0, false);
+        level.setBlock(c.offset(-6, 1, 0), Blocks.STONE.defaultBlockState(), 3);
+        var raised = heartPig(helper, c, -6, 0, false);
+        raised.moveTo(raised.getX(), c.getY() + 2, raised.getZ());
+        w.startReel(level, -0.4);
+        helper.assertTrue(w.reeling(), "прялка пошла");
+        helper.startSequence()
+                .thenIdle(arcanum.boss.logic.WeaverMath.REEL_WARN - 2)
+                .thenExecute(() -> helper.assertTrue(floor.getHealth() == floor.getMaxHealth(), "пока тлеет — не бьёт"))
+                .thenWaitUntil(() -> helper.assertTrue(floor.getHealth() < floor.getMaxHealth(), "нить по полу — сбила"))
+                .thenWaitUntil(() -> helper.assertTrue(!w.reeling(), "круг пройден"))
+                .thenExecute(() -> {
+                    helper.assertTrue(raised.getHealth() == raised.getMaxHealth(), "кто выше нити — цел");
+                    w.discard();
+                    heartRelease(helper, c);
+                    level.setBlock(c.offset(-6, 1, 0), Blocks.AIR.defaultBlockState(), 3);
+                    floor.discard();
+                    raised.discard();
+                })
+                .thenSucceed();
+    }
+
+    /** П. 4.98: полог — падает на всю арену; кто в прорехе, цел, кто под полотном — ранен и ослеплён. */
+    @GameTest(template = "empty", timeoutTicks = 200, batch = "weaver_canopy")
+    public static void weaverCanopy(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos c = heartTicking(helper);
+        var w = idleWeaver(helper, c);
+        double[][] holes = arcanum.boss.logic.WeaverMath.canopyHoles(4242, 3);
+        // в прорехе, но не дальше 9,5 (катушки) и не ближе 7 (кристаллы алтаря): сдвиг меньше радиуса прорехи
+        double hr = Math.hypot(holes[0][0], holes[0][1]), k = Math.max(7, Math.min(9.5, hr)) / hr;
+        var safe = heartPig(helper, c, holes[0][0] * k, holes[0][1] * k, false);
+        double[] out = null;
+        for (double[] p : new double[][]{{12, 0}, {0, 12}, {-12, 0}, {0, -12}})
+            if (!arcanum.boss.logic.WeaverMath.inHole(holes, p[0], p[1])) { out = p; break; }
+        helper.assertTrue(out != null, "есть место под полотном");
+        var covered = heartPig(helper, c, out[0], out[1], false);
+        double[][] got = w.startCanopy(level, 4242, 3);
+        helper.assertTrue(got.length == 3 && got[0][0] == holes[0][0], "прорехи по зерну");
+        helper.startSequence()
+                .thenIdle(arcanum.boss.logic.WeaverMath.CANOPY_WARN - 5)
+                .thenExecute(() -> helper.assertTrue(covered.getHealth() == covered.getMaxHealth(), "пока падает — не бьёт"))
+                .thenWaitUntil(() -> helper.assertTrue(covered.getHealth() < covered.getMaxHealth(), "полотно накрыло"))
+                .thenExecute(() -> {
+                    helper.assertTrue(covered.hasEffect(net.minecraft.world.effect.MobEffects.BLINDNESS), "ослеплён");
+                    helper.assertTrue(safe.getHealth() == safe.getMaxHealth(), "в прорехе — цел");
+                    helper.assertTrue(!w.canopyFalling(), "полог упал");
+                    w.discard();
+                    heartRelease(helper, c);
+                    safe.discard();
+                    covered.discard();
+                })
+                .thenSucceed();
+    }
+
+    /** П. 4.98: иглы — метка под целью, через задержку — удар с неба. */
+    @GameTest(template = "empty", timeoutTicks = 200, batch = "weaver_needles")
+    public static void weaverNeedles(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos c = heartTicking(helper);
+        var w = idleWeaver(helper, c);
+        var pig = heartPig(helper, c, 0, 8, false);
+        helper.assertTrue(w.needles(level, java.util.List.of(pig)) == 1 && w.needlesPending() > 0, "серия игл");
+        helper.startSequence()
+                .thenIdle(arcanum.boss.logic.WeaverMath.NEEDLE_DELAY - 4)
+                .thenExecute(() -> helper.assertTrue(pig.getHealth() == pig.getMaxHealth(), "сначала только метка"))
+                .thenWaitUntil(() -> helper.assertTrue(pig.getHealth() < pig.getMaxHealth(), "игла попала"))
                 .thenExecute(() -> {
                     w.discard();
                     heartRelease(helper, c);

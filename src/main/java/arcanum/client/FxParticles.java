@@ -677,7 +677,7 @@ public final class FxParticles {
         }
 
         /** Спрайт ленты — из атласа частиц (он не в наборе атласов моделей: берём у менеджера текстур). */
-        private static net.minecraft.client.renderer.texture.TextureAtlasSprite sprite() {
+        static net.minecraft.client.renderer.texture.TextureAtlasSprite sprite() {
             var tex = net.minecraft.client.Minecraft.getInstance().getTextureManager()
                     .getTexture(net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_PARTICLES);
             return ((net.minecraft.client.renderer.texture.TextureAtlas) tex).getSprite(arcanum.ArcanumMod.rl("bolt_0"));
@@ -730,6 +730,338 @@ public final class FxParticles {
                     strip(buffer, a.subtract(na), a.add(na), b.add(nb), b.subtract(nb), u0, u1, v0, v1, core ? wr : rCol, core ? wg : gCol,
                             core ? wb : bCol, alpha);
                 }
+            }
+        }
+
+        @Override
+        public ParticleRenderType getRenderType() {
+            return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
+        }
+
+        @Override
+        public int getLightColor(float partialTick) {
+            return 0xF000F0;
+        }
+
+        @Override
+        public net.minecraft.world.phys.AABB getRenderBoundingBox(float partialTicks) {
+            return getBoundingBox();
+        }
+    }
+
+    /** Лента от a до b шириной 2·hw, повёрнутая к камере (камера — в нуле), сплошного цвета (середина спрайта). */
+    static void band(VertexConsumer buf, net.minecraft.world.phys.Vec3 a, net.minecraft.world.phys.Vec3 b, double hw, float u, float v,
+                     float r, float g, float bl, float al) {
+        net.minecraft.world.phys.Vec3 n = b.subtract(a).cross(a.add(b).scale(0.5));
+        if (n.lengthSqr() < 1e-9) return;
+        n = n.normalize().scale(hw);
+        strip(buf, a.subtract(n), a.add(n), b.add(n), b.subtract(n), u, u, v, v, r, g, bl, al);
+    }
+
+    /**
+     * Стена звука органа (п. 4.97): светящийся лист поперёк дорожки — внизу ярко, кверху тает (прозрачность по вершинам,
+     * без ступеней). Едет с фронтом волны ({@link arcanum.boss.logic.BossMath#ORGAN_SPEED} за тик) и живёт до
+     * следующей посылки — стена одна. Раньше её рисовали ленты BEAM поперёк дорожки на трёх высотах: каждая жила 7
+     * тиков, и за волной оставалась «лесенка» из перекладин.
+     */
+    public static final class OrganWall extends TextureSheetParticle {
+        private final double half, ax, az;
+
+        public OrganWall(ClientLevel level, net.minecraft.world.phys.Vec3 at, net.minecraft.world.phys.Vec3 d, double half, int rgb) {
+            super(level, at.x, at.y, at.z);
+            this.half = half;
+            ax = d.z;
+            az = -d.x;
+            xd = d.x * arcanum.boss.logic.BossMath.ORGAN_SPEED;
+            zd = d.z * arcanum.boss.logic.BossMath.ORGAN_SPEED;
+            yd = 0;
+            lifetime = 3;
+            gravity = 0f;
+            friction = 1f;
+            hasPhysics = false;
+            setColor(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f);
+            setSprite(Slash.sprite());
+            setBoundingBox(new net.minecraft.world.phys.AABB(at, at).inflate(half + 5, 3, half + 5));
+        }
+
+        /** Свой шаг: Particle.move ставит y по низу рамки (а рамка у нас с запасом) — стена бы провалилась под пол. */
+        @Override
+        public void tick() {
+            xo = x;
+            yo = y;
+            zo = z;
+            if (age++ >= lifetime) {
+                remove();
+                return;
+            }
+            x += xd;
+            z += zd;
+        }
+
+        @Override
+        public void render(VertexConsumer buf, Camera camera, float partial) {
+            float t = age + partial, fade = Math.max(0f, 1f - t / (lifetime + 1));
+            if (fade <= 0.01f) return;
+            net.minecraft.world.phys.Vec3 cam = camera.getPosition();
+            double cx = Mth.lerp(partial, xo, x) - cam.x, cy = Mth.lerp(partial, yo, y) - cam.y, cz = Mth.lerp(partial, zo, z) - cam.z;
+            float uu = (getU0() + getU1()) * 0.5f, vv = (getV0() + getV1()) * 0.5f;
+            float wr = Math.min(1f, rCol * 0.4f + 0.6f), wg = Math.min(1f, gCol * 0.4f + 0.6f), wb = Math.min(1f, bCol * 0.4f + 0.6f);
+            // лист: от пола до 2,8, низ 0,55 → верх 0; у пола — светлая кромка 0,5 блока (тоже тает кверху)
+            sheet(buf, cx, cy, cz, 0, 2.8, uu, vv, rCol, gCol, bCol, 0.55f * fade, 0f);
+            sheet(buf, cx, cy, cz, 0, 0.6, uu, vv, wr, wg, wb, 0.8f * fade, 0f);
+        }
+
+        private void sheet(VertexConsumer buf, double cx, double cy, double cz, double y0, double y1, float u, float v,
+                           float r, float g, float b, float a0, float a1) {
+            double[][] q = {{cx - ax * half, cy + y0, cz - az * half}, {cx + ax * half, cy + y0, cz + az * half},
+                    {cx + ax * half, cy + y1, cz + az * half}, {cx - ax * half, cy + y1, cz - az * half}};
+            float[] al = {a0, a0, a1, a1};
+            for (int pass = 0; pass < 2; pass++) {
+                for (int i = 0; i < 4; i++) {
+                    int k = pass == 0 ? i : 3 - i;
+                    buf.addVertex((float) q[k][0], (float) q[k][1], (float) q[k][2]).setUv(u, v).setColor(r, g, b, al[k]).setLight(0xF000F0);
+                }
+            }
+        }
+
+        @Override
+        public ParticleRenderType getRenderType() {
+            return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
+        }
+
+        @Override
+        public int getLightColor(float partialTick) {
+            return 0xF000F0;
+        }
+
+        @Override
+        public net.minecraft.world.phys.AABB getRenderBoundingBox(float partialTicks) {
+            return getBoundingBox();
+        }
+    }
+
+    /**
+     * Нить прялки Ткача (п. 4.98): из середины по полу на длину len. warn тиков тлеет на стартовом угле (и чуть впереди
+     * светится дуга — куда пойдёт), потом за sweep тиков обходит круг. Рисуется каждый кадр одна — веера лучей от
+     * середины нет; за кончиком по краю тает дуга, на кончике — искры и огоньки.
+     */
+    public static final class Reel extends TextureSheetParticle {
+        private final double a0, len;
+        private final int warn, sweep;
+        private final int rgb;
+
+        public Reel(ClientLevel level, net.minecraft.world.phys.Vec3 c, double a0, double len, int warn, int sweep, int rgb) {
+            super(level, c.x, c.y, c.z);
+            this.a0 = a0;
+            this.len = len;
+            this.warn = warn;
+            this.sweep = Math.max(1, sweep);
+            this.rgb = rgb;
+            lifetime = warn + this.sweep + 8;
+            gravity = 0f;
+            hasPhysics = false;
+            xd = yd = zd = 0;
+            setColor(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f);
+            setSprite(Slash.sprite());
+            setBoundingBox(new net.minecraft.world.phys.AABB(c, c).inflate(len + 1, 2, len + 1));
+        }
+
+        private double angle(float t) {
+            return t <= warn ? a0 : a0 + Mth.TWO_PI * Math.min(1f, (t - warn) / sweep);
+        }
+
+        @Override
+        public void tick() {
+            xo = x;
+            yo = y;
+            zo = z;
+            if (age++ >= lifetime) {
+                remove();
+                return;
+            }
+            double a = angle(age);
+            if (age > warn && age <= warn + sweep) {
+                net.minecraft.world.phys.Vec3 tip = new net.minecraft.world.phys.Vec3(x + Math.cos(a) * len, y, z + Math.sin(a) * len);
+                net.minecraft.world.phys.Vec3 along = new net.minecraft.world.phys.Vec3(-Math.sin(a), 0, Math.cos(a));
+                for (int i = 0; i < 3; i++) {
+                    WorldFx.spawn(level, arcanum.core.Reg.SPARK_FX.get(), i == 0 ? 0xFFFFFF : rgb, tip,
+                            along.scale(-0.15 - random.nextDouble() * 0.2).add(0, 0.08 + random.nextDouble() * 0.1, 0));
+                }
+                for (int i = 0; i < 3; i++) {
+                    double k = 1.5 + random.nextDouble() * (len - 1.5);
+                    MagicLight.glow(level, i == 0 ? 0xFFF2C0 : rgb, x + Math.cos(a) * k, y + 0.05, z + Math.sin(a) * k,
+                            -along.x * 0.02, 0.02 + random.nextDouble() * 0.03, -along.z * 0.02, 0.9f);
+                }
+            } else if (age <= warn && age % 3 == 0) {
+                double k = 1.5 + random.nextDouble() * (len - 1.5);
+                MagicLight.glow(level, rgb, x + Math.cos(a) * k, y, z + Math.sin(a) * k, 0, 0.03, 0, 0.8f);
+            }
+        }
+
+        @Override
+        public void render(VertexConsumer buf, Camera camera, float partial) {
+            float t = age + partial;
+            boolean early = t <= warn;
+            float fade = t > warn + sweep ? Math.max(0f, 1f - (t - warn - sweep) / 8f) : 1f;
+            if (fade <= 0.01f) return;
+            double a = angle(t);
+            net.minecraft.world.phys.Vec3 cam = camera.getPosition(), c = new net.minecraft.world.phys.Vec3(x - cam.x, y - cam.y, z - cam.z);
+            net.minecraft.world.phys.Vec3 u = new net.minecraft.world.phys.Vec3(Math.cos(a), 0, Math.sin(a));
+            net.minecraft.world.phys.Vec3 p0 = c, p1 = c.add(u.scale(len));
+            float uu = (getU0() + getU1()) * 0.5f, vv = (getV0() + getV1()) * 0.5f;
+            float pulse = early ? 0.5f + 0.25f * Mth.sin(t * 0.5f) : 1f, w = early ? 0.7f : 1f;
+            float wr = Math.min(1f, rCol * 0.35f + 0.65f), wg = Math.min(1f, gCol * 0.35f + 0.65f), wb = Math.min(1f, bCol * 0.35f + 0.65f);
+            // п. 4.98, по снимку: тонкая бледно-золотая нить терялась на золотой спирали пола — теперь фиолетовый ореол
+            // (контраст и с золотом, и с тёмной кладкой), золотая середина и белое раскалённое ядро; из оси нить
+            // поднимается к подолу Ткача (он над Матрицей) — видно, откуда она идёт
+            band(buf, p0, p1, 0.85 * w, uu, vv, 0.55f, 0.3f, 1f, 0.2f * pulse * fade);
+            band(buf, p0, p1, 0.4 * w, uu, vv, rCol, gCol, bCol, 0.45f * pulse * fade);
+            band(buf, p0, p1, 0.17 * w, uu, vv, rCol, gCol, bCol, 0.9f * pulse * fade);
+            band(buf, p0, p1, 0.07 * w, uu, vv, 1f, 1f, 0.95f, pulse * fade);
+            net.minecraft.world.phys.Vec3 up = c.add(0, arcanum.boss.logic.WeaverMath.REEL_HOVER - arcanum.boss.logic.WeaverMath.REEL_HEIGHT - 0.2, 0);
+            band(buf, c, up, 0.3, uu, vv, 0.55f, 0.3f, 1f, 0.2f * pulse * fade);
+            band(buf, c, up, 0.1, uu, vv, rCol, gCol, bCol, 0.85f * pulse * fade);
+            band(buf, c, up, 0.04, uu, vv, 1f, 1f, 0.95f, pulse * fade);
+            // дуга по краю: при тлении — впереди (куда пойдёт), потом — тающий след за кончиком
+            int n = 16;
+            double span = early ? 0.5 : 1.1, rr = len - 0.15;
+            for (int i = 0; i < n; i++) {
+                double th0 = early ? a + span * i / n : a - span * i / n, th1 = early ? a + span * (i + 1) / n : a - span * (i + 1) / n;
+                float q = 1f - (float) i / n;
+                net.minecraft.world.phys.Vec3 s0 = c.add(Math.cos(th0) * rr, 0, Math.sin(th0) * rr), s1 = c.add(Math.cos(th1) * rr, 0, Math.sin(th1) * rr);
+                float al = (float) Math.pow(q, 1.5) * (early ? 0.35f * pulse : 0.6f) * fade;
+                band(buf, s0, s1, 0.35, uu, vv, 0.55f, 0.3f, 1f, al * 0.3f);
+                band(buf, s0, s1, 0.16, uu, vv, rCol, gCol, bCol, al * 0.7f);
+                band(buf, s0, s1, 0.06, uu, vv, wr, wg, wb, al);
+            }
+        }
+
+        @Override
+        public ParticleRenderType getRenderType() {
+            return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
+        }
+
+        @Override
+        public int getLightColor(float partialTick) {
+            return 0xF000F0;
+        }
+
+        @Override
+        public net.minecraft.world.phys.AABB getRenderBoundingBox(float partialTicks) {
+            return getBoundingBox();
+        }
+    }
+
+    /**
+     * Полог Ткача (п. 4.98): звёздное полотно радиуса radius опускается с высоты {@link arcanum.boss.logic.WeaverMath#CANOPY_HEIGHT}
+     * почти до пола за warn тиков, всё быстрее, и колышется. Ткань — однотонные клетки (середина спрайта: узора и сетки
+     * не видно), в прорехах — пусто, их края обведены золотом, под ними — кольца и столбы света на полу. По ткани мерцают
+     * звёзды. Прорехи — по тому же зерну, что у сервера.
+     */
+    public static final class Canopy extends TextureSheetParticle {
+        private final double radius;
+        private final double[][] holes;
+        private final int warn, rgb;
+        private final float[][] stars;
+
+        public Canopy(ClientLevel level, net.minecraft.world.phys.Vec3 c, long seed, int n, int warn, double radius, int rgb) {
+            super(level, c.x, c.y, c.z);
+            this.holes = arcanum.boss.logic.WeaverMath.canopyHoles(seed, n);
+            this.warn = Math.max(1, warn);
+            this.radius = radius;
+            this.rgb = rgb;
+            lifetime = this.warn + 1;
+            gravity = 0f;
+            hasPhysics = false;
+            xd = yd = zd = 0;
+            setColor(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f);
+            setSprite(Slash.sprite());
+            net.minecraft.util.RandomSource r = net.minecraft.util.RandomSource.create(seed * 31 + 7);
+            stars = new float[160][];
+            for (int i = 0; i < stars.length; i++) {
+                double d = radius * Math.sqrt(r.nextDouble()), a = r.nextDouble() * Mth.TWO_PI;
+                stars[i] = new float[]{(float) (Math.cos(a) * d), (float) (Math.sin(a) * d), r.nextFloat() * Mth.TWO_PI, r.nextFloat()};
+            }
+            setBoundingBox(new net.minecraft.world.phys.AABB(c, c).inflate(radius + 1, 0, radius + 1).expandTowards(0, arcanum.boss.logic.WeaverMath.CANOPY_HEIGHT + 2, 0));
+        }
+
+        private double height(float t) {
+            float f = Mth.clamp(t / warn, 0f, 1f);
+            return arcanum.boss.logic.WeaverMath.CANOPY_HEIGHT * (1 - f * f) + 0.6 * f * f;
+        }
+
+        private static double wave(double px, double pz, float t) {
+            return 0.32 * Math.sin(px * 0.45 + t * 0.16) * Math.cos(pz * 0.38 - t * 0.12);
+        }
+
+        @Override
+        public void tick() {
+            xo = x;
+            yo = y;
+            zo = z;
+            if (age++ >= lifetime) {
+                remove();
+                return;
+            }
+            double hole = arcanum.boss.logic.WeaverMath.CANOPY_HOLE;
+            for (double[] h : holes) {
+                for (int i = 0; i < 2; i++) {
+                    double a = random.nextDouble() * Mth.TWO_PI, d = Math.sqrt(random.nextDouble()) * hole * 0.9;
+                    MagicLight.glow(level, i == 0 ? 0xFFF2C0 : 0xF8D860, x + h[0] + Math.cos(a) * d, y + 0.1, z + h[1] + Math.sin(a) * d,
+                            0, 0.08 + random.nextDouble() * 0.06, 0, 1.1f);
+                }
+                if (age % 6 == 0) WorldFx.spawn(level, arcanum.core.Reg.RING_FX.get(), 0xF8D860,
+                        new net.minecraft.world.phys.Vec3(x + h[0], y + 0.06, z + h[1]), new net.minecraft.world.phys.Vec3(hole, 0, 0));
+            }
+        }
+
+        @Override
+        public void render(VertexConsumer buf, Camera camera, float partial) {
+            float t = age + partial;
+            double h = height(t);
+            net.minecraft.world.phys.Vec3 cam = camera.getPosition();
+            double ox = x - cam.x, oy = y + h - cam.y, oz = z - cam.z;
+            float uu = (getU0() + getU1()) * 0.5f, vv = (getV0() + getV1()) * 0.5f;
+            float appear = Mth.clamp(t / 10f, 0f, 1f);
+            double cell = 0.5, hole = arcanum.boss.logic.WeaverMath.CANOPY_HOLE;
+            float dr = rCol * 0.7f, dg = gCol * 0.7f, db = bCol * 0.7f;
+            for (double gx = -radius; gx < radius; gx += cell) {
+                for (double gz = -radius; gz < radius; gz += cell) {
+                    double mx = gx + cell / 2, mz = gz + cell / 2;
+                    if (mx * mx + mz * mz > radius * radius) continue;
+                    if (arcanum.boss.logic.WeaverMath.inHole(holes, mx, mz)) continue;
+                    // клетки темнее к краю — у ткани есть объём; цвет без узора, сетки не видно
+                    float edge = (float) Math.sqrt(mx * mx + mz * mz) / (float) radius, k = 1f - 0.25f * edge * edge;
+                    strip(buf, v(ox, oy, oz, gx, gz, t), v(ox, oy, oz, gx, gz + cell, t), v(ox, oy, oz, gx + cell, gz + cell, t),
+                            v(ox, oy, oz, gx + cell, gz, t), uu, uu, vv, vv, dr * k + 0.02f, dg * k + 0.02f, db * k + 0.04f, 0.86f * appear);
+                }
+            }
+            // края прорех и кромка полотна — золотые нити
+            for (double[] hh : holes) ring(buf, ox, oy, oz, hh[0], hh[1], hole, t, uu, vv, 0.09, appear);
+            ring(buf, ox, oy, oz, 0, 0, radius - 0.1, t, uu, vv, 0.07, appear * 0.8f);
+            // звёзды мерцают на ткани (чуть ниже — видны снизу)
+            for (float[] s : stars) {
+                if (arcanum.boss.logic.WeaverMath.inHole(holes, s[0], s[1])) continue;
+                float tw = 0.45f + 0.55f * Mth.sin(t * 0.25f + s[2]);
+                if (tw <= 0.05f) continue;
+                double sy = oy + wave(s[0], s[1], t) - 0.04, sz = 0.06 + 0.06 * s[3];
+                net.minecraft.world.phys.Vec3 a = new net.minecraft.world.phys.Vec3(ox + s[0] - sz, sy, oz + s[1]),
+                        b = new net.minecraft.world.phys.Vec3(ox + s[0] + sz, sy, oz + s[1]);
+                band(buf, a, b, sz, uu, vv, 1f, s[3] > 0.6f ? 1f : 0.88f, s[3] > 0.6f ? 1f : 0.55f, tw * appear);
+            }
+        }
+
+        private static net.minecraft.world.phys.Vec3 v(double ox, double oy, double oz, double px, double pz, float t) {
+            return new net.minecraft.world.phys.Vec3(ox + px, oy + wave(px, pz, t), oz + pz);
+        }
+
+        private void ring(VertexConsumer buf, double ox, double oy, double oz, double cx, double cz, double rad, float t, float uu, float vv,
+                          double hw, float al) {
+            int n = Math.max(20, (int) (rad * 6));
+            for (int i = 0; i < n; i++) {
+                double a0 = Mth.TWO_PI * i / n, a1 = Mth.TWO_PI * (i + 1) / n;
+                double x0 = cx + Math.cos(a0) * rad, z0 = cz + Math.sin(a0) * rad, x1 = cx + Math.cos(a1) * rad, z1 = cz + Math.sin(a1) * rad;
+                band(buf, v(ox, oy - 0.02, oz, x0, z0, t), v(ox, oy - 0.02, oz, x1, z1, t), hw, uu, vv, 0.97f, 0.85f, 0.38f, al);
             }
         }
 

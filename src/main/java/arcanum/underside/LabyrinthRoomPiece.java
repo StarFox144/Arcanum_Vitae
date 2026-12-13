@@ -98,6 +98,13 @@ public class LabyrinthRoomPiece extends StructurePiece {
         return LabyrinthLayout.Boss.values()[Math.floorMod(variant, LabyrinthLayout.Boss.values().length)];
     }
 
+    /** Чья арена (п. 4.95): дочь — по {@link arcanum.boss.logic.BossMath#daughterVariant}, голос — по voiceVariant. */
+    public LairDecor.Theme theme() {
+        return boss() == LabyrinthLayout.Boss.CHOIR
+                ? LairDecor.Theme.values()[3 + arcanum.boss.logic.BossMath.voiceVariant(start)]
+                : LairDecor.Theme.values()[arcanum.boss.logic.BossMath.daughterVariant(start)];
+    }
+
     @Override
     protected void addAdditionalSaveData(StructurePieceSerializationContext context, CompoundTag tag) {
         tag.putString("Room", room.id);
@@ -314,10 +321,14 @@ public class LabyrinthRoomPiece extends StructurePiece {
         lantern(level, box, 7, 7);
     }
 
-    /** Арена (самая дальняя комната): выше остальных, колонны по стенам, Сердце лабиринта в центре. */
+    /**
+     * Арена (самая дальняя комната): выше остальных, колонны по стенам, Сердце лабиринта в центре; с п. 4.95 —
+     * убранство по хозяйке ({@link LairDecor}): кислотный грот, топь, колыбель, безмолвная крипта, зал фанфар, сад.
+     */
     private void arena(WorldGenLevel level, BoundingBox box) {
         for (int[] p : new int[][]{{3, 3}, {12, 3}, {3, 12}, {12, 12}}) pillar(level, box, p[0], p[1]);
         for (int[] p : new int[][]{{5, 5}, {10, 5}, {5, 10}, {10, 10}}) lantern(level, box, p[0], p[1]);
+        LairDecor.decorate(theme(), (x, y, z, s) -> set(level, box, x, y, z, s), seed);
         BlockPos heart = at(8, 1, 8);
         if (box.isInside(heart)) {
             level.setBlock(heart, Reg.LABYRINTH_HEART.get().defaultBlockState(), 2);

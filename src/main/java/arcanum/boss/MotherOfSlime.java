@@ -197,9 +197,11 @@ public class MotherOfSlime extends SlimeMaiden implements Echo {
         int phase = phase();
         if (phase >= 3 && ready(Action.GEYSER) && random.nextFloat() < 0.7f) return Action.GEYSER;
         if (phase >= 3 && ready(Action.RAIN)) return Action.RAIN;
+        if (phase >= 2 && ready(Action.TIDE) && random.nextFloat() < 0.55f) return Action.TIDE;
         if (phase >= 2 && !echo && ready(Action.BIRTH) && brood(level).size() < BossMath.BROOD_MAX) return Action.BIRTH;
         if (phase >= 2 && ready(Action.LURE) && d > 5 && target instanceof Player) return Action.LURE;
         if (phase >= 2 && ready(Action.MELT) && d > 4 && random.nextFloat() < 0.6f) return Action.MELT;
+        if (ready(Action.COLUMNS) && d > 5 && random.nextFloat() < 0.5f) return Action.COLUMNS;
         if (ready(Action.TENDRIL) && d > 3 && random.nextFloat() < 0.5f) return Action.TENDRIL;
         if (d < 4.5 && ready(Action.LASH)) return Action.LASH;
         if (d < 7 && ready(Action.EMBRACE) && target instanceof Player) return Action.EMBRACE;
@@ -251,6 +253,17 @@ public class MotherOfSlime extends SlimeMaiden implements Echo {
             case GEYSER -> {
                 if (t == 12) geysers(level);
             }
+            case TIDE -> {
+                if (t == 6) {
+                    tellArena(level, Component.translatable("message.arcanum.mother_tide"));
+                    level.playSound(null, blockPosition(), SoundEvents.ELDER_GUARDIAN_AMBIENT, SoundSource.HOSTILE, 2f, 0.6f);
+                }
+                if (t == 21) tide(level);
+            }
+            case COLUMNS -> {
+                if (t == 6) columnsGlow(level);
+                if (t == 14) columns(level, target);
+            }
             case PHASE -> {
                 if (t == 14) phaseShock(level);
                 if (t >= 14 && t <= 30 && t % 2 == 0) Fx.send(level, Fx.Kind.WAVE, position().add(0, 0.1, 0), new Vec3(1.2 + (t - 14) * 0.75, 0, 0), PINK, 1.3f);
@@ -275,6 +288,7 @@ public class MotherOfSlime extends SlimeMaiden implements Echo {
         tickRain(level);
         tickLure(level);
         tickGeysers(level);
+        tickTide(level);
         if (tickCount % 10 == 0) tickBrood(level);
         tickIdle(level);
     }
@@ -543,6 +557,106 @@ public class MotherOfSlime extends SlimeMaiden implements Echo {
         level.playSound(null, BlockPos.containing(c), SoundEvents.SLIME_BLOCK_BREAK, SoundSource.HOSTILE, 1.6f, 0.5f);
         level.playSound(null, BlockPos.containing(c), SoundEvents.GENERIC_SPLASH, SoundSource.HOSTILE, 1.2f, 0.8f);
         return hit;
+    }
+
+    // ---------- п. 4.96: прилив и зов колонн ----------
+
+    private int tideStart = -1;
+    private Vec3 tideCenter = Vec3.ZERO;
+    private final java.util.Set<java.util.UUID> tideHit = new java.util.HashSet<>();
+
+    /** Прилив: от стен к середине сходится вал студня. */
+    public void tide(ServerLevel level) {
+        tideStart = tickCount;
+        tideCenter = Vec3.atBottomCenterOf(home());
+        tideHit.clear();
+        level.playSound(null, blockPosition(), SoundEvents.GENERIC_SPLASH, SoundSource.HOSTILE, 3f, 0.4f);
+        level.playSound(null, blockPosition(), SoundEvents.BUBBLE_COLUMN_WHIRLPOOL_INSIDE, SoundSource.HOSTILE, 3f, 0.5f);
+    }
+
+    /** Радиус вала прилива сейчас; −1 — прилива нет. */
+    public double tideRadius() {
+        return tideStart < 0 ? -1 : BossMath.tideRadius(tickCount - tideStart, leash);
+    }
+
+    private void tickTide(ServerLevel level) {
+        if (tideStart < 0) return;
+        int age = tickCount - tideStart;
+        double r = BossMath.tideRadius(age, leash);
+        if (r < BossMath.TIDE_END) {
+            tideStart = -1;
+            Fx.send(level, Fx.Kind.GEYSER, tideCenter, Vec3.ZERO, JELLY, 4f);
+            level.playSound(null, BlockPos.containing(tideCenter), SoundEvents.SLIME_BLOCK_FALL, SoundSource.HOSTILE, 2f, 0.4f);
+            return;
+        }
+        if (age % 2 == 0) Fx.send(level, Fx.Kind.TIDE, tideCenter, new Vec3(r, 0, 0), JELLY, 1f);
+        if (age % 6 == 0) level.playSound(null, BlockPos.containing(tideCenter), SoundEvents.GENERIC_SWIM, SoundSource.HOSTILE, 1.6f, 0.5f);
+        for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(tideCenter, tideCenter).inflate(r + 2, 3, r + 2), this::foe)) {
+            if (tideHit.contains(e.getUUID())) continue;
+            double d = Math.hypot(e.getX() - tideCenter.x, e.getZ() - tideCenter.z);
+            if (!BossMath.ringHits(d, r, e.getY() - tideCenter.y)) continue;
+            tideHit.add(e.getUUID());
+            e.hurt(damageSources().mobAttack(this), BossMath.TIDE_DAMAGE);
+            e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 2));
+            Vec3 in = tideCenter.subtract(e.position()).multiply(1, 0, 1);
+            if (in.lengthSqr() > 1e-4) in = in.normalize();
+            e.setDeltaMovement(in.x * 0.7, 0.35, in.z * 0.7);
+            e.hurtMarked = true;
+        }
+    }
+
+    /** Откуда бьют колонны: колонны Чертога (если она в нём), иначе — шесть точек на краю арены, над полом. */
+    public List<Vec3> columnTops() {
+        BlockPos h = home();
+        List<Vec3> out = new ArrayList<>();
+        if (heart != null && !echo) {
+            BlockPos center = h.below();
+            for (BlockPos c : arcanum.underside.MotherChamber.columns(center)) {
+                Vec3 in = Vec3.atBottomCenterOf(center).subtract(Vec3.atBottomCenterOf(c)).multiply(1, 0, 1).normalize();
+                out.add(Vec3.atBottomCenterOf(c).add(in.scale(1.6)).add(0, BossMath.COLUMN_HEIGHT, 0));
+            }
+            if (!out.isEmpty()) return out;
+        }
+        for (int i = 0; i < 6; i++) {
+            double a = Math.PI / 6 + i * Math.PI / 3;
+            out.add(Vec3.atBottomCenterOf(h).add(Math.cos(a) * leash, BossMath.COLUMN_HEIGHT, Math.sin(a) * leash));
+        }
+        return out;
+    }
+
+    /** Колонны набухают светом — через 8 тиков ударят. */
+    public void columnsGlow(ServerLevel level) {
+        for (Vec3 top : columnTops()) {
+            Fx.send(level, Fx.Kind.SPLASH, top, Vec3.ZERO, JELLY, 1.6f);
+            level.sendParticles(ParticleTypes.ITEM_SLIME, top.x, top.y, top.z, 8, 0.4, 0.4, 0.4, 0.05);
+        }
+        level.playSound(null, blockPosition(), SoundEvents.BUBBLE_COLUMN_UPWARDS_INSIDE, SoundSource.HOSTILE, 2f, 0.5f);
+        tellArena(level, Component.translatable("message.arcanum.mother_columns"));
+    }
+
+    /** Зов колонн: каждая из ближних к игрокам колонн бросает сгусток по дуге в своего игрока. Сколько брошено. */
+    public List<SlimeGlob> columns(ServerLevel level, @Nullable LivingEntity target) {
+        List<LivingEntity> foes = new ArrayList<>(level.getEntitiesOfClass(Player.class, new AABB(home()).inflate(leash + 4, 6, leash + 4), this::foe));
+        if (foes.isEmpty() && target != null) foes.add(target);
+        List<SlimeGlob> out = new ArrayList<>();
+        if (foes.isEmpty()) return out;
+        List<Vec3> tops = new ArrayList<>(columnTops());
+        // каждая колонна целит в ближнего к ней игрока; первыми бьют ближние колонны
+        tops.sort(java.util.Comparator.comparingDouble(t -> foes.stream().mapToDouble(f -> f.distanceToSqr(t)).min().orElse(1e9)));
+        for (Vec3 top : tops) {
+            if (out.size() >= BossMath.COLUMN_SHOTS) break;
+            LivingEntity f = foes.stream().min(java.util.Comparator.comparingDouble(e -> e.distanceToSqr(top))).orElseThrow();
+            Vec3 aim = f.position().add(f.getDeltaMovement().multiply(BossMath.COLUMN_FLIGHT * 0.5, 0, BossMath.COLUMN_FLIGHT * 0.5));
+            SlimeGlob g = new SlimeGlob(level, this, BossMath.COLUMN_DAMAGE, false);
+            g.setPos(top.x, top.y, top.z);
+            double[] v = BossMath.lob(top.x, top.y, top.z, aim.x, aim.y + 0.3, aim.z, BossMath.COLUMN_FLIGHT, 0.04, 0.99);
+            g.setDeltaMovement(v[0], v[1], v[2]);
+            level.addFreshEntity(g);
+            out.add(g);
+            Fx.send(level, Fx.Kind.SPLASH, top, Vec3.ZERO, JELLY, 1.2f);
+        }
+        level.playSound(null, blockPosition(), SoundEvents.SLIME_ATTACK, SoundSource.HOSTILE, 2f, 0.4f);
+        return out;
     }
 
     // ---------- объятие ----------

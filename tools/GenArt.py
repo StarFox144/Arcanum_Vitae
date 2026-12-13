@@ -2677,7 +2677,8 @@ def armor_layers(prefix, metal, accent, seed):
 # ---------- Часть 3, партия C: Изнанка и лабиринт, ядро Порога, оболочки големов ----------
 # Свой рунный алфавит (27.2: «руны, свой алфавит»): знаки 7×7, рисуются со свечением в 1 пиксель.
 RUNE_GLYPHS = {
-    "gate": ["#######", "#..#..#", "#..#..#", "#.###.#", "#..#..#", "#..#..#", "#.....#"],
+    # п. 4.95: капля маны вместо «врат» — те читались буквами «Ш», «H» на стенах лабиринта
+    "gate": ["...#...", "..#.#..", ".#...#.", "#..#..#", "#.....#", ".#...#.", "..###.."],
     "eye": ["...#...", "..#.#..", ".#...#.", "#..#..#", ".#...#.", "..#.#..", "...#..."],
     "key": ["..###..", "..#.#..", "..###..", "...#...", "...##..", "...#...", "...##.."],
     "flow": ["#......", ".#...#.", "..#.#.#", "...#...", "#.#.#..", ".#...#.", "......#"],
@@ -2723,6 +2724,79 @@ def masonry(seed, pal=STONE):
     hm += bumps(r, N, N, 6 * K * K, 0.6 * K, 1.0 * K, 0.15)
     paint_lit(t, 0, 0, hm, albedo, pal, 2, 3, strength=1.5, relief=1.2)
     return t
+
+
+CHOIR_GLASS = {  # тона стёкол от тёмного к светлому и редкое стекло-акцент
+    "silence": ((0x3A74B0, 0x5A9ED0, 0x7CBFE6, 0xA6DCF2), 0xC4B2EE),
+    "whisper": ((0x6236A0, 0x834AC2, 0xA370DE, 0xC69CF2), 0xE6C266),
+    "hymn": ((0x4A923A, 0x72BE52, 0x9CDA74, 0xCDEFA0), 0xF0D49C),
+    "pale": ((0xD2C5A6, 0xE6DCC2, 0xF3ECD8, 0xFFF9EA), 0xE6C266),
+}
+
+
+SEED_GLASS, GLASS_CELLS, GLASS_GAP = 977, 5, 5.6
+
+
+def choir_glass():
+    """п. 4.97: витражи Собора — мозаика без рамки на блоке. Стёкла неправильной формы — ячейки Вороного с переносом
+    через край (соседние блоки продолжают друг друга, сетки по стыкам нет) в тёмных свинцовых жилках. Узор один на все
+    четыре стекла, чтобы жилки шли и через стык разных цветов. Соседние стёкла — разных тонов, одно — акцент; к середине
+    стекло светлее (свет сквозь него), у жилки темнее, у каждого — блик."""
+    rnd = random.Random(SEED_GLASS)
+    N = 16
+
+    def wrap_d(a, b):
+        dx, dy = abs(a[0] - b[0]), abs(a[1] - b[1])
+        return math.hypot(min(dx, N - dx), min(dy, N - dy))
+
+    seeds = []
+    while len(seeds) < GLASS_CELLS:  # разброс с отступом: стёкла примерно равны, без мелочи
+        p = (rnd.random() * N, rnd.random() * N)
+        if all(wrap_d(p, s) >= GLASS_GAP for s in seeds):
+            seeds.append(p)
+
+    def dist(x, y, s):
+        dx, dy = abs(x - s[0]), abs(y - s[1])
+        return math.hypot(min(dx, N - dx), min(dy, N - dy))
+
+    cell = [[0] * N for _ in range(N)]
+    cd = [[0.0] * N for _ in range(N)]
+    for y in range(N):
+        for x in range(N):
+            ds = sorted((dist(x + 0.5, y + 0.5, s), i) for i, s in enumerate(seeds))
+            cell[y][x], cd[y][x] = ds[0][1], ds[0][0]
+    lead = [[cell[y][x] != cell[y][(x + 1) % N] or cell[y][x] != cell[(y + 1) % N][x] for x in range(N)] for y in range(N)]
+    near = [[any(lead[(y + dy) % N][(x + dx) % N] for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))) for x in range(N)]
+            for y in range(N)]
+    adj = {i: set() for i in range(len(seeds))}
+    for y in range(N):
+        for x in range(N):
+            for nx, ny in ((x + 1) % N, y), (x, (y + 1) % N):
+                if cell[ny][nx] != cell[y][x]:
+                    adj[cell[y][x]].add(cell[ny][nx])
+                    adj[cell[ny][nx]].add(cell[y][x])
+    tone = {}
+    for i in rnd.sample(range(len(seeds)), len(seeds)):
+        free = [k for k in range(4) if all(tone.get(j) != k for j in adj[i])] or list(range(4))
+        tone[i] = rnd.choice(free)
+    accent = -1  # акцент в каждом блоке складывался в сетку точек — без него
+    for name, (pal, acc) in CHOIR_GLASS.items():
+        t = Tex(978, k=1)
+        for y in range(N):
+            for x in range(N):
+                if lead[y][x]:
+                    t.fput(x, y, 0x241F2A)
+                    continue
+                i = cell[y][x]
+                c = acc if i == accent else pal[tone[i]]
+                c = mix(c, 0xFFFFFF, 0.22 * max(0.0, 1 - cd[y][x] / 3.5))
+                if near[y][x]:
+                    c = mix(c, 0x000000, 0.16)
+                sx, sy = seeds[i]
+                if int(sx) - 1 == x and int(sy) - 1 == y:
+                    c = mix(c, 0xFFFFFF, 0.5)
+                t.fput(x, y, c)
+        t.save(f"block/choir_glass_{name}")
 
 
 def carved_plate(t, x0, y0, x1, y1, pal=STONE):
@@ -6636,7 +6710,14 @@ def guardian_parts():
                          rot=(0, 0, 90 - th)))
     arch = GP("arch", (0, 22, 5.6), pillar + mirror_x(pillar) + ball(0, 45.3, 5.6, 0.6, "crystal"),
               children=stones + [GP("portal", (0, 31, 5.6), [gbox((-5.6, 22.0, 5.6), (5.6, 41.9, 5.6), "portal")])])
-    torso = GP("torso", (0, 11.0, 0), body, children=[core, rose, armor, neck, arch] + side(arm))
+    # п. 4.94: валун над головой — виден только в анимации «бросок» (от вырывания из пола до броска)
+    boulder = GP("boulder", (0, 42.5, -0.5),
+                 round4((-4.6, 38.3, -4.7), (4.4, 46.5, 3.8), "boulder") + round4((-3.2, 45.6, -3.4), (2.8, 47.8, 2.2), "boulder_hi")
+                 + round4((1.6, 39.2, -5.5), (5.3, 43.6, -1.2), "boulder_hi") + round4((-5.3, 40.4, 0.4), (-2.0, 44.8, 4.4), "boulder")
+                 + round4((-3.7, 37.5, -3.5), (3.7, 38.9, 2.7), "boulder_hi")
+                 + stick(2.3, 46.6, 1.6, 0.7, 1.5, "crystal") + stick(-2.9, 46.2, -2.4, 0.5, 1.1, "crystal")
+                 + ball(-4.9, 41.0, -3.2, 0.6, "crystal"))
+    torso = GP("torso", (0, 11.0, 0), body, children=[core, rose, armor, neck, arch, boulder] + side(arm))
     orb = []
     for i in range(4):
         a = 2 * math.pi * i / 4
@@ -6837,6 +6918,12 @@ def guardian_skin(pal, eye, glow, joint=DEEP):
         "brow": surface(plate_pal, 3, 4), "toe": surface(plate_pal, 3, 4), "knuckle": surface(plate_pal, 3, 4),
         "cuff": surface(IRON, 2, 4), "band": layered(surface(joint, 3, 4), on_faces(("front", "back", "left", "right"), rune_dot(dim))),
         "crest": surface(joint, 2, 4), "horn": layered(surface(plate_pal, 3, 5), glow_crack(glow, 0.35)),
+    })
+    # п. 4.94: валун — светлый туф с яркими трещинами, иначе над головой он сливался с тёмными руками в «бочку»
+    tuff = [mix(c, 0x9A988E, 0.4) for c in pal]
+    b.update({
+        "boulder": layered(surface(tuff, 3, 4), glow_crack(glow, 0.6)),
+        "boulder_hi": layered(surface([mix(c, 0xC0BCB2, 0.45) for c in pal], 3, 4), on_faces(ALL_FACES, cracks(tuff))),
     })
     return Skin(b)
 
@@ -10678,6 +10765,7 @@ def main():
     armor_layers("void", VOID, 0xD070FF, 311)
     scale(1)  # блоки мира и GUI — 16×16, чтобы вписывались в ванильный мир
     labyrinth_blocks()
+    choir_glass()
     scale(2)
     underside_models()
     devices_more()

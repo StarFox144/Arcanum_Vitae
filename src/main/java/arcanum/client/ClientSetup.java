@@ -157,10 +157,11 @@ public final class ClientSetup {
         // у привратников — своя модель
         event.registerEntityRenderer(Reg.THRESHOLD_GUARDIAN.get(), ctx -> new BossGeoRenderer<arcanum.boss.ThresholdGuardian>(ctx,
                 "threshold_guardian", "construct_guardian", 1.6f, 1.4f).hideWhen(arcanum.boss.ThresholdGuardian::shed, "armor", "pauldron_r", "pauldron_l", "kneeplate_r", "kneeplate_l")
-                .hideWhen(e -> !e.shed(), "shards"));
+                .hideWhen(e -> !e.shed(), "shards").hideWhen(e -> !e.holding(), "boulder"));
         event.registerEntityRenderer(Reg.THRESHOLD_SENTINEL.get(), ctx -> new BossGeoRenderer<arcanum.boss.ThresholdSentinel>(ctx,
                 "threshold_sentinel", "construct_sentinel", 1.1f, 0.6f));
         event.registerEntityRenderer(Reg.RUNE_ANCHOR.get(), BossRenderers.AnchorRenderer::new);
+        event.registerEntityRenderer(Reg.GUARDIAN_BOULDER.get(), BossRenderers.BoulderRenderer::new);
         // п. 4.82: Матерь и дочери — девы из студня (полупрозрачные); растворённая в полу Матерь не видна
         event.registerEntityRenderer(Reg.MOTHER_OF_SLIME.get(), ctx -> new BossGeoRenderer<arcanum.boss.MotherOfSlime>(ctx, "mother_of_slime",
                 "mother_of_slime", 1.4f, 1.2f).translucent(e -> -1).visibleWhen(e -> !e.melted()).minLight(10));

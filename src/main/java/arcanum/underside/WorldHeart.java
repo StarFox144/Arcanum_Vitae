@@ -76,15 +76,25 @@ public final class WorldHeart {
         return center.offset(0, WeaverMath.LOOM_Y + WeaverMath.LOOM_R, WeaverMath.LOOM_Z);
     }
 
+    /** Убрана ли арена: замковый камень станка (п. 4.87) и верх первой катушки (п. 4.98). */
     public static boolean decorated(ServerLevel level, BlockPos center) {
-        return level.getBlockState(loomKey(center)).is(Blocks.GOLD_BLOCK);
+        return level.getBlockState(loomKey(center)).is(Blocks.GOLD_BLOCK) && level.getBlockState(spool(center, 0).above(SPOOL_H + 2)).is(Blocks.DARK_OAK_PLANKS);
+    }
+
+    /** п. 4.98: высота тела катушки (между щёчками). */
+    static final int SPOOL_H = 3;
+
+    /** п. 4.98: основание k-й катушки (0–3) — по диагоналям между колоннами, в 12,5 от середины. */
+    public static BlockPos spool(BlockPos center, int k) {
+        double a = Math.PI / 4 + k * Math.PI / 2;
+        return center.offset((int) Math.round(Math.cos(a) * 12.5), 0, (int) Math.round(Math.sin(a) * 12.5));
     }
 
     /**
      * п. 4.87: Великий станок на севере — вертикальное кольцо из кладки (золото на вершине и в двух нижних третях —
      * треугольником, как три глаза Ткача), внутри — вертикальные цепи-нити основы (только параллельно), внизу —
      * полоса сотканного полотна (саржа: жёлтые нити по диагонали); золотые навершия колонн; под диском — цепи
-     * с фонарями.
+     * с фонарями. п. 4.98: золотая нить спиралью по полу и четыре катушки с пряжей по диагоналям.
      */
     public static void decorate(ServerLevel level, BlockPos center) {
         BlockState masonry = Reg.STEADFAST_MASONRY.get().defaultBlockState(), gold = Blocks.GOLD_BLOCK.defaultBlockState();
@@ -103,6 +113,27 @@ public final class WorldHeart {
         for (int i = 0; i < 8; i++) {
             double a = Math.PI / 8 + i * Math.PI / 4;
             level.setBlock(center.offset((int) Math.round(Math.cos(a) * 15), 6, (int) Math.round(Math.sin(a) * 15)), gold, 2);
+        }
+        // п. 4.98: золотая нить спиралью по полу — из-под алтаря к краю (только поверх кладки: руны, рамка, пьедесталы целы)
+        BlockState plain = Reg.STEADFAST_MASONRY.get().defaultBlockState();
+        for (double t = 0; t <= Math.PI * 2 * 2.25; t += 0.02) {
+            double rr = 6.2 + t / (Math.PI * 2) * 3.4;
+            BlockPos p = center.offset((int) Math.round(Math.cos(t + 0.5) * rr), 0, (int) Math.round(Math.sin(t + 0.5) * rr));
+            if (level.getBlockState(p).is(plain.getBlock())) level.setBlock(p, gold, 2);
+        }
+        // п. 4.98: катушки с пряжей по диагоналям — щёчки из тёмного дуба, пряжа цветов Ткача; за ними прячутся от челнока
+        BlockState oak = Blocks.DARK_OAK_PLANKS.defaultBlockState();
+        BlockState[] yarn = {Blocks.PURPLE_WOOL.defaultBlockState(), Blocks.YELLOW_WOOL.defaultBlockState(), Blocks.MAGENTA_WOOL.defaultBlockState(),
+                Blocks.LIGHT_BLUE_WOOL.defaultBlockState()};
+        for (int k = 0; k < 4; k++) {
+            BlockPos base = spool(center, k);
+            for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
+                double d = Math.hypot(dx, dz);
+                if (d > 2.3) continue;
+                level.setBlock(base.offset(dx, 1, dz), oak, 2);
+                level.setBlock(base.offset(dx, SPOOL_H + 2, dz), oak, 2);
+                for (int dy = 2; dy <= SPOOL_H + 1; dy++) level.setBlock(base.offset(dx, dy, dz), d <= 1.5 ? yarn[k] : Blocks.AIR.defaultBlockState(), 2);
+            }
         }
         // цепи с фонарями под диском — от низа корня вниз
         int fr = WeaverMath.FLOOR_RADIUS;

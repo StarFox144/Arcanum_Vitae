@@ -345,6 +345,10 @@ public final class Reg {
     public static final Supplier<EntityType<arcanum.boss.RuneAnchor>> RUNE_ANCHOR = ENTITIES.register("rune_anchor",
             () -> EntityType.Builder.<arcanum.boss.RuneAnchor>of(arcanum.boss.RuneAnchor::new, MobCategory.MISC)
                     .sized(1.0f, 1.6f).clientTrackingRange(12).fireImmune().build(ArcanumMod.ID + ":rune_anchor"));
+    /** п. 4.94: валун и плиты доспеха Стража в полёте. */
+    public static final Supplier<EntityType<arcanum.boss.GuardianBoulder>> GUARDIAN_BOULDER = ENTITIES.register("guardian_boulder",
+            () -> EntityType.Builder.<arcanum.boss.GuardianBoulder>of(arcanum.boss.GuardianBoulder::new, MobCategory.MISC)
+                    .sized(1.2f, 1.2f).clientTrackingRange(10).updateInterval(1).fireImmune().build(ArcanumMod.ID + ":guardian_boulder"));
     public static final DeferredBlock<arcanum.boss.ThresholdCoreBlock> THRESHOLD_CORE = BLOCKS.register("threshold_core",
             () -> new arcanum.boss.ThresholdCoreBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.REINFORCED_DEEPSLATE)
                     .strength(-1f, 3600000f).noLootTable().lightLevel(s -> s.getValue(arcanum.boss.ThresholdCoreBlock.DORMANT) ? 3 : 12)));
@@ -439,6 +443,15 @@ public final class Reg {
             () -> new arcanum.underside.ChoirLecternBlock(BlockBehaviour.Properties.of().mapColor(net.minecraft.world.level.material.MapColor.TERRACOTTA_WHITE)
                     .strength(-1f, 3600000f).noLootTable().noOcclusion().lightLevel(s -> 7)
                     .sound(net.minecraft.world.level.block.SoundType.AMETHYST).pushReaction(net.minecraft.world.level.material.PushReaction.BLOCK)));
+    /** п. 4.97: витражи Собора — мозаика без рамки на блоке, светится сама (стекло тишины, шёпота, гимна и светлое). */
+    public static final DeferredBlock<Block> CHOIR_GLASS_SILENCE = BLOCKS.register("choir_glass_silence", () -> new Block(choirGlass()));
+    public static final DeferredBlock<Block> CHOIR_GLASS_WHISPER = BLOCKS.register("choir_glass_whisper", () -> new Block(choirGlass()));
+    public static final DeferredBlock<Block> CHOIR_GLASS_HYMN = BLOCKS.register("choir_glass_hymn", () -> new Block(choirGlass()));
+    public static final DeferredBlock<Block> CHOIR_GLASS_PALE = BLOCKS.register("choir_glass_pale", () -> new Block(choirGlass()));
+    public static final DeferredItem<BlockItem> CHOIR_GLASS_SILENCE_ITEM = ITEMS.registerSimpleBlockItem(CHOIR_GLASS_SILENCE);
+    public static final DeferredItem<BlockItem> CHOIR_GLASS_WHISPER_ITEM = ITEMS.registerSimpleBlockItem(CHOIR_GLASS_WHISPER);
+    public static final DeferredItem<BlockItem> CHOIR_GLASS_HYMN_ITEM = ITEMS.registerSimpleBlockItem(CHOIR_GLASS_HYMN);
+    public static final DeferredItem<BlockItem> CHOIR_GLASS_PALE_ITEM = ITEMS.registerSimpleBlockItem(CHOIR_GLASS_PALE);
     public static final DeferredBlock<arcanum.underside.CorruptedOozeBlock> CORRUPTED_OOZE = BLOCKS.register("corrupted_ooze",
             () -> new arcanum.underside.CorruptedOozeBlock(BlockBehaviour.Properties.of().mapColor(net.minecraft.world.level.material.MapColor.COLOR_PURPLE)
                     .instabreak().noLootTable().noOcclusion().speedFactor(0.4f).jumpFactor(0.5f).replaceable()
@@ -549,6 +562,13 @@ public final class Reg {
                     () -> (net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType.ContextlessType) arcanum.world.PlacesOfPower.MagicPiece::new);
 
     /** Незыблемая кладка (18.3): не ломается, не взрывается, не двигается поршнями. */
+    /** Витраж: бьётся как стекло (без добычи), светит и рисуется в полную яркость — будто за ним день. */
+    private static BlockBehaviour.Properties choirGlass() {
+        return BlockBehaviour.Properties.of().mapColor(net.minecraft.world.level.material.MapColor.COLOR_PURPLE).strength(0.3f)
+                .sound(net.minecraft.world.level.block.SoundType.GLASS).instrument(net.minecraft.world.level.block.state.properties.NoteBlockInstrument.HAT)
+                .noLootTable().lightLevel(s -> 10).emissiveRendering((s, l, p) -> true);
+    }
+
     private static BlockBehaviour.Properties steadfast(int light) {
         return BlockBehaviour.Properties.ofFullCopy(Blocks.DEEPSLATE_BRICKS).strength(-1f, 3600000f).noLootTable()
                 .pushReaction(net.minecraft.world.level.material.PushReaction.BLOCK).lightLevel(s -> light);
@@ -1133,6 +1153,10 @@ public final class Reg {
                 out.accept(UNDERSIDE_MOSS_ITEM.get());
                 out.accept(STEADFAST_MASONRY_ITEM.get());
                 out.accept(STEADFAST_RUNE_ITEM.get());
+                out.accept(CHOIR_GLASS_SILENCE_ITEM.get());
+                out.accept(CHOIR_GLASS_WHISPER_ITEM.get());
+                out.accept(CHOIR_GLASS_HYMN_ITEM.get());
+                out.accept(CHOIR_GLASS_PALE_ITEM.get());
                 out.accept(TRAP_RUNE_ITEM.get());
                 out.accept(LABYRINTH_HEART_ITEM.get());
                 out.accept(LOCK_PEDESTAL_ITEM.get());
