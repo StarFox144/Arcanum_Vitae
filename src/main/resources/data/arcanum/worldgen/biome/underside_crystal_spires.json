@@ -1,0 +1,54 @@
+{
+  "has_precipitation": false,
+  "temperature": 0.5,
+  "downfall": 0.0,
+  "effects": {
+    "sky_color": 1707306,
+    "fog_color": 4864640,
+    "water_color": 9075424,
+    "water_fog_color": 2163252,
+    "grass_color": 6045826,
+    "foliage_color": 5918806,
+    "particle": {
+      "options": {
+        "type": "minecraft:end_rod"
+      },
+      "probability": 0.0015
+    },
+    "mood_sound": {
+      "sound": "minecraft:ambient.cave",
+      "tick_delay": 6000,
+      "block_search_extent": 8,
+      "offset": 2.0
+    },
+    "additions_sound": {
+      "sound": "minecraft:block.amethyst_block.chime",
+      "tick_chance": 0.006
+    }
+  },
+  "spawners": {},
+  "spawn_costs": {},
+  "carvers": {},
+  "features": [
+    [],
+    [],
+    [
+      "arcanum:crystal_spires_grand",
+      "arcanum:crystal_spires",
+      "arcanum:crystal_spires_hanging",
+      "arcanum:islet_crystal"
+    ],
+    [],
+    [],
+    [],
+    [],
+    [
+      "arcanum:amethyst_hanging"
+    ],
+    [],
+    [
+      "arcanum:amethyst_buds"
+    ],
+    []
+  ]
+}

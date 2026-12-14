@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "group": "planks",
+  "ingredients": [
+    {
+      "item": "arcanum:veilwood_log"
+    }
+  ],
+  "result": {
+    "count": 4,
+    "id": "arcanum:veilwood_planks"
+  }
+}

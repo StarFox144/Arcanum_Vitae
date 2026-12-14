@@ -1,0 +1,35 @@
+{
+  "type": "arcanum:underside_spire",
+  "config": {
+    "hanging": true,
+    "base": {
+      "type": "minecraft:simple_state_provider",
+      "state": {
+        "Name": "minecraft:calcite"
+      }
+    },
+    "shell": {
+      "type": "minecraft:simple_state_provider",
+      "state": {
+        "Name": "minecraft:amethyst_block"
+      }
+    },
+    "band": {
+      "type": "minecraft:simple_state_provider",
+      "state": {
+        "Name": "minecraft:calcite"
+      }
+    },
+    "crown": {
+      "type": "minecraft:simple_state_provider",
+      "state": {
+        "Name": "minecraft:amethyst_cluster",
+        "Properties": {
+          "facing": "down"
+        }
+      }
+    },
+    "buds": true,
+    "size": 1.4
+  }
+}

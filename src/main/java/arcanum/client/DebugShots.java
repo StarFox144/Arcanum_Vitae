@@ -707,6 +707,71 @@ public final class DebugShots {
             }
             return;
         }
+        // п. 4.99: Изнанка — пять биомов (остров сверху и низ островов) и витрина новых блоков — «underside_tour».
+        if (SCREEN.equals("underside_tour")) {
+            if (ticks == 60) {
+                mc.options.hideGui = true;
+                mc.options.gamma().set(1.0);
+                tourStep(mc, 0);
+            }
+            if (ticks == 70) tourStep(mc, 10); // сначала долететь: витрина строится над первым краем, его чанки должны прогрузиться
+            if (ticks == 150) tourStep(mc, 50);
+            if (ticks == 300) shot(mc, "blocks");
+            if (ticks == 305) tourStep(mc, 51);
+            if (ticks == 350) shot(mc, "plants");
+            for (int b = 0; b < TOUR_BIOMES.length; b++) {
+                int t0 = 380 + b * 320;
+                if (ticks == t0) tourStep(mc, 10 + b);
+                if (ticks == t0 + 160) tourStep(mc, 20 + b);
+                if (ticks == t0 + 220) shot(mc, TOUR_BIOMES[b] + "_over");
+                if (ticks == t0 + 225) tourStep(mc, 30 + b);
+                if (ticks == t0 + 290) shot(mc, TOUR_BIOMES[b] + "_under");
+            }
+            if (ticks == 380 + TOUR_BIOMES.length * 320) finish("underside_tour");
+            return;
+        }
+        // п. 4.100: постройки Изнанки — найти ближайшие в нетронутых чанках, снять снаружи и изнутри. Фоновый запуск живёт
+        // ~10 минут, а игра тут идёт ~4 тика в секунду — две сцены: «underside_builds» (хутор, башня) и «underside_builds_b»
+        // (замок, руины).
+        if (SCREEN.equals("underside_builds") || SCREEN.equals("underside_builds_b")) {
+            int from = SCREEN.equals("underside_builds") ? 0 : 2;
+            if (ticks == 60) {
+                mc.options.hideGui = true;
+                mc.options.gamma().set(1.0);
+                buildsStep(mc, 0);
+            }
+            for (int k = from; k < from + 2; k++) {
+                int t0 = 100 + (k - from) * 520;
+                if (ticks == t0) buildsStep(mc, 10 + k);
+                if (ticks == t0 + 140) buildsStep(mc, 20 + k);
+                for (int v = 0; v < BUILD_VIEWS[k].length; v++) {
+                    // первый вид — дальний, ему нужно больше времени на отрисовку чанков
+                    int tv = t0 + 140 + (v == 0 ? 0 : 50 + v * 75);
+                    if (v > 0 && ticks == tv) buildsStep(mc, 40 + v);
+                    if (ticks == tv + (v == 0 ? 115 : 65)) shot(mc, BUILD_KINDS[k] + "_" + BUILD_VIEWS[k][v]);
+                }
+            }
+            if (ticks == 100 + 2 * 520) finish(SCREEN);
+            return;
+        }
+        // п. 4.100: все пять палитр рядом — дом и за ним башня каждого края на площадке в небе — «underside_builds_c».
+        if (SCREEN.equals("underside_builds_c")) {
+            if (ticks == 60) {
+                mc.options.hideGui = true;
+                mc.options.gamma().set(1.0);
+                buildsStep(mc, 60);
+            }
+            if (ticks == 160) buildsStep(mc, 61);
+            for (int v = 0; v < 7; v++) {
+                int tv = 160 + (v == 0 ? 0 : 50 + v * 75);
+                if (v > 0 && ticks == tv) buildsStep(mc, 70 + v);
+                if (ticks == tv + (v == 0 ? 115 : 65))
+                    shot(mc, v < 5 ? "palette_" + arcanum.underside.build.Palette.byId(v).name().toLowerCase(java.util.Locale.ROOT)
+                            : v == 5 ? "towers_veil_crystal" : "towers_ash_mire");
+            }
+            if (ticks == 160 + 50 + 7 * 75) finish("underside_builds_c");
+            return;
+        }
         // п. 4.98: новые удары Ткача (прялка, полог, иглы) и убранство Сердца (спираль, катушки) — «weaver_moves».
         // Движения — игра 4 тика в секунду (в 5 раз медленнее), удары на деле — 5 тиков в секунду; план — по часам.
         if (SCREEN.equals("weaver_moves")) {
@@ -3552,6 +3617,397 @@ public final class DebugShots {
     private static net.minecraft.core.BlockPos weaveCenter = net.minecraft.core.BlockPos.ZERO;
 
     /** Зритель в точке (x, y, z) глаз смотрит на (tx, ty, tz). */
+    private static final String[] TOUR_BIOMES = {"underside", "underside_veil_forest", "underside_crystal_spires",
+            "underside_ash_waste", "underside_jelly_mire"};
+    private static final net.minecraft.core.BlockPos[] tourAt = new net.minecraft.core.BlockPos[TOUR_BIOMES.length];
+    private static net.minecraft.core.BlockPos tourGround, tourShow;
+
+    /**
+     * Тур по Изнанке (п. 4.99): 0 — поиск ближайшей точки каждого биома от (−5200, 3600); 10+b — зритель высоко над биомом b
+     * (чанки грузятся); 20+b — остров биома сверху наискосок; 30+b — тот же остров снизу; 50 — витрина блоков на высоте
+     * 215 над первым биомом; 51 — растения витрины вплотную.
+     */
+    private static void tourStep(Minecraft mc, int step) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) return;
+        var uuid = mc.player.getUUID();
+        server.execute(() -> {
+            var sp = server.getPlayerList().getPlayer(uuid);
+            var u = server.getLevel(arcanum.underside.Underside.LEVEL);
+            if (sp == null || u == null) return;
+            sp.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+            // мир отладки копит эффекты и Помутнение между запусками: Тьма гасит туман краёв почти до чёрного
+            if (!sp.getActiveEffects().isEmpty()) ArcanumMod.LOG.info("Arcanum debug: tour clears effects {}", sp.getActiveEffects());
+            sp.removeAllEffects();
+            if (step == 0) {
+                // погода не трогается нарочно: в грозу туман краёв должен оставаться своего цвета (UndersideEffects)
+                ArcanumMod.LOG.info("Arcanum debug: tour weather rain={} thunder={}", u.getRainLevel(1f), u.getThunderLevel(1f));
+                var from = new net.minecraft.core.BlockPos(-6400, 120, -6400); // нетронутые чанки: мир отладки живёт между запусками
+                for (int b = 0; b < TOUR_BIOMES.length; b++) {
+                    var key = net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.BIOME, ArcanumMod.rl(TOUR_BIOMES[b]));
+                    var found = u.findClosestBiome3d(h -> h.is(key), from, 6400, 32, 64);
+                    tourAt[b] = found == null ? null : found.getFirst();
+                    ArcanumMod.LOG.info("Arcanum debug: tour biome {} at {}", TOUR_BIOMES[b], tourAt[b]);
+                }
+                return;
+            }
+            if (step >= 10 && step < 20) {
+                var p = tourAt[step - 10];
+                if (p != null) sp.teleportTo(u, p.getX() + 0.5, 200, p.getZ() + 0.5, 0f, 70f);
+                return;
+            }
+            if (step >= 20 && step < 30) {
+                int b = step - 20;
+                var p = tourAt[b];
+                tourGround = null;
+                if (p == null) return;
+                var key = net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.BIOME, ArcanumMod.rl(TOUR_BIOMES[b]));
+                // сперва — земля большого острова (высоко), лишь потом любая: низкие островки малы, кадр пустой
+                for (int pass = 0; pass < 2 && tourGround == null; pass++)
+                for (int r = 0; r <= 48 && tourGround == null; r += 4) {
+                    for (int dx = -r; dx <= r && tourGround == null; dx += 4) {
+                        for (int dz = -r; dz <= r && tourGround == null; dz += 4) {
+                            if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
+                            int x = p.getX() + dx, z = p.getZ() + dz;
+                            int y = u.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+                            if (y <= u.getMinBuildHeight() + 2 || (pass == 0 && y < 130)) continue;
+                            var g = new net.minecraft.core.BlockPos(x, y, z);
+                            if (!u.getBiome(g).is(key) || !u.getBlockState(g.below()).is(arcanum.underside.flora.UndersideTags.GROUND)) continue;
+                            for (int[] o : TOUR_CAMS) {
+                                var cam = new net.minecraft.world.phys.Vec3(x + o[0] + 0.5, y + o[1], z + o[2] + 0.5);
+                                var target = new net.minecraft.world.phys.Vec3(x + 0.5, y - 1, z + 0.5);
+                                if (clearView(u, cam, target)) {
+                                    tourGround = g;
+                                    lookFrom(sp, cam.x, cam.y, cam.z, target.x, target.y, target.z);
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+                ArcanumMod.LOG.info("Arcanum debug: tour {} ground {}", TOUR_BIOMES[b], tourGround);
+                return;
+            }
+            if (step >= 30 && step < 40) {
+                if (tourGround == null) return;
+                // низ острова: первый воздух под землёй, под ним хотя бы 14 блоков пустоты; камера — сбоку внизу с чистым обзором
+                for (int r = 0; r <= 24; r += 4) {
+                    for (int dx = -r; dx <= r; dx += 4) {
+                        for (int dz = -r; dz <= r; dz += 4) {
+                            if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
+                            int x = tourGround.getX() + dx, z = tourGround.getZ() + dz;
+                            int y = u.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1;
+                            int top = y;
+                            while (y > top - 40 && !u.getBlockState(new net.minecraft.core.BlockPos(x, y, z)).isAir()) y--;
+                            if (top - y >= 40) continue;
+                            boolean open = true;
+                            for (int k = 1; k <= 14 && open; k++) open = u.getBlockState(new net.minecraft.core.BlockPos(x, y - k, z)).isAir();
+                            if (!open) continue;
+                            var target = new net.minecraft.world.phys.Vec3(x + 0.5, y + 0.5, z + 0.5);
+                            for (int[] o : TOUR_CAMS) {
+                                var cam = new net.minecraft.world.phys.Vec3(x + o[0] * 0.7 + 0.5, y - 9, z + o[2] * 0.7 + 0.5);
+                                if (clearView(u, cam, target)) {
+                                    ArcanumMod.LOG.info("Arcanum debug: tour {} island bottom {}", TOUR_BIOMES[step - 30], y);
+                                    lookFrom(sp, cam.x, cam.y, cam.z, target.x, target.y, target.z);
+                                    return;
+                                }
+                            }
+                        }
+                    }
+                }
+                ArcanumMod.LOG.info("Arcanum debug: tour {} no island bottom", TOUR_BIOMES[step - 30]);
+                return;
+            }
+            if (step == 50) {
+                var p = tourAt[0] != null ? tourAt[0] : sp.blockPosition();
+                // в стороне от края: иначе поиск земли и низа острова находит саму витрину
+                var c = new net.minecraft.core.BlockPos(p.getX(), 215, p.getZ() - 90);
+                tourShow = c;
+                buildShowcase(u, c);
+                lookFrom(sp, c.getX() + 0.5, c.getY() + 3.2, c.getZ() + 12.5, c.getX() + 0.5, c.getY() + 0.5, c.getZ() + 2);
+                return;
+            }
+            if (step == 51 && tourShow != null) {
+                var c = tourShow;
+                lookFrom(sp, c.getX() + 0.5, c.getY() + 1.8, c.getZ() + 9.0, c.getX() + 0.5, c.getY() + 0.6, c.getZ() + 4);
+            }
+        });
+    }
+
+    private static final String[] BUILD_KINDS = {"hamlet", "tower", "castle", "ruins"};
+    private static final String[][] BUILD_VIEWS = {{"wide", "front", "inside"}, {"front", "top", "inside"},
+            {"wide", "gate", "yard", "hall"}, {"wide", "close", "side"}};
+    private static final net.minecraft.core.BlockPos[] buildAt = new net.minecraft.core.BlockPos[BUILD_KINDS.length];
+    private static java.util.List<arcanum.underside.build.UndersideBuildPiece> buildPieces = java.util.List.of();
+    private static int buildKind;
+
+    /**
+     * Постройки (п. 4.100): 0 — поиск ближайшей постройки каждого вида от (6400, 9600) в нетронутых чанках; 10+k — зритель
+     * высоко над постройкой k (чанки грузятся и строятся); 20+k — найти её части и встать на первый вид; 40+v — вид v.
+     */
+    private static void buildsStep(Minecraft mc, int step) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) return;
+        var uuid = mc.player.getUUID();
+        server.execute(() -> {
+            var sp = server.getPlayerList().getPlayer(uuid);
+            var u = server.getLevel(arcanum.underside.Underside.LEVEL);
+            if (sp == null || u == null) return;
+            sp.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+            sp.removeAllEffects();
+            var reg = u.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.STRUCTURE);
+            if (step == 0) {
+                // каждый запуск — новое место: в уже созданных чанках стоят постройки прежней версии
+                long t = System.currentTimeMillis() / 1000;
+                var from = new net.minecraft.core.BlockPos(12000 + (int) (t % 89) * 1024, 120, -12000 - (int) (t / 89 % 89) * 1024);
+                ArcanumMod.LOG.info("Arcanum debug: builds search from {}", from);
+                for (int k = 0; k < BUILD_KINDS.length; k++) {
+                    var holder = reg.getHolderOrThrow(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.STRUCTURE,
+                            ArcanumMod.rl("underside_" + BUILD_KINDS[k])));
+                    var found = u.getChunkSource().getGenerator().findNearestMapStructure(u, net.minecraft.core.HolderSet.direct(holder), from, 60, false);
+                    buildAt[k] = found == null ? null : found.getFirst();
+                    ArcanumMod.LOG.info("Arcanum debug: builds {} at {}", BUILD_KINDS[k], buildAt[k]);
+                }
+                return;
+            }
+            if (step >= 10 && step < 20) {
+                var p = buildAt[step - 10];
+                if (p != null) sp.teleportTo(u, p.getX() + 0.5, 230, p.getZ() + 0.5, 0f, 90f);
+                return;
+            }
+            if (step >= 20 && step < 30) {
+                buildKind = step - 20;
+                var p = buildAt[buildKind];
+                buildPieces = java.util.List.of();
+                if (p == null) return;
+                var structure = reg.get(ArcanumMod.rl("underside_" + BUILD_KINDS[buildKind]));
+                var start = u.getChunk(p.getX() >> 4, p.getZ() >> 4).getStartForStructure(structure);
+                if (start == null) {
+                    ArcanumMod.LOG.info("Arcanum debug: builds {} no start", BUILD_KINDS[buildKind]);
+                    return;
+                }
+                java.util.List<arcanum.underside.build.UndersideBuildPiece> list = new java.util.ArrayList<>();
+                for (var piece : start.getPieces())
+                    if (piece instanceof arcanum.underside.build.UndersideBuildPiece b) list.add(b);
+                buildPieces = list;
+                for (var b : list)
+                    ArcanumMod.LOG.info("Arcanum debug: builds {} piece {} {} at {} rot {} variant {}", BUILD_KINDS[buildKind], b.part(), b.palette(),
+                            b.center(), b.rot(), b.variant());
+                buildView(sp, 0);
+                return;
+            }
+            if (step == 60) {
+                long t = System.currentTimeMillis() / 1000;
+                showBase = new net.minecraft.core.BlockPos(-12000 - (int) (t % 89) * 1024, 205, 12000 + (int) (t / 89 % 89) * 1024);
+                sp.teleportTo(u, showBase.getX() + 0.5, 240, showBase.getZ() - 40.5, 0f, 30f);
+                return;
+            }
+            if (step == 61 && showBase != null) {
+                var b = showBase;
+                var air = net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
+                for (int x = -54; x <= 54; x++)
+                    for (int z = -16; z <= 46; z++) {
+                        for (int y = -3; y <= -1; y++) u.setBlock(b.offset(x, y, z), arcanum.core.Reg.UNDERSIDE_STONE.get().defaultBlockState(), 2);
+                        u.setBlock(b.offset(x, 0, z), arcanum.core.Reg.UNDERSIDE_MOSS.get().defaultBlockState(), 2);
+                        // над площадкой — пусто: шпили и островки края не заслоняют постройки
+                        for (int y = 1; y <= 48; y++) {
+                            var q = b.offset(x, y, z);
+                            if (!u.getBlockState(q).isAir()) u.setBlock(q, air, 2);
+                        }
+                    }
+                var palettes = arcanum.underside.build.Palette.values();
+                for (int i = 0; i < palettes.length; i++) {
+                    int cx = (i - 2) * 21;
+                    var house = new arcanum.underside.build.UndersideBuildPiece(arcanum.underside.build.UndersideBuildPiece.Part.HOUSE, palettes[i],
+                            b.offset(cx, 0, 0), 0, 500 + i, i);
+                    house.build(u, house.getBoundingBox(), net.minecraft.util.RandomSource.create(i));
+                    var tower = new arcanum.underside.build.UndersideBuildPiece(arcanum.underside.build.UndersideBuildPiece.Part.TOWER, palettes[i],
+                            b.offset(cx, 0, 34), 0, 600 + i, i);
+                    tower.build(u, tower.getBoundingBox(), net.minecraft.util.RandomSource.create(i));
+                }
+                ArcanumMod.LOG.info("Arcanum debug: builds palettes at {}", b);
+                showView(sp, 0);
+                return;
+            }
+            if (step >= 70) {
+                showView(sp, step - 70);
+                return;
+            }
+            if (step >= 40) buildView(sp, step - 40);
+        });
+    }
+
+    private static net.minecraft.core.BlockPos showBase;
+
+    /** Вид v площадки палитр: 0…4 — дом и башня палитры v наискосок спереди; 5, 6 — башни парами (Вуаль и Кристалл, Пепел и Топь). */
+    private static void showView(net.minecraft.server.level.ServerPlayer sp, int v) {
+        var b = showBase;
+        if (b == null) return;
+        if (v < 5) {
+            int cx = b.getX() + (v - 2) * 21;
+            lookFrom(sp, cx + 11.5, b.getY() + 9, b.getZ() - 23.5, cx + 0.5, b.getY() + 8, b.getZ() + 14);
+        } else {
+            double mid = b.getX() + 0.5 + (v == 5 ? -10.5 : 31.5);
+            lookFrom(sp, mid, b.getY() + 13, b.getZ() + 12.5, mid, b.getY() + 15, b.getZ() + 34.5);
+        }
+    }
+
+    /** Точка плана постройки в мире (план повёрнут на rot четвертей, как в Kit). */
+    private static net.minecraft.world.phys.Vec3 planPoint(arcanum.underside.build.UndersideBuildPiece p, double x, double y, double z) {
+        double rx, rz;
+        switch (p.rot()) {
+            case 1 -> { rx = -z; rz = x; }
+            case 2 -> { rx = -x; rz = -z; }
+            case 3 -> { rx = z; rz = -x; }
+            default -> { rx = x; rz = z; }
+        }
+        return new net.minecraft.world.phys.Vec3(p.center().getX() + 0.5 + rx, p.center().getY() + y, p.center().getZ() + 0.5 + rz);
+    }
+
+    private static void planLook(net.minecraft.server.level.ServerPlayer sp, arcanum.underside.build.UndersideBuildPiece p,
+                                 double x, double y, double z, double tx, double ty, double tz) {
+        var a = planPoint(p, x, y, z);
+        var b = planPoint(p, tx, ty, tz);
+        lookFrom(sp, a.x, a.y, a.z, b.x, b.y, b.z);
+    }
+
+    /**
+     * Наружный вид: камера (x, y, z) плана на цель (tx, ty, tz); если обзор чем-то закрыт (крона, скала), та же камера
+     * поворачивается вокруг цели на четверть, половину, три четверти.
+     */
+    private static void planLookClear(net.minecraft.server.level.ServerPlayer sp, arcanum.underside.build.UndersideBuildPiece p,
+                                      double x, double y, double z, double tx, double ty, double tz) {
+        var target = planPoint(p, tx, ty, tz);
+        for (int q = 0; q < 4; q++) {
+            double dx = x - tx, dz = z - tz;
+            for (int i = 0; i < q; i++) {
+                double t = dx;
+                dx = -dz;
+                dz = t;
+            }
+            var cam = planPoint(p, tx + dx, y, tz + dz);
+            if (clearNear(sp.serverLevel(), cam, target) || q == 3) {
+                if (q > 0) ArcanumMod.LOG.info("Arcanum debug: builds view turned {} quarters", q);
+                lookFrom(sp, cam.x, cam.y, cam.z, target.x, target.y, target.z);
+                return;
+            }
+        }
+    }
+
+    private static void buildView(net.minecraft.server.level.ServerPlayer sp, int v) {
+        if (buildPieces.isEmpty()) return;
+        var p = buildPieces.get(0);
+        switch (BUILD_KINDS[buildKind] + "_" + BUILD_VIEWS[buildKind][Math.min(v, BUILD_VIEWS[buildKind].length - 1)]) {
+            case "hamlet_wide" -> {
+                // середина хутора по всем домам
+                double cx = 0, cz = 0;
+                for (var b : buildPieces) {
+                    cx += b.center().getX() + 0.5;
+                    cz += b.center().getZ() + 0.5;
+                }
+                cx /= buildPieces.size();
+                cz /= buildPieces.size();
+                double y = p.center().getY();
+                var target = new net.minecraft.world.phys.Vec3(cx, y + 3, cz);
+                int[][] cams = {{-26, -32}, {32, -26}, {26, 32}, {-32, 26}};
+                for (int[] c : cams) {
+                    var cam = new net.minecraft.world.phys.Vec3(cx + c[0], y + 22, cz + c[1]);
+                    if (clearNear(sp.serverLevel(), cam, target) || c == cams[3]) {
+                        lookFrom(sp, cam.x, cam.y, cam.z, target.x, target.y, target.z);
+                        break;
+                    }
+                }
+            }
+            case "hamlet_front" -> planLookClear(sp, p, 6, 4.5, -15, 0, 4, 0);
+            case "hamlet_inside" -> {
+                int hz = arcanum.underside.build.Builds.houseHalf(p.variant());
+                planLook(sp, p, 2.2, 2.9, -hz + 1.4, -1, 1.6, hz - 1);
+            }
+            case "tower_front" -> planLookClear(sp, p, 12, 9, -24, 0, 12, 0);
+            case "tower_top" -> {
+                int h = arcanum.underside.build.Builds.towerHeight(p.seed());
+                planLookClear(sp, p, 9, h + 12, -11, 0, h + 2, 0);
+            }
+            case "tower_inside" -> planLook(sp, p, 2.4, 2.4, -2.6, -0.5, 6, 1.5);
+            case "castle_wide" -> planLookClear(sp, p, -28, 26, -34, 0, 6, 0);
+            case "castle_gate" -> planLookClear(sp, p, 7, 5, -27, 0, 6, -12);
+            case "castle_yard" -> planLook(sp, p, 0.5, 11.5, -12, 0, 3, 6);
+            case "castle_hall" -> planLook(sp, p, 0.5, 3.6, 1.8, 0, 2.2, 10);
+            case "ruins_wide" -> planLookClear(sp, p, 13, 9, -15, 0, 2, 0);
+            case "ruins_close" -> planLookClear(sp, p, -8, 4, 9, 0, 1.5, 0);
+            case "ruins_side" -> planLookClear(sp, p, 15, 5, 4, 0, 2, 0);
+            default -> { }
+        }
+    }
+
+    /** Обзор чист на первой половине пути от камеры: дальше — сама постройка, её стены цель и закрывают. */
+    private static boolean clearNear(net.minecraft.server.level.ServerLevel u, net.minecraft.world.phys.Vec3 cam, net.minecraft.world.phys.Vec3 target) {
+        for (int i = 0; i <= 32; i++) {
+            var s = u.getBlockState(net.minecraft.core.BlockPos.containing(cam.lerp(target, i / 32.0 * 0.5)));
+            if (!s.isAir() && !s.canBeReplaced()) return false;
+        }
+        return true;
+    }
+
+    private static final int[][] TOUR_CAMS = {{15, 9, 19}, {-15, 9, 19}, {15, 9, -19}, {-15, 9, -19}, {19, 7, 0}, {-19, 7, 0}};
+
+    /** Обзор чист: на отрезке от камеры к цели нет твёрдых блоков и листвы (трава и цветы не мешают). */
+    private static boolean clearView(net.minecraft.server.level.ServerLevel u, net.minecraft.world.phys.Vec3 cam, net.minecraft.world.phys.Vec3 target) {
+        int blocked = 0;
+        for (int i = 0; i <= 48; i++) {
+            var p = net.minecraft.core.BlockPos.containing(cam.lerp(target, i / 48.0 * 0.9));
+            var s = u.getBlockState(p);
+            if (!s.isAir() && !s.canBeReplaced()) blocked++;
+        }
+        return blocked == 0;
+    }
+
+    /** Витрина: ряд полных блоков, ряд ступеней и плит, ряд почв с растениями и балка с вуаль-корнями. */
+    private static void buildShowcase(net.minecraft.server.level.ServerLevel u, net.minecraft.core.BlockPos c) {
+        var R = new Object() {
+            void set(int dx, int dy, int dz, net.minecraft.world.level.block.state.BlockState s) {
+                u.setBlock(c.offset(dx, dy, dz), s, 3);
+            }
+        };
+        for (int dx = -7; dx <= 7; dx++) for (int dz = -2; dz <= 6; dz++) {
+            R.set(dx, -1, dz, arcanum.core.Reg.POLISHED_UNDERSIDE_STONE.get().defaultBlockState());
+            for (int dy = 0; dy <= 6; dy++) R.set(dx, dy, dz, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+        }
+        net.minecraft.world.level.block.Block[] full = {arcanum.core.Reg.VEILWOOD_LOG.get(), arcanum.core.Reg.VEILWOOD_PLANKS.get(),
+                arcanum.core.Reg.VEIL_LEAVES.get(), arcanum.core.Reg.POLISHED_UNDERSIDE_STONE.get(), arcanum.core.Reg.UNDERSIDE_STONE_BRICKS.get(),
+                arcanum.core.Reg.CHISELED_UNDERSIDE_STONE.get(), arcanum.core.Reg.UNDERSIDE_STONE.get(), arcanum.core.Reg.UNDERSIDE_MOSS.get(),
+                net.minecraft.world.level.block.Blocks.CALCITE, net.minecraft.world.level.block.Blocks.SOUL_SOIL, net.minecraft.world.level.block.Blocks.MUD};
+        for (int i = 0; i < full.length; i++) {
+            var s = full[i].defaultBlockState();
+            if (s.hasProperty(net.minecraft.world.level.block.LeavesBlock.PERSISTENT)) s = s.setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, true);
+            R.set(i - 5, 0, 0, s);
+        }
+        var south = net.minecraft.core.Direction.NORTH;
+        R.set(-4, 0, 2, arcanum.core.Reg.VEILWOOD_STAIRS.get().defaultBlockState().setValue(net.minecraft.world.level.block.StairBlock.FACING, south));
+        R.set(-2, 0, 2, arcanum.core.Reg.VEILWOOD_SLAB.get().defaultBlockState());
+        R.set(0, 0, 2, arcanum.core.Reg.UNDERSIDE_STONE_BRICK_STAIRS.get().defaultBlockState().setValue(net.minecraft.world.level.block.StairBlock.FACING, south));
+        R.set(2, 0, 2, arcanum.core.Reg.UNDERSIDE_STONE_BRICK_SLAB.get().defaultBlockState());
+        R.set(4, 0, 2, arcanum.core.Reg.UNDERSIDE_STONE_BRICK_WALL.get().defaultBlockState());
+        R.set(5, 0, 2, arcanum.core.Reg.UNDERSIDE_STONE_BRICK_WALL.get().defaultBlockState());
+        net.minecraft.world.level.block.Block[][] beds = {
+                {arcanum.core.Reg.UNDERSIDE_MOSS.get(), arcanum.core.Reg.GLIMMER_GRASS.get()},
+                {arcanum.core.Reg.UNDERSIDE_MOSS.get(), arcanum.core.Reg.GLOWCAP.get()},
+                {net.minecraft.world.level.block.Blocks.SOUL_SOIL, arcanum.core.Reg.ASH_THISTLE.get()},
+                {net.minecraft.world.level.block.Blocks.MUD, arcanum.core.Reg.JELLY_BULB.get()},
+                {arcanum.core.Reg.UNDERSIDE_MOSS.get(), arcanum.core.Reg.VEILWOOD_SAPLING.get()}};
+        for (int i = 0; i < beds.length; i++) {
+            R.set(i * 2 - 4, -1, 4, beds[i][0].defaultBlockState());
+            R.set(i * 2 - 4, 0, 4, beds[i][1].defaultBlockState());
+        }
+        R.set(-5, 0, 4, arcanum.core.Reg.POTTED_GLOWCAP.get().defaultBlockState());
+        for (int dx = -6; dx <= 6; dx++) R.set(dx, 4, 5, arcanum.core.Reg.UNDERSIDE_STONE_BRICKS.get().defaultBlockState());
+        for (int dx : new int[]{-5, -1, 3, 5}) {
+            int len = dx == -1 ? 3 : 2;
+            for (int k = 1; k <= len; k++)
+                R.set(dx, 4 - k, 5, arcanum.core.Reg.VEIL_ROOTS.get().defaultBlockState().setValue(arcanum.underside.flora.VeilRootsBlock.TIP, k == len));
+        }
+    }
+
     private static void lookFrom(net.minecraft.server.level.ServerPlayer sp, double x, double y, double z, double tx, double ty, double tz) {
         double dx = tx - x, dy = ty - y, dz = tz - z;
         float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));

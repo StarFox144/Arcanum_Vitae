@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": {
+    "item": "arcanum:underside_stone"
+  },
+  "result": {
+    "count": 1,
+    "id": "arcanum:underside_stone_bricks"
+  }
+}

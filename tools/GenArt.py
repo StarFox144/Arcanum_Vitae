@@ -1579,10 +1579,10 @@ def ore_spot(t, x, y, pal, shape=("##.", "###", ".#.")):
         t.put(cx % 16, cy % 16, c)
 
 
-def leaves(seed, pal, name, holes=0.16, sparkle=None):
+def leaves(seed, pal, name, holes=0.16, sparkle=None, n=26, rmin=0.9, rmax=1.6):
     t = Tex(seed)
     r, N, K = t.rnd, t.W, t.k
-    hm = bumps(r, N, N, 26 * K * K, 0.9 * K, 1.6 * K, 1.0, sign=1)
+    hm = bumps(r, N, N, n * K * K, rmin * K, rmax * K, 1.0, sign=1)
     hm2 = hm + rnd_field(r, N, N, 0.6)
     mask = (hm2 > np.quantile(hm2, holes)).astype(float)
     paint_lit(t, 0, 0, hm, rnd_field(r, N, N, 0.3), pal, 2, 3, strength=1.7, alpha=mask)
@@ -8157,7 +8157,363 @@ GLOW_BLOCKS = {
     "weave_anchor_lit": ("block/weave_anchor_lit", [(30, 62)], 0.35, 0.55, True),
     "weave_node_lit": ("block/weave_node_lit", [(30, 62)], 0.35, 0.55, True),
     "star_ore": ("block/star_ore", [(30, 62)], 0.3, 0.55, True),
+    "veil_leaves": ("block/veil_leaves", [(176, 200)], 0.15, 0.97, True),
+    "chiseled_underside_stone": ("block/chiseled_underside_stone", [(255, 300)], 0.35, 0.75, True),
 }
+
+
+# ---------- Изнанка: флора и камень (п. 4.99) ----------
+VEIL_BARK = [0x17142A, 0x241F40, 0x352E5A, 0x4A4276, 0x645C94, 0x8A84B8]
+VEIL_WOOD = [0x2E2A52, 0x433C6E, 0x5A528A, 0x7470A6, 0x928EC0, 0xB6B2D8]
+VEIL_LEAF = [0x0E2438, 0x15354F, 0x1E4A68, 0x2A6284, 0x3A7A9C, 0x5594B4]
+VEIL_GLOW = [0x4AB8E8, 0x9FE6FF, 0xE6FCFF]
+
+
+def _blob(t, cx, cy, rx, ry, pal, lo=1, hi=None, rim=0, light=(-0.6, -0.7)):
+    """Круглое тело (шляпка, луковица, капля) с объёмом: свет сверху слева, тень снизу справа, тёмная кромка."""
+    hi = len(pal) - 1 if hi is None else hi
+    for y in range(int(cy - ry - 1), int(cy + ry + 2)):
+        for x in range(int(cx - rx - 1), int(cx + rx + 2)):
+            dx, dy = (x + 0.5 - cx) / rx, (y + 0.5 - cy) / ry
+            d = dx * dx + dy * dy
+            if d > 1:
+                continue
+            nz = math.sqrt(max(0.0, 1 - d))
+            lum = 0.5 + 0.55 * (dx * light[0] + dy * light[1]) + 0.25 * nz
+            k = lo + (hi - lo) * max(0.0, min(1.0, lum))
+            if d > 0.78 and rim:
+                k = min(k, lo)
+            t.put(x, y, pal[int(round(k))])
+
+
+def veil_planks(seed, pal, name):
+    """Доски: четыре доски по 4 пикселя, волокно волнами, фаска сверху светлая, снизу шов, стыки досок вразбежку."""
+    t = Tex(seed)
+    r = t.rnd
+    for b in range(4):
+        y0 = b * 4
+        seam = (b * 7 + 3) % 16
+        phase = r.uniform(0, 6)
+        for y in range(y0, y0 + 4):
+            for x in range(16):
+                grain = math.sin(x * 0.55 + phase + (y - y0) * 1.3) * 0.5 + math.sin(x * 1.7 + phase * 2) * 0.2
+                k = 2.6 + grain * 0.7 + (r.random() - 0.5) * 0.4
+                if y == y0:
+                    k += 0.9  # фаска к свету
+                if y == y0 + 3:
+                    k = 0.6  # шов между досками
+                if x == seam and y != y0 + 3:
+                    k = 1.0  # стык торцов
+                if x == (seam + 1) % 16 and y != y0 + 3:
+                    k += 0.6
+                t.put(x, y, pal[int(max(0, min(len(pal) - 1, round(k))))])
+        for _ in range(2):  # тёмные сучки
+            x = r.randrange(16)
+            if abs(x - seam) > 1:
+                t.put(x, y0 + 1, pal[1])
+                t.put((x + 1) % 16, y0 + 1, pal[2])
+    t.save(name)
+
+
+def veil_sapling():
+    t = Tex(seed_of("veilwood_sapling"))
+    t.pattern(3, 1, ["...LL.LL..",
+                     "..LlLLLlL.",
+                     ".LlgLLLglL",
+                     ".LLLLlLLL.",
+                     "..dL.S.Ld.",
+                     "....dSd...",
+                     ".....S....",
+                     "....sS....",
+                     ".....Ss...",
+                     ".....S....",
+                     "...r.S.r..",
+                     "....rSr...",
+                     "...r.r.r..",
+                     ], {"L": VEIL_LEAF[3], "l": VEIL_LEAF[4], "d": VEIL_LEAF[1], "g": VEIL_GLOW[1],
+                         "S": VEIL_BARK[4], "s": VEIL_BARK[2], "r": VEIL_BARK[3]})
+    t.put(8, 1, VEIL_GLOW[2])
+    t.save("block/veilwood_sapling")
+
+
+def veil_roots_tex():
+    """Вуаль-корни: один живой корень (свет слева, тень справа, без насечек — иначе читается цепью) с короткими
+    отростками и тонкая нить рядом; у кончика корень сужается в светящуюся каплю."""
+    root = [0x221F3C, 0x3A3866, 0x5A5A96, 0x8486C2, 0xB4B8E4]
+    for name, tip in (("block/veil_roots", False), ("block/veil_roots_tip", True)):
+        t = Tex(seed_of(name))
+        r = t.rnd
+        ph = r.random() * 6
+        end = 12 if tip else 16
+        xs = []
+        for y in range(0, end):
+            x = 7.0 + math.sin(y * 2 * math.pi / 16 + ph) * 1.1  # период 16: корни из блоков стыкуются без ступенек
+            xs.append(x)
+            xi = int(round(x))
+            thin = tip and y >= end - 3
+            t.put(xi, y, root[3] if (y + int(ph)) % 7 else root[4])  # редкий блик, не тёмная насечка
+            if not thin:
+                t.put(xi + 1, y, root[1])
+                if y < 4:
+                    t.put(xi - 1, y, root[2])  # у основания корень толще
+        for y0, side in ((r.randrange(3, 6), -1), (r.randrange(8, 11), 1)):  # отростки вниз-вбок
+            if y0 >= end - 2:
+                continue
+            x0 = int(round(xs[y0])) + (2 if side > 0 else -1)
+            for k in range(3):
+                t.put(x0 + side * k, y0 + 1 + k, root[2] if k < 2 else root[1])
+        ph2 = ph + 2.1
+        for y in range(0, 9 if tip else 16):  # тонкая нить, тоже без шва
+            t.put(int(round(12.0 + math.sin(y * 2 * math.pi / 16 + ph2) * 0.8)), y, root[2] if (tip and y >= 7) is False else root[1])
+        if tip:
+            cx = xs[-1] + 0.5
+            _blob(t, cx, 13.2, 2.0, 2.3, [root[2], VEIL_GLOW[0], VEIL_GLOW[1], VEIL_GLOW[2]], lo=0, hi=3)
+            t.put(int(cx) - 1, 12, VEIL_GLOW[2])
+        else:
+            for y in (r.randrange(5, 8), r.randrange(11, 15)):  # бусинки света на корне
+                t.put(int(round(xs[y])), y, VEIL_GLOW[1])
+        t.save(name)
+    glow_layer("veil_roots_tip", "block/veil_roots_tip", [(180, 215)], 0.25, 0.8, True)
+    glow_layer("veil_roots", "block/veil_roots", [(180, 215)], 0.25, 0.9, True)
+
+
+def glimmer_grass_tex():
+    """Мерцающая трава: изогнутые бирюзовые стебли разной высоты, кончики светятся."""
+    pal = [0x0C2A2C, 0x15403E, 0x1F5C56, 0x2C7A70, 0x42988A]
+    t = Tex(seed_of("glimmer_grass"))
+    r = t.rnd
+    blades = [(1.5, 8), (3.5, 12), (5.0, 7), (6.5, 14), (8.5, 10), (10.0, 13), (11.5, 8), (13.0, 11), (14.5, 7)]
+    for (bx, h) in blades:
+        lean = r.uniform(-0.25, 0.25)
+        for i in range(h):
+            y = 15 - i
+            x = int(round(bx + lean * i * i / h))
+            k = 1 + int(3 * i / h)
+            t.put(x, y, pal[min(4, k)])
+            if i < h * 0.35:
+                t.put(x + 1, y, pal[max(0, k - 1)])
+        tx = int(round(bx + lean * h))
+        t.put(tx, 15 - h, VEIL_GLOW[1])
+        t.put(tx, 16 - h, 0x5AD8C8)
+        if h > 10:
+            t.put(tx, 14 - h, VEIL_GLOW[2])
+    t.save("block/glimmer_grass")
+    glow_layer("glimmer_grass", "block/glimmer_grass", [(165, 205)], 0.2, 0.82, True)
+
+
+def glowcap_tex():
+    """Светоносы: три гриба-купола на бледных ножках, на шляпках светлые крапинки, снизу светящиеся пластинки."""
+    cap = [0x0E2440, 0x173A62, 0x22558A, 0x3274AE, 0x4E98CC, 0x80C4E8]
+    stem = [0x4E4870, 0x6E6890, 0x928CB2, 0xB8B4D2]
+    t = Tex(seed_of("glowcap"))
+    for (cx, top, w, h, base) in ((6.0, 3.0, 4.2, 2.6, 15), (11.5, 7.5, 2.8, 1.9, 15), (3.0, 10.5, 1.8, 1.3, 15)):
+        sx = int(round(cx - 0.5))
+        for y in range(int(top + h), base + 1):  # ножка
+            t.put(sx, y, stem[2])
+            t.put(sx + 1, y, stem[1])
+            if y == base:
+                t.put(sx - 1, y, stem[0])
+                t.put(sx + 2, y, stem[0])
+        _blob(t, cx, top + h, w, h, cap, lo=1, hi=5)
+        gy = int(top + h)
+        for x in range(int(cx - w + 0.6), int(cx + w)):  # пластинки снизу
+            t.put(x, gy, VEIL_GLOW[1] if (x % 2 == 0) else VEIL_GLOW[0])
+        for (dx, dy) in ((-0.5, -0.4), (0.4, -0.7), (-0.2, -0.1)):  # крапинки
+            if w > 2:
+                t.put(int(cx + dx * w), int(top + h + dy * h * 1.6), VEIL_GLOW[2])
+    t.save("block/glowcap")
+    glow_layer("glowcap", "block/glowcap", [(185, 215)], 0.25, 0.85, True)
+
+
+def ash_thistle_tex():
+    """Пепельный чертополох: тёмный стебель с колючими листьями, две колючие головки с бледным светящимся пухом."""
+    stem = [0x17151C, 0x26232D, 0x3A3644, 0x544E60]
+    bract = [0x2A2236, 0x443656, 0x62507A]
+    fluff = [0x9C8CC0, 0xD4C8EE, 0xF6F2FF]
+    t = Tex(seed_of("ash_thistle"))
+    for y in range(5, 16):
+        t.put(7, y, stem[2])
+        t.put(8, y, stem[1])
+    for y in range(8, 12):  # боковой стебель
+        t.put(8 + (y - 8), 15 - y + 4, stem[2])
+    for (x, y, k) in ((6, 13, 2), (5, 12, 3), (4, 12, 2), (3, 11, 2), (2, 11, 1), (4, 13, 1), (2, 12, 0),
+                      (9, 13, 2), (10, 12, 3), (11, 12, 2), (12, 11, 2), (13, 11, 1), (11, 13, 1), (13, 12, 0),
+                      (6, 9, 2), (5, 8, 3), (4, 8, 1), (5, 9, 1)):  # листья лодочкой, зубцы по нижнему краю
+        t.put(x, y, stem[k])
+    for (cx, cy, s) in ((7.5, 4.0, 1.0), (12.0, 6.0, 0.75)):
+        _blob(t, cx, cy + 1.2, 2.0 * s, 1.6 * s, bract, lo=0, hi=2)
+        for dx in range(-int(2 * s), int(2 * s) + 1):  # пух над головкой
+            h = 2 if abs(dx) < 1.5 * s else 1
+            for dy in range(h + 1):
+                t.put(int(cx + dx), int(cy - dy), fluff[min(2, 2 - dy + (1 if abs(dx) < 1 else 0))] if dy < h else fluff[0])
+        t.put(int(cx - 2 * s - 1), int(cy + 1), stem[3])  # колючки по бокам
+        t.put(int(cx + 2 * s + 1), int(cy + 1), stem[3])
+    t.save("block/ash_thistle")
+    glow_layer("ash_thistle", "block/ash_thistle", [(250, 280)], 0.1, 0.9, True)
+
+
+def jelly_bulb_tex():
+    """Студенистая луковица: прозрачные зелёные шары на коротких ножках, внутри светится ядро, у корня — листья."""
+    jelly = [0x0E2E1C, 0x1A4C2E, 0x2A6E42, 0x40965A, 0x68C07A, 0xA8E6A0]
+    leaf = [0x10261A, 0x1C3E26, 0x2C5A34]
+    core = [0x9CF07A, 0xD8FFB0, 0xF8FFE8]
+    t = Tex(seed_of("jelly_bulb"))
+    for (x, y, k) in ((4, 15, 1), (5, 14, 2), (6, 14, 2), (3, 14, 0), (10, 15, 1), (11, 14, 2), (12, 14, 1), (13, 13, 0),
+                      (7, 15, 2), (8, 15, 1)):
+        t.put(x, y, leaf[k])
+    for y in range(11, 15):
+        t.put(7, y, leaf[2])
+    for y in range(12, 15):
+        t.put(11, y, leaf[1])
+    for (cx, cy, rr, cr) in ((7.5, 7.2, 3.6, 1.3), (11.6, 10.4, 2.1, 0.7)):
+        _blob(t, cx, cy, rr, rr * 0.95, jelly, lo=1, hi=5, rim=1)
+        _blob(t, cx + 0.2, cy + 0.3, max(1.0, cr + 0.6), max(1.0, cr + 0.6), core, lo=0, hi=2)
+        t.put(int(cx - rr * 0.5), int(cy - rr * 0.55), 0xF0FFF0)  # блик
+    t.save("block/jelly_bulb")
+    glow_layer("jelly_bulb", "block/jelly_bulb", [(75, 140)], 0.2, 0.88, True)
+
+
+def underside_masonry():
+    """Камень Изнанки для построек: шлифованный (гладкая плита с фаской), кирпичи (крупные, неровные, с фасками),
+    резной (утопленная панель со спиралью, по жёлобу — светящаяся сиреневая инкрустация)."""
+    # шлифованный
+    t = Tex(241)
+    r, N = t.rnd, t.W
+    ys, xs = np.mgrid[0:N, 0:N]
+    for y in range(16):  # гладкая плита: ровный тон, лёгкий отблеск к верхнему левому углу и редкая крапинка
+        for x in range(16):
+            c = mix(LILAC[3], LILAC[4], max(0.0, 0.35 - (x + y) / 60))
+            k = r.random()
+            if k < 0.07:
+                c = mix(c, LILAC[2], 0.6)
+            elif k < 0.11:
+                c = mix(c, LILAC[5], 0.4)
+            t.put(x, y, c)
+    t.frame(0, 0, 16, 16, LILAC[4], LILAC[2])  # мягкая фаска: плиты сливаются в гладкий пол
+    t.save("block/polished_underside_stone")
+    # кирпичи
+    t = Tex(242)
+    r = t.rnd
+    rows = [(0, 5, [0, 7]), (5, 5, [3, 11]), (10, 6, [0, 6, 12])]
+    for (y0, h, cuts) in rows:
+        for (a, b) in zip(cuts, cuts[1:] + [cuts[0] + 16]):
+            w = b - a
+            hm = bumps(r, w, h, max(2, w * h // 10), 0.8, 1.8, 0.5, wrap=False)
+            for yy in range(h):
+                for xx in range(w):
+                    e = min(xx, yy, w - 1 - xx, h - 1 - yy)
+                    hm[yy, xx] += 0.9 if e >= 1 else 0.0  # фаска: край ниже середины
+            tmp = Tex(r.randrange(1 << 30), w, h)
+            paint_lit(tmp, 0, 0, hm, rnd_field(r, w, h, 0.3), LILAC, 2, 3, strength=1.3, relief=0.6, wrap=False)
+            for yy in range(h):
+                for xx in range(w):
+                    c = tmp.fget(xx, yy)
+                    if yy == h - 1 or xx == w - 1:
+                        c = LILAC[0]  # шов
+                    t.put((a + xx) % 16, y0 + yy, c)
+    for _ in range(2):
+        x, y = r.randrange(16), r.randrange(16)
+        t.put(x, y, 0xD8F4FF)
+    t.save("block/underside_stone_bricks")
+    # резной
+    t = Tex(243)
+    r = t.rnd
+    hm = bumps(r, 16, 16, 6, 3.0, 5.0, 0.2)
+    for y in range(16):
+        for x in range(16):
+            e = min(x, y, 15 - x, 15 - y)
+            if e == 2:
+                hm[y, x] -= 0.8  # канавка вокруг панели
+            elif e > 2:
+                hm[y, x] -= 0.35  # панель утоплена
+    drop = ["................",  # капля острием вверх, внутри — жемчужина
+            "................",
+            "................",
+            ".......##.......",
+            ".......##.......",
+            "......#..#......",
+            "......#..#......",
+            ".....#....#.....",
+            "....#......#....",
+            "....#..oo..#....",
+            "....#..oo..#....",
+            ".....#....#.....",
+            "......####......",
+            "................",
+            "................",
+            "................"]
+    groove = {(x, y) for y, row in enumerate(drop) for x, ch in enumerate(row) if ch == "#"}
+    core = {(x, y) for y, row in enumerate(drop) for x, ch in enumerate(row) if ch == "o"}
+    for (x, y) in groove | core:
+        hm[y, x] -= 0.9
+    paint_lit(t, 0, 0, hm, rnd_field(r, 16, 16, 0.2), LILAC, 2, 4, strength=1.2, relief=0.8)
+    t.frame(0, 0, 16, 16, LILAC[5], LILAC[1])
+    inlay = [0x7A3AC8, 0xB070F0, 0xE0B8FF]
+    for (x, y) in groove:
+        t.put(x, y, inlay[2] if (x < 8 and y < 9) else inlay[1])
+    for (x, y) in core:
+        t.put(x, y, inlay[2] if (x, y) == (7, 9) else inlay[1])
+    t.save("block/chiseled_underside_stone")
+
+
+def underside_flora():
+    bark(251, VEIL_BARK, "block/veilwood_log", glow=0x5AAEDC, glints=VEIL_GLOW[1])
+    log_top_tex(252, "block/veilwood_log_top", VEIL_WOOD, bark_pal=VEIL_BARK, core=VEIL_WOOD[1], glow=VEIL_GLOW[2])
+    veil_planks(253, VEIL_WOOD, "block/veilwood_planks")
+    # крупные грозди листьев (не мелкая рябь) и окна насквозь — крона не стена; три завязи-огонька, не россыпь
+    # окна — одиночные просветы в тени между гроздьями (связные прорези складывались в буквы «Г» и «L»)
+    t = leaves(254, VEIL_LEAF, "block/veil_leaves", holes=0.0, n=17, rmin=1.2, rmax=2.0)
+    r = t.rnd
+    lum = lambda c: (c >> 16) + ((c >> 8) & 255) + (c & 255)
+    for (px_, py_) in _spread_points(r, 11, 4.0):  # просветы вразброс: самый тёмный пиксель возле каждой точки
+        near = [((int(px_) + dx) % 16, (int(py_) + dy) % 16) for dx in (-1, 0, 1) for dy in (-1, 0, 1)]
+        t.fput(*min(near, key=lambda p: lum(t.fget(*p))), 0, a=0)
+    for (x, y) in _spread_points(r, 3, 6.0):
+        x, y = int(x), int(y)
+        t.fput(x, y, VEIL_GLOW[2])
+        t.fput((x + 1) % 16, y, VEIL_GLOW[0])
+        t.fput(x, (y + 1) % 16, VEIL_GLOW[0])
+    t.save("block/veil_leaves")
+    veil_sapling()
+    veil_roots_tex()
+    glimmer_grass_tex()
+    glowcap_tex()
+    ash_thistle_tex()
+    jelly_bulb_tex()
+    underside_masonry()
+
+
+def glow_layer(name, tex, hues, smin, vmin, white):
+    """Светящийся слой block/{name}_glow из текстуры tex: пиксели нужного оттенка (или почти белые), 8 кадров «дыхания»."""
+    import colorsys
+    from PIL import Image as PImage
+    src = PImage.open(RES / "textures" / (tex + ".png")).convert("RGBA")
+    W, H = src.size
+    H = min(H, W)  # анимированные текстуры — первый кадр
+    frames = 8
+    out = PImage.new("RGBA", (W, H * frames), (0, 0, 0, 0))
+    lit = 0
+    for y in range(H):
+        for x in range(W):
+            r, g, b, a = src.getpixel((x, y))
+            if a < 128:
+                continue
+            h, s, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
+            hue = h * 360
+            keep = (s >= smin and v >= vmin and any(lo <= hue <= hi for lo, hi in hues)) or (white and v >= 0.9 and s < 0.3)
+            if not keep:
+                continue
+            lit += 1
+            for f in range(frames):
+                k = 0.8 + 0.2 * math.cos(2 * math.pi * f / frames)
+                out.putpixel((x, y + f * H), (int(r * k), int(g * k), int(b * k), 255))
+    assert lit > 0, f"{name}: нет светящихся пикселей"
+    path = RES / "textures" / "block" / f"{name}_glow.png"
+    out.save(path)
+    (path.parent / (path.name + ".mcmeta")).write_text(json.dumps({"animation": {"frametime": 5, "interpolate": True}}) + "\n",
+                                                       encoding="utf-8", newline="\n")
+    OWNED.append(f"block/{name}_glow")
+    return lit
 
 
 def glow_blocks():
@@ -8167,32 +8523,7 @@ def glow_blocks():
     from PIL import Image as PImage
     faces = ("down", "up", "north", "south", "west", "east")
     for name, (tex, hues, smin, vmin, white) in GLOW_BLOCKS.items():
-        src = PImage.open(RES / "textures" / (tex + ".png")).convert("RGBA")
-        W, H = src.size
-        H = min(H, W)  # анимированные текстуры — первый кадр
-        frames = 8
-        out = PImage.new("RGBA", (W, H * frames), (0, 0, 0, 0))
-        lit = 0
-        for y in range(H):
-            for x in range(W):
-                r, g, b, a = src.getpixel((x, y))
-                if a < 128:
-                    continue
-                h, s, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
-                hue = h * 360
-                keep = (s >= smin and v >= vmin and any(lo <= hue <= hi for lo, hi in hues)) or (white and v >= 0.9 and s < 0.3)
-                if not keep:
-                    continue
-                lit += 1
-                for f in range(frames):
-                    k = 0.8 + 0.2 * math.cos(2 * math.pi * f / frames)
-                    out.putpixel((x, y + f * H), (int(r * k), int(g * k), int(b * k), 255))
-        assert lit > 0, f"{name}: нет светящихся пикселей"
-        path = RES / "textures" / "block" / f"{name}_glow.png"
-        out.save(path)
-        (path.parent / (path.name + ".mcmeta")).write_text(json.dumps({"animation": {"frametime": 5, "interpolate": True}}) + "\n",
-                                                           encoding="utf-8", newline="\n")
-        OWNED.append(f"block/{name}_glow")
+        glow_layer(name, tex, hues, smin, vmin, white)
         o = 0.03  # слой чуть больше блока: не совпадает с гранью основы
         model = {"parent": "minecraft:block/block", "render_type": "minecraft:cutout",
                  "textures": {"particle": f"arcanum:{tex}", "all": f"arcanum:{tex}", "glow": f"arcanum:block/{name}_glow"},
@@ -10766,6 +11097,7 @@ def main():
     scale(1)  # блоки мира и GUI — 16×16, чтобы вписывались в ванильный мир
     labyrinth_blocks()
     choir_glass()
+    underside_flora()
     scale(2)
     underside_models()
     devices_more()

@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "tip=false": {
+      "model": "arcanum:block/veil_roots"
+    },
+    "tip=true": {
+      "model": "arcanum:block/veil_roots_tip"
+    }
+  }
+}

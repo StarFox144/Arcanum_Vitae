@@ -1,6 +1,10 @@
 {
   "_comment": "Изнанка (18.3): аура 600 — втрое выше обычной, но и Скверна там копится вдвое быстрее.",
   "entries": [
-    { "target": "arcanum:underside", "base": 600, "priority": 50 }
+    {
+      "target": "#arcanum:is_underside",
+      "base": 600,
+      "priority": 50
+    }
   ]
 }

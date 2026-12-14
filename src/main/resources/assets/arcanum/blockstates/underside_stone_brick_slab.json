@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "arcanum:block/underside_stone_brick_slab"
+    },
+    "type=top": {
+      "model": "arcanum:block/underside_stone_brick_slab_top"
+    },
+    "type=double": {
+      "model": "arcanum:block/underside_stone_bricks"
+    }
+  }
+}

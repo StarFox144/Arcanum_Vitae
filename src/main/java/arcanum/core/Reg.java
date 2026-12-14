@@ -408,6 +408,12 @@ public final class Reg {
     public static final Supplier<net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType> LABYRINTH_ROOM_PIECE =
             STRUCTURE_PIECES.register("labyrinth_room",
                     () -> (net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType.ContextlessType) arcanum.underside.LabyrinthRoomPiece::new);
+    /** Постройки Изнанки: хутора, башни, замки, руины (п. 4.100). */
+    public static final Supplier<net.minecraft.world.level.levelgen.structure.StructureType<arcanum.underside.build.UndersideBuildStructure>> UNDERSIDE_BUILD_STRUCTURE =
+            STRUCTURE_TYPES.register("underside_build", () -> () -> arcanum.underside.build.UndersideBuildStructure.CODEC);
+    public static final Supplier<net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType> UNDERSIDE_BUILD_PIECE =
+            STRUCTURE_PIECES.register("underside_build",
+                    () -> (net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType.ContextlessType) arcanum.underside.build.UndersideBuildPiece::new);
 
     // ---------- Боссы тира 4 и головоломки лабиринтов (19.2–19.3, 18.4) ----------
     /** п. 4.82: Матерь Слизи — дева из студня ростом 3.4 блока; её дочери — мини-боссы лабиринтов; сгусток слизи. */
@@ -682,6 +688,91 @@ public final class Reg {
     public static final DeferredItem<BlockItem> SILVERWOOD_PLANKS_ITEM = ITEMS.registerSimpleBlockItem(SILVERWOOD_PLANKS);
     public static final DeferredItem<BlockItem> SILVERWOOD_LEAVES_ITEM = ITEMS.registerSimpleBlockItem(SILVERWOOD_LEAVES);
     public static final DeferredItem<BlockItem> SILVERWOOD_SAPLING_ITEM = ITEMS.registerSimpleBlockItem(SILVERWOOD_SAPLING);
+
+    // ---------- Изнанка: флора, камень, генерация (п. 4.99) ----------
+    public static final DeferredBlock<RotatedPillarBlock> VEILWOOD_LOG = BLOCKS.register("veilwood_log",
+            () -> new RotatedPillarBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.CHERRY_LOG).mapColor(MapColor.COLOR_PURPLE)));
+    public static final DeferredBlock<Block> VEILWOOD_PLANKS = BLOCKS.register("veilwood_planks",
+            () -> new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.CHERRY_PLANKS).mapColor(MapColor.COLOR_PURPLE)));
+    public static final DeferredBlock<net.minecraft.world.level.block.StairBlock> VEILWOOD_STAIRS = BLOCKS.register("veilwood_stairs",
+            () -> new net.minecraft.world.level.block.StairBlock(VEILWOOD_PLANKS.get().defaultBlockState(),
+                    BlockBehaviour.Properties.ofFullCopy(Blocks.CHERRY_STAIRS).mapColor(MapColor.COLOR_PURPLE)));
+    public static final DeferredBlock<net.minecraft.world.level.block.SlabBlock> VEILWOOD_SLAB = BLOCKS.register("veilwood_slab",
+            () -> new net.minecraft.world.level.block.SlabBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.CHERRY_SLAB).mapColor(MapColor.COLOR_PURPLE)));
+    public static final DeferredBlock<LeavesBlock> VEIL_LEAVES = BLOCKS.register("veil_leaves",
+            () -> new LeavesBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.CHERRY_LEAVES).mapColor(MapColor.COLOR_LIGHT_BLUE).lightLevel(s -> 6)));
+    public static final DeferredBlock<arcanum.underside.flora.VeilwoodSaplingBlock> VEILWOOD_SAPLING = BLOCKS.register("veilwood_sapling",
+            () -> new arcanum.underside.flora.VeilwoodSaplingBlock(arcanum.underside.flora.Veilwood.GROWER,
+                    BlockBehaviour.Properties.ofFullCopy(Blocks.CHERRY_SAPLING).lightLevel(s -> 4)));
+    public static final DeferredBlock<FlowerPotBlock> POTTED_VEILWOOD_SAPLING = BLOCKS.register("potted_veilwood_sapling",
+            () -> new FlowerPotBlock(() -> (FlowerPotBlock) Blocks.FLOWER_POT, VEILWOOD_SAPLING,
+                    BlockBehaviour.Properties.ofFullCopy(Blocks.POTTED_CHERRY_SAPLING).lightLevel(s -> 4)));
+    public static final DeferredBlock<arcanum.underside.flora.VeilRootsBlock> VEIL_ROOTS = BLOCKS.register("veil_roots",
+            () -> new arcanum.underside.flora.VeilRootsBlock(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_LIGHT_BLUE)
+                    .noCollission().instabreak().sound(net.minecraft.world.level.block.SoundType.HANGING_ROOTS)
+                    .pushReaction(net.minecraft.world.level.material.PushReaction.DESTROY)
+                    .lightLevel(s -> s.getValue(arcanum.underside.flora.VeilRootsBlock.TIP) ? 7 : 2)));
+    public static final DeferredBlock<arcanum.underside.flora.UndersidePlantBlock> GLIMMER_GRASS = BLOCKS.register("glimmer_grass",
+            () -> new arcanum.underside.flora.UndersidePlantBlock(arcanum.underside.flora.UndersideTags.SOIL, 11, "none",
+                    BlockBehaviour.Properties.ofFullCopy(Blocks.SHORT_GRASS).mapColor(MapColor.COLOR_CYAN).lightLevel(s -> 3)));
+    public static final DeferredBlock<arcanum.underside.flora.UndersidePlantBlock> GLOWCAP = BLOCKS.register("glowcap",
+            () -> new arcanum.underside.flora.UndersidePlantBlock(arcanum.underside.flora.UndersideTags.SOIL, 10, "spores",
+                    plant(MapColor.COLOR_CYAN, net.minecraft.world.level.block.SoundType.FUNGUS, 9)));
+    public static final DeferredBlock<FlowerPotBlock> POTTED_GLOWCAP = BLOCKS.register("potted_glowcap",
+            () -> new FlowerPotBlock(() -> (FlowerPotBlock) Blocks.FLOWER_POT, GLOWCAP,
+                    BlockBehaviour.Properties.ofFullCopy(Blocks.POTTED_RED_MUSHROOM).lightLevel(s -> 9)));
+    public static final DeferredBlock<arcanum.underside.flora.UndersidePlantBlock> ASH_THISTLE = BLOCKS.register("ash_thistle",
+            () -> new arcanum.underside.flora.UndersidePlantBlock(arcanum.underside.flora.UndersideTags.ASH_SOIL, 13, "ash",
+                    plant(MapColor.COLOR_GRAY, net.minecraft.world.level.block.SoundType.ROOTS, 4)));
+    public static final DeferredBlock<arcanum.underside.flora.UndersidePlantBlock> JELLY_BULB = BLOCKS.register("jelly_bulb",
+            () -> new arcanum.underside.flora.UndersidePlantBlock(arcanum.underside.flora.UndersideTags.MIRE_SOIL, 9, "bubbles",
+                    plant(MapColor.COLOR_LIGHT_GREEN, net.minecraft.world.level.block.SoundType.SLIME_BLOCK, 10)));
+    public static final DeferredBlock<Block> POLISHED_UNDERSIDE_STONE = BLOCKS.register("polished_underside_stone",
+            () -> new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.END_STONE_BRICKS)));
+    public static final DeferredBlock<Block> UNDERSIDE_STONE_BRICKS = BLOCKS.register("underside_stone_bricks",
+            () -> new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.END_STONE_BRICKS)));
+    public static final DeferredBlock<net.minecraft.world.level.block.StairBlock> UNDERSIDE_STONE_BRICK_STAIRS = BLOCKS.register("underside_stone_brick_stairs",
+            () -> new net.minecraft.world.level.block.StairBlock(UNDERSIDE_STONE_BRICKS.get().defaultBlockState(),
+                    BlockBehaviour.Properties.ofFullCopy(Blocks.END_STONE_BRICK_STAIRS)));
+    public static final DeferredBlock<net.minecraft.world.level.block.SlabBlock> UNDERSIDE_STONE_BRICK_SLAB = BLOCKS.register("underside_stone_brick_slab",
+            () -> new net.minecraft.world.level.block.SlabBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.END_STONE_BRICK_SLAB)));
+    public static final DeferredBlock<net.minecraft.world.level.block.WallBlock> UNDERSIDE_STONE_BRICK_WALL = BLOCKS.register("underside_stone_brick_wall",
+            () -> new net.minecraft.world.level.block.WallBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.END_STONE_BRICK_WALL)));
+    public static final DeferredBlock<Block> CHISELED_UNDERSIDE_STONE = BLOCKS.register("chiseled_underside_stone",
+            () -> new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.END_STONE_BRICKS).lightLevel(s -> 5)));
+    public static final DeferredItem<BlockItem> VEILWOOD_LOG_ITEM = ITEMS.registerSimpleBlockItem(VEILWOOD_LOG);
+    public static final DeferredItem<BlockItem> VEILWOOD_PLANKS_ITEM = ITEMS.registerSimpleBlockItem(VEILWOOD_PLANKS);
+    public static final DeferredItem<BlockItem> VEILWOOD_STAIRS_ITEM = ITEMS.registerSimpleBlockItem(VEILWOOD_STAIRS);
+    public static final DeferredItem<BlockItem> VEILWOOD_SLAB_ITEM = ITEMS.registerSimpleBlockItem(VEILWOOD_SLAB);
+    public static final DeferredItem<BlockItem> VEIL_LEAVES_ITEM = ITEMS.registerSimpleBlockItem(VEIL_LEAVES);
+    public static final DeferredItem<BlockItem> VEILWOOD_SAPLING_ITEM = ITEMS.registerSimpleBlockItem(VEILWOOD_SAPLING);
+    public static final DeferredItem<BlockItem> VEIL_ROOTS_ITEM = ITEMS.registerSimpleBlockItem(VEIL_ROOTS);
+    public static final DeferredItem<BlockItem> GLIMMER_GRASS_ITEM = ITEMS.registerSimpleBlockItem(GLIMMER_GRASS);
+    public static final DeferredItem<BlockItem> GLOWCAP_ITEM = ITEMS.registerSimpleBlockItem(GLOWCAP);
+    public static final DeferredItem<BlockItem> ASH_THISTLE_ITEM = ITEMS.registerSimpleBlockItem(ASH_THISTLE);
+    public static final DeferredItem<BlockItem> JELLY_BULB_ITEM = ITEMS.registerSimpleBlockItem(JELLY_BULB);
+    public static final DeferredItem<BlockItem> POLISHED_UNDERSIDE_STONE_ITEM = ITEMS.registerSimpleBlockItem(POLISHED_UNDERSIDE_STONE);
+    public static final DeferredItem<BlockItem> UNDERSIDE_STONE_BRICKS_ITEM = ITEMS.registerSimpleBlockItem(UNDERSIDE_STONE_BRICKS);
+    public static final DeferredItem<BlockItem> UNDERSIDE_STONE_BRICK_STAIRS_ITEM = ITEMS.registerSimpleBlockItem(UNDERSIDE_STONE_BRICK_STAIRS);
+    public static final DeferredItem<BlockItem> UNDERSIDE_STONE_BRICK_SLAB_ITEM = ITEMS.registerSimpleBlockItem(UNDERSIDE_STONE_BRICK_SLAB);
+    public static final DeferredItem<BlockItem> UNDERSIDE_STONE_BRICK_WALL_ITEM = ITEMS.registerSimpleBlockItem(UNDERSIDE_STONE_BRICK_WALL);
+    public static final DeferredItem<BlockItem> CHISELED_UNDERSIDE_STONE_ITEM = ITEMS.registerSimpleBlockItem(CHISELED_UNDERSIDE_STONE);
+    public static final Supplier<arcanum.underside.gen.FloatingIsletFeature> FLOATING_ISLET = FEATURES.register("floating_islet",
+            () -> new arcanum.underside.gen.FloatingIsletFeature(arcanum.underside.gen.FloatingIsletFeature.Config.CODEC));
+    public static final Supplier<arcanum.underside.gen.CrystalSpireFeature> UNDERSIDE_SPIRE = FEATURES.register("underside_spire",
+            () -> new arcanum.underside.gen.CrystalSpireFeature(arcanum.underside.gen.CrystalSpireFeature.Config.CODEC));
+    public static final Supplier<PlacementModifierType<arcanum.underside.gen.UndersideClearFilter>> UNDERSIDE_CLEAR =
+            PLACEMENT_MODIFIERS.register("underside_clear", () -> () -> arcanum.underside.gen.UndersideClearFilter.CODEC);
+    /** Декор Изнанки — не в постройках (п. 4.100). */
+    public static final Supplier<PlacementModifierType<arcanum.underside.gen.OutsideBuildsFilter>> OUTSIDE_BUILDS =
+            PLACEMENT_MODIFIERS.register("outside_builds", () -> () -> arcanum.underside.gen.OutsideBuildsFilter.CODEC);
+
+    /** Свойства мелкого растения Изнанки: без столкновений, ломается рукой, смещено по клетке, светится. */
+    private static BlockBehaviour.Properties plant(MapColor color, net.minecraft.world.level.block.SoundType sound, int light) {
+        return BlockBehaviour.Properties.of().mapColor(color).noCollission().instabreak().sound(sound)
+                .offsetType(BlockBehaviour.OffsetType.XZ).pushReaction(net.minecraft.world.level.material.PushReaction.DESTROY)
+                .lightLevel(s -> light);
+    }
     // ---------- Дистилляция и банки (веха 1.0, раздел 12) ----------
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<JarData>> JAR_DATA =
             COMPONENTS.register("jar", () -> DataComponentType.<JarData>builder()
@@ -1151,6 +1242,23 @@ public final class Reg {
                 out.accept(ETHER_STONE_ITEM.get());
                 out.accept(UNDERSIDE_STONE_ITEM.get());
                 out.accept(UNDERSIDE_MOSS_ITEM.get());
+                out.accept(POLISHED_UNDERSIDE_STONE_ITEM.get());
+                out.accept(UNDERSIDE_STONE_BRICKS_ITEM.get());
+                out.accept(UNDERSIDE_STONE_BRICK_STAIRS_ITEM.get());
+                out.accept(UNDERSIDE_STONE_BRICK_SLAB_ITEM.get());
+                out.accept(UNDERSIDE_STONE_BRICK_WALL_ITEM.get());
+                out.accept(CHISELED_UNDERSIDE_STONE_ITEM.get());
+                out.accept(VEILWOOD_SAPLING_ITEM.get());
+                out.accept(VEILWOOD_LOG_ITEM.get());
+                out.accept(VEILWOOD_PLANKS_ITEM.get());
+                out.accept(VEILWOOD_STAIRS_ITEM.get());
+                out.accept(VEILWOOD_SLAB_ITEM.get());
+                out.accept(VEIL_LEAVES_ITEM.get());
+                out.accept(VEIL_ROOTS_ITEM.get());
+                out.accept(GLIMMER_GRASS_ITEM.get());
+                out.accept(GLOWCAP_ITEM.get());
+                out.accept(ASH_THISTLE_ITEM.get());
+                out.accept(JELLY_BULB_ITEM.get());
                 out.accept(STEADFAST_MASONRY_ITEM.get());
                 out.accept(STEADFAST_RUNE_ITEM.get());
                 out.accept(CHOIR_GLASS_SILENCE_ITEM.get());

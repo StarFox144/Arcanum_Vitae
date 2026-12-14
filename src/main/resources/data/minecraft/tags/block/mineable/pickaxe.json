@@ -27,6 +27,12 @@
     "arcanum:underside_stone",
     "arcanum:star_ore",
     "arcanum:mercury_stone",
-    "arcanum:node_stone"
+    "arcanum:node_stone",
+    "arcanum:polished_underside_stone",
+    "arcanum:underside_stone_bricks",
+    "arcanum:underside_stone_brick_stairs",
+    "arcanum:underside_stone_brick_slab",
+    "arcanum:underside_stone_brick_wall",
+    "arcanum:chiseled_underside_stone"
   ]
 }

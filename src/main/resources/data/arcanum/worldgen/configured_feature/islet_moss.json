@@ -1,0 +1,51 @@
+{
+  "type": "arcanum:floating_islet",
+  "config": {
+    "top": {
+      "type": "minecraft:simple_state_provider",
+      "state": {
+        "Name": "arcanum:underside_moss"
+      }
+    },
+    "soil": {
+      "type": "minecraft:simple_state_provider",
+      "state": {
+        "Name": "arcanum:underside_stone"
+      }
+    },
+    "body": {
+      "type": "minecraft:simple_state_provider",
+      "state": {
+        "Name": "arcanum:underside_stone"
+      }
+    },
+    "decor": {
+      "type": "minecraft:weighted_state_provider",
+      "entries": [
+        {
+          "data": {
+            "Name": "arcanum:glimmer_grass"
+          },
+          "weight": 8
+        },
+        {
+          "data": {
+            "Name": "arcanum:glowcap"
+          },
+          "weight": 2
+        }
+      ]
+    },
+    "decor_chance": 0.45,
+    "hang": {
+      "type": "minecraft:simple_state_provider",
+      "state": {
+        "Name": "arcanum:veil_roots",
+        "Properties": {
+          "tip": "true"
+        }
+      }
+    },
+    "hang_chance": 0.3
+  }
+}

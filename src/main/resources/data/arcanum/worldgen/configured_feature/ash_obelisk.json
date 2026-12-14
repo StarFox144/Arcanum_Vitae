@@ -1,0 +1,63 @@
+{
+  "type": "arcanum:underside_spire",
+  "config": {
+    "hanging": false,
+    "base": {
+      "type": "minecraft:weighted_state_provider",
+      "entries": [
+        {
+          "data": {
+            "Name": "minecraft:blackstone"
+          },
+          "weight": 2
+        },
+        {
+          "data": {
+            "Name": "minecraft:basalt",
+            "Properties": {
+              "axis": "y"
+            }
+          },
+          "weight": 1
+        }
+      ]
+    },
+    "shell": {
+      "type": "minecraft:weighted_state_provider",
+      "entries": [
+        {
+          "data": {
+            "Name": "minecraft:smooth_basalt"
+          },
+          "weight": 3
+        },
+        {
+          "data": {
+            "Name": "minecraft:basalt",
+            "Properties": {
+              "axis": "y"
+            }
+          },
+          "weight": 2
+        }
+      ]
+    },
+    "band": {
+      "type": "minecraft:simple_state_provider",
+      "state": {
+        "Name": "minecraft:crying_obsidian"
+      }
+    },
+    "crown": {
+      "type": "minecraft:simple_state_provider",
+      "state": {
+        "Name": "minecraft:soul_lantern",
+        "Properties": {
+          "hanging": "false"
+        }
+      }
+    },
+    "buds": false,
+    "size": 1.0
+  }
+}

@@ -23,6 +23,7 @@ public final class ArcanumMod {
         Reg.register(modBus);
         modBus.addListener(Net::register);
         modBus.addListener(arcanum.world.Silverwood::setup);
+        modBus.addListener(arcanum.underside.flora.Veilwood::setup);
         modBus.addListener(arcanum.logistics.EssenceHandler::register);
         modBus.addListener((net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent e) -> {
             e.put(arcanum.core.Reg.CORRUPTED_BEAST.get(), arcanum.mob.CorruptedBeast.attributes().build());

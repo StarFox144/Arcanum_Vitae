@@ -2872,6 +2872,10 @@ public final class ArcanumGameTests {
     /** Сотрясение: волна накрывает свинью в двух блоках — урон и подброс; земля вздымается и опускается сама. */
     @GameTest(template = "empty", batch = "sigil_quake", timeoutTicks = 80)
     public static void sigilQuake(GameTestHelper helper) {
+        // волна и вздыбленная земля (BlockDisplay) тянутся на 11 блоков: при случайном месте теста часть — в соседнем
+        // чанке, где сущности не тикают и не исчезают; держим чанки вокруг
+        BlockPos home = helper.absolutePos(new BlockPos(2, 1, 2));
+        forceAround(helper, home, 13, true);
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         var pig = helper.spawn(net.minecraft.world.entity.EntityType.PIG, new BlockPos(2, 1, 4));
         pig.setNoAi(true);
@@ -2888,6 +2892,7 @@ public final class ArcanumGameTests {
             helper.assertTrue(helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.Display.BlockDisplay.class, area).isEmpty(),
                     "земля опустилась");
             pig.discard();
+            forceAround(helper, home, 13, false);
         });
     }
 
@@ -3475,6 +3480,279 @@ public final class ArcanumGameTests {
             helper.assertTrue(column.getBlock(h - 1).is(Reg.UNDERSIDE_STONE.get()), "суша — камень Изнанки");
         }
         helper.assertTrue(land > 0 && land < columns, "острова, а не сплошная земля: " + land + " из " + columns);
+        helper.succeed();
+    }
+
+    // ---------- Изнанка: биомы и декор (п. 4.99) ----------
+
+    private static final String[] UNDERSIDE_BIOMES = {"underside", "underside_veil_forest", "underside_crystal_spires",
+            "underside_ash_waste", "underside_jelly_mire"};
+
+    /** Источник биомов из настоящего dimension/underside.json: все пять биомов делят Изнанку, у каждого — аура 600 и лабиринты. */
+    @GameTest(template = "empty", timeoutTicks = 200)
+    public static void undersideBiomes(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var reg = level.registryAccess();
+        var res = level.getServer().getResourceManager().getResource(e("dimension/underside.json")).orElseThrow();
+        com.google.gson.JsonElement json;
+        try (var reader = res.openAsReader()) {
+            json = com.google.gson.JsonParser.parseReader(reader);
+        } catch (java.io.IOException ex) {
+            throw new IllegalStateException(ex);
+        }
+        var stem = net.minecraft.world.level.dimension.LevelStem.CODEC.parse(
+                net.minecraft.resources.RegistryOps.create(com.mojang.serialization.JsonOps.INSTANCE, reg), json).getOrThrow();
+        var gen = (net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator) stem.generator();
+        var random = net.minecraft.world.level.levelgen.RandomState.create(gen.generatorSettings().value(), reg.lookupOrThrow(Registries.NOISE), 1818L);
+        java.util.Map<String, Integer> counts = new java.util.HashMap<>();
+        int n = 0;
+        for (int x = 0; x < 96; x++) {
+            for (int z = 0; z < 96; z++) {
+                var b = gen.getBiomeSource().getNoiseBiome(x * 24, 30, z * 24, random.sampler());
+                counts.merge(b.unwrapKey().orElseThrow().location().getPath(), 1, Integer::sum);
+                n++;
+            }
+        }
+        var biomes = reg.registryOrThrow(Registries.BIOME);
+        var labyrinth = net.minecraft.tags.TagKey.create(Registries.BIOME, e("has_labyrinth"));
+        for (String name : UNDERSIDE_BIOMES) {
+            int c = counts.getOrDefault(name, 0);
+            helper.assertTrue(c >= n * 0.05, "биом " + name + " занимает " + c + " из " + n + ": " + counts);
+            var holder = biomes.getHolderOrThrow(ResourceKey.create(Registries.BIOME, e(name)));
+            helper.assertTrue(holder.is(labyrinth), name + ": лабиринты");
+            helper.assertTrue(arcanum.aura.AuraBiomes.INSTANCE.baseFor(holder) == 600, name + ": аура 600");
+        }
+        helper.assertTrue(counts.size() == UNDERSIDE_BIOMES.length, "чужих биомов нет: " + counts.keySet());
+        helper.succeed();
+    }
+
+    private static boolean placeFeature(GameTestHelper helper, String id, BlockPos rel, long seed) {
+        var level = helper.getLevel();
+        var feature = level.registryAccess().registryOrThrow(Registries.CONFIGURED_FEATURE)
+                .getHolderOrThrow(ResourceKey.create(Registries.CONFIGURED_FEATURE, e(id)));
+        return feature.value().place(level, level.getChunkSource().getGenerator(), net.minecraft.util.RandomSource.create(seed), helper.absolutePos(rel));
+    }
+
+    private static int countAround(GameTestHelper helper, BlockPos rel, int r, int down, int up, java.util.function.Predicate<BlockState> what) {
+        int c = 0;
+        for (BlockPos p : BlockPos.betweenClosed(rel.offset(-r, -down, -r), rel.offset(r, up, r)))
+            if (what.test(helper.getLevel().getBlockState(helper.absolutePos(p)))) c++;
+        return c;
+    }
+
+    /** Декор высоко над тестом (там пусто и чанк загружен): шпиль на кальците, парящий островок, вуальник на мху, плеть корней. */
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void undersideFeatures(GameTestHelper helper) {
+        BlockPos spire = new BlockPos(2, 70, 2);
+        for (int dx = -3; dx <= 3; dx++) for (int dz = -3; dz <= 3; dz++)
+            helper.setBlock(spire.offset(dx, -1, dz), net.minecraft.world.level.block.Blocks.CALCITE);
+        helper.assertTrue(placeFeature(helper, "crystal_spire", spire, 7), "шпиль встал");
+        int crystal = countAround(helper, spire, 6, 0, 34, s -> s.is(net.minecraft.world.level.block.Blocks.AMETHYST_BLOCK)
+                || s.is(net.minecraft.world.level.block.Blocks.CALCITE));
+        helper.assertTrue(crystal >= 16, "шпиль из аметиста и кальцита: " + crystal);
+        helper.assertTrue(countAround(helper, spire, 7, 0, 36, s -> s.getBlock() instanceof arcanum.world.SharditeBlock) == 1, "на острие — Шардит");
+
+        BlockPos islet = new BlockPos(2, 120, 2);
+        helper.assertTrue(placeFeature(helper, "islet_moss", islet, 11), "островок встал");
+        int top = countAround(helper, islet, 5, 0, 0, s -> s.is(Reg.UNDERSIDE_MOSS.get()));
+        int body = countAround(helper, islet, 5, 12, 0, s -> s.is(Reg.UNDERSIDE_STONE.get()));
+        helper.assertTrue(top >= 9 && body > top, "мох сверху (" + top + "), камень под ним (" + body + ")");
+        helper.assertTrue(!placeFeature(helper, "islet_moss", islet.offset(1, 0, 0), 12), "в занятое место островок не встаёт");
+
+        BlockPos tree = new BlockPos(2, 150, 2);
+        helper.setBlock(tree.below(), Reg.UNDERSIDE_MOSS.get());
+        helper.assertTrue(placeFeature(helper, "veilwood", tree, 3), "вуальник вырос на мху");
+        helper.assertTrue(countAround(helper, tree, 0, 0, 5, s -> s.is(Reg.VEILWOOD_LOG.get())) >= 3, "ствол");
+        helper.assertTrue(countAround(helper, tree, 8, 0, 14, s -> s.is(Reg.VEIL_LEAVES.get())) > 20, "крона");
+
+        BlockPos ceiling = new BlockPos(2, 190, 2);
+        helper.setBlock(ceiling, Reg.UNDERSIDE_STONE.get());
+        helper.assertTrue(placeFeature(helper, "veil_roots_hanging", ceiling.below(), 5), "плеть повисла");
+        BlockPos p = ceiling.below();
+        int len = 0;
+        while (helper.getBlockState(p).is(Reg.VEIL_ROOTS.get())) {
+            p = p.below();
+            len++;
+        }
+        helper.assertTrue(len >= 1, "длина плети " + len);
+        helper.assertTrue(helper.getBlockState(p.above()).getValue(arcanum.underside.flora.VeilRootsBlock.TIP), "внизу — светящийся кончик");
+        if (len > 1) helper.assertTrue(!helper.getBlockState(ceiling.below()).getValue(arcanum.underside.flora.VeilRootsBlock.TIP), "выше кончика — плеть");
+        helper.succeed();
+    }
+
+    /** Растения стоят только на своей почве; корни держатся за потолок, кончик — снизу; саженец вуальника растёт на мху Изнанки. */
+    @GameTest(template = "empty_tall", timeoutTicks = 100)
+    public static void undersideFlora(GameTestHelper helper) {
+        var level = helper.getLevel();
+        record Case(net.minecraft.world.level.block.Block plant, net.minecraft.world.level.block.Block soil, boolean ok) {}
+        Case[] cases = {new Case(Reg.GLOWCAP.get(), Reg.UNDERSIDE_MOSS.get(), true), new Case(Reg.GLOWCAP.get(), Reg.UNDERSIDE_STONE.get(), false),
+                new Case(Reg.GLIMMER_GRASS.get(), Reg.UNDERSIDE_MOSS.get(), true), new Case(Reg.ASH_THISTLE.get(), net.minecraft.world.level.block.Blocks.SOUL_SOIL, true),
+                new Case(Reg.ASH_THISTLE.get(), Reg.UNDERSIDE_MOSS.get(), false), new Case(Reg.JELLY_BULB.get(), net.minecraft.world.level.block.Blocks.MUD, true),
+                new Case(Reg.JELLY_BULB.get(), net.minecraft.world.level.block.Blocks.CALCITE, false)};
+        for (Case c : cases) {
+            helper.setBlock(new BlockPos(1, 1, 1), c.soil());
+            boolean ok = c.plant().defaultBlockState().canSurvive(level, helper.absolutePos(new BlockPos(1, 2, 1)));
+            helper.assertTrue(ok == c.ok(), c.plant().getDescriptionId() + " на " + c.soil().getDescriptionId() + ": " + ok);
+        }
+        BlockPos top = new BlockPos(3, 10, 3);
+        helper.setBlock(top, Reg.UNDERSIDE_STONE.get());
+        helper.setBlock(top.below(), Reg.VEIL_ROOTS.get());
+        helper.setBlock(top.below(2), Reg.VEIL_ROOTS.get());
+        helper.assertTrue(!helper.getBlockState(top.below()).getValue(arcanum.underside.flora.VeilRootsBlock.TIP)
+                && helper.getBlockState(top.below(2)).getValue(arcanum.underside.flora.VeilRootsBlock.TIP), "кончик — нижний блок");
+        helper.setBlock(top, net.minecraft.world.level.block.Blocks.AIR);
+        BlockPos soil = new BlockPos(2, 40, 2); // над коробкой теста: кроне нужен простор
+        helper.setBlock(soil, Reg.UNDERSIDE_MOSS.get());
+        helper.setBlock(soil.above(), Reg.VEILWOOD_SAPLING.get());
+        var sapling = (net.minecraft.world.level.block.SaplingBlock) Reg.VEILWOOD_SAPLING.get();
+        for (int i = 0; i < 2; i++)
+            sapling.advanceTree(level, helper.absolutePos(soil.above()), helper.getBlockState(soil.above()), net.minecraft.util.RandomSource.create(9));
+        helper.succeedWhen(() -> {
+            helper.assertTrue(helper.getBlockState(top.below()).isAir() && helper.getBlockState(top.below(2)).isAir(), "без потолка корни осыпались");
+            helper.assertTrue(helper.getBlockState(soil.above()).is(Reg.VEILWOOD_LOG.get()), "саженец стал вуальником");
+        });
+    }
+
+    // ---------- п. 4.100: постройки Изнанки ----------
+
+    /** Построить часть целиком (по своей коробке) над площадкой теста. */
+    private static arcanum.underside.build.UndersideBuildPiece buildPart(GameTestHelper helper, arcanum.underside.build.UndersideBuildPiece.Part part,
+                                                                        arcanum.underside.build.Palette palette, BlockPos rel, int rot, long seed, int variant) {
+        var piece = new arcanum.underside.build.UndersideBuildPiece(part, palette, helper.absolutePos(rel), rot, seed, variant);
+        piece.build(helper.getLevel(), piece.getBoundingBox(), net.minecraft.util.RandomSource.create(seed));
+        return piece;
+    }
+
+    /** Убрать постройку, чтобы не мешала следующим тестам. */
+    private static void wipe(GameTestHelper helper, arcanum.underside.build.UndersideBuildPiece piece) {
+        var b = piece.getBoundingBox();
+        var level = helper.getLevel();
+        for (BlockPos p : BlockPos.betweenClosed(b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ()))
+            if (!level.getBlockState(p).isAir()) level.setBlock(p, Blocks.AIR.defaultBlockState(), 2 | 16 | 32);
+    }
+
+    private static BlockState at(GameTestHelper helper, arcanum.underside.build.UndersideBuildPiece piece, int x, int y, int z) {
+        return helper.getLevel().getBlockState(piece.at(x, y, z));
+    }
+
+    private static boolean chestWith(GameTestHelper helper, arcanum.underside.build.UndersideBuildPiece piece, int x, int y, int z,
+                                     ResourceKey<net.minecraft.world.level.storage.loot.LootTable> loot) {
+        return helper.getLevel().getBlockEntity(piece.at(x, y, z)) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity chest
+                && loot.equals(chest.getLootTable());
+    }
+
+    private static int countIn(GameTestHelper helper, arcanum.underside.build.UndersideBuildPiece piece, java.util.function.Predicate<BlockPos> what) {
+        var b = piece.getBoundingBox();
+        int c = 0;
+        for (BlockPos p : BlockPos.betweenClosed(b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ())) if (what.test(p)) c++;
+        return c;
+    }
+
+    /** Дома хутора во всех пяти палитрах и поворотах: дверь по повороту, сундук с добычей, конёк, пустая комната, труба, подбрюшье. */
+    @GameTest(template = "empty", batch = "underside_build_house", timeoutTicks = 60)
+    public static void undersideHouses(GameTestHelper helper) {
+        var palettes = arcanum.underside.build.Palette.values();
+        List<arcanum.underside.build.UndersideBuildPiece> built = new java.util.ArrayList<>();
+        for (int i = 0; i < palettes.length; i++) {
+            var p = palettes[i];
+            int rot = i % 4, variant = i;
+            var h = buildPart(helper, arcanum.underside.build.UndersideBuildPiece.Part.HOUSE, p, new BlockPos(1 + i * 18, 90, 1), rot, 1000 + i, variant);
+            built.add(h);
+            int hz = arcanum.underside.build.Builds.houseHalf(variant);
+            BlockState door = at(helper, h, 0, 1, -hz);
+            helper.assertTrue(door.getBlock() instanceof net.minecraft.world.level.block.DoorBlock
+                    && door.getValue(net.minecraft.world.level.block.DoorBlock.FACING) == net.minecraft.world.level.block.Rotation.values()[rot].rotate(net.minecraft.core.Direction.SOUTH),
+                    p + ": дверь в фасаде, повёрнута с домом: " + door);
+            helper.assertTrue(chestWith(helper, h, 0, 1, hz - 1, arcanum.underside.build.Builds.HOUSE_LOOT), p + ": сундук у задней стены");
+            helper.assertTrue(at(helper, h, 0, 8, 0).is(p.roof.get()), p + ": конёк кровли");
+            helper.assertTrue(at(helper, h, 0, 2, 0).isAir() && at(helper, h, 0, 3, 0).isAir(), p + ": в комнате можно стоять");
+            helper.assertTrue(at(helper, h, -3, 1, -1).is(p.masonry.get()), p + ": каменный цоколь");
+            if ((variant & 2) == 0) helper.assertTrue(at(helper, h, 2, 11, hz - 1).getBlock() instanceof net.minecraft.world.level.block.CampfireBlock, p + ": дымок над трубой");
+            helper.assertTrue(at(helper, h, 0, -3, 0).is(p.base.get()), p + ": подбрюшье под домом");
+        }
+        built.forEach(h -> wipe(helper, h));
+        helper.succeed();
+    }
+
+    /** Сторожевые башни: винтовая лестница с местом над головой до верхнего пола, площадка с жаровней или шатёр со шпилем. */
+    @GameTest(template = "empty", batch = "underside_build_tower", timeoutTicks = 60)
+    public static void undersideTowers(GameTestHelper helper) {
+        var kinds = new arcanum.underside.build.Palette[]{arcanum.underside.build.Palette.CRYSTAL, arcanum.underside.build.Palette.ASH};
+        for (int v = 0; v <= 1; v++) {
+            var p = kinds[v];
+            long seed = 2000 + v;
+            var t = buildPart(helper, arcanum.underside.build.UndersideBuildPiece.Part.TOWER, p, new BlockPos(1 + v * 20, 90, 1), v * 3, seed, v);
+            int h = arcanum.underside.build.Builds.towerHeight(seed);
+            helper.assertTrue(at(helper, t, 0, 1, -4).getBlock() instanceof net.minecraft.world.level.block.DoorBlock, p + ": дверь");
+            for (int i = 0; i < h; i++) {
+                int[] s = arcanum.underside.logic.BuildMath.spiralStep(i);
+                helper.assertTrue(at(helper, t, s[0], 1 + i, s[1]).getBlock() instanceof net.minecraft.world.level.block.StairBlock, p + ": ступень " + i);
+                helper.assertTrue(at(helper, t, s[0], 2 + i, s[1]).isAir() && at(helper, t, s[0], 3 + i, s[1]).isAir(), p + ": над ступенью " + i + " есть место");
+            }
+            helper.assertTrue(chestWith(helper, t, -2, 1, 2, arcanum.underside.build.Builds.TOWER_LOOT), p + ": сундук внизу");
+            if (v == 0) helper.assertTrue(at(helper, t, 0, h + 1, 0).getBlock() instanceof net.minecraft.world.level.block.CampfireBlock, p + ": жаровня на площадке");
+            else helper.assertTrue(at(helper, t, 0, h + 12, 0).is(Blocks.END_ROD), p + ": шпиль над шатром (в коробке постройки)");
+            wipe(helper, t);
+        }
+        helper.succeed();
+    }
+
+    /** Замок целиком: проход в воротах, лестницы на стену, фонтан, донжон с троном, библиотекой и сокровищницей, шпили башен. */
+    @GameTest(template = "empty", batch = "underside_build_castle", timeoutTicks = 100)
+    public static void undersideCastle(GameTestHelper helper) {
+        var p = arcanum.underside.build.Palette.MOSS;
+        var c = buildPart(helper, arcanum.underside.build.UndersideBuildPiece.Part.CASTLE, p, new BlockPos(1, 90, 1), 1, 3000, 0);
+        for (int y = 1; y <= 3; y++)
+            for (int z = -14; z <= -13; z++) helper.assertTrue(at(helper, c, 0, y, z).isAir(), "проход в воротах y=" + y + " z=" + z);
+        helper.assertTrue(at(helper, c, -9, 6, -12).getBlock() instanceof net.minecraft.world.level.block.StairBlock
+                && at(helper, c, 9, 6, -12).getBlock() instanceof net.minecraft.world.level.block.StairBlock, "лестницы на стену");
+        helper.assertTrue(!at(helper, c, -9, 6, -13).isAir() && at(helper, c, -9, 7, -13).isAir() && at(helper, c, -9, 8, -13).isAir(), "ход по стене");
+        helper.assertTrue(at(helper, c, 1, 0, -6).is(Blocks.WATER), "вода в фонтане");
+        helper.assertTrue(at(helper, c, 0, 1, 1).getBlock() instanceof net.minecraft.world.level.block.DoorBlock, "дверь донжона");
+        helper.assertTrue(at(helper, c, 0, 2, 10).getBlock() instanceof net.minecraft.world.level.block.StairBlock && !at(helper, c, 0, 1, 10).isAir(), "трон на помосте");
+        helper.assertTrue(at(helper, c, 0, 1, 6).getBlock() instanceof net.minecraft.world.level.block.SlabBlock && at(helper, c, 0, 2, 6).isAir(), "стол в зале цел");
+        helper.assertTrue(chestWith(helper, c, -3, 7, 2, arcanum.underside.build.Builds.CASTLE_LOOT), "сундук в библиотеке");
+        helper.assertTrue(chestWith(helper, c, -2, 13, 10, arcanum.underside.build.Builds.CASTLE_LOOT)
+                && chestWith(helper, c, 2, 13, 10, arcanum.underside.build.Builds.CASTLE_LOOT), "два сундука в сокровищнице");
+        for (int sx : new int[]{-1, 1})
+            for (int sz : new int[]{-1, 1})
+                helper.assertTrue(at(helper, c, sx * 14, 23, sz * 14).is(Blocks.END_ROD), "шпиль угловой башни " + sx + "," + sz);
+        helper.assertTrue(at(helper, c, 0, 32, 6).is(Blocks.END_ROD), "шпиль над донжоном");
+        helper.assertTrue(at(helper, c, 0, 25, 6).is(Blocks.CHAIN) && at(helper, c, 0, 24, 6).is(Blocks.LANTERN), "фонарь на цепи в башенке");
+        wipe(helper, c);
+        helper.succeed();
+    }
+
+    /** Руины: обломки стен из камня края и один полузасыпанный сундук с добычей руин. */
+    @GameTest(template = "empty", batch = "underside_build_ruins", timeoutTicks = 60)
+    public static void undersideRuins(GameTestHelper helper) {
+        var kinds = new arcanum.underside.build.Palette[]{arcanum.underside.build.Palette.MIRE, arcanum.underside.build.Palette.CRYSTAL};
+        for (int v = 0; v <= 1; v++) {
+            var p = kinds[v];
+            var r = buildPart(helper, arcanum.underside.build.UndersideBuildPiece.Part.RUINS, p, new BlockPos(1 + v * 24, 90, 1), v, 4000 + v, v);
+            var level = helper.getLevel();
+            int stone = countIn(helper, r, q -> level.getBlockState(q).is(p.masonry.get()) || level.getBlockState(q).is(p.upper.get()));
+            helper.assertTrue(stone >= 25, p + ": обломки стен: " + stone);
+            int chests = countIn(helper, r, q -> level.getBlockEntity(q) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity ch
+                    && arcanum.underside.build.Builds.RUINS_LOOT.equals(ch.getLootTable()));
+            helper.assertTrue(chests == 1, p + ": сундук руин: " + chests);
+            wipe(helper, r);
+        }
+        helper.succeed();
+    }
+
+    /** Четыре вида построек есть в реестре структур и в наборах размещения. */
+    @GameTest(template = "empty")
+    public static void undersideBuildsRegistered(GameTestHelper helper) {
+        var reg = helper.getLevel().registryAccess();
+        var structures = reg.registryOrThrow(Registries.STRUCTURE);
+        var sets = reg.registryOrThrow(Registries.STRUCTURE_SET);
+        for (var kind : arcanum.underside.build.UndersideBuildStructure.Kind.values()) {
+            var s = structures.get(e("underside_" + kind.getSerializedName()));
+            helper.assertTrue(s instanceof arcanum.underside.build.UndersideBuildStructure b && b.kind() == kind, "структура " + kind);
+        }
+        for (String set : new String[]{"underside_hamlets", "underside_towers", "underside_castles", "underside_ruins"})
+            helper.assertTrue(sets.containsKey(e(set)), "набор " + set);
         helper.succeed();
     }
 
@@ -4522,6 +4800,8 @@ public final class ArcanumGameTests {
         for (int x = 0; x < 5; x++) for (int z = 0; z < 5; z++) helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
         ServerLevel level = helper.getLevel();
         BlockPos home = helper.absolutePos(new BlockPos(2, 1, 2));
+        // фигуры кружат в 4 блоках от середины — это бывает уже соседний чанк, где без пометки сущности стоят без тиков
+        forceAround(helper, home, 6, true);
         var choir = arcanum.boss.ChoirSinger.summon(level, home, null);
         for (var c : choir) c.setNoAi(true);
         var conductor = choir.stream().filter(arcanum.boss.ChoirSinger::conductor).findFirst().orElseThrow();
@@ -4530,12 +4810,20 @@ public final class ArcanumGameTests {
         conductor.chorus(level);
         helper.assertTrue(conductor.rings() == arcanum.boss.logic.BossMath.CHORUS_RINGS, "три кольца");
         helper.startSequence()
-                .thenWaitUntil(() -> helper.assertTrue(victim.getHealth() < victim.getMaxHealth(), "кольцо задело стоящего"))
+                .thenWaitUntil(() -> helper.assertTrue(victim.getHealth() < victim.getMaxHealth(), "кольцо задело стоящего (тиков у Глушителя: " + conductor.tickCount + ")"))
                 .thenExecute(() -> {
                     for (var c : choir) c.discard();
                     victim.discard();
+                    forceAround(helper, home, 6, false);
                 })
                 .thenSucceed();
+    }
+
+    /** Держит (или отпускает) чанки в радиусе r блоков от точки: сущности обновляются лишь в помеченных чанках. */
+    private static void forceAround(GameTestHelper helper, BlockPos at, int r, boolean on) {
+        for (int cx = (at.getX() - r) >> 4; cx <= (at.getX() + r) >> 4; cx++)
+            for (int cz = (at.getZ() - r) >> 4; cz <= (at.getZ() + r) >> 4; cz++)
+                helper.getLevel().setChunkForced(cx, cz, on);
     }
 
     /** Собор Хора: неф с аналоем, рамка домой, прибытие; Колокольчик у аналоя будит Хор (тратится), второй не примет. */

@@ -74,6 +74,44 @@ class DataTest {
         return new EssenceTree(parents);
     }
 
+    /** п. 4.100: весь декор краёв Изнанки обходит постройки, а постройки — лабиринты; у каждой структуры своя добыча. */
+    @Test
+    void undersideDecorAvoidsBuildingsAndBuildingsHaveLoot() throws IOException {
+        Set<String> used = new HashSet<>();
+        try (Stream<Path> biomes = Files.list(DATA.resolve("worldgen/biome"))) {
+            for (Path b : biomes.filter(f -> f.getFileName().toString().startsWith("underside")).toList()) {
+                List<String> ids = new ArrayList<>();
+                collectStrings(json(b).get("features"), ids);
+                used.addAll(ids);
+            }
+        }
+        assertFalse(used.isEmpty());
+        for (String id : used) {
+            JsonObject placed = json(DATA.resolve("worldgen/placed_feature/" + id.substring(id.indexOf(':') + 1) + ".json"));
+            boolean filtered = false;
+            for (JsonElement m : placed.getAsJsonArray("placement"))
+                filtered |= "arcanum:outside_builds".equals(m.getAsJsonObject().get("type").getAsString());
+            assertTrue(filtered, id + ": нет фильтра outside_builds");
+        }
+        for (String kind : new String[]{"hamlet", "tower", "castle", "ruins"}) {
+            JsonObject st = json(DATA.resolve("worldgen/structure/underside_" + kind + ".json"));
+            assertEquals(kind, st.get("kind").getAsString());
+            assertEquals("top_layer_modification", st.get("step").getAsString(), kind + ": строится после декора");
+        }
+        for (String set : new String[]{"hamlets", "towers", "castles", "ruins"}) {
+            JsonObject placement = json(DATA.resolve("worldgen/structure_set/underside_" + set + ".json")).getAsJsonObject("placement");
+            assertEquals("arcanum:labyrinths", placement.getAsJsonObject("exclusion_zone").get("other_set").getAsString(), set);
+        }
+        for (String loot : new String[]{"house", "tower", "castle", "ruins"})
+            assertTrue(Files.exists(DATA.resolve("loot_table/chests/underside_" + loot + ".json")), loot);
+    }
+
+    private static void collectStrings(JsonElement el, List<String> out) {
+        if (el == null) return;
+        if (el.isJsonPrimitive()) out.add(el.getAsString());
+        else if (el.isJsonArray()) el.getAsJsonArray().forEach(x -> collectStrings(x, out));
+    }
+
     @Test
     void essenceTreeIsValid() {
         EssenceTree tree = tree();
@@ -883,9 +921,23 @@ class DataTest {
                 String tex = m.getAsJsonObject("textures").get("glow").getAsString().replace("arcanum:", "");
                 assertTrue(Files.exists(ASSETS.resolve("textures/" + tex + ".png")), p.getFileName() + ": нет " + tex);
                 assertTrue(Files.exists(ASSETS.resolve("textures/" + tex + ".png.mcmeta")), p.getFileName() + ": слой не анимирован");
-                JsonObject layer = m.getAsJsonArray("elements").get(1).getAsJsonObject();
+                JsonObject layer = null;
+                for (JsonElement el : m.getAsJsonArray("elements"))
+                    if (el.getAsJsonObject().has("neoforge_data")) {
+                        layer = el.getAsJsonObject();
+                        break;
+                    }
+                assertNotNull(layer, p.getFileName() + ": нет светящегося слоя");
                 assertEquals(15, layer.getAsJsonObject("neoforge_data").get("block_light").getAsInt(), p.getFileName() + ": слой не светится");
-                assertTrue(layer.getAsJsonArray("from").get(0).getAsDouble() < 0, p.getFileName() + ": слой совпадает с гранью основы");
+                // куб — слой чуть больше блока; крест (п. 4.99) — тонкая пластина по обе стороны плоскости растения
+                var from = layer.getAsJsonArray("from");
+                var to = layer.getAsJsonArray("to");
+                boolean apart = from.get(0).getAsDouble() < 0;
+                for (int i = 0; i < 3; i++) {
+                    double w = to.get(i).getAsDouble() - from.get(i).getAsDouble();
+                    if (w > 0 && w < 0.2) apart = true;
+                }
+                assertTrue(apart, p.getFileName() + ": слой совпадает с гранью основы");
                 glowing++;
             }
         }

@@ -1,0 +1,15 @@
+{
+  "feature": "arcanum:patch_jelly_bulb",
+  "placement": [
+    {
+      "type": "minecraft:count_on_every_layer",
+      "count": 3
+    },
+    {
+      "type": "minecraft:biome"
+    },
+    {
+      "type": "arcanum:outside_builds"
+    }
+  ]
+}

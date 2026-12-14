@@ -1,0 +1,18 @@
+{
+  "feature": "arcanum:crystal_spire",
+  "placement": [
+    {
+      "type": "minecraft:count_on_every_layer",
+      "count": 2
+    },
+    {
+      "type": "arcanum:underside_clear"
+    },
+    {
+      "type": "minecraft:biome"
+    },
+    {
+      "type": "arcanum:outside_builds"
+    }
+  ]
+}

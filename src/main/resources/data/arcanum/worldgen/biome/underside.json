@@ -30,5 +30,26 @@
   "spawners": {},
   "spawn_costs": {},
   "carvers": {},
-  "features": []
+  "features": [
+    [],
+    [],
+    [
+      "arcanum:islet_moss"
+    ],
+    [],
+    [],
+    [],
+    [],
+    [
+      "arcanum:veil_roots_sparse",
+      "arcanum:underside_lichen"
+    ],
+    [],
+    [
+      "arcanum:trees_moss_isles",
+      "arcanum:glimmer_grass_moss",
+      "arcanum:glowcap_moss"
+    ],
+    []
+  ]
 }

@@ -1,0 +1,57 @@
+{
+  "has_precipitation": false,
+  "temperature": 0.5,
+  "downfall": 0.0,
+  "effects": {
+    "sky_color": 1707306,
+    "fog_color": 2375726,
+    "water_color": 5949584,
+    "water_fog_color": 2163252,
+    "grass_color": 6045826,
+    "foliage_color": 5918806,
+    "particle": {
+      "options": {
+        "type": "minecraft:item_slime"
+      },
+      "probability": 0.003
+    },
+    "mood_sound": {
+      "sound": "minecraft:ambient.cave",
+      "tick_delay": 6000,
+      "block_search_extent": 8,
+      "offset": 2.0
+    },
+    "ambient_sound": "minecraft:ambient.warped_forest.loop",
+    "additions_sound": {
+      "sound": "minecraft:block.bubble_column.bubble_pop",
+      "tick_chance": 0.006
+    }
+  },
+  "spawners": {},
+  "spawn_costs": {},
+  "carvers": {},
+  "features": [
+    [],
+    [],
+    [
+      "arcanum:islet_mire"
+    ],
+    [],
+    [],
+    [],
+    [],
+    [
+      "arcanum:glow_berries_mire",
+      "arcanum:veil_roots_sparse",
+      "arcanum:underside_lichen"
+    ],
+    [],
+    [
+      "arcanum:clay_pools_mire",
+      "arcanum:moss_patch_mire",
+      "arcanum:slime_boulders",
+      "arcanum:jelly_bulbs"
+    ],
+    []
+  ]
+}

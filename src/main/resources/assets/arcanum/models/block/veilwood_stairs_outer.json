@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/outer_stairs",
+  "textures": {
+    "bottom": "arcanum:block/veilwood_planks",
+    "top": "arcanum:block/veilwood_planks",
+    "side": "arcanum:block/veilwood_planks"
+  }
+}

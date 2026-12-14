@@ -1,0 +1,15 @@
+{
+  "feature": "arcanum:veil_forest_trees",
+  "placement": [
+    {
+      "type": "minecraft:count_on_every_layer",
+      "count": 3
+    },
+    {
+      "type": "minecraft:biome"
+    },
+    {
+      "type": "arcanum:outside_builds"
+    }
+  ]
+}

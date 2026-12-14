@@ -1,0 +1,55 @@
+{
+  "has_precipitation": false,
+  "temperature": 0.5,
+  "downfall": 0.0,
+  "effects": {
+    "sky_color": 1707306,
+    "fog_color": 3813944,
+    "water_color": 4868698,
+    "water_fog_color": 2163252,
+    "grass_color": 6045826,
+    "foliage_color": 5918806,
+    "particle": {
+      "options": {
+        "type": "minecraft:white_ash"
+      },
+      "probability": 0.05
+    },
+    "mood_sound": {
+      "sound": "minecraft:ambient.cave",
+      "tick_delay": 6000,
+      "block_search_extent": 8,
+      "offset": 2.0
+    },
+    "ambient_sound": "minecraft:ambient.soul_sand_valley.loop",
+    "additions_sound": {
+      "sound": "minecraft:ambient.soul_sand_valley.additions",
+      "tick_chance": 0.0111
+    }
+  },
+  "spawners": {},
+  "spawn_costs": {},
+  "carvers": {},
+  "features": [
+    [],
+    [],
+    [
+      "arcanum:ash_obelisks",
+      "arcanum:islet_ash"
+    ],
+    [],
+    [],
+    [],
+    [],
+    [
+      "arcanum:chain_lanterns"
+    ],
+    [],
+    [
+      "arcanum:basalt_pillars",
+      "arcanum:ash_thistles",
+      "arcanum:soul_fires"
+    ],
+    []
+  ]
+}

@@ -4,8 +4,69 @@
     "type": "minecraft:noise",
     "settings": "arcanum:underside",
     "biome_source": {
-      "type": "minecraft:fixed",
-      "biome": "arcanum:underside"
+      "type": "minecraft:multi_noise",
+      "biomes": [
+        {
+          "biome": "arcanum:underside",
+          "parameters": {
+            "temperature": 0.0,
+            "humidity": 0.0,
+            "continentalness": 0.0,
+            "erosion": 0.0,
+            "weirdness": 0.0,
+            "depth": 0.0,
+            "offset": 0.0
+          }
+        },
+        {
+          "biome": "arcanum:underside_veil_forest",
+          "parameters": {
+            "temperature": -0.32,
+            "humidity": 0.32,
+            "continentalness": 0.0,
+            "erosion": 0.0,
+            "weirdness": 0.0,
+            "depth": 0.0,
+            "offset": 0.0
+          }
+        },
+        {
+          "biome": "arcanum:underside_crystal_spires",
+          "parameters": {
+            "temperature": -0.32,
+            "humidity": -0.32,
+            "continentalness": 0.0,
+            "erosion": 0.0,
+            "weirdness": 0.0,
+            "depth": 0.0,
+            "offset": 0.0
+          }
+        },
+        {
+          "biome": "arcanum:underside_ash_waste",
+          "parameters": {
+            "temperature": 0.32,
+            "humidity": -0.32,
+            "continentalness": 0.0,
+            "erosion": 0.0,
+            "weirdness": 0.0,
+            "depth": 0.0,
+            "offset": 0.0
+          }
+        },
+        {
+          "biome": "arcanum:underside_jelly_mire",
+          "parameters": {
+            "temperature": 0.32,
+            "humidity": 0.32,
+            "continentalness": 0.0,
+            "erosion": 0.0,
+            "weirdness": 0.0,
+            "depth": 0.0,
+            "offset": 0.0
+          }
+        }
+      ]
     }
   }
 }
