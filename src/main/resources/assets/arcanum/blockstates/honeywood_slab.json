@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "arcanum:block/honeywood_slab"
+    },
+    "type=top": {
+      "model": "arcanum:block/honeywood_slab_top"
+    },
+    "type=double": {
+      "model": "arcanum:block/honeywood_planks"
+    }
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "tab": "arcanum:basics",
+  "position": [
+    0,
+    6
+  ],
+  "icon": {
+    "item": "minecraft:honeycomb"
+  },
+  "parents": [
+    "arcanum:basics/wild_creatures"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "scan",
+          "target": "entity:#arcanum:far_beasts"
+        }
+      ],
+      "pages": [
+        "arcanum:basics/far_beasts/1",
+        {
+          "entity": "arcanum:honey_bruin"
+        },
+        "arcanum:basics/far_beasts/2",
+        {
+          "entity": "arcanum:sun_scarab"
+        },
+        {
+          "entity": "arcanum:frost_stag"
+        },
+        "arcanum:basics/far_beasts/3",
+        {
+          "entity": "arcanum:mist_heron"
+        },
+        {
+          "entity": "arcanum:moon_lynx"
+        }
+      ]
+    }
+  ]
+}

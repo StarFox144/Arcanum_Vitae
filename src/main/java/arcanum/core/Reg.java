@@ -228,6 +228,53 @@ public final class Reg {
             "entity.mire_lurker.spit",
             "entity.mire_lurker.splat",
             "entity.mire_lurker.step",
+            // звери дальних земель (п. 4.102)
+            "entity.honey_bruin.ambient",
+            "entity.honey_bruin.hurt",
+            "entity.honey_bruin.death",
+            "entity.honey_bruin.step",
+            "entity.honey_bruin.roar",
+            "entity.honey_bruin.growl",
+            "entity.honey_bruin.swipe",
+            "entity.honey_bruin.throw",
+            "entity.honey_bruin.splat",
+            "entity.honey_bruin.sniff",
+            "entity.honey_bruin.lick",
+            "entity.honey_bruin.content",
+            "entity.sun_scarab.ambient",
+            "entity.sun_scarab.hurt",
+            "entity.sun_scarab.death",
+            "entity.sun_scarab.step",
+            "entity.sun_scarab.sleep",
+            "entity.sun_scarab.buzz",
+            "entity.sun_scarab.flare",
+            "entity.sun_scarab.ram",
+            "entity.sun_scarab.ram_hit",
+            "entity.frost_stag.ambient",
+            "entity.frost_stag.hurt",
+            "entity.frost_stag.death",
+            "entity.frost_stag.step",
+            "entity.frost_stag.snort",
+            "entity.frost_stag.breath",
+            "entity.frost_stag.ram",
+            "entity.frost_stag.ram_hit",
+            "entity.mist_heron.ambient",
+            "entity.mist_heron.hurt",
+            "entity.mist_heron.death",
+            "entity.mist_heron.step",
+            "entity.mist_heron.wade",
+            "entity.mist_heron.takeoff",
+            "entity.mist_heron.fish",
+            "entity.mist_heron.content",
+            "entity.mist_heron.bless",
+            "entity.moon_lynx.ambient",
+            "entity.moon_lynx.hurt",
+            "entity.moon_lynx.death",
+            "entity.moon_lynx.step",
+            "entity.moon_lynx.veil",
+            "entity.moon_lynx.hiss",
+            "entity.moon_lynx.pounce",
+            "entity.moon_lynx.swipe",
             // приёмы мобов (п. 4.101)
             "entity.corrupted_beast.pounce",
             "entity.corrupted_beast.howl",
@@ -349,6 +396,26 @@ public final class Reg {
     public static final Supplier<EntityType<arcanum.mob.MireSpit>> MIRE_SPIT = ENTITIES.register("mire_spit",
             () -> EntityType.Builder.<arcanum.mob.MireSpit>of(arcanum.mob.MireSpit::new, MobCategory.MISC)
                     .sized(0.35f, 0.35f).clientTrackingRange(8).updateInterval(5).build(ArcanumMod.ID + ":mire_spit"));
+
+    // Звери дальних земель (п. 4.102): медовый лес, пустыни, снега, болота и реки, ночные леса
+    public static final Supplier<EntityType<arcanum.mob.HoneyBruin>> HONEY_BRUIN = ENTITIES.register("honey_bruin",
+            () -> EntityType.Builder.<arcanum.mob.HoneyBruin>of(arcanum.mob.HoneyBruin::new, MobCategory.CREATURE)
+                    .sized(1.4f, 1.5f).eyeHeight(1.25f).clientTrackingRange(10).build(ArcanumMod.ID + ":honey_bruin"));
+    public static final Supplier<EntityType<arcanum.mob.SunScarab>> SUN_SCARAB = ENTITIES.register("sun_scarab",
+            () -> EntityType.Builder.<arcanum.mob.SunScarab>of(arcanum.mob.SunScarab::new, MobCategory.CREATURE)
+                    .sized(1.0f, 0.8f).eyeHeight(0.55f).clientTrackingRange(10).build(ArcanumMod.ID + ":sun_scarab"));
+    public static final Supplier<EntityType<arcanum.mob.FrostStag>> FROST_STAG = ENTITIES.register("frost_stag",
+            () -> EntityType.Builder.<arcanum.mob.FrostStag>of(arcanum.mob.FrostStag::new, MobCategory.CREATURE)
+                    .sized(1.0f, 1.6f).eyeHeight(1.45f).clientTrackingRange(10).build(ArcanumMod.ID + ":frost_stag"));
+    public static final Supplier<EntityType<arcanum.mob.MistHeron>> MIST_HERON = ENTITIES.register("mist_heron",
+            () -> EntityType.Builder.<arcanum.mob.MistHeron>of(arcanum.mob.MistHeron::new, MobCategory.CREATURE)
+                    .sized(0.6f, 1.6f).eyeHeight(1.45f).clientTrackingRange(10).build(ArcanumMod.ID + ":mist_heron"));
+    public static final Supplier<EntityType<arcanum.mob.MoonLynx>> MOON_LYNX = ENTITIES.register("moon_lynx",
+            () -> EntityType.Builder.<arcanum.mob.MoonLynx>of(arcanum.mob.MoonLynx::new, MobCategory.MONSTER)
+                    .sized(0.8f, 0.85f).eyeHeight(0.7f).clientTrackingRange(10).build(ArcanumMod.ID + ":moon_lynx"));
+    public static final Supplier<EntityType<arcanum.mob.HoneyGlob>> HONEY_GLOB = ENTITIES.register("honey_glob",
+            () -> EntityType.Builder.<arcanum.mob.HoneyGlob>of(arcanum.mob.HoneyGlob::new, MobCategory.MISC)
+                    .sized(0.35f, 0.35f).clientTrackingRange(8).updateInterval(5).build(ArcanumMod.ID + ":honey_glob"));
 
     // Генерация мира
     public static final Supplier<NodeFeature> NODE_FEATURE = FEATURES.register("aura_node",
@@ -864,6 +931,50 @@ public final class Reg {
     public static final Supplier<PlacementModifierType<arcanum.underside.gen.OutsideBuildsFilter>> OUTSIDE_BUILDS =
             PLACEMENT_MODIFIERS.register("outside_builds", () -> () -> arcanum.underside.gen.OutsideBuildsFilter.CODEC);
 
+    // ---------- Медовый лес обычного мира (п. 4.102) ----------
+    public static final DeferredRegister<net.minecraft.world.level.levelgen.feature.treedecorators.TreeDecoratorType<?>> TREE_DECORATORS =
+            DeferredRegister.create(Registries.TREE_DECORATOR_TYPE, ArcanumMod.ID);
+    public static final Supplier<net.minecraft.world.level.levelgen.feature.treedecorators.TreeDecoratorType<arcanum.world.honey.AmberDecorator>> AMBER_DECORATOR =
+            TREE_DECORATORS.register("amber", () -> new net.minecraft.world.level.levelgen.feature.treedecorators.TreeDecoratorType<>(arcanum.world.honey.AmberDecorator.CODEC));
+    public static final Supplier<arcanum.world.honey.HoneyPuddleFeature> HONEY_PUDDLE = FEATURES.register("honey_puddle",
+            () -> new arcanum.world.honey.HoneyPuddleFeature(net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration.CODEC));
+    public static final DeferredBlock<RotatedPillarBlock> HONEYWOOD_LOG = BLOCKS.register("honeywood_log",
+            () -> new RotatedPillarBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_LOG).mapColor(MapColor.COLOR_ORANGE)));
+    public static final DeferredBlock<Block> HONEYWOOD_PLANKS = BLOCKS.register("honeywood_planks",
+            () -> new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_PLANKS).mapColor(MapColor.COLOR_YELLOW)));
+    public static final DeferredBlock<net.minecraft.world.level.block.StairBlock> HONEYWOOD_STAIRS = BLOCKS.register("honeywood_stairs",
+            () -> new net.minecraft.world.level.block.StairBlock(HONEYWOOD_PLANKS.get().defaultBlockState(),
+                    BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_STAIRS).mapColor(MapColor.COLOR_YELLOW)));
+    public static final DeferredBlock<net.minecraft.world.level.block.SlabBlock> HONEYWOOD_SLAB = BLOCKS.register("honeywood_slab",
+            () -> new net.minecraft.world.level.block.SlabBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_SLAB).mapColor(MapColor.COLOR_YELLOW)));
+    public static final DeferredBlock<arcanum.world.honey.HoneyLeavesBlock> HONEY_LEAVES = BLOCKS.register("honey_leaves",
+            () -> new arcanum.world.honey.HoneyLeavesBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_LEAVES).mapColor(MapColor.GOLD)));
+    public static final DeferredBlock<net.minecraft.world.level.block.SaplingBlock> HONEYWOOD_SAPLING = BLOCKS.register("honeywood_sapling",
+            () -> new net.minecraft.world.level.block.SaplingBlock(arcanum.world.honey.HoneyForest.GROWER, BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_SAPLING)));
+    public static final DeferredBlock<FlowerPotBlock> POTTED_HONEYWOOD_SAPLING = BLOCKS.register("potted_honeywood_sapling",
+            () -> new FlowerPotBlock(() -> (FlowerPotBlock) Blocks.FLOWER_POT, HONEYWOOD_SAPLING, BlockBehaviour.Properties.ofFullCopy(Blocks.POTTED_OAK_SAPLING)));
+    public static final DeferredBlock<net.minecraft.world.level.block.AmethystClusterBlock> AMBER_CLUSTER = BLOCKS.register("amber_cluster",
+            () -> new net.minecraft.world.level.block.AmethystClusterBlock(6, 4, BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_ORANGE)
+                    .noOcclusion().strength(0.8f).sound(net.minecraft.world.level.block.SoundType.HONEY_BLOCK).lightLevel(s -> 6)
+                    .pushReaction(net.minecraft.world.level.material.PushReaction.DESTROY)));
+    public static final DeferredBlock<Block> AMBER_BLOCK = BLOCKS.register("amber_block",
+            () -> new net.minecraft.world.level.block.HalfTransparentBlock(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_ORANGE)
+                    .strength(1.2f).sound(net.minecraft.world.level.block.SoundType.GLASS).lightLevel(s -> 9).noOcclusion()
+                    .isViewBlocking((s, l, p) -> false)));
+    public static final DeferredBlock<arcanum.world.honey.HoneyBellBlock> HONEY_BELL = BLOCKS.register("honey_bell",
+            () -> new arcanum.world.honey.HoneyBellBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.DANDELION).mapColor(MapColor.GOLD).lightLevel(s -> 6)));
+    public static final DeferredBlock<FlowerPotBlock> POTTED_HONEY_BELL = BLOCKS.register("potted_honey_bell",
+            () -> new FlowerPotBlock(() -> (FlowerPotBlock) Blocks.FLOWER_POT, HONEY_BELL, BlockBehaviour.Properties.ofFullCopy(Blocks.POTTED_DANDELION).lightLevel(s -> 6)));
+    public static final DeferredItem<BlockItem> HONEYWOOD_LOG_ITEM = ITEMS.registerSimpleBlockItem(HONEYWOOD_LOG);
+    public static final DeferredItem<BlockItem> HONEYWOOD_PLANKS_ITEM = ITEMS.registerSimpleBlockItem(HONEYWOOD_PLANKS);
+    public static final DeferredItem<BlockItem> HONEYWOOD_STAIRS_ITEM = ITEMS.registerSimpleBlockItem(HONEYWOOD_STAIRS);
+    public static final DeferredItem<BlockItem> HONEYWOOD_SLAB_ITEM = ITEMS.registerSimpleBlockItem(HONEYWOOD_SLAB);
+    public static final DeferredItem<BlockItem> HONEY_LEAVES_ITEM = ITEMS.registerSimpleBlockItem(HONEY_LEAVES);
+    public static final DeferredItem<BlockItem> HONEYWOOD_SAPLING_ITEM = ITEMS.registerSimpleBlockItem(HONEYWOOD_SAPLING);
+    public static final DeferredItem<BlockItem> AMBER_CLUSTER_ITEM = ITEMS.registerSimpleBlockItem(AMBER_CLUSTER);
+    public static final DeferredItem<BlockItem> AMBER_BLOCK_ITEM = ITEMS.registerSimpleBlockItem(AMBER_BLOCK);
+    public static final DeferredItem<BlockItem> HONEY_BELL_ITEM = ITEMS.registerSimpleBlockItem(HONEY_BELL);
+
     /** Свойства мелкого растения Изнанки: без столкновений, ломается рукой, смещено по клетке, светится. */
     private static BlockBehaviour.Properties plant(MapColor color, net.minecraft.world.level.block.SoundType sound, int light) {
         return BlockBehaviour.Properties.of().mapColor(color).noCollission().instabreak().sound(sound)
@@ -925,6 +1036,16 @@ public final class Reg {
             () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(ASH_REVENANT, 0x2A2628, 0x5AE0FF, new Item.Properties()));
     public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> MIRE_LURKER_EGG = ITEMS.register("mire_lurker_spawn_egg",
             () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(MIRE_LURKER, 0x2E5A3A, 0xB8F070, new Item.Properties()));
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> HONEY_BRUIN_EGG = ITEMS.register("honey_bruin_spawn_egg",
+            () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(HONEY_BRUIN, 0xC88A2E, 0xF2C14E, new Item.Properties()));
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> SUN_SCARAB_EGG = ITEMS.register("sun_scarab_spawn_egg",
+            () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(SUN_SCARAB, 0x2E6A3A, 0xFFD050, new Item.Properties()));
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> FROST_STAG_EGG = ITEMS.register("frost_stag_spawn_egg",
+            () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(FROST_STAG, 0xA8C4D8, 0xE8F8FF, new Item.Properties()));
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> MIST_HERON_EGG = ITEMS.register("mist_heron_spawn_egg",
+            () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(MIST_HERON, 0x8A9AA8, 0xE0E8F0, new Item.Properties()));
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> MOON_LYNX_EGG = ITEMS.register("moon_lynx_spawn_egg",
+            () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(MOON_LYNX, 0x5A6478, 0xCFE0FF, new Item.Properties()));
     /** Вуалевый шёлк (п. 4.101): нить Вуалевого ловчего — годится как нитка (тег c:strings). */
     public static final DeferredItem<Item> VEIL_SILK = ITEMS.registerSimpleItem("veil_silk");
 
@@ -1358,6 +1479,15 @@ public final class Reg {
                 out.accept(UNDERSIDE_STONE_BRICK_SLAB_ITEM.get());
                 out.accept(UNDERSIDE_STONE_BRICK_WALL_ITEM.get());
                 out.accept(CHISELED_UNDERSIDE_STONE_ITEM.get());
+                out.accept(HONEYWOOD_SAPLING_ITEM.get());
+                out.accept(HONEYWOOD_LOG_ITEM.get());
+                out.accept(HONEYWOOD_PLANKS_ITEM.get());
+                out.accept(HONEYWOOD_STAIRS_ITEM.get());
+                out.accept(HONEYWOOD_SLAB_ITEM.get());
+                out.accept(HONEY_LEAVES_ITEM.get());
+                out.accept(AMBER_CLUSTER_ITEM.get());
+                out.accept(AMBER_BLOCK_ITEM.get());
+                out.accept(HONEY_BELL_ITEM.get());
                 out.accept(VEILWOOD_SAPLING_ITEM.get());
                 out.accept(VEILWOOD_LOG_ITEM.get());
                 out.accept(VEILWOOD_PLANKS_ITEM.get());
@@ -1489,6 +1619,11 @@ public final class Reg {
                 out.accept(PRISM_JELLY_EGG.get());
                 out.accept(ASH_REVENANT_EGG.get());
                 out.accept(MIRE_LURKER_EGG.get());
+                out.accept(HONEY_BRUIN_EGG.get());
+                out.accept(SUN_SCARAB_EGG.get());
+                out.accept(FROST_STAG_EGG.get());
+                out.accept(MIST_HERON_EGG.get());
+                out.accept(MOON_LYNX_EGG.get());
                 out.accept(VEIL_SILK.get());
                 out.accept(SILENT_DUST.get());
                 out.accept(NODE_CORE.get());
@@ -1522,5 +1657,6 @@ public final class Reg {
         STRUCTURE_PIECES.register(bus);
         MENUS.register(bus);
         PLACEMENT_MODIFIERS.register(bus);
+        TREE_DECORATORS.register(bus);
     }
 }

@@ -163,6 +163,19 @@ public final class ClientSetup {
                 .textures("ash_revenant", "ash_revenant_bronze").jitter(0.05f));
         event.registerEntityRenderer(Reg.MIRE_LURKER.get(), ctx -> new BossGeoRenderer<arcanum.mob.MireLurker>(ctx, "mire_lurker", "mire_lurker", 1f, 0.8f)
                 .textures("mire_lurker", "mire_lurker_bog").translucent(e -> -1).minLight(6).jitter(0.1f));
+        // Звери дальних земель (п. 4.102): шар скарабея виден всегда (ночью он под ним тлеет); рысь под пеленой почти прозрачна
+        event.registerEntityRenderer(Reg.HONEY_BRUIN.get(), ctx -> new BossGeoRenderer<arcanum.mob.HoneyBruin>(ctx, "honey_bruin", "honey_bruin", 1f, 0.9f)
+                .textures("honey_bruin", "honey_bruin_dark", "honey_bruin_pale").jitter(0.08f));
+        event.registerEntityRenderer(Reg.SUN_SCARAB.get(), ctx -> new BossGeoRenderer<arcanum.mob.SunScarab>(ctx, "sun_scarab", "sun_scarab", 1f, 0.6f)
+                .textures("sun_scarab", "sun_scarab_ruby", "sun_scarab_azure").jitter(0.08f));
+        event.registerEntityRenderer(Reg.FROST_STAG.get(), ctx -> new BossGeoRenderer<arcanum.mob.FrostStag>(ctx, "frost_stag", "frost_stag", 1f, 0.7f)
+                .textures("frost_stag", "frost_stag_dusk").jitter(0.08f));
+        event.registerEntityRenderer(Reg.MIST_HERON.get(), ctx -> new BossGeoRenderer<arcanum.mob.MistHeron>(ctx, "mist_heron", "mist_heron", 1f, 0.4f)
+                .textures("mist_heron", "mist_heron_slate").jitter(0.06f)
+                .hideWhen(e -> !e.isFlying(), "wing_r", "wing_l").hideWhen(arcanum.mob.MistHeron::isFlying, "folded_r", "folded_l"));
+        event.registerEntityRenderer(Reg.MOON_LYNX.get(), ctx -> new BossGeoRenderer<arcanum.mob.MoonLynx>(ctx, "moon_lynx", "moon_lynx", 1f, 0.5f)
+                .textures("moon_lynx", "moon_lynx_shadow").translucent(e -> e.isVeiled() ? 0x30FFFFFF : -1).jitter(0.08f));
+        event.registerEntityRenderer(Reg.HONEY_GLOB.get(), ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.3f, false));
         event.registerEntityRenderer(Reg.PRISM_SHARD.get(), ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.3f, true));
         event.registerEntityRenderer(Reg.MIRE_SPIT.get(), ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.5f, false));
         event.registerEntityRenderer(Reg.GOLEM.get(), GolemRenderer::new);

@@ -24,6 +24,7 @@ public final class ArcanumMod {
         modBus.addListener(Net::register);
         modBus.addListener(arcanum.world.Silverwood::setup);
         modBus.addListener(arcanum.underside.flora.Veilwood::setup);
+        modBus.addListener(arcanum.world.honey.HoneyForest::setup);
         modBus.addListener(arcanum.logistics.EssenceHandler::register);
         modBus.addListener((net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent e) -> {
             e.put(arcanum.core.Reg.CORRUPTED_BEAST.get(), arcanum.mob.CorruptedBeast.attributes().build());
@@ -40,6 +41,11 @@ public final class ArcanumMod {
             e.put(arcanum.core.Reg.PRISM_JELLY.get(), arcanum.mob.PrismJelly.attributes().build());
             e.put(arcanum.core.Reg.ASH_REVENANT.get(), arcanum.mob.AshRevenant.attributes().build());
             e.put(arcanum.core.Reg.MIRE_LURKER.get(), arcanum.mob.MireLurker.attributes().build());
+            e.put(arcanum.core.Reg.HONEY_BRUIN.get(), arcanum.mob.HoneyBruin.attributes().build());
+            e.put(arcanum.core.Reg.SUN_SCARAB.get(), arcanum.mob.SunScarab.attributes().build());
+            e.put(arcanum.core.Reg.FROST_STAG.get(), arcanum.mob.FrostStag.attributes().build());
+            e.put(arcanum.core.Reg.MIST_HERON.get(), arcanum.mob.MistHeron.attributes().build());
+            e.put(arcanum.core.Reg.MOON_LYNX.get(), arcanum.mob.MoonLynx.attributes().build());
             e.put(arcanum.core.Reg.GOLEM.get(), arcanum.golem.GolemEntity.attributes().build());
             e.put(arcanum.core.Reg.THRESHOLD_GUARDIAN.get(), arcanum.boss.ThresholdGuardian.attributes().build());
             e.put(arcanum.core.Reg.THRESHOLD_SENTINEL.get(), arcanum.boss.ThresholdSentinel.attributes().build());
@@ -73,6 +79,12 @@ public final class ArcanumMod {
             e.register(arcanum.core.Reg.PRISM_JELLY.get(), net.minecraft.world.entity.SpawnPlacementTypes.NO_RESTRICTIONS, height, arcanum.mob.PrismJelly::checkSpawn, op);
             e.register(arcanum.core.Reg.ASH_REVENANT.get(), ground, height, arcanum.mob.AshRevenant::checkSpawn, op);
             e.register(arcanum.core.Reg.MIRE_LURKER.get(), ground, height, arcanum.mob.MireLurker::checkSpawn, op);
+            // звери дальних земель (п. 4.102): в какие биомы — biome_modifier/fauna_*.json и спаунеры медового леса
+            e.register(arcanum.core.Reg.HONEY_BRUIN.get(), ground, height, arcanum.mob.HoneyBruin::checkSpawn, op);
+            e.register(arcanum.core.Reg.SUN_SCARAB.get(), ground, height, arcanum.mob.SunScarab::checkSpawn, op);
+            e.register(arcanum.core.Reg.FROST_STAG.get(), ground, height, arcanum.mob.FrostStag::checkSpawn, op);
+            e.register(arcanum.core.Reg.MIST_HERON.get(), ground, height, arcanum.mob.MistHeron::checkSpawn, op);
+            e.register(arcanum.core.Reg.MOON_LYNX.get(), ground, height, arcanum.mob.MoonLynx::checkSpawn, op);
         });
         // Эссенции — динамический реестр: data/<ns>/arcanum/essence/*.json, синхронизируется с клиентом.
         modBus.addListener((DataPackRegistryEvent.NewRegistry e) ->

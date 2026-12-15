@@ -738,6 +738,29 @@ public final class DebugShots {
             if (ticks == 380 + TOUR_BIOMES.length * 320) finish("underside_tour");
             return;
         }
+        // п. 4.102: Медовый лес — найти биом в нетронутых чанках обычного мира, снять обзор, дерево, лужу, колокольчики, лес
+        // изнутри и витрину блоков — «honey_forest».
+        if (SCREEN.equals("honey_forest")) {
+            if (ticks == 60) {
+                mc.options.hideGui = true;
+                mc.options.gamma().set(1.0);
+                honeyStep(mc, 0);
+            }
+            if (ticks == 70) honeyStep(mc, 10);
+            for (int v = 0; v < HONEY_VIEWS.length; v++) {
+                int t0 = 240 + v * 80;
+                if (ticks == t0) honeyStep(mc, 20 + v);
+                if (ticks == t0 + (v == 0 ? 75 : 60)) shot(mc, HONEY_VIEWS[v]);
+            }
+            int tb = 240 + HONEY_VIEWS.length * 80;
+            if (ticks == tb) honeyStep(mc, 50);
+            // витрину строим далеко от прежнего места: фоновое окно рисует ~1 кадр в 1,5 с, сетке чанков нужно время
+            if (ticks == tb + 160) shot(mc, "blocks");
+            if (ticks == tb + 165) honeyStep(mc, 51);
+            if (ticks == tb + 215) shot(mc, "plants");
+            if (ticks == tb + 225) finish("honey_forest");
+            return;
+        }
         // п. 4.100: постройки Изнанки — найти ближайшие в нетронутых чанках, снять снаружи и изнутри. Фоновый запуск живёт
         // ~10 минут, а игра тут идёт ~4 тика в секунду — две сцены: «underside_builds» (хутор, башня) и «underside_builds_b»
         // (замок, руины).
@@ -932,6 +955,61 @@ public final class DebugShots {
                 faunaEnd = ticks;
             }
             if (faunaEnd > 0 && ticks - faunaEnd == 30) finish("fauna_moves");
+            return;
+        }
+        // п. 4.102: звери дальних земель — «beasts» (площадка: виды со всех сторон, позы, ночь), «beasts_moves» (медовик, скарабей,
+        // олень) и «beasts_moves_b» (цапля, рысь): удары и причуды, игра 1 тик в секунду; каждая часть — меньше 10 минут
+        if (SCREEN.equals("beasts") || SCREEN.startsWith("beasts_moves")) {
+            boolean moves = SCREEN.startsWith("beasts_moves");
+            int w = 400; // площадка в 96 блоках: её чанки доходят до клиента ~300 тиков — раньше первые кадры были пустым небом
+            if (ticks == 60) {
+                mc.options.hideGui = true;
+                beastStep(mc, 0);
+            }
+            if (ticks == 200 + w) shot(mc, "lineup");
+            if (!moves) {
+                for (int v = 0; v < BEAST_VIEWS.length; v++) {
+                    if (ticks == 210 + w + v * 40) beastStep(mc, 10 + v);
+                    if (ticks == 210 + w + v * 40 + 32) shot(mc, BEAST_VIEWS[v].name());
+                }
+                int t0 = 210 + w + BEAST_VIEWS.length * 40;
+                for (int p = 0; p < BEAST_POSES.length; p++) {
+                    if (ticks == t0 + p * 50) beastStep(mc, 60 + p);
+                    if (ticks == t0 + p * 50 + 42) shot(mc, BEAST_POSES[p]);
+                }
+                if (ticks == t0 + BEAST_POSES.length * 50 + 10) finish("beasts");
+                return;
+            }
+            boolean partA = SCREEN.equals("beasts_moves");
+            int from = partA ? 0 : BEAST_ACTS_B, to = partA ? BEAST_ACTS_B : BEAST_ACTS.length;
+            long now = net.minecraft.Util.getMillis();
+            if (ticks == 210 + w) {
+                beastStep(mc, 100);
+                beastAct = from;
+                beastWho = -1;
+                beastNext = now + 3000;
+            }
+            if (beastAct >= from && beastAct < to && now >= beastNext) {
+                MaidenAct act = BEAST_ACTS[beastAct];
+                if (act.who() != beastWho) { // сначала камера к следующему зверю
+                    beastWho = act.who();
+                    beastStep(mc, 110 + act.who());
+                    beastNext = now + 3000;
+                } else {
+                    if (mc.level.getEntity(BEAST_IDS[act.who()]) instanceof software.bernie.geckolib.animatable.GeoEntity g)
+                        g.triggerAnim(arcanum.boss.BossAnims.ACTION, act.anim());
+                    for (double t : act.at()) shotAfter(BEAST_NAMES[act.who()] + "_" + act.anim() + "_" + Math.round(t * 100), Math.round((3 + 20 * t) * 1000));
+                    ArcanumMod.LOG.info("Arcanum debug: beast act {} {}", BEAST_NAMES[act.who()], act.anim());
+                    beastNext = now + Math.round((5 + 20 * act.at()[act.at().length - 1]) * 1000);
+                    beastAct++;
+                }
+            }
+            if (beastAct == to && now >= beastNext) {
+                beastAct = -2;
+                beastStep(mc, 200);
+                beastEnd = ticks;
+            }
+            if (beastEnd > 0 && ticks - beastEnd == 30) finish(SCREEN);
             return;
         }
         if (SCREEN.equals("mother") || SCREEN.equals("mother_fx")) {
@@ -3647,6 +3725,179 @@ public final class DebugShots {
         });
     }
 
+    // ---------- Звери дальних земель (п. 4.102) ----------
+
+    private static final String[] BEAST_NAMES = {"bruin", "scarab", "stag", "heron", "lynx"};
+    /** Кадры вплотную: кто (0 — медовик, 1 — скарабей, 2 — олень, 3 — цапля, 4 — рысь), угол, расстояние, высота взгляда. */
+    private static final MaidenView[] BEAST_VIEWS = {
+            new MaidenView("bruin", 0, 0, 5.2, 1.0), new MaidenView("bruin_34", 0, 40, 5.2, 1.0),
+            new MaidenView("bruin_side", 0, 90, 5.4, 1.0), new MaidenView("bruin_back", 0, 150, 5.4, 1.2),
+            new MaidenView("bruin_face", 0, 15, 2.8, 1.2),
+            new MaidenView("scarab", 1, 0, 3.6, 0.5), new MaidenView("scarab_34", 1, 40, 3.6, 0.6),
+            new MaidenView("scarab_side", 1, 90, 3.8, 0.5), new MaidenView("scarab_back", 1, 150, 3.8, 0.7),
+            new MaidenView("scarab_top", 1, 30, 2.6, 1.6),
+            new MaidenView("stag", 2, 0, 5.0, 1.2), new MaidenView("stag_34", 2, 40, 5.0, 1.3),
+            new MaidenView("stag_side", 2, 90, 5.2, 1.2), new MaidenView("stag_back", 2, 150, 5.2, 1.3),
+            new MaidenView("stag_head", 2, 20, 2.8, 1.9),
+            new MaidenView("heron", 3, 0, 4.0, 1.0), new MaidenView("heron_34", 3, 40, 4.0, 1.0),
+            new MaidenView("heron_side", 3, 90, 4.2, 1.0), new MaidenView("heron_back", 3, 150, 4.2, 1.1),
+            new MaidenView("heron_head", 3, 20, 2.2, 1.5),
+            new MaidenView("lynx", 4, 0, 3.4, 0.5), new MaidenView("lynx_34", 4, 40, 3.4, 0.55),
+            new MaidenView("lynx_side", 4, 90, 3.6, 0.5), new MaidenView("lynx_back", 4, 150, 3.6, 0.6),
+            new MaidenView("lynx_face", 4, 15, 1.9, 0.7)};
+    private static final String[] BEAST_POSES = {"scarab_sleep", "heron_fly", "bruin_cub", "lineup_night", "lynx_veiled"};
+    /** Удары и причуды: кадры по времени анимации (игра 1 тик в секунду); с BEAST_ACTS_B — вторая часть. */
+    private static final MaidenAct[] BEAST_ACTS = {
+            new MaidenAct(0, "roar", new double[]{0.35, 0.8}, 0), new MaidenAct(0, "swipe", new double[]{0.25}, 0),
+            new MaidenAct(0, "throw", new double[]{0.3, 0.5}, 0), new MaidenAct(0, "raid", new double[]{0.6, 1.4}, 0),
+            new MaidenAct(0, "feast", new double[]{0.8}, 0), new MaidenAct(0, "scratch", new double[]{0.8}, 0),
+            new MaidenAct(0, "sniff", new double[]{0.6}, 0),
+            new MaidenAct(1, "flare", new double[]{0.5, 0.75}, 0), new MaidenAct(1, "ram", new double[]{0.3, 0.9}, 0),
+            new MaidenAct(1, "jab", new double[]{0.15}, 0), new MaidenAct(1, "polish", new double[]{0.8}, 0),
+            new MaidenAct(1, "wiggle", new double[]{0.4}, 0),
+            new MaidenAct(2, "breath", new double[]{0.5, 1.0}, 0), new MaidenAct(2, "ram", new double[]{0.3}, 0),
+            new MaidenAct(2, "toss", new double[]{0.2}, 0), new MaidenAct(2, "bugle", new double[]{0.9}, 0),
+            new MaidenAct(2, "paw", new double[]{0.6}, 0),
+            new MaidenAct(3, "fish", new double[]{1.0, 1.15}, 0), new MaidenAct(3, "bow", new double[]{0.8}, 0),
+            new MaidenAct(3, "preen", new double[]{0.8}, 0), new MaidenAct(3, "stretch", new double[]{0.8}, 0),
+            new MaidenAct(4, "swipe", new double[]{0.2}, 0), new MaidenAct(4, "maul", new double[]{0.3}, 0),
+            new MaidenAct(4, "pounce", new double[]{0.35, 0.7}, 0), new MaidenAct(4, "hiss", new double[]{0.4}, 0),
+            new MaidenAct(4, "groom", new double[]{0.9}, 0), new MaidenAct(4, "stalk", new double[]{1.0}, 0)};
+    private static final int BEAST_ACTS_B = 17;
+    private static final int[] BEAST_IDS = {-1, -1, -1, -1, -1};
+    private static int beastAct = -1, beastWho = -1, beastEnd = -1;
+    private static long beastNext;
+    private static net.minecraft.core.BlockPos beastCenter = net.minecraft.core.BlockPos.ZERO;
+
+    /**
+     * 0 — площадка днём (высота 200, в 96 блоках к востоку): пять стоянок через 10 блоков — трава с медовым деревом, песок,
+     * снег, трава с прудиком, подзол; звери без ИИ лицом на юг; 10… — кадры вплотную по BEAST_VIEWS; 60 — скарабей спит;
+     * 61 — цапля взлетела; 62 — у медовика детёныш; 63 — ночь, все сверху; 64 — рысь под пеленой (ночь);
+     * 100 — игра 1 тик в секунду; 110… — зверь наискосок; 200 — игра снова 20 тиков.
+     */
+    private static void beastStep(Minecraft mc, int step) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) return;
+        var uuid = mc.player.getUUID();
+        server.execute(() -> {
+            var sp = server.getPlayerList().getPlayer(uuid);
+            if (sp == null) return;
+            var level = sp.serverLevel();
+            sp.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+            sp.getAbilities().flying = true;
+            sp.onUpdateAbilities();
+            if (step == 0) {
+                level.setDayTime(6000);
+                level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DOMOBSPAWNING).set(false, server);
+                level.setWeatherParameters(12000, 0, false, false);
+                server.setDifficulty(net.minecraft.world.Difficulty.NORMAL, true);
+                var c = net.minecraft.core.BlockPos.containing(sp.getX() + 96, 200, sp.getZ());
+                beastCenter = c;
+                net.minecraft.world.level.block.state.BlockState[] floors = {net.minecraft.world.level.block.Blocks.GRASS_BLOCK.defaultBlockState(),
+                        net.minecraft.world.level.block.Blocks.SAND.defaultBlockState(), net.minecraft.world.level.block.Blocks.SNOW_BLOCK.defaultBlockState(),
+                        net.minecraft.world.level.block.Blocks.GRASS_BLOCK.defaultBlockState(), net.minecraft.world.level.block.Blocks.PODZOL.defaultBlockState()};
+                for (int dx = -5; dx <= 45; dx++) for (int dz = -7; dz <= 7; dz++) {
+                    int st = net.minecraft.util.Mth.clamp((dx + 5) / 10, 0, 4);
+                    level.setBlockAndUpdate(c.offset(dx, -1, dz), net.minecraft.world.level.block.Blocks.DIRT.defaultBlockState());
+                    level.setBlockAndUpdate(c.offset(dx, 0, dz), floors[st]);
+                    for (int dy = 1; dy <= 9; dy++) level.setBlockAndUpdate(c.offset(dx, dy, dz), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                }
+                // медовое дерево за медовиком: ствол, крона, гнездо и янтарь
+                var log = arcanum.core.Reg.HONEYWOOD_LOG.get().defaultBlockState();
+                var leaves = arcanum.core.Reg.HONEY_LEAVES.get().defaultBlockState().setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, true);
+                for (int dy = 1; dy <= 5; dy++) level.setBlockAndUpdate(c.offset(-3, dy, -4), log);
+                for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) for (int dy = 5; dy <= 7; dy++)
+                    if (Math.abs(dx) + Math.abs(dz) + Math.abs(dy - 6) < 4 && !(dx == 0 && dz == 0 && dy == 5))
+                        level.setBlockAndUpdate(c.offset(-3 + dx, dy, -4 + dz), leaves);
+                level.setBlockAndUpdate(c.offset(-3, 3, -3), net.minecraft.world.level.block.Blocks.BEE_NEST.defaultBlockState()
+                        .setValue(net.minecraft.world.level.block.BeehiveBlock.FACING, net.minecraft.core.Direction.SOUTH));
+                level.setBlockAndUpdate(c.offset(-2, 2, -4), arcanum.core.Reg.AMBER_CLUSTER.get().defaultBlockState()
+                        .setValue(net.minecraft.world.level.block.AmethystClusterBlock.FACING, net.minecraft.core.Direction.EAST));
+                level.setBlockAndUpdate(c.offset(2, 1, -2), arcanum.core.Reg.HONEY_BELL.get().defaultBlockState());
+                level.setBlockAndUpdate(c.offset(-1, 1, 3), arcanum.core.Reg.HONEY_BELL.get().defaultBlockState());
+                for (int[] p : new int[][]{{12, -3}, {8, 3}, {13, 4}})
+                    level.setBlockAndUpdate(c.offset(p[0], 1, p[1]), net.minecraft.world.level.block.Blocks.DEAD_BUSH.defaultBlockState());
+                for (int[] p : new int[][]{{17, -3}, {23, 2}, {18, 4}})
+                    level.setBlockAndUpdate(c.offset(p[0], 1, p[1]), net.minecraft.world.level.block.Blocks.SNOW.defaultBlockState());
+                for (int dx = 32; dx <= 34; dx++) for (int dz = -1; dz <= 1; dz++)
+                    level.setBlockAndUpdate(c.offset(dx, 0, dz), net.minecraft.world.level.block.Blocks.WATER.defaultBlockState());
+                level.setBlockAndUpdate(c.offset(33, 1, 1), net.minecraft.world.level.block.Blocks.LILY_PAD.defaultBlockState());
+                for (int[] p : new int[][]{{43, -3}, {37, 3}, {44, 2}})
+                    level.setBlockAndUpdate(c.offset(p[0], 1, p[1]), net.minecraft.world.level.block.Blocks.FERN.defaultBlockState());
+                net.minecraft.world.entity.EntityType<?>[] types = {arcanum.core.Reg.HONEY_BRUIN.get(), arcanum.core.Reg.SUN_SCARAB.get(),
+                        arcanum.core.Reg.FROST_STAG.get(), arcanum.core.Reg.MIST_HERON.get(), arcanum.core.Reg.MOON_LYNX.get()};
+                for (int i = 0; i < types.length; i++) {
+                    if (!(types[i].create(level) instanceof net.minecraft.world.entity.Mob e)) continue;
+                    e.moveTo(c.getX() + 10 * i + 0.5, c.getY() + 1, c.getZ() + 0.5, 0f, 0f);
+                    e.setYHeadRot(0f);
+                    e.setYBodyRot(0f);
+                    e.setNoAi(true);
+                    e.setPersistenceRequired();
+                    level.addFreshEntity(e);
+                    BEAST_IDS[i] = e.getId();
+                }
+                lookFrom(sp, c.getX() + 20.5, c.getY() + 9, c.getZ() + 19, c.getX() + 20.5, c.getY() + 1.5, c.getZ());
+                return;
+            }
+            if (step >= 10 && step < 10 + BEAST_VIEWS.length) {
+                level.setDayTime(6000); // виды вплотную — в полдень (сцена идёт ~5 минут, к рыси наступали сумерки)
+                MaidenView v = BEAST_VIEWS[step - 10];
+                if (level.getEntity(BEAST_IDS[v.who()]) instanceof net.minecraft.world.entity.Mob e) view(sp, e, v.around(), v.dist(), v.aim());
+                return;
+            }
+            if (step >= 110 && step < 115) {
+                double[] dist = {5.6, 3.8, 5.4, 4.4, 3.8}, aim = {1.0, 0.5, 1.2, 1.0, 0.5};
+                int w = step - 110;
+                level.setDayTime(6000);
+                if (level.getEntity(BEAST_IDS[w]) instanceof net.minecraft.world.entity.Mob e) view(sp, e, 35, dist[w], aim[w]);
+                return;
+            }
+            switch (step) {
+                case 60 -> {
+                    if (level.getEntity(BEAST_IDS[1]) instanceof arcanum.mob.SunScarab s) {
+                        s.setSleeping(true);
+                        view(sp, s, 35, 3.4, 0.5);
+                    }
+                }
+                case 61 -> {
+                    if (level.getEntity(BEAST_IDS[3]) instanceof arcanum.mob.MistHeron h) {
+                        h.takeOff(null);
+                        view(sp, h, 35, 5.5, 2.5);
+                    }
+                }
+                case 62 -> {
+                    if (level.getEntity(BEAST_IDS[0]) instanceof arcanum.mob.HoneyBruin b) {
+                        var cub = arcanum.core.Reg.HONEY_BRUIN.get().create(level);
+                        if (cub != null) {
+                            cub.setBaby(true);
+                            cub.moveTo(b.getX() + 2.2, b.getY(), b.getZ() + 1.6, 25f, 0f);
+                            cub.setYHeadRot(25f);
+                            cub.setYBodyRot(25f);
+                            cub.setNoAi(true);
+                            level.addFreshEntity(cub);
+                        }
+                        view(sp, b, 30, 6.0, 0.8);
+                    }
+                }
+                case 63 -> {
+                    level.setDayTime(18000);
+                    var c = beastCenter;
+                    lookFrom(sp, c.getX() + 20.5, c.getY() + 9, c.getZ() + 19, c.getX() + 20.5, c.getY() + 1.5, c.getZ());
+                }
+                case 64 -> {
+                    if (level.getEntity(BEAST_IDS[4]) instanceof arcanum.mob.MoonLynx l) {
+                        l.veil();
+                        view(sp, l, 35, 3.4, 0.5);
+                    }
+                }
+                case 100 -> server.tickRateManager().setTickRate(1f);
+                case 200 -> server.tickRateManager().setTickRate(20f);
+                default -> {
+                }
+            }
+        });
+    }
+
     // ---------- Матерь Слизи (п. 4.88) ----------
 
     /** Кадры вплотную: угол к взгляду, расстояние, высота точки взгляда над её ногами (Матерь — 3.6 блока). */
@@ -3974,6 +4225,234 @@ public final class DebugShots {
                 lookFrom(sp, c.getX() + 0.5, c.getY() + 1.8, c.getZ() + 9.0, c.getX() + 0.5, c.getY() + 0.6, c.getZ() + 4);
             }
         });
+    }
+
+    private static final String[] HONEY_VIEWS = {"overview", "tree", "puddle", "bells", "forest", "canopy"};
+    private static net.minecraft.core.BlockPos honeyAt, honeyShow;
+
+    /**
+     * Медовый лес (п. 4.102): 0 — ближайшая точка биома от далёкой точки (каждый запуск — новая: в созданных чанках лес
+     * прежней версии); 10 — зритель высоко над ней (чанки грузятся); 20+v — вид v из HONEY_VIEWS; 50 — витрина блоков на
+     * высоте 200; 51 — растения витрины вплотную. Всегда полдень и ясно.
+     */
+    private static void honeyStep(Minecraft mc, int step) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) return;
+        var uuid = mc.player.getUUID();
+        server.execute(() -> {
+            var sp = server.getPlayerList().getPlayer(uuid);
+            var o = server.overworld();
+            if (sp == null) return;
+            sp.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+            sp.removeAllEffects();
+            o.setDayTime(6000);
+            o.setWeatherParameters(12000, 0, false, false);
+            if (step == 0) {
+                long t = System.currentTimeMillis() / 1000;
+                var from = new net.minecraft.core.BlockPos(20000 + (int) (t % 97) * 2048, 80, 20000 + (int) (t / 97 % 97) * 2048);
+                var found = o.findClosestBiome3d(h -> h.is(arcanum.world.honey.HoneyForest.BIOME), from, 12800, 32, 64);
+                honeyAt = found == null ? null : found.getFirst();
+                ArcanumMod.LOG.info("Arcanum debug: honey forest search from {} found {}", from, honeyAt);
+                if (honeyAt != null) {
+                    // найденная точка — край биома; взять самую «глубокую» точку сетки 33×33 (шаг 16): больше всего медовых соседей в ±48
+                    int N = 33;
+                    boolean[][] in = new boolean[N][N];
+                    for (int i = 0; i < N; i++)
+                        for (int j = 0; j < N; j++)
+                            in[i][j] = o.getBiome(honeyAt.offset((i - N / 2) * 16, 0, (j - N / 2) * 16)).is(arcanum.world.honey.HoneyForest.BIOME);
+                    int best = -1, bi = N / 2, bj = N / 2;
+                    for (int i = 0; i < N; i++)
+                        for (int j = 0; j < N; j++) {
+                            if (!in[i][j]) continue;
+                            int k = 0;
+                            for (int a = Math.max(0, i - 3); a <= Math.min(N - 1, i + 3); a++)
+                                for (int b = Math.max(0, j - 3); b <= Math.min(N - 1, j + 3); b++) if (in[a][b]) k++;
+                            if (k > best) { best = k; bi = i; bj = j; }
+                        }
+                    honeyAt = honeyAt.offset((bi - N / 2) * 16, 0, (bj - N / 2) * 16);
+                    ArcanumMod.LOG.info("Arcanum debug: honey forest centre {} ({} of 49)", honeyAt, best);
+                }
+                return;
+            }
+            if (honeyAt == null) return;
+            if (step == 10) {
+                // в глубь биома: найденная точка — его край
+                sp.teleportTo(o, honeyAt.getX() + 0.5, 180, honeyAt.getZ() + 0.5, 0f, 90f);
+                return;
+            }
+            if (step >= 20 && step < 20 + HONEY_VIEWS.length) {
+                String view = HONEY_VIEWS[step - 20];
+                var c = honeyAt;
+                var R = new Object() {
+                    int top(int x, int z) {
+                        return o.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x, z);
+                    }
+                    int ground(int x, int z) {
+                        return o.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+                    }
+                    boolean honey(net.minecraft.core.BlockPos p) {
+                        return o.getBiome(p).is(arcanum.world.honey.HoneyForest.BIOME);
+                    }
+                    /** Ближайший к центру блок по условию в столбцах до 56 блоков, по высоте от земли −2 до верха кроны. */
+                    net.minecraft.core.BlockPos find(java.util.function.Predicate<net.minecraft.core.BlockPos> ok) {
+                        return find(ok, 2);
+                    }
+                    /** То же с шагом по столбцам step (1 — для редкого и мелкого: цветы). */
+                    net.minecraft.core.BlockPos find(java.util.function.Predicate<net.minecraft.core.BlockPos> ok, int step) {
+                        return find(ok, step, 56);
+                    }
+                    net.minecraft.core.BlockPos find(java.util.function.Predicate<net.minecraft.core.BlockPos> ok, int step, int radius) {
+                        for (int r = 0; r <= radius; r += step)
+                            for (int dx = -r; dx <= r; dx += step)
+                                for (int dz = -r; dz <= r; dz += step) {
+                                    if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
+                                    int x = c.getX() + dx, z = c.getZ() + dz;
+                                    for (int y = top(x, z); y >= ground(x, z) - 2; y--) {
+                                        var p = new net.minecraft.core.BlockPos(x, y, z);
+                                        if (ok.test(p) && honey(p) && (want == null || camFor(net.minecraft.world.phys.Vec3.atCenterOf(p), want[0], want[1]) != null)) return p;
+                                    }
+                                }
+                        return null;
+                    }
+                    /** Если задано — find берёт только цели, на которые есть чистый обзор с круга {d, h} (первая попавшаяся могла быть зажата). */
+                    double[] want;
+                    /** Первая точка круга (радиус d, высота h над целью) с чистым обзором или null. */
+                    net.minecraft.world.phys.Vec3 camFor(net.minecraft.world.phys.Vec3 target, double d, double h) {
+                        for (int a = 0; a < 16; a++) {
+                            double ang = a * Math.PI / 8 + 0.4;
+                            var cam = new net.minecraft.world.phys.Vec3(target.x + Math.cos(ang) * d, target.y + h, target.z + Math.sin(ang) * d);
+                            var bp = net.minecraft.core.BlockPos.containing(cam);
+                            if (o.getBlockState(bp).isAir() && clearView(o, cam, target)) return cam;
+                        }
+                        return null;
+                    }
+                    /** Встать на первую точку круга (радиус d, высота h над целью) с чистым обзором. */
+                    boolean aim(net.minecraft.world.phys.Vec3 target, double d, double h) {
+                        var cam = camFor(target, d, h);
+                        if (cam == null) return false;
+                        lookFrom(sp, cam.x, cam.y, cam.z, target.x, target.y, target.z);
+                        return true;
+                    }
+                };
+                boolean ok = false;
+
+                switch (view) {
+                    case "overview" -> {
+                        var t = new net.minecraft.world.phys.Vec3(c.getX() + 0.5, R.top(c.getX(), c.getZ()), c.getZ() + 0.5);
+                        ok = R.aim(t, 42, 26);
+                    }
+                    case "tree" -> {
+                        R.want = new double[]{5.5, 0.6};
+                        var p = R.find(q -> o.getBlockState(q).is(arcanum.core.Reg.AMBER_CLUSTER.get()));
+                        if (p != null) ok = R.aim(net.minecraft.world.phys.Vec3.atCenterOf(p), 5.5, 0.6);
+                    }
+                    case "puddle" -> {
+                        R.want = new double[]{8, 6};
+                        var p = R.find(q -> o.getBlockState(q).is(net.minecraft.world.level.block.Blocks.HONEY_BLOCK)
+                                && o.getBlockState(q.above()).canBeReplaced(), 2, 120);
+                        if (p != null) ok = R.aim(net.minecraft.world.phys.Vec3.atCenterOf(p), 8, 6);
+                    }
+                    case "bells" -> {
+                        R.want = new double[]{3.2, 1.2};
+                        var p = R.find(q -> o.getBlockState(q).is(arcanum.core.Reg.HONEY_BELL.get()), 1, 80);
+                        if (p != null) ok = R.aim(net.minecraft.world.phys.Vec3.atCenterOf(p), 3.2, 1.2);
+                    }
+                    case "forest" -> {
+                        // лес изнутри: на земле, взгляд вдаль на высоте груди
+                        var p = R.find(q -> o.getBlockState(q.below()).is(net.minecraft.world.level.block.Blocks.GRASS_BLOCK)
+                                && q.getY() == R.ground(q.getX(), q.getZ()) && o.getBlockState(q.above(3)).isAir());
+                        if (p != null) {
+                            for (int a = 0; a < 8 && !ok; a++) {
+                                double ang = a * Math.PI / 4;
+                                var cam = new net.minecraft.world.phys.Vec3(p.getX() + 0.5, p.getY() + 1.7, p.getZ() + 0.5);
+                                var t = cam.add(Math.cos(ang) * 14, 1.5, Math.sin(ang) * 14);
+                                if (clearView(o, cam, cam.lerp(t, 0.5))) {
+                                    lookFrom(sp, cam.x, cam.y, cam.z, t.x, t.y, t.z);
+                                    ok = true;
+                                }
+                            }
+                        }
+                    }
+                    case "canopy" -> {
+                        // кроны снизу: с земли под кроной (над головой воздух на 3 блока), вверх наискосок на листву
+                        var p = R.find(q -> o.getBlockState(q).is(arcanum.core.Reg.HONEY_LEAVES.get())
+                                && o.getBlockState(q.below()).isAir() && o.getBlockState(q.below(2)).isAir());
+                        if (p != null) {
+                            for (int a = 0; a < 12 && !ok; a++) {
+                                double ang = a * Math.PI / 6;
+                                int x = p.getX() + (int) Math.round(Math.cos(ang) * 4), z = p.getZ() + (int) Math.round(Math.sin(ang) * 4);
+                                int g = R.ground(x, z);
+                                var cam = new net.minecraft.world.phys.Vec3(x + 0.5, g + 1.6, z + 0.5);
+                                var bp = net.minecraft.core.BlockPos.containing(cam);
+                                if (!o.getBlockState(bp).isAir() || !o.getBlockState(bp.above()).isAir()) continue;
+                                var t = net.minecraft.world.phys.Vec3.atCenterOf(p.below());
+                                if (!clearView(o, cam, t)) continue;
+                                lookFrom(sp, cam.x, cam.y, cam.z, t.x, t.y + 0.5, t.z);
+                                ok = true;
+                            }
+                        }
+                    }
+                    default -> { }
+                }
+                ArcanumMod.LOG.info("Arcanum debug: honey view {} {}", view, ok ? "ok" : "NOT FOUND");
+                return;
+            }
+            if (step == 50) {
+                var c = new net.minecraft.core.BlockPos(honeyAt.getX(), 200, honeyAt.getZ() - 80);
+                honeyShow = c;
+                buildHoneyShowcase(o, c);
+                lookFrom(sp, c.getX() + 0.5, c.getY() + 3.2, c.getZ() + 11.5, c.getX() + 0.5, c.getY() + 0.5, c.getZ() + 2);
+                return;
+            }
+            if (step == 51 && honeyShow != null) {
+                var c = honeyShow;
+                lookFrom(sp, c.getX() + 0.5, c.getY() + 1.8, c.getZ() + 8.5, c.getX() + 0.5, c.getY() + 0.6, c.getZ() + 4);
+            }
+        });
+    }
+
+    /** Витрина медового леса: ряд полных блоков, ступени и плита, ряд трав на дёрне, ствол с янтарём по бокам. */
+    private static void buildHoneyShowcase(net.minecraft.server.level.ServerLevel o, net.minecraft.core.BlockPos c) {
+        var R = new Object() {
+            void set(int dx, int dy, int dz, net.minecraft.world.level.block.state.BlockState s) {
+                o.setBlock(c.offset(dx, dy, dz), s, 3);
+            }
+        };
+
+        for (int dx = -7; dx <= 7; dx++) for (int dz = -2; dz <= 6; dz++) {
+            R.set(dx, -1, dz, arcanum.core.Reg.HONEYWOOD_PLANKS.get().defaultBlockState());
+            for (int dy = 0; dy <= 6; dy++) R.set(dx, dy, dz, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+        }
+        net.minecraft.world.level.block.Block[] full = {arcanum.core.Reg.HONEYWOOD_LOG.get(), arcanum.core.Reg.HONEYWOOD_PLANKS.get(),
+                arcanum.core.Reg.HONEY_LEAVES.get(), arcanum.core.Reg.AMBER_BLOCK.get(), net.minecraft.world.level.block.Blocks.HONEY_BLOCK,
+                net.minecraft.world.level.block.Blocks.HONEYCOMB_BLOCK, net.minecraft.world.level.block.Blocks.BEE_NEST};
+        for (int i = 0; i < full.length; i++) {
+            var s = full[i].defaultBlockState();
+            if (s.hasProperty(net.minecraft.world.level.block.LeavesBlock.PERSISTENT)) s = s.setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, true);
+            if (s.hasProperty(net.minecraft.world.level.block.BeehiveBlock.FACING)) s = s.setValue(net.minecraft.world.level.block.BeehiveBlock.FACING, net.minecraft.core.Direction.SOUTH);
+            R.set(i * 2 - 6, 0, 0, s);
+        }
+        var north = net.minecraft.core.Direction.NORTH;
+        R.set(-3, 0, 2, arcanum.core.Reg.HONEYWOOD_STAIRS.get().defaultBlockState().setValue(net.minecraft.world.level.block.StairBlock.FACING, north));
+        R.set(-1, 0, 2, arcanum.core.Reg.HONEYWOOD_SLAB.get().defaultBlockState());
+        // ствол с янтарём: друзы на трёх сторонах
+        for (int dy = 0; dy <= 2; dy++) R.set(3, dy, 2, arcanum.core.Reg.HONEYWOOD_LOG.get().defaultBlockState());
+        R.set(3, 3, 2, arcanum.core.Reg.HONEY_LEAVES.get().defaultBlockState().setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, true));
+        for (var d : new net.minecraft.core.Direction[]{net.minecraft.core.Direction.SOUTH, net.minecraft.core.Direction.EAST, net.minecraft.core.Direction.WEST})
+            R.set(3 + d.getStepX(), 1, 2 + d.getStepZ(), arcanum.core.Reg.AMBER_CLUSTER.get().defaultBlockState()
+                    .setValue(net.minecraft.world.level.block.AmethystClusterBlock.FACING, d));
+        net.minecraft.world.level.block.Block[] plants = {arcanum.core.Reg.HONEYWOOD_SAPLING.get(), arcanum.core.Reg.HONEY_BELL.get(),
+                arcanum.core.Reg.HONEY_BELL.get(), net.minecraft.world.level.block.Blocks.SUNFLOWER};
+        for (int i = 0; i < plants.length; i++) {
+            R.set(i * 2 - 4, -1, 4, net.minecraft.world.level.block.Blocks.GRASS_BLOCK.defaultBlockState());
+            var s = plants[i].defaultBlockState();
+            if (plants[i] == net.minecraft.world.level.block.Blocks.SUNFLOWER) {
+                R.set(i * 2 - 4, 0, 4, s);
+                R.set(i * 2 - 4, 1, 4, s.setValue(net.minecraft.world.level.block.DoublePlantBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER));
+            } else R.set(i * 2 - 4, 0, 4, s);
+        }
+        R.set(-6, 0, 4, arcanum.core.Reg.POTTED_HONEY_BELL.get().defaultBlockState());
+        R.set(5, 0, 4, arcanum.core.Reg.POTTED_HONEYWOOD_SAPLING.get().defaultBlockState());
     }
 
     private static final String[] BUILD_KINDS = {"hamlet", "tower", "castle", "ruins"};

@@ -1574,6 +1574,470 @@ def s_lurker_step(rng):
                       (thud(0.15, 140, 70), 0, 0.4)), 0.45, 0.05)
 
 
+# ---------- Звери дальних земель (п. 4.102) ----------
+
+def wing_buzz(dur, rng, f0, env, rough=0.3):
+    """Жужжание надкрыльев: узкие импульсы (зубья пилы) с дрожью частоты, сквозь две жёсткие форманты хитина."""
+    n = int(dur * SR)
+    f = curve(n, f0) * (1 + 0.02 * normalize(band(noise(n, rng), 3, 18), 1))
+    ph = np.cumsum(f) / SR
+    saw = 2 * (ph % 1) - 1
+    x = formant_filter(saw, [(rng.uniform(900, 1300), 400, 1.0), (rng.uniform(2600, 3400), 900, 0.6)])
+    x = normalize(x, 1) * (1 + rough * normalize(band(noise(n, rng), 20, 60), 1))
+    return x * curve(n, env)
+
+
+def chitin(freq, rng, dur=0.08):
+    """Щелчок хитина: короткий сухой треск-«ток» с полым призвуком."""
+    n = int(dur * SR)
+    return (normalize(band(noise(n, rng), freq * 0.6, freq * 2.5), 1) * decay(n, dur * 0.18)
+            + metal(freq, dur, rng, dur * 0.3) * 0.5)
+
+
+def snow_crunch(dur, rng, grains=26):
+    """Хруст наста: плотная осыпь щелчков в средних частотах поверх сжатого шороха."""
+    n = int(dur * SR)
+    body = normalize(band(noise(n, rng), 600, 4500), 1) * curve(n, [(0, 0), (0.08, 1), (0.5, 0.6), (1, 0)])
+    return body * 0.5 + crackle(dur, rng, grains, 900, 5000, dur * 0.6) * 0.8
+
+
+def splash(dur, rng, lo=500, hi=5000, drops=6):
+    n = int(dur * SR)
+    burst = normalize(band(noise(n, rng), lo, hi), 1) * curve(n, [(0, 0), (0.04, 1), (0.3, 0.4), (1, 0)])
+    return burst + bubbles(dur, rng, drops, 300, 900, (0.02, 0.06)) * 0.5
+
+
+def flaps(count, rng, period, lo=180, hi=1600):
+    """Мах больших крыльев: глухие воздушные толчки с коротким «фф» на взмахе."""
+    parts = []
+    for k in range(count):
+        d = period * 0.85
+        push = normalize(band(noise(int(d * SR), rng), lo, hi), 1) * curve(int(d * SR), [(0, 0), (0.25, 1), (1, 0)])
+        parts.append((push + thud(d, 110, 60) * 0.4, k * period * rng.uniform(0.95, 1.05), 1 - 0.1 * k))
+    return mix(*parts)
+
+
+def purr(dur, rng, f=26, rate=1.6, size=1.3):
+    """Мурлыканье: очень низкое дрожащее горло, громче на вдохе и выдохе (раз в ~0,6 с)."""
+    n = int(dur * SR)
+    x = voice(dur, rng, [(0, f), (1, f * 0.95)], [(0, "u"), (0.5, "o"), (1, "u")], size=size, oq=0.3, jitter=0.06,
+              shimmer=0.2, breath=0.5, env=[(0, 0), (0.08, 1), (0.9, 1), (1, 0)])
+    am = 0.35 + 0.65 * np.abs(np.sin(np.pi * rate * np.arange(n) / SR + rng.random()))
+    return x * am
+
+
+def hiss_noise(dur, rng, env=((0, 0), (0.06, 1), (0.6, 0.8), (1, 0))):
+    n = int(dur * SR)
+    return normalize(band(noise(n, rng), 2200, 9500), 1) * curve(n, list(env))
+
+
+# --- Медовик: большой мирный зверь медового леса ---
+
+@sfx("entity.honey_bruin.ambient", 4)
+def s_bruin_ambient(rng):
+    """Добродушное ворчание с закрытым ртом и пара шумных вдохов носом."""
+    d = rng.uniform(0.9, 1.4)
+    hum = voice(d, rng, [(0, 85), (0.4, rng.uniform(100, 118)), (1, 80)], [(0, "u"), (0.5, "o"), (1, "u")], size=2.1,
+                oq=0.6, jitter=0.025, sub=0.25, growl=0.2, breath=0.2, nasal=0.8, env=[(0, 0), (0.15, 1), (0.7, 0.8), (1, 0)])
+    sniffs = [(breath_noise(0.09, rng, 900, 5000, [(0, 0), (0.2, 1), (1, 0)]), d + 0.08 + k * 0.16, 0.3) for k in range(rng.integers(0, 3))]
+    return finish(mix((hum, 0, 0.9), *sniffs), 0.6, 0.2, room=0.9)
+
+
+@sfx("entity.honey_bruin.hurt", 3)
+def s_bruin_hurt(rng):
+    x = voice(0.45, rng, [(0, 180), (0.25, rng.uniform(240, 280)), (1, 130)], [(0, "o"), (0.3, "a"), (1, "o")], size=1.9,
+              oq=0.5, jitter=0.04, sub=0.35, growl=0.5, breath=0.3, env=[(0, 0), (0.07, 1), (0.6, 0.5), (1, 0)])
+    return finish(x, 0.78, 0.15)
+
+
+@sfx("entity.honey_bruin.death")
+def s_bruin_death(rng):
+    moan = voice(2.0, rng, [(0, 200), (0.25, 150), (1, 50)], [(0, "a"), (0.4, "o"), (1, "u")], size=2.0, oq=0.6,
+                 jitter=0.05, sub=0.4, growl=0.5, breath=0.35, env=[(0, 0), (0.05, 1), (0.6, 0.55), (1, 0)])
+    exhale = breath_noise(1.0, rng, 200, 1600, [(0, 0), (0.2, 1), (1, 0)])
+    return finish(mix((moan, 0, 1.0), (exhale, 1.5, 0.35), (thud(0.5, 85, 35), 1.7, 0.7)), 0.82, 0.3, room=1.2)
+
+
+@sfx("entity.honey_bruin.step", 4)
+def s_bruin_step(rng):
+    rustle = normalize(band(noise(int(0.2 * SR), rng), 1500, 6000), 1) * curve(int(0.2 * SR), [(0, 0), (0.1, 1), (1, 0)])
+    return finish(mix((thud(0.28, rng.uniform(70, 85), 38), 0, 1.0), (rustle, 0.01, 0.12)), 0.5, 0.05)
+
+
+@sfx("entity.honey_bruin.roar", 2)
+def s_bruin_roar(rng):
+    """Встаёт на дыбы и ревёт: рык в два горла (второе — октавой ниже), тон взлетает и опадает, гулкая поляна."""
+    d = rng.uniform(1.5, 1.8)
+    pts = [(0, 110), (0.2, rng.uniform(185, 205)), (0.7, 170), (1, 85)]
+    path = [(0, "r"), (0.15, "a"), (0.75, "a"), (1, "o")]
+    env = [(0, 0), (0.12, 1), (0.75, 0.85), (1, 0)]
+    a = voice(d, rng, pts, path, size=2.2, oq=0.45, jitter=0.03, shimmer=0.12, sub=0.4, growl=0.9, breath=0.35, env=env)
+    b = voice(d, rng, [(t, v / 2) for t, v in pts], path, size=2.6, oq=0.5, sub=0.5, growl=1.0, breath=0.2, env=env)
+    return finish(mix((a, 0, 1.0), (b, 0.02, 0.55)), 0.92, 0.4, room=1.8)
+
+
+@sfx("entity.honey_bruin.growl", 2)
+def s_bruin_growl(rng):
+    """Низкое предупреждающее рычание: хрип с рваной амплитудой."""
+    d = rng.uniform(1.0, 1.4)
+    x = voice(d, rng, [(0, 70), (0.5, rng.uniform(80, 90)), (1, 68)], [(0, "r"), (0.5, "o"), (1, "r")], size=2.3, oq=0.5,
+              jitter=0.05, shimmer=0.2, sub=0.5, growl=1.0, breath=0.3, env=[(0, 0), (0.2, 1), (0.8, 0.9), (1, 0)])
+    return finish(x, 0.75, 0.2)
+
+
+@sfx("entity.honey_bruin.swipe", 2)
+def s_bruin_swipe(rng):
+    grunt = voice(0.3, rng, [(0, 160), (1, 120)], [(0, "a"), (1, "o")], size=2.0, oq=0.5, sub=0.4, growl=0.6,
+                  env=[(0, 0), (0.1, 1), (1, 0)])
+    return finish(mix((whoosh(0.4, rng, 280, 1500), 0, 0.8), (grunt, 0.02, 0.6)), 0.7, 0.12)
+
+
+@sfx("entity.honey_bruin.throw", 2)
+def s_bruin_throw(rng):
+    """Зачерпнул мёд и швырнул: вязкий отрыв, натужное «хх» и свист кома."""
+    heave = voice(0.4, rng, [(0, 120), (0.4, 170), (1, 110)], [(0, "o"), (0.4, "a"), (1, "a")], size=2.0, oq=0.5, sub=0.4,
+                  growl=0.7, breath=0.5, env=[(0, 0), (0.3, 1), (1, 0)])
+    tear = squelch(0.3, rng, 150, 1200, 0.8) * curve(int(0.3 * SR), [(0, 0), (0.2, 1), (1, 0)])
+    return finish(mix((tear, 0, 0.6), (heave, 0.1, 0.8), (whoosh(0.45, rng, 1200, 400), 0.3, 0.6)), 0.75, 0.15)
+
+
+@sfx("entity.honey_bruin.splat", 2)
+def s_bruin_splat(rng):
+    """Ком мёда разбивается: густой липкий шлепок с тянущимся хвостом."""
+    n = int(0.6 * SR)
+    goo = squelch(0.6, rng, 120, 1500, 1.0) * curve(n, [(0, 0), (0.03, 1), (0.3, 0.45), (1, 0)])
+    return finish(mix((goo, 0, 1.0), (thud(0.25, 150, 70), 0, 0.6)), 0.72, 0.12)
+
+
+@sfx("entity.honey_bruin.sniff", 3)
+def s_bruin_sniff(rng):
+    """Принюхивается: три-пять коротких втягиваний носом."""
+    parts = []
+    t = 0.0
+    for _ in range(rng.integers(3, 6)):
+        d = rng.uniform(0.07, 0.11)
+        parts.append((breath_noise(d, rng, 700, 4500, [(0, 0), (0.3, 1), (1, 0)]), t, rng.uniform(0.6, 1.0)))
+        t += d + rng.uniform(0.04, 0.09)
+    return finish(mix(*parts), 0.5, 0.1)
+
+
+@sfx("entity.honey_bruin.lick", 2)
+def s_bruin_lick(rng):
+    """Лакомится мёдом из гнезда: влажные причмокивания и довольное «ммм»."""
+    parts = [(squelch(0.14, rng, 400, 2500, 0.5) * decay(int(0.14 * SR), 0.05), k * rng.uniform(0.22, 0.3), 0.7) for k in range(3)]
+    mm = voice(0.6, rng, [(0, 120), (0.5, 135), (1, 110)], [(0, "u"), (1, "u")], size=2.0, oq=0.65, nasal=1.2, breath=0.1,
+               env=[(0, 0), (0.2, 1), (1, 0)])
+    return finish(mix(*parts, (mm, 0.8, 0.6)), 0.6, 0.15)
+
+
+@sfx("entity.honey_bruin.content", 2)
+def s_bruin_content(rng):
+    """Сытое урчание и долгий выдох — подобрел."""
+    d = 1.4
+    rumble = voice(d, rng, [(0, 95), (0.3, 118), (0.7, 108), (1, 88)], [(0, "o"), (0.5, "u"), (1, "u")], size=2.1, oq=0.7,
+                   jitter=0.02, sub=0.2, nasal=1.0, breath=0.15, vib=(4.5, 0.02), env=[(0, 0), (0.2, 1), (0.8, 0.8), (1, 0)])
+    sigh = breath_noise(0.8, rng, 250, 2000, [(0, 0), (0.15, 1), (1, 0)])
+    return finish(mix((rumble, 0, 0.9), (sigh, d - 0.3, 0.3)), 0.6, 0.25, room=1.0)
+
+
+# --- Солнечный скарабей: катает сияющий шар ---
+
+@sfx("entity.sun_scarab.ambient", 4)
+def s_scarab_ambient(rng):
+    """Сухой стрекот жвал и короткое жужжание надкрыльев."""
+    d = rng.uniform(0.5, 0.8)
+    clicks = [(chitin(rng.uniform(2200, 3400), rng, 0.04), k / rng.uniform(16, 24), rng.uniform(0.4, 0.9))
+              for k in range(int(d * 14))]
+    bz = wing_buzz(0.35, rng, [(0, 170), (1, 190)], [(0, 0), (0.2, 1), (1, 0)])
+    return finish(mix(*clicks, (bz, d * rng.uniform(0.3, 0.8), 0.35 * rng.random())), 0.45, 0.15)
+
+
+@sfx("entity.sun_scarab.hurt", 3)
+def s_scarab_hurt(rng):
+    crack = chitin(rng.uniform(1300, 1800), rng, 0.12)
+    squeak = voice(0.22, rng, [(0, 650), (0.3, 820), (1, 520)], [(0, "e"), (1, "i")], size=0.6, oq=0.4, jitter=0.04,
+                   breath=0.4, env=[(0, 0), (0.1, 1), (1, 0)])
+    return finish(mix((crack, 0, 0.9), (squeak, 0.03, 0.6), (crackle(0.25, rng, 8, 2000, 7000, 0.1), 0, 0.4)), 0.7, 0.12)
+
+
+@sfx("entity.sun_scarab.death")
+def s_scarab_death(rng):
+    """Жужжание глохнет и падает, хитин трескается, шар гаснет с шипением."""
+    bz = wing_buzz(1.2, rng, [(0, 200), (1, 60)], [(0, 1), (0.6, 0.6), (1, 0)], rough=0.6)
+    fade = whoosh(1.0, rng, 4000, 600, env=((0, 0.8), (1, 0)))
+    return finish(mix((bz, 0, 0.7), (chitin(1500, rng, 0.15), 0.1, 0.8), (chitin(1100, rng, 0.15), 0.35, 0.6),
+                      (fade, 0.4, 0.35), (thud(0.3, 140, 60), 1.0, 0.6)), 0.78, 0.25)
+
+
+@sfx("entity.sun_scarab.step", 4)
+def s_scarab_step(rng):
+    taps = [(chitin(rng.uniform(2500, 3800), rng, 0.03), k * rng.uniform(0.045, 0.07), rng.uniform(0.4, 1.0)) for k in range(3)]
+    return finish(mix(*taps), 0.3, 0.03)
+
+
+@sfx("entity.sun_scarab.sleep", 2)
+def s_scarab_sleep(rng):
+    """Спит: медленное сонное гудение, то тише, то громче."""
+    d = 2.0
+    bz = wing_buzz(d, rng, [(0, 70), (1, 64)], [(0, 0), (0.3, 0.8), (0.5, 0.4), (0.8, 0.8), (1, 0)], rough=0.1)
+    return finish(lowpass(bz, 1400), 0.25, 0.2)
+
+
+@sfx("entity.sun_scarab.buzz", 3)
+def s_scarab_buzz(rng):
+    """Раскрывает надкрылья: жужжание набирает тон."""
+    d = rng.uniform(0.7, 1.0)
+    bz = wing_buzz(d, rng, [(0, 150), (0.3, rng.uniform(210, 240)), (1, 220)], [(0, 0), (0.15, 1), (0.85, 0.9), (1, 0)])
+    return finish(mix((bz, 0, 1.0), (chitin(2600, rng, 0.05), 0, 0.5)), 0.6, 0.15)
+
+
+@sfx("entity.sun_scarab.flare", 2)
+def s_scarab_flare(rng):
+    """Шар вспыхивает: нарастающий солнечный гул, звонкий удар света и огненный хвост."""
+    d = 1.6
+    swell = whoosh(0.7, rng, 300, 5000, env=((0, 0), (0.9, 1), (1, 0.6)))
+    chime = mix((glass(midi(84), d, rng, 0.9, 1.2), 0, 0.7), (glass(midi(91), d, rng, 0.7, 1.0), 0.01, 0.45),
+                (fm_bell(midi(72), d, 3.0, 1.41, 0.5), 0, 0.5))
+    burn = fire(1.0, rng, 0.8, 18) * curve(int(1.0 * SR), [(0, 0), (0.1, 1), (1, 0)])
+    return finish(mix((swell, 0, 0.6), (chime, 0.6, 0.9), (burn, 0.62, 0.5), (thud(0.4, 160, 60), 0.6, 0.5)), 0.88, 0.45, room=1.6)
+
+
+@sfx("entity.sun_scarab.ram", 2)
+def s_scarab_ram(rng):
+    """Разгоняется: жужжание взлетает, лапки скребут землю."""
+    bz = wing_buzz(0.9, rng, [(0, 140), (1, 320)], [(0, 0), (0.3, 1), (1, 0.8)], rough=0.4)
+    scrape = normalize(band(noise(int(0.6 * SR), rng), 1200, 5000), 1) * curve(int(0.6 * SR), [(0, 0), (0.2, 1), (1, 0)])
+    return finish(mix((bz, 0, 0.9), (scrape, 0.05, 0.35), (crackle(0.6, rng, 12, 1500, 6000, 0.4), 0, 0.4)), 0.75, 0.15)
+
+
+@sfx("entity.sun_scarab.ram_hit", 2)
+def s_scarab_ram_hit(rng):
+    return finish(mix((chitin(rng.uniform(900, 1200), rng, 0.2), 0, 1.0), (thud(0.4, 170, 55), 0, 0.9),
+                      (crackle(0.4, rng, 10, 1500, 6000, 0.15), 0.01, 0.5)), 0.85, 0.2)
+
+
+# --- Инеевый олень: снежные равнины, морозное дыхание ---
+
+@sfx("entity.frost_stag.ambient", 4)
+def s_stag_ambient(rng):
+    """Тихий низкий зов и выдох паром."""
+    d = rng.uniform(0.5, 0.8)
+    call = voice(d, rng, [(0, 150), (0.3, rng.uniform(190, 215)), (1, 140)], [(0, "o"), (0.4, "e"), (1, "o")], size=1.5,
+                 oq=0.55, jitter=0.02, sub=0.15, breath=0.3, nasal=0.4, env=[(0, 0), (0.15, 1), (0.6, 0.8), (1, 0)])
+    puff = breath_noise(0.4, rng, 1200, 7000, [(0, 0), (0.1, 1), (1, 0)])
+    return finish(mix((call, 0, 0.85), (puff, d + 0.05, 0.25)), 0.55, 0.25, room=1.2)
+
+
+@sfx("entity.frost_stag.hurt", 3)
+def s_stag_hurt(rng):
+    x = voice(0.4, rng, [(0, 330), (0.2, rng.uniform(430, 480)), (1, 260)], [(0, "a"), (0.3, "e"), (1, "o")], size=1.3,
+              oq=0.45, jitter=0.04, sub=0.2, breath=0.4, env=[(0, 0), (0.06, 1), (0.6, 0.5), (1, 0)])
+    return finish(x, 0.75, 0.15)
+
+
+@sfx("entity.frost_stag.death")
+def s_stag_death(rng):
+    cry = voice(1.6, rng, [(0, 420), (0.2, 360), (1, 120)], [(0, "a"), (0.4, "e"), (1, "o")], size=1.4, oq=0.5, jitter=0.05,
+                sub=0.3, breath=0.4, env=[(0, 0), (0.05, 1), (0.6, 0.5), (1, 0)])
+    exhale = breath_noise(1.2, rng, 1500, 8000, [(0, 0), (0.2, 1), (1, 0)])
+    return finish(mix((cry, 0, 1.0), (exhale, 1.0, 0.35), (thud(0.4, 100, 45), 1.3, 0.6),
+                      (shatter(0.8, rng, 8, 2500, 5000), 1.35, 0.25)), 0.8, 0.35, room=1.4)
+
+
+@sfx("entity.frost_stag.step", 4)
+def s_stag_step(rng):
+    return finish(mix((snow_crunch(0.22, rng), 0, 0.8), (thud(0.15, rng.uniform(140, 170), 80), 0, 0.5)), 0.42, 0.04)
+
+
+@sfx("entity.frost_stag.snort", 3)
+def s_stag_snort(rng):
+    """Фыркает: два резких выдоха носом, второй слабее."""
+    a = breath_noise(0.22, rng, 400, 3500, [(0, 0), (0.05, 1), (1, 0)])
+    b = breath_noise(0.16, rng, 500, 3500, [(0, 0), (0.05, 1), (1, 0)])
+    flap = voice(0.15, rng, [(0, 90), (1, 80)], [(0, "u"), (1, "u")], size=1.6, oq=0.3, jitter=0.1, breath=0.8,
+                 env=[(0, 0), (0.1, 1), (1, 0)])
+    return finish(mix((a, 0, 0.9), (flap, 0, 0.4), (b, 0.3, 0.6)), 0.6, 0.12)
+
+
+@sfx("entity.frost_stag.breath", 2)
+def s_stag_breath(rng):
+    """Морозное дыхание: долгий шипящий выдох и хрустальный звон замерзающего воздуха."""
+    d = 1.6
+    gust = breath_noise(d, rng, 1200, 9000, [(0, 0), (0.12, 1), (0.7, 0.8), (1, 0)])
+    low = breath_noise(d, rng, 200, 1200, [(0, 0), (0.1, 1), (1, 0)])
+    parts = [(gust, 0, 0.8), (low, 0, 0.35)]
+    for k in range(10):
+        parts.append((glass(rng.uniform(2400, 4200), 0.5, rng, 0.12, 0.6), 0.2 + k * rng.uniform(0.1, 0.14), rng.uniform(0.1, 0.25)))
+    return finish(mix(*parts), 0.72, 0.4, room=1.4)
+
+
+@sfx("entity.frost_stag.ram", 2)
+def s_stag_ram(rng):
+    """Бросается: фырк, частый стук копыт по насту, рассечённый воздух."""
+    parts = [(breath_noise(0.2, rng, 400, 3500, [(0, 0), (0.05, 1), (1, 0)]), 0, 0.7)]
+    for k in range(5):
+        parts.append((mix((snow_crunch(0.14, rng, 10), 0, 0.6), (thud(0.12, 150, 70), 0, 1.0)), 0.15 + k * 0.13, 0.7))
+    parts.append((whoosh(0.6, rng, 300, 1600), 0.35, 0.5))
+    return finish(mix(*parts), 0.75, 0.15)
+
+
+@sfx("entity.frost_stag.ram_hit", 2)
+def s_stag_ram_hit(rng):
+    """Удар рогами: глухой костяной стук и осыпь инея."""
+    knock = thud(0.3, 240, 90) + normalize(band(noise(int(0.3 * SR), rng), 700, 3200), 1) * decay(int(0.3 * SR), 0.03)
+    return finish(mix((knock, 0, 1.0), (thud(0.4, 110, 45), 0, 0.7), (shatter(0.5, rng, 10, 2500, 5500), 0.02, 0.35)), 0.85, 0.2)
+
+
+# --- Туманная цапля: реки и болота ---
+
+@sfx("entity.mist_heron.ambient", 4)
+def s_heron_ambient(rng):
+    """Хриплое «фрак» — короткий гортанный крик, иногда два."""
+    parts = []
+    t = 0.0
+    for _ in range(rng.integers(1, 3)):
+        d = rng.uniform(0.25, 0.4)
+        f = rng.uniform(170, 210)
+        x = voice(d, rng, [(0, f * 1.15), (0.3, f), (1, f * 0.8)], [(0, "r"), (0.25, "a"), (1, "a")], size=1.1, oq=0.4,
+                  jitter=0.05, shimmer=0.15, sub=0.3, growl=0.7, breath=0.45, env=[(0, 0), (0.08, 1), (0.6, 0.7), (1, 0)])
+        parts.append((x, t, 1.0))
+        t += d + rng.uniform(0.15, 0.3)
+    return finish(mix(*parts), 0.55, 0.3, room=1.4)
+
+
+@sfx("entity.mist_heron.hurt", 3)
+def s_heron_hurt(rng):
+    x = voice(0.3, rng, [(0, 380), (0.2, rng.uniform(470, 520)), (1, 300)], [(0, "a"), (1, "e")], size=0.9, oq=0.4,
+              jitter=0.06, sub=0.3, growl=0.6, breath=0.5, env=[(0, 0), (0.06, 1), (1, 0)])
+    return finish(mix((x, 0, 1.0), (flutter(0.3, rng, 20, 400, 2000), 0.05, 0.3)), 0.72, 0.15)
+
+
+@sfx("entity.mist_heron.death")
+def s_heron_death(rng):
+    cry = voice(1.3, rng, [(0, 420), (0.2, 340), (1, 110)], [(0, "a"), (0.5, "a"), (1, "o")], size=1.0, oq=0.45,
+                jitter=0.06, sub=0.35, growl=0.6, breath=0.5, env=[(0, 0), (0.05, 1), (0.6, 0.5), (1, 0)])
+    return finish(mix((cry, 0, 1.0), (flutter(0.9, rng, 14, 250, 1800), 0.4, 0.4), (splash(0.5, rng), 1.1, 0.4)), 0.78, 0.35, room=1.4)
+
+
+@sfx("entity.mist_heron.step", 4)
+def s_heron_step(rng):
+    rustle = normalize(band(noise(int(0.12 * SR), rng), 1500, 6000), 1) * decay(int(0.12 * SR), 0.03)
+    return finish(mix((thud(0.1, rng.uniform(260, 320), 140), 0, 0.6), (rustle, 0, 0.2)), 0.3, 0.03)
+
+
+@sfx("entity.mist_heron.wade", 4)
+def s_heron_wade(rng):
+    """Шаг по воде: лапа выходит со стекающими каплями и тихо входит обратно."""
+    return finish(mix((splash(0.35, rng, 600, 4000, 4), 0, 0.6), (bubbles(0.3, rng, 3, 400, 900), 0.1, 0.3)), 0.38, 0.12)
+
+
+@sfx("entity.mist_heron.takeoff", 2)
+def s_heron_takeoff(rng):
+    """Взлетает: крик, первые тяжёлые махи (вода срывается с перьев) и уходящий шум крыльев."""
+    cry = voice(0.35, rng, [(0, 230), (0.3, 260), (1, 180)], [(0, "r"), (0.3, "a"), (1, "a")], size=1.1, oq=0.4, sub=0.3,
+                growl=0.7, breath=0.45, env=[(0, 0), (0.1, 1), (1, 0)])
+    w = flaps(5, rng, rng.uniform(0.26, 0.32))
+    return finish(mix((cry, 0, 0.8), (splash(0.4, rng), 0.05, 0.5), (w, 0.1, 0.9)), 0.78, 0.3, room=1.3)
+
+
+@sfx("entity.mist_heron.fish", 2)
+def s_heron_fish(rng):
+    """Удар клювом в воду: быстрый взмах шеи, всплеск и щелчок клюва."""
+    snap = chitin(rng.uniform(1800, 2400), rng, 0.05)
+    return finish(mix((whoosh(0.2, rng, 800, 2600), 0, 0.5), (splash(0.45, rng, 700, 6000, 5), 0.15, 0.9),
+                      (snap, 0.5, 0.6)), 0.7, 0.2)
+
+
+@sfx("entity.mist_heron.content", 2)
+def s_heron_content(rng):
+    """Довольно: мягкое воркующее курлыканье с дрожью."""
+    d = 0.9
+    x = voice(d, rng, [(0, 260), (0.4, 300), (1, 240)], [(0, "u"), (0.5, "o"), (1, "u")], size=1.0, oq=0.6, jitter=0.02,
+              breath=0.25, vib=(11.0, 0.05), env=[(0, 0), (0.2, 1), (0.8, 0.8), (1, 0)])
+    return finish(x, 0.5, 0.3, room=1.2)
+
+
+@sfx("entity.mist_heron.bless", 2)
+def s_heron_bless(rng):
+    """Благословение: туманный вздох и чистые колокольцы воды вверх по ладу."""
+    d = 2.0
+    mist = breath_noise(d, rng, 600, 5000, [(0, 0), (0.3, 1), (1, 0)])
+    parts = [(mist, 0, 0.4)]
+    for k, m in enumerate((72, 76, 79, 84)):
+        parts.append((glass(midi(m), 1.4, rng, 0.8, 0.8), 0.2 + k * 0.16, 0.5))
+    parts.append((bubbles(1.0, rng, 8, 500, 1200, (0.03, 0.07), (0.6, 1.4)), 0.3, 0.3))
+    return finish(mix(*parts), 0.7, 0.5, room=2.0)
+
+
+# --- Лунная рысь: ночная охотница из тени ---
+
+@sfx("entity.moon_lynx.ambient", 4)
+def s_lynx_ambient(rng):
+    """Низкое мурлыканье в темноте, иногда — короткое «мрр» с подъёмом."""
+    d = rng.uniform(1.2, 1.8)
+    parts = [(purr(d, rng, rng.uniform(24, 30)), 0, 0.8)]
+    if rng.random() < 0.5:
+        parts.append((voice(0.35, rng, [(0, 280), (0.6, 380), (1, 330)], [(0, "u"), (0.5, "r"), (1, "a")], size=1.0, oq=0.5,
+                            jitter=0.03, growl=0.4, breath=0.3, env=[(0, 0), (0.2, 1), (1, 0)]), d * 0.6, 0.45))
+    return finish(mix(*parts), 0.45, 0.25, room=1.0)
+
+
+@sfx("entity.moon_lynx.hurt", 3)
+def s_lynx_hurt(rng):
+    x = voice(0.35, rng, [(0, 450), (0.2, rng.uniform(650, 720)), (1, 400)], [(0, "a"), (0.4, "o"), (1, "u")], size=0.9,
+              oq=0.45, jitter=0.05, growl=0.5, breath=0.4, env=[(0, 0), (0.05, 1), (0.6, 0.5), (1, 0)])
+    return finish(mix((x, 0, 1.0), (hiss_noise(0.2, rng), 0, 0.3)), 0.72, 0.15)
+
+
+@sfx("entity.moon_lynx.death")
+def s_lynx_death(rng):
+    """Долгий падающий вой, растворяется в тени."""
+    howl = voice(1.6, rng, [(0, 600), (0.25, 520), (1, 150)], [(0, "a"), (0.4, "o"), (1, "u")], size=1.0, oq=0.5,
+                 jitter=0.05, growl=0.5, breath=0.4, vib=(6.0, 0.02), env=[(0, 0), (0.05, 1), (0.6, 0.5), (1, 0)])
+    fade = whoosh(1.0, rng, 3000, 300, env=((0, 0.6), (1, 0)))
+    return finish(mix((howl, 0, 1.0), (fade, 0.9, 0.35)), 0.8, 0.45, room=1.8)
+
+
+@sfx("entity.moon_lynx.step", 4)
+def s_lynx_step(rng):
+    pad = thud(0.08, rng.uniform(120, 160), 70)
+    rustle = normalize(band(noise(int(0.1 * SR), rng), 1200, 5000), 1) * decay(int(0.1 * SR), 0.025)
+    return finish(mix((pad, 0, 0.6), (rustle, 0, 0.12)), 0.18, 0.02)
+
+
+@sfx("entity.moon_lynx.veil", 2)
+def s_lynx_veil(rng):
+    """Растворяется во тьме: тихий обратный звон (нарастает к обрыву) и выдох, уходящий вниз."""
+    d = 1.2
+    ring = glass(midi(rng.choice([79, 81])), d, rng, 0.6, 0.8)[::-1] * curve(int(d * SR), [(0, 0), (0.85, 1), (1, 0)])
+    breath = whoosh(1.0, rng, 2400, 400, env=((0, 0), (0.3, 1), (1, 0)))
+    return finish(mix((ring, 0, 0.5), (breath, 0.4, 0.4)), 0.4, 0.45, room=1.6)
+
+
+@sfx("entity.moon_lynx.hiss", 3)
+def s_lynx_hiss(rng):
+    """Шипение на свету: резкий выдох сквозь зубы с рыком под ним."""
+    d = rng.uniform(0.6, 0.8)
+    growl = voice(d, rng, [(0, 110), (1, 95)], [(0, "r"), (1, "r")], size=1.2, oq=0.4, jitter=0.06, growl=1.0, sub=0.4,
+                  breath=0.6, env=[(0, 0), (0.1, 1), (0.7, 0.8), (1, 0)])
+    return finish(mix((hiss_noise(d, rng), 0, 0.9), (growl, 0, 0.45)), 0.72, 0.15)
+
+
+@sfx("entity.moon_lynx.pounce", 2)
+def s_lynx_pounce(rng):
+    """Прыжок из засады: сдавленный рык, свист и мягкий тяжёлый удар лап."""
+    snarl = voice(0.35, rng, [(0, 200), (0.3, 320), (1, 180)], [(0, "r"), (0.3, "a"), (1, "o")], size=1.1, oq=0.45,
+                  growl=0.9, sub=0.3, breath=0.5, env=[(0, 0), (0.1, 1), (1, 0)])
+    return finish(mix((snarl, 0, 0.9), (whoosh(0.4, rng, 400, 2200), 0.1, 0.6), (thud(0.25, 140, 60), 0.45, 0.8)), 0.8, 0.15)
+
+
+@sfx("entity.moon_lynx.swipe", 2)
+def s_lynx_swipe(rng):
+    """Удар лапой: короткий свист и скрежет когтей."""
+    scratch = crackle(0.25, rng, 18, 3000, 9000, 0.08)
+    return finish(mix((whoosh(0.28, rng, 900, 3200), 0, 0.7), (scratch, 0.1, 0.6)), 0.65, 0.1)
+
+
 # ---------- Голоса боссов (п. 4.101): раньше — ванильные голем, аллей, иссушитель, варден ----------
 
 def pluck(freq, dur, rng, bright=1.0, tail=0.8, inharm=0.0008):
@@ -2342,6 +2806,53 @@ SUBTITLES = {
     "entity.storm_wisp.nova": ("Грозовик разряжается", "Storm wisp discharges"),
     "entity.grove_keeper.root": ("Хранитель пускает корни", "Grove keeper takes root"),
     "entity.void_ray.pulse": ("Скат обрушивает волну", "Void ray pulses"),
+    # звери дальних земель (п. 4.102)
+    "entity.honey_bruin.ambient": ("Медовик ворчит", "Honey Bruin grumbles"),
+    "entity.honey_bruin.hurt": ("Медовик ранен", "Honey Bruin hurts"),
+    "entity.honey_bruin.death": ("Медовик гибнет", "Honey Bruin dies"),
+    "entity.honey_bruin.step": ("Тяжёлые шаги", "Heavy footsteps"),
+    "entity.honey_bruin.roar": ("Медовик ревёт", "Honey Bruin roars"),
+    "entity.honey_bruin.growl": ("Медовик рычит", "Honey Bruin growls"),
+    "entity.honey_bruin.swipe": ("Медовик бьёт лапой", "Honey Bruin swipes"),
+    "entity.honey_bruin.throw": ("Медовик швыряет мёд", "Honey Bruin hurls honey"),
+    "entity.honey_bruin.splat": ("Шлепок мёда", "Honey splats"),
+    "entity.honey_bruin.sniff": ("Медовик принюхивается", "Honey Bruin sniffs"),
+    "entity.honey_bruin.lick": ("Медовик лакомится", "Honey Bruin licks honey"),
+    "entity.honey_bruin.content": ("Медовик довольно урчит", "Honey Bruin rumbles happily"),
+    "entity.sun_scarab.ambient": ("Скарабей стрекочет", "Sun Scarab chitters"),
+    "entity.sun_scarab.hurt": ("Скарабей ранен", "Sun Scarab hurts"),
+    "entity.sun_scarab.death": ("Скарабей гибнет", "Sun Scarab dies"),
+    "entity.sun_scarab.step": ("Цокот лапок", "Clicking legs"),
+    "entity.sun_scarab.sleep": ("Скарабей дремлет", "Sun Scarab dozes"),
+    "entity.sun_scarab.buzz": ("Скарабей жужжит", "Sun Scarab buzzes"),
+    "entity.sun_scarab.flare": ("Солнечная вспышка", "Sun flares"),
+    "entity.sun_scarab.ram": ("Скарабей разгоняется", "Sun Scarab charges"),
+    "entity.sun_scarab.ram_hit": ("Удар рогом", "Horn strikes"),
+    "entity.frost_stag.ambient": ("Олень тихо трубит", "Frost Stag lows"),
+    "entity.frost_stag.hurt": ("Олень ранен", "Frost Stag hurts"),
+    "entity.frost_stag.death": ("Олень гибнет", "Frost Stag dies"),
+    "entity.frost_stag.step": ("Хруст копыт", "Hooves crunch"),
+    "entity.frost_stag.snort": ("Олень фыркает", "Frost Stag snorts"),
+    "entity.frost_stag.breath": ("Ледяное дыхание", "Frost breath"),
+    "entity.frost_stag.ram": ("Олень бросается", "Frost Stag charges"),
+    "entity.frost_stag.ram_hit": ("Удар рогами", "Antlers strike"),
+    "entity.mist_heron.ambient": ("Цапля курлычет", "Mist Heron calls"),
+    "entity.mist_heron.hurt": ("Цапля ранена", "Mist Heron hurts"),
+    "entity.mist_heron.death": ("Цапля гибнет", "Mist Heron dies"),
+    "entity.mist_heron.step": ("Шаги цапли", "Heron steps"),
+    "entity.mist_heron.wade": ("Плеск шагов", "Wading splashes"),
+    "entity.mist_heron.takeoff": ("Цапля взлетает", "Mist Heron takes off"),
+    "entity.mist_heron.fish": ("Цапля бьёт клювом", "Mist Heron strikes the water"),
+    "entity.mist_heron.content": ("Цапля довольно щебечет", "Mist Heron trills"),
+    "entity.mist_heron.bless": ("Благословение цапли", "Heron's blessing"),
+    "entity.moon_lynx.ambient": ("Рысь урчит", "Moon Lynx purrs"),
+    "entity.moon_lynx.hurt": ("Рысь ранена", "Moon Lynx hurts"),
+    "entity.moon_lynx.death": ("Рысь гибнет", "Moon Lynx dies"),
+    "entity.moon_lynx.step": ("Мягкие шаги", "Soft paws"),
+    "entity.moon_lynx.veil": ("Рысь растворяется во тьме", "Moon Lynx fades"),
+    "entity.moon_lynx.hiss": ("Рысь шипит", "Moon Lynx hisses"),
+    "entity.moon_lynx.pounce": ("Рысь прыгает", "Moon Lynx pounces"),
+    "entity.moon_lynx.swipe": ("Рысь бьёт лапой", "Moon Lynx swipes"),
     # звуки интерфейса — без субтитров, как и у ванильных кнопок
     "ui.click": None,
     "ui.page": None,

@@ -33,6 +33,8 @@
     "arcanum:underside_stone_brick_stairs",
     "arcanum:underside_stone_brick_slab",
     "arcanum:underside_stone_brick_wall",
-    "arcanum:chiseled_underside_stone"
+    "arcanum:chiseled_underside_stone",
+    "arcanum:amber_cluster",
+    "arcanum:amber_block"
   ]
 }

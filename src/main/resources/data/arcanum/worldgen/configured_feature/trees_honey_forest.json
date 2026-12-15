@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:random_selector",
+  "config": {
+    "features": [
+      {
+        "chance": 0.25,
+        "feature": "arcanum:honeywood_big_wild_checked"
+      }
+    ],
+    "default": "arcanum:honeywood_wild_checked"
+  }
+}

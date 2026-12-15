@@ -86,7 +86,13 @@ public final class BossAnims {
             Map.entry("veil_stalker", new Spec(true, List.of("attack", "pounce", "veil"), List.of("twitch", "listen"), List.of("hang"))),
             Map.entry("prism_jelly", new Spec(true, List.of("charge", "shoot", "pulse"), List.of("chime", "spin"))),
             Map.entry("ash_revenant", new Spec(true, List.of("cleave", "sweep", "reform", "roar"), List.of("flare", "salute"), List.of("ash"))),
-            Map.entry("mire_lurker", new Spec(true, List.of("tongue", "bite", "spit", "emerge"), List.of("croak", "blink"), List.of("submerged"))));
+            Map.entry("mire_lurker", new Spec(true, List.of("tongue", "bite", "spit", "emerge"), List.of("croak", "blink"), List.of("submerged"))),
+            // звери дальних земель (п. 4.102); позы: скарабей спит, цапля летит, рысь — нет (пелена — прозрачность)
+            Map.entry("honey_bruin", new Spec(true, List.of("roar", "swipe", "throw", "raid", "feast"), List.of("scratch", "sniff"))),
+            Map.entry("sun_scarab", new Spec(true, List.of("flare", "ram", "jab"), List.of("polish", "wiggle"), List.of("sleep"))),
+            Map.entry("frost_stag", new Spec(true, List.of("breath", "ram", "toss"), List.of("bugle", "paw"))),
+            Map.entry("mist_heron", new Spec(true, List.of("fish", "bow"), List.of("preen", "stretch"), List.of("fly"))),
+            Map.entry("moon_lynx", new Spec(true, List.of("swipe", "maul", "pounce", "hiss"), List.of("groom", "stalk"))));
 
     /**
      * Модели с общими ключами анимаций (GenGeo ANIM_PREFIX): у трёх дочерей Матери — «animation.slime_daughter.*», каждая

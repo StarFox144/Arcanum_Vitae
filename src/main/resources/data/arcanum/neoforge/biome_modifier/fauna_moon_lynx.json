@@ -1,0 +1,18 @@
+{
+  "type": "neoforge:add_spawns",
+  "biomes": {
+    "type": "neoforge:or",
+    "values": [
+      "#minecraft:is_forest",
+      "#minecraft:is_taiga"
+    ]
+  },
+  "spawners": [
+    {
+      "type": "arcanum:moon_lynx",
+      "weight": 10,
+      "minCount": 1,
+      "maxCount": 1
+    }
+  ]
+}

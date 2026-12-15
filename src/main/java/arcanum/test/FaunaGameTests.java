@@ -5,6 +5,11 @@ import arcanum.core.Reg;
 import arcanum.mob.AshRevenant;
 import arcanum.mob.EtherMoth;
 import arcanum.mob.GroveKeeper;
+import arcanum.mob.SunScarab;
+import arcanum.mob.MoonLynx;
+import arcanum.mob.MistHeron;
+import arcanum.mob.HoneyBruin;
+import arcanum.mob.FrostStag;
 import arcanum.mob.MireLurker;
 import arcanum.mob.Mossback;
 import arcanum.mob.PrismJelly;
@@ -446,5 +451,156 @@ public final class FaunaGameTests {
         player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.ItemStack.EMPTY);
         m.discard();
         helper.succeed();
+    }
+
+    // ---------- Звери дальних земель (п. 4.102) ----------
+
+    /** Медовик: ком мёда долетает и замедляет свинью; выедает мёд из гнезда и лечится. */
+    @GameTest(template = "empty", batch = "far_beasts", timeoutTicks = 80)
+    public static void honeyBruinThrowsAndRaids(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        var pig = dummy(helper, new BlockPos(4, 1, 2));
+        HoneyBruin b = helper.spawn(Reg.HONEY_BRUIN.get(), new BlockPos(0, 1, 2));
+        b.setNoAi(true);
+        b.lookAt(pig, 360f, 30f);
+        helper.assertTrue(b.throwGlob(pig) != null, "ком не брошен");
+        BlockPos nest = new BlockPos(2, 1, 4);
+        helper.setBlock(nest, Blocks.BEE_NEST.defaultBlockState().setValue(net.minecraft.world.level.block.BeehiveBlock.HONEY_LEVEL, 5));
+        b.setHealth(b.getMaxHealth() - 10f);
+        float hp = b.getHealth();
+        helper.assertTrue(b.lootNest(helper.absolutePos(nest)), "мёд не выеден");
+        helper.assertTrue(helper.getBlockState(nest).getValue(net.minecraft.world.level.block.BeehiveBlock.HONEY_LEVEL) == 0, "в гнезде остался мёд");
+        helper.assertTrue(b.getHealth() > hp, "не подлечился мёдом");
+        helper.assertTrue(!b.lootNest(helper.absolutePos(nest)), "пустое гнездо выедено второй раз");
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(pig.hasEffect(MobEffects.MOVEMENT_SLOWDOWN), "ком не попал: свинья не замедлена"))
+                .thenExecute(() -> {
+                    helper.assertTrue(pig.getHealth() < pig.getMaxHealth(), "ком не ранил");
+                    b.discard();
+                    pig.discard();
+                })
+                .thenSucceed();
+    }
+
+    /** Медовик: угощение — забывает обиду и через миг дарит соты. */
+    @GameTest(template = "empty", batch = "far_beasts", timeoutTicks = 100)
+    public static void honeyBruinFeastsAndGifts(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        var pig = dummy(helper, new BlockPos(4, 1, 4));
+        HoneyBruin b = helper.spawn(Reg.HONEY_BRUIN.get(), new BlockPos(1, 1, 1));
+        b.provoke(pig);
+        helper.assertTrue(b.getTarget() == pig, "не разозлился");
+        b.feast();
+        helper.assertTrue(b.fedRecently() && b.getTarget() == null && b.busy(), "угощение не успокоило");
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(level.getEntitiesOfClass(ItemEntity.class, b.getBoundingBox().inflate(3),
+                        e -> e.getItem().is(net.minecraft.world.item.Items.HONEYCOMB)).size() > 0, "нет подаренных сот"))
+                .thenExecute(() -> {
+                    b.discard();
+                    pig.discard();
+                })
+                .thenSucceed();
+    }
+
+    /** Солнечный скарабей: смотрит ли игрок на шар (конус взгляда); рывок с разгона бьёт свинью. */
+    @GameTest(template = "empty", batch = "far_beasts", timeoutTicks = 100)
+    public static void sunScarabLooksAndRams(GameTestHelper helper) {
+        ServerPlayer player = survivor(helper, new BlockPos(2, 1, 4));
+        SunScarab s = helper.spawn(Reg.SUN_SCARAB.get(), new BlockPos(2, 1, 0));
+        var eye = s.position().add(0, s.getBbHeight() * 0.7, 0);
+        player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, eye);
+        helper.assertTrue(s.looksAt(player, eye), "смотрит прямо, а взгляд не засчитан");
+        player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, player.getEyePosition().add(0, 0, 5));
+        helper.assertTrue(!s.looksAt(player, eye), "отвернулся, а взгляд засчитан");
+        player.discard();
+        var pig = dummy(helper, new BlockPos(4, 1, 2));
+        s.moveTo(helper.absolutePos(new BlockPos(0, 1, 2)).getBottomCenter());
+        s.setTarget(pig);
+        s.startRam(pig, 4, 16);
+        float hp = pig.getHealth();
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(pig.getHealth() < hp, "рывок не достал свинью"))
+                .thenExecute(() -> {
+                    s.discard();
+                    pig.discard();
+                })
+                .thenSucceed();
+    }
+
+    /** Инеевый олень: выдох — промерзание, урон и Замедление в конусе; вода под копытами схватывается льдом. */
+    @GameTest(template = "empty", batch = "far_beasts", timeoutTicks = 40)
+    public static void frostStagBreathesAndFreezesWater(GameTestHelper helper) {
+        var pig = dummy(helper, new BlockPos(3, 1, 2));
+        FrostStag st = helper.spawn(Reg.FROST_STAG.get(), new BlockPos(0, 1, 2));
+        st.setNoAi(true);
+        st.setTarget(pig);
+        st.lookAt(pig, 360f, 30f);
+        st.setYHeadRot(st.getYRot());
+        int hit = st.breathPulse(true);
+        helper.assertTrue(hit >= 1, "выдох никого не задел");
+        helper.assertTrue(pig.getTicksFrozen() > 0 && pig.hasEffect(MobEffects.MOVEMENT_SLOWDOWN) && pig.getHealth() < pig.getMaxHealth(),
+                "свинья не промёрзла: " + pig.getTicksFrozen());
+        helper.setBlock(new BlockPos(1, 0, 2), Blocks.WATER);
+        helper.setBlock(new BlockPos(0, 0, 1), Blocks.WATER);
+        int frozen = st.freezeWaterAround();
+        helper.assertTrue(frozen >= 2, "лёд схватился только на " + frozen + " блоках");
+        helper.assertBlockPresent(Blocks.FROSTED_ICE, new BlockPos(1, 0, 2));
+        st.discard();
+        pig.discard();
+        helper.succeed();
+    }
+
+    /** Туманная цапля: рыба — поклон и дар (Подводное дыхание, Грация дельфина); удар — взлетает. */
+    @GameTest(template = "empty", batch = "far_beasts", timeoutTicks = 100)
+    public static void mistHeronBlessesAndTakesOff(GameTestHelper helper) {
+        ServerPlayer player = survivor(helper, new BlockPos(3, 1, 3));
+        MistHeron h = helper.spawn(Reg.MIST_HERON.get(), new BlockPos(1, 1, 1));
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COD));
+        helper.assertTrue(h.mobInteract(player, net.minecraft.world.InteractionHand.MAIN_HAND).consumesAction(), "рыбу не взяла");
+        helper.assertTrue(h.giftedRecently() && h.busy(), "не поклонилась");
+        var pig = dummy(helper, new BlockPos(4, 1, 1));
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(player.hasEffect(MobEffects.WATER_BREATHING) && player.hasEffect(MobEffects.DOLPHINS_GRACE), "нет дара"))
+                .thenExecute(() -> {
+                    double y = h.getY();
+                    h.hurt(helper.getLevel().damageSources().mobAttack(pig), 1f);
+                    helper.assertTrue(h.isFlying(), "удар не спугнул");
+                })
+                .thenWaitUntil(() -> helper.assertTrue(h.getY() > helper.absolutePos(new BlockPos(1, 1, 1)).getY() + 1.0, "не поднялась"))
+                .thenExecute(() -> {
+                    h.discard();
+                    pig.discard();
+                    player.discard();
+                })
+                .thenSucceed();
+    }
+
+    /** Лунная рысь: из-под пелены бьёт вдвое и сбрасывает её; на свету пелена спадает и рысь уходит в тень. */
+    @GameTest(template = "empty", batch = "far_beasts", timeoutTicks = 60)
+    public static void moonLynxAmbushesAndFleesLight(GameTestHelper helper) {
+        var a = dummy(helper, new BlockPos(1, 1, 0));
+        var b = dummy(helper, new BlockPos(1, 1, 4));
+        MoonLynx l = helper.spawn(Reg.MOON_LYNX.get(), new BlockPos(1, 1, 2));
+        l.setNoAi(true);
+        l.doHurtTarget(a);
+        float plain = a.getMaxHealth() - a.getHealth();
+        l.veil();
+        helper.assertTrue(l.isVeiled(), "пелена не легла");
+        l.doHurtTarget(b);
+        float ambush = b.getMaxHealth() - b.getHealth();
+        helper.assertTrue(plain > 0 && ambush > plain * 1.7f, "засада не вдвое: " + plain + " → " + ambush);
+        helper.assertTrue(!l.isVeiled(), "после удара пелена осталась");
+        l.setNoAi(false);
+        l.setTarget(b);
+        l.veil();
+        helper.setBlock(new BlockPos(1, 1, 2), Blocks.LIGHT.defaultBlockState());
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(!l.isVeiled() && l.isRetreating(), "на свету не сбросила пелену / не ушла"))
+                .thenExecute(() -> {
+                    l.discard();
+                    a.discard();
+                    b.discard();
+                })
+                .thenSucceed();
     }
 }

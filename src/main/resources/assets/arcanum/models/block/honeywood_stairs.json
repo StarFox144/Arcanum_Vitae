@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/stairs",
+  "textures": {
+    "bottom": "arcanum:block/honeywood_planks",
+    "top": "arcanum:block/honeywood_planks",
+    "side": "arcanum:block/honeywood_planks"
+  }
+}

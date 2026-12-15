@@ -456,6 +456,24 @@
         "**Salt ore** — under deserts and by the sea. **Star ore** — deep (−64…−20) where the aura is strong: a shard gives two Starsilver ingots. **Mercury stone** gives Quicksilver — in a crucible it takes the shape of a metal.",
         "**Silverwood** grows in forests with an aura base of 170 or more. **Night Bloom** glows at night and gives Light and Magic. **Corpse Flower** sprouts on blighted grass.",
         {
+          "h": "Honey Forest"
+        },
+        {
+          "items": [
+            "arcanum:honeywood_sapling",
+            "arcanum:honeywood_log",
+            "arcanum:honey_leaves",
+            "arcanum:amber_cluster",
+            "arcanum:amber_block",
+            "arcanum:honey_bell"
+          ]
+        },
+        "Warm plains sometimes give way to the **Honey Forest**: golden crowns, dark trunks beaded with resin and **honey bells** in the grass. Bees abound, nests hang in the trees, **amber** druses grow on the bark and honey pools in honeycomb rims fill the hollows.",
+        "**Honeywood** gives logs, planks, stairs and slabs; plant the sapling like any other. Mine an amber druse with a pickaxe; four pieces of amber make an **amber block**. A honey bell can go in a flower pot and drips nectar.",
+        {
+          "tip": "Honey Bruins live in the Honey Forest: leave their cubs alone."
+        },
+        {
           "h": "Places of Power"
         },
         "**Hermit's Hut** — a crucible and scraps of someone's journal. **Stone Circle** — a node of power in the middle. **Sunken Observatory** — star charts. **Mad Mage's Crypt** — rune traps, Whisperers and forbidden scrolls."
@@ -481,6 +499,26 @@
         "**Grove Keeper**: in forests with Silverwood. Tends saplings; angered by felling trees nearby: slams from above and snares with roots. When wounded it takes root: nearly invulnerable for 3 seconds, heals, and bark thorns prick close attackers.",
         {
           "tip": "Study all five with the Monocle: the entries «Wild Creatures» and «Void Ray»."
+        },
+        {
+          "h": "Beasts of the Far Lands"
+        },
+        {
+          "items": [
+            "arcanum:honey_bruin_spawn_egg",
+            "arcanum:sun_scarab_spawn_egg",
+            "arcanum:frost_stag_spawn_egg",
+            "arcanum:mist_heron_spawn_egg",
+            "arcanum:moon_lynx_spawn_egg"
+          ]
+        },
+        "**Honey Bruin** (Honey Forest): a big peaceful beast. Hurt its cub and it rears up, roars, swipes hard enough to throw you back and hurls a lump of honey (Slowness). It raids bee nests. Offer it a **honey bottle** and it forgets the offence and gives you honeycomb. Breeds with honeycomb.",
+        "**Sun Scarab** (deserts, badlands) rolls a glowing ball. It sleeps at night. Anger it and it charges with its horn; whoever looks at the ball when it flares goes blind for 4 seconds, so look away. Lured with glowstone dust.",
+        "**Frost Stag** (snowy lands) breathes frost: in a 6-block cone you freeze, take damage and are slowed. It charges with its antlers; water freezes under its hooves. Lured with sweet berries.",
+        "**Mist Heron** (rivers, swamps) is shy: approach without sneaking and it takes off. Offer it a fish and it bows and grants Water Breathing, Dolphin's Grace and a feather.",
+        "**Moon Lynx** (forests and taiga at night) is hostile. In the dark it is nearly invisible, strikes twice as hard from ambush and pounces from afar. In light, near a torch or under the open sky by day, its veil drops and it slinks back into shadow.",
+        {
+          "tip": "Study all five with the Monocle: the entry «Beasts of the Far Lands» (after «Wild Creatures»)."
         }
       ]
     },

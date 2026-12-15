@@ -13,6 +13,11 @@
     { "target": "arcanum:veil_stalker", "essences": {"arcanum:umbra": 3, "arcanum:pannus": 2, "arcanum:bestia": 1} },
     { "target": "arcanum:prism_jelly", "essences": {"arcanum:vitrum": 3, "arcanum:lux": 2, "arcanum:aqua": 1} },
     { "target": "arcanum:ash_revenant", "essences": {"arcanum:cinis": 3, "arcanum:mors": 2, "arcanum:metallum": 2, "arcanum:ignis": 1} },
-    { "target": "arcanum:mire_lurker", "essences": {"arcanum:aqua": 2, "arcanum:venenum": 2, "arcanum:esca": 1, "arcanum:bestia": 1} }
+    { "target": "arcanum:mire_lurker", "essences": {"arcanum:aqua": 2, "arcanum:venenum": 2, "arcanum:esca": 1, "arcanum:bestia": 1} },
+    { "target": "arcanum:honey_bruin", "essences": {"arcanum:bestia": 3, "arcanum:esca": 2, "arcanum:herba": 1, "arcanum:vita": 1} },
+    { "target": "arcanum:sun_scarab", "essences": {"arcanum:lux": 3, "arcanum:ignis": 2, "arcanum:bestia": 1, "arcanum:pulvis": 1} },
+    { "target": "arcanum:frost_stag", "essences": {"arcanum:gelum": 3, "arcanum:bestia": 2, "arcanum:ventus": 1} },
+    { "target": "arcanum:mist_heron", "essences": {"arcanum:aqua": 2, "arcanum:vapor": 2, "arcanum:ventus": 1, "arcanum:bestia": 1} },
+    { "target": "arcanum:moon_lynx", "essences": {"arcanum:umbra": 3, "arcanum:bestia": 2, "arcanum:sensus": 1, "arcanum:lux": 1} }
   ]
 }

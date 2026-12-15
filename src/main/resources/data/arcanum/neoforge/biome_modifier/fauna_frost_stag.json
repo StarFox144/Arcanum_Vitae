@@ -1,0 +1,21 @@
+{
+  "type": "neoforge:add_spawns",
+  "biomes": {
+    "type": "neoforge:and",
+    "values": [
+      "#c:is_snowy",
+      {
+        "type": "neoforge:not",
+        "value": "#minecraft:is_ocean"
+      }
+    ]
+  },
+  "spawners": [
+    {
+      "type": "arcanum:frost_stag",
+      "weight": 6,
+      "minCount": 2,
+      "maxCount": 3
+    }
+  ]
+}

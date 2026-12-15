@@ -1,0 +1,19 @@
+{
+  "type": "neoforge:add_spawns",
+  "biomes": {
+    "type": "neoforge:or",
+    "values": [
+      "minecraft:swamp",
+      "minecraft:mangrove_swamp",
+      "#minecraft:is_river"
+    ]
+  },
+  "spawners": [
+    {
+      "type": "arcanum:mist_heron",
+      "weight": 6,
+      "minCount": 1,
+      "maxCount": 2
+    }
+  ]
+}

@@ -39,7 +39,13 @@ SKINS = {"golem": [f"golem_{m}" for m in ("straw", "clay", "wood", "stone", "iro
          # обитатели Изнанки (п. 4.101); у ловчего полупрозрачны только вуали — тело плотное, тени нужны
          "mossback": ["mossback", "mossback_lichen", "mossback_rust"],
          "veil_stalker": ["veil_stalker", "veil_stalker_pale"],
-         "ash_revenant": ["ash_revenant", "ash_revenant_bronze"]}
+         "ash_revenant": ["ash_revenant", "ash_revenant_bronze"],
+         # звери дальних земель (п. 4.102)
+         "honey_bruin": ["honey_bruin", "honey_bruin_dark", "honey_bruin_pale"],
+         "sun_scarab": ["sun_scarab", "sun_scarab_ruby", "sun_scarab_azure"],
+         "frost_stag": ["frost_stag", "frost_stag_dusk"],
+         "mist_heron": ["mist_heron", "mist_heron_slate"],
+         "moon_lynx": ["moon_lynx", "moon_lynx_shadow"]}
 SKIP = {"creeping_slime", "slime_bubble", "slime_tendril", "mother_of_slime", "slime_daughter_caustic", "slime_daughter_mire", "slime_daughter_brood",
         "choir_silencer", "choir_herald", "choir_healer",
         "prism_jelly", "mire_lurker"}  # п. 4.101: стеклянная медуза и студенистый тинник — полупрозрачные  # голоса Хора (п. 4.85) — полупрозрачные, светятся  # девы из студня (п. 4.82) — тоже полупрозрачные

@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "arcanum.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "OverworldBiomeBuilderMixin",
+    "VanillaRegistriesMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

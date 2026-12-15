@@ -320,11 +320,7 @@ class DataTest {
                         assertTrue(Files.exists(DATA.resolve("loot_table/entities/" + type.substring("arcanum:".length()) + ".json")),
                                 p.getFileName() + " → нет моба (дропа) " + type);
                     }
-                    String biomes = mod.get("biomes").getAsString();
-                    if (biomes.startsWith("#arcanum:")) {
-                        assertTrue(Files.exists(DATA.resolve("tags/worldgen/biome/" + biomes.substring("#arcanum:".length()) + ".json")),
-                                "нет тега " + biomes);
-                    }
+                    biomeTagsExist(mod.get("biomes"));
                     continue;
                 }
                 String placed = mod.get("features").getAsString();
@@ -333,15 +329,26 @@ class DataTest {
                 String configured = json(placedFile).get("feature").getAsString();
                 assertTrue(Files.exists(DATA.resolve("worldgen/configured_feature/" + configured.substring("arcanum:".length()) + ".json")),
                         placed + " → нет " + configured);
-                String biomes = mod.get("biomes").getAsString();
-                if (biomes.startsWith("#arcanum:")) {
-                    assertTrue(Files.exists(DATA.resolve("tags/worldgen/biome/" + biomes.substring("#arcanum:".length()) + ".json")),
-                            "нет тега " + biomes);
-                }
+                biomeTagsExist(mod.get("biomes"));
                 count++;
             }
         }
         assertTrue(count >= 2, "ожидались модификаторы биомов для узлов");
+    }
+
+    /** Биомы модификатора — строка, список или составной фильтр NeoForge (and/or/not, п. 4.102): теги мода в нём существуют. */
+    private static void biomeTagsExist(JsonElement biomes) {
+        if (biomes == null || biomes.isJsonNull()) return;
+        if (biomes.isJsonArray()) {
+            for (JsonElement e : biomes.getAsJsonArray()) biomeTagsExist(e);
+        } else if (biomes.isJsonObject()) {
+            for (var e : biomes.getAsJsonObject().entrySet()) if (!e.getKey().equals("type")) biomeTagsExist(e.getValue());
+        } else {
+            String b = biomes.getAsString();
+            if (b.startsWith("#arcanum:")) {
+                assertTrue(Files.exists(DATA.resolve("tags/worldgen/biome/" + b.substring("#arcanum:".length()) + ".json")), "нет тега " + b);
+            }
+        }
     }
 
     /** {"recipe": id} должен указывать на файл рецепта мода, {"recipes": запись} — на запись, к которой привязаны рецепты тигля. */
@@ -898,7 +905,7 @@ class DataTest {
                 models++;
             }
         }
-        assertEquals(27, models, "исходников существ: голем и двадцать шесть существ на GeckoLib (боссы, порченые мобы — п. 4.54, существа мира — п. 4.75, три дочери Матери — п. 4.83, три голоса Хора — п. 4.85, привратник — п. 4.86, пузырь и щупальце Матери — п. 4.88, пять обитателей Изнанки — п. 4.101)");
+        assertEquals(32, models, "исходников существ: голем и тридцать одно существо на GeckoLib (боссы, порченые мобы — п. 4.54, существа мира — п. 4.75, три дочери Матери — п. 4.83, три голоса Хора — п. 4.85, привратник — п. 4.86, пузырь и щупальце Матери — п. 4.88, пять обитателей Изнанки — п. 4.101, пять зверей дальних земель — п. 4.102)");
     }
 
     /**
@@ -980,7 +987,13 @@ class DataTest {
                 "veil_stalker", new String[]{"veil_stalker", "veil_stalker_pale"},
                 "prism_jelly", new String[]{"prism_jelly", "prism_jelly_rose"},
                 "ash_revenant", new String[]{"ash_revenant", "ash_revenant_bronze"},
-                "mire_lurker", new String[]{"mire_lurker", "mire_lurker_bog"});
+                "mire_lurker", new String[]{"mire_lurker", "mire_lurker_bog"},
+                // звери дальних земель (п. 4.102)
+                "honey_bruin", new String[]{"honey_bruin", "honey_bruin_dark", "honey_bruin_pale"},
+                "sun_scarab", new String[]{"sun_scarab", "sun_scarab_ruby", "sun_scarab_azure"},
+                "frost_stag", new String[]{"frost_stag", "frost_stag_dusk"},
+                "mist_heron", new String[]{"mist_heron", "mist_heron_slate"},
+                "moon_lynx", new String[]{"moon_lynx", "moon_lynx_shadow"});
         assertEquals(arcanum.boss.BossAnims.SPECS.keySet(), textures.keySet(), "существа на GeckoLib");
         for (var e : textures.entrySet()) {
             String boss = e.getKey();

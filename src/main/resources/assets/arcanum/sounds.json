@@ -954,5 +954,353 @@
       "arcanum:sfx/entity/void_ray_pulse1",
       "arcanum:sfx/entity/void_ray_pulse2"
     ]
+  },
+  "entity.honey_bruin.ambient": {
+    "subtitle": "subtitles.arcanum.entity.honey_bruin.ambient",
+    "sounds": [
+      "arcanum:sfx/entity/honey_bruin_ambient1",
+      "arcanum:sfx/entity/honey_bruin_ambient2",
+      "arcanum:sfx/entity/honey_bruin_ambient3",
+      "arcanum:sfx/entity/honey_bruin_ambient4"
+    ]
+  },
+  "entity.honey_bruin.hurt": {
+    "subtitle": "subtitles.arcanum.entity.honey_bruin.hurt",
+    "sounds": [
+      "arcanum:sfx/entity/honey_bruin_hurt1",
+      "arcanum:sfx/entity/honey_bruin_hurt2",
+      "arcanum:sfx/entity/honey_bruin_hurt3"
+    ]
+  },
+  "entity.honey_bruin.death": {
+    "subtitle": "subtitles.arcanum.entity.honey_bruin.death",
+    "sounds": [
+      "arcanum:sfx/entity/honey_bruin_death1"
+    ]
+  },
+  "entity.honey_bruin.step": {
+    "subtitle": "subtitles.arcanum.entity.honey_bruin.step",
+    "sounds": [
+      "arcanum:sfx/entity/honey_bruin_step1",
+      "arcanum:sfx/entity/honey_bruin_step2",
+      "arcanum:sfx/entity/honey_bruin_step3",
+      "arcanum:sfx/entity/honey_bruin_step4"
+    ]
+  },
+  "entity.honey_bruin.roar": {
+    "subtitle": "subtitles.arcanum.entity.honey_bruin.roar",
+    "sounds": [
+      "arcanum:sfx/entity/honey_bruin_roar1",
+      "arcanum:sfx/entity/honey_bruin_roar2"
+    ]
+  },
+  "entity.honey_bruin.growl": {
+    "subtitle": "subtitles.arcanum.entity.honey_bruin.growl",
+    "sounds": [
+      "arcanum:sfx/entity/honey_bruin_growl1",
+      "arcanum:sfx/entity/honey_bruin_growl2"
+    ]
+  },
+  "entity.honey_bruin.swipe": {
+    "subtitle": "subtitles.arcanum.entity.honey_bruin.swipe",
+    "sounds": [
+      "arcanum:sfx/entity/honey_bruin_swipe1",
+      "arcanum:sfx/entity/honey_bruin_swipe2"
+    ]
+  },
+  "entity.honey_bruin.throw": {
+    "subtitle": "subtitles.arcanum.entity.honey_bruin.throw",
+    "sounds": [
+      "arcanum:sfx/entity/honey_bruin_throw1",
+      "arcanum:sfx/entity/honey_bruin_throw2"
+    ]
+  },
+  "entity.honey_bruin.splat": {
+    "subtitle": "subtitles.arcanum.entity.honey_bruin.splat",
+    "sounds": [
+      "arcanum:sfx/entity/honey_bruin_splat1",
+      "arcanum:sfx/entity/honey_bruin_splat2"
+    ]
+  },
+  "entity.honey_bruin.sniff": {
+    "subtitle": "subtitles.arcanum.entity.honey_bruin.sniff",
+    "sounds": [
+      "arcanum:sfx/entity/honey_bruin_sniff1",
+      "arcanum:sfx/entity/honey_bruin_sniff2",
+      "arcanum:sfx/entity/honey_bruin_sniff3"
+    ]
+  },
+  "entity.honey_bruin.lick": {
+    "subtitle": "subtitles.arcanum.entity.honey_bruin.lick",
+    "sounds": [
+      "arcanum:sfx/entity/honey_bruin_lick1",
+      "arcanum:sfx/entity/honey_bruin_lick2"
+    ]
+  },
+  "entity.honey_bruin.content": {
+    "subtitle": "subtitles.arcanum.entity.honey_bruin.content",
+    "sounds": [
+      "arcanum:sfx/entity/honey_bruin_content1",
+      "arcanum:sfx/entity/honey_bruin_content2"
+    ]
+  },
+  "entity.sun_scarab.ambient": {
+    "subtitle": "subtitles.arcanum.entity.sun_scarab.ambient",
+    "sounds": [
+      "arcanum:sfx/entity/sun_scarab_ambient1",
+      "arcanum:sfx/entity/sun_scarab_ambient2",
+      "arcanum:sfx/entity/sun_scarab_ambient3",
+      "arcanum:sfx/entity/sun_scarab_ambient4"
+    ]
+  },
+  "entity.sun_scarab.hurt": {
+    "subtitle": "subtitles.arcanum.entity.sun_scarab.hurt",
+    "sounds": [
+      "arcanum:sfx/entity/sun_scarab_hurt1",
+      "arcanum:sfx/entity/sun_scarab_hurt2",
+      "arcanum:sfx/entity/sun_scarab_hurt3"
+    ]
+  },
+  "entity.sun_scarab.death": {
+    "subtitle": "subtitles.arcanum.entity.sun_scarab.death",
+    "sounds": [
+      "arcanum:sfx/entity/sun_scarab_death1"
+    ]
+  },
+  "entity.sun_scarab.step": {
+    "subtitle": "subtitles.arcanum.entity.sun_scarab.step",
+    "sounds": [
+      "arcanum:sfx/entity/sun_scarab_step1",
+      "arcanum:sfx/entity/sun_scarab_step2",
+      "arcanum:sfx/entity/sun_scarab_step3",
+      "arcanum:sfx/entity/sun_scarab_step4"
+    ]
+  },
+  "entity.sun_scarab.sleep": {
+    "subtitle": "subtitles.arcanum.entity.sun_scarab.sleep",
+    "sounds": [
+      "arcanum:sfx/entity/sun_scarab_sleep1",
+      "arcanum:sfx/entity/sun_scarab_sleep2"
+    ]
+  },
+  "entity.sun_scarab.buzz": {
+    "subtitle": "subtitles.arcanum.entity.sun_scarab.buzz",
+    "sounds": [
+      "arcanum:sfx/entity/sun_scarab_buzz1",
+      "arcanum:sfx/entity/sun_scarab_buzz2",
+      "arcanum:sfx/entity/sun_scarab_buzz3"
+    ]
+  },
+  "entity.sun_scarab.flare": {
+    "subtitle": "subtitles.arcanum.entity.sun_scarab.flare",
+    "sounds": [
+      "arcanum:sfx/entity/sun_scarab_flare1",
+      "arcanum:sfx/entity/sun_scarab_flare2"
+    ]
+  },
+  "entity.sun_scarab.ram": {
+    "subtitle": "subtitles.arcanum.entity.sun_scarab.ram",
+    "sounds": [
+      "arcanum:sfx/entity/sun_scarab_ram1",
+      "arcanum:sfx/entity/sun_scarab_ram2"
+    ]
+  },
+  "entity.sun_scarab.ram_hit": {
+    "subtitle": "subtitles.arcanum.entity.sun_scarab.ram_hit",
+    "sounds": [
+      "arcanum:sfx/entity/sun_scarab_ram_hit1",
+      "arcanum:sfx/entity/sun_scarab_ram_hit2"
+    ]
+  },
+  "entity.frost_stag.ambient": {
+    "subtitle": "subtitles.arcanum.entity.frost_stag.ambient",
+    "sounds": [
+      "arcanum:sfx/entity/frost_stag_ambient1",
+      "arcanum:sfx/entity/frost_stag_ambient2",
+      "arcanum:sfx/entity/frost_stag_ambient3",
+      "arcanum:sfx/entity/frost_stag_ambient4"
+    ]
+  },
+  "entity.frost_stag.hurt": {
+    "subtitle": "subtitles.arcanum.entity.frost_stag.hurt",
+    "sounds": [
+      "arcanum:sfx/entity/frost_stag_hurt1",
+      "arcanum:sfx/entity/frost_stag_hurt2",
+      "arcanum:sfx/entity/frost_stag_hurt3"
+    ]
+  },
+  "entity.frost_stag.death": {
+    "subtitle": "subtitles.arcanum.entity.frost_stag.death",
+    "sounds": [
+      "arcanum:sfx/entity/frost_stag_death1"
+    ]
+  },
+  "entity.frost_stag.step": {
+    "subtitle": "subtitles.arcanum.entity.frost_stag.step",
+    "sounds": [
+      "arcanum:sfx/entity/frost_stag_step1",
+      "arcanum:sfx/entity/frost_stag_step2",
+      "arcanum:sfx/entity/frost_stag_step3",
+      "arcanum:sfx/entity/frost_stag_step4"
+    ]
+  },
+  "entity.frost_stag.snort": {
+    "subtitle": "subtitles.arcanum.entity.frost_stag.snort",
+    "sounds": [
+      "arcanum:sfx/entity/frost_stag_snort1",
+      "arcanum:sfx/entity/frost_stag_snort2",
+      "arcanum:sfx/entity/frost_stag_snort3"
+    ]
+  },
+  "entity.frost_stag.breath": {
+    "subtitle": "subtitles.arcanum.entity.frost_stag.breath",
+    "sounds": [
+      "arcanum:sfx/entity/frost_stag_breath1",
+      "arcanum:sfx/entity/frost_stag_breath2"
+    ]
+  },
+  "entity.frost_stag.ram": {
+    "subtitle": "subtitles.arcanum.entity.frost_stag.ram",
+    "sounds": [
+      "arcanum:sfx/entity/frost_stag_ram1",
+      "arcanum:sfx/entity/frost_stag_ram2"
+    ]
+  },
+  "entity.frost_stag.ram_hit": {
+    "subtitle": "subtitles.arcanum.entity.frost_stag.ram_hit",
+    "sounds": [
+      "arcanum:sfx/entity/frost_stag_ram_hit1",
+      "arcanum:sfx/entity/frost_stag_ram_hit2"
+    ]
+  },
+  "entity.mist_heron.ambient": {
+    "subtitle": "subtitles.arcanum.entity.mist_heron.ambient",
+    "sounds": [
+      "arcanum:sfx/entity/mist_heron_ambient1",
+      "arcanum:sfx/entity/mist_heron_ambient2",
+      "arcanum:sfx/entity/mist_heron_ambient3",
+      "arcanum:sfx/entity/mist_heron_ambient4"
+    ]
+  },
+  "entity.mist_heron.hurt": {
+    "subtitle": "subtitles.arcanum.entity.mist_heron.hurt",
+    "sounds": [
+      "arcanum:sfx/entity/mist_heron_hurt1",
+      "arcanum:sfx/entity/mist_heron_hurt2",
+      "arcanum:sfx/entity/mist_heron_hurt3"
+    ]
+  },
+  "entity.mist_heron.death": {
+    "subtitle": "subtitles.arcanum.entity.mist_heron.death",
+    "sounds": [
+      "arcanum:sfx/entity/mist_heron_death1"
+    ]
+  },
+  "entity.mist_heron.step": {
+    "subtitle": "subtitles.arcanum.entity.mist_heron.step",
+    "sounds": [
+      "arcanum:sfx/entity/mist_heron_step1",
+      "arcanum:sfx/entity/mist_heron_step2",
+      "arcanum:sfx/entity/mist_heron_step3",
+      "arcanum:sfx/entity/mist_heron_step4"
+    ]
+  },
+  "entity.mist_heron.wade": {
+    "subtitle": "subtitles.arcanum.entity.mist_heron.wade",
+    "sounds": [
+      "arcanum:sfx/entity/mist_heron_wade1",
+      "arcanum:sfx/entity/mist_heron_wade2",
+      "arcanum:sfx/entity/mist_heron_wade3",
+      "arcanum:sfx/entity/mist_heron_wade4"
+    ]
+  },
+  "entity.mist_heron.takeoff": {
+    "subtitle": "subtitles.arcanum.entity.mist_heron.takeoff",
+    "sounds": [
+      "arcanum:sfx/entity/mist_heron_takeoff1",
+      "arcanum:sfx/entity/mist_heron_takeoff2"
+    ]
+  },
+  "entity.mist_heron.fish": {
+    "subtitle": "subtitles.arcanum.entity.mist_heron.fish",
+    "sounds": [
+      "arcanum:sfx/entity/mist_heron_fish1",
+      "arcanum:sfx/entity/mist_heron_fish2"
+    ]
+  },
+  "entity.mist_heron.content": {
+    "subtitle": "subtitles.arcanum.entity.mist_heron.content",
+    "sounds": [
+      "arcanum:sfx/entity/mist_heron_content1",
+      "arcanum:sfx/entity/mist_heron_content2"
+    ]
+  },
+  "entity.mist_heron.bless": {
+    "subtitle": "subtitles.arcanum.entity.mist_heron.bless",
+    "sounds": [
+      "arcanum:sfx/entity/mist_heron_bless1",
+      "arcanum:sfx/entity/mist_heron_bless2"
+    ]
+  },
+  "entity.moon_lynx.ambient": {
+    "subtitle": "subtitles.arcanum.entity.moon_lynx.ambient",
+    "sounds": [
+      "arcanum:sfx/entity/moon_lynx_ambient1",
+      "arcanum:sfx/entity/moon_lynx_ambient2",
+      "arcanum:sfx/entity/moon_lynx_ambient3",
+      "arcanum:sfx/entity/moon_lynx_ambient4"
+    ]
+  },
+  "entity.moon_lynx.hurt": {
+    "subtitle": "subtitles.arcanum.entity.moon_lynx.hurt",
+    "sounds": [
+      "arcanum:sfx/entity/moon_lynx_hurt1",
+      "arcanum:sfx/entity/moon_lynx_hurt2",
+      "arcanum:sfx/entity/moon_lynx_hurt3"
+    ]
+  },
+  "entity.moon_lynx.death": {
+    "subtitle": "subtitles.arcanum.entity.moon_lynx.death",
+    "sounds": [
+      "arcanum:sfx/entity/moon_lynx_death1"
+    ]
+  },
+  "entity.moon_lynx.step": {
+    "subtitle": "subtitles.arcanum.entity.moon_lynx.step",
+    "sounds": [
+      "arcanum:sfx/entity/moon_lynx_step1",
+      "arcanum:sfx/entity/moon_lynx_step2",
+      "arcanum:sfx/entity/moon_lynx_step3",
+      "arcanum:sfx/entity/moon_lynx_step4"
+    ]
+  },
+  "entity.moon_lynx.veil": {
+    "subtitle": "subtitles.arcanum.entity.moon_lynx.veil",
+    "sounds": [
+      "arcanum:sfx/entity/moon_lynx_veil1",
+      "arcanum:sfx/entity/moon_lynx_veil2"
+    ]
+  },
+  "entity.moon_lynx.hiss": {
+    "subtitle": "subtitles.arcanum.entity.moon_lynx.hiss",
+    "sounds": [
+      "arcanum:sfx/entity/moon_lynx_hiss1",
+      "arcanum:sfx/entity/moon_lynx_hiss2",
+      "arcanum:sfx/entity/moon_lynx_hiss3"
+    ]
+  },
+  "entity.moon_lynx.pounce": {
+    "subtitle": "subtitles.arcanum.entity.moon_lynx.pounce",
+    "sounds": [
+      "arcanum:sfx/entity/moon_lynx_pounce1",
+      "arcanum:sfx/entity/moon_lynx_pounce2"
+    ]
+  },
+  "entity.moon_lynx.swipe": {
+    "subtitle": "subtitles.arcanum.entity.moon_lynx.swipe",
+    "sounds": [
+      "arcanum:sfx/entity/moon_lynx_swipe1",
+      "arcanum:sfx/entity/moon_lynx_swipe2"
+    ]
   }
 }
