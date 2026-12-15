@@ -898,7 +898,7 @@ class DataTest {
                 models++;
             }
         }
-        assertEquals(22, models, "исходников существ: голем и двадцать одно существо на GeckoLib (боссы, порченые мобы — п. 4.54, существа мира — п. 4.75, три дочери Матери — п. 4.83, три голоса Хора — п. 4.85, привратник — п. 4.86, пузырь и щупальце Матери — п. 4.88)");
+        assertEquals(27, models, "исходников существ: голем и двадцать шесть существ на GeckoLib (боссы, порченые мобы — п. 4.54, существа мира — п. 4.75, три дочери Матери — п. 4.83, три голоса Хора — п. 4.85, привратник — п. 4.86, пузырь и щупальце Матери — п. 4.88, пять обитателей Изнанки — п. 4.101)");
     }
 
     /**
@@ -974,7 +974,13 @@ class DataTest {
                 "shardback", new String[]{"shardback_terra", "shardback_ignis", "shardback_aqua", "shardback_ventus", "shardback_ordo", "shardback_chaos"},
                 "storm_wisp", new String[]{"storm_wisp", "storm_wisp_violet"},
                 "grove_keeper", new String[]{"grove_keeper", "grove_keeper_oak", "grove_keeper_autumn"},
-                "void_ray", new String[]{"void_ray", "void_ray_abyss"});
+                "void_ray", new String[]{"void_ray", "void_ray_abyss"},
+                // обитатели Изнанки (п. 4.101)
+                "mossback", new String[]{"mossback", "mossback_lichen", "mossback_rust"},
+                "veil_stalker", new String[]{"veil_stalker", "veil_stalker_pale"},
+                "prism_jelly", new String[]{"prism_jelly", "prism_jelly_rose"},
+                "ash_revenant", new String[]{"ash_revenant", "ash_revenant_bronze"},
+                "mire_lurker", new String[]{"mire_lurker", "mire_lurker_bog"});
         assertEquals(arcanum.boss.BossAnims.SPECS.keySet(), textures.keySet(), "существа на GeckoLib");
         for (var e : textures.entrySet()) {
             String boss = e.getKey();
@@ -993,6 +999,7 @@ class DataTest {
             if (spec.walks()) need.add("walk");
             need.addAll(spec.actions());
             need.addAll(spec.fidgets());
+            for (String pose : spec.poses()) need.addAll(List.of(pose + "_in", pose));  // п. 4.101: позы — вход и петля
             for (String must : need)
                 assertTrue(anims.has("animation." + arcanum.boss.BossAnims.animName(boss) + "." + must), boss + ": нет анимации " + must);
             for (var a : anims.entrySet()) {

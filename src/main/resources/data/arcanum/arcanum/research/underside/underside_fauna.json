@@ -1,0 +1,45 @@
+{
+  "tab": "arcanum:underside",
+  "position": [
+    8,
+    10
+  ],
+  "icon": {
+    "item": "arcanum:veil_silk"
+  },
+  "parents": [
+    "arcanum:underside/void_ray"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "scan",
+          "target": "entity:#arcanum:underside_creatures"
+        }
+      ],
+      "pages": [
+        "arcanum:underside/underside_fauna/1",
+        {
+          "entity": "arcanum:mossback"
+        },
+        "arcanum:underside/underside_fauna/2",
+        {
+          "entity": "arcanum:veil_stalker"
+        },
+        "arcanum:underside/underside_fauna/3",
+        {
+          "entity": "arcanum:prism_jelly"
+        },
+        "arcanum:underside/underside_fauna/4",
+        {
+          "entity": "arcanum:ash_revenant"
+        },
+        "arcanum:underside/underside_fauna/5",
+        {
+          "entity": "arcanum:mire_lurker"
+        }
+      ]
+    }
+  ]
+}

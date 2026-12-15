@@ -35,6 +35,11 @@ public final class ArcanumMod {
             e.put(arcanum.core.Reg.STORM_WISP.get(), arcanum.mob.StormWisp.attributes().build());
             e.put(arcanum.core.Reg.GROVE_KEEPER.get(), arcanum.mob.GroveKeeper.attributes().build());
             e.put(arcanum.core.Reg.VOID_RAY.get(), arcanum.mob.VoidRay.attributes().build());
+            e.put(arcanum.core.Reg.MOSSBACK.get(), arcanum.mob.Mossback.attributes().build());
+            e.put(arcanum.core.Reg.VEIL_STALKER.get(), arcanum.mob.VeilStalker.attributes().build());
+            e.put(arcanum.core.Reg.PRISM_JELLY.get(), arcanum.mob.PrismJelly.attributes().build());
+            e.put(arcanum.core.Reg.ASH_REVENANT.get(), arcanum.mob.AshRevenant.attributes().build());
+            e.put(arcanum.core.Reg.MIRE_LURKER.get(), arcanum.mob.MireLurker.attributes().build());
             e.put(arcanum.core.Reg.GOLEM.get(), arcanum.golem.GolemEntity.attributes().build());
             e.put(arcanum.core.Reg.THRESHOLD_GUARDIAN.get(), arcanum.boss.ThresholdGuardian.attributes().build());
             e.put(arcanum.core.Reg.THRESHOLD_SENTINEL.get(), arcanum.boss.ThresholdSentinel.attributes().build());
@@ -62,6 +67,12 @@ public final class ArcanumMod {
             e.register(arcanum.core.Reg.SHARDBACK.get(), ground, height, arcanum.mob.Shardback::checkSpawn, op);
             e.register(arcanum.core.Reg.STORM_WISP.get(), ground, height, arcanum.mob.StormWisp::checkSpawn, op);
             e.register(arcanum.core.Reg.GROVE_KEEPER.get(), ground, height, arcanum.mob.GroveKeeper::checkSpawn, op);
+            // обитатели Изнанки (п. 4.101): какие в каком краю — spawners биомов из GenUnderside
+            e.register(arcanum.core.Reg.MOSSBACK.get(), ground, height, arcanum.mob.Mossback::checkSpawn, op);
+            e.register(arcanum.core.Reg.VEIL_STALKER.get(), ground, height, arcanum.mob.VeilStalker::checkSpawn, op);
+            e.register(arcanum.core.Reg.PRISM_JELLY.get(), net.minecraft.world.entity.SpawnPlacementTypes.NO_RESTRICTIONS, height, arcanum.mob.PrismJelly::checkSpawn, op);
+            e.register(arcanum.core.Reg.ASH_REVENANT.get(), ground, height, arcanum.mob.AshRevenant::checkSpawn, op);
+            e.register(arcanum.core.Reg.MIRE_LURKER.get(), ground, height, arcanum.mob.MireLurker::checkSpawn, op);
         });
         // Эссенции — динамический реестр: data/<ns>/arcanum/essence/*.json, синхронизируется с клиентом.
         modBus.addListener((DataPackRegistryEvent.NewRegistry e) ->

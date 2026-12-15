@@ -368,7 +368,7 @@ public class ThresholdGuardian extends Monster implements Construct, Echo, GeoEn
 
     private void announce(ServerLevel level, String key) {
         for (ServerPlayer p : bar.getPlayers()) p.displayClientMessage(Component.translatable(key), true);
-        level.playSound(null, blockPosition(), SoundEvents.WARDEN_ROAR, SoundSource.HOSTILE, 1.5f, 0.6f);
+        level.playSound(null, blockPosition(), arcanum.core.Reg.sfx("entity.threshold_guardian.roar"), SoundSource.HOSTILE, 2f, 1f);
     }
 
     /** Масштаб здоровья по игрокам у арены (19, «Все боссы») и множителю конфига. */
@@ -636,7 +636,7 @@ public class ThresholdGuardian extends Monster implements Construct, Echo, GeoEn
         swingArms();
         BossAnims.play(this, "dash");
         Fx.send(level, Fx.Kind.DUST, position(), 0x5E5866, 1f);
-        level.playSound(null, blockPosition(), SoundEvents.RAVAGER_ROAR, SoundSource.HOSTILE, 1f, 0.8f);
+        level.playSound(null, blockPosition(), arcanum.core.Reg.sfx("entity.threshold_guardian.roar"), SoundSource.HOSTILE, 1.2f, 1.15f);
     }
 
     // ---------- п. 4.94: выбор удара и новые удары ----------
@@ -840,7 +840,7 @@ public class ThresholdGuardian extends Monster implements Construct, Echo, GeoEn
         Vec3 f = Vec3.directionFromRotation(0f, yBodyRot);
         Vec3 from = position().add(f.x * 0.6, getBbHeight() + 0.9, f.z * 0.6);
         swingArms();
-        level.playSound(null, blockPosition(), SoundEvents.RAVAGER_ROAR, SoundSource.HOSTILE, 1.2f, 0.6f);
+        level.playSound(null, blockPosition(), arcanum.core.Reg.sfx("entity.threshold_guardian.roar"), SoundSource.HOSTILE, 1.4f, 1.05f);
         level.playSound(null, blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.HOSTILE, 1.5f, 0.5f);
         return GuardianBoulder.launch(level, this, from, to, BossMath.BOULDER_FLIGHT, BossMath.BOULDER_ARC, false);
     }
@@ -917,7 +917,7 @@ public class ThresholdGuardian extends Monster implements Construct, Echo, GeoEn
         getNavigation().stop();
         busy(land + 14, true);
         Fx.send(level, Fx.Kind.AIM, spot.add(0, 0.02, 0), Vec3.ZERO, VIOLET, (float) BossMath.LEAP_RADIUS);
-        level.playSound(null, blockPosition(), SoundEvents.RAVAGER_ROAR, SoundSource.HOSTILE, 1.4f, 0.5f);
+        level.playSound(null, blockPosition(), arcanum.core.Reg.sfx("entity.threshold_guardian.roar"), SoundSource.HOSTILE, 1.6f, 0.92f);
     }
 
     /** В прыжке (от замаха до приземления). */
@@ -1168,19 +1168,35 @@ public class ThresholdGuardian extends Monster implements Construct, Echo, GeoEn
         return !echo;
     }
 
+    // голос (п. 4.101): свои звуки вместо голема и равагера — каменный рык с отзвуком тела, гул ядра, тяжкий шаг
+    @Override
+    protected SoundEvent getAmbientSound() {
+        return arcanum.core.Reg.sfx("entity.threshold_guardian.ambient");
+    }
+
+    @Override
+    public int getAmbientSoundInterval() {
+        return 160;
+    }
+
     @Override
     protected SoundEvent getHurtSound(DamageSource source) {
-        return SoundEvents.IRON_GOLEM_HURT;
+        return arcanum.core.Reg.sfx("entity.threshold_guardian.hurt");
     }
 
     @Override
     protected SoundEvent getDeathSound() {
-        return SoundEvents.IRON_GOLEM_DEATH;
+        return arcanum.core.Reg.sfx("entity.threshold_guardian.death");
+    }
+
+    @Override
+    protected void playStepSound(BlockPos pos, net.minecraft.world.level.block.state.BlockState state) {
+        playSound(arcanum.core.Reg.sfx("entity.threshold_guardian.step"), 0.9f, 0.9f + random.nextFloat() * 0.2f);
     }
 
     @Override
     public float getVoicePitch() {
-        return 0.5f;
+        return 0.95f + random.nextFloat() * 0.1f;
     }
 
     // ---------- Сохранение ----------

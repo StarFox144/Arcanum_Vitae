@@ -35,9 +35,14 @@ SKINS = {"golem": [f"golem_{m}" for m in ("straw", "clay", "wood", "stone", "iro
          "shardback": [f"shardback_{e}" for e in ("ignis", "aqua", "terra", "ventus", "ordo", "chaos")],
          "storm_wisp": ["storm_wisp", "storm_wisp_violet"],
          "grove_keeper": ["grove_keeper", "grove_keeper_oak", "grove_keeper_autumn"],
-         "void_ray": ["void_ray", "void_ray_abyss"]}
+         "void_ray": ["void_ray", "void_ray_abyss"],
+         # обитатели Изнанки (п. 4.101); у ловчего полупрозрачны только вуали — тело плотное, тени нужны
+         "mossback": ["mossback", "mossback_lichen", "mossback_rust"],
+         "veil_stalker": ["veil_stalker", "veil_stalker_pale"],
+         "ash_revenant": ["ash_revenant", "ash_revenant_bronze"]}
 SKIP = {"creeping_slime", "slime_bubble", "slime_tendril", "mother_of_slime", "slime_daughter_caustic", "slime_daughter_mire", "slime_daughter_brood",
-        "choir_silencer", "choir_herald", "choir_healer"}  # голоса Хора (п. 4.85) — полупрозрачные, светятся  # девы из студня (п. 4.82) — тоже полупрозрачные
+        "choir_silencer", "choir_herald", "choir_healer",
+        "prism_jelly", "mire_lurker"}  # п. 4.101: стеклянная медуза и студенистый тинник — полупрозрачные  # голоса Хора (п. 4.85) — полупрозрачные, светятся  # девы из студня (п. 4.82) — тоже полупрозрачные
 
 
 def cube_quads(c, tw, th):

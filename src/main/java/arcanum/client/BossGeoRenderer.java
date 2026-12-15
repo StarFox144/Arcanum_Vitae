@@ -192,6 +192,7 @@ public class BossGeoRenderer<T extends Mob & GeoEntity> extends GeoEntityRendere
         }
         var spec = BossAnims.SPECS.get(modelName(e));
         if (spec == null || spec.fidgets().isEmpty() || e.getRandom().nextInt(260) != 0) return;
+        if (e instanceof BossAnims.Posed p && p.pose() != null) return; // висит, зарылся, пеплом — без причуд
         if (e.getDeltaMovement().horizontalDistanceSqr() > 0.002) return;
         var action = e.getAnimatableInstanceCache().getManagerForId(e.getId()).getAnimationControllers().get(BossAnims.ACTION);
         if (action != null && action.isPlayingTriggeredAnimation()) return;
@@ -205,6 +206,7 @@ public class BossGeoRenderer<T extends Mob & GeoEntity> extends GeoEntityRendere
             float k = 1f + jitter * (variant(entity, 7, 1001) / 500f - 1f);
             pose.scale(k, k, k);
         }
+        if (!isReRender && entity.isBaby()) pose.scale(0.55f, 0.55f, 0.55f); // детёныши (п. 4.101: мохоспины)
         super.preRender(pose, entity, model, buffers, buffer, isReRender, partialTick, light, overlay, colour);
     }
 

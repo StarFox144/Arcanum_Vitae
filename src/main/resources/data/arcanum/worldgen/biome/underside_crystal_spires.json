@@ -26,7 +26,16 @@
       "tick_chance": 0.006
     }
   },
-  "spawners": {},
+  "spawners": {
+    "monster": [
+      {
+        "type": "arcanum:prism_jelly",
+        "weight": 60,
+        "minCount": 1,
+        "maxCount": 3
+      }
+    ]
+  },
   "spawn_costs": {},
   "carvers": {},
   "features": [

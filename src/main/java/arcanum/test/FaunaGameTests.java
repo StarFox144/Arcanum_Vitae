@@ -2,10 +2,15 @@ package arcanum.test;
 
 import arcanum.ArcanumMod;
 import arcanum.core.Reg;
+import arcanum.mob.AshRevenant;
 import arcanum.mob.EtherMoth;
 import arcanum.mob.GroveKeeper;
+import arcanum.mob.MireLurker;
+import arcanum.mob.Mossback;
+import arcanum.mob.PrismJelly;
 import arcanum.mob.Shardback;
 import arcanum.mob.StormWisp;
+import arcanum.mob.VeilStalker;
 import arcanum.mob.VoidRay;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
@@ -158,6 +163,288 @@ public final class FaunaGameTests {
         helper.assertTrue(ray == null || level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, ray.getBlockX(), ray.getBlockZ())
                 <= ray.getY(), "скат появился под блоками");
         if (ray != null) ray.discard();
+        helper.succeed();
+    }
+
+    // ---------- Обитатели Изнанки (п. 4.101) ----------
+
+    private static net.minecraft.world.entity.animal.Pig dummy(GameTestHelper helper, BlockPos at) {
+        var pig = helper.spawn(EntityType.PIG, at);
+        pig.setNoAi(true);
+        return pig;
+    }
+
+    /** Мохоспин: ножницы срезают садик (ковёр мха и светогрибы), удар пугает всё стадо, поев мха — садик отрастает. */
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void mossbackShearsAndHerdFlees(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Mossback a = helper.spawn(Reg.MOSSBACK.get(), new BlockPos(1, 1, 1));
+        Mossback b = helper.spawn(Reg.MOSSBACK.get(), new BlockPos(3, 1, 3));
+        a.setNoAi(true); // соседние тесты в той же партии: не бродить к ним
+        b.setNoAi(true);
+        helper.assertTrue(a.readyForShearing(), "взрослого с садиком можно стричь");
+        a.shear(net.minecraft.sounds.SoundSource.PLAYERS);
+        helper.assertTrue(a.isSheared() && !a.readyForShearing(), "после стрижки садика нет");
+        var drops = level.getEntitiesOfClass(ItemEntity.class, a.getBoundingBox().inflate(3));
+        helper.assertTrue(drops.stream().anyMatch(e -> e.getItem().is(Blocks.MOSS_CARPET.asItem())), "нет ковра мха");
+        helper.assertTrue(drops.stream().anyMatch(e -> e.getItem().is(Reg.GLOWCAP_ITEM.get())), "нет светогрибов");
+        a.ate();
+        helper.assertTrue(!a.isSheared(), "поев мха, садик не отрос");
+        a.hurt(level.damageSources().generic(), 1f);
+        helper.assertTrue(a.isFleeing() && b.isFleeing(), "удар не напугал стадо: " + a.isFleeing() + "/" + b.isFleeing());
+        a.discard();
+        b.discard();
+        helper.succeed();
+    }
+
+    /** Вуалевый ловчий: висит под сводом, удар сбивает его на обидчика — приземлившись, бьёт и ослепляет. */
+    @GameTest(template = "empty_tall", timeoutTicks = 120)
+    public static void veilStalkerHangsAndDrops(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        helper.setBlock(new BlockPos(2, 7, 2), Blocks.STONE);
+        var pig = dummy(helper, new BlockPos(2, 1, 2));
+        VeilStalker s = helper.spawn(Reg.VEIL_STALKER.get(), new BlockPos(2, 1, 2));
+        helper.assertTrue(s.hangNow() && s.isHanging(), "под камнем в 6 блоках не повис");
+        double gap = helper.absolutePos(new BlockPos(2, 7, 2)).getY() - (s.getY() + s.getBbHeight());
+        helper.assertTrue(Math.abs(gap) < 0.05, "висит не вплотную к своду: " + gap);
+        s.hurt(level.damageSources().mobAttack(pig), 1f);
+        helper.assertTrue(!s.isHanging() && s.isPouncing() && s.getTarget() == pig, "удар не сбил ловчего на обидчика");
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(pig.hasEffect(MobEffects.BLINDNESS) && pig.getHealth() < pig.getMaxHealth(),
+                        "ловчий не приземлился на добычу"))
+                .thenExecute(() -> { // живой ловчий забрёл бы к соседним тестам партии
+                    s.discard();
+                    pig.discard();
+                })
+                .thenSucceed();
+    }
+
+    /** Призмовая медуза: удар злит и соседку; веер из трёх осколков; резонанс бьёт и вызывает Тошноту. */
+    @GameTest(template = "empty", batch = "fauna_prism", timeoutTicks = 60)
+    public static void prismJellyShootsAndResonates(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        var pig = dummy(helper, new BlockPos(2, 1, 4));
+        PrismJelly j = helper.spawn(Reg.PRISM_JELLY.get(), new BlockPos(2, 2, 1));
+        PrismJelly k = helper.spawn(Reg.PRISM_JELLY.get(), new BlockPos(4, 2, 1));
+        j.setNoAi(true);
+        k.setNoAi(true);
+        helper.assertTrue(arcanum.mob.Fauna.isCrystal(Blocks.AMETHYST_CLUSTER.defaultBlockState())
+                && arcanum.mob.Fauna.isCrystal(Reg.SHARDITE.values().iterator().next().get().defaultBlockState()), "кристаллы не злят медуз");
+        j.hurt(level.damageSources().mobAttack(pig), 1f);
+        helper.assertTrue(j.getTarget() == pig && k.getTarget() == pig, "звон не разошёлся по стайке");
+        j.shoot(pig);
+        int shards = level.getEntitiesOfClass(arcanum.mob.PrismShard.class, j.getBoundingBox().inflate(3)).size();
+        helper.assertTrue(shards == 3, "осколков в веере: " + shards);
+        int hits = j.resonance();
+        helper.assertTrue(hits >= 1 && pig.hasEffect(MobEffects.CONFUSION), "резонанс не задел свинью в 3 блоках");
+        j.discard();
+        k.discard();
+        helper.succeed();
+    }
+
+    /** Пепельный ревенант: первая смерть — груда пепла (неуязвим), потом встаёт с половиной здоровья; вторая — настоящая. */
+    @GameTest(template = "empty", timeoutTicks = 200)
+    public static void ashRevenantCollapsesAndReforms(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        AshRevenant r = helper.spawn(Reg.ASH_REVENANT.get(), new BlockPos(2, 1, 2));
+        r.hurt(level.damageSources().generic(), 1000f);
+        helper.assertTrue(r.isAlive() && r.isAsh(), "первая смерть не рассыпала его пеплом");
+        helper.assertTrue(!r.hurt(level.damageSources().generic(), 5f), "груда пепла неуязвима");
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(!r.isAsh() && r.hasReformed(), "не встал из пепла"))
+                .thenExecute(() -> {
+                    helper.assertTrue(Math.abs(r.getHealth() - r.getMaxHealth() * 0.5f) < 1f, "встал не с половиной здоровья: " + r.getHealth());
+                    r.invulnerableTime = 0;
+                    r.hurt(level.damageSources().generic(), 1000f);
+                    helper.assertTrue(!r.isAlive(), "вторая смерть — настоящая");
+                })
+                .thenSucceed();
+    }
+
+    /** Пепельный ревенант: удар сверху — огненная трещина бьёт и поджигает того, кто стоит на линии. */
+    @GameTest(template = "empty", batch = "fauna_cleave", timeoutTicks = 40)
+    public static void ashRevenantCleaves(GameTestHelper helper) {
+        var pig = dummy(helper, new BlockPos(2, 1, 4));
+        AshRevenant r = helper.spawn(Reg.ASH_REVENANT.get(), new BlockPos(2, 1, 0));
+        r.setNoAi(true);
+        r.setYRot(0f); // лицом на +z, к свинье
+        int hits = r.cleave();
+        helper.assertTrue(hits == 1 && pig.isOnFire() && pig.getHealth() < pig.getMaxHealth(), "трещина не задела свинью: " + hits);
+        r.discard();
+        pig.discard();
+        helper.succeed();
+    }
+
+    /** Тинник: зарывшись, получает полурона; удар выгоняет его; язык бьёт и тянет к себе. */
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void mireLurkerSubmergesAndPulls(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        var pig = dummy(helper, new BlockPos(4, 1, 2));
+        MireLurker m = helper.spawn(Reg.MIRE_LURKER.get(), new BlockPos(0, 1, 2));
+        m.setNoAi(true);
+        m.submerge();
+        helper.assertTrue(m.isSubmerged(), "не зарылся");
+        float before = m.getHealth();
+        m.hurt(level.damageSources().mobAttack(pig), 8f);
+        float taken = before - m.getHealth();
+        helper.assertTrue(taken > 0 && taken <= 8f * MireLurker.SUBMERGED_DAMAGE + 0.01f, "зарытому прошло " + taken); // броня срезает ещё чуть-чуть
+        helper.assertTrue(!m.isSubmerged(), "удар не выгнал его из ила");
+        helper.assertTrue(m.tongue(pig), "язык не достал свинью в 4 блоках");
+        double toward = pig.getDeltaMovement().x * Math.signum(m.getX() - pig.getX());
+        helper.assertTrue(toward > 0.2 && pig.getHealth() < pig.getMaxHealth(), "язык не потянул свинью: " + toward);
+        m.discard();
+        pig.discard();
+        helper.succeed();
+    }
+
+    // ---------- приёмы мобов (п. 4.101) ----------
+
+    /** Порченый зверь: прыжок — толчок вверх и к цели, укус свиньи; вой — Скорость и Сила всей стае, сосед злится на свинью. */
+    @GameTest(template = "empty", batch = "beast_moves", timeoutTicks = 80)
+    public static void corruptedBeastPouncesAndHowls(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        var pig = dummy(helper, new BlockPos(4, 1, 2));
+        var beast = helper.spawn(Reg.CORRUPTED_BEAST.get(), new BlockPos(0, 1, 2));
+        var mate = helper.spawn(Reg.CORRUPTED_BEAST.get(), new BlockPos(0, 1, 4));
+        mate.setNoAi(true);
+        beast.setTarget(pig);
+        beast.startPounce();
+        float hp = pig.getHealth();
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(beast.leaping() || pig.getHealth() < hp, "не прыгнул"))
+                .thenWaitUntil(() -> helper.assertTrue(pig.getHealth() < hp, "прыжок не достал свинью"))
+                .thenExecute(() -> {
+                    int pack = beast.howl(level, pig);
+                    helper.assertTrue(pack == 2 && beast.howled(), "вой задел " + pack + " из двоих");
+                    helper.assertTrue(mate.hasEffect(MobEffects.MOVEMENT_SPEED) && mate.hasEffect(MobEffects.DAMAGE_BOOST), "стая не ускорилась");
+                    helper.assertTrue(mate.getTarget() == pig, "сосед не разозлился на свинью");
+                    beast.discard();
+                    mate.discard();
+                    pig.discard();
+                })
+                .thenSucceed();
+    }
+
+    /** Шепчущий: шаг за спину обидчика; проклятие — через 0.75 с Тошнота и Слабость. Под крышей — днём под небом он тает. */
+    @GameTest(template = "empty", batch = "mob_moves", timeoutTicks = 60)
+    public static void whispererBlinksAndCurses(GameTestHelper helper) {
+        for (int x = 0; x < 5; x++) for (int z = 0; z < 5; z++) helper.setBlock(new BlockPos(x, 4, z), Blocks.STONE);
+        var pig = dummy(helper, new BlockPos(2, 1, 3));
+        pig.setYRot(0f); // смотрит на +z — спина к z = 1
+        pig.setYHeadRot(0f);
+        var w = helper.spawn(Reg.WHISPERER.get(), new BlockPos(0, 1, 0));
+        w.setNoAi(true);
+        helper.assertTrue(w.blinkBehind(pig), "не нашёл места за спиной");
+        BlockPos behind = helper.absolutePos(new BlockPos(2, 1, 1));
+        double dx = w.getX() - (behind.getX() + 0.5), dz = w.getZ() - (behind.getZ() + 0.5);
+        helper.assertTrue(dx * dx + dz * dz < 0.64, "встал не за спиной: " + w.position()); // по высоте — где пол
+        w.startCurse(pig);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(pig.hasEffect(MobEffects.CONFUSION) && pig.hasEffect(MobEffects.WEAKNESS), "проклятие не легло"))
+                .thenExecute(() -> {
+                    w.discard();
+                    pig.discard();
+                })
+                .thenSucceed();
+    }
+
+    /** Опухоль: хлыст бьёт и отбрасывает свинью рядом; споры травят её Ядом и Тошнотой. */
+    @GameTest(template = "empty", batch = "mob_moves", timeoutTicks = 60)
+    public static void tumorLashesAndSpores(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        var pig = dummy(helper, new BlockPos(2, 1, 4));
+        var t = helper.spawn(Reg.TUMOR.get(), new BlockPos(2, 1, 1));
+        int hit = t.lash(level);
+        helper.assertTrue(hit == 1 && pig.getHealth() < pig.getMaxHealth(), "хлыст задел " + hit);
+        t.burstSpores(level);
+        helper.assertTrue(t.sporesAlive(), "облака спор нет");
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(pig.hasEffect(MobEffects.POISON) && pig.hasEffect(MobEffects.CONFUSION), "споры не отравили свинью"))
+                .thenExecute(() -> {
+                    t.discard();
+                    pig.discard();
+                })
+                .thenSucceed();
+    }
+
+    /** Друзник Воды выходит из панциря и стреляет осколками: свинья ранена и замедлена. */
+    @GameTest(template = "empty", batch = "mob_moves", timeoutTicks = 40)
+    public static void shardbackBurstsShards(GameTestHelper helper) {
+        var pig = dummy(helper, new BlockPos(2, 1, 4));
+        Shardback sb = helper.spawn(Reg.SHARDBACK.get(), new BlockPos(2, 1, 1));
+        sb.setElement("aqua");
+        sb.setNoAi(true);
+        int hit = sb.burst(helper.getLevel());
+        helper.assertTrue(hit == 1 && pig.getHealth() < pig.getMaxHealth() && pig.hasEffect(MobEffects.MOVEMENT_SLOWDOWN), "осколки задели " + hit);
+        sb.discard();
+        pig.discard();
+        helper.succeed();
+    }
+
+    /** Грозовик: кто вплотную — разряд, урон и отброс. */
+    @GameTest(template = "empty", batch = "mob_moves", timeoutTicks = 40)
+    public static void stormWispNova(GameTestHelper helper) {
+        var pig = dummy(helper, new BlockPos(2, 1, 3));
+        StormWisp w = helper.spawn(Reg.STORM_WISP.get(), new BlockPos(2, 1, 1));
+        w.setNoAi(true);
+        int hit = w.nova(helper.getLevel());
+        helper.assertTrue(hit == 1 && pig.getHealth() < pig.getMaxHealth(), "разряд задел " + hit);
+        w.discard();
+        pig.discard();
+        helper.succeed();
+    }
+
+    /** Хранитель рощи ниже 40 % пускает корни: Сопротивление, лечится, кора колет того, кто бьёт вплотную. */
+    @GameTest(template = "empty", batch = "mob_moves", timeoutTicks = 60)
+    public static void groveKeeperTakesRoot(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        var pig = dummy(helper, new BlockPos(2, 1, 4));
+        GroveKeeper k = helper.spawn(Reg.GROVE_KEEPER.get(), new BlockPos(2, 1, 1)); // с ИИ: корни лечат в customServerAiStep
+        k.setHealth(k.getMaxHealth() * 0.3f);
+        k.hurt(level.damageSources().mobAttack(pig), 1f);
+        helper.assertTrue(k.rooted() && k.hasEffect(MobEffects.DAMAGE_RESISTANCE), "не пустил корни");
+        k.invulnerableTime = 0;
+        k.hurt(level.damageSources().mobAttack(pig), 1f);
+        helper.assertTrue(pig.getHealth() < pig.getMaxHealth(), "кора не уколола свинью");
+        float hp = k.getHealth();
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(k.getHealth() > hp, "корни не лечат"))
+                .thenExecute(() -> {
+                    k.discard();
+                    pig.discard();
+                })
+                .thenSucceed();
+    }
+
+    /** Скат: волна Пустоты падает туда, где стояла цель, — отошедшая цела, оставшаяся ранена и замедлена. */
+    @GameTest(template = "empty", batch = "mob_moves", timeoutTicks = 40)
+    public static void voidRayPulse(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        var pig = dummy(helper, new BlockPos(0, 1, 0));
+        VoidRay r = helper.spawn(Reg.VOID_RAY.get(), new BlockPos(2, 3, 2));
+        r.setNoAi(true);
+        r.markPulse(level, pig);
+        pig.teleportTo(helper.absolutePos(new BlockPos(4, 1, 4)).getX() + 0.5, pig.getY(), helper.absolutePos(new BlockPos(4, 1, 4)).getZ() + 0.5);
+        helper.assertTrue(r.pulse(level) == 0, "отошедшую свинью задело");
+        r.markPulse(level, pig);
+        helper.assertTrue(r.pulse(level) == 1 && pig.hasEffect(MobEffects.MOVEMENT_SLOWDOWN), "волна не задела свинью на месте");
+        r.discard();
+        pig.discard();
+        helper.succeed();
+    }
+
+    /** Мотылёк летит к игроку с факелом и вьётся у его головы. */
+    @GameTest(template = "empty", batch = "mob_moves", timeoutTicks = 40)
+    public static void etherMothFollowsTorch(GameTestHelper helper) {
+        ServerPlayer player = survivor(helper, new BlockPos(2, 1, 2)); // в середине: у стенки барьера места для полёта нет
+        EtherMoth m = helper.spawn(Reg.ETHER_MOTH.get(), new BlockPos(0, 2, 0));
+        helper.assertTrue(m.lampBearer() == null || m.lampBearer() != player, "без огня в руке не тянется");
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.TORCH));
+        helper.assertTrue(EtherMoth.holdsLight(player) && m.lampBearer() == player, "факел не притягивает мотылька");
+        m.pickTarget();
+        helper.assertTrue(m.flightTarget().getCenter().distanceTo(player.getEyePosition()) < 2.6, "летит не к голове: " + m.flightTarget());
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.ItemStack.EMPTY);
+        m.discard();
         helper.succeed();
     }
 }

@@ -111,6 +111,7 @@ public class VoidRay extends FlyingMob implements GeoEntity {
             }
         } else {
             if (diveCooldown > 0) diveCooldown--;
+            if (t != null && pulseCooldown-- <= 0 && pulseAt == null && level() instanceof net.minecraft.server.level.ServerLevel server) markPulse(server, t);
             if (t != null) { // кружит над обидчиком, набирая высоту для нового пике
                 anchor = new Vec3(t.getX(), t.getY() + 9, t.getZ());
                 radius = 8;
@@ -142,6 +143,48 @@ public class VoidRay extends FlyingMob implements GeoEntity {
         yHeadRot = getYRot();
     }
 
+    // ---------- волна Пустоты (п. 4.101) ----------
+
+    /**
+     * Кружа над обидчиком, скат отмечает место у него под ногами (круг на земле), через секунду туда падает волна
+     * Пустоты: кто остался в 2.5 блоках — 3 урона и Замедление II на 3 секунды. Раз в 7 секунд; успел отойти — цел.
+     */
+    public static final double PULSE_RADIUS = 2.5;
+    public static final float PULSE_DAMAGE = 3f;
+    public static final int PULSE_DELAY = 20, PULSE_COOLDOWN = 140;
+    private static final int VOID = 0x8A5AE0;
+    private Vec3 pulseAt;
+    private int pulseCooldown = 60, pulseTimer;
+
+    /** Отметить место волны под {@code t}. Публичный — для игровых тестов. */
+    public void markPulse(net.minecraft.server.level.ServerLevel server, LivingEntity t) {
+        pulseAt = t.position();
+        pulseTimer = PULSE_DELAY;
+        pulseCooldown = PULSE_COOLDOWN;
+        BossAnims.play(this, "roll");
+        arcanum.core.Fx.send(server, arcanum.core.Fx.Kind.AIM, pulseAt.add(0, 0.05, 0), VOID, (float) PULSE_RADIUS);
+        playSound(Reg.sfx("entity.void_ray.pulse"), 2f, 0.9f + random.nextFloat() * 0.2f);
+    }
+
+    /** Обрушить волну на отмеченное место сейчас; возвращает, скольких задело. Публичный — для игровых тестов. */
+    public int pulse(net.minecraft.server.level.ServerLevel server) {
+        Vec3 at = pulseAt;
+        pulseAt = null;
+        if (at == null) return 0;
+        arcanum.core.Fx.send(server, arcanum.core.Fx.Kind.PILLAR, at, VOID, 4f);
+        arcanum.core.Fx.send(server, arcanum.core.Fx.Kind.SLAM, at, VOID, 0.8f);
+        int hit = 0;
+        for (LivingEntity e : server.getEntitiesOfClass(LivingEntity.class, new net.minecraft.world.phys.AABB(at, at).inflate(PULSE_RADIUS, 2, PULSE_RADIUS),
+                e -> e != this && e.isAlive() && !(e instanceof VoidRay) && e.position().distanceToSqr(at) <= PULSE_RADIUS * PULSE_RADIUS + 1
+                        && !(e instanceof Player p && (p.getAbilities().instabuild || p.isSpectator())))) {
+            if (e.hurt(damageSources().indirectMagic(this, this), PULSE_DAMAGE)) {
+                e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 1), this);
+                hit++;
+            }
+        }
+        return hit;
+    }
+
     /** Таран: урон, Тьма и отброс; искры Пустоты. */
     public boolean ram(LivingEntity target) {
         boolean hit = target.hurt(damageSources().mobAttack(this), RAM_DAMAGE);
@@ -158,6 +201,7 @@ public class VoidRay extends FlyingMob implements GeoEntity {
     @Override
     public void aiStep() {
         super.aiStep();
+        if (pulseAt != null && !level().isClientSide && --pulseTimer <= 0 && level() instanceof net.minecraft.server.level.ServerLevel server) pulse(server);
         if (level().isClientSide && random.nextInt(isDiving() ? 1 : 4) == 0) { // след из искр Пустоты с кончиков крыльев
             double a = getYRot() * Mth.DEG_TO_RAD, s = random.nextBoolean() ? 1.5 : -1.5;
             level().addParticle(ParticleTypes.REVERSE_PORTAL, getX() + Math.cos(a) * s, getY() + 0.25, getZ() + Math.sin(a) * s, 0, 0, 0);

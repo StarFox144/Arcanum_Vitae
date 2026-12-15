@@ -178,6 +178,48 @@ public class StormWisp extends Monster implements GeoEntity {
         return hit;
     }
 
+    /**
+     * Разряд вокруг (п. 4.101): кто подобрался ближе 2.5 блока (кроме грозовиков) — молния в каждого (до четырёх),
+     * 2 урона и отбросить; раз в 4 секунды.
+     */
+    public static final double NOVA_RANGE = 2.5;
+    public static final float NOVA_DAMAGE = 2f;
+    public static final int NOVA_COOLDOWN = 80;
+    private int novaCooldown;
+
+    /** Разрядиться сейчас; возвращает, скольких задело. Публичный — для игровых тестов. */
+    public int nova(ServerLevel level) {
+        novaCooldown = NOVA_COOLDOWN;
+        BossAnims.play(this, "zap");
+        playSound(Reg.sfx("entity.storm_wisp.nova"), 1.6f, 0.9f + random.nextFloat() * 0.2f);
+        Vec3 from = position().add(0, CORE_Y, 0);
+        Fx.send(level, Fx.Kind.BURST, from, COLOR, 0.8f);
+        int hit = 0;
+        for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(NOVA_RANGE), this::novaPrey)) {
+            if (hit >= 4) break;
+            Vec3 to = e.getBoundingBox().getCenter();
+            Fx.send(level, Fx.Kind.ARC, from, to.subtract(from), COLOR, 0.8f);
+            if (e.hurt(damageSources().source(DamageTypes.LIGHTNING_BOLT, this), NOVA_DAMAGE)) {
+                e.knockback(0.8, getX() - e.getX(), getZ() - e.getZ());
+                hit++;
+            }
+        }
+        return hit;
+    }
+
+    private boolean novaPrey(LivingEntity e) {
+        return e != this && e.isAlive() && !(e instanceof StormWisp) && !e.isSpectator() && e.distanceToSqr(this) <= (NOVA_RANGE + 0.5) * (NOVA_RANGE + 0.5)
+                && !(e instanceof Player p && p.isCreative());
+    }
+
+    @Override
+    protected void customServerAiStep() {
+        super.customServerAiStep();
+        if (novaCooldown > 0) novaCooldown--;
+        else if (tickCount % 5 == 0 && getTarget() != null && level() instanceof ServerLevel level
+                && !level.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(NOVA_RANGE), this::novaPrey).isEmpty()) nova(level);
+    }
+
     @Override
     public boolean hurt(DamageSource source, float amount) {
         if (source.is(DamageTypeTags.IS_LIGHTNING)) return false; // грозе своя молния не страшна

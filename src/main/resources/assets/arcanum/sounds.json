@@ -442,5 +442,517 @@
     "sounds": [
       "arcanum:sfx/entity/void_ray_dive1"
     ]
+  },
+  "entity.mossback.ambient": {
+    "subtitle": "subtitles.arcanum.entity.mossback.ambient",
+    "sounds": [
+      "arcanum:sfx/entity/mossback_ambient1",
+      "arcanum:sfx/entity/mossback_ambient2",
+      "arcanum:sfx/entity/mossback_ambient3",
+      "arcanum:sfx/entity/mossback_ambient4"
+    ]
+  },
+  "entity.mossback.hurt": {
+    "subtitle": "subtitles.arcanum.entity.mossback.hurt",
+    "sounds": [
+      "arcanum:sfx/entity/mossback_hurt1",
+      "arcanum:sfx/entity/mossback_hurt2",
+      "arcanum:sfx/entity/mossback_hurt3"
+    ]
+  },
+  "entity.mossback.death": {
+    "subtitle": "subtitles.arcanum.entity.mossback.death",
+    "sounds": [
+      "arcanum:sfx/entity/mossback_death1"
+    ]
+  },
+  "entity.mossback.bellow": {
+    "subtitle": "subtitles.arcanum.entity.mossback.bellow",
+    "sounds": [
+      "arcanum:sfx/entity/mossback_bellow1",
+      "arcanum:sfx/entity/mossback_bellow2"
+    ]
+  },
+  "entity.mossback.graze": {
+    "subtitle": "subtitles.arcanum.entity.mossback.graze",
+    "sounds": [
+      "arcanum:sfx/entity/mossback_graze1",
+      "arcanum:sfx/entity/mossback_graze2"
+    ]
+  },
+  "entity.mossback.shear": {
+    "subtitle": "subtitles.arcanum.entity.mossback.shear",
+    "sounds": [
+      "arcanum:sfx/entity/mossback_shear1"
+    ]
+  },
+  "entity.mossback.step": {
+    "subtitle": "subtitles.arcanum.entity.mossback.step",
+    "sounds": [
+      "arcanum:sfx/entity/mossback_step1",
+      "arcanum:sfx/entity/mossback_step2",
+      "arcanum:sfx/entity/mossback_step3",
+      "arcanum:sfx/entity/mossback_step4"
+    ]
+  },
+  "entity.veil_stalker.ambient": {
+    "subtitle": "subtitles.arcanum.entity.veil_stalker.ambient",
+    "sounds": [
+      "arcanum:sfx/entity/veil_stalker_ambient1",
+      "arcanum:sfx/entity/veil_stalker_ambient2",
+      "arcanum:sfx/entity/veil_stalker_ambient3",
+      "arcanum:sfx/entity/veil_stalker_ambient4"
+    ]
+  },
+  "entity.veil_stalker.hurt": {
+    "subtitle": "subtitles.arcanum.entity.veil_stalker.hurt",
+    "sounds": [
+      "arcanum:sfx/entity/veil_stalker_hurt1",
+      "arcanum:sfx/entity/veil_stalker_hurt2",
+      "arcanum:sfx/entity/veil_stalker_hurt3"
+    ]
+  },
+  "entity.veil_stalker.death": {
+    "subtitle": "subtitles.arcanum.entity.veil_stalker.death",
+    "sounds": [
+      "arcanum:sfx/entity/veil_stalker_death1"
+    ]
+  },
+  "entity.veil_stalker.climb": {
+    "subtitle": "subtitles.arcanum.entity.veil_stalker.climb",
+    "sounds": [
+      "arcanum:sfx/entity/veil_stalker_climb1",
+      "arcanum:sfx/entity/veil_stalker_climb2",
+      "arcanum:sfx/entity/veil_stalker_climb3"
+    ]
+  },
+  "entity.veil_stalker.drop": {
+    "subtitle": "subtitles.arcanum.entity.veil_stalker.drop",
+    "sounds": [
+      "arcanum:sfx/entity/veil_stalker_drop1",
+      "arcanum:sfx/entity/veil_stalker_drop2"
+    ]
+  },
+  "entity.veil_stalker.veil": {
+    "subtitle": "subtitles.arcanum.entity.veil_stalker.veil",
+    "sounds": [
+      "arcanum:sfx/entity/veil_stalker_veil1"
+    ]
+  },
+  "entity.prism_jelly.ambient": {
+    "subtitle": "subtitles.arcanum.entity.prism_jelly.ambient",
+    "sounds": [
+      "arcanum:sfx/entity/prism_jelly_ambient1",
+      "arcanum:sfx/entity/prism_jelly_ambient2",
+      "arcanum:sfx/entity/prism_jelly_ambient3",
+      "arcanum:sfx/entity/prism_jelly_ambient4"
+    ]
+  },
+  "entity.prism_jelly.hurt": {
+    "subtitle": "subtitles.arcanum.entity.prism_jelly.hurt",
+    "sounds": [
+      "arcanum:sfx/entity/prism_jelly_hurt1",
+      "arcanum:sfx/entity/prism_jelly_hurt2",
+      "arcanum:sfx/entity/prism_jelly_hurt3"
+    ]
+  },
+  "entity.prism_jelly.death": {
+    "subtitle": "subtitles.arcanum.entity.prism_jelly.death",
+    "sounds": [
+      "arcanum:sfx/entity/prism_jelly_death1"
+    ]
+  },
+  "entity.prism_jelly.charge": {
+    "subtitle": "subtitles.arcanum.entity.prism_jelly.charge",
+    "sounds": [
+      "arcanum:sfx/entity/prism_jelly_charge1",
+      "arcanum:sfx/entity/prism_jelly_charge2"
+    ]
+  },
+  "entity.prism_jelly.shoot": {
+    "subtitle": "subtitles.arcanum.entity.prism_jelly.shoot",
+    "sounds": [
+      "arcanum:sfx/entity/prism_jelly_shoot1",
+      "arcanum:sfx/entity/prism_jelly_shoot2"
+    ]
+  },
+  "entity.prism_jelly.pulse": {
+    "subtitle": "subtitles.arcanum.entity.prism_jelly.pulse",
+    "sounds": [
+      "arcanum:sfx/entity/prism_jelly_pulse1"
+    ]
+  },
+  "entity.ash_revenant.ambient": {
+    "subtitle": "subtitles.arcanum.entity.ash_revenant.ambient",
+    "sounds": [
+      "arcanum:sfx/entity/ash_revenant_ambient1",
+      "arcanum:sfx/entity/ash_revenant_ambient2",
+      "arcanum:sfx/entity/ash_revenant_ambient3",
+      "arcanum:sfx/entity/ash_revenant_ambient4"
+    ]
+  },
+  "entity.ash_revenant.hurt": {
+    "subtitle": "subtitles.arcanum.entity.ash_revenant.hurt",
+    "sounds": [
+      "arcanum:sfx/entity/ash_revenant_hurt1",
+      "arcanum:sfx/entity/ash_revenant_hurt2",
+      "arcanum:sfx/entity/ash_revenant_hurt3"
+    ]
+  },
+  "entity.ash_revenant.death": {
+    "subtitle": "subtitles.arcanum.entity.ash_revenant.death",
+    "sounds": [
+      "arcanum:sfx/entity/ash_revenant_death1"
+    ]
+  },
+  "entity.ash_revenant.collapse": {
+    "subtitle": "subtitles.arcanum.entity.ash_revenant.collapse",
+    "sounds": [
+      "arcanum:sfx/entity/ash_revenant_collapse1"
+    ]
+  },
+  "entity.ash_revenant.reform": {
+    "subtitle": "subtitles.arcanum.entity.ash_revenant.reform",
+    "sounds": [
+      "arcanum:sfx/entity/ash_revenant_reform1"
+    ]
+  },
+  "entity.ash_revenant.swing": {
+    "subtitle": "subtitles.arcanum.entity.ash_revenant.swing",
+    "sounds": [
+      "arcanum:sfx/entity/ash_revenant_swing1",
+      "arcanum:sfx/entity/ash_revenant_swing2"
+    ]
+  },
+  "entity.ash_revenant.slash": {
+    "subtitle": "subtitles.arcanum.entity.ash_revenant.slash",
+    "sounds": [
+      "arcanum:sfx/entity/ash_revenant_slash1",
+      "arcanum:sfx/entity/ash_revenant_slash2"
+    ]
+  },
+  "entity.ash_revenant.cleave": {
+    "subtitle": "subtitles.arcanum.entity.ash_revenant.cleave",
+    "sounds": [
+      "arcanum:sfx/entity/ash_revenant_cleave1"
+    ]
+  },
+  "entity.ash_revenant.step": {
+    "subtitle": "subtitles.arcanum.entity.ash_revenant.step",
+    "sounds": [
+      "arcanum:sfx/entity/ash_revenant_step1",
+      "arcanum:sfx/entity/ash_revenant_step2",
+      "arcanum:sfx/entity/ash_revenant_step3",
+      "arcanum:sfx/entity/ash_revenant_step4"
+    ]
+  },
+  "entity.mire_lurker.ambient": {
+    "subtitle": "subtitles.arcanum.entity.mire_lurker.ambient",
+    "sounds": [
+      "arcanum:sfx/entity/mire_lurker_ambient1",
+      "arcanum:sfx/entity/mire_lurker_ambient2",
+      "arcanum:sfx/entity/mire_lurker_ambient3",
+      "arcanum:sfx/entity/mire_lurker_ambient4"
+    ]
+  },
+  "entity.mire_lurker.hurt": {
+    "subtitle": "subtitles.arcanum.entity.mire_lurker.hurt",
+    "sounds": [
+      "arcanum:sfx/entity/mire_lurker_hurt1",
+      "arcanum:sfx/entity/mire_lurker_hurt2",
+      "arcanum:sfx/entity/mire_lurker_hurt3"
+    ]
+  },
+  "entity.mire_lurker.death": {
+    "subtitle": "subtitles.arcanum.entity.mire_lurker.death",
+    "sounds": [
+      "arcanum:sfx/entity/mire_lurker_death1"
+    ]
+  },
+  "entity.mire_lurker.bubble": {
+    "subtitle": "subtitles.arcanum.entity.mire_lurker.bubble",
+    "sounds": [
+      "arcanum:sfx/entity/mire_lurker_bubble1",
+      "arcanum:sfx/entity/mire_lurker_bubble2",
+      "arcanum:sfx/entity/mire_lurker_bubble3"
+    ]
+  },
+  "entity.mire_lurker.submerge": {
+    "subtitle": "subtitles.arcanum.entity.mire_lurker.submerge",
+    "sounds": [
+      "arcanum:sfx/entity/mire_lurker_submerge1",
+      "arcanum:sfx/entity/mire_lurker_submerge2"
+    ]
+  },
+  "entity.mire_lurker.emerge": {
+    "subtitle": "subtitles.arcanum.entity.mire_lurker.emerge",
+    "sounds": [
+      "arcanum:sfx/entity/mire_lurker_emerge1",
+      "arcanum:sfx/entity/mire_lurker_emerge2"
+    ]
+  },
+  "entity.mire_lurker.tongue": {
+    "subtitle": "subtitles.arcanum.entity.mire_lurker.tongue",
+    "sounds": [
+      "arcanum:sfx/entity/mire_lurker_tongue1",
+      "arcanum:sfx/entity/mire_lurker_tongue2"
+    ]
+  },
+  "entity.mire_lurker.bite": {
+    "subtitle": "subtitles.arcanum.entity.mire_lurker.bite",
+    "sounds": [
+      "arcanum:sfx/entity/mire_lurker_bite1",
+      "arcanum:sfx/entity/mire_lurker_bite2"
+    ]
+  },
+  "entity.mire_lurker.spit": {
+    "subtitle": "subtitles.arcanum.entity.mire_lurker.spit",
+    "sounds": [
+      "arcanum:sfx/entity/mire_lurker_spit1",
+      "arcanum:sfx/entity/mire_lurker_spit2"
+    ]
+  },
+  "entity.mire_lurker.splat": {
+    "subtitle": "subtitles.arcanum.entity.mire_lurker.splat",
+    "sounds": [
+      "arcanum:sfx/entity/mire_lurker_splat1",
+      "arcanum:sfx/entity/mire_lurker_splat2"
+    ]
+  },
+  "entity.mire_lurker.step": {
+    "subtitle": "subtitles.arcanum.entity.mire_lurker.step",
+    "sounds": [
+      "arcanum:sfx/entity/mire_lurker_step1",
+      "arcanum:sfx/entity/mire_lurker_step2",
+      "arcanum:sfx/entity/mire_lurker_step3",
+      "arcanum:sfx/entity/mire_lurker_step4"
+    ]
+  },
+  "entity.threshold_guardian.ambient": {
+    "subtitle": "subtitles.arcanum.entity.threshold_guardian.ambient",
+    "sounds": [
+      "arcanum:sfx/entity/threshold_guardian_ambient1",
+      "arcanum:sfx/entity/threshold_guardian_ambient2",
+      "arcanum:sfx/entity/threshold_guardian_ambient3"
+    ]
+  },
+  "entity.threshold_guardian.hurt": {
+    "subtitle": "subtitles.arcanum.entity.threshold_guardian.hurt",
+    "sounds": [
+      "arcanum:sfx/entity/threshold_guardian_hurt1",
+      "arcanum:sfx/entity/threshold_guardian_hurt2",
+      "arcanum:sfx/entity/threshold_guardian_hurt3"
+    ]
+  },
+  "entity.threshold_guardian.death": {
+    "subtitle": "subtitles.arcanum.entity.threshold_guardian.death",
+    "sounds": [
+      "arcanum:sfx/entity/threshold_guardian_death1"
+    ]
+  },
+  "entity.threshold_guardian.roar": {
+    "subtitle": "subtitles.arcanum.entity.threshold_guardian.roar",
+    "sounds": [
+      "arcanum:sfx/entity/threshold_guardian_roar1",
+      "arcanum:sfx/entity/threshold_guardian_roar2"
+    ]
+  },
+  "entity.threshold_guardian.step": {
+    "subtitle": "subtitles.arcanum.entity.threshold_guardian.step",
+    "sounds": [
+      "arcanum:sfx/entity/threshold_guardian_step1",
+      "arcanum:sfx/entity/threshold_guardian_step2",
+      "arcanum:sfx/entity/threshold_guardian_step3"
+    ]
+  },
+  "entity.threshold_sentinel.hurt": {
+    "subtitle": "subtitles.arcanum.entity.threshold_sentinel.hurt",
+    "sounds": [
+      "arcanum:sfx/entity/threshold_sentinel_hurt1",
+      "arcanum:sfx/entity/threshold_sentinel_hurt2"
+    ]
+  },
+  "entity.threshold_sentinel.death": {
+    "subtitle": "subtitles.arcanum.entity.threshold_sentinel.death",
+    "sounds": [
+      "arcanum:sfx/entity/threshold_sentinel_death1"
+    ]
+  },
+  "entity.mother_of_slime.ambient": {
+    "subtitle": "subtitles.arcanum.entity.mother_of_slime.ambient",
+    "sounds": [
+      "arcanum:sfx/entity/mother_of_slime_ambient1",
+      "arcanum:sfx/entity/mother_of_slime_ambient2",
+      "arcanum:sfx/entity/mother_of_slime_ambient3",
+      "arcanum:sfx/entity/mother_of_slime_ambient4"
+    ]
+  },
+  "entity.mother_of_slime.hurt": {
+    "subtitle": "subtitles.arcanum.entity.mother_of_slime.hurt",
+    "sounds": [
+      "arcanum:sfx/entity/mother_of_slime_hurt1",
+      "arcanum:sfx/entity/mother_of_slime_hurt2",
+      "arcanum:sfx/entity/mother_of_slime_hurt3"
+    ]
+  },
+  "entity.mother_of_slime.death": {
+    "subtitle": "subtitles.arcanum.entity.mother_of_slime.death",
+    "sounds": [
+      "arcanum:sfx/entity/mother_of_slime_death1"
+    ]
+  },
+  "entity.mother_of_slime.call": {
+    "subtitle": "subtitles.arcanum.entity.mother_of_slime.call",
+    "sounds": [
+      "arcanum:sfx/entity/mother_of_slime_call1",
+      "arcanum:sfx/entity/mother_of_slime_call2"
+    ]
+  },
+  "entity.mother_of_slime.wail": {
+    "subtitle": "subtitles.arcanum.entity.mother_of_slime.wail",
+    "sounds": [
+      "arcanum:sfx/entity/mother_of_slime_wail1"
+    ]
+  },
+  "entity.slime_daughter.ambient": {
+    "subtitle": "subtitles.arcanum.entity.slime_daughter.ambient",
+    "sounds": [
+      "arcanum:sfx/entity/slime_daughter_ambient1",
+      "arcanum:sfx/entity/slime_daughter_ambient2",
+      "arcanum:sfx/entity/slime_daughter_ambient3"
+    ]
+  },
+  "entity.slime_daughter.hurt": {
+    "subtitle": "subtitles.arcanum.entity.slime_daughter.hurt",
+    "sounds": [
+      "arcanum:sfx/entity/slime_daughter_hurt1",
+      "arcanum:sfx/entity/slime_daughter_hurt2"
+    ]
+  },
+  "entity.slime_daughter.death": {
+    "subtitle": "subtitles.arcanum.entity.slime_daughter.death",
+    "sounds": [
+      "arcanum:sfx/entity/slime_daughter_death1"
+    ]
+  },
+  "entity.choir_singer.ambient": {
+    "subtitle": "subtitles.arcanum.entity.choir_singer.ambient",
+    "sounds": [
+      "arcanum:sfx/entity/choir_singer_ambient1",
+      "arcanum:sfx/entity/choir_singer_ambient2",
+      "arcanum:sfx/entity/choir_singer_ambient3"
+    ]
+  },
+  "entity.choir_singer.hurt": {
+    "subtitle": "subtitles.arcanum.entity.choir_singer.hurt",
+    "sounds": [
+      "arcanum:sfx/entity/choir_singer_hurt1",
+      "arcanum:sfx/entity/choir_singer_hurt2",
+      "arcanum:sfx/entity/choir_singer_hurt3"
+    ]
+  },
+  "entity.choir_singer.death": {
+    "subtitle": "subtitles.arcanum.entity.choir_singer.death",
+    "sounds": [
+      "arcanum:sfx/entity/choir_singer_death1"
+    ]
+  },
+  "entity.world_weaver.ambient": {
+    "subtitle": "subtitles.arcanum.entity.world_weaver.ambient",
+    "sounds": [
+      "arcanum:sfx/entity/world_weaver_ambient1",
+      "arcanum:sfx/entity/world_weaver_ambient2",
+      "arcanum:sfx/entity/world_weaver_ambient3"
+    ]
+  },
+  "entity.world_weaver.hurt": {
+    "subtitle": "subtitles.arcanum.entity.world_weaver.hurt",
+    "sounds": [
+      "arcanum:sfx/entity/world_weaver_hurt1",
+      "arcanum:sfx/entity/world_weaver_hurt2",
+      "arcanum:sfx/entity/world_weaver_hurt3"
+    ]
+  },
+  "entity.world_weaver.death": {
+    "subtitle": "subtitles.arcanum.entity.world_weaver.death",
+    "sounds": [
+      "arcanum:sfx/entity/world_weaver_death1"
+    ]
+  },
+  "entity.world_weaver.roar": {
+    "subtitle": "subtitles.arcanum.entity.world_weaver.roar",
+    "sounds": [
+      "arcanum:sfx/entity/world_weaver_roar1",
+      "arcanum:sfx/entity/world_weaver_roar2"
+    ]
+  },
+  "entity.corrupted_beast.pounce": {
+    "subtitle": "subtitles.arcanum.entity.corrupted_beast.pounce",
+    "sounds": [
+      "arcanum:sfx/entity/corrupted_beast_pounce1",
+      "arcanum:sfx/entity/corrupted_beast_pounce2"
+    ]
+  },
+  "entity.corrupted_beast.howl": {
+    "subtitle": "subtitles.arcanum.entity.corrupted_beast.howl",
+    "sounds": [
+      "arcanum:sfx/entity/corrupted_beast_howl1",
+      "arcanum:sfx/entity/corrupted_beast_howl2"
+    ]
+  },
+  "entity.whisperer.blink": {
+    "subtitle": "subtitles.arcanum.entity.whisperer.blink",
+    "sounds": [
+      "arcanum:sfx/entity/whisperer_blink1",
+      "arcanum:sfx/entity/whisperer_blink2"
+    ]
+  },
+  "entity.whisperer.curse": {
+    "subtitle": "subtitles.arcanum.entity.whisperer.curse",
+    "sounds": [
+      "arcanum:sfx/entity/whisperer_curse1",
+      "arcanum:sfx/entity/whisperer_curse2"
+    ]
+  },
+  "entity.tumor.lash": {
+    "subtitle": "subtitles.arcanum.entity.tumor.lash",
+    "sounds": [
+      "arcanum:sfx/entity/tumor_lash1",
+      "arcanum:sfx/entity/tumor_lash2"
+    ]
+  },
+  "entity.tumor.spores": {
+    "subtitle": "subtitles.arcanum.entity.tumor.spores",
+    "sounds": [
+      "arcanum:sfx/entity/tumor_spores1",
+      "arcanum:sfx/entity/tumor_spores2"
+    ]
+  },
+  "entity.shardback.burst": {
+    "subtitle": "subtitles.arcanum.entity.shardback.burst",
+    "sounds": [
+      "arcanum:sfx/entity/shardback_burst1",
+      "arcanum:sfx/entity/shardback_burst2"
+    ]
+  },
+  "entity.storm_wisp.nova": {
+    "subtitle": "subtitles.arcanum.entity.storm_wisp.nova",
+    "sounds": [
+      "arcanum:sfx/entity/storm_wisp_nova1",
+      "arcanum:sfx/entity/storm_wisp_nova2"
+    ]
+  },
+  "entity.grove_keeper.root": {
+    "subtitle": "subtitles.arcanum.entity.grove_keeper.root",
+    "sounds": [
+      "arcanum:sfx/entity/grove_keeper_root1"
+    ]
+  },
+  "entity.void_ray.pulse": {
+    "subtitle": "subtitles.arcanum.entity.void_ray.pulse",
+    "sounds": [
+      "arcanum:sfx/entity/void_ray_pulse1",
+      "arcanum:sfx/entity/void_ray_pulse2"
+    ]
   }
 }

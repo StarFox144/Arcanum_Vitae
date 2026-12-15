@@ -116,10 +116,40 @@ public class GroveKeeper extends PathfinderMob implements GeoEntity {
         setTarget(player);
     }
 
+    /**
+     * Укорениться (п. 4.101): раненый ниже 40 % пускает корни на 3 секунды — Сопротивление III, +1 здоровья каждые
+     * 10 тиков, кора колет того, кто бьёт вплотную (2 урона); раз в 30 секунд.
+     */
+    public static final int ROOT_TICKS = 60, ROOT_COOLDOWN = 600;
+    public static final float BARK_THORNS = 2f;
+    private int rootTicks, rootCooldown;
+
+    /** Пустить корни сейчас. Публичный — для игровых тестов. */
+    public void takeRoot() {
+        rootTicks = ROOT_TICKS;
+        rootCooldown = ROOT_COOLDOWN;
+        pendingSlam = 0;
+        pendingSnare = 0;
+        getNavigation().stop();
+        BossAnims.play(this, "root");
+        addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, ROOT_TICKS, 2));
+        playSound(Reg.sfx("entity.grove_keeper.root"), 1.6f, 0.95f + random.nextFloat() * 0.1f);
+        if (level() instanceof net.minecraft.server.level.ServerLevel server) Fx.send(server, Fx.Kind.GROWTH, position(), 0x7AB84A, 2.4f);
+    }
+
+    public boolean rooted() {
+        return rootTicks > 0;
+    }
+
     @Override
     public boolean hurt(DamageSource source, float amount) {
         boolean hurt = super.hurt(source, amount);
         if (hurt && !level().isClientSide && source.getEntity() instanceof Player p) anger(p);
+        if (hurt && !level().isClientSide && isAlive()) {
+            if (rooted() && source.getDirectEntity() instanceof LivingEntity att && att != this && att.distanceToSqr(this) < 16)
+                att.hurt(damageSources().thorns(this), BARK_THORNS);
+            else if (rootCooldown <= 0 && getHealth() < getMaxHealth() * 0.4f) takeRoot();
+        }
         return hurt;
     }
 
@@ -145,7 +175,7 @@ public class GroveKeeper extends PathfinderMob implements GeoEntity {
             LivingEntity t = getTarget();
             if (t == null) return;
             getLookControl().setLookAt(t, 30f, 30f);
-            if (pendingSlam > 0 || pendingSnare > 0) {
+            if (pendingSlam > 0 || pendingSnare > 0 || rooted()) {
                 getNavigation().stop();
                 return;
             }
@@ -221,6 +251,15 @@ public class GroveKeeper extends PathfinderMob implements GeoEntity {
         }
         if (slamCooldown > 0) slamCooldown--;
         if (snareCooldown > 0) snareCooldown--;
+        if (rootCooldown > 0) rootCooldown--;
+        if (rootTicks > 0) {
+            rootTicks--;
+            getNavigation().stop();
+            setDeltaMovement(getDeltaMovement().multiply(0, 1, 0));
+            if (rootTicks % 10 == 0) heal(1f);
+            if (rootTicks % 6 == 0 && level() instanceof net.minecraft.server.level.ServerLevel server)
+                server.sendParticles(net.minecraft.core.particles.ParticleTypes.COMPOSTER, getX(), getY() + 0.2, getZ(), 6, 0.9, 0.1, 0.9, 0);
+        }
         if (pendingSlam > 0 && --pendingSlam == 0) slam();
         if (pendingSnare > 0 && --pendingSnare == 0) snare();
         if (tickCount % 40 == 0 && level().isDay() && getHealth() < getMaxHealth() && level().canSeeSky(blockPosition().above(3))) heal(1f);

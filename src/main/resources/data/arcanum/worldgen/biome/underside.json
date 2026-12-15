@@ -27,7 +27,16 @@
       "tick_chance": 0.0111
     }
   },
-  "spawners": {},
+  "spawners": {
+    "creature": [
+      {
+        "type": "arcanum:mossback",
+        "weight": 10,
+        "minCount": 2,
+        "maxCount": 4
+      }
+    ]
+  },
   "spawn_costs": {},
   "carvers": {},
   "features": [

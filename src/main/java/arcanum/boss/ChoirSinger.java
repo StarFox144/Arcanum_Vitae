@@ -1260,22 +1260,27 @@ public class ChoirSinger extends Monster implements ArenaBoss, Echo, GeoEntity {
 
     @Override
     protected SoundEvent getAmbientSound() {
-        return SoundEvents.ALLAY_AMBIENT_WITHOUT_ITEM;
+        return arcanum.core.Reg.sfx("entity.choir_singer.ambient");
+    }
+
+    @Override
+    public int getAmbientSoundInterval() {
+        return 180;
     }
 
     @Override
     protected SoundEvent getHurtSound(DamageSource source) {
-        return SoundEvents.ALLAY_HURT;
+        return arcanum.core.Reg.sfx("entity.choir_singer.hurt");
     }
 
     @Override
     protected SoundEvent getDeathSound() {
-        return SoundEvents.ALLAY_DEATH;
+        return arcanum.core.Reg.sfx("entity.choir_singer.death");
     }
 
     @Override
     public float getVoicePitch() {
-        return 0.45f + voice().ordinal() * 0.1f;
+        return 0.9f + voice().ordinal() * 0.08f; // три голоса хора: низкий, средний, высокий
     }
 
     // ---------- Сохранение ----------

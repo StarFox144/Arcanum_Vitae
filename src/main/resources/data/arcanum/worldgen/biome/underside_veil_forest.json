@@ -27,7 +27,16 @@
       "tick_chance": 0.0111
     }
   },
-  "spawners": {},
+  "spawners": {
+    "monster": [
+      {
+        "type": "arcanum:veil_stalker",
+        "weight": 60,
+        "minCount": 1,
+        "maxCount": 1
+      }
+    ]
+  },
   "spawn_costs": {},
   "carvers": {},
   "features": [

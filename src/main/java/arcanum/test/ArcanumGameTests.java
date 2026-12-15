@@ -4148,6 +4148,8 @@ public final class ArcanumGameTests {
     public static void motherGeyser(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         var m = mother(helper, new BlockPos(0, 1, 0));
+        // п. 4.101: только своя площадка — лужи соседних тестов (сгустки колонн) не в счёт
+        m.setArena(helper.absolutePos(new BlockPos(0, 1, 0)), null, 5.0);
         var victim = pig(helper, new BlockPos(3, 1, 3));
         BlockPos pool = helper.absolutePos(new BlockPos(3, 1, 3));
         helper.assertTrue(m.layOoze(level, pool), "лужа под свиньёй");
@@ -4223,6 +4225,7 @@ public final class ArcanumGameTests {
         m.setTarget(target);
         m.forceAction(arcanum.boss.SlimeMaiden.Action.MELT);
         float[] hp0 = new float[1];
+        net.minecraft.world.entity.Entity[] kid = new net.minecraft.world.entity.Entity[1];
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(m.melted(), "растворилась"))
                 .thenExecute(() -> {
@@ -4241,13 +4244,16 @@ public final class ArcanumGameTests {
                     helper.assertTrue(kids.size() == 2 && m.brood(level).size() == 2, "родила двоих");
                     kids.get(0).discard();
                     kids.get(1).setNoAi(true);
+                    kids.get(1).setPersistenceRequired(); // п. 4.101: без игрока в 128 блоках слизень деспавнится, а не вливается
                     kids.get(1).tickCount = 100;
+                    kid[0] = kids.get(1);
                     kids.get(1).moveTo(m.getX(), m.getY(), m.getZ());
                     hp0[0] = m.getHealth();
                 })
                 .thenWaitUntil(() -> helper.assertTrue(m.brood(level).isEmpty(), "ребёнок влился в неё"))
                 .thenExecute(() -> helper.assertTrue(m.getHealth() - hp0[0] >= arcanum.boss.logic.BossMath.BROOD_HEAL - 0.01f,
-                        "и вылечил: " + hp0[0] + " → " + m.getHealth()))
+                        "и вылечил: " + hp0[0] + " → " + m.getHealth() + " из " + m.getMaxHealth() + ", ребёнок: " + kid[0].getRemovalReason()
+                                + " в " + String.format("%.1f", kid[0].distanceTo(m))))
                 .thenSucceed();
     }
 
@@ -4594,7 +4600,9 @@ public final class ArcanumGameTests {
         player.teleportTo(level, home.getX() + 2.5, home.getY(), home.getZ() + 2.5, 0f, 0f);
         var pig = pig(helper, new BlockPos(4, 1, 4));
         var spots = s.pillars(level, 12);
-        helper.assertTrue(spots.size() >= 2 && spots.get(0).distanceTo(new Vec3(player.getX(), home.getY(), player.getZ())) < 0.1,
+        // в списке могут оказаться и mock-игроки прошлых партий (они не исчезают) — ищем метку под своим
+        Vec3 under = new Vec3(player.getX(), home.getY(), player.getZ());
+        helper.assertTrue(spots.size() >= 2 && spots.stream().anyMatch(v -> v.distanceTo(under) < 0.1),
                 "метка под игроком и ещё рядом: " + spots);
         helper.assertTrue(!arcanum.boss.ChoirSinger.hushed(player), "до удара — печати работают");
         helper.startSequence()

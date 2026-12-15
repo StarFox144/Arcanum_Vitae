@@ -402,7 +402,15 @@ public final class DebugShots {
                 geoStep(mc, 0);
             }
             if (ticks == 150) shot(mc, "idle");
-            if (ticks == 160) {
+            // п. 4.101: мобы и существа мира — ещё и вплотную спереди и сзади (из ряда деталей не разглядеть)
+            int views = SCREEN.equals("geo_mobs") ? 8 : SCREEN.equals("geo_fauna") ? 12 : 0;
+            for (int v = 0; v < views; v++) {
+                if (ticks == 152 + v * 40) geoClose(mc, v);
+                if (ticks == 152 + v * 40 + 32) shot(mc, "close" + v / 2 + (v % 2 == 0 ? "_front" : "_back"));
+            }
+            int first = 160 + views * 40;
+            if (views > 0 && ticks == first - 6) geoClose(mc, -1);
+            if (ticks == first) {
                 geoWait = 1;
                 geoAsked = ticks;
                 geoStep(mc, 1);
@@ -875,6 +883,57 @@ public final class DebugShots {
         // Матерь Слизи (п. 4.88). «mother» — площадка днём: Матерь вплотную со всех сторон, пузырь и щупальце, движения
         // (игра — 1 тик в секунду, анимацию запускает клиент); «mother_fx» — Чертог: удары на деле (игра — 5 тиков
         // в секунду): пузыри, щупальца, фаза 2, зов, всплытие, фаза 3, гейзеры, дождь. Каждая часть — меньше 10 минут.
+        // п. 4.101: обитатели Изнанки — «fauna» (площадка: виды со всех сторон, позы, ночь) и «fauna_moves» (удары, игра 1 тик в секунду)
+        if (SCREEN.equals("fauna") || SCREEN.equals("fauna_moves")) {
+            boolean moves = SCREEN.equals("fauna_moves");
+            if (ticks == 60) {
+                mc.options.hideGui = true;
+                faunaStep(mc, 0);
+            }
+            if (ticks == 200) shot(mc, "lineup");
+            if (!moves) {
+                for (int v = 0; v < FAUNA_VIEWS.length; v++) {
+                    if (ticks == 210 + v * 40) faunaStep(mc, 10 + v);
+                    if (ticks == 210 + v * 40 + 32) shot(mc, FAUNA_VIEWS[v].name());
+                }
+                int t0 = 210 + FAUNA_VIEWS.length * 40;
+                for (int p = 0; p < FAUNA_POSES.length; p++) {
+                    if (ticks == t0 + p * 50) faunaStep(mc, 60 + p);
+                    if (ticks == t0 + p * 50 + 42) shot(mc, FAUNA_POSES[p]);
+                }
+                if (ticks == t0 + FAUNA_POSES.length * 50 + 10) finish("fauna");
+                return;
+            }
+            long now = net.minecraft.Util.getMillis();
+            if (ticks == 210) {
+                faunaStep(mc, 100);
+                faunaAct = 0;
+                faunaWho = -1;
+                faunaNext = now + 3000;
+            }
+            if (faunaAct >= 0 && faunaAct < FAUNA_ACTS.length && now >= faunaNext) {
+                MaidenAct act = FAUNA_ACTS[faunaAct];
+                if (act.who() != faunaWho) { // сначала камера к следующему существу
+                    faunaWho = act.who();
+                    faunaStep(mc, 110 + act.who());
+                    faunaNext = now + 3000;
+                } else {
+                    if (mc.level.getEntity(FAUNA_IDS[act.who()]) instanceof software.bernie.geckolib.animatable.GeoEntity g)
+                        g.triggerAnim(arcanum.boss.BossAnims.ACTION, act.anim());
+                    for (double t : act.at()) shotAfter(FAUNA_NAMES[act.who()] + "_" + act.anim() + "_" + Math.round(t * 100), Math.round((3 + 20 * t) * 1000));
+                    ArcanumMod.LOG.info("Arcanum debug: fauna act {} {}", FAUNA_NAMES[act.who()], act.anim());
+                    faunaNext = now + Math.round((5 + 20 * act.at()[act.at().length - 1]) * 1000);
+                    faunaAct++;
+                }
+            }
+            if (faunaAct == FAUNA_ACTS.length && now >= faunaNext) {
+                faunaAct = -2;
+                faunaStep(mc, 200);
+                faunaEnd = ticks;
+            }
+            if (faunaEnd > 0 && ticks - faunaEnd == 30) finish("fauna_moves");
+            return;
+        }
         if (SCREEN.equals("mother") || SCREEN.equals("mother_fx")) {
             boolean fxOnly = SCREEN.equals("mother_fx");
             int nv = fxOnly ? 0 : MOTHER_VIEWS.length, last = fxOnly ? MOTHER_ACTS.length : MOTHER_FX_FROM;
@@ -2619,6 +2678,29 @@ public final class DebugShots {
      * Боссы на GeckoLib (п. 4.50): 0 — Страж, часовой, Мать, хорист и Ткач в ряд на площадке (без ИИ, лицом к зрителю);
      * 1 — удар о землю, удар, деление, песнь, хлыст; 2 — рывок, удар, деление, нота, новая нить; 3 — смерть.
      */
+    private static double[] geoCam = new double[5];
+
+    /** Кадр вплотную (п. 4.101): v/2 — кто в ряду, чётный — спереди вполоборота, нечётный — сзади; v < 0 — назад в центр дуги. */
+    private static void geoClose(Minecraft mc, int v) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) return;
+        var uuid = mc.player.getUUID();
+        boolean mobs = SCREEN.equals("geo_mobs");
+        double[] dist = mobs ? new double[]{3.4, 3.0, 3.0, 2.4} : new double[]{2.6, 3.0, 2.6, 3.6, 4.4, 3.0};
+        double[] aim = mobs ? new double[]{0.8, 1.3, 0.7, 0.5} : new double[]{1.6, 0.6, 1.6, 1.3, 2.0, 0.6};
+        server.execute(() -> {
+            var sp = server.getPlayerList().getPlayer(uuid);
+            if (sp == null) return;
+            if (v < 0) {
+                sp.teleportTo(sp.serverLevel(), geoCam[0], geoCam[1], geoCam[2], (float) geoCam[3], (float) geoCam[4]);
+                return;
+            }
+            int who = v / 2;
+            if (who < GEO.size() && sp.serverLevel().getEntity(GEO.get(who)) instanceof net.minecraft.world.entity.Mob e)
+                view(sp, e, v % 2 == 0 ? 28 : 160, dist[who], aim[who]);
+        });
+    }
+
     private static void geoStep(Minecraft mc, int step) {
         var server = mc.getSingleplayerServer();
         if (server == null || mc.player == null) return;
@@ -2640,8 +2722,9 @@ public final class DebugShots {
                 // geo — пятеро боссов в 10 блоках, geo_mobs — порченые мобы в 4.5 блока
                 // geo_fauna (п. 4.75) — существа мира в 7 блоках: мотылёк, Друзник Воды, Грозовик, Хранитель, скат, Друзник Пламени
                 boolean mobs = SCREEN.equals("geo_mobs"), fauna = SCREEN.equals("geo_fauna");
-                double cx = base.getX() + 0.5, cz = base.getZ() - 7.5, radius = mobs ? 4.5 : fauna ? 6 : 10;
+                double cx = base.getX() + 0.5, cz = base.getZ() - 7.5, radius = mobs ? 6 : fauna ? 6 : 10;
                 sp.teleportTo(level, cx, base.getY() + (mobs ? 0.4 : fauna ? 3.2 : 1.8), cz, 0f, mobs ? 18f : fauna ? 26f : 4f);
+                geoCam = new double[]{cx, base.getY() + (mobs ? 0.4 : fauna ? 3.2 : 1.8), cz, 0, mobs ? 18 : fauna ? 26 : 4};
                 sp.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new net.minecraft.world.item.ItemStack(arcanum.core.Reg.MONOCLE.get()));
                 net.minecraft.world.entity.EntityType<?>[] types = mobs
                         ? new net.minecraft.world.entity.EntityType<?>[]{arcanum.core.Reg.CORRUPTED_BEAST.get(), arcanum.core.Reg.WHISPERER.get(),
@@ -2651,7 +2734,7 @@ public final class DebugShots {
                                 arcanum.core.Reg.SHARDBACK.get()}
                         : new net.minecraft.world.entity.EntityType<?>[]{arcanum.core.Reg.THRESHOLD_GUARDIAN.get(), arcanum.core.Reg.THRESHOLD_SENTINEL.get(),
                                 arcanum.core.Reg.MOTHER_OF_SLIME.get(), arcanum.core.Reg.CHOIR_SINGER.get(), arcanum.core.Reg.WORLD_WEAVER.get()};
-                int[] angles = mobs ? new int[]{33, 11, -11, -33} : fauna ? new int[]{50, 30, 10, -10, -30, -50} : new int[]{40, 20, 0, -20, -40};
+                int[] angles = mobs ? new int[]{45, 15, -15, -45} : fauna ? new int[]{50, 30, 10, -10, -30, -50} : new int[]{40, 20, 0, -20, -40};
                 for (int i = 0; i < types.length; i++) {
                     if (!(types[i].create(level) instanceof net.minecraft.world.entity.Mob e)) continue;
                     double a = Math.toRadians(angles[i]), x = cx + radius * Math.sin(a), z = cz + radius * Math.cos(a);
@@ -3399,6 +3482,165 @@ public final class DebugShots {
                 }
                 case 201 -> view(sp, g, 40, 8.5, 2.2);
                 case 202 -> view(sp, g, 160, 8.5, 2.6);
+                default -> {
+                }
+            }
+        });
+    }
+
+    // ---------- Обитатели Изнанки (п. 4.101) ----------
+
+    private static final String[] FAUNA_NAMES = {"mossback", "stalker", "jelly", "revenant", "lurker"};
+    /** Кадры вплотную: кто (0 — Мохоспин, 1 — ловчий, 2 — медуза, 3 — ревенант, 4 — тинник), угол, расстояние, высота взгляда. */
+    private static final MaidenView[] FAUNA_VIEWS = {
+            new MaidenView("mossback", 0, 0, 4.6, 1.0), new MaidenView("mossback_34", 0, 40, 4.6, 1.1),
+            new MaidenView("mossback_side", 0, 90, 4.8, 1.0), new MaidenView("mossback_back", 0, 150, 4.8, 1.3),
+            new MaidenView("mossback_garden", 0, 60, 3.2, 2.0),
+            new MaidenView("stalker", 1, 0, 4.0, 1.3), new MaidenView("stalker_34", 1, 40, 4.0, 1.3),
+            new MaidenView("stalker_side", 1, 90, 4.0, 1.3), new MaidenView("stalker_back", 1, 150, 4.2, 1.4),
+            new MaidenView("stalker_face", 1, 15, 2.2, 1.8),
+            new MaidenView("jelly", 2, 0, 3.8, 0.5), new MaidenView("jelly_34", 2, 40, 3.8, 0.9),
+            new MaidenView("jelly_low", 2, 30, 3.4, -0.8),
+            new MaidenView("revenant", 3, 0, 4.8, 1.4), new MaidenView("revenant_34", 3, 40, 4.8, 1.4),
+            new MaidenView("revenant_side", 3, 90, 4.8, 1.4), new MaidenView("revenant_back", 3, 150, 5.0, 1.5),
+            new MaidenView("revenant_helm", 3, 20, 2.4, 2.1),
+            new MaidenView("lurker", 4, 0, 3.6, 0.5), new MaidenView("lurker_34", 4, 40, 3.6, 0.6),
+            new MaidenView("lurker_side", 4, 90, 3.6, 0.5), new MaidenView("lurker_back", 4, 150, 3.8, 0.7)};
+    private static final String[] FAUNA_POSES = {"stalker_hang", "lurker_submerged", "revenant_ash", "mossback_sheared", "lineup_night"};
+    /** Удары и причуды: кадры по времени анимации (игра 1 тик в секунду). */
+    private static final MaidenAct[] FAUNA_ACTS = {
+            new MaidenAct(0, "graze", new double[]{0.45, 1.0}, 0), new MaidenAct(0, "bellow", new double[]{0.35, 0.9}, 0),
+            new MaidenAct(0, "shake", new double[]{0.3}, 0),
+            new MaidenAct(1, "attack", new double[]{0.15, 0.3}, 0), new MaidenAct(1, "pounce", new double[]{0.2, 0.6}, 0),
+            new MaidenAct(1, "veil", new double[]{0.45}, 0), new MaidenAct(1, "listen", new double[]{1.0}, 0),
+            new MaidenAct(2, "charge", new double[]{0.9}, 0), new MaidenAct(2, "shoot", new double[]{0.1}, 0),
+            new MaidenAct(2, "pulse", new double[]{0.5, 0.62}, 0),
+            new MaidenAct(3, "cleave", new double[]{0.5, 0.78}, 0), new MaidenAct(3, "sweep", new double[]{0.3, 0.47}, 0),
+            new MaidenAct(3, "reform", new double[]{0.6, 0.95}, 0), new MaidenAct(3, "salute", new double[]{0.9}, 0),
+            new MaidenAct(4, "tongue", new double[]{0.36}, 0), new MaidenAct(4, "bite", new double[]{0.12}, 0),
+            new MaidenAct(4, "spit", new double[]{0.22, 0.32}, 0), new MaidenAct(4, "emerge", new double[]{0.3}, 0)};
+    private static final int[] FAUNA_IDS = {-1, -1, -1, -1, -1};
+    private static int faunaAct = -1, faunaWho = -1, faunaEnd = -1;
+    private static long faunaNext;
+    private static net.minecraft.core.BlockPos faunaCenter = net.minecraft.core.BlockPos.ZERO;
+
+    /**
+     * 0 — площадка днём (высота 200, в 96 блоках к востоку): пять стоянок через 10 блоков — мох, лес с кроной на высоте 6,
+     * аметист, почва душ, ил; существа без ИИ лицом на юг; 10… — кадры вплотную по FAUNA_VIEWS; 60 — ловчий повис под кроной;
+     * 61 — тинник зарылся; 62 — ревенант рассыпался; 63 — Мохоспин острижен, рядом детёныш; 64 — ночь, все сверху;
+     * 100 — игра 1 тик в секунду; 110… — существо наискосок; 200 — игра снова 20 тиков.
+     */
+    private static java.util.List<net.minecraft.core.BlockPos> faunaLights(net.minecraft.core.BlockPos c) {
+        var out = new java.util.ArrayList<net.minecraft.core.BlockPos>();
+        for (int i = 0; i < 5; i++)
+            for (int[] o : new int[][]{{-3, 4, -3}, {3, 4, -3}, {-3, 4, 3}, {3, 4, 3}, {0, 2, 4}})
+                out.add(c.offset(10 * i + o[0], o[1], o[2]));
+        return out;
+    }
+
+    private static void faunaStep(Minecraft mc, int step) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) return;
+        var uuid = mc.player.getUUID();
+        server.execute(() -> {
+            var sp = server.getPlayerList().getPlayer(uuid);
+            if (sp == null) return;
+            var level = sp.serverLevel();
+            sp.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+            sp.getAbilities().flying = true;
+            sp.onUpdateAbilities();
+            if (step == 0) {
+                level.setDayTime(6000);
+                level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DOMOBSPAWNING).set(false, server);
+                level.setWeatherParameters(12000, 0, false, false);
+                server.setDifficulty(net.minecraft.world.Difficulty.NORMAL, true);
+                var c = net.minecraft.core.BlockPos.containing(sp.getX() + 96, 200, sp.getZ());
+                faunaCenter = c;
+                net.minecraft.world.level.block.state.BlockState[] floors = {arcanum.core.Reg.UNDERSIDE_MOSS.get().defaultBlockState(),
+                        net.minecraft.world.level.block.Blocks.MOSS_BLOCK.defaultBlockState(), net.minecraft.world.level.block.Blocks.AMETHYST_BLOCK.defaultBlockState(),
+                        net.minecraft.world.level.block.Blocks.SOUL_SOIL.defaultBlockState(), net.minecraft.world.level.block.Blocks.MUD.defaultBlockState()};
+                for (int dx = -5; dx <= 45; dx++) for (int dz = -7; dz <= 7; dz++) {
+                    int st = net.minecraft.util.Mth.clamp((dx + 5) / 10, 0, 4);
+                    level.setBlockAndUpdate(c.offset(dx, 0, dz), floors[st]);
+                    for (int dy = 1; dy <= 9; dy++) level.setBlockAndUpdate(c.offset(dx, dy, dz), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                }
+                var leaves = arcanum.core.Reg.VEIL_LEAVES.get().defaultBlockState().setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, true);
+                for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++)
+                    if (Math.abs(dx) + Math.abs(dz) < 4) level.setBlockAndUpdate(c.offset(10 + dx, 6, dz), leaves);
+                for (int[] p : new int[][]{{22, -2}, {18, 2}, {23, 3}})
+                    level.setBlockAndUpdate(c.offset(p[0], 1, p[1]), net.minecraft.world.level.block.Blocks.AMETHYST_CLUSTER.defaultBlockState());
+                // невидимый свет над станциями: в мире без неба при свете 0 бока моделей чёрные — снимаем «у костра», ночь — без него
+                for (var p : faunaLights(c))
+                    level.setBlockAndUpdate(p, net.minecraft.world.level.block.Blocks.LIGHT.defaultBlockState());
+                net.minecraft.world.entity.EntityType<?>[] types = {arcanum.core.Reg.MOSSBACK.get(), arcanum.core.Reg.VEIL_STALKER.get(),
+                        arcanum.core.Reg.PRISM_JELLY.get(), arcanum.core.Reg.ASH_REVENANT.get(), arcanum.core.Reg.MIRE_LURKER.get()};
+                for (int i = 0; i < types.length; i++) {
+                    if (!(types[i].create(level) instanceof net.minecraft.world.entity.Mob e)) continue;
+                    e.moveTo(c.getX() + 10 * i + 0.5, c.getY() + 1 + (i == 2 ? 1.6 : 0), c.getZ() + 0.5, 0f, 0f);
+                    e.setYHeadRot(0f);
+                    e.setYBodyRot(0f);
+                    e.setNoAi(true);
+                    e.setPersistenceRequired();
+                    if (i == 2) e.setNoGravity(true);
+                    level.addFreshEntity(e);
+                    FAUNA_IDS[i] = e.getId();
+                }
+                lookFrom(sp, c.getX() + 20.5, c.getY() + 9, c.getZ() + 19, c.getX() + 20.5, c.getY() + 1.5, c.getZ());
+                return;
+            }
+            if (step >= 10 && step < 10 + FAUNA_VIEWS.length) {
+                MaidenView v = FAUNA_VIEWS[step - 10];
+                if (level.getEntity(FAUNA_IDS[v.who()]) instanceof net.minecraft.world.entity.Mob e) view(sp, e, v.around(), v.dist(), v.aim());
+                return;
+            }
+            if (step >= 110 && step < 115) {
+                double[] dist = {4.8, 4.4, 4.0, 5.2, 4.0}, aim = {1.0, 1.3, 0.6, 1.4, 0.6};
+                int w = step - 110;
+                if (level.getEntity(FAUNA_IDS[w]) instanceof net.minecraft.world.entity.Mob e) view(sp, e, 35, dist[w], aim[w]);
+                return;
+            }
+            switch (step) {
+                case 60 -> {
+                    if (level.getEntity(FAUNA_IDS[1]) instanceof arcanum.mob.VeilStalker s) {
+                        s.hangNow();
+                        lookFrom(sp, s.getX() + 2.6, faunaCenter.getY() + 2.6, s.getZ() + 3.4, s.getX(), s.getY() + 1.0, s.getZ());
+                    }
+                }
+                case 61 -> {
+                    if (level.getEntity(FAUNA_IDS[4]) instanceof arcanum.mob.MireLurker m) {
+                        m.submerge();
+                        view(sp, m, 35, 3.0, 0.1);
+                    }
+                }
+                case 62 -> {
+                    if (level.getEntity(FAUNA_IDS[3]) instanceof arcanum.mob.AshRevenant r) {
+                        r.collapse();
+                        view(sp, r, 35, 4.0, 0.5);
+                    }
+                }
+                case 63 -> {
+                    if (level.getEntity(FAUNA_IDS[0]) instanceof arcanum.mob.Mossback m) {
+                        m.setSheared(true);
+                        var baby = arcanum.core.Reg.MOSSBACK.get().create(level);
+                        if (baby != null) {
+                            baby.setBaby(true);
+                            baby.moveTo(m.getX() + 2.2, m.getY(), m.getZ() + 1.4, 20f, 0f);
+                            baby.setYHeadRot(20f);
+                            baby.setYBodyRot(20f);
+                            baby.setNoAi(true);
+                            level.addFreshEntity(baby);
+                        }
+                        view(sp, m, 35, 5.2, 0.8);
+                    }
+                }
+                case 64 -> {
+                    level.setDayTime(18000);
+                    var c = faunaCenter;
+                    for (var p : faunaLights(c)) level.setBlockAndUpdate(p, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                    lookFrom(sp, c.getX() + 20.5, c.getY() + 9, c.getZ() + 19, c.getX() + 20.5, c.getY() + 1.5, c.getZ());
+                }
+                case 100 -> server.tickRateManager().setTickRate(1f);
+                case 200 -> server.tickRateManager().setTickRate(20f);
                 default -> {
                 }
             }

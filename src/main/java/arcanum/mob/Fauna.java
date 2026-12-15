@@ -33,13 +33,26 @@ public final class Fauna {
     /** Не больше стольких скатов в 64 блоках от игрока. */
     public static final int RAY_CAP = 3;
 
+    /** Разбитый рядом кристалл злит Призмовых медуз в стольких блоках (п. 4.101). */
+    public static final double CRYSTAL_ALARM = 16;
+
     @SubscribeEvent
     static void onBreak(BlockEvent.BreakEvent event) {
-        if (!(event.getLevel() instanceof ServerLevel level) || !event.getState().is(BlockTags.LOGS)) return;
+        if (!(event.getLevel() instanceof ServerLevel level)) return;
         var player = event.getPlayer();
-        for (GroveKeeper k : level.getEntitiesOfClass(GroveKeeper.class, new AABB(event.getPos()).inflate(GroveKeeper.ALARM_RANGE))) {
-            k.anger(player);
+        if (event.getState().is(BlockTags.LOGS)) {
+            for (GroveKeeper k : level.getEntitiesOfClass(GroveKeeper.class, new AABB(event.getPos()).inflate(GroveKeeper.ALARM_RANGE))) {
+                k.anger(player);
+            }
         }
+        if (isCrystal(event.getState())) {
+            for (PrismJelly j : level.getEntitiesOfClass(PrismJelly.class, new AABB(event.getPos()).inflate(CRYSTAL_ALARM))) j.anger(player);
+        }
+    }
+
+    /** Аметист (блок, почкующийся, друзы) и Шардит. */
+    public static boolean isCrystal(net.minecraft.world.level.block.state.BlockState state) {
+        return state.getBlock() instanceof net.minecraft.world.level.block.AmethystBlock || state.getBlock() instanceof arcanum.world.SharditeBlock;
     }
 
     @SubscribeEvent

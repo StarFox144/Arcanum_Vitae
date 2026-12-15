@@ -525,7 +525,12 @@ def features():
 STEPS = 11  # raw_generation … top_layer_modification
 
 
-def biome(name, fog, water, particle, prob, loop, additions, add_chance, feats):
+def mobs(category, kind, weight, lo, hi):
+    """Спавнер биома (п. 4.101): у каждого края свой обитатель."""
+    return {category: [{"type": rl(kind), "weight": weight, "minCount": lo, "maxCount": hi}]}
+
+
+def biome(name, fog, water, particle, prob, loop, additions, add_chance, feats, spawners=None):
     steps = [[] for _ in range(STEPS)]
     for step, f in feats:
         steps[step].append(rl(f) if not f.startswith("minecraft:") else f)
@@ -539,7 +544,7 @@ def biome(name, fog, water, particle, prob, loop, additions, add_chance, feats):
         effects["additions_sound"] = {"sound": additions, "tick_chance": add_chance}
     write(DATA / NS / "worldgen" / "biome" / f"{name}.json", {
         "has_precipitation": False, "temperature": 0.5, "downfall": 0.0, "effects": effects,
-        "spawners": {}, "spawn_costs": {}, "carvers": {}, "features": steps})
+        "spawners": spawners or {}, "spawn_costs": {}, "carvers": {}, "features": steps})
 
 
 LOCAL, DECOR, VEG = 2, 7, 9
@@ -558,23 +563,24 @@ def biomes():
     biome("underside", 0x3A1F5C, 6829772, "minecraft:reverse_portal", 0.003, "minecraft:ambient.warped_forest.loop",
           "minecraft:ambient.warped_forest.additions", 0.0111,
           [(LOCAL, "islet_moss"), (DECOR, "veil_roots_sparse"), (DECOR, "underside_lichen"), (VEG, "trees_moss_isles"),
-           (VEG, "glimmer_grass_moss"), (VEG, "glowcap_moss")])
+           (VEG, "glimmer_grass_moss"), (VEG, "glowcap_moss")], mobs("creature", "mossback", 10, 2, 4))
     biome("underside_veil_forest", 0x1F3A5A, 0x3A8FD8, "minecraft:glow", 0.004, "minecraft:ambient.warped_forest.loop",
           "minecraft:ambient.warped_forest.additions", 0.0111,
           [(LOCAL, "islet_forest"), (DECOR, "veil_roots_dense"), (DECOR, "underside_lichen"), (VEG, "trees_veil_forest"),
-           (VEG, "glowcap_forest"), (VEG, "glimmer_grass_forest"), (VEG, "moss_carpet_forest")])
+           (VEG, "glowcap_forest"), (VEG, "glimmer_grass_forest"), (VEG, "moss_carpet_forest")], mobs("monster", "veil_stalker", 60, 1, 1))
     biome("underside_crystal_spires", 0x4A3A80, 0x8A7AE0, "minecraft:end_rod", 0.0015, None,
           "minecraft:block.amethyst_block.chime", 0.006,
           [(LOCAL, "crystal_spires_grand"), (LOCAL, "crystal_spires"), (LOCAL, "crystal_spires_hanging"), (LOCAL, "islet_crystal"), (DECOR, "amethyst_hanging"),
-           (VEG, "amethyst_buds")])
+           (VEG, "amethyst_buds")], mobs("monster", "prism_jelly", 60, 1, 3))
     biome("underside_ash_waste", 0x3A3238, 0x4A4A5A, "minecraft:white_ash", 0.05, "minecraft:ambient.soul_sand_valley.loop",
           "minecraft:ambient.soul_sand_valley.additions", 0.0111,
           [(LOCAL, "ash_obelisks"), (LOCAL, "islet_ash"), (DECOR, "chain_lanterns"), (VEG, "basalt_pillars"),
-           (VEG, "ash_thistles"), (VEG, "soul_fires")])
+           (VEG, "ash_thistles"), (VEG, "soul_fires")], mobs("monster", "ash_revenant", 50, 1, 1))
     biome("underside_jelly_mire", 0x24402E, 0x5AC890, "minecraft:item_slime", 0.003, "minecraft:ambient.warped_forest.loop",
           "minecraft:block.bubble_column.bubble_pop", 0.006,
           [(LOCAL, "islet_mire"), (DECOR, "glow_berries_mire"), (DECOR, "veil_roots_sparse"), (DECOR, "underside_lichen"),
-           (VEG, "clay_pools_mire"), (VEG, "moss_patch_mire"), (VEG, "slime_boulders"), (VEG, "jelly_bulbs")])
+           (VEG, "clay_pools_mire"), (VEG, "moss_patch_mire"), (VEG, "slime_boulders"), (VEG, "jelly_bulbs")],
+          mobs("monster", "mire_lurker", 60, 1, 2))
     tag("arcanum/tags/worldgen/biome/is_underside.json", [rl(b) for b in BIOMES])
     write(DATA / NS / "tags" / "worldgen" / "biome" / "has_labyrinth.json", {"values": ["#arcanum:is_underside"]})
     aura = DATA / NS / NS / "aura_biomes" / "underside.json"
@@ -718,7 +724,8 @@ def chest_loot(name, pools):
 MONSTERS = {"monster": {"bounding_box": "piece", "spawns": [
     {"type": "arcanum:corrupted_beast", "weight": 40, "minCount": 1, "maxCount": 2},
     {"type": "arcanum:whisperer", "weight": 30, "minCount": 1, "maxCount": 1},
-    {"type": "arcanum:creeping_slime", "weight": 30, "minCount": 1, "maxCount": 2}]}}
+    {"type": "arcanum:creeping_slime", "weight": 30, "minCount": 1, "maxCount": 2},
+    {"type": "arcanum:ash_revenant", "weight": 15, "minCount": 1, "maxCount": 1}]}}  # п. 4.101: павший страж замка
 
 # вид → (имя структуры, имя набора, шаг между стартами в чанках, минимальный разрыв, соль, свои мобы)
 BUILDS = [("hamlet", "underside_hamlets", 12, 4, 41002001, False),

@@ -114,11 +114,11 @@ public class ThresholdSentinel extends Monster implements Construct, GeoEntity {
 
     @Override
     protected SoundEvent getHurtSound(DamageSource source) {
-        return SoundEvents.STONE_HIT;
+        return arcanum.core.Reg.sfx("entity.threshold_sentinel.hurt");
     }
 
     @Override
     protected SoundEvent getDeathSound() {
-        return SoundEvents.STONE_BREAK;
+        return arcanum.core.Reg.sfx("entity.threshold_sentinel.death");
     }
 }

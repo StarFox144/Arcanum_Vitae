@@ -16,6 +16,7 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
@@ -307,7 +308,7 @@ public class MotherOfSlime extends SlimeMaiden implements Echo {
         lureLeft = 0;
         start(Action.PHASE, getTarget());
         tellArena(level, Component.translatable(phase >= 3 ? "message.arcanum.mother_phase3" : "message.arcanum.mother_phase2"));
-        level.playSound(null, blockPosition(), SoundEvents.ELDER_GUARDIAN_CURSE, SoundSource.HOSTILE, 1.2f, 1.5f);
+        level.playSound(null, blockPosition(), arcanum.core.Reg.sfx("entity.mother_of_slime.wail"), SoundSource.HOSTILE, 2f, 1f);
         level.playSound(null, blockPosition(), SoundEvents.SLIME_SQUISH, SoundSource.HOSTILE, 2f, 0.3f);
     }
 
@@ -420,8 +421,8 @@ public class MotherOfSlime extends SlimeMaiden implements Echo {
         lureLeft = BossMath.LURE_TICKS;
         lureRings.clear();
         tellArena(level, Component.translatable("message.arcanum.mother_lure"));
-        level.playSound(null, blockPosition(), SoundEvents.ALLAY_AMBIENT_WITHOUT_ITEM, SoundSource.HOSTILE, 2f, 0.5f);
-        level.playSound(null, blockPosition(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.HOSTILE, 2f, 0.6f);
+        level.playSound(null, blockPosition(), arcanum.core.Reg.sfx("entity.mother_of_slime.call"), SoundSource.HOSTILE, 2.5f, 1f);
+        level.playSound(null, blockPosition(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.HOSTILE, 1.2f, 0.6f);
     }
 
     /** Идёт ли зов (для тестов и отладки). */
@@ -962,5 +963,26 @@ public class MotherOfSlime extends SlimeMaiden implements Echo {
     /** Для тестов: сколько урона уже нанесли, пока она держит пойманного. */
     public float heldDamage() {
         return heldDamage;
+    }
+
+    // голос (п. 4.101): дева из студня — напев сквозь пузыри, вскрик, тающий плач
+    @Override
+    protected SoundEvent getAmbientSound() {
+        return arcanum.core.Reg.sfx("entity.mother_of_slime.ambient");
+    }
+
+    @Override
+    public int getAmbientSoundInterval() {
+        return 200;
+    }
+
+    @Override
+    protected SoundEvent getHurtSound(DamageSource source) {
+        return arcanum.core.Reg.sfx("entity.mother_of_slime.hurt");
+    }
+
+    @Override
+    protected SoundEvent getDeathSound() {
+        return arcanum.core.Reg.sfx("entity.mother_of_slime.death");
     }
 }

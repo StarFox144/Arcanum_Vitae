@@ -482,7 +482,7 @@ public class WorldWeaver extends Monster implements ArenaBoss, GeoEntity {
 
     private void announce(ServerLevel level, String key) {
         for (ServerPlayer p : bar.getPlayers()) p.displayClientMessage(Component.translatable(key).withStyle(ChatFormatting.GOLD), true);
-        level.playSound(null, blockPosition(), SoundEvents.WITHER_SPAWN, SoundSource.HOSTILE, 0.8f, 1.4f);
+        level.playSound(null, blockPosition(), arcanum.core.Reg.sfx("entity.world_weaver.roar"), SoundSource.HOSTILE, 2f, 1f);
     }
 
     // ---------- Фаза 1: нити ----------
@@ -1149,22 +1149,27 @@ public class WorldWeaver extends Monster implements ArenaBoss, GeoEntity {
 
     @Override
     protected SoundEvent getAmbientSound() {
-        return SoundEvents.BEACON_AMBIENT;
+        return arcanum.core.Reg.sfx("entity.world_weaver.ambient");
+    }
+
+    @Override
+    public int getAmbientSoundInterval() {
+        return 200;
     }
 
     @Override
     protected SoundEvent getHurtSound(DamageSource source) {
-        return SoundEvents.AMETHYST_CLUSTER_HIT;
+        return arcanum.core.Reg.sfx("entity.world_weaver.hurt");
     }
 
     @Override
     protected SoundEvent getDeathSound() {
-        return SoundEvents.WITHER_DEATH;
+        return arcanum.core.Reg.sfx("entity.world_weaver.death");
     }
 
     @Override
     public float getVoicePitch() {
-        return 0.6f;
+        return 0.96f + random.nextFloat() * 0.08f;
     }
 
     // ---------- Сохранение ----------

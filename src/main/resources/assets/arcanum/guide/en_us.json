@@ -316,11 +316,11 @@
         {
           "h": "Creatures"
         },
-        "In Rot, animals turn into corrupted beasts. Creeping slimes come at night. Where Blight is thickest, **Whisperers** roam — invisible without the Monocle, their blow clouds the mind.",
+        "In Rot, animals turn into corrupted beasts. Creeping slimes come at night. Where Blight is thickest, **Whisperers** roam — invisible without the Monocle, their blow clouds the mind. Beasts pounce on prey from 4–9 blocks, and a wounded beast howls to enrage its pack. A struck Whisperer may step behind you, and it whispers curses from afar: Nausea and Weakness.",
         {
           "h": "Breach"
         },
-        "The chunk becomes a **Blight Wasteland**: a purple sky, **Tumors** that spawn slime, and a \"Wound\" that multiplies its neighbours' Blight.",
+        "The chunk becomes a **Blight Wasteland**: a purple sky, **Tumors** that spawn slime (they lash with tentacles up close and burst into a spore cloud when hurt — poison and Nausea), and a \"Wound\" that multiplies its neighbours' Blight.",
         {
           "tip": "Keep alchemy away from home and start cleaning early: blighted blocks release Blight by themselves."
         }
@@ -475,10 +475,10 @@
             "arcanum:void_ray_spawn_egg"
           ]
         },
-        "**Ether Moth**: over forests and meadows at night; flies to aura nodes and lanterns, sheds glowing dust. Peaceful.",
-        "**Shardback**: in caves (Y −40…60); its shell carries a Shardite druse of the local element. Strike it and it hides (damage ×0.2), then charges. Drops shards of its element.",
-        "**Storm Wisp**: in thunderstorms and at night high in the mountains. Strikes with lightning from afar (harder when you are wet); the bolt jumps to a neighbour.",
-        "**Grove Keeper**: in forests with Silverwood. Tends saplings; angered by felling trees nearby: slams from above and snares with roots.",
+        "**Ether Moth**: over forests and meadows at night; flies to aura nodes and lanterns, sheds glowing dust. Peaceful. Circles anyone carrying a torch or lantern; its dust grants Night Vision.",
+        "**Shardback**: in caves (Y −40…60); its shell carries a Shardite druse of the local element. Strike it and it hides (damage ×0.2), then charges. When it opens up next to a foe it scatters shards — damage plus its element (fire, slowness, launch, levitation, weakness). Drops shards of its element.",
+        "**Storm Wisp**: in thunderstorms and at night high in the mountains. Strikes with lightning from afar (harder when you are wet); the bolt jumps to a neighbour. Get too close and it discharges a ring of arcs that throws you back.",
+        "**Grove Keeper**: in forests with Silverwood. Tends saplings; angered by felling trees nearby: slams from above and snares with roots. When wounded it takes root: nearly invulnerable for 3 seconds, heals, and bark thorns prick close attackers.",
         {
           "tip": "Study all five with the Monocle: the entries «Wild Creatures» and «Void Ray»."
         }
@@ -521,7 +521,7 @@
       "content": [
         "The Key opens a portal for 60 seconds in any closed vertical frame of **Ether Stone** (crucible: obsidian with Stone, Underside and Magic) — up to 21×21, corners not needed. The Key is not used up.",
         "The Underside is floating islands in purple fog, with no sky. Aura 600, ether recovers three times faster, Blight builds twice as fast. Without a Silent Amulet the air clouds the mind.",
-        "**Void Rays** glide between the islands: leave them be and they leave you be; strike one and it dives, knocks you back and wraps you in Darkness.",
+        "**Void Rays** glide between the islands: leave them be and they leave you be; strike one and it dives, knocks you back and wraps you in Darkness; circling a foe, it marks the ground and a pillar strikes there a second later — step off the mark.",
         {
           "h": "Regions of the Underside"
         },
@@ -548,7 +548,28 @@
         },
         "Flat spots on the islands hold **buildings** made of their region's stone and wood. **Hamlets** are two to four houses facing each other: a hearth with a chimney, shelves, a table and a chest of supplies. **Watchtowers** have a spiral stair around a pillar and, on top, either a deck with a brazier or a room under a spired roof. **Castles** have a wall with a walkway and four towers, a gate, a courtyard with a fountain and gardens, and a keep with a throne hall, a library and a treasury. **Ruins** are the stumps of a tower and walls around a half-buried chest.",
         {
-          "tip": "Corrupted beasts, whisperers and slimes haunt castles and ruins — come with a charged staff."
+          "tip": "Corrupted beasts, whisperers, slimes and Ash Revenants haunt castles and ruins — come with a charged staff."
+        },
+        {
+          "h": "Creatures"
+        },
+        {
+          "items": [
+            "arcanum:mossback_spawn_egg",
+            "arcanum:veil_stalker_spawn_egg",
+            "arcanum:prism_jelly_spawn_egg",
+            "arcanum:ash_revenant_spawn_egg",
+            "arcanum:mire_lurker_spawn_egg",
+            "arcanum:veil_silk"
+          ]
+        },
+        "**Mossbacks** (moss isles) are peaceful giants with a garden on their backs. Hit one and it trumpets, and the herd scatters. Glowcaps lure and breed them; shears clip the garden (moss and mushrooms), and it grows back.",
+        "**Veil Stalkers** (veil forest) hang beneath the canopy. Walk under one without sneaking and it drops on your head: a hit and Blindness. A wounded one vanishes into its veils. Drops Veil Silk (one skein makes three string).",
+        "**Prism Jellies** (crystal spires) are glass bells. Hit one or break a crystal nearby and the whole shoal turns on you: a fan of shards from afar, resonance up close.",
+        "**Ash Revenants** (ash waste, castles and ruins) slash with fire and split the ground with a burning fissure. Killed, one crumbles into ash and rises again with half its health — beat it twice.",
+        "**Mire Lurkers** (jelly mire) lie buried in silt with only their eyes and lure showing. They burst out within 8 blocks (3 when sneaking): the tongue pulls you in, the bite slows, the spit binds. Buried, they take half damage.",
+        {
+          "tip": "The Monocle studies all five — the entry \"Creatures of the Underside\" (after \"Void Ray\")."
         },
         {
           "h": "Labyrinths"

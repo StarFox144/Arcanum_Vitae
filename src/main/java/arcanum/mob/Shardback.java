@@ -170,10 +170,47 @@ public class Shardback extends PathfinderMob implements GeoEntity {
         playSound(Reg.sfx("entity.shardback.hide"), 1f, 0.9f + random.nextFloat() * 0.2f);
     }
 
+    /**
+     * Выход из панциря злым (п. 4.101): друза выстреливает осколками — 3 урона всем не своим в 3 блоках и печать
+     * стихии: Пламя поджигает, Вода замедляет, Земля подбрасывает, Воздух поднимает в воздух, Порядок ослабляет,
+     * Хаос — что-то одно из этого.
+     */
+    public static final double BURST_RADIUS = 3;
+    public static final float BURST_DAMAGE = 3f;
+
+    /** Выстрелить осколками сейчас; возвращает, скольких задело. Публичный — для игровых тестов. */
+    public int burst(net.minecraft.server.level.ServerLevel server) {
+        BossAnims.play(this, "shake");
+        int c = COLORS[elementIndex()];
+        playSound(Reg.sfx("entity.shardback.burst"), 1.3f, 0.9f + random.nextFloat() * 0.2f);
+        arcanum.core.Fx.send(server, arcanum.core.Fx.Kind.SHATTER, position().add(0, 0.6, 0), c, (float) BURST_RADIUS * 0.6f);
+        server.sendParticles(ColorParticleOption.create(Reg.SPARK_FX.get(), 0xC0 << 24 | c), getX(), getY() + 1.0, getZ(), 30, 0.4, 0.3, 0.4, 0.25);
+        int hit = 0;
+        for (LivingEntity e : server.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(BURST_RADIUS, 1, BURST_RADIUS),
+                e -> e != this && e.isAlive() && !(e instanceof Shardback) && e.distanceToSqr(this) <= (BURST_RADIUS + 0.6) * (BURST_RADIUS + 0.6)
+                        && !(e instanceof net.minecraft.world.entity.player.Player p && (p.isCreative() || p.isSpectator())))) {
+            if (!e.hurt(damageSources().mobAttack(this), BURST_DAMAGE)) continue;
+            hit++;
+            String el = element().equals("chaos") ? SharditeMath.PRIMARY.get(random.nextInt(5)) : element();
+            switch (el) {
+                case "ignis" -> e.igniteForSeconds(3f);
+                case "aqua" -> e.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN, 80, 1), this);
+                case "terra" -> {
+                    e.knockback(1.0, getX() - e.getX(), getZ() - e.getZ());
+                    e.push(0, 0.35, 0);
+                }
+                case "ventus" -> e.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.LEVITATION, 30, 0), this);
+                default -> e.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.WEAKNESS, 100, 0), this);
+            }
+            e.hurtMarked = true;
+        }
+        return hit;
+    }
+
     @Override
     protected void customServerAiStep() {
         super.customServerAiStep();
-        if (hiding > 0) hiding--;
+        if (hiding > 0 && --hiding == 0 && getTarget() != null && level() instanceof net.minecraft.server.level.ServerLevel server) burst(server);
         if (hideCooldown > 0) hideCooldown--;
         if (getTarget() != null && tickCount > calmAt) setTarget(null);
     }

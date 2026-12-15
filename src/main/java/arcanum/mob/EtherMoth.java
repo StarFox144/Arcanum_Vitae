@@ -116,6 +116,13 @@ public class EtherMoth extends AmbientCreature implements GeoEntity {
     @Override
     protected void customServerAiStep() {
         super.customServerAiStep();
+        if (tickCount % POLLEN_INTERVAL == 0) {
+            var lamp = lampBearer();
+            if (lamp != null && lamp.distanceToSqr(this) < 9) {
+                lamp.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.NIGHT_VISION, POLLEN_TICKS, 0, true, true), this);
+                BossAnims.play(this, "flutter");
+            }
+        }
         if (target != null && !level().isEmptyBlock(target)) target = null;
         if (target == null || --retarget <= 0 || target.closerToCenterThan(position(), 1.2)) pickTarget();
         Vec3 to = Vec3.atCenterOf(target).subtract(position());
@@ -132,10 +139,48 @@ public class EtherMoth extends AmbientCreature implements GeoEntity {
         yHeadRot = getYRot();
     }
 
-    /** Новая цель полёта: свет рядом (с шансом) или точка в 1–6 блоках над землёй. */
+    // ---------- мотылёк на огонёк (п. 4.101) ----------
+
+    /** Игрок в 12 блоках с огнём в руке (факел, фонарь — блок, светящийся от 10) притягивает мотылька: вьётся у головы. */
+    public static final double LAMP_RANGE = 12;
+    /** Кто вьётся рядом (до 3 блоков) — раз в 10 секунд осыпает пыльцой: Ночное зрение на 15 секунд. */
+    public static final int POLLEN_INTERVAL = 200, POLLEN_TICKS = 300;
+
+    public static boolean holdsLight(net.minecraft.world.entity.player.Player p) {
+        for (var stack : new net.minecraft.world.item.ItemStack[]{p.getMainHandItem(), p.getOffhandItem()})
+            if (stack.getItem() instanceof net.minecraft.world.item.BlockItem bi && bi.getBlock().defaultBlockState().getLightEmission() >= 10) return true;
+        return false;
+    }
+
+    /** Ближайший игрок с огнём в руке или null. */
+    public net.minecraft.world.entity.player.Player lampBearer() {
+        net.minecraft.world.entity.player.Player best = null;
+        double bd = LAMP_RANGE * LAMP_RANGE;
+        for (var p : level().players()) {
+            if (p.isSpectator() || !holdsLight(p)) continue;
+            double d = p.distanceToSqr(this);
+            if (d < bd) {
+                bd = d;
+                best = p;
+            }
+        }
+        return best;
+    }
+
+    /** Новая цель полёта: огонёк в руке игрока, свет рядом (с шансом) или точка в 1–6 блоках над землёй. */
     public void pickTarget() {
         retarget = 60 + random.nextInt(60);
         BlockPos here = blockPosition();
+        var lamp = lampBearer();
+        if (lamp != null) for (int i = 0; i < 6; i++) {
+            double a = random.nextDouble() * Math.PI * 2, r = 0.8 + random.nextDouble() * 0.8;
+            BlockPos p = BlockPos.containing(lamp.getX() + Math.cos(a) * r, lamp.getEyeY() + 0.3 + random.nextDouble() * 0.8, lamp.getZ() + Math.sin(a) * r);
+            if (level().isEmptyBlock(p)) {
+                target = p;
+                retarget = 15 + random.nextInt(15);
+                return;
+            }
+        }
         if (random.nextFloat() < LIGHT_CHANCE) {
             var nodes = level().getEntitiesOfClass(AuraNode.class, getBoundingBox().inflate(16));
             if (!nodes.isEmpty()) {

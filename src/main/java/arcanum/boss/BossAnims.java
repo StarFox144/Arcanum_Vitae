@@ -30,8 +30,24 @@ public final class BossAnims {
     public static final String ACTION = "action", REACT = "react";
     public static final float RAGE_HEALTH = 0.3f;
 
-    /** Что умеет существо: ходит ли, действия по сигналу сервера, причуды. Совпадает с ENTITIES в GenGeo. */
-    public record Spec(boolean walks, List<String> actions, List<String> fidgets) {}
+    /**
+     * Что умеет существо: ходит ли, действия по сигналу сервера, причуды. Совпадает с ENTITIES в GenGeo. Позы
+     * (п. 4.101) — особые состояния вместо покоя и ходьбы ({@link Posed}): у каждой анимация входа «<поза>_in» и цикл «<поза>».
+     */
+    public record Spec(boolean walks, List<String> actions, List<String> fidgets, List<String> poses) {
+        public Spec(boolean walks, List<String> actions, List<String> fidgets) {
+            this(walks, actions, fidgets, List.of());
+        }
+    }
+
+    /**
+     * Существо в особой позе (п. 4.101): висит вниз головой, зарылось в тину, рассыпалось пеплом. Пока {@link #pose()}
+     * не null, основной контроллер играет вход в позу и затем её цикл вместо покоя и ходьбы.
+     */
+    public interface Posed {
+        @org.jetbrains.annotations.Nullable
+        String pose();
+    }
 
     public static final Map<String, Spec> SPECS = Map.ofEntries(
             // п. 4.86: цепь, луч из ядра, рёв (смена фазы); у привратника — своя модель, удар копьём и щит;
@@ -55,16 +71,22 @@ public final class BossAnims {
             Map.entry("choir_healer", new Spec(false, List.of("cast", "note", "call", "chorus", "rise", "volley", "song", "toll"), List.of("hymn"))),
             // п. 4.87: челнок, петля, полосы Основы, разрыв, рёв на смене фазы
             Map.entry("world_weaver", new Spec(false, List.of("whip", "weave", "throw", "snare", "warp", "rend", "roar", "reel", "canopy", "needles"), List.of("spin"))),
-            Map.entry("corrupted_beast", new Spec(true, List.of("attack"), List.of("howl", "sniff"))),
+            Map.entry("corrupted_beast", new Spec(true, List.of("attack", "pounce"), List.of("howl", "sniff"))),
             Map.entry("whisperer", new Spec(true, List.of("attack"), List.of("whisper"))),
-            Map.entry("tumor", new Spec(false, List.of("spawn"), List.of("quiver", "lash"))),
+            Map.entry("tumor", new Spec(false, List.of("spawn", "quiver", "lash"), List.of())),
             Map.entry("creeping_slime", new Spec(false, List.of(), List.of("jiggle"))),
             // существа мира (п. 4.75); у летунов «ходьба» — полёт с места на место
             Map.entry("ether_moth", new Spec(true, List.of(), List.of("flutter"))),
             Map.entry("shardback", new Spec(true, List.of("hide", "charge"), List.of("graze", "shake"))),
             Map.entry("storm_wisp", new Spec(true, List.of("charge", "zap"), List.of("rumble"))),
             Map.entry("grove_keeper", new Spec(true, List.of("slam", "snare"), List.of("root", "tend"))),
-            Map.entry("void_ray", new Spec(true, List.of("dive"), List.of("roll"))));
+            Map.entry("void_ray", new Spec(true, List.of("dive"), List.of("roll"))),
+            // обитатели Изнанки (п. 4.101): по одному на край
+            Map.entry("mossback", new Spec(true, List.of("graze", "bellow"), List.of("sniff", "shake"))),
+            Map.entry("veil_stalker", new Spec(true, List.of("attack", "pounce", "veil"), List.of("twitch", "listen"), List.of("hang"))),
+            Map.entry("prism_jelly", new Spec(true, List.of("charge", "shoot", "pulse"), List.of("chime", "spin"))),
+            Map.entry("ash_revenant", new Spec(true, List.of("cleave", "sweep", "reform", "roar"), List.of("flare", "salute"), List.of("ash"))),
+            Map.entry("mire_lurker", new Spec(true, List.of("tongue", "bite", "spit", "emerge"), List.of("croak", "blink"), List.of("submerged"))));
 
     /**
      * Модели с общими ключами анимаций (GenGeo ANIM_PREFIX): у трёх дочерей Матери — «animation.slime_daughter.*», каждая
@@ -92,8 +114,12 @@ public final class BossAnims {
         RawAnimation walk = spec.walks() ? RawAnimation.begin().thenLoop(prefix + "walk") : idle;
         RawAnimation death = RawAnimation.begin().thenPlayAndHold(prefix + "death");
         RawAnimation ambient = RawAnimation.begin().thenLoop(prefix + "ambient");
+        Map<String, RawAnimation> poses = new java.util.HashMap<>();
+        for (String p : spec.poses()) poses.put(p, RawAnimation.begin().thenPlay(prefix + p + "_in").thenLoop(prefix + p));
         AnimationController<T> main = new AnimationController<>(boss, "main", 5, state -> {
             if (boss.isDeadOrDying()) return state.setAndContinue(death);
+            if (boss instanceof Posed posed && posed.pose() != null && poses.containsKey(posed.pose()))
+                return state.setAndContinue(poses.get(posed.pose()));
             return state.setAndContinue(state.isMoving() ? walk : idle);
         });
         AnimationController<T> amb = new AnimationController<>(boss, "ambient", 0, state -> state.setAndContinue(ambient));

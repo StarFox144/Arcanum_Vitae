@@ -150,6 +150,21 @@ public final class ClientSetup {
                 .textures("grove_keeper", "grove_keeper_oak", "grove_keeper_autumn").jitter(0.08f));
         event.registerEntityRenderer(Reg.VOID_RAY.get(), ctx -> new BossGeoRenderer<arcanum.mob.VoidRay>(ctx, "void_ray", "void_ray", 1f, 0f)
                 .textures("void_ray", "void_ray_abyss").pitchWithMotion().jitter(0.12f));
+        // Обитатели Изнанки (п. 4.101): у мохоспина состриженный мох прячется (вместо сада — щетинка), детёныши мельче;
+        // ловчий, медуза и тинник — с полупрозрачными вуалями и студнем
+        event.registerEntityRenderer(Reg.MOSSBACK.get(), ctx -> new BossGeoRenderer<arcanum.mob.Mossback>(ctx, "mossback", "mossback", 1f, 0.9f)
+                .textures("mossback", "mossback_lichen", "mossback_rust").jitter(0.08f)
+                .hideWhen(arcanum.mob.Mossback::isSheared, "garden").hideWhen(e -> !e.isSheared(), "stubble"));
+        event.registerEntityRenderer(Reg.VEIL_STALKER.get(), ctx -> new BossGeoRenderer<arcanum.mob.VeilStalker>(ctx, "veil_stalker", "veil_stalker", 1f, 0.5f)
+                .textures("veil_stalker", "veil_stalker_pale").translucent(e -> -1).jitter(0.08f));
+        event.registerEntityRenderer(Reg.PRISM_JELLY.get(), ctx -> new BossGeoRenderer<arcanum.mob.PrismJelly>(ctx, "prism_jelly", "prism_jelly", 1f, 0f)
+                .textures("prism_jelly", "prism_jelly_rose").translucent(e -> -1).minLight(10).jitter(0.12f));
+        event.registerEntityRenderer(Reg.ASH_REVENANT.get(), ctx -> new BossGeoRenderer<arcanum.mob.AshRevenant>(ctx, "ash_revenant", "ash_revenant", 1f, 0.7f)
+                .textures("ash_revenant", "ash_revenant_bronze").jitter(0.05f));
+        event.registerEntityRenderer(Reg.MIRE_LURKER.get(), ctx -> new BossGeoRenderer<arcanum.mob.MireLurker>(ctx, "mire_lurker", "mire_lurker", 1f, 0.8f)
+                .textures("mire_lurker", "mire_lurker_bog").translucent(e -> -1).minLight(6).jitter(0.1f));
+        event.registerEntityRenderer(Reg.PRISM_SHARD.get(), ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.3f, true));
+        event.registerEntityRenderer(Reg.MIRE_SPIT.get(), ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.5f, false));
         event.registerEntityRenderer(Reg.GOLEM.get(), GolemRenderer::new);
         // Боссы — на GeckoLib (п. 4.50): кости, ключевые кадры с плавными переходами, удары и заклинания по сигналу сервера.
         // Страж и часовые — одна модель (п. 4.54); у часовых нет короны, обелисков и камней на орбите.

@@ -188,6 +188,80 @@ public final class Reg {
             "entity.void_ray.hurt",
             "entity.void_ray.death",
             "entity.void_ray.dive",
+            // обитатели Изнанки (п. 4.101)
+            "entity.mossback.ambient",
+            "entity.mossback.hurt",
+            "entity.mossback.death",
+            "entity.mossback.bellow",
+            "entity.mossback.graze",
+            "entity.mossback.shear",
+            "entity.mossback.step",
+            "entity.veil_stalker.ambient",
+            "entity.veil_stalker.hurt",
+            "entity.veil_stalker.death",
+            "entity.veil_stalker.climb",
+            "entity.veil_stalker.drop",
+            "entity.veil_stalker.veil",
+            "entity.prism_jelly.ambient",
+            "entity.prism_jelly.hurt",
+            "entity.prism_jelly.death",
+            "entity.prism_jelly.charge",
+            "entity.prism_jelly.shoot",
+            "entity.prism_jelly.pulse",
+            "entity.ash_revenant.ambient",
+            "entity.ash_revenant.hurt",
+            "entity.ash_revenant.death",
+            "entity.ash_revenant.collapse",
+            "entity.ash_revenant.reform",
+            "entity.ash_revenant.swing",
+            "entity.ash_revenant.slash",
+            "entity.ash_revenant.cleave",
+            "entity.ash_revenant.step",
+            "entity.mire_lurker.ambient",
+            "entity.mire_lurker.hurt",
+            "entity.mire_lurker.death",
+            "entity.mire_lurker.bubble",
+            "entity.mire_lurker.submerge",
+            "entity.mire_lurker.emerge",
+            "entity.mire_lurker.tongue",
+            "entity.mire_lurker.bite",
+            "entity.mire_lurker.spit",
+            "entity.mire_lurker.splat",
+            "entity.mire_lurker.step",
+            // приёмы мобов (п. 4.101)
+            "entity.corrupted_beast.pounce",
+            "entity.corrupted_beast.howl",
+            "entity.whisperer.blink",
+            "entity.whisperer.curse",
+            "entity.tumor.lash",
+            "entity.tumor.spores",
+            "entity.shardback.burst",
+            "entity.storm_wisp.nova",
+            "entity.grove_keeper.root",
+            "entity.void_ray.pulse",
+            // голоса боссов (п. 4.101)
+            "entity.threshold_guardian.ambient",
+            "entity.threshold_guardian.hurt",
+            "entity.threshold_guardian.death",
+            "entity.threshold_guardian.roar",
+            "entity.threshold_guardian.step",
+            "entity.threshold_sentinel.hurt",
+            "entity.threshold_sentinel.death",
+            "entity.mother_of_slime.ambient",
+            "entity.mother_of_slime.hurt",
+            "entity.mother_of_slime.death",
+            "entity.mother_of_slime.call",
+            "entity.mother_of_slime.wail",
+            "entity.slime_daughter.ambient",
+            "entity.slime_daughter.hurt",
+            "entity.slime_daughter.death",
+            "entity.choir_singer.ambient",
+            "entity.choir_singer.hurt",
+            "entity.choir_singer.death",
+            "entity.world_weaver.ambient",
+            "entity.world_weaver.hurt",
+            "entity.world_weaver.death",
+            "entity.world_weaver.roar",
             "block.underside_portal.open",
             "block.trap_rune.trigger",
             "block.lock_pedestal.solve",
@@ -252,6 +326,29 @@ public final class Reg {
     public static final Supplier<EntityType<arcanum.mob.VoidRay>> VOID_RAY = ENTITIES.register("void_ray",
             () -> EntityType.Builder.<arcanum.mob.VoidRay>of(arcanum.mob.VoidRay::new, MobCategory.CREATURE)
                     .sized(2.2f, 0.6f).eyeHeight(0.35f).clientTrackingRange(12).build(ArcanumMod.ID + ":void_ray"));
+
+    // Обитатели Изнанки (п. 4.101): по одному на край
+    public static final Supplier<EntityType<arcanum.mob.Mossback>> MOSSBACK = ENTITIES.register("mossback",
+            () -> EntityType.Builder.<arcanum.mob.Mossback>of(arcanum.mob.Mossback::new, MobCategory.CREATURE)
+                    .sized(1.5f, 1.45f).eyeHeight(1.2f).clientTrackingRange(10).build(ArcanumMod.ID + ":mossback"));
+    public static final Supplier<EntityType<arcanum.mob.VeilStalker>> VEIL_STALKER = ENTITIES.register("veil_stalker",
+            () -> EntityType.Builder.<arcanum.mob.VeilStalker>of(arcanum.mob.VeilStalker::new, MobCategory.MONSTER)
+                    .sized(0.8f, 2.1f).eyeHeight(1.85f).clientTrackingRange(10).build(ArcanumMod.ID + ":veil_stalker"));
+    public static final Supplier<EntityType<arcanum.mob.PrismJelly>> PRISM_JELLY = ENTITIES.register("prism_jelly",
+            () -> EntityType.Builder.<arcanum.mob.PrismJelly>of(arcanum.mob.PrismJelly::new, MobCategory.MONSTER)
+                    .sized(1.1f, 1.4f).eyeHeight(0.8f).clientTrackingRange(10).build(ArcanumMod.ID + ":prism_jelly"));
+    public static final Supplier<EntityType<arcanum.mob.AshRevenant>> ASH_REVENANT = ENTITIES.register("ash_revenant",
+            () -> EntityType.Builder.<arcanum.mob.AshRevenant>of(arcanum.mob.AshRevenant::new, MobCategory.MONSTER)
+                    .sized(0.9f, 2.5f).eyeHeight(2.2f).fireImmune().clientTrackingRange(10).build(ArcanumMod.ID + ":ash_revenant"));
+    public static final Supplier<EntityType<arcanum.mob.MireLurker>> MIRE_LURKER = ENTITIES.register("mire_lurker",
+            () -> EntityType.Builder.<arcanum.mob.MireLurker>of(arcanum.mob.MireLurker::new, MobCategory.MONSTER)
+                    .sized(1.3f, 1.0f).eyeHeight(0.8f).clientTrackingRange(10).build(ArcanumMod.ID + ":mire_lurker"));
+    public static final Supplier<EntityType<arcanum.mob.PrismShard>> PRISM_SHARD = ENTITIES.register("prism_shard",
+            () -> EntityType.Builder.<arcanum.mob.PrismShard>of(arcanum.mob.PrismShard::new, MobCategory.MISC)
+                    .sized(0.3f, 0.3f).clientTrackingRange(8).updateInterval(5).build(ArcanumMod.ID + ":prism_shard"));
+    public static final Supplier<EntityType<arcanum.mob.MireSpit>> MIRE_SPIT = ENTITIES.register("mire_spit",
+            () -> EntityType.Builder.<arcanum.mob.MireSpit>of(arcanum.mob.MireSpit::new, MobCategory.MISC)
+                    .sized(0.35f, 0.35f).clientTrackingRange(8).updateInterval(5).build(ArcanumMod.ID + ":mire_spit"));
 
     // Генерация мира
     public static final Supplier<NodeFeature> NODE_FEATURE = FEATURES.register("aura_node",
@@ -817,6 +914,19 @@ public final class Reg {
             () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(GROVE_KEEPER, 0x7E8490, 0x6E9C94, new Item.Properties()));
     public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> VOID_RAY_EGG = ITEMS.register("void_ray_spawn_egg",
             () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(VOID_RAY, 0x24183A, 0xC8A8FF, new Item.Properties()));
+    // обитатели Изнанки (п. 4.101)
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> MOSSBACK_EGG = ITEMS.register("mossback_spawn_egg",
+            () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(MOSSBACK, 0x5A4A36, 0x7ACB5A, new Item.Properties()));
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> VEIL_STALKER_EGG = ITEMS.register("veil_stalker_spawn_egg",
+            () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(VEIL_STALKER, 0x1A2438, 0x9AD8FF, new Item.Properties()));
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> PRISM_JELLY_EGG = ITEMS.register("prism_jelly_spawn_egg",
+            () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(PRISM_JELLY, 0x6A3AA8, 0xF0D8FF, new Item.Properties()));
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> ASH_REVENANT_EGG = ITEMS.register("ash_revenant_spawn_egg",
+            () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(ASH_REVENANT, 0x2A2628, 0x5AE0FF, new Item.Properties()));
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> MIRE_LURKER_EGG = ITEMS.register("mire_lurker_spawn_egg",
+            () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(MIRE_LURKER, 0x2E5A3A, 0xB8F070, new Item.Properties()));
+    /** Вуалевый шёлк (п. 4.101): нить Вуалевого ловчего — годится как нитка (тег c:strings). */
+    public static final DeferredItem<Item> VEIL_SILK = ITEMS.registerSimpleItem("veil_silk");
 
     /** Безмолвная пыль (7.3): откалывается от Безмолвного узла; ресурс анти-магических вещей. */
     public static final DeferredItem<Item> SILENT_DUST = ITEMS.registerSimpleItem("silent_dust");
@@ -1374,6 +1484,12 @@ public final class Reg {
                 out.accept(STORM_WISP_EGG.get());
                 out.accept(GROVE_KEEPER_EGG.get());
                 out.accept(VOID_RAY_EGG.get());
+                out.accept(MOSSBACK_EGG.get());
+                out.accept(VEIL_STALKER_EGG.get());
+                out.accept(PRISM_JELLY_EGG.get());
+                out.accept(ASH_REVENANT_EGG.get());
+                out.accept(MIRE_LURKER_EGG.get());
+                out.accept(VEIL_SILK.get());
                 out.accept(SILENT_DUST.get());
                 out.accept(NODE_CORE.get());
                 GOLEM_SHELL_ITEMS.values().forEach(i -> out.accept(i.get()));

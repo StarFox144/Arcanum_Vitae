@@ -15,6 +15,7 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
@@ -684,5 +685,26 @@ public class SlimeDaughter extends SlimeMaiden {
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         for (Kind k : Kind.values()) if (k.name().equalsIgnoreCase(tag.getString("Kind"))) setKind(k);
+    }
+
+    // голос (п. 4.101): дева из студня — напев сквозь пузыри, вскрик, тающий плач
+    @Override
+    protected SoundEvent getAmbientSound() {
+        return arcanum.core.Reg.sfx("entity.slime_daughter.ambient");
+    }
+
+    @Override
+    public int getAmbientSoundInterval() {
+        return 140;
+    }
+
+    @Override
+    protected SoundEvent getHurtSound(DamageSource source) {
+        return arcanum.core.Reg.sfx("entity.slime_daughter.hurt");
+    }
+
+    @Override
+    protected SoundEvent getDeathSound() {
+        return arcanum.core.Reg.sfx("entity.slime_daughter.death");
     }
 }
