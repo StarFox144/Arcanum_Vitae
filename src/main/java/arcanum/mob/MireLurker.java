@@ -309,7 +309,9 @@ public class MireLurker extends Monster implements GeoEntity, BossAnims.Posed {
         if (random.nextInt(12) == 0) { // огонёк приманки
             double a = yBodyRot * Mth.DEG_TO_RAD;
             // свой мягкий огонёк (п. 4.76): ванильный GLOW — четырёхлучевая звёздочка, над тиной читалась крестиком
-            level().addParticle(net.minecraft.core.particles.ColorParticleOption.create(arcanum.core.Reg.GLOW_FX.get(), (200 << 24) | 0xD8FF80), getX() - Mth.sin((float) a) * 0.75, getY() + (isSubmerged() ? 0.7 : 1.4), getZ() + Mth.cos((float) a) * 0.75,
+            // п. 4.103: у луковицы на новой дуге-стебле (≈1 блок вверх, треть блока вперёд); прежнее место — блоком выше
+            // и дальше — огонёк висел над тинником отдельным белым «яйцом»
+            level().addParticle(net.minecraft.core.particles.ColorParticleOption.create(arcanum.core.Reg.GLOW_FX.get(), (140 << 24) | 0xD8FF80), getX() - Mth.sin((float) a) * 0.35, getY() + (isSubmerged() ? 0.32 : 1.02), getZ() + Mth.cos((float) a) * 0.35,
                     0, 0.01, 0);
         }
     }

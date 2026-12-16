@@ -46,6 +46,9 @@ public final class DebugShots {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) return;
         ticks++;
+        // п. 4.104: окно в фоне иначе ставит игру на паузу — все снимки сцены выходят с меню (настройку в run/options.txt
+        // клиент мог вернуть сам)
+        if (ticks == 1) mc.options.pauseOnLostFocus = false;
         if (ticks == 60 && SCREEN.equals("weave")) WeaveScreen.openDemo(mc.player.blockPosition());
         if (ticks == 60 && SCREEN.equals("mobs")) showMobs(mc);
         if (ticks == 60 && SCREEN.equals("breach")) showBreach(mc);
@@ -392,6 +395,39 @@ public final class DebugShots {
                 fxSetup(mc);
             }
             if (ticks >= 120) fxStep(mc, ticks - 120);
+            return;
+        }
+        if (SCREEN.equals("faces") || SCREEN.equals("faces_b")) {
+            // п. 4.105: лица вплотную — спереди, вполоборота, с закрытыми глазами и нахмуренными бровями
+            if (ticks == 60) {
+                mc.options.hideGui = true;
+                facesSetup(mc);
+            }
+            // faces_b — только хвост списка (фоновое окно не успевает все 19 за 10 минут)
+            int[] order = SCREEN.equals("faces_b") ? FACES_B : java.util.stream.IntStream.range(0, FACES.length).toArray();
+            for (int k = 0; k < order.length; k++) {
+                int i = order[k];
+                int b = 140 + k * 104;
+                if (ticks == b) {  // глаза открыты и спокойны: случайное моргание не должно попасть в кадр
+                    BossGeoRenderer.debugShut = 0f;
+                    BossGeoRenderer.debugAnger = 0f;
+                    facesView(mc, i, FACES[i].around);
+                }
+                if (ticks == b + 30) shot(mc, FACES[i].name + "_front");
+                if (ticks == b + 34) facesView(mc, i, FACES[i].around + (FACES[i].around > 0 ? -45 : 40));
+                if (ticks == b + 64) shot(mc, FACES[i].name + "_34");
+                if (ticks == b + 68) {
+                    BossGeoRenderer.debugShut = 1f;
+                    BossGeoRenderer.debugAnger = 1f;
+                    facesView(mc, i, FACES[i].around);
+                }
+                if (ticks == b + 98) shot(mc, FACES[i].name + "_shut");
+                if (ticks == b + 100) BossGeoRenderer.debugShut = BossGeoRenderer.debugAnger = -1f;
+            }
+            if (ticks == 140 + order.length * 104 + 10) {
+                ArcanumMod.LOG.info("Arcanum debug: faces done");
+                done = true;
+            }
             return;
         }
         if (SCREEN.equals("geo") || SCREEN.equals("geo_mobs") || SCREEN.equals("geo_fauna")) {
@@ -2757,6 +2793,95 @@ public final class DebugShots {
      * 1 — удар о землю, удар, деление, песнь, хлыст; 2 — рывок, удар, деление, нота, новая нить; 3 — смерть.
      */
     private static double[] geoCam = new double[5];
+
+    // ---------- Лица (п. 4.105) ----------
+
+    /** Кто, кем (вид, голос), где глаза над ногами (блоки), насколько впереди центра, расстояние камеры, угол. */
+    private record Face(String name, java.util.function.Supplier<net.minecraft.world.entity.EntityType<?>> type, String kind,
+                        double aim, double fwd, double dist, int around) {}
+
+    private static final int[] FACES_B = {6, 9, 13, 14, 15, 16, 17, 18};
+    private static final Face[] FACES = {
+            new Face("mother", arcanum.core.Reg.MOTHER_OF_SLIME::get, "", 2.62, 0.3, 1.5, 0),
+            new Face("caustic", arcanum.core.Reg.SLIME_DAUGHTER::get, "CAUSTIC", 1.76, 0.19, 1.2, 0),
+            new Face("mire", arcanum.core.Reg.SLIME_DAUGHTER::get, "MIRE", 1.8, 0.2, 1.2, 0),
+            new Face("brood", arcanum.core.Reg.SLIME_DAUGHTER::get, "BROOD", 1.76, 0.19, 1.2, 0),
+            new Face("healer", arcanum.core.Reg.CHOIR_SINGER::get, "HEALER", 2.28, 0.24, 1.3, 0),
+            new Face("herald", arcanum.core.Reg.CHOIR_SINGER::get, "HERALD", 2.31, 0.24, 1.3, 0),
+            new Face("silencer", arcanum.core.Reg.CHOIR_SINGER::get, "SILENCER", 2.42, 0.29, 1.4, 0),
+            new Face("bruin", arcanum.core.Reg.HONEY_BRUIN::get, "", 1.2, 1.38, 1.6, 0),
+            new Face("lynx", arcanum.core.Reg.MOON_LYNX::get, "", 0.8, 0.86, 1.1, 0),
+            new Face("stag", arcanum.core.Reg.FROST_STAG::get, "", 1.62, 0.91, 1.4, 50),
+            new Face("heron", arcanum.core.Reg.MIST_HERON::get, "", 1.54, 0.36, 1.0, 70),
+            new Face("mossback", arcanum.core.Reg.MOSSBACK::get, "", 1.07, 1.21, 1.9, 55),
+            new Face("beast", arcanum.core.Reg.CORRUPTED_BEAST::get, "", 1.02, 1.22, 1.4, 0),
+            new Face("whisperer", arcanum.core.Reg.WHISPERER::get, "", 1.6, 0.27, 1.3, 0),
+            new Face("stalker", arcanum.core.Reg.VEIL_STALKER::get, "", 1.93, 0.21, 1.2, 0),
+            new Face("keeper", arcanum.core.Reg.GROVE_KEEPER::get, "", 2.05, 0.31, 1.6, 0),
+            new Face("slime", arcanum.core.Reg.CREEPING_SLIME::get, "", 0.62, 0.52, 1.6, 0),
+            new Face("wisp", arcanum.core.Reg.STORM_WISP::get, "", 0.83, 0.41, 1.6, 0),
+            new Face("lurker", arcanum.core.Reg.MIRE_LURKER::get, "", 0.84, 0.36, 1.6, 0)};
+    private static final java.util.List<java.util.UUID> FACE_IDS = new java.util.ArrayList<>();
+
+    /** Ряд существ на площадке под крышей (Шепчущий тает под небом), каждое в своих 7 блоках, лицом на юг. */
+    private static void facesSetup(Minecraft mc) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) return;
+        var uuid = mc.player.getUUID();
+        server.execute(() -> {
+            var sp = server.getPlayerList().getPlayer(uuid);
+            if (sp == null) return;
+            var level = sp.serverLevel();
+            level.setDayTime(6000);
+            level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DAYLIGHT).set(false, server);
+            level.setWeatherParameters(6000, 0, false, false);
+            server.setDifficulty(net.minecraft.world.Difficulty.NORMAL, true);
+            var base = net.minecraft.core.BlockPos.containing(sp.getX() - 140, 230, sp.getZ());
+            for (int dx = -4; dx <= FACES.length * 7 + 4; dx++) for (int dz = -6; dz <= 8; dz++) {
+                level.setBlockAndUpdate(base.offset(dx, 0, dz), arcanum.core.Reg.STEADFAST_MASONRY.get().defaultBlockState());
+                for (int dy = 1; dy <= 9; dy++) level.setBlockAndUpdate(base.offset(dx, dy, dz), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                level.setBlockAndUpdate(base.offset(dx, 10, dz), net.minecraft.world.level.block.Blocks.GLOWSTONE.defaultBlockState());
+            }
+            sp.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new net.minecraft.world.item.ItemStack(arcanum.core.Reg.MONOCLE.get()));
+            sp.teleportTo(level, base.getX() + 0.5, base.getY() + 1, base.getZ() + 4.5, 180f, 0f);
+            FACE_IDS.clear();
+            for (int i = 0; i < FACES.length; i++) {
+                Face f = FACES[i];
+                if (!(f.type.get().create(level) instanceof net.minecraft.world.entity.Mob e)) continue;
+                if (e instanceof arcanum.boss.SlimeDaughter d) d.setKind(arcanum.boss.SlimeDaughter.Kind.valueOf(f.kind));
+                if (e instanceof arcanum.boss.ChoirSinger c) c.setVoice(arcanum.boss.ChoirSinger.Voice.valueOf(f.kind));
+                if (e instanceof arcanum.mob.CreepingSlime sl) sl.setSize(2, true);
+                double x = base.getX() + 0.5 + i * 7, z = base.getZ() + 0.5;
+                if (e instanceof arcanum.boss.MotherOfSlime m) m.setArena(net.minecraft.core.BlockPos.containing(x, base.getY() + 1, z), null);
+                e.moveTo(x, base.getY() + 1, z, 0f, 0f);
+                e.setNoAi(true);
+                e.setNoGravity(true);
+                e.setYHeadRot(0f);
+                e.setYBodyRot(0f);
+                level.addFreshEntity(e);
+                FACE_IDS.add(e.getUUID());
+            }
+            ArcanumMod.LOG.info("Arcanum debug: faces — {} существ", FACE_IDS.size());
+        });
+    }
+
+    /** Камера перед лицом i-го существа: точка взгляда — глаза (fwd блоков вперёд от центра), сбоку на around°. */
+    private static void facesView(Minecraft mc, int i, int around) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null || i >= FACE_IDS.size()) return;
+        var uuid = mc.player.getUUID();
+        Face f = FACES[i];
+        server.execute(() -> {
+            var sp = server.getPlayerList().getPlayer(uuid);
+            if (sp == null || !(sp.serverLevel().getEntity(FACE_IDS.get(i)) instanceof net.minecraft.world.entity.Mob e)) return;
+            double yaw = Math.toRadians(e.getYRot()), a = Math.toRadians(e.getYRot() + around);
+            double tx = e.getX() - Math.sin(yaw) * f.fwd, tz = e.getZ() + Math.cos(yaw) * f.fwd, ty = e.getY() + f.aim;
+            double x = tx - Math.sin(a) * f.dist, z = tz + Math.cos(a) * f.dist, y = ty + 0.08;
+            float camYaw = (float) Math.toDegrees(Math.atan2(-(tx - x), tz - z));
+            float pitch = (float) Math.toDegrees(Math.atan2(y - ty, f.dist));
+            sp.teleportTo(sp.serverLevel(), x, y - sp.getEyeHeight(), z, camYaw, pitch);
+        });
+    }
 
     /** Кадр вплотную (п. 4.101): v/2 — кто в ряду, чётный — спереди вполоборота, нечётный — сзади; v < 0 — назад в центр дуги. */
     private static void geoClose(Minecraft mc, int v) {

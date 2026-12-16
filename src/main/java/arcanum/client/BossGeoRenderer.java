@@ -16,6 +16,8 @@ import net.minecraft.world.entity.monster.Slime;
 import software.bernie.geckolib.animatable.GeoEntity;
 import software.bernie.geckolib.animation.AnimationState;
 import software.bernie.geckolib.cache.object.BakedGeoModel;
+import software.bernie.geckolib.constant.DataTickets;
+import software.bernie.geckolib.model.data.EntityModelData;
 import software.bernie.geckolib.model.DefaultedEntityGeoModel;
 import software.bernie.geckolib.renderer.GeoEntityRenderer;
 import software.bernie.geckolib.renderer.layer.GeoRenderLayer;
@@ -267,7 +269,80 @@ public class BossGeoRenderer<T extends Mob & GeoEntity> extends GeoEntityRendere
                 boolean hide = h.getKey().test(entity);
                 for (String b : h.getValue()) getBone(b).ifPresent(bone -> bone.setHidden(hide));
             }
+            face(entity, state);
         }
+
+        /**
+         * Мимика (п. 4.105) — у всех моделей с костями набора лица из GenArt (eye_kit, brow_pair):
+         * <ul>
+         *   <li>{@code blink_r/l} — моргание: глаз сплющивается по вертикали; у каждого существа свой ритм
+         *       (раз в 2,6–5,8 с, иногда дважды подряд); у умирающих и спящих глаза закрыты;</li>
+         *   <li>{@code look_r/l} — радужка со зрачком: взгляд перескакивает с точки на точку (саккады раз в 1,4–2,3 с)
+         *       и опускается вслед за наклоном головы;</li>
+         *   <li>{@code brow_r/l} — брови: в бою (isAggressive или только что ранен) внутренние концы опускаются.</li>
+         * </ul>
+         */
+        private void face(T entity, AnimationState<T> state) {
+            if (getBone("blink_r").isEmpty() && getBone("brow_r").isEmpty()) return;
+            float t = (entity.tickCount + state.getPartialTick()) / 20f;
+            int id = entity.getId();
+            float shut = debugShut >= 0 ? debugShut : entity.isDeadOrDying() || entity.isSleeping() ? 1f : blink(id, t);
+            float sy = 1f - 0.94f * shut;
+            float period = 1.4f + 0.9f * hash01(id, 3);
+            int k = Mth.floor(t / period);
+            float a = Mth.clamp((t - k * period) / 0.07f, 0f, 1f);
+            float lx = Mth.lerp(a, hash01(id * 31 + k - 1, 5), hash01(id * 31 + k, 5)) * 2f - 1f;
+            float ly = Mth.lerp(a, hash01(id * 17 + k - 1, 9), hash01(id * 17 + k, 9)) * 2f - 1f;
+            EntityModelData data = state.getData(DataTickets.ENTITY_MODEL_DATA);
+            float pitch = data == null ? 0f : Mth.clamp(data.headPitch() / 40f, -1f, 1f);
+            float px = lx * 0.15f, py = ly * 0.05f - pitch * 0.07f;
+            float[] f = owner.faces.computeIfAbsent(entity, e -> new float[]{0f, t});
+            float dt = Mth.clamp(t - f[1], 0f, 0.5f);
+            f[1] = t;
+            float target = entity.isAggressive() || entity.hurtTime > 0 ? 1f : 0f;
+            f[0] += (target - f[0]) * (1f - (float) Math.exp(-dt * 7f));
+            float anger = debugAnger >= 0 ? debugAnger : f[0];
+            for (int side = 0; side < 2; side++) {
+                String s = side == 0 ? "r" : "l";
+                float dir = side == 0 ? 1f : -1f;
+                getBone("blink_" + s).ifPresent(b -> b.setScaleY(sy));
+                getBone("look_" + s).ifPresent(b -> {
+                    b.setPosX(px);
+                    b.setPosY(py);
+                });
+                // в GenArt у brow_r поворот z < 0 опускает наружный конец (мягкое лицо) — значит, > 0 опускает внутренний
+                getBone("brow_" + s).ifPresent(b -> {
+                    b.setRotZ(b.getInitialSnapshot().getRotZ() + dir * anger * 0.32f);
+                    b.setPosY(-anger * 0.16f);
+                });
+            }
+        }
+    }
+
+    final Map<T, float[]> faces = new WeakHashMap<>();
+    /** Отладочная сцена faces (п. 4.105): ≥ 0 — у всех глаза закрыты на эту долю, брови нахмурены на эту долю. */
+    public static float debugShut = -1f, debugAnger = -1f;
+
+    /** Доля закрытия глаза 0…1 в момент t (с): короткое моргание в начале своего цикла, иногда второе следом. */
+    static float blink(int id, float t) {
+        float period = 2.6f + 3.2f * hash01(id, 1);
+        float ph = t + period * hash01(id, 2);
+        int k = Mth.floor(ph / period);
+        float x = ph - k * period, dur = 0.17f;
+        float v = x < dur ? Mth.sin(Mth.PI * x / dur) : 0f;
+        if (hash01(id + k * 7919, 4) < 0.25f && x >= 0.26f && x < 0.26f + dur) v = Mth.sin(Mth.PI * (x - 0.26f) / dur);
+        return Math.min(1f, v * 1.5f);
+    }
+
+    /** Псевдослучайное 0…1 по паре чисел — у одного существа один и тот же ритм на всех кадрах. */
+    static float hash01(int a, int b) {
+        int h = a * 0x9E3779B1 + b * 0x85EBCA6B;
+        h ^= h >>> 15;
+        h *= 0x2C1B3C6D;
+        h ^= h >>> 12;
+        h *= 0x297A2D39;
+        h ^= h >>> 15;
+        return (h >>> 8) / (float) (1 << 24);
     }
 
     /** Светящиеся части: та же модель с текстурой _glow своего окраса в полную яркость (как {@link GlowLayer}). */

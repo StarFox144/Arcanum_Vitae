@@ -348,14 +348,9 @@ public class AshRevenant extends Monster implements GeoEntity, BossAnims.Posed {
         if (!level().isClientSide) return;
         if (isAsh()) {
             if (random.nextInt(2) == 0) level().addParticle(ParticleTypes.WHITE_ASH, getRandomX(0.8), getY() + random.nextDouble() * 0.4, getRandomZ(0.8), 0, 0.02, 0);
-        } else if (random.nextInt(4) == 0) {
-            // искры души у ворота и из трещин доспеха (п. 4.101): язык пламени душ над шлемом читался свечой
-            double a = yBodyRot * Mth.DEG_TO_RAD + (random.nextDouble() - 0.5) * Math.PI;
-            double r = 0.22 + random.nextDouble() * 0.12;
-            level().addParticle(net.minecraft.core.particles.ColorParticleOption.create(arcanum.core.Reg.GLOW_FX.get(), (150 << 24) | SOUL),
-                    getX() + Mth.sin((float) a) * r, getY() + getBbHeight() * (0.74 + random.nextDouble() * 0.08), getZ() - Mth.cos((float) a) * r,
-                    0, 0.015, 0);
-            if (random.nextInt(3) == 0) level().addParticle(ParticleTypes.ASH, getRandomX(0.5), getRandomY(), getRandomZ(0.5), 0, 0, 0);
+        } else if (random.nextInt(12) == 0) {
+            // п. 4.104: душа видна только в глазах; искры у ворота и у забрала поднимались над шлемом огоньками
+            level().addParticle(ParticleTypes.ASH, getRandomX(0.5), getRandomY(), getRandomZ(0.5), 0, 0, 0);
         }
     }
 

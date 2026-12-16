@@ -51,8 +51,16 @@ SKIP = {"creeping_slime", "slime_bubble", "slime_tendril", "mother_of_slime", "s
         "prism_jelly", "mire_lurker"}  # п. 4.101: стеклянная медуза и студенистый тинник — полупрозрачные  # голоса Хора (п. 4.85) — полупрозрачные, светятся  # девы из студня (п. 4.82) — тоже полупрозрачные
 
 
-def cube_quads(c, tw, th):
-    """Четыре угла (в пикселях модели) и UV каждой грани кубика — как ModelPart.Cube."""
+def geckolib(name):
+    """Моб рисуется GeckoLib — у него развёртка по граням из GenGeo (face_uv), а не коробкой ModelPart."""
+    return (ab.RES / "geo" / "entity" / f"{name}.geo.json").exists()
+
+
+def cube_quads(c, tw, th, ceil_uv=False):
+    """Четыре угла (в пикселях модели) и UV каждой грани кубика — как ModelPart.Cube. ceil_uv (п. 4.103): острова
+    по размерам, округлённым вверх, — так их красит GenArt и так их отдаёт GeckoLib GenGeo (face_uv). С дробными
+    размерами (лофты, круглые бруски) раскладка коробки по точным размерам съезжала: тень грани ложилась частью на
+    соседний остров, и в игре по телу шли тёмные швы-полосы."""
     (x, y, z), (dx, dy, dz) = c["origin"], c["size"]
     g = c.get("inflate", 0.0)
     x0, y0, z0, x1, y1, z1 = x - g, y - g, z - g, x + dx + g, y + dy + g, z + dz + g
@@ -60,6 +68,8 @@ def cube_quads(c, tw, th):
         x0, x1 = x1, x0
     v = [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0), (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)]
     u, w = c["uv"]
+    if ceil_uv:
+        dx, dy, dz = (math.ceil(s - 1e-9) for s in (dx, dy, dz))
     f4, f5, f6, f7, f8, f9 = u, u + dz, u + dz + dx, u + dz + 2 * dx, u + 2 * dz + dx, u + 2 * dz + 2 * dx
     f10, f11, f12 = w, w + dz, w + dz + dy
     polys = [([5, 4, 0, 1], f5, f10, f6, f11), ([2, 3, 7, 6], f6, f11, f7, f10), ([0, 4, 7, 3], f4, f11, f5, f12),
@@ -74,7 +84,7 @@ def cube_quads(c, tw, th):
     return out
 
 
-def walk(part, parent_m, tw, th, out):
+def walk(part, parent_m, tw, th, out, ceil_uv=False):
     if part.get("float"):
         return
     px, py, pz = part["pivot"]
@@ -82,10 +92,10 @@ def walk(part, parent_m, tw, th, out):
     local = Matrix.Translation(Vector((px, py, pz))) @ Euler((rx, ry, rz), "XYZ").to_matrix().to_4x4()
     m = parent_m @ local
     for c in part.get("cubes", []):
-        for pts, uvs in cube_quads(c, tw, th):
+        for pts, uvs in cube_quads(c, tw, th, ceil_uv):
             out.append(([m @ Vector(p) for p in pts], uvs))
     for ch in part.get("children", []):
-        walk(ch, m, tw, th, out)
+        walk(ch, m, tw, th, out, ceil_uv)
 
 
 def to_blender(p):
@@ -103,7 +113,7 @@ def bake_model(name, where=MOBS):
         # броня (п. 4.60): части тела запекаются врозь — иначе внутренние грани поножей и сапог, сомкнутые в позе
         # покоя, уходили в черноту и проступали на ходу; тени под пластинами внутри одной части остаются
         start = Matrix.Translation(Vector((48 * (i % 4), 0, 48 * (i // 4)))) if armor else Matrix.Identity(4)
-        walk(part, start, tw, th, quads)
+        walk(part, start, tw, th, quads, where is MOBS and geckolib(name))
     if not quads:
         return f"{name}: пропущено (все части движутся)"
     ab._clear_scene()
