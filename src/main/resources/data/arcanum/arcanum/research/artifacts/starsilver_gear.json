@@ -1,0 +1,52 @@
+{
+  "tab": "arcanum:artifacts",
+  "position": [
+    6,
+    8
+  ],
+  "icon": {
+    "item": "arcanum:starsilver_sword"
+  },
+  "parents": [
+    "arcanum:alchemy/starsilver",
+    "arcanum:artifacts/runic_workbench"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "craft",
+          "item": "arcanum:starsilver_ingot"
+        }
+      ],
+      "pages": [
+        "arcanum:artifacts/starsilver_gear/1",
+        {
+          "recipe": "arcanum:runic/starsilver_sword"
+        },
+        {
+          "recipe": "arcanum:runic/starsilver_pickaxe"
+        },
+        {
+          "recipe": "arcanum:runic/starsilver_axe"
+        },
+        {
+          "recipe": "arcanum:runic/starsilver_shovel"
+        },
+        "arcanum:artifacts/starsilver_gear/2",
+        {
+          "recipe": "arcanum:runic/starsilver_helmet"
+        },
+        {
+          "recipe": "arcanum:runic/starsilver_chestplate"
+        },
+        {
+          "recipe": "arcanum:runic/starsilver_leggings"
+        },
+        {
+          "recipe": "arcanum:runic/starsilver_boots"
+        }
+      ]
+    }
+  ]
+}

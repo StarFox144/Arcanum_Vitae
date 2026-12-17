@@ -1246,6 +1246,39 @@ public final class Reg {
         }
     }
 
+    // ---------- Звёздное серебро: инструменты и латы тира 2 (п. 4.109) ----------
+    public static final DeferredItem<arcanum.gear.StarsilverGear.Sword> STARSILVER_SWORD = ITEMS.register("starsilver_sword",
+            () -> new arcanum.gear.StarsilverGear.Sword(new Item.Properties()));
+    public static final DeferredItem<arcanum.gear.StarsilverGear.Pickaxe> STARSILVER_PICKAXE = ITEMS.register("starsilver_pickaxe",
+            () -> new arcanum.gear.StarsilverGear.Pickaxe(new Item.Properties()));
+    public static final DeferredItem<arcanum.gear.StarsilverGear.Axe> STARSILVER_AXE = ITEMS.register("starsilver_axe",
+            () -> new arcanum.gear.StarsilverGear.Axe(new Item.Properties()));
+    public static final DeferredItem<arcanum.gear.StarsilverGear.Shovel> STARSILVER_SHOVEL = ITEMS.register("starsilver_shovel",
+            () -> new arcanum.gear.StarsilverGear.Shovel(new Item.Properties()));
+    /** Латы: 2/7/5/2 (железо 2/6/5/2, алмаз 3/8/6/3), прочность 1, чары 20. */
+    public static final DeferredHolder<net.minecraft.world.item.ArmorMaterial, net.minecraft.world.item.ArmorMaterial> STARSILVER_ARMOR =
+            ARMOR_MATERIALS.register("starsilver", () -> new net.minecraft.world.item.ArmorMaterial(
+                    net.minecraft.Util.make(new java.util.EnumMap<>(net.minecraft.world.item.ArmorItem.Type.class), m -> {
+                        m.put(net.minecraft.world.item.ArmorItem.Type.BOOTS, 2);
+                        m.put(net.minecraft.world.item.ArmorItem.Type.LEGGINGS, 5);
+                        m.put(net.minecraft.world.item.ArmorItem.Type.CHESTPLATE, 7);
+                        m.put(net.minecraft.world.item.ArmorItem.Type.HELMET, 2);
+                        m.put(net.minecraft.world.item.ArmorItem.Type.BODY, 7);
+                    }), 20, net.minecraft.sounds.SoundEvents.ARMOR_EQUIP_IRON,
+                    () -> net.minecraft.world.item.crafting.Ingredient.of(STARSILVER_INGOT.get()),
+                    java.util.List.of(new net.minecraft.world.item.ArmorMaterial.Layer(ArcanumMod.rl("starsilver"))), 1.0f, 0.0f));
+    public static final Map<net.minecraft.world.item.ArmorItem.Type, DeferredItem<arcanum.gear.StarsilverGear.Armor>> STARSILVER_ARMOR_ITEMS =
+            new java.util.EnumMap<>(net.minecraft.world.item.ArmorItem.Type.class);
+
+    static {
+        for (var type : new net.minecraft.world.item.ArmorItem.Type[]{net.minecraft.world.item.ArmorItem.Type.HELMET,
+                net.minecraft.world.item.ArmorItem.Type.CHESTPLATE, net.minecraft.world.item.ArmorItem.Type.LEGGINGS,
+                net.minecraft.world.item.ArmorItem.Type.BOOTS}) {
+            STARSILVER_ARMOR_ITEMS.put(type, ITEMS.register("starsilver_" + type.getName(),
+                    () -> new arcanum.gear.StarsilverGear.Armor(STARSILVER_ARMOR, type, new Item.Properties().durability(type.getDurability(22)))));
+        }
+    }
+
     // ---------- Пустотная материя и детали посоха тира 4 (8.1, 20.1–20.2) ----------
     public static final DeferredItem<Item> VOID_MATTER_INGOT = ITEMS.register("void_matter_ingot",
             () -> new Item(new Item.Properties().rarity(net.minecraft.world.item.Rarity.RARE).fireResistant()));
@@ -1642,6 +1675,11 @@ public final class Reg {
                 out.accept(PEDESTAL_ITEM.get());
                 out.accept(STARSILVER_SHAFT.get());
                 out.accept(STARSILVER_CAP.get());
+                out.accept(STARSILVER_SWORD.get());
+                out.accept(STARSILVER_PICKAXE.get());
+                out.accept(STARSILVER_AXE.get());
+                out.accept(STARSILVER_SHOVEL.get());
+                STARSILVER_ARMOR_ITEMS.values().forEach(i -> out.accept(i.get()));
                 out.accept(ETHER_STEEL_INGOT.get());
                 out.accept(FOCUS_FORGE_ITEM.get());
                 out.accept(ETHER_BATTERY.get());

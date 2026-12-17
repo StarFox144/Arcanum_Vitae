@@ -411,6 +411,17 @@
       "content": [
         {
           "items": [
+            "arcanum:starsilver_sword",
+            "arcanum:starsilver_pickaxe",
+            "arcanum:starsilver_axe",
+            "arcanum:starsilver_shovel",
+            "arcanum:starsilver_helmet",
+            "arcanum:starsilver_chestplate"
+          ]
+        },
+        "**Звёздное серебро** — снаряжение второй ступени, между железом и алмазом: инструменты и латы на рунном верстаке. Ночью серебро сильнее: инструменты копают на треть быстрее, каждая часть лат ускоряет шаг, шлем даёт ночное зрение; меч бьёт нежить и порченых в полтора раза сильнее. В Изнанке ночь вечная.",
+        {
+          "items": [
             "arcanum:ether_steel_pickaxe",
             "arcanum:ether_steel_axe",
             "arcanum:ether_steel_shovel",

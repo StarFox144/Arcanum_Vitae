@@ -465,7 +465,7 @@ def staff_icons():
 
 
 # Магические предметы без 3D-модели: блик и пульс светящихся пикселей поверх прежнего значка.
-SHINY = [f"{a}_{p}" for a in ("ether_steel", "void") for p in ("helmet", "chestplate", "leggings", "boots")] + [
+SHINY = [f"{a}_{p}" for a in ("ether_steel", "void", "starsilver") for p in ("helmet", "chestplate", "leggings", "boots")] + [
     "brass_sigil_socket", "star_sigil_socket", "ether_sigil_socket", "aqua_shard", "chaos_shard", "ignis_shard", "ordo_shard", "terra_shard", "ventus_shard", "silent_shard",
          "essence_crystal", "star_fragment", "threshold_heart", "world_thread", "underside_key", "crown_of_silence",
          "reserve_amulet", "silent_amulet", "step_ring", "ether_battery", "void_dust", "silent_dust", "insight_dust",
@@ -503,16 +503,16 @@ def shiny_icons():
 def main():
     if not RES.exists():
         sys.exit("Запускайте из папки mod: нет " + str(RES))
-    for prefix in ("ether_steel", "void_matter"):
+    for prefix in ("ether_steel", "void_matter", "starsilver"):
         for kind in ("sword", "pickaxe", "axe", "shovel"):
             name = f"{prefix}_{kind}"
             geo_icon("item", name, name, VIEW_DIAGONAL)
     staff_icons()
-    print("значки из моделей: 8 инструментов, 35 посохов + 5 сердечников; анимированных силуэтов:", shiny_icons())
+    print("значки из моделей: 12 инструментов, 35 посохов + 5 сердечников; анимированных силуэтов:", shiny_icons())
 
 
 def armor_only():
-    for model, item in (("ether_steel_armor", "ether_steel"), ("void_armor", "void")):
+    for model, item in (("ether_steel_armor", "ether_steel"), ("void_armor", "void"), ("starsilver_armor", "starsilver")):
         for piece, (roots, view, spread) in ARMOR_PIECES.items():
             geo_icon("armor", model, f"{item}_{piece}", view, roots, spread)
 

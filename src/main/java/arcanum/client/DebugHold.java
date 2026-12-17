@@ -159,6 +159,33 @@ final class DebugHold {
         tick(mc, k, ARMOR);
     }
 
+    /**
+     * Сцена {@code -PdebugScreen=starsilver} (п. 4.109): латы Звёздного серебра со всех сторон, крупно и на ходу; в руке
+     * манекена — меч, кирка, топор и лопата рядом с ванильными; от первого лица — каждый инструмент и взмах меча; ночью.
+     */
+    private static final Object[][] STAR = {
+            {0, "setup"},
+            {40, "dummy none"}, {41, "wear starsilver"}, {42, "mode 3"}, {56, "series st_front 1 0"},
+            {58, "mode 1"}, {72, "series st_34 1 0"}, {74, "mode 0"}, {88, "series st_side 1 0"},
+            {90, "mode 4"}, {104, "series st_back 1 0"}, {106, "radius 1.5"}, {107, "mode 1"},
+            {121, "series st_close 3 500"}, {140, "mode 3"}, {154, "series st_close_front 1 0"}, {156, "radius 2.6"},
+            {157, "mode 2"}, {172, "series st_walk 4 150"},
+            {191, "mode 0"}, {192, "dummy star_sword"}, {206, "series st_tp_sword 1 0"}, {208, "dummy vanilla_sword"},
+            {222, "series st_tp_vanilla_sword 1 0"}, {224, "dummy star_pickaxe"}, {238, "series st_tp_pick 1 0"},
+            {240, "dummy star_axe"}, {254, "series st_tp_axe 1 0"}, {256, "dummy star_shovel"}, {270, "series st_tp_shovel 1 0"},
+            {272, "mode 1"}, {273, "dummy star_sword"}, {287, "series st_tp_sword_34 1 0"},
+            {289, "night"}, {290, "mode 3"}, {305, "series st_night_front 1 0"}, {307, "mode 1"}, {321, "series st_night_34 1 0"},
+            {323, "day"}, {325, "mode 0"},
+            {327, "remove"}, {329, "self star_sword"}, {362, "series st_fp_sword 1 0"}, {364, "swing"},
+            {364, "series st_fp_sword_swing 4 60"}, {377, "self star_pickaxe"}, {410, "series st_fp_pick 1 0"},
+            {412, "self star_axe"}, {445, "series st_fp_axe 1 0"}, {447, "self star_shovel"}, {480, "series st_fp_shovel 1 0"},
+            {490, "done"},
+    };
+
+    static void tickStar(Minecraft mc, int k) {
+        tick(mc, k, STAR);
+    }
+
     private static void tick(Minecraft mc, int k, Object[][] plan) {
         if (dummy != null) moveDummy();
         if (walkSelf && mc.player != null) mc.options.keyUp.setDown(true);
@@ -185,6 +212,10 @@ final class DebugHold {
             case "axe" -> new ItemStack(Reg.ETHER_STEEL_AXE.get());
             case "shovel" -> new ItemStack(Reg.ETHER_STEEL_SHOVEL.get());
             case "void_sword" -> new ItemStack(Reg.VOID_SWORD.get());
+            case "star_sword" -> new ItemStack(Reg.STARSILVER_SWORD.get());
+            case "star_pickaxe" -> new ItemStack(Reg.STARSILVER_PICKAXE.get());
+            case "star_axe" -> new ItemStack(Reg.STARSILVER_AXE.get());
+            case "star_shovel" -> new ItemStack(Reg.STARSILVER_SHOVEL.get());
             case "vanilla_sword" -> new ItemStack(net.minecraft.world.item.Items.DIAMOND_SWORD);
             case "vanilla_pickaxe" -> new ItemStack(net.minecraft.world.item.Items.IRON_PICKAXE);
             case "vanilla_axe" -> new ItemStack(net.minecraft.world.item.Items.IRON_AXE);
@@ -228,8 +259,13 @@ final class DebugHold {
             case "wear_vanilla" -> dummy.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST,
                     new ItemStack(net.minecraft.world.item.Items.IRON_CHESTPLATE));
             case "wear" -> {
-                var set = a[1].equals("void") ? Reg.VOID_ARMOR_ITEMS : Reg.ETHER_STEEL_ARMOR_ITEMS;
+                var set = a[1].equals("void") ? Reg.VOID_ARMOR_ITEMS
+                        : a[1].equals("starsilver") ? Reg.STARSILVER_ARMOR_ITEMS : Reg.ETHER_STEEL_ARMOR_ITEMS;
                 for (var e : set.entrySet()) dummy.setItemSlot(e.getKey().getSlot(), new ItemStack(e.getValue().get()));
+            }
+            case "night", "day" -> {
+                long time = a[0].equals("night") ? 18000L : 6000L;
+                if (server != null) server.execute(() -> server.overworld().setDayTime(time));
             }
             case "swing" -> {
                 if (dummy != null) dummy.swing(InteractionHand.MAIN_HAND);

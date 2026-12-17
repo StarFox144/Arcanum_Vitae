@@ -807,7 +807,7 @@ class DataTest {
                 assertEquals("arcanum:item/staff_icon_" + shaft.id + "_" + cap.id, gui.get("layer0").getAsString(), model);
                 assertEquals("arcanum:item/staff_icon_core_" + cap.id, gui.get("layer1").getAsString(), model + ": сердечник — слой 1");
             }
-        for (String prefix : List.of("ether_steel", "void_matter"))
+        for (String prefix : List.of("ether_steel", "void_matter", "starsilver"))
             for (String kind : List.of("sword", "pickaxe", "axe", "shovel")) {
                 String name = prefix + "_" + kind;
                 JsonObject m = json(ASSETS.resolve("models/item/" + name + ".json"));
@@ -1067,12 +1067,13 @@ class DataTest {
     @Test
     void gearGeoModelsMatchAnimations() throws IOException {
         List<String> tools = new ArrayList<>();
-        for (String set : new String[]{"ether_steel", "void_matter"})
+        for (String set : new String[]{"ether_steel", "void_matter", "starsilver"})
             for (String kind : new String[]{"sword", "pickaxe", "axe", "shovel"}) tools.add(set + "_" + kind);
         Map<String, String> all = new TreeMap<>();
         for (String t : tools) all.put(t, "item");
         all.put("ether_steel_armor", "armor");
         all.put("void_armor", "armor");
+        all.put("starsilver_armor", "armor");
         for (var e : all.entrySet()) {
             String name = e.getKey(), kind = e.getValue();
             JsonObject geometry = json(ASSETS.resolve("geo/" + kind + "/" + name + ".geo.json"))

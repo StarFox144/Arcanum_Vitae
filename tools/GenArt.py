@@ -2791,6 +2791,59 @@ ARMOR_ICONS = {
                   ".WWWWW....WWWWW.",
                   ".SSSSS....SSSSS."],
     },
+    "starsilver": {  # п. 4.109: серебро, ночная эмаль, лунные камни, тёмная кожа; шлем открытый
+        "helmet": ["................",
+                   ".......TT.......",
+                   ".....MMMMMM.....",
+                   "....MMMMMMMM....",
+                   "...MMMMMMMMMM...",
+                   "...NNNNGGNNNN...",
+                   "...MMDDDDDDMM...",
+                   "...MMDDDDDDMM...",
+                   "...MMDDDDDDMM...",
+                   "...MMMDDDDMMM...",
+                   "....MM....MM....",
+                   "................"],
+        "chestplate": ["................",
+                       ".TMMM......MMMT.",
+                       ".MMMMMLLLLMMMMM.",
+                       ".MMMMMMGGMMMMMM.",
+                       ".LLMMMMMMMMMMLL.",
+                       "..LMMMMMMMMMML..",
+                       "...MMMMMMMMMM...",
+                       "...MMMMMMMMMM...",
+                       "...NNNNNNNNNN...",
+                       "...LLLLLLLLLL...",
+                       "...LLLLLLLLLL...",
+                       "....LLLLLLLL...."],
+        "leggings": ["................",
+                     "...LLLLLLLLLL...",
+                     "...LLLLGGLLLL...",
+                     "...MMMMMMMMMM...",
+                     "...MMMM..MMMM...",
+                     "...LLLL..LLLL...",
+                     "...LLLL..LLLL...",
+                     "...MTMM..MMTM...",
+                     "...MMMM..MMMM...",
+                     "...LLLL..LLLL...",
+                     "...MMMM..MMMM...",
+                     "...MMMM..MMMM...",
+                     "...MMMM..MMMM...",
+                     "...MMMM..MMMM..."],
+        "boots": ["................",
+                  "................",
+                  "................",
+                  "................",
+                  "................",
+                  "...MMM....MMM...",
+                  "...MMM....MMM...",
+                  "...NNN....NNN...",
+                  "...MMM....MMM...",
+                  "...MMM....MMM...",
+                  "..MMMM....MMMM..",
+                  ".MMMMM....MMMMM.",
+                  ".SSSSS....SSSSS."],
+    },
 }
 
 
@@ -2808,6 +2861,9 @@ def armor_icon(name, part, armor):
         steel = [0x101420, 0x242E44, 0x3E4E6C, 0x60789A, 0x8CA4C4, 0xBCD0E6]
         mats = {"M": (steel, None), "T": (GOLD, None), "F": (GOLD, None), "G": (glow_pal(EC), 4),
                 "C": (crystal_pal, None), "D": ([0x05070C] * 5 + [0x0C1220], 1), "S": (SOLE, None)}
+    elif armor == "starsilver":
+        mats = {"M": (ARMOR_SILVER, None), "T": (STARSILVER, None), "N": ([0x04071A] + NIGHT[1:], None),
+                "G": (glow_pal(SC), 4), "L": (SILVER_LEATHER, None), "D": ([0x05070C] * 5 + [0x0C1220], 1), "S": (SOLE, None)}
     else:
         mats = {"H": (VOID, None), "W": (VOID_CLOTH[1:] + [0x5C4A84], None), "T": (VOID_SILVER, None),
                 "R": (glow_pal(VC), 4), "G": (glow_pal(VC), 5), "E": (glow_pal(0xFF8AF0), 5), "s": (VOID_CRYSTAL, None),
@@ -2894,6 +2950,7 @@ def items_metal():
     for part in ARMOR:
         armor_icon(f"item/ether_steel_{part}", part, "ether_steel")
         armor_icon(f"item/void_{part}", part, "void")
+        armor_icon(f"item/starsilver_{part}", part, "starsilver")
     ingot("item/ether_steel_ingot", ETHER_STEEL, 0x7FE0FF)
     ingot("item/void_matter_ingot", VOID, 0xD070FF)
     ingot("item/starsilver_ingot", STARSILVER)
@@ -12948,6 +13005,19 @@ def gem_brush(color):
     return brush
 
 
+def moon_gem_brush(color, glow=0.45):
+    """Лунный камень (п. 4.109): как gem_brush, но свечение — доля цвета. Слой свечения прибавляется к освещённому
+    камню (RenderType.eyes), и бледный камень с полным свечением становился белым пятном."""
+    base = gem_brush(color)
+
+    def brush(face, t, g, x, y, w, h, rnd):
+        class Dim:
+            def put(self, xx, yy, c):
+                g.put(xx, yy, mix(c, 0x000000, 1.0 - glow))
+        base(face, t, Dim(), x, y, w, h, rnd)
+    return brush
+
+
 def wrap_brush(pal):
     """Кожаная обмотка рукояти: косые витки и тёмные швы."""
     def brush(face, t, g, x, y, w, h, rnd):
@@ -13934,6 +14004,324 @@ def void_armor():
                void_armor_skin(), 128, 256)
 
 
+# --- Звёздное серебро (п. 4.109): серебро, ночная эмаль со звёздами и лунный камень ---
+
+MOONSTONE = 0x6F96EA   # лунный камень: голубой, блик и тень — из gem_brush (п. 4.109)
+SC = 0xC8DCFF                                                                      # свечение — лунный свет
+NIGHT = [0x04071A, 0x08102E, 0x101A44, 0x1A285E, 0x26387C, 0x364E9C]               # ночная эмаль и плащ
+EBONY = [0x0E0C12, 0x1C1824, 0x2C2636, 0x3E364A, 0x524860, 0x6A5E7A]               # чёрное дерево рукоятей
+GRIP_NIGHT = [0x070A1C, 0x0E1530, 0x141E40, 0x1A274E, 0x21305C, 0x2A3B6C]          # обмотка: витки без резкой клетки
+ARMOR_SILVER = [0x1A202C, 0x3A4456, 0x5E6C84, 0x8898B0, 0xB4C2D6, 0xDCE6F2]        # серебро лат — темнее слитка
+SILVER_LEATHER = [0x0A0C12, 0x161A24, 0x232937, 0x333B4D, 0x465166, 0x5C6880]      # тёмно-серая кожа
+
+
+def starry(pal, tone=2, density=14, cloth=False):
+    """Ночная эмаль (п. 4.109): ровный тёмно-синий с переливом (у плаща — с мягкими складками) и редкие звёзды по
+    пикселю модели вразброс, светятся; звёзды не ближе пикселя друг к другу и не у края — ряды у кромки читались
+    строчкой. Только на гранях от 3×3."""
+    base = clean_cloth(pal, tone) if cloth else polished(pal, tone, bevel=False)
+
+    def brush(face, t, g, x, y, w, h, rnd):
+        base(face, t, g, x, y, w, h, rnd)
+        if face in ("up", "down") or w < 3 or h < 3:
+            return
+        used = []
+        for _ in range(max(1, (w * h) // density)):
+            sx, sy = x + rnd.randrange(1, w - 1), y + rnd.randrange(1, h - 1)
+            if any(abs(sx - a) <= 1 and abs(sy - b) <= 1 for a, b in used):
+                continue
+            used.append((sx, sy))
+            c = 0xFFFFFF if rnd.random() < 0.3 else mix(SC, 0xFFFFFF, 0.25)
+            t.put(sx, sy, c)
+            g.put(sx, sy, c)
+    return brush
+
+
+def starsilver_skin():
+    return Skin({
+        "*": polished(STARSILVER, 3),
+        "blade": blade_brush(STARSILVER),
+        "edge": blade_brush(STARSILVER),
+        "ridge": polished(STARSILVER, 4, bevel=False),
+        "head": polished(STARSILVER, 3),
+        "trim": polished(STARSILVER, 3),
+        "guard": polished(STARSILVER, 3),
+        "enamel": starry(NIGHT),
+        "grip": wrap_brush(GRIP_NIGHT),
+        "handle": layered(surface(EBONY, 1, 2), on_faces(ALL_FACES, grain(EBONY))),
+        # лунный камень — голубой с бликом: из бледного SC камень светился сплошным белым пятном (у камеры — кляксой)
+        "gem": moon_gem_brush(MOONSTONE),
+        "glyph": glow_fill(SC, 0xFFFFFF),
+        "spark": glow_fill(0xFFFFFF),
+    })
+
+
+def starsilver_armor_skin():
+    """Латы Звёздного серебра — чистые пластины (как п. 4.60), тёмная кожа, ночной плащ со звёздами."""
+    sk = starsilver_skin()
+    plate_s = clean_plate(ARMOR_SILVER, 3)
+    sk.brushes.update({"*": plate_s, "metal": plate_s, "trim": clean_plate(STARSILVER, 3),
+                       # выпуклость кирасы — без фаски: ярусы с кромкой читались квадратом в квадрате, мишенью
+                       "dome": polished(ARMOR_SILVER, 3, bevel=False),
+                       "leather": clean_cloth(SILVER_LEATHER, 2), "strap": clean_plate(SILVER_LEATHER, 3),
+                       "cloak": starry(NIGHT, 2, 16, cloth=True), "enamel": starry(NIGHT, 2, 10),
+                       "sole": sole_plate(ARMOR_SILVER, 2),
+                       "liner": clean_cloth([0x05060A, 0x0A0C12, 0x12151C, 0x1A1E28, 0x242936, 0x303644], 2)})
+    return sk
+
+
+def rod_x(x0, x1, cy, cz, r, role, st=0.03):
+    """Круглый брусок вдоль x (п. 4.109): как round4, но ось — поперёк рукояти (боёк молотка)."""
+    a, b, c = 0.38, 0.68, 0.88
+    x0, x1 = min(x0, x1), max(x0, x1)
+    return [gbox((x0, cy - r * a, cz - r), (x1, cy + r * a, cz + r), role),
+            gbox((x0 + st, cy - r, cz - r * a), (x1 - st, cy + r, cz + r * a), role),
+            gbox((x0 + st * 0.5, cy - r * b, cz - r * c), (x1 - st * 0.5, cy + r * b, cz + r * c), role),
+            gbox((x0 + st * 1.5, cy - r * c, cz - r * b), (x1 - st * 1.5, cy + r * c, cz + r * b), role)]
+
+
+def star_handle(top):
+    """Рукоять инструментов Звёздного серебра: чёрное дерево, обмотка ночной кожей, серебряные пояски, навершие —
+    капля (шар и острие под ним)."""
+    return (round4((-0.9, -4.5, -0.9), (0.9, top, 0.9), "handle")
+            + round4((-1.12, -3.5, -1.12), (1.12, 2.9, 1.12), "grip", st=0.03)
+            + round4((-1.38, 2.9, -1.38), (1.38, 3.45, 1.38), "trim", st=0.03)
+            + round4((-1.38, -4.1, -1.38), (1.38, -3.5, 1.38), "trim", st=0.03)
+            + sphere(0, -5.15, 0, 1.1, "trim")
+            + round4((-0.5, -6.85, -0.5), (0.5, -6.05, 0.5), "trim", st=0.02))
+
+
+def moon_orb(y):
+    """Парящий лунный камень над бойком (вместо кристалла Эфирной стали): круглый, светится."""
+    return GP("crystal", (0, y, 0), sphere(0, y, 0, 0.85, "gem"), floating=True)
+
+
+STAR_BLADE = [(6.2, 1.2), (8.6, 1.05), (13.0, 1.5), (18.5, 2.2), (21.5, 2.3), (24.0, 1.95), (26.6, 1.25),
+              (28.7, 0.55), (29.9, 0.12)]
+
+
+def starsilver_sword_parts():
+    """Меч Звёздного серебра (п. 4.109): свой силуэт — клинок-лист (у гарды узкий, шире всего на двух третях, к острию
+    сходится плавной дугой), посередине ребро, дола нет; гарда — два узких листа, опущенных к руке (у Эфирной стали
+    крылья с шариками вверх, у Пустоты — коготь и шип); серебряная муфта с лунным камнем; навершие — капля; вокруг
+    клинка — три звезды и искры."""
+    hilt = round4((-0.95, -3.6, -0.95), (0.95, 3.0, 0.95), "grip") \
+        + round4((-1.22, -3.95, -1.22), (1.22, -3.35, 1.22), "trim", st=0.03) \
+        + round4((-1.3, 2.75, -1.3), (1.3, 3.3, 1.3), "trim", st=0.03)
+    hilt += sphere(0, -4.95, 0, 1.15, "trim") + round4((-0.55, -6.75, -0.55), (0.55, -5.95, 0.55), "trim", st=0.02) \
+        + round4((-0.28, -7.45, -0.28), (0.28, -6.75, 0.28), "trim", st=0.02)
+    hilt += round_xy(0, 4.55, -1.15, 1.15, 1.75, 1.3, "guard", st=0.04)
+
+    def mid(x):                                   # средняя линия листа гарды: от муфты в сторону и вниз к руке
+        return 4.5 - 0.17 * max(0.0, x - 1.5) ** 1.6
+
+    def half(x):                                  # лист: у муфты широкий, к концу острый
+        k = min(1.0, (x - 1.5) / 5.3)
+        return 1.05 * (1 - k) ** 0.7 + 0.12
+
+    leaf = strips_x(1.5, 6.8, 0.4, lambda x: (mid(x) - half(x), mid(x) + half(x)), lambda x: 0.68 - 0.08 * (x - 1.5), "guard")
+    hilt += leaf + mirror_x(leaf)
+    hilt += strips_y(5.75, 7.2, 0.4, lambda y: 1.15 - 0.12 * (y - 5.75), 0.6, "trim")              # язычок на клинок
+    hilt += blade_layers(6.2, 29.9, lambda y: lerp_pts(STAR_BLADE, y), 0.42, 0.2)
+    hilt += strips_y(7.2, 27.2, 0.5, lambda y: 0.3 if y < 24.0 else max(0.08, 0.3 - 0.07 * (y - 24.0)), 0.5, "ridge")
+    return [GP("sword", (0, 0, 0), hilt, children=[
+        GP("gem", (0, 4.55, 0), cabochon(0, 4.55, -1.55, -1.13, 0.72, "gem", 0.82) + cabochon(0, 4.55, 1.13, 1.55, 0.72, "gem", 0.82)),
+        orbit("orbit", (0, 17, 0), 3.2, 3, 0.45, 0.45),
+        spark("spark_a", (-2.6, 21.5, 0)), spark("spark_b", (2.7, 13.5, 0)), spark("spark_c", (0, 25.5, -1.2))])]
+
+
+def starsilver_pickaxe_parts():
+    """Кирка (п. 4.109): с одной стороны длинный клюв дугой вниз к острию, с другой — короткий круглый молоток с
+    плоским бойком (у Эфирной стали — два одинаковых плеча, у Пустоты — парящие); муфта с эмалевым пояском."""
+    base = star_handle(19) + round4((-1.75, 16.9, -1.6), (1.75, 22.5, 1.6), "trim", st=0.04) \
+        + round4((-1.95, 18.95, -1.8), (1.95, 20.15, 1.8), "enamel", st=0.03) \
+        + round4((-1.3, 22.5, -1.15), (1.3, 23.2, 1.15), "trim", st=0.03)
+
+    def yc(x):
+        return 20.0 - 0.062 * (x - 1.7) ** 2
+
+    def hh(x):
+        return max(0.1, 1.5 - 0.13 * (x - 1.7))
+
+    # шаг 0,25: клюв круто загибается вниз — при шаге 0,5 полоски кромки расходились по высоте пилой
+    beak = (strips_x(1.7, 12.6, 0.25, lambda x: (yc(x) - hh(x), yc(x) + hh(x) - 0.36), lambda x: max(0.25, 1.2 - 0.075 * (x - 1.7)), "head")
+            + strips_x(1.7, 12.6, 0.25, lambda x: (yc(x) + hh(x) - 0.55, yc(x) + hh(x)), lambda x: max(0.2, 0.95 - 0.06 * (x - 1.7)), "edge"))
+    hammer = rod_x(-1.7, -4.9, 19.55, 0, 1.3, "head") + rod_x(-4.9, -5.6, 19.55, 0, 1.55, "trim") \
+        + rod_x(-3.05, -3.6, 19.55, 0, 1.48, "enamel")
+    # клюв — на −x, молоток — на +x: от первого лица к камере повёрнута сторона −x (как у Эфирной стали); на +x клюв
+    # уходил за край экрана, и в руке был виден один молоток
+    base += mirror_x(beak) + mirror_x(hammer) + cabochon(0, 19.55, -2.22, 2.22, 0.62, "gem", 0.62)
+    return [GP("tool", (0, 0, 0), base, children=[orbit("orbit", (0, 10, 0), 2.6, 3, 0.45, 0.45), moon_orb(26.4)])]
+
+
+def starsilver_axe_parts():
+    """Топор (п. 4.109): двулезвийный — по обе стороны муфты лезвие-полудиск с выпуклой кромкой (у Эфирной стали —
+    одно лезвие с бородой и обух-шип); муфта с эмалевым пояском и лунным камнем."""
+    base = star_handle(21) + round4((-1.6, 15.2, -1.45), (1.6, 21.4, 1.45), "trim", st=0.04) \
+        + round4((-1.75, 17.7, -1.6), (1.75, 18.9, 1.6), "enamel", st=0.03) + ball(0, 21.95, 0, 0.55, "trim")
+    yc = 18.3
+
+    def half(x):                                  # полувысота: у муфты узко, к кромке — полудиск
+        k = min(1.0, (x - 1.5) / 5.1)
+        return 1.25 + 3.15 * k ** 0.75
+
+    def rim(x):                                   # выпуклая кромка — дуга
+        return 4.4 * max(0.0, 1 - ((x - 6.6) / 1.5) ** 2) ** 0.5
+
+    blade = (strips_x(1.5, 6.6, 0.45, lambda x: (yc - half(x), yc + half(x)), lambda x: 0.62 - 0.04 * (x - 1.5), "head")
+             + strips_x(6.6, 8.1, 0.3, lambda x: (yc - rim(x), yc + rim(x)), 0.28, "edge"))
+    base += blade + mirror_x(blade) + cabochon(0, yc, -1.9, 1.9, 0.6, "gem", 0.6)
+    return [GP("tool", (0, 0, 0), base, children=[orbit("orbit", (0, 9, 0), 2.6, 3, 0.45, 0.45), moon_orb(24.8)])]
+
+
+def starsilver_shovel_parts():
+    """Лопата (п. 4.109): штык-лист — от плеч к острию дугой, посередине ребро (у Эфирной стали — штык с упором
+    и скруглённым носом); у основания ребра — лунный камень."""
+    base = star_handle(15) + round4((-1.4, 13.8, -1.2), (1.4, 16.8, 1.2), "trim", st=0.04) \
+        + round4((-1.55, 14.6, -1.35), (1.55, 15.6, 1.35), "enamel", st=0.03)
+
+    def w(y):
+        if y < 18.4:
+            return 3.0 + 0.9 * (y - 16.4) / 2.0
+        k = min(1.0, (y - 18.4) / 9.0)
+        return 3.9 * (1 - k ** 2.4) ** 0.55
+
+    blade = (strips_y(16.4, 27.4, 0.5, lambda y: w(y) - 0.5 if w(y) - 0.5 > 0.12 else None, 0.5, "head")
+             + strips_y(16.4, 27.4, 0.5, w, 0.26, "edge")
+             + strips_y(16.9, 24.5, 0.5, lambda y: 0.62 - 0.06 * (y - 16.9), 0.72, "ridge")
+             + cabochon(0, 17.6, -0.98, 0.98, 0.55, "gem", 0.62))
+    base += blade
+    return [GP("tool", (0, 0, 0), base, children=[orbit("orbit", (0, 8, 0), 2.6, 3, 0.45, 0.45), moon_orb(29.8)])]
+
+
+STAR_TOOL_PARTS = {"sword": starsilver_sword_parts, "pickaxe": starsilver_pickaxe_parts, "axe": starsilver_axe_parts,
+                   "shovel": starsilver_shovel_parts}
+
+
+def starsilver_armor():
+    """Латы Звёздного серебра (п. 4.109): лёгкий страж ночи. Шлем открытый — лицо видно: круглый купол из ярусов
+    с низким гребнем, ночная эмаль со звёздами на лобной ленте и лунный камень, нащёчники, кожаный назатыльник.
+    Кираса — скруглённые пластины поверх тёмной кожи, ворот, внизу эмалевый поясок; лунная застёжка на вороте держит
+    короткий звёздный плащ (три звена на физике, как у Мантии Пустоты). Наплечники-купола, наручи с эмалью; кожаные
+    штаны, круглые наколенники, поножи и сапоги. Без вертикальных полос посередине (с поясом они читались крестом)."""
+    H0, H1 = 4.6, 5.1
+    shell = []
+    for i, (y0, y1, r) in enumerate(((32.4, 33.0, 4.45), (33.0, 33.5, 3.95), (33.5, 33.9, 3.2), (33.9, 34.2, 2.2))):
+        shell += round4((-r, y0, -r), (r, y1, r), "metal", st=0.02 + 0.01 * i)
+    shell += round4((-0.42, 34.1, -3.3), (0.42, 34.55, 3.6), "trim", st=0.02)                       # низкий гребень
+    shell += [gbox((-H1, 26.0, -4.45), (-H0, 32.45, 4.3), "metal"), gbox((H0, 26.0, -4.45), (H1, 32.45, 4.3), "metal"),
+              gbox((-H1, 24.6, -3.2), (-H0, 26.05, 4.3), "metal"), gbox((H0, 24.6, -3.2), (H1, 26.05, 4.3), "metal"),
+              gbox((-4.45, 24.6, H0), (4.45, 32.45, H1), "metal"),
+              gbox((-4.95, 24.65, 4.3), (-4.3, 32.3, 4.95), "metal"), gbox((4.3, 24.65, 4.3), (4.95, 32.3, 4.95), "metal"),
+              gbox((-H1, 31.05, -4.95), (H1, 32.55, -4.45), "metal"),                                 # лобная пластина
+              gbox((-H1 - 0.1, 30.1, -5.05), (H1 + 0.1, 31.05, -4.45), "enamel"),                    # лобная лента
+              gbox((-H1 - 0.15, 29.85, -5.1), (H1 + 0.15, 30.1, -4.4), "trim"),
+              gbox((-4.3, 23.7, 4.9), (4.3, 25.3, 5.6), "strap"),                                     # назатыльник
+              gbox((-4.4, 23.45, 5.0), (4.4, 23.7, 5.7), "trim")]
+    # Обруч эмали вокруг всей головы (продолжение лобной ленты), кант по низу боков и пологая выпуклость под обручем
+    # на боках и затылке: плоские боковые плиты сбоку читались коробкой. Выпуклость — один ярус без фаски (два яруса
+    # с кромкой — «мишень», как ярусы кирасы).
+    band = [gbox((-H1 - 0.12, 30.1, -4.45), (-H1, 31.05, 4.45), "enamel"),
+            gbox((-H1 - 0.16, 29.85, -4.45), (-H1, 30.1, 4.45), "trim"),
+            gbox((-H1 - 0.1, 25.95, -4.4), (-H1 + 0.05, 26.3, 4.25), "trim"),
+            gbox((-H1 - 0.22, 26.8, -3.1), (-H1, 29.45, 3.9), "dome"),
+            gbox((-H1 - 0.22, 26.55, -2.8), (-H1, 29.7, 3.6), "dome")]
+    shell += band + mirror_x(band)
+    shell += [gbox((-4.45, 30.1, H1), (4.45, 31.05, H1 + 0.12), "enamel"),
+              gbox((-4.45, 29.85, H1), (4.45, 30.1, H1 + 0.16), "trim"),
+              gbox((-3.6, 26.8, H1), (3.6, 29.45, H1 + 0.22), "dome"),
+              gbox((-3.3, 26.55, H1), (3.3, 29.7, H1 + 0.22), "dome"),
+              gbox((-5.12, 30.1, 4.45), (-4.45, 31.05, 5.12), "enamel"),
+              gbox((4.45, 30.1, 4.45), (5.12, 31.05, 5.12), "enamel")]
+    cheek = [gbox((-H1, 25.0, -4.95), (-4.15, 29.85, -3.2), "metal"),
+             gbox((-H1 + 0.15, 24.5, -4.75), (-4.25, 25.05, -3.4), "metal"),                          # скруглённый низ
+             gbox((-H1 - 0.15, 25.4, -4.7), (-H1, 29.4, -3.5), "trim")]
+    head = GP("helmet", (0, 24, 0), shell + cheek + mirror_x(cheek), children=[
+        GP("brow_gem", (0, 30.6, -5.2), cabochon(0, 30.6, -5.35, -5.0, 0.62, "gem", 0.55))])
+    # --- кираса: пластины поверх кожаной куртки, скруглены ярусами; эмалевый поясок; ворот; лунная застёжка
+    chest_boxes = [gbox((-4.5, 11.75, -2.75), (4.5, 24.25, 2.75), "leather"),
+                   gbox((-4.05, 16.0, -3.25), (4.05, 23.7, -2.75), "metal"),
+                   # верх груди — две горизонтальные пластины внахлёст под воротом (выпуклость из овала давала
+                   # вертикальную планку — с поясом читался крест)
+                   gbox((-3.85, 21.75, -3.5), (3.85, 23.55, -3.2), "metal"),
+                   gbox((-3.65, 20.2, -3.42), (3.65, 21.85, -3.15), "metal"),
+                   gbox((-3.95, 21.6, -3.55), (3.95, 21.78, -3.45), "trim"),
+                   gbox((-4.15, 15.35, -3.35), (4.15, 16.05, -2.7), "enamel"),
+                   gbox((-4.2, 15.1, -3.4), (4.2, 15.38, -2.65), "trim"),
+                   gbox((-4.05, 16.0, 2.75), (4.05, 23.7, 3.25), "metal"),
+                   gbox((-3.6, 21.0, 3.2), (3.6, 23.4, 3.45), "metal"),
+                   gbox((-4.15, 15.35, 2.7), (4.15, 16.05, 3.35), "enamel"),
+                   gbox((-3.2, 23.7, -3.2), (3.2, 24.85, 3.2), "metal"),                                  # ворот
+                   gbox((-3.35, 24.85, -3.35), (3.35, 25.15, 3.35), "trim")]
+    for side in (-1, 1):  # кожаные ремни по бокам связывают нагрудник и наспинник
+        x0, x1 = (-4.65, -4.5) if side < 0 else (4.5, 4.65)
+        for y0 in (18.0, 21.4):
+            chest_boxes += [gbox((x0, y0, -2.85), (x1, y0 + 0.65, 2.85), "strap")]
+    cape_low = GP("cape_low", (0, 8.6, 3.55), [gbox((-5.6, 2.6, 3.25), (5.6, 8.6, 3.85), "cloak"),
+                                               gbox((-5.75, 2.1, 3.2), (5.75, 2.6, 3.9), "trim")])
+    cape_mid = GP("cape_mid", (0, 15.2, 3.55), [gbox((-5.25, 8.6, 3.25), (5.25, 15.2, 3.85), "cloak")],
+                  children=[phys("phys_cape_low", cape_low)])
+    cape = GP("cape", (0, 23.0, 3.55), [gbox((-4.9, 15.2, 3.25), (4.9, 23.0, 3.85), "cloak"),
+                                        gbox((-5.0, 22.6, 3.2), (5.0, 23.3, 3.9), "trim")],
+              children=[phys("phys_cape_mid", cape_mid)])
+    chest = GP("chest_plate", (0, 24, 0), chest_boxes, children=[
+        GP("brooch", (0, 23.3, -3.55), round_xy(0, 23.3, -3.75, -3.3, 0.95, 0.8, "trim", st=0.03)
+           + cabochon(0, 23.3, -3.95, -3.7, 0.6, "gem", 0.5)),
+        phys("phys_cape", cape)])
+    # --- пояс с пряжкой-камнем; над бёдрами — по две скруглённые пластины (набедренники на физике)
+    lames = [gbox((-4.6, 9.9, -3.25), (-0.55, 11.6, -2.95), "metal"),
+             gbox((-4.4, 8.4, -3.38), (-0.75, 10.0, -3.08), "metal"),
+             gbox((-4.5, 8.1, -3.45), (-0.65, 8.42, -3.05), "trim")]
+    tasset_r = GP("tasset_r", (-2.6, 11.6, -3.05), lames)
+    belt = GP("belt", (0, 12, 0), [gbox((-4.6, 11.5, -2.85), (4.6, 13.0, 2.85), "strap"),
+                                   gbox((-1.15, 11.6, -3.15), (1.15, 12.9, -2.85), "trim")], children=[
+        GP("buckle", (0, 12.25, -3.2), cabochon(0, 12.25, -3.4, -3.12, 0.4, "gem", 0.36)),
+        phys("phys_tasset_r", tasset_r), mirror_gp(phys("phys_tasset_r", tasset_r), "phys_tasset_l")])
+    # --- наплечник-купол из двух ярусов, кожаный рукав, наруч с эмалевым пояском
+    arm = (chamfer_y((-8.85, 22.2, -2.85), (-3.75, 24.75, 2.85), 0.75, "metal")
+           + chamfer_y((-8.35, 24.75, -2.35), (-4.25, 25.35, 2.35), 0.6, "metal")
+           + chamfer_y((-9.1, 20.85, -2.75), (-4.0, 22.25, 2.75), 0.6, "metal")
+           + [gbox((-9.2, 20.55, -2.85), (-3.95, 20.88, 2.85), "trim"),
+              gbox((-8.45, 12.6, -2.45), (-3.55, 21.0, 2.45), "leather"),                # кожаный рукав
+              gbox((-8.6, 12.0, -2.6), (-3.4, 12.75, 2.6), "trim")]                      # манжета
+           + chamfer_y((-8.6, 12.75, -2.6), (-3.4, 16.2, 2.6), 0.5, "metal")             # наруч
+           + chamfer_y((-8.7, 14.0, -2.7), (-3.3, 14.9, 2.7), 0.55, "enamel")
+           + chamfer_y((-8.7, 16.2, -2.7), (-3.3, 16.55, 2.7), 0.55, "trim"))
+    arm_r = GP("pauldron_r", (-5, 22, 0), arm)
+    # --- кожаные штаны, круглый наколенник, гранёные поножи
+    leg = ([gbox((-4.45, 7.0, -2.45), (-0.05, 12.75, 2.45), "leather")]
+           + chamfer_y((-4.4, 3.75, -2.6), (0.0, 7.0, 2.4), 0.5, "metal")
+           + round_xy(-2.0, 6.25, -3.1, -2.55, 1.35, 1.2, "metal", st=0.03)              # наколенник
+           + [gbox((-4.55, 5.4, -1.6), (-4.4, 6.9, -0.2), "metal")])
+    leg_r = GP("greave_r", (-2, 12, 0), leg)
+    boot = (chamfer_y((-4.6, 0.25, -2.75), (0.6, 4.75, 2.6), 0.5, "metal")
+            + round_sole(-4.85, 0.85, -3.75, 3.0, -0.25, 0.35)
+            + [gbox((-4.35, 0.35, -3.45), (0.35, 2.5, -2.75), "metal"),
+               gbox((-3.85, 0.35, -4.0), (-0.15, 1.9, -3.45), "metal"),
+               gbox((-3.2, 0.35, -4.4), (-0.8, 1.3, -4.0), "metal"),
+               gbox((-4.3, 0.35, 2.6), (0.3, 2.2, 3.0), "metal"),
+               gbox((-3.6, 0.35, 3.0), (-0.4, 1.5, 3.3), "metal")]
+            + chamfer_y((-4.85, 4.5, -2.95), (0.85, 5.25, 2.8), 0.6, "trim")
+            + chamfer_y((-4.75, 2.9, -2.9), (0.75, 3.55, 2.75), 0.55, "enamel"))
+    boot_r = GP("boot_r", (-2, 12, 0), boot)
+    gear_model("starsilver_armor", armor_bones(head, chest, belt, arm_r, leg_r, boot_r, head_liner=False),
+               starsilver_armor_skin(), 128, 256)
+
+
+def starsilver_gear():
+    for kind, fn in STAR_TOOL_PARTS.items():
+        name = f"starsilver_{kind}"
+        parts = fn()
+        for tw, th in ((64, 64), (128, 64), (128, 128), (256, 128), (256, 256)):
+            try:
+                gear_model(name, parts, starsilver_skin(), tw, th)
+                break
+            except ValueError:
+                continue
+        gear_item_json(name, kind, parts)
+    starsilver_armor()
+
+
 def gear():
     for void, prefix, skin in ((False, "ether_steel", ether_skin), (True, "void_matter", void_skin)):
         for kind, fn in TOOL_PARTS.items():
@@ -13948,6 +14336,7 @@ def gear():
             gear_item_json(name, kind, parts)
     ether_armor()
     void_armor()
+    starsilver_gear()
 
 
 def scale(k):
@@ -13987,6 +14376,7 @@ def main():
     items_metal()
     armor_layers("ether_steel", ETHER_STEEL, 0x7FE0FF, 301)
     armor_layers("void", VOID, 0xD070FF, 311)
+    armor_layers("starsilver", STARSILVER, 0xC8DCFF, 321)
     scale(1)  # блоки мира и GUI — 16×16, чтобы вписывались в ванильный мир
     labyrinth_blocks()
     choir_glass()

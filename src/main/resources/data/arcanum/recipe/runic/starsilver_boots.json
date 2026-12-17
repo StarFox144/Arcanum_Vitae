@@ -1,0 +1,21 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:artifacts/starsilver_gear",
+  "ether": 20,
+  "crystals": {
+    "arcanum:lux": 1,
+    "arcanum:tutela": 1
+  },
+  "pattern": [
+    "S S",
+    "S S"
+  ],
+  "key": {
+    "S": {
+      "item": "arcanum:starsilver_ingot"
+    }
+  },
+  "result": {
+    "id": "arcanum:starsilver_boots"
+  }
+}

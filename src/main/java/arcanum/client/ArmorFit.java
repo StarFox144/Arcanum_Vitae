@@ -30,7 +30,7 @@ public final class ArmorFit {
 
     static boolean ours(LivingEntity e, EquipmentSlot slot) {
         var item = e.getItemBySlot(slot).getItem();
-        return item instanceof EtherArmorItem || item instanceof VoidGear.Armor;
+        return item instanceof EtherArmorItem || item instanceof VoidGear.Armor || item instanceof arcanum.gear.StarsilverGear.Armor;
     }
 
     @SubscribeEvent
@@ -63,10 +63,10 @@ public final class ArmorFit {
         }
     }
 
-    /** На голове — открытый капюшон Мантии Пустоты или открытый шлем Эфирной стали: голову не прятать. */
+    /** На голове — открытый капюшон Мантии Пустоты, открытый шлем Эфирной стали или Звёздного серебра: голову не прятать. */
     static boolean openHood(LivingEntity e) {
         var item = e.getItemBySlot(EquipmentSlot.HEAD).getItem();
-        return item instanceof VoidGear.Armor || item instanceof EtherArmorItem;
+        return item instanceof VoidGear.Armor || item instanceof EtherArmorItem || item instanceof arcanum.gear.StarsilverGear.Armor;
     }
 
     /** У игрока тонкие руки? */

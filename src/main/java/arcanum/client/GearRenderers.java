@@ -194,7 +194,8 @@ public final class GearRenderers {
     }
 
     static final List<DeferredItem<? extends Item>> TOOLS = List.of(Reg.ETHER_STEEL_SWORD, Reg.ETHER_STEEL_PICKAXE,
-            Reg.ETHER_STEEL_AXE, Reg.ETHER_STEEL_SHOVEL, Reg.VOID_SWORD, Reg.VOID_PICKAXE, Reg.VOID_AXE, Reg.VOID_SHOVEL);
+            Reg.ETHER_STEEL_AXE, Reg.ETHER_STEEL_SHOVEL, Reg.VOID_SWORD, Reg.VOID_PICKAXE, Reg.VOID_AXE, Reg.VOID_SHOVEL,
+            Reg.STARSILVER_SWORD, Reg.STARSILVER_PICKAXE, Reg.STARSILVER_AXE, Reg.STARSILVER_SHOVEL);
 
     @SubscribeEvent
     static void onAdditionalModels(ModelEvent.RegisterAdditional event) {
@@ -251,7 +252,8 @@ public final class GearRenderers {
                 return HandAnimations.staffHand(pose, player, arm, stack, partial, equip, swing);
             }
         }, Reg.STAFF.get());
-        for (var set : Map.of("ether_steel_armor", Reg.ETHER_STEEL_ARMOR_ITEMS, "void_armor", Reg.VOID_ARMOR_ITEMS).entrySet()) {
+        for (var set : Map.of("ether_steel_armor", Reg.ETHER_STEEL_ARMOR_ITEMS, "void_armor", Reg.VOID_ARMOR_ITEMS,
+                "starsilver_armor", Reg.STARSILVER_ARMOR_ITEMS).entrySet()) {
             for (var item : set.getValue().values()) {
                 event.registerItem(new IClientItemExtensions() {
                     private GeoArmorRenderer renderer;

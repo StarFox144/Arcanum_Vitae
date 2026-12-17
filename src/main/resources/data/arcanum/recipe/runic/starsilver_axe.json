@@ -1,0 +1,25 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:artifacts/starsilver_gear",
+  "ether": 15,
+  "crystals": {
+    "arcanum:lux": 1,
+    "arcanum:herba": 1
+  },
+  "pattern": [
+    "SS",
+    "SR",
+    " R"
+  ],
+  "key": {
+    "S": {
+      "item": "arcanum:starsilver_ingot"
+    },
+    "R": {
+      "tag": "c:rods/wooden"
+    }
+  },
+  "result": {
+    "id": "arcanum:starsilver_axe"
+  }
+}

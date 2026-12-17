@@ -2657,16 +2657,47 @@ def armor_anims(void):
     return {"idle": idle, "walk": walk}
 
 
+def star_sword_anims():
+    """Меч Звёздного серебра (п. 4.109): звёзды кружат медленнее, чем у Эфирной стали, лунный камень дышит, искры
+    поднимаются вдоль клинка."""
+    L = 5.0
+    return {"idle": anim(L, {
+        "orbit": {"rotation": spin(L, -1), "position": bob(L, 2.0)},
+        "gem": {"scale": pulse(L, 1.2, 2)},
+        "spark_a": rise(L, 0.3, 1.8, 10), "spark_b": rise(L, 1.9, 1.8, 12), "spark_c": rise(L, 3.4, 1.4, 6)}, True)}
+
+
+def star_armor_anims():
+    """Латы Звёздного серебра (п. 4.109): плащ из трёх звеньев колышется волной (отклонение от движения — физика
+    phys_*), на ходу полощется; лунные камни дышат вразнобой."""
+    L, W = 7.0, 0.55
+    idle = anim(L, {
+        "brow_gem": {"scale": pulse(L, 1.25, 2)}, "brooch": {"scale": pulse(L, 1.15, 1)},
+        "buckle": {"scale": pulse(L, 1.25, 3)},
+        "cape": {"rotation": sway(L, 0, 1.5, base=1.5)},
+        "cape_mid": {"rotation": sway(L, 0, 2.0, base=1.0, phase=0.2)},
+        "cape_low": {"rotation": sway(L, 0, 3.0, base=1.0, phase=0.4)}}, True)
+    walk = anim(W, {
+        "cape": {"rotation": sway(W, 0, 3.0, base=2.0)},
+        "cape_mid": {"rotation": sway(W, 0, 5.0, base=1.0, phase=0.25)},
+        "cape_low": {"rotation": sway(W, 0, 7.0, base=1.0, phase=0.5)}}, True)
+    return {"idle": idle, "walk": walk}
+
+
 # снаряжение → (папка geo/animations, ключевые кадры)
 GEAR = {}
 for _void, _prefix in ((False, "ether_steel"), (True, "void_matter")):
     GEAR[f"{_prefix}_sword"] = ("item", (lambda v: lambda: sword_anims(v))(_void))
     for _kind in ("pickaxe", "axe", "shovel"):
         GEAR[f"{_prefix}_{_kind}"] = ("item", (lambda k, v: lambda: tool_anims(k, v))(_kind, _void))
+GEAR["starsilver_sword"] = ("item", star_sword_anims)
+for _kind in ("pickaxe", "axe", "shovel"):
+    GEAR[f"starsilver_{_kind}"] = ("item", (lambda k: lambda: tool_anims(k, False))(_kind))
 # Оружие и инструменты (п. 4.56): начало координат — ноль GenArt у рукояти, трансформы вида считает GenArt.
 NO_CENTER = {n for n, (k, _) in GEAR.items() if k == "item"}
 GEAR["ether_steel_armor"] = ("armor", lambda: armor_anims(False))
 GEAR["void_armor"] = ("armor", lambda: armor_anims(True))
+GEAR["starsilver_armor"] = ("armor", star_armor_anims)
 
 
 # ---------- совпадающие грани (п. 4.63) ----------

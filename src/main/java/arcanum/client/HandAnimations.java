@@ -501,7 +501,7 @@ public final class HandAnimations {
     /** Цвет следа и отклика: Эфирная сталь — голубой, Пустота — фиолетовый. */
     static int weaponColor(ItemStack stack) {
         String name = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
-        return name.startsWith("void") ? 0xD090FF : 0x9CF0FF;
+        return name.startsWith("void") ? 0xD090FF : name.startsWith("starsilver") ? 0xE6EEFF : 0x9CF0FF;
     }
 
     /**

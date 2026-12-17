@@ -411,6 +411,17 @@
       "content": [
         {
           "items": [
+            "arcanum:starsilver_sword",
+            "arcanum:starsilver_pickaxe",
+            "arcanum:starsilver_axe",
+            "arcanum:starsilver_shovel",
+            "arcanum:starsilver_helmet",
+            "arcanum:starsilver_chestplate"
+          ]
+        },
+        "**Starsilver** — second-tier gear between iron and diamond: tools and armor on the runic workbench. At night the silver grows stronger: its tools dig a third faster, each armor piece quickens your step, the helmet grants night vision; the sword hits the undead and the corrupted half again as hard. In the Underside the night never ends.",
+        {
+          "items": [
             "arcanum:ether_steel_pickaxe",
             "arcanum:ether_steel_axe",
             "arcanum:ether_steel_shovel",

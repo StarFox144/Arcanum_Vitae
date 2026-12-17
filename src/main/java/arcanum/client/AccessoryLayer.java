@@ -58,7 +58,8 @@ final class AccessoryLayer extends RenderLayer<AbstractClientPlayer, PlayerModel
         }
         ItemStack neck = h.getStackInSlot(1);
         ItemStack chest = player.getItemBySlot(EquipmentSlot.CHEST);
-        boolean ownChest = chest.getItem() instanceof EtherArmorItem || chest.getItem() instanceof VoidGear.Armor;
+        boolean ownChest = chest.getItem() instanceof EtherArmorItem || chest.getItem() instanceof VoidGear.Armor
+                || chest.getItem() instanceof arcanum.gear.StarsilverGear.Armor;
         if (!neck.isEmpty() && !ownChest) {
             pose.pushPose();
             model.body.translateAndRotate(pose);
