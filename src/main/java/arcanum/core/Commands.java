@@ -137,6 +137,9 @@ public final class Commands {
         }
         double minBase = silverwoodMinBase(level);
         Map<String, Integer> shardite = new java.util.TreeMap<>();
+        Map<String, Integer> newOres = new java.util.TreeMap<>();  // п. 4.108
+        int tagChunks = 0, tagOres = 0;  // чанки, чей поверхностный биом в теге поиска, и новые руды в них
+        var searchTag = biomeTag == null ? null : net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.BIOME, biomeTag);
         int salt = 0, chunks = 0, minY = Integer.MAX_VALUE, maxY = Integer.MIN_VALUE, trees = 0, rich = 0, star = 0, mercury = 0, starChunks = 0;
         float baseMin = Float.MAX_VALUE, baseMax = 0f, baseSum = 0f;
         for (int dx = -radius; dx <= radius; dx++) {
@@ -150,6 +153,7 @@ public final class Commands {
                 if (base >= minBase) rich++;
                 var sections = chunk.getSections();
                 int starHere = star;
+                int newHere = newOres.values().stream().mapToInt(Integer::intValue).sum();
                 for (int i = 0; i < sections.length; i++) {
                     var section = sections[i];
                     if (section.hasOnlyAir() || !section.maybeHas(Commands::isModOre)) continue;
@@ -166,6 +170,8 @@ public final class Commands {
                             star++;
                         } else if (state.is(Reg.MERCURY_STONE.get())) {
                             mercury++;
+                        } else if (isNewOre(state)) {
+                            newOres.merge(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath(), 1, Integer::sum);
                         } else if (state.is(Reg.SILVERWOOD_LOG.get())) {
                             // Дерево считается по нижнему бревну ствола.
                             BlockPos below = chunk.getPos().getBlockAt(x, baseY + y - 1, z);
@@ -174,6 +180,13 @@ public final class Commands {
                     }
                 }
                 if (star > starHere) starChunks++;
+                if (searchTag != null) {
+                    var mid = chunk.getPos().getMiddleBlockPosition(chunk.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, 8, 8));
+                    if (level.getBiome(mid).is(searchTag)) {
+                        tagChunks++;
+                        tagOres += newOres.values().stream().mapToInt(Integer::intValue).sum() - newHere;
+                    }
+                }
             }
         }
         int total = shardite.values().stream().mapToInt(Integer::intValue).sum();
@@ -188,6 +201,8 @@ public final class Commands {
                 String.format("%.0f", baseMin), String.format("%.0f", baseSum / n), String.format("%.0f", baseMax),
                 String.format("%.0f", minBase), rich);
         ArcanumMod.LOG.info("Arcanum worldgen: {} | {} | {}", line.getString(), life.getString(), ores.getString());
+        ArcanumMod.LOG.info("Arcanum new ores: {} {} at {} {} in {} chunks: {}; {} chunks in #{} with {} new ore blocks",
+                level.dimension().location(), biome, center.x * 16, center.z * 16, chunks, newOres, tagChunks, biomeTag, tagOres);
         source.sendSuccess(() -> ores, false);
         source.sendSuccess(() -> line, false);
         source.sendSuccess(() -> life, false);
@@ -220,8 +235,13 @@ public final class Commands {
                 .orElse(Double.NaN);
     }
 
+    private static boolean isNewOre(net.minecraft.world.level.block.state.BlockState state) {
+        return state.is(Reg.LUMINITE_ORE.get()) || state.is(Reg.PRISMATITE_ORE.get()) || state.is(Reg.ASH_IRON_ORE.get())
+                || state.is(Reg.STORM_QUARTZ_ORE.get());
+    }
+
     private static boolean isModOre(net.minecraft.world.level.block.state.BlockState state) {
-        return state.getBlock() instanceof arcanum.world.SharditeBlock
+        return state.getBlock() instanceof arcanum.world.SharditeBlock || isNewOre(state)
                 || state.is(Reg.SALT_ORE.get()) || state.is(Reg.DEEPSLATE_SALT_ORE.get()) || state.is(Reg.SILVERWOOD_LOG.get())
                 || state.is(Reg.STAR_ORE.get()) || state.is(Reg.MERCURY_STONE.get());
     }

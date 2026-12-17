@@ -270,6 +270,22 @@ public final class DebugShots {
             }
             return;
         }
+        if (SCREEN.equals("ores2")) {
+            // п. 4.108: новые руды, блоки хранения и друзы — ночью общим планом и вплотную, в грозу (искры кварца), днём
+            if (ticks == 60) {
+                mc.options.hideGui = true;
+                ores2Step(mc, -1);
+            }
+            for (int i = 0; i < ORES2_AT.length; i++) {
+                if (ticks == ORES2_AT[i]) ores2Step(mc, i);
+                if (ticks == ORES2_AT[i] + ORES2_WAIT[i]) shot(mc, ORES2_NAMES[i]);
+            }
+            if (ticks == ORES2_AT[ORES2_AT.length - 1] + ORES2_WAIT[ORES2_AT.length - 1] + 10) {
+                ArcanumMod.LOG.info("Arcanum debug: ores2 done");
+                done = true;
+            }
+            return;
+        }
         if (SCREEN.equals("devices2")) {
             // п. 4.106: устройства вплотную — ночью вполоборота, сбоку, сверху и днём (выбор: -PdebugArg=crucible,jar)
             if (ticks == 60) {
@@ -2490,6 +2506,7 @@ public final class DebugShots {
                 return;
             }
             level.setDayTime(18000);
+            level.setWeatherParameters(6000, 0, false, false); // п. 4.107: без дождя — он затемнял кадры
             sp.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
             staffsBase = net.minecraft.core.BlockPos.containing(sp.getX() - 60, 240, sp.getZ() + 200);
             var deep = net.minecraft.world.level.block.Blocks.POLISHED_DIORITE.defaultBlockState(); // светлый пол: посохи видны на нём
@@ -2519,6 +2536,71 @@ public final class DebugShots {
     }
 
     /** Камера сцены blocks: x, y, z от основы ряда и взгляд (yaw, pitch); последний вид — отклик создания над тиглем. */
+    // п. 4.108: вид — x, y, z от основания, поворот, наклон, время суток, гроза
+    private static final double[][] ORES2_VIEWS = {{7.0, 3.0, -6.5, 0, 16, 18000, 0}, {1.5, 1.7, -2.6, 0, 14, 18000, 0},
+            {7.0, 1.6, -2.8, 0, 10, 18000, 0}, {12.5, 1.7, -2.3, 0, 24, 18000, 0}, {1.5, 1.7, -2.6, 0, 14, 18000, 1},
+            {7.0, 3.0, -6.5, 0, 16, 6000, 0}, {12.5, 1.7, -2.3, 0, 24, 6000, 0}};
+    private static final String[] ORES2_NAMES = {"ores_night", "ores_close", "storage_close", "clusters_close", "storm_sparks",
+            "ores_day", "clusters_day"};
+    // первый кадр — не раньше чем через ~250 тиков после переноса: дальняя площадка прорисовывается не сразу
+    private static final int[] ORES2_AT = {300, 350, 400, 450, 500, 680, 730};
+    private static final int[] ORES2_WAIT = {35, 35, 35, 35, 150, 35, 35};
+    private static net.minecraft.core.BlockPos ores2Base = net.minecraft.core.BlockPos.ZERO;
+
+    private static void ores2Step(Minecraft mc, int step) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) return;
+        var uuid = mc.player.getUUID();
+        server.execute(() -> {
+            var sp = server.getPlayerList().getPlayer(uuid);
+            if (sp == null) return;
+            var level = sp.serverLevel();
+            if (step >= 0) {
+                double[] v = ORES2_VIEWS[step];
+                level.setDayTime((long) v[5]);
+                if (v[6] > 0) level.setWeatherParameters(0, 6000, true, true);
+                else {
+                    level.setWeatherParameters(6000, 0, false, false);
+                    level.setRainLevel(0);
+                    level.setThunderLevel(0);
+                    mc.execute(() -> { if (mc.level != null) { mc.level.setRainLevel(0); mc.level.setThunderLevel(0); } });
+                }
+                sp.teleportTo(level, ores2Base.getX() + v[0], ores2Base.getY() + v[1], ores2Base.getZ() + v[2], (float) v[3], (float) v[4]);
+                return;
+            }
+            level.setDayTime(18000);
+            level.setWeatherParameters(6000, 0, false, false);
+            level.setRainLevel(0);
+            level.setThunderLevel(0);
+            mc.execute(() -> { if (mc.level != null) { mc.level.setRainLevel(0); mc.level.setThunderLevel(0); } });
+            sp.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+            ores2Base = net.minecraft.core.BlockPos.containing(sp.getX() + 60, 200, sp.getZ() - 160);
+            var deep = net.minecraft.world.level.block.Blocks.POLISHED_DEEPSLATE.defaultBlockState();
+            var air = net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
+            for (int dx = -4; dx <= 18; dx++) for (int dz = -8; dz <= 6; dz++) {
+                for (int dy = 6; dy >= 1; dy--) level.setBlock(ores2Base.offset(dx, dy, dz), air, 2 | 16);
+                level.setBlockAndUpdate(ores2Base.offset(dx, 0, dz), deep);
+            }
+            net.minecraft.world.level.block.Block[] ores = {arcanum.core.Reg.LUMINITE_ORE.get(), arcanum.core.Reg.PRISMATITE_ORE.get(),
+                    arcanum.core.Reg.ASH_IRON_ORE.get(), arcanum.core.Reg.STORM_QUARTZ_ORE.get()};
+            for (int i = 0; i < ores.length; i++) {
+                level.setBlockAndUpdate(ores2Base.offset(i, 1, 1), ores[i].defaultBlockState());
+                level.setBlockAndUpdate(ores2Base.offset(i, 2, 1), ores[i].defaultBlockState());
+            }
+            net.minecraft.world.level.block.Block[] storage = {arcanum.core.Reg.LUMINITE_BLOCK.get(), arcanum.core.Reg.PRISMATITE_BLOCK.get(),
+                    arcanum.core.Reg.ASH_IRON_BLOCK.get(), arcanum.core.Reg.STORM_QUARTZ_BLOCK.get(), arcanum.core.Reg.BLIGHTGLASS_BLOCK.get()};
+            for (int i = 0; i < storage.length; i++) level.setBlockAndUpdate(ores2Base.offset(5 + i, 1, 1), storage[i].defaultBlockState());
+            var cluster = arcanum.core.Reg.BLIGHTGLASS_CLUSTER.get().defaultBlockState();
+            var facing = net.minecraft.world.level.block.AmethystClusterBlock.FACING;
+            level.setBlockAndUpdate(ores2Base.offset(11, 1, 1), cluster);
+            level.setBlockAndUpdate(ores2Base.offset(12, 1, 2), deep);
+            level.setBlockAndUpdate(ores2Base.offset(12, 1, 1), cluster.setValue(facing, net.minecraft.core.Direction.NORTH));
+            level.setBlockAndUpdate(ores2Base.offset(13, 1, 1), arcanum.core.Reg.BLIGHTGLASS_CLUSTER.get().defaultBlockState());
+            level.setBlockAndUpdate(ores2Base.offset(14, 1, 1), arcanum.core.Reg.AMBER_CLUSTER.get().defaultBlockState());
+            sp.teleportTo(level, ores2Base.getX() + 7, ores2Base.getY() + 3, ores2Base.getZ() - 6.5, 0f, 16f);
+        });
+    }
+
     private static final double[][] BLOCK_VIEWS = {{6.5, 2.6, -5.0, 0, 18}, {2.5, 1.4, -2.2, 0, 16}, {9.5, 1.4, -2.2, 0, 16},
             {15.5, 1.4, -2.2, 0, 16}, {20.5, 1.6, -2.4, 0, 24}};
     private static net.minecraft.core.BlockPos blocksBase = net.minecraft.core.BlockPos.ZERO;
@@ -2713,8 +2795,8 @@ public final class DebugShots {
     private static String[][] handsPlan() {
         java.util.List<String[]> plan = new java.util.ArrayList<>();
         int t = 0;
-        String[][] sets = {{"1", "SLASH", "sword_a"}, {"1", "BACKSLASH", "sword_b"}, {"3", "CHOP", "axe"}, {"2", "TOOL", "pick"}};
-        float[] ps = {0.06f, 0.14f, 0.2f, 0.26f, 0.34f, 0.5f, 0.75f};
+        String[][] sets = {{"1", "SLASH", "sword_a"}, {"1", "SWEEP", "sword_b"}, {"3", "CHOP", "axe"}, {"2", "TOOL", "pick"}};
+        float[] ps = {0.1f, 0.2f, 0.3f, 0.4f, 0.5f, 0.65f, 0.85f};
         for (String[] set : sets) {
             plan.add(new String[]{String.valueOf(t), "slot " + set[0]});
             t += 6;
@@ -2728,10 +2810,10 @@ public final class DebugShots {
             t += 3;
         }
         String[][] rest = {{"0", "target"}, {"6", "slot 1"}, {"20", "hit"}, {"21", "shot fp_hit1"}, {"22", "shot fp_hit2"}, {"24", "shot fp_hit3"},
-                {"34", "untarget"}, {"36", "front"}, {"50", "shot tp_sword_idle"}, {"52", "pose SLASH 0.14"}, {"55", "shot tp_sword_a1"},
-                {"57", "pose SLASH 0.26"}, {"60", "shot tp_sword_a2"}, {"62", "pose BACKSLASH 0.14"}, {"65", "shot tp_sword_b1"},
-                {"67", "pose BACKSLASH 0.26"}, {"70", "shot tp_sword_b2"}, {"72", "slot 3"}, {"74", "pose CHOP 0.14"}, {"78", "shot tp_axe_a1"},
-                {"80", "pose CHOP 0.3"}, {"84", "shot tp_axe_a2"}, {"86", "unpose"}, {"90", "done"}};
+                {"34", "untarget"}, {"36", "front"}, {"50", "shot tp_sword_idle"}, {"52", "pose SLASH 0.25"}, {"55", "shot tp_sword_a1"},
+                {"57", "pose SLASH 0.5"}, {"60", "shot tp_sword_a2"}, {"62", "pose SWEEP 0.25"}, {"65", "shot tp_sword_b1"},
+                {"67", "pose SWEEP 0.5"}, {"70", "shot tp_sword_b2"}, {"72", "slot 3"}, {"74", "pose CHOP 0.24"}, {"78", "shot tp_axe_a1"},
+                {"80", "pose CHOP 0.5"}, {"84", "shot tp_axe_a2"}, {"86", "unpose"}, {"90", "done"}};
         for (String[] r : rest) plan.add(new String[]{String.valueOf(t + Integer.parseInt(r[0])), r[1]});
         return plan.toArray(new String[0][]);
     }

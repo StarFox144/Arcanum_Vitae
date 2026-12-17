@@ -139,12 +139,12 @@ public class StaffRenderer extends BlockEntityWithoutLevelRenderer {
     static final int WEAVER_THREAD = 0xFFE89A;
 
     /**
-     * У Посоха Ткача вместо лент — три светящиеся нити Мироздания (п. 4.79): с нижних катушек станка и из-под него
+     * У Посоха Ткача вместо лент — три светящиеся нити Мироздания (п. 4.79): с низа катушек на коромысле (п. 4.107) и из-под него
      * сзади; по пять звеньев, вьются и отлетают на ходу. Каждое звено — два скрещённых квадрата: нить видна с любой стороны.
      */
     static void threads(PoseStack pose, VertexConsumer out, float t, float sway) {
         int c = 0xFF000000 | WEAVER_THREAD, pale = 0xFF000000 | mixRgb(WEAVER_THREAD, 0xFFFFFF, 0.5f);
-        float[][] from = {{3.0f, 18.4f, 8f}, {13.0f, 18.4f, 8f}, {8f, 17.9f, 9.6f}};
+        float[][] from = {{3.4f, 18.6f, 8f}, {12.6f, 18.6f, 8f}, {8f, 17.9f, 9.6f}};
         for (int n = 0; n < 3; n++) {
             float x = from[n][0], y = from[n][1], z = from[n][2];
             float side = n == 0 ? -1f : n == 1 ? 1f : 0f;

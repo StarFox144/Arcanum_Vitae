@@ -48,7 +48,9 @@
     [],
     [],
     [],
-    [],
+    [
+      "arcanum:ore_luminite"
+    ],
     [
       "arcanum:veil_roots_sparse",
       "arcanum:underside_lichen"

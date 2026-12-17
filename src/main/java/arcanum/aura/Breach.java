@@ -44,6 +44,8 @@ public final class Breach {
     public static final double WOUND_SECONDS = 300;
     /** «Рана»: во сколько раз растёт Скверна соседних чанков. */
     public static final float WOUND_FACTOR = 1.5f;
+    /** Скверностекло (п. 4.108): в среднем раз в 2 минуты в чанке Прорыва прорастает друза. */
+    public static final double BLIGHTGLASS_SECONDS = 120;
     /** Глубина Пустоши под поверхностью, блоков. */
     public static final int DEPTH = 16;
 
@@ -55,6 +57,7 @@ public final class Breach {
             if (biomes && !isWasteland(chunk)) convert(level, chunk);
             if (biomes && rnd.nextDouble() < CorruptionMath.chancePer(cycles, WOUND_SECONDS)) wound(level, chunk);
             if (rnd.nextDouble() < CorruptionMath.chancePer(cycles, PULSE_SECONDS)) pulse(level, chunk);
+            if (rnd.nextDouble() < CorruptionMath.chancePer(cycles, BLIGHTGLASS_SECONDS)) growBlightglass(level, chunk);
         } else if (stage == Stage.CLEAN && isWasteland(chunk)) {
             restore(level, chunk);
         }
@@ -82,6 +85,26 @@ public final class Breach {
         level.sendParticles(arcanum.core.Reg.CORRUPTION_PARTICLE.get(), cp.getMiddleBlockX(), chunk.getHeight(Heightmap.Types.WORLD_SURFACE, 8, 8) + 1,
                 cp.getMiddleBlockZ(), 60, 6, 2, 6, 0.05);
         return true;
+    }
+
+    /**
+     * Друза скверностекла на поверхности чанка: до 8 случайных столбцов, нужен воздух над прочной верхней гранью.
+     * Друзы остаются и после очистки чанка — добыча за риск. Возвращает позицию или null.
+     */
+    public static BlockPos growBlightglass(ServerLevel level, LevelChunk chunk) {
+        RandomSource rnd = level.random;
+        var cp = chunk.getPos();
+        for (int i = 0; i < 8; i++) {
+            int lx = rnd.nextInt(16), lz = rnd.nextInt(16);
+            int y = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, lx, lz) + 1;
+            BlockPos pos = new BlockPos(cp.getMinBlockX() + lx, y, cp.getMinBlockZ() + lz);
+            BlockPos below = pos.below();
+            if (!level.getBlockState(pos).isAir()
+                    || !level.getBlockState(below).isFaceSturdy(level, below, net.minecraft.core.Direction.UP)) continue;
+            level.setBlock(pos, arcanum.core.Reg.BLIGHTGLASS_CLUSTER.get().defaultBlockState(), 3);
+            return pos;
+        }
+        return null;
     }
 
     /** Вернуть биом генератора там, где сейчас Пустошь. */

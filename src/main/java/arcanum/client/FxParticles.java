@@ -704,7 +704,7 @@ public final class FxParticles {
             }
             if (fade <= 0.01f || head <= 0.01f) return;
             net.minecraft.world.phys.Vec3 cc = c.subtract(camera.getPosition());
-            double th0 = 1.3, thh = th0 - 2.6 * head;
+            double th0 = 1.05, thh = th0 - 2.1 * head;   // п. 4.107: дуга короче
             int n = 18;
             net.minecraft.world.phys.Vec3[] pts = new net.minecraft.world.phys.Vec3[n + 1];
             float[] al = new float[n + 1], hw = new float[n + 1];
@@ -714,11 +714,11 @@ public final class FxParticles {
                 pts[i] = cc.add(d.scale(radius * Math.sin(th))).add(e.scale(radius * (Math.cos(th) - 0.3) * 0.38))
                         .add(f.scale(radius * Math.cos(th) * 0.3));
                 al[i] = (float) Math.pow(q, 1.4);
-                hw[i] = radius * 0.16f * (0.25f + 0.75f * q);
+                hw[i] = radius * 0.085f * (0.2f + 0.8f * q);   // п. 4.107: след тоньше — не лента, а росчерк
             }
             float u0 = getU0(), u1 = getU1(), v0 = getV0(), v1 = getV1();
             float wr = Math.min(1f, rCol * 0.3f + 0.7f), wg = Math.min(1f, gCol * 0.3f + 0.7f), wb = Math.min(1f, bCol * 0.3f + 0.7f);
-            float[][] layers = {{1.9f, 0.3f}, {1.0f, 0.75f}, {0.35f, 1f}};
+            float[][] layers = {{1.8f, 0.2f}, {0.95f, 0.55f}, {0.32f, 0.9f}};
             for (int L = 0; L < layers.length; L++) {
                 boolean core = L == 2;
                 for (int i = 0; i < n; i++) {

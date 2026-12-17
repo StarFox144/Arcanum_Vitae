@@ -53,7 +53,7 @@ SKIP = {"creeping_slime", "slime_bubble", "slime_tendril", "mother_of_slime", "s
 
 def geckolib(name):
     """Моб рисуется GeckoLib — у него развёртка по граням из GenGeo (face_uv), а не коробкой ModelPart."""
-    return (ab.RES / "geo" / "entity" / f"{name}.geo.json").exists()
+    return (ab.RES / "geo" / "entity" / f"{name}.geo.json").exists() or (ab.RES / "geo" / "item" / f"{name}.geo.json").exists()
 
 
 def cube_quads(c, tw, th, ceil_uv=False):
@@ -113,7 +113,7 @@ def bake_model(name, where=MOBS):
         # броня (п. 4.60): части тела запекаются врозь — иначе внутренние грани поножей и сапог, сомкнутые в позе
         # покоя, уходили в черноту и проступали на ходу; тени под пластинами внутри одной части остаются
         start = Matrix.Translation(Vector((48 * (i % 4), 0, 48 * (i // 4)))) if armor else Matrix.Identity(4)
-        walk(part, start, tw, th, quads, where is MOBS and geckolib(name))
+        walk(part, start, tw, th, quads, geckolib(name))  # п. 4.107: и оружие — тоже по округлённым вверх размерам
     if not quads:
         return f"{name}: пропущено (все части движутся)"
     ab._clear_scene()

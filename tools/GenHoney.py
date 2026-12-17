@@ -83,7 +83,8 @@ def blocks():
 
 
 def loots():
-    for n in ("honeywood_log", "honeywood_planks", "honeywood_stairs", "honeywood_sapling", "honey_bell", "amber_block", "amber_cluster"):
+    # натёк янтаря отдаёт янтарь — его добычу пишет GenOres (п. 4.108)
+    for n in ("honeywood_log", "honeywood_planks", "honeywood_stairs", "honeywood_sapling", "honey_bell", "amber_block"):
         drop_self(n)
     drop_slab("honeywood_slab")
     for pot, p in (("potted_honeywood_sapling", "honeywood_sapling"), ("potted_honey_bell", "honey_bell")):
@@ -114,7 +115,7 @@ def recipes():
                                 "ingredients": [{"item": rl("honeywood_log")}], "result": {"count": 4, "id": rl("honeywood_planks")}})
     shaped("honeywood_stairs", ["#  ", "## ", "###"], {"#": "honeywood_planks"}, "honeywood_stairs", 4, "wooden_stairs")
     shaped("honeywood_slab", ["###"], {"#": "honeywood_planks"}, "honeywood_slab", 6, "wooden_slab")
-    shaped("amber_block", ["##", "##"], {"#": "amber_cluster"}, "amber_block", 1)
+    # блок янтаря из четырёх янтарей — GenOres (п. 4.108)
     recipe("yellow_dye_from_honey_bell", {"type": "minecraft:crafting_shapeless", "category": "misc", "group": "yellow_dye",
                                           "ingredients": [{"item": rl("honey_bell")}], "result": {"count": 1, "id": "minecraft:yellow_dye"}})
 

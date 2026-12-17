@@ -50,7 +50,9 @@
     [],
     [],
     [],
-    [],
+    [
+      "arcanum:ore_prismatite"
+    ],
     [
       "arcanum:amethyst_hanging"
     ],

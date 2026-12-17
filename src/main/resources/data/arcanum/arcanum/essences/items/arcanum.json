@@ -427,6 +427,96 @@
         "arcanum:saxum": 2,
         "arcanum:magia": 2
       }
+    },
+    {
+      "target": "arcanum:luminite",
+      "essences": {
+        "arcanum:lux": 3,
+        "arcanum:vitrum": 1
+      }
+    },
+    {
+      "target": "arcanum:luminite_ore",
+      "essences": {
+        "arcanum:saxum": 1,
+        "arcanum:lux": 2
+      }
+    },
+    {
+      "target": "arcanum:prismatite",
+      "essences": {
+        "arcanum:vitrum": 3,
+        "arcanum:lux": 1,
+        "arcanum:ordo": 1
+      }
+    },
+    {
+      "target": "arcanum:prismatite_ore",
+      "essences": {
+        "arcanum:saxum": 1,
+        "arcanum:vitrum": 2
+      }
+    },
+    {
+      "target": "arcanum:raw_ash_iron",
+      "essences": {
+        "arcanum:metallum": 2,
+        "arcanum:cinis": 1
+      }
+    },
+    {
+      "target": "arcanum:ash_iron_ingot",
+      "essences": {
+        "arcanum:metallum": 3,
+        "arcanum:cinis": 1,
+        "arcanum:ignis": 1
+      }
+    },
+    {
+      "target": "arcanum:ash_iron_ore",
+      "essences": {
+        "arcanum:saxum": 1,
+        "arcanum:metallum": 1,
+        "arcanum:cinis": 1
+      }
+    },
+    {
+      "target": "arcanum:storm_quartz",
+      "essences": {
+        "arcanum:tempestas": 3,
+        "arcanum:vitrum": 1,
+        "arcanum:potentia": 1
+      }
+    },
+    {
+      "target": "arcanum:storm_quartz_ore",
+      "essences": {
+        "arcanum:saxum": 1,
+        "arcanum:tempestas": 2
+      }
+    },
+    {
+      "target": "arcanum:blightglass_shard",
+      "essences": {
+        "arcanum:corruptio": 2,
+        "arcanum:vitrum": 2,
+        "arcanum:umbra": 1
+      }
+    },
+    {
+      "target": "arcanum:blightglass_cluster",
+      "essences": {
+        "arcanum:corruptio": 3,
+        "arcanum:vitrum": 3
+      }
+    },
+    {
+      "target": "arcanum:amber",
+      "essences": {
+        "arcanum:tempus": 2,
+        "arcanum:herba": 1,
+        "arcanum:vitrum": 1
+      }
     }
   ]
 }

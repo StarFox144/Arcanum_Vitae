@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#minecraft:is_mountain",
+  "features": "arcanum:ore_storm_quartz",
+  "step": "underground_ores"
+}

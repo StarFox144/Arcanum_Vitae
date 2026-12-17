@@ -1,0 +1,27 @@
+{
+  "tab": "arcanum:basics",
+  "position": [
+    0,
+    8
+  ],
+  "icon": {
+    "item": "arcanum:amber"
+  },
+  "parents": [
+    "arcanum:basics/far_beasts"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "item",
+          "item": "arcanum:amber",
+          "amount": 1
+        }
+      ],
+      "pages": [
+        "arcanum:basics/amber/1"
+      ]
+    }
+  ]
+}

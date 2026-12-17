@@ -1,0 +1,28 @@
+{
+  "tab": "arcanum:alchemy",
+  "position": [
+    9,
+    5
+  ],
+  "icon": {
+    "item": "arcanum:storm_quartz"
+  },
+  "parents": [
+    "arcanum:alchemy/star_ore"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "item",
+          "item": "arcanum:storm_quartz",
+          "amount": 1
+        }
+      ],
+      "pages": [
+        "arcanum:alchemy/storm_quartz/1",
+        "arcanum:alchemy/storm_quartz/2"
+      ]
+    }
+  ]
+}

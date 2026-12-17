@@ -49,7 +49,9 @@
     [],
     [],
     [],
-    [],
+    [
+      "arcanum:ore_ash_iron"
+    ],
     [
       "arcanum:chain_lanterns"
     ],

@@ -426,7 +426,22 @@ SURVIVES = lambda block: {"type": "minecraft:block_predicate_filter",
                           "predicate": {"type": "minecraft:would_survive", "state": st(block, stage=0)}}
 
 
+def ore(name, size, count, lo, hi):
+    """Жила руды Изнанки (п. 4.108): заменяет только камень Изнанки; высоты — где острова толще всего."""
+    configured(f"ore_{name}", "minecraft:ore", {"size": size, "discard_chance_on_air_exposure": 0.0, "targets": [
+        {"target": {"predicate_type": "minecraft:block_match", "block": rl("underside_stone")}, "state": st(rl(f"{name}_ore"))}]})
+    placed(f"ore_{name}", f"ore_{name}", [{"type": "minecraft:count", "count": count}, SQUARE,
+                                          {"type": "minecraft:height_range", "height": {"type": "minecraft:uniform",
+                                                                                        "min_inclusive": {"absolute": lo},
+                                                                                        "max_inclusive": {"absolute": hi}}}, BIOME])
+
+
 def features():
+    # руды (п. 4.108): люминит — в мху, лесу и топи, призматит — в шпилях, пепельное железо — в пустоши
+    ore("luminite", 7, 10, 24, 176)
+    ore("prismatite", 5, 14, 24, 176)
+    ore("ash_iron", 9, 18, 24, 176)
+
     # деревья
     tree("veilwood", 6, 2, [1, 2, 3], (2, 4), 4, 0.25, 0.18)
     tree("veilwood_grand", 9, 3, [2, 3], (3, 5), 5, 0.35, 0.3)
@@ -547,7 +562,7 @@ def biome(name, fog, water, particle, prob, loop, additions, add_chance, feats, 
         "spawners": spawners or {}, "spawn_costs": {}, "carvers": {}, "features": steps})
 
 
-LOCAL, DECOR, VEG = 2, 7, 9
+LOCAL, ORES, DECOR, VEG = 2, 6, 7, 9
 
 # имя биома: (температура, влажность) в шуме Изнанки
 BIOMES = {
@@ -562,23 +577,23 @@ BIOMES = {
 def biomes():
     biome("underside", 0x3A1F5C, 6829772, "minecraft:reverse_portal", 0.003, "minecraft:ambient.warped_forest.loop",
           "minecraft:ambient.warped_forest.additions", 0.0111,
-          [(LOCAL, "islet_moss"), (DECOR, "veil_roots_sparse"), (DECOR, "underside_lichen"), (VEG, "trees_moss_isles"),
+          [(LOCAL, "islet_moss"), (ORES, "ore_luminite"), (DECOR, "veil_roots_sparse"), (DECOR, "underside_lichen"), (VEG, "trees_moss_isles"),
            (VEG, "glimmer_grass_moss"), (VEG, "glowcap_moss")], mobs("creature", "mossback", 10, 2, 4))
     biome("underside_veil_forest", 0x1F3A5A, 0x3A8FD8, "minecraft:glow", 0.004, "minecraft:ambient.warped_forest.loop",
           "minecraft:ambient.warped_forest.additions", 0.0111,
-          [(LOCAL, "islet_forest"), (DECOR, "veil_roots_dense"), (DECOR, "underside_lichen"), (VEG, "trees_veil_forest"),
+          [(LOCAL, "islet_forest"), (ORES, "ore_luminite"), (DECOR, "veil_roots_dense"), (DECOR, "underside_lichen"), (VEG, "trees_veil_forest"),
            (VEG, "glowcap_forest"), (VEG, "glimmer_grass_forest"), (VEG, "moss_carpet_forest")], mobs("monster", "veil_stalker", 60, 1, 1))
     biome("underside_crystal_spires", 0x4A3A80, 0x8A7AE0, "minecraft:end_rod", 0.0015, None,
           "minecraft:block.amethyst_block.chime", 0.006,
-          [(LOCAL, "crystal_spires_grand"), (LOCAL, "crystal_spires"), (LOCAL, "crystal_spires_hanging"), (LOCAL, "islet_crystal"), (DECOR, "amethyst_hanging"),
+          [(LOCAL, "crystal_spires_grand"), (LOCAL, "crystal_spires"), (LOCAL, "crystal_spires_hanging"), (LOCAL, "islet_crystal"), (ORES, "ore_prismatite"), (DECOR, "amethyst_hanging"),
            (VEG, "amethyst_buds")], mobs("monster", "prism_jelly", 60, 1, 3))
     biome("underside_ash_waste", 0x3A3238, 0x4A4A5A, "minecraft:white_ash", 0.05, "minecraft:ambient.soul_sand_valley.loop",
           "minecraft:ambient.soul_sand_valley.additions", 0.0111,
-          [(LOCAL, "ash_obelisks"), (LOCAL, "islet_ash"), (DECOR, "chain_lanterns"), (VEG, "basalt_pillars"),
+          [(LOCAL, "ash_obelisks"), (LOCAL, "islet_ash"), (ORES, "ore_ash_iron"), (DECOR, "chain_lanterns"), (VEG, "basalt_pillars"),
            (VEG, "ash_thistles"), (VEG, "soul_fires")], mobs("monster", "ash_revenant", 50, 1, 1))
     biome("underside_jelly_mire", 0x24402E, 0x5AC890, "minecraft:item_slime", 0.003, "minecraft:ambient.warped_forest.loop",
           "minecraft:block.bubble_column.bubble_pop", 0.006,
-          [(LOCAL, "islet_mire"), (DECOR, "glow_berries_mire"), (DECOR, "veil_roots_sparse"), (DECOR, "underside_lichen"),
+          [(LOCAL, "islet_mire"), (ORES, "ore_luminite"), (DECOR, "glow_berries_mire"), (DECOR, "veil_roots_sparse"), (DECOR, "underside_lichen"),
            (VEG, "clay_pools_mire"), (VEG, "moss_patch_mire"), (VEG, "slime_boulders"), (VEG, "jelly_bulbs")],
           mobs("monster", "mire_lurker", 60, 1, 2))
     tag("arcanum/tags/worldgen/biome/is_underside.json", [rl(b) for b in BIOMES])

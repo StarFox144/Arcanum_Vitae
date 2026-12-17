@@ -2,6 +2,10 @@
   "values": [
     "#c:ores/salt",
     "arcanum:star_ore",
-    "arcanum:mercury_stone"
+    "arcanum:mercury_stone",
+    "arcanum:luminite_ore",
+    "arcanum:prismatite_ore",
+    "arcanum:ash_iron_ore",
+    "arcanum:storm_quartz_ore"
   ]
 }

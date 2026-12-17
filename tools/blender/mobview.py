@@ -41,7 +41,7 @@ for spec in os.environ["MOBS"].split(","):
     fq = []
     name, _, skin = spec.partition(":")
     skin = skin or ea.SKINS.get(name, [name])[0]
-    data = json.loads((ea.MOBS[0] / f"{name}.json").read_text(encoding="utf-8"))
+    data = json.loads((pathlib.Path(os.environ.get("SRCDIR", str(ea.MOBS[0]))) / f"{name}.json").read_text(encoding="utf-8"))  # SRCDIR: tools/geo_src — оружие (п. 4.107)
     tw, th = data["texture"]
     quads = []
     for part in data["parts"]:

@@ -48,7 +48,9 @@
     [],
     [],
     [],
-    [],
+    [
+      "arcanum:ore_luminite"
+    ],
     [
       "arcanum:glow_berries_mire",
       "arcanum:veil_roots_sparse",

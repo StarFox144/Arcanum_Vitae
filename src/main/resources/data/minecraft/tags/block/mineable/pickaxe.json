@@ -35,6 +35,16 @@
     "arcanum:underside_stone_brick_wall",
     "arcanum:chiseled_underside_stone",
     "arcanum:amber_cluster",
-    "arcanum:amber_block"
+    "arcanum:amber_block",
+    "arcanum:luminite_ore",
+    "arcanum:prismatite_ore",
+    "arcanum:ash_iron_ore",
+    "arcanum:storm_quartz_ore",
+    "arcanum:luminite_block",
+    "arcanum:prismatite_block",
+    "arcanum:ash_iron_block",
+    "arcanum:storm_quartz_block",
+    "arcanum:blightglass_block",
+    "arcanum:blightglass_cluster"
   ]
 }

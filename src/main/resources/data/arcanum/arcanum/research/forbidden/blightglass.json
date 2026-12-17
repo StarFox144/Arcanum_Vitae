@@ -1,0 +1,29 @@
+{
+  "tab": "arcanum:forbidden",
+  "position": [
+    1,
+    3
+  ],
+  "icon": {
+    "item": "arcanum:blightglass_shard"
+  },
+  "parents": [
+    "arcanum:forbidden/forbidden_knowledge",
+    "arcanum:basics/blight"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "item",
+          "item": "arcanum:blightglass_shard",
+          "amount": 1
+        }
+      ],
+      "pages": [
+        "arcanum:forbidden/blightglass/1",
+        "arcanum:forbidden/blightglass/2"
+      ]
+    }
+  ]
+}

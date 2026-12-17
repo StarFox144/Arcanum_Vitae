@@ -973,6 +973,56 @@ public final class Reg {
     public static final DeferredItem<BlockItem> HONEYWOOD_SAPLING_ITEM = ITEMS.registerSimpleBlockItem(HONEYWOOD_SAPLING);
     public static final DeferredItem<BlockItem> AMBER_CLUSTER_ITEM = ITEMS.registerSimpleBlockItem(AMBER_CLUSTER);
     public static final DeferredItem<BlockItem> AMBER_BLOCK_ITEM = ITEMS.registerSimpleBlockItem(AMBER_BLOCK);
+
+    // ---------- Руды и материалы (п. 4.108) ----------
+    public static final DeferredBlock<arcanum.world.ores.GlowingOreBlock> LUMINITE_ORE = BLOCKS.register("luminite_ore",
+            () -> new arcanum.world.ores.GlowingOreBlock(net.minecraft.util.valueproviders.UniformInt.of(2, 5),
+                    BlockBehaviour.Properties.ofFullCopy(Blocks.END_STONE).strength(3.2f, 9f).lightLevel(s -> 7).mapColor(MapColor.COLOR_CYAN),
+                    () -> net.minecraft.core.particles.ParticleTypes.GLOW, arcanum.world.ores.GlowingOreBlock.Mode.ALWAYS, 5));
+    public static final DeferredBlock<Block> PRISMATITE_ORE = BLOCKS.register("prismatite_ore",
+            () -> new net.minecraft.world.level.block.DropExperienceBlock(net.minecraft.util.valueproviders.UniformInt.of(3, 6),
+                    BlockBehaviour.Properties.ofFullCopy(Blocks.END_STONE).strength(3.4f, 9f).lightLevel(s -> 3)));
+    public static final DeferredBlock<Block> ASH_IRON_ORE = BLOCKS.register("ash_iron_ore",
+            () -> new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.END_STONE).strength(3.6f, 9f).mapColor(MapColor.COLOR_GRAY)));
+    public static final DeferredBlock<arcanum.world.ores.GlowingOreBlock> STORM_QUARTZ_ORE = BLOCKS.register("storm_quartz_ore",
+            () -> new arcanum.world.ores.GlowingOreBlock(net.minecraft.util.valueproviders.UniformInt.of(2, 5),
+                    BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_ORE).strength(3.2f, 3f),
+                    () -> net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK, arcanum.world.ores.GlowingOreBlock.Mode.STORM, 2));
+    public static final DeferredBlock<arcanum.world.ores.BlightglassClusterBlock> BLIGHTGLASS_CLUSTER = BLOCKS.register("blightglass_cluster",
+            () -> new arcanum.world.ores.BlightglassClusterBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.AMETHYST_CLUSTER)
+                    .mapColor(MapColor.COLOR_PURPLE).lightLevel(s -> 4)));
+    public static final DeferredBlock<arcanum.world.ores.GlowingOreBlock> LUMINITE_BLOCK = BLOCKS.register("luminite_block",
+            () -> new arcanum.world.ores.GlowingOreBlock(net.minecraft.util.valueproviders.ConstantInt.ZERO,
+                    BlockBehaviour.Properties.ofFullCopy(Blocks.AMETHYST_BLOCK).mapColor(MapColor.COLOR_CYAN).lightLevel(s -> 15),
+                    () -> net.minecraft.core.particles.ParticleTypes.GLOW, arcanum.world.ores.GlowingOreBlock.Mode.ALWAYS, 4));
+    public static final DeferredBlock<Block> PRISMATITE_BLOCK = BLOCKS.register("prismatite_block",
+            () -> new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.AMETHYST_BLOCK).mapColor(MapColor.COLOR_PINK).lightLevel(s -> 6)));
+    public static final DeferredBlock<Block> ASH_IRON_BLOCK = BLOCKS.register("ash_iron_block",
+            () -> new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).mapColor(MapColor.COLOR_GRAY)));
+    public static final DeferredBlock<arcanum.world.ores.GlowingOreBlock> STORM_QUARTZ_BLOCK = BLOCKS.register("storm_quartz_block",
+            () -> new arcanum.world.ores.GlowingOreBlock(net.minecraft.util.valueproviders.ConstantInt.ZERO,
+                    BlockBehaviour.Properties.ofFullCopy(Blocks.QUARTZ_BLOCK).mapColor(MapColor.COLOR_LIGHT_BLUE),
+                    () -> net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK, arcanum.world.ores.GlowingOreBlock.Mode.STORM, 2));
+    public static final DeferredBlock<Block> BLIGHTGLASS_BLOCK = BLOCKS.register("blightglass_block",
+            () -> new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.AMETHYST_BLOCK).mapColor(MapColor.COLOR_PURPLE).lightLevel(s -> 4)));
+    public static final DeferredItem<BlockItem> LUMINITE_ORE_ITEM = ITEMS.registerSimpleBlockItem(LUMINITE_ORE);
+    public static final DeferredItem<BlockItem> PRISMATITE_ORE_ITEM = ITEMS.registerSimpleBlockItem(PRISMATITE_ORE);
+    public static final DeferredItem<BlockItem> ASH_IRON_ORE_ITEM = ITEMS.registerSimpleBlockItem(ASH_IRON_ORE);
+    public static final DeferredItem<BlockItem> STORM_QUARTZ_ORE_ITEM = ITEMS.registerSimpleBlockItem(STORM_QUARTZ_ORE);
+    public static final DeferredItem<BlockItem> BLIGHTGLASS_CLUSTER_ITEM = ITEMS.registerSimpleBlockItem(BLIGHTGLASS_CLUSTER);
+    public static final DeferredItem<BlockItem> LUMINITE_BLOCK_ITEM = ITEMS.registerSimpleBlockItem(LUMINITE_BLOCK);
+    public static final DeferredItem<BlockItem> PRISMATITE_BLOCK_ITEM = ITEMS.registerSimpleBlockItem(PRISMATITE_BLOCK);
+    public static final DeferredItem<BlockItem> ASH_IRON_BLOCK_ITEM = ITEMS.registerSimpleBlockItem(ASH_IRON_BLOCK);
+    public static final DeferredItem<BlockItem> STORM_QUARTZ_BLOCK_ITEM = ITEMS.registerSimpleBlockItem(STORM_QUARTZ_BLOCK);
+    public static final DeferredItem<BlockItem> BLIGHTGLASS_BLOCK_ITEM = ITEMS.registerSimpleBlockItem(BLIGHTGLASS_BLOCK);
+    public static final DeferredItem<Item> LUMINITE = ITEMS.registerSimpleItem("luminite");
+    public static final DeferredItem<Item> PRISMATITE = ITEMS.register("prismatite",
+            () -> new Item(new Item.Properties().rarity(net.minecraft.world.item.Rarity.UNCOMMON)));
+    public static final DeferredItem<Item> RAW_ASH_IRON = ITEMS.registerSimpleItem("raw_ash_iron");
+    public static final DeferredItem<Item> ASH_IRON_INGOT = ITEMS.registerSimpleItem("ash_iron_ingot");
+    public static final DeferredItem<Item> STORM_QUARTZ = ITEMS.registerSimpleItem("storm_quartz");
+    public static final DeferredItem<Item> BLIGHTGLASS_SHARD = ITEMS.registerSimpleItem("blightglass_shard");
+    public static final DeferredItem<Item> AMBER = ITEMS.registerSimpleItem("amber");
     public static final DeferredItem<BlockItem> HONEY_BELL_ITEM = ITEMS.registerSimpleBlockItem(HONEY_BELL);
 
     /** Свойства мелкого растения Изнанки: без столкновений, ломается рукой, смещено по клетке, светится. */
@@ -1542,6 +1592,10 @@ public final class Reg {
                 out.accept(MERCURY_STONE_ITEM.get());
                 out.accept(STAR_FRAGMENT.get());
                 out.accept(QUICKSILVER.get());
+                for (var i : java.util.List.of(LUMINITE_ORE_ITEM, LUMINITE, LUMINITE_BLOCK_ITEM, PRISMATITE_ORE_ITEM, PRISMATITE,
+                        PRISMATITE_BLOCK_ITEM, ASH_IRON_ORE_ITEM, RAW_ASH_IRON, ASH_IRON_INGOT, ASH_IRON_BLOCK_ITEM, STORM_QUARTZ_ORE_ITEM,
+                        STORM_QUARTZ, STORM_QUARTZ_BLOCK_ITEM, BLIGHTGLASS_CLUSTER_ITEM, BLIGHTGLASS_SHARD, BLIGHTGLASS_BLOCK_ITEM, AMBER))
+                    out.accept(i.get());
                 out.accept(NIGHT_BLOOM_ITEM.get());
                 out.accept(CORPSE_FLOWER_ITEM.get());
                 out.accept(NODE_STONE_ITEM.get());

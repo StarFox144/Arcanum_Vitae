@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:smelting",
+  "category": "misc",
+  "cookingtime": 200,
+  "experience": 0.9,
+  "ingredient": {
+    "item": "arcanum:ash_iron_ore"
+  },
+  "result": {
+    "id": "arcanum:ash_iron_ingot"
+  }
+}

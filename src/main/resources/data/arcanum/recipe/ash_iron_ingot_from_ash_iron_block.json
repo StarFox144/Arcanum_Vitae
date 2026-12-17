@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "arcanum:ash_iron_block"
+    }
+  ],
+  "result": {
+    "count": 9,
+    "id": "arcanum:ash_iron_ingot"
+  }
+}

@@ -469,7 +469,7 @@
           ]
         },
         "Warm plains sometimes give way to the **Honey Forest**: golden crowns, dark trunks beaded with resin and **honey bells** in the grass. Bees abound, nests hang in the trees, **amber** druses grow on the bark and honey pools in honeycomb rims fill the hollows.",
-        "**Honeywood** gives logs, planks, stairs and slabs; plant the sapling like any other. Mine an amber druse with a pickaxe; four pieces of amber make an **amber block**. A honey bell can go in a flower pot and drips nectar.",
+        "**Honeywood** gives logs, planks, stairs and slabs; plant the sapling like any other. Break an amber drip with a pickaxe for 1–3 **amber**; four make an **amber block**. A honey bell can go in a flower pot and drips nectar.",
         {
           "tip": "Honey Bruins live in the Honey Forest: leave their cubs alone."
         },
@@ -477,6 +477,46 @@
           "h": "Places of Power"
         },
         "**Hermit's Hut** — a crucible and scraps of someone's journal. **Stone Circle** — a node of power in the middle. **Sunken Observatory** — star charts. **Mad Mage's Crypt** — rune traps, Whisperers and forbidden scrolls."
+      ]
+    },
+    {
+      "id": "ores",
+      "icon": "arcanum:luminite",
+      "title": "Ores and Materials",
+      "content": [
+        {
+          "items": [
+            "arcanum:luminite_ore",
+            "arcanum:prismatite_ore",
+            "arcanum:ash_iron_ore",
+            "arcanum:storm_quartz_ore",
+            "arcanum:blightglass_cluster",
+            "arcanum:amber"
+          ]
+        },
+        "**Storm quartz** — white-blue crystals in mountain stone (meadows, slopes, peaks), 2–32 blocks below the surface. In a thunderstorm the ore sparks, and mined during one it yields one or two extra crystals. Needs an iron pickaxe.",
+        {
+          "h": "The Underside"
+        },
+        "Each Underside region has its own ore in its stone (iron pickaxe): **luminite** — mint nuggets in the moss, the Veil Forest and the mire, the ore glows by itself; **prismatite** — shimmering prisms in the Crystal Spires; **ash iron** — dark lumps with smouldering sparks beneath the Ash Waste. Ash iron is smelted into ingots in a furnace or blast furnace.",
+        {
+          "h": "Blight and Honey"
+        },
+        "In Breach chunks, **blightglass** clusters sprout from the ground. A cluster broken without Silk Touch has a one-in-four chance to give temporary Warp. Resin drips in the **Honey Forest** yield **amber** — 1–3 pieces.",
+        {
+          "items": [
+            "arcanum:luminite",
+            "arcanum:prismatite",
+            "arcanum:ash_iron_ingot",
+            "arcanum:storm_quartz",
+            "arcanum:blightglass_shard",
+            "arcanum:luminite_block"
+          ]
+        },
+        "Four crystals (luminite, prismatite, quartz, blightglass, amber) make a block, nine ingots a block of ash iron; blocks split back. A block of luminite shines brighter than a torch, a block of quartz sparks in a storm.",
+        {
+          "tip": "Every material dissolves in the crucible: luminite holds Light, quartz Tempest, amber Time, blightglass Blight."
+        }
       ]
     },
     {

@@ -1,0 +1,28 @@
+{
+  "tab": "arcanum:underside",
+  "position": [
+    11,
+    10
+  ],
+  "icon": {
+    "item": "arcanum:luminite"
+  },
+  "parents": [
+    "arcanum:underside/underside"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "item",
+          "item": "arcanum:luminite",
+          "amount": 1
+        }
+      ],
+      "pages": [
+        "arcanum:underside/underside_ores/1",
+        "arcanum:underside/underside_ores/2"
+      ]
+    }
+  ]
+}

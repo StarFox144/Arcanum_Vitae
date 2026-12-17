@@ -158,6 +158,25 @@ public final class HandAnimations {
     }
 
     /**
+     * Как {@link #keys}, но гладко через ключи (кубический сплайн Эрмита, наклоны по соседям): движение не замирает
+     * на каждом ключе, а проходит его; на первом и последнем ключе скорость нулевая — из покоя и в покой.
+     */
+    static float[] spline(float p, float[][] k) {
+        int n = k.length, i = 1;
+        while (i < n - 1 && p > k[i][0]) i++;
+        float p0 = k[i - 1][0], p1 = k[i][0], dp = Math.max(1e-4f, p1 - p0);
+        float t = Mth.clamp((p - p0) / dp, 0f, 1f), t2 = t * t, t3 = t2 * t;
+        float h00 = 2 * t3 - 3 * t2 + 1, h10 = t3 - 2 * t2 + t, h01 = -2 * t3 + 3 * t2, h11 = t3 - t2;
+        float[] out = new float[k[i].length - 1];
+        for (int j = 1; j < k[i].length; j++) {
+            float m0 = i - 2 >= 0 ? (k[i][j] - k[i - 2][j]) / (k[i][0] - k[i - 2][0]) : 0f;
+            float m1 = i + 1 < n ? (k[i + 1][j] - k[i - 1][j]) / (k[i + 1][0] - k[i - 1][0]) : 0f;
+            out[j - 1] = h00 * k[i - 1][j] + h10 * dp * m0 + h01 * k[i][j] + h11 * dp * m1;
+        }
+        return out;
+    }
+
+    /**
      * Поза руки с посохом от третьего лица: углы руки, наклон посоха (рад, &gt; 0 — верх назад), опускание в кулаке
      * (пиксели), сила ауры и вес второй руки (берётся за древко над головой).
      */
@@ -283,69 +302,69 @@ public final class HandAnimations {
     static void bladePose(HumanoidModel<?> m, LivingEntity e, HumanoidArm side) {
         ModelPart a = arm(m, side);
         int s = sign(side);
-        a.xRot = a.xRot * 0.5f - 0.45f;
-        a.yRot = -0.18f * s;
-        // п. 4.81: удар — свой (вместо ванильного замаха): рука идёт по плавной кривой удара
+        // «наготове» — как ванильная рука с предметом (xRot·½ − π/10), чуть приподнята
+        a.xRot = a.xRot * 0.5f - 0.36f;
+        a.yRot = -0.15f * s;
+        // п. 4.107: удар — ванильный взмах руки (attackTime, его доигрывает HumanoidModel), у меча и топора — свой вес
         HumanoidArm attacking = handArm(e, e.swingingArm == null ? InteractionHand.MAIN_HAND : e.swingingArm);
-        if (m.attackTime > 0f && attacking == side) m.attackTime = 0f;
-        float[] k = strikePose(e, partial(), false, side);
-        a.xRot += k[0];
-        a.yRot += k[1] * s;
-        a.zRot += k[2] * s;
+        if (attacking != side) return;
+        Strike st = currentStrike(e);
+        if (debugP >= 0f && e == Minecraft.getInstance().player) {
+            m.attackTime = debugP;
+            st = debugStrike;
+        }
+        float t = m.attackTime;
+        if (t <= 0f || st == null) return;
+        switch (st) {
+            case SWEEP -> { // поперёк: рука уходит вбок, а не вниз
+                a.yRot += s * 0.95f * Mth.sin(t * Mth.PI);
+                a.xRot += 0.55f * Mth.sin(t * Mth.PI);
+                a.zRot -= s * 0.25f * Mth.sin(t * Mth.PI);
+            }
+            case CHOP -> a.xRot -= 0.75f * Mth.sin(Mth.clamp(t / 0.6f, 0f, 1f) * Mth.PI); // выше над головой — тяжёлый удар
+            default -> { }
+        }
     }
 
-    // ---------- удары оружием (п. 4.81): плавные и прямые, со следом клинка и откликом попадания ----------
+    // ---------- удары оружием (п. 4.81, переделано в п. 4.107): ванильная дуга, у каждого оружия свой вес ----------
 
     /**
-     * Удар оружием — от замаха A к проводке B по одной плавной кривой, без остановок на ключевых кадрах: вес
-     * {@link #strikeWeight} выводит руку из «наготове» и возвращает её, ход {@link #strikeTravel} ведёт от A к B —
-     * быстро в середине, с дугой (arc) посередине пути. От первого лица — сдвиг x, y, z и повороты (°) вокруг Y, Z, X
-     * поверх «наготове»; от третьего — добавки к xRot, yRot, zRot руки (рад). У левой руки x, рыск и крен — зеркально.
-     * След клинка: наклон к горизонту (°), с какой стороны начинается (1 — справа, −1 — слева), радиус (0 — без следа).
+     * Удар оружием (п. 4.107): путь — ванильный взмах (рука и предмет идут той же дугой, что у ванильного меча, — удар
+     * не выбивается из игры), но у каждого оружия свой вес и ход. Меч: наискось сверху (SLASH), следующим в серии —
+     * горизонтальный взмах справа налево (SWEEP); топор: короткий подъём, тяжёлый удар сверху и отдача (CHOP); кирка,
+     * лопата и любая добыча блоков — ванильный взмах (TOOL), череда взмахов идёт ровно. ticks — длительность;
+     * след — наклон к горизонту (°), сторона, откуда начинается (1 — справа), радиус (0 — без следа).
      */
     enum Strike {
-        /** Меч: наискось справа сверху вниз налево. */
-        SLASH(10, new float[]{-0.02f, 0.3f, 0.02f, -6, -14, -4}, new float[]{-0.56f, -0.2f, -0.2f, 20, 50, -60},
-                new float[]{0, 0, -0.18f, 0, 0, -8}, new float[]{-2.3f, -0.4f, 0.35f}, new float[]{-0.5f, 0.8f, -0.15f},
-                new float[]{-0.25f, 0, 0}, 35, 1, 0.95f),
-        /** Меч, обратным ходом: слева сверху вниз направо. */
-        BACKSLASH(10, new float[]{-0.46f, 0.16f, -0.02f, 16, 50, 18}, new float[]{0.14f, -0.2f, -0.16f, -14, -34, -56},
-                new float[]{0, 0, -0.16f, 0, 0, -8}, new float[]{-2.2f, 0.75f, -0.25f}, new float[]{-0.55f, -0.45f, 0.25f},
-                new float[]{-0.25f, 0, 0}, 35, -1, 0.95f),
-        /** Топор: тяжёлый удар сверху вниз. */
-        CHOP(13, new float[]{-0.06f, 0.16f, 0.06f, 0, -6, 12}, new float[]{-0.18f, -0.24f, -0.24f, 8, 8, -78},
-                new float[]{0, 0, -0.14f, 0, 0, -6}, new float[]{-2.8f, -0.1f, 0.05f}, new float[]{-0.3f, 0.1f, 0f},
-                new float[]{-0.2f, 0, 0}, 90, 1, 1.05f),
-        /** Кирка, лопата: короткий удар вниз — добыча идёт сериями взмахов, без следа. */
-        TOOL(7, new float[]{0.02f, 0.12f, 0.06f, 0, -4, 22}, new float[]{-0.12f, -0.16f, -0.14f, 4, 6, -55},
-                new float[]{0, 0, -0.08f, 0, 0, 0}, new float[]{-2.0f, 0f, 0f}, new float[]{-0.4f, 0.05f, 0f},
-                new float[]{-0.15f, 0, 0}, 90, 1, 0f);
+        SLASH(8, 35, 1, 0.75f), SWEEP(8, 6, 1, 0.8f), CHOP(10, 90, 1, 0.8f), TOOL(6, 90, 1, 0f);
 
         final int ticks;
-        final float[] fpA, fpB, fpArc, tpA, tpB, tpArc;
         final float trailTilt, trailFrom, trailRadius;
 
-        Strike(int ticks, float[] fpA, float[] fpB, float[] fpArc, float[] tpA, float[] tpB, float[] tpArc,
-               float trailTilt, float trailFrom, float trailRadius) {
+        Strike(int ticks, float trailTilt, float trailFrom, float trailRadius) {
             this.ticks = ticks;
-            this.fpA = fpA;
-            this.fpB = fpB;
-            this.fpArc = fpArc;
-            this.tpA = tpA;
-            this.tpB = tpB;
-            this.tpArc = tpArc;
             this.trailTilt = trailTilt;
             this.trailFrom = trailFrom;
             this.trailRadius = trailRadius;
         }
     }
 
-    /** Меч бьёт попеременно справа и слева; топор — всегда сверху; инструмент — коротко вниз. */
-    static final Strike[] SWORD = {Strike.SLASH, Strike.BACKSLASH}, AXE = {Strike.CHOP}, TOOLS = {Strike.TOOL};
-    /** Пауза дольше этого (тики) — серия меча начинается заново, с удара справа. */
+    static final Strike[] SWORD = {Strike.SLASH, Strike.SWEEP}, AXE = {Strike.CHOP}, TOOLS = {Strike.TOOL};
+    /** Пауза дольше этого (тики) — серия меча начинается заново, с удара наискось. */
     static final int COMBO_RESET = 30;
     /** Сколько тиков недоигранный удар перетекает в новый (когда бьют чаще, чем удар кончается). */
     static final float BLEND_TICKS = 3f;
+    /** Топор: ход, подъём (°, &gt; 0 — назад), подъём руки, вперёд, крен (°). Наверху — короткая задержка, внизу — отдача. */
+    static final float[][] CHOP_KEYS = {{0f, 0f, 0f, 0f, 0f}, {0.24f, 4f, 0.1f, -0.14f, 8f}, {0.52f, -96f, -0.14f, -0.2f, -12f},
+            {0.64f, -88f, -0.12f, -0.18f, -10f}, {1f, 0f, 0f, 0f, 0f}};
+    /**
+     * Меч, взмах поперёк (SWEEP): ход; сдвиг x (к центру экрана — минус), y, z (от камеры — минус); крен клинка в
+     * плоскости экрана (°, &gt; 0 — кладёт клинок горизонтально); поворот вокруг вертикали (°, &lt; 0 — остриём от
+     * камеры). Замах вправо с клинком «на себя», проход через экран, проводка влево и возврат.
+     */
+    static final float[][] SWEEP_KEYS = {{0f, 0f, 0f, 0f, 0f, 0f}, {0.18f, 0.16f, 0.12f, 0.02f, 46f, -30f},
+            {0.45f, -0.32f, 0.1f, -0.14f, 54f, 0f}, {0.62f, -0.72f, 0.08f, -0.06f, 60f, 32f},
+            {0.82f, -0.34f, 0.03f, 0f, 30f, 14f}, {1f, 0f, 0f, 0f, 0f, 0f}};
 
     /** Удар на сущность: номер в серии, начало (тик мира), предмет, рука; прошлый недоигранный — для перетекания. */
     static final class Swing {
@@ -372,6 +391,12 @@ public final class HandAnimations {
         return name.endsWith("_sword") ? SWORD : name.endsWith("_axe") ? AXE : TOOLS;
     }
 
+    /** Бьёт ли сущность сейчас по блоку (добыча): тогда любое оружие машет ровно, по-ванильному. */
+    static boolean mining(Minecraft mc, LivingEntity e) {
+        return e == mc.player ? mc.hitResult != null && mc.hitResult.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK
+                : e.pick(4.5, 1f, false).getType() == net.minecraft.world.phys.HitResult.Type.BLOCK;
+    }
+
     /** Начался новый взмах оружием: следующий удар серии; недоигранный прошлый перетекает в него. */
     static Strike startStrike(LivingEntity e, ItemStack stack, long now) {
         Swing sw = SWINGS.computeIfAbsent(e, k -> new Swing());
@@ -386,8 +411,9 @@ public final class HandAnimations {
                 sw.blendStart = now;
             }
         }
-        sw.index = now - sw.start > COMBO_RESET || item != sw.item ? 0 : sw.index + 1;
-        Strike[] set = strikesFor(stack);
+        boolean dig = mining(Minecraft.getInstance(), e);
+        sw.index = now - sw.start > COMBO_RESET || item != sw.item || dig ? 0 : sw.index + 1;
+        Strike[] set = dig ? TOOLS : strikesFor(stack);
         sw.strike = set[Math.floorMod(sw.index, set.length)];
         sw.start = now;
         sw.item = item;
@@ -395,49 +421,80 @@ public final class HandAnimations {
         return sw.strike;
     }
 
-    /** Вес удара: выход из «наготове» за первые 12 % хода, держится до половины, плавно возвращается. */
+    /** Какой удар сейчас идёт у сущности (null — никакого). */
+    static Strike currentStrike(LivingEntity e) {
+        Swing sw = SWINGS.get(e);
+        if (sw == null || sw.strike == null) return null;
+        return e.level().getGameTime() - sw.start <= sw.strike.ticks + 1 ? sw.strike : null;
+    }
+
+    /** Ход следа (отладка: голова следа замораживается на той же доле пути). */
+    static float strikeTravel(float p) {
+        return Mth.clamp(p * 1.6f, 0f, 1f);
+    }
+
+    /** Вес удара для удержания руки наверху: весь удар — 1, к концу — спад. */
     static float strikeWeight(float p) {
         if (p <= 0f || p >= 1f) return 0f;
-        if (p < 0.12f) return smooth(p / 0.12f);
-        return p < 0.5f ? 1f : 1f - smooth((p - 0.5f) / 0.5f);
+        return p < 0.7f ? 1f : 1f - smooth((p - 0.7f) / 0.3f);
     }
 
-    /** Ход от замаха к проводке: с 8 до 38 % хода, плавный разгон и торможение (кубическая кривая). */
-    static float strikeTravel(float p) {
-        float t = Mth.clamp((p - 0.08f) / 0.3f, 0f, 1f);
-        return t < 0.5f ? 4f * t * t * t : 1f - (float) Math.pow(-2f * t + 2f, 3) / 2f;
+    /**
+     * Первое лицо: поза удара st на ходе p (0…1) с весом k — как у ванили: сдвиг руки, затем повороты вокруг кисти
+     * (Y +45°, Z, X, Y −45°). TOOL — ровно ванильный взмах; SLASH — он же, но ход сглажен (мягче разгон и проводка)
+     * и замах чуть шире; SWEEP — поперёк, справа налево; CHOP — по ключам {@link #CHOP_KEYS}.
+     */
+    static void applyStrike(PoseStack pose, Strike st, float p, float k, int s) {
+        if (k <= 0f || p <= 0f || p >= 1f) return;
+        switch (st) {
+            case SWEEP -> { // клинок лёг горизонтально и прошёл через экран справа налево (у левши — зеркально)
+                float[] c = spline(p, SWEEP_KEYS);
+                pose.translate(s * c[0] * k, c[1] * k, c[2] * k);
+                pose.mulPose(Axis.YP.rotationDegrees(s * c[4] * k));   // сначала крен в плоскости экрана, потом поворот
+                pose.mulPose(Axis.ZP.rotationDegrees(s * c[3] * k));   // вокруг настоящей вертикали
+            }
+            case CHOP -> {
+                float[] c = keys(p, CHOP_KEYS);
+                pose.translate(s * -0.1f * Mth.sin(p * Mth.PI) * k, c[1] * k, c[2] * k);
+                pose.mulPose(Axis.YP.rotationDegrees(s * 45f));
+                pose.mulPose(Axis.ZP.rotationDegrees(s * c[3] * k));
+                pose.mulPose(Axis.XP.rotationDegrees(c[0] * k));
+                pose.mulPose(Axis.YP.rotationDegrees(s * -45f));
+            }
+            default -> {
+                float e = st == Strike.TOOL ? p : 0.5f * p + 0.5f * smooth(p);
+                float sq = Mth.sin(Mth.sqrt(e) * Mth.PI), f = Mth.sin(e * e * Mth.PI), big = st == Strike.SLASH ? 1.1f : 1f;
+                pose.translate(s * -0.4f * sq * k, 0.2f * Mth.sin(Mth.sqrt(e) * Mth.TWO_PI) * k, -0.2f * Mth.sin(e * Mth.PI) * k);
+                pose.mulPose(Axis.YP.rotationDegrees(s * (45f - 20f * f * k)));
+                pose.mulPose(Axis.ZP.rotationDegrees(s * -20f * sq * k));
+                pose.mulPose(Axis.XP.rotationDegrees(-80f * big * sq * k));
+                pose.mulPose(Axis.YP.rotationDegrees(s * -45f));
+            }
+        }
     }
 
-    /** k × поза удара на ходе p — в out (первое лицо — 6 чисел, третье — 3). */
-    static void addStrike(Strike st, boolean firstPerson, float p, float k, float[] out) {
-        float w = strikeWeight(p) * k, s = strikeTravel(p), arc = Mth.sin(s * Mth.PI);
-        float[] a = firstPerson ? st.fpA : st.tpA, b = firstPerson ? st.fpB : st.tpB, c = firstPerson ? st.fpArc : st.tpArc;
-        for (int i = 0; i < out.length; i++) out[i] += w * (a[i] + (b[i] - a[i]) * s + c[i] * arc);
-    }
-
-    /** Поза удара сейчас (первое лицо — сдвиг и повороты, третье — добавки к руке), с перетеканием прошлого; нули — удара нет. */
-    static float[] strikePose(LivingEntity e, float partial, boolean firstPerson, HumanoidArm side) {
-        float[] out = new float[firstPerson ? 6 : 3];
+    /** Поза удара от первого лица сейчас — с перетеканием недоигранного прошлого. */
+    static void strikePose(PoseStack pose, LivingEntity e, float partial, HumanoidArm side) {
+        int s = sign(side);
         if (debugP >= 0f && e != null && e == Minecraft.getInstance().player) {
-            if (side == e.getMainArm()) addStrike(debugStrike, firstPerson, debugP, 1f, out);
-            return out;
+            if (side == e.getMainArm()) applyStrike(pose, debugStrike, debugP, 1f, s);
+            return;
         }
         Swing sw = e == null ? null : SWINGS.get(e);
-        if (sw == null || sw.strike == null) return out;
+        if (sw == null || sw.strike == null) return;
         double now = e.level().getGameTime() + partial;
-        if (sw.arm == side) addStrike(sw.strike, firstPerson, (float) (now - sw.start) / sw.strike.ticks, 1f, out);
         if (sw.prev != null && sw.prevArm == side) {
             float k = 1f - smooth(Mth.clamp((float) (now - sw.blendStart) / BLEND_TICKS, 0f, 1f));
-            if (k > 0f) addStrike(sw.prev, firstPerson, sw.prevP, k, out);
+            if (k > 0f) applyStrike(pose, sw.prev, sw.prevP + (float) (now - sw.blendStart) / sw.prev.ticks, k, s);
         }
-        return out;
+        if (sw.arm == side) applyStrike(pose, sw.strike, (float) (now - sw.start) / sw.strike.ticks, 1f, s);
     }
 
     /** Насколько рука сейчас в ударе 0…1 — пока удар идёт, ванильная просадка руки после атаки не видна. */
     static float strikeHold(LivingEntity e, float partial, HumanoidArm side) {
         if (debugP >= 0f && e != null && e == Minecraft.getInstance().player) return side == e.getMainArm() ? strikeWeight(debugP) : 0f;
         Swing sw = e == null ? null : SWINGS.get(e);
-        if (sw == null || sw.strike == null || sw.arm != side) return 0f;
+        if (sw == null || sw.strike == null || sw.arm != side || sw.strike == Strike.TOOL) return 0f;
         return strikeWeight((float) (e.level().getGameTime() + partial - sw.start) / sw.strike.ticks);
     }
 
@@ -448,14 +505,12 @@ public final class HandAnimations {
     }
 
     /**
-     * След клинка: светящаяся дуга перед взглядом бьющего, проходит по ходу удара (у меча — наискось с той стороны,
-     * откуда идёт удар, у топора — сверху вниз) и гаснет. Не при добыче блоков — там взмахи идут сериями.
+     * След клинка: тонкая светящаяся дуга перед взглядом бьющего по ходу удара (меч — наискось или поперёк, топор —
+     * сверху вниз), быстро гаснет. Не при добыче блоков — там взмахи идут чередой.
      */
     static void trail(Minecraft mc, LivingEntity e, ItemStack stack, Strike st) {
         if (st.trailRadius <= 0f || mc.level == null) return;
-        boolean mining = e == mc.player ? mc.hitResult != null && mc.hitResult.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK
-                : e.pick(4.5, 1f, false).getType() == net.minecraft.world.phys.HitResult.Type.BLOCK;
-        if (mining) return;
+        if (mining(mc, e)) return;
         net.minecraft.world.phys.Vec3 eye = e.getEyePosition(1f), f = e.getViewVector(1f);
         net.minecraft.world.phys.Vec3 r = f.cross(new net.minecraft.world.phys.Vec3(0, 1, 0));
         r = r.lengthSqr() < 1e-4 ? new net.minecraft.world.phys.Vec3(1, 0, 0) : r.normalize();
@@ -463,7 +518,7 @@ public final class HandAnimations {
         if (handArm(e, e.swingingArm == null ? InteractionHand.MAIN_HAND : e.swingingArm) == HumanoidArm.LEFT) r = r.scale(-1);
         double tilt = Math.toRadians(st.trailTilt);
         net.minecraft.world.phys.Vec3 d = r.scale(Math.cos(tilt) * st.trailFrom).add(u.scale(Math.sin(tilt))).normalize();
-        net.minecraft.world.phys.Vec3 c = eye.add(f.scale(1.0)).add(u.scale(-0.08));
+        net.minecraft.world.phys.Vec3 c = eye.add(f.scale(1.05)).add(u.scale(-0.12)).add(r.scale(0.05));
         mc.particleEngine.add(new FxParticles.Slash(mc.level, c, f, d, st.trailRadius, weaponColor(stack), st == Strike.CHOP ? 4 : 3));
     }
 
@@ -562,9 +617,9 @@ public final class HandAnimations {
     }
 
     /**
-     * Оружие от первого лица (п. 4.81): удар — по плавной кривой {@link Strike} (меч — попеременно справа и слева
-     * наискось, топор — сверху, инструмент — коротко вниз). Пока идёт удар, ванильная просадка руки после атаки не
-     * видна — возвращается вместе с концом удара, и вдвое мягче.
+     * Оружие от первого лица (п. 4.81, п. 4.107): удар — ванильная дуга со своим весом у каждого оружия ({@link Strike}).
+     * Пока идёт удар меча или топора, ванильная просадка руки после атаки не видна — возвращается с концом удара, вдвое
+     * мягче; у инструментов — как у ванили.
      */
     public static boolean weaponHand(PoseStack pose, LocalPlayer p, HumanoidArm arm, ItemStack stack, float partial, float equip,
                                      float swing, boolean sword) {
@@ -572,12 +627,10 @@ public final class HandAnimations {
         int s = sign(arm);
         float age = p.tickCount + partial;
         float hold = strikeHold(p, partial, arm);
-        pose.translate(s * 0.56f, -0.52f + equip * -0.3f * (1f - hold) + Mth.sin(age * 0.06f) * 0.006f, -0.72f);
-        float[] k = strikePose(p, partial, true, arm);
-        pose.translate(s * k[0], k[1], k[2]);
-        pose.mulPose(Axis.YP.rotationDegrees(s * k[3]));
-        pose.mulPose(Axis.ZP.rotationDegrees(s * k[4]));
-        pose.mulPose(Axis.XP.rotationDegrees(k[5]));
+        boolean tool = strikesFor(stack) == TOOLS;
+        float dip = tool ? -0.6f : -0.3f * (1f - hold);
+        pose.translate(s * 0.56f, -0.52f + equip * dip + Mth.sin(age * 0.06f) * 0.006f, -0.72f);
+        strikePose(pose, p, partial, arm);
         return true;
     }
 
