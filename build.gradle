@@ -75,6 +75,8 @@ neoForge {
             if (project.hasProperty('quickPlay')) programArguments.addAll '--quickPlaySingleplayer', project.property('quickPlay').toString()
             // gradlew runClient -PdebugScreen=weave — после входа в мир открыть экран с пробным полем и сохранить снимок (проверка GUI)
             if (project.hasProperty('debugScreen')) systemProperty 'arcanum.debugScreen', project.property('debugScreen').toString()
+            // gradlew runClient -PdebugScreen=devices2 -PdebugArg=crucible,jar — какие устройства снимать вплотную (п. 4.106)
+            if (project.hasProperty('debugArg')) systemProperty 'arcanum.debugArg', project.property('debugArg').toString()
             // gradlew runClient -PdebugSkin=<путь к png> — скин манекена в сценах hold/armor ("wide:<путь>" — широкие руки)
             if (project.hasProperty('debugSkin')) systemProperty 'arcanum.debugSkin', project.property('debugSkin').toString()
             if (project.hasProperty('noSlimFit')) systemProperty 'arcanum.noSlimFit', 'true'

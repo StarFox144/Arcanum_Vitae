@@ -17,12 +17,12 @@
    "sprite": "arcanum:block/arcane_cyan",
    "from": [
     4.0,
-    16.5,
+    17.1,
     4.5
    ],
    "to": [
     5.0,
-    17.5,
+    18.1,
     5.5
    ],
    "rot45": true
@@ -31,13 +31,13 @@
    "kind": "mote",
    "sprite": "arcanum:block/arcane_cyan",
    "from": [
-    11.5,
-    17.5,
+    12.0,
+    18.1,
     7.0
    ],
    "to": [
-    12.0,
-    18.0,
+    12.5,
+    18.6,
     7.5
    ],
    "rot45": false

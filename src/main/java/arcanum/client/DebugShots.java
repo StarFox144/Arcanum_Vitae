@@ -270,6 +270,35 @@ public final class DebugShots {
             }
             return;
         }
+        if (SCREEN.equals("devices2")) {
+            // п. 4.106: устройства вплотную — ночью вполоборота, сбоку, сверху и днём (выбор: -PdebugArg=crucible,jar)
+            if (ticks == 60) {
+                mc.options.hideGui = true;
+                devicesStep(mc, -1);
+            }
+            if (ticks == 100) devicesClient(mc);
+            int[] pick = devicesPick();
+            // игрок заранее у первого устройства: после дальнего прыжка чанки прорисовываются не сразу
+            if (ticks == 120 && pick.length > 0) devicesView(mc, pick[0], -1.35, 0.85, -1.55, 18000);
+            int k = ticks - 220;   // первый вид — когда площадка уже прорисована
+            if (k >= 0 && k / 110 < pick.length) {
+                int i = pick[k / 110], s = k % 110;
+                String n = DEVICES[i];
+                if (s == 0) devicesView(mc, i, -1.35, 0.85, -1.55, 18000);
+                if (s == 24) shot(mc, n + "_n1");
+                if (s == 26) devicesView(mc, i, 1.7, 0.15, -0.55, 18000);
+                if (s == 50) shot(mc, n + "_n2");
+                if (s == 52) devicesView(mc, i, -0.35, 1.75, -0.7, 18000);
+                if (s == 76) shot(mc, n + "_top");
+                if (s == 78) devicesView(mc, i, -1.35, 0.85, -1.55, 6000);
+                if (s == 104) shot(mc, n + "_d1");
+            }
+            if (k == pick.length * 110 + 10) {
+                ArcanumMod.LOG.info("Arcanum debug: devices2 done");
+                done = true;
+            }
+            return;
+        }
         if (SCREEN.equals("devices")) {
             // Живые устройства (п. 4.53): ряд устройств в «рабочих» состояниях, каждое вплотную, по два кадра —
             // видно, что детали двигаются. Состояния (идёт ритуал, работает перегонка) ставятся клиентской копии.
@@ -2573,6 +2602,7 @@ public final class DebugShots {
                 return;
             }
             level.setDayTime(18000); // ночь: свечение видно
+            level.setWeatherParameters(6000, 0, false, false);
             sp.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
             devicesBase = net.minecraft.core.BlockPos.containing(sp.getX() + 40, 240, sp.getZ() + 120);
             for (int dx = -24; dx <= 24; dx++) for (int dz = -6; dz <= 8; dz++) {
@@ -2610,6 +2640,37 @@ public final class DebugShots {
                 if (level.getBlockEntity(off) instanceof arcanum.logistics.EssenceJarBlockEntity j)
                     j.setData(new arcanum.logistics.JarData(java.util.Optional.of(ArcanumMod.rl("aqua")), 200, java.util.Optional.empty()));
             }
+        });
+    }
+
+    /** Индексы устройств из -PdebugArg (через запятую); без него — все. */
+    private static int[] devicesPick() {
+        String arg = System.getProperty("arcanum.debugArg", "");
+        if (arg.isBlank()) return java.util.stream.IntStream.range(0, DEVICES.length).toArray();
+        var names = java.util.List.of(arg.split(","));
+        return java.util.stream.IntStream.range(0, DEVICES.length).filter(i -> names.contains(DEVICES[i])).toArray();
+    }
+
+    /** Камера на (dx, dy, dz) блоков от середины i-го устройства, взгляд — на середину; время суток. */
+    private static void devicesView(Minecraft mc, int i, double dx, double dy, double dz, long time) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null || devicesBase == null) return;
+        var uuid = mc.player.getUUID();
+        server.execute(() -> {
+            var sp = server.getPlayerList().getPlayer(uuid);
+            if (sp == null) return;
+            var level = sp.serverLevel();
+            level.setDayTime(time);
+            var at = devicePos(i);
+            boolean wide = DEVICES[i].equals("table") || DEVICES[i].equals("workbench");
+            double tall = DEVICES[i].equals("aural") || DEVICES[i].equals("distiller") || DEVICES[i].equals("filter") ? 0.9 : 0.5;
+            double cx = at.getX() + (wide ? 1.0 : 0.5), cy = at.getY() + tall, cz = at.getZ() + 0.5;
+            double k = wide ? 1.5 : 1.0;
+            double ex = cx + dx * k, ey = cy + dy * k, ez = cz + dz * k;
+            double vx = cx - ex, vy = cy - ey, vz = cz - ez;
+            float yaw = (float) Math.toDegrees(Math.atan2(-vx, vz));
+            float pitch = (float) -Math.toDegrees(Math.atan2(vy, Math.sqrt(vx * vx + vz * vz)));
+            sp.teleportTo(level, ex, ey - sp.getEyeHeight(), ez, yaw, pitch);
         });
     }
 

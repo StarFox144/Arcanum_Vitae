@@ -5,14 +5,14 @@
    "kind": "mote",
    "sprite": "arcanum:block/arcane_violet",
    "from": [
-    0.25,
-    16.0,
-    0.4
+    1.325,
+    16.02,
+    6.9
    ],
    "to": [
-    1.25,
-    17.0,
-    1.4
+    2.325,
+    17.02,
+    7.9
    ],
    "rot45": true
   },
@@ -20,14 +20,14 @@
    "kind": "mote",
    "sprite": "arcanum:block/arcane_violet",
    "from": [
-    15.25,
-    17.0,
-    2.9
+    15.0,
+    17.02,
+    9.4
    ],
    "to": [
-    15.75,
-    17.5,
-    3.4
+    15.5,
+    17.52,
+    9.9
    ],
    "rot45": false
   },
@@ -35,14 +35,14 @@
    "kind": "mote",
    "sprite": "arcanum:block/arcane_violet",
    "from": [
-    8.0,
-    18.0,
-    14.3
+    8.412,
+    18.02,
+    9.1
    ],
    "to": [
-    9.0,
-    19.0,
-    15.3
+    9.412,
+    19.02,
+    10.1
    ],
    "rot45": true
   }

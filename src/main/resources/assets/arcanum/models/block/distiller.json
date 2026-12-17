@@ -7,5 +7,6 @@
   "textures": {
     "baked": "arcanum:block/baked/distiller",
     "particle": "arcanum:block/distiller_boiler"
-  }
+  },
+  "render_type": "minecraft:translucent"
 }

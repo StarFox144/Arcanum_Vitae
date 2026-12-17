@@ -5,14 +5,14 @@
    "kind": "spin",
    "sprite": "arcanum:block/ritual_matrix",
    "from": [
-    5.5,
-    5,
-    5.5
+    7.3,
+    4.2,
+    7.3
    ],
    "to": [
-    10.5,
-    11,
-    10.5
+    8.7,
+    5.2,
+    8.7
    ],
    "rot45": true,
    "glow": true
@@ -21,14 +21,62 @@
    "kind": "spin",
    "sprite": "arcanum:block/ritual_matrix",
    "from": [
-    6.5,
-    3.5,
-    6.5
+    6.6,
+    5.2,
+    6.6
    ],
    "to": [
-    9.5,
-    12.5,
-    9.5
+    9.4,
+    6.4,
+    9.4
+   ],
+   "rot45": true,
+   "glow": true
+  },
+  {
+   "kind": "spin",
+   "sprite": "arcanum:block/ritual_matrix",
+   "from": [
+    6.0,
+    6.4,
+    6.0
+   ],
+   "to": [
+    10.0,
+    9.6,
+    10.0
+   ],
+   "rot45": true,
+   "glow": true
+  },
+  {
+   "kind": "spin",
+   "sprite": "arcanum:block/ritual_matrix",
+   "from": [
+    6.6,
+    9.6,
+    6.6
+   ],
+   "to": [
+    9.4,
+    10.8,
+    9.4
+   ],
+   "rot45": true,
+   "glow": true
+  },
+  {
+   "kind": "spin",
+   "sprite": "arcanum:block/ritual_matrix",
+   "from": [
+    7.3,
+    10.8,
+    7.3
+   ],
+   "to": [
+    8.7,
+    11.8,
+    8.7
    ],
    "rot45": true,
    "glow": true
@@ -37,14 +85,14 @@
    "kind": "mote",
    "sprite": "arcanum:block/arcane_violet",
    "from": [
-    4.0,
-    14.5,
-    4.5
+    2.3,
+    14.2,
+    2.8
    ],
    "to": [
-    5.0,
-    15.5,
-    5.5
+    3.3,
+    15.2,
+    3.8
    ],
    "rot45": true
   },
@@ -52,14 +100,14 @@
    "kind": "mote",
    "sprite": "arcanum:block/arcane_violet",
    "from": [
-    11.5,
-    15.5,
-    7.0
+    13.2,
+    15.2,
+    5.3
    ],
    "to": [
-    12.0,
-    16.0,
-    7.5
+    13.7,
+    15.7,
+    5.8
    ],
    "rot45": false
   },
@@ -68,13 +116,13 @@
    "sprite": "arcanum:block/arcane_violet",
    "from": [
     8.0,
-    16.5,
-    11.5
+    16.2,
+    13.2
    ],
    "to": [
     9.0,
-    17.5,
-    12.5
+    17.2,
+    14.2
    ],
    "rot45": true
   },
@@ -82,14 +130,14 @@
    "kind": "mote",
    "sprite": "arcanum:block/arcane_violet",
    "from": [
-    5.5,
-    14.5,
-    10.0
+    3.8,
+    14.2,
+    11.7
    ],
    "to": [
-    6.0,
-    15.0,
-    10.5
+    4.3,
+    14.7,
+    12.2
    ],
    "rot45": false
   }

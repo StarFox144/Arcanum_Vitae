@@ -466,55 +466,125 @@ def ring(m, x0, y0, z0, x1, y1, z1, tex, out=0.25):
 
 # ---------- Партия 1: тигель, рунический верстак, ауральная стойка, алтарь, стол исследователя ----------
 
+# ---------- Круглые сосуды (п. 4.106): тела вращения из повёрнутых плит ----------
+# Модели устройств запекаются в OBJ (voxel.py), поэтому брусок можно повернуть на любой угол вокруг вертикали:
+# n плит на ярус дают настоящий круг, ярусы с разным радиусом — пузатый профиль.
+
+def radial(m, ang, frm, to, tex, faces=("north", "south", "east", "west", "up", "down"), c=(8, 8), **kw):
+    """Брусок, заданный вдоль +x от центра c (x — расстояние от оси), повёрнутый вокруг вертикали через центр
+    на ang градусов: 0 — восток, 90 — север, 180 — запад, 270 — юг."""
+    m.box(frm, to, tex, faces=faces, rot=("y", round(ang, 3), (c[0], frm[1], c[1])), **kw)
+
+
+def lathe(m, tiers, n=16, c=(8, 8), phase=0.0):
+    """Тело вращения: tiers — [(y0, y1, r_out, r_in, наружу, внутрь, верх, низ)], текстуры могут быть None.
+    Плита яруса — от r_in до r_out, наружная грань east, внутренняя west. Верх и низ у соседних плит поочерёдно
+    выше на 0,02: перекрытия плит у внутренней кромки не мерцают. Уступ к более узкому соседу (сверху или снизу)
+    закрывается гранью наружной текстуры сам — иначе в щель видно насквозь и корпус читается стопкой колец."""
+    for i, (y0, y1, ro, ri, out, inn, top, bot) in enumerate(tiers):
+        hw = ro * math.tan(math.pi / n) + 0.03
+        if not top and i + 1 < len(tiers) and tiers[i + 1][0] <= y1 + 0.01 and tiers[i + 1][2] < ro - 0.05:
+            top = out
+        if not bot and i > 0 and tiers[i - 1][1] >= y0 - 0.01 and tiers[i - 1][2] < ro - 0.05:
+            bot = out
+        for k in range(n):
+            odd = 0.02 * (k % 2)
+            faces = ("east",) + (("west",) if inn else ()) + (("up",) if top else ()) + (("down",) if bot else ())
+            tex = {"east": out, "west": inn, "up": top, "down": bot}
+            radial(m, phase + k * 360 / n, (c[0] + ri, y0 - odd, c[1] - hw), (c[0] + ro, y1 + odd, c[1] + hw), tex,
+                   faces=faces, c=c)
+
+
+def disc(m, y0, y1, r, tex, faces=("up",), c=(8, 8), tint=None):
+    """Круглая пластина без перекрытий (жидкость, дно): средний крест и четыре угла восьмиугольника радиуса r."""
+    a, b = r * 0.42, r * 0.78   # полуширина плеча креста, вынос углов
+    cx, cz = c
+    m.box((cx - a, y0, cz - r), (cx + a, y1, cz + r), tex, faces=faces, tint=tint)
+    m.box((cx - r, y0, cz - a), (cx - a, y1, cz + a), tex, faces=faces, tint=tint)
+    m.box((cx + a, y0, cz - a), (cx + r, y1, cz + a), tex, faces=faces, tint=tint)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            x0, x1 = sorted((cx + sx * a, cx + sx * b))
+            z0, z1 = sorted((cz + sz * a, cz + sz * b))
+            m.box((x0, y0, z0), (x1, y1, z1), tex, faces=faces, tint=tint)
+
+
+def hoop(m, x, cy, cz, rad, th, tex, n=10, axis="x"):
+    """Кольцо в вертикальной плоскости (ручка): n звеньев вокруг оси axis через (x, cy, cz)."""
+    seg = 2 * rad * math.tan(math.pi / n) + 0.05
+    for k in range(n):
+        ang = k * 360 / n
+        if axis == "x":
+            m.box((x - th / 2, cy + rad - th / 2, cz - seg / 2), (x + th / 2, cy + rad + th / 2, cz + seg / 2), tex,
+                  rot=("x", round(ang, 3), (x, cy, cz)))
+        else:
+            m.box((x - seg / 2, cy + rad - th / 2, cz - th / 2), (x + seg / 2, cy + rad + th / 2, cz + th / 2), tex,
+                  rot=("z", round(ang, 3), (x, cy, cz)))
+
+
+def radius_at(tiers, y):
+    """Внутренний радиус сосуда на высоте y (для уровня жидкости)."""
+    for (y0, y1, ro, ri, *_rest) in tiers:
+        if y0 <= y <= y1:
+            return ri
+    return tiers[-1][3]
+
+
 def crucible():
     t = iron(11, 2, 3)
     for x in range(1, 16, 4):
         t.rivet(x, 2, IRON)
         t.rivet(x, 11, IRON)
-    t.pattern(5, 4, ["#...#", ".#.#.", "..#..", ".#.#.", "#...#"], {"#": RUNE[1]})
     t.put(7, 6, RUNE[3])
     t.save("block/crucible_side")
     iron(12, 1, 2).save("block/crucible_inner")
     brass(13, "block/crucible_brass")
 
+    # Профиль котла (п. 4.106): круглое дно, пузо, латунный пояс с огоньками, сужение горла, загнутый венец.
+    S, I, B = "side", "inside", "brass"
+    tiers = [(3.4, 4.2, 4.2, 2.9, S, None, None, S), (4.2, 5.0, 5.3, 4.1, S, I, None, S), (5.0, 5.9, 6.2, 5.1, S, I, None, S),
+             (5.9, 6.9, 6.9, 5.9, S, I, None, S), (6.9, 8.1, 7.35, 6.4, S, I, None, None),
+             (8.1, 9.5, 7.75, 6.6, B, I, B, B), (9.5, 10.6, 7.35, 6.4, S, I, None, None),
+             (10.6, 11.6, 6.85, 5.9, S, I, None, None), (11.6, 12.5, 6.2, 5.3, S, I, None, None),
+             (12.5, 13.3, 5.7, 4.9, S, I, None, None), (13.3, 14.0, 6.3, 4.9, B, I, None, B),
+             (14.0, 14.8, 7.1, 5.1, B, I, B, B), (14.8, 15.2, 6.6, 5.5, B, I, B, None)]
+
     def build(name, level):
         m = Model({"particle": "arcanum:block/crucible_side", "side": "arcanum:block/crucible_side",
                    "inside": "arcanum:block/crucible_inner", "brass": "arcanum:block/crucible_brass",
                    "content": "minecraft:block/water_still"})
-        # Силуэт котла (п. 4.47): пузатое тело на высоких лапах, резкое сужение горла под широким латунным венцом.
-        tiers = [(4.5, 6, 5.8, 4.7, "side", False, True), (6, 7.5, 7.2, 6.0, "side", False, False),
-                 (7.5, 8.5, 7.9, 6.6, "brass", True, False), (8.5, 11, 8.0, 6.7, "side", False, False),
-                 (11, 12.5, 7.3, 6.1, "side", True, False), (12.5, 13.5, 6.4, 5.3, "side", True, False),
-                 (13.5, 15.2, 8.0, 6.7, "brass", True, False)]
-        for (y0, y1, arm, corner, side, top, down) in tiers:
-            pot_tier(m, y0, y1, arm, corner, side, "inside", top="brass" if side == "brass" else ("side" if top else None), down=down)
-        m.box((4, 5.5, 4), (12, 6, 12), "inside", faces=("up",))
-        # Высокие лапы: бедро под углом корпуса, «колено» наружу, латунный башмак.
-        for (sx, sz) in ((-1, -1), (1, -1), (-1, 1), (1, 1)):
-            cx, cz = 8 + sx * 4.5, 8 + sz * 4.5
-            m.box((cx - 1, 3, cz - 1), (cx + 1, 5.5, cz + 1), "side")
-            fx, fz = 8 + sx * 5.75, 8 + sz * 5.75
-            m.box((fx - 1, 1, fz - 1), (fx + 1, 3.5, fz + 1), "side")
-            m.box((fx - 1.5, 0, fz - 1.5), (fx + 1.5, 1, fz + 1.5), "brass", cull=("down",))
-        # Ручки-кольца на ушках (восток и запад).
-        for (x0, x1, lx0, lx1) in ((-1.25, -0.25, -0.25, 0.5), (16.25, 17.25, 15.5, 16.25)):
-            m.box((lx0, 12, 7), (lx1, 13, 9), "brass")
-            m.box((x0, 12.5, 6), (x1, 13.25, 10), "brass")
-            m.box((x0, 9.75, 6), (x1, 12.5, 6.75), "brass")
-            m.box((x0, 9.75, 9.25), (x1, 12.5, 10), "brass")
-            m.box((x0, 9, 6), (x1, 9.75, 10), "brass")
-        # Носик на север.
-        m.box((6.5, 14.2, -0.8), (9.5, 15.2, 0.6), "brass")
-        m.box((7, 14.7, -1.6), (9, 15.2, -0.8), "brass")
-        # Светящиеся руны на поясе (север и юг) и рунный круг на земле между лапами.
-        arcane_rune(m, (5.5, 9, -0.3), (10.5, 10.5, 0), "violet")
-        arcane_rune(m, (5.5, 9, 16), (10.5, 10.5, 16.3), "violet")
-        glow_box(m, (3.5, 0.05, 3.5), (12.5, 0.15, 12.5), arcane_key(m, "rune_violet"), faces=("up",), full_uv=True)
+        lathe(m, tiers)
+        disc(m, 3.4, 4.25, 3.1, "inside", faces=("up", "down"))          # дно полости и низ котла
+        # Латунные заклёпки по пузу (два ряда, вразбежку) и огоньки-кабошоны на поясе.
+        for k in range(16):
+            a = k * 22.5 + 11.25
+            y = 7.2 if k % 2 == 0 else 10.0
+            r = 7.35 if k % 2 == 0 else 7.35
+            radial(m, a, (8 + r - 0.05, y, 7.65), (8 + r + 0.3, y + 0.7, 8.35), B, faces=("east", "up", "down", "north", "south"))
+        for k in range(8):  # камни в латунных оправах (голый светящийся брусок читался белым окошком)
+            radial(m, k * 45 + 22.5, (8 + 7.7, 8.35, 7.4), (8 + 7.95, 9.25, 8.6), B, faces=("east", "up", "down", "north", "south"))
+            glow_box(m, (8 + 7.95, 8.6, 7.7), (8 + 8.15, 9.0, 8.3), arcane_key(m, "violet"),
+                     rot=("y", k * 45 + 22.5, (8, 8.6, 8)), faces=("east", "up", "down", "north", "south"))
+        # Лапы-когти по диагоналям: бедро от днища, латунное колено, голень, когтистая ступня.
+        for ang in (45, 135, 225, 315):
+            radial(m, ang, (8 + 3.6, 3.0, 7.1), (8 + 5.4, 5.2, 8.9), S, faces=("east", "north", "south", "down", "up"))
+            radial(m, ang, (8 + 5.0, 2.2, 6.95), (8 + 6.6, 3.6, 9.05), B)
+            radial(m, ang, (8 + 5.5, 0.9, 7.2), (8 + 6.7, 2.3, 8.8), S, faces=("east", "west", "north", "south"))
+            radial(m, ang, (8 + 4.9, 0.0, 6.6), (8 + 7.4, 1.0, 9.4), B)
+            for dz in (-1.0, 0.0, 1.0):  # три когтя вперёд
+                radial(m, ang, (8 + 7.4, 0.0, 7.7 + dz), (8 + 8.3, 0.55, 8.3 + dz), B, faces=("east", "up", "north", "south"))
+        # Ушки на востоке и западе и кольца-ручки в плоскости стенки.
+        for ang, x in ((0, 8 + 7.9), (180, 8 - 7.9)):
+            radial(m, ang, (8 + 6.6, 10.9, 7.2), (8 + 7.9, 12.1, 8.8), B)
+            hoop(m, x, 10.2, 8, 1.55, 0.55, B)
+        # Носик на север: желобок из дна и двух бортиков, выходит из венца.
+        radial(m, 90, (8 + 6.6, 14.0, 6.6), (8 + 9.0, 14.45, 9.4), B)
+        radial(m, 90, (8 + 6.6, 14.45, 6.6), (8 + 8.8, 15.2, 7.1), B)
+        radial(m, 90, (8 + 6.6, 14.45, 8.9), (8 + 8.8, 15.2, 9.4), B)
         if level:
             h = {1: 8, 2: 10.5, 3: 13.5}[level]
-            m.box((4, h, 4), (12, h, 12), "content", faces=("up",), tint=0)
-            for (bx, bz, bs) in ((5.5, 6, 1), (9.5, 8.5, 0.75), (7, 10, 0.5)):
-                m.box((bx, h, bz), (bx + bs, h + bs * 0.75, bz + bs), "content", faces=("up", "north", "south", "east", "west"), tint=0)
+            r = radius_at(tiers, h) + 0.35
+            disc(m, h - 0.1, h, r, "content", tint=0)
         arcane_motes(m, "violet", 3, above=0.8)
         m.write(name)
 
@@ -689,8 +759,13 @@ def table_frame(m, side, top_y0, top_y1, leg, top_tex):
           faces=faces, cull=("north", "south"))
     lx = 13 - (0 if leg == 2 else 1) if side else 1
     for z in (1, 16 - 1 - leg):
-        m.box((lx, 0, z), (lx + leg, top_y0, z + leg), "leg", faces=SIDES + ("down",), cull=("down",))
-        m.box((lx - 0.25, 0, z - 0.25), (lx + leg + 0.25, 1.5, z + leg + 0.25), "brass", faces=SIDES + ("up",))
+        # п. 4.106: точёная ножка — латунная пята, валик, перехват, долгий ствол, латунное кольцо под столешницей
+        r, c = leg / 2, (lx + leg / 2, z + leg / 2)
+        lathe(m, [(0.0, 1.2, r + 0.35, 0.0, "brass", None, "brass", "brass"),
+                  (1.2, 2.0, r * 0.72, 0.0, "leg", None, None, None), (2.0, 5.0, r * 1.02, 0.0, "leg", None, None, None),
+                  (5.0, 5.9, r * 0.66, 0.0, "leg", None, None, None), (5.9, top_y0 - 2.4, r * 0.86, 0.0, "leg", None, None, None),
+                  (top_y0 - 2.4, top_y0 - 1.6, r * 1.1, 0.0, "brass", None, "brass", "brass"),
+                  (top_y0 - 1.6, top_y0, r * 0.95, 0.0, "leg", None, None, None)], n=8, c=c)
     m.box((lx, 3, 1 + leg), (lx + leg, 4, 15 - leg), "leg")
     m.box((0 if side else lx + leg, 3, 13), (lx if side else 16, 4, 14), "leg")
     for z in (-0.25, 13.75):
@@ -726,88 +801,136 @@ def aural_stand():
     m = Model({"particle": "arcanum:block/dark_stone", "stone": "arcanum:block/dark_stone",
                "brass": "arcanum:block/crucible_brass", "wood": "arcanum:block/dark_planks_vertical",
                "crystal": "arcanum:block/aural_crystal"})
-    round_prism(m, 8, 8, 6.2, 0, 2, "stone", cull=("down",))
-    round_prism(m, 8, 8, 5.2, 2, 3, "stone")
-    m.box((6, 3, 6), (10, 13, 10), "wood", faces=SIDES)
-    ring(m, 6, 4, 6, 10, 5, 10, "brass")
-    ring(m, 6, 11, 6, 10, 12, 10, "brass")
-    # Латунная чаша и кристаллы-зубцы, между которыми парит посох.
-    m.box((4, 13, 4), (12, 14, 12), "brass")
-    m.box((5, 14, 5), (11, 14.5, 11), "crystal", faces=("up",) + SIDES)
-    for x, z in ((4, 4), (11, 4), (4, 11), (11, 11)):
-        m.box((x, 14, z), (x + 1, 16.5, z + 1), "crystal", rot=("y", 45, (x + 0.5, 15, z + 0.5)))
-    stand_details(m)
+    # Силуэт (п. 4.106): круглое каменное основание ступенями, точёная деревянная стойка с латунными кольцами и
+    # спиралью латунной проволоки, латунная чаша-колыбель с кристальной подушкой, четыре кристалла-зубца наружу.
+    lathe(m, [(0.0, 1.0, 6.6, 4.6, "stone", None, "stone", "stone"), (1.0, 2.0, 5.7, 3.8, "stone", None, "stone", None),
+              (2.0, 2.8, 4.5, 2.6, "stone", None, "stone", None)])
+    disc(m, 0.0, 2.8, 4.8, "stone", faces=("up", "down"))
+    for (sx, sz) in ((-1, -1), (1, -1), (-1, 1), (1, 1)):   # латунные башмаки по диагоналям
+        ang = math.degrees(math.atan2(-sz, sx))
+        radial(m, ang, (8 + 5.2, 0.0, 7.0), (8 + 7.2, 1.6, 9.0), "brass")
+    lathe(m, [(2.8, 12.4, 1.75, 0.0, "wood", None, None, None), (2.8, 3.6, 2.3, 0.0, "wood", None, "wood", None),
+              (3.6, 4.2, 2.25, 1.2, "brass", None, "brass", "brass"), (7.6, 8.2, 2.25, 1.2, "brass", None, "brass", "brass"),
+              (11.4, 12.0, 2.25, 1.2, "brass", None, "brass", "brass")], n=12)
+    for k in range(22):   # спираль латунной проволоки вокруг стойки
+        a, y = k * 38.0, 4.5 + k * 0.31
+        radial(m, a, (8 + 1.7, y, 7.75), (8 + 2.05, y + 0.42, 8.25), "brass", faces=("east", "up", "down", "north", "south"))
+    lathe(m, [(12.4, 13.0, 3.1, 0.0, "brass", None, None, "brass"), (13.0, 13.9, 4.7, 3.7, "brass", "brass", "brass", "brass")])
+    disc(m, 13.0, 13.55, 3.9, "crystal", faces=("up",))
+    for ang in (0, 90, 180, 270):   # кристаллы-зубцы, чуть наклонены наружу
+        if ang in (0, 180):
+            s = 1 if ang == 0 else -1
+            cx = 8 + s * 4.15
+            m.box((cx - 0.5, 13.4, 7.5), (cx + 0.5, 16.6, 8.5), "crystal", rot=("z", -s * 16, (cx, 13.4, 8)))
+        else:
+            s = -1 if ang == 90 else 1
+            cz = 8 + s * 4.15
+            m.box((7.5, 13.4, cz - 0.5), (8.5, 16.6, cz + 0.5), "crystal", rot=("x", s * 16, (8, 13.4, cz)))
+    arcane_motes(m, "cyan", 3, above=0.5)
     m.write("aural_stand")
 
 
 def altar():
     # Пьедестал: светлый камень с латунной вставкой, руна на верхней плите.
+    # п. 4.106: камень без латунной вставки — середина текстуры стоит на каждой плите тела вращения, и вставка
+    # выстраивалась вокруг колонны жёлтыми полосами.
     t = Tex(51)
     t.noise(PALE, 2, 3)
     for x in range(16):
         t.put(x, 0, PALE[5])
         t.put(x, 15, PALE[0])
-    for y in range(4, 12):
-        t.put(0, y, PALE[1])
-    t.rect(6, 5, 10, 11, BRASS[3])
-    t.frame(6, 5, 10, 11, BRASS[5], BRASS[1])
     t.save("block/altar_pedestal_side")
+    # Верх — круговой: латунное кольцо, кольцо фиолетовых рунных точек, светлое сердце (ромбы «шахматкой» ушли).
     t = Tex(52)
     t.noise(PALE, 3, 4)
-    t.frame(0, 0, 16, 16, PALE[5], PALE[1])
-    t.frame(2, 2, 14, 14, BRASS[4], BRASS[2])
-    t.pattern(4, 4, ["...##...",
-                     "..#..#..",
-                     ".#.##.#.",
-                     "#.#..#.#",
-                     "#.#..#.#",
-                     ".#.##.#.",
-                     "..#..#..",
-                     "...##..."], {"#": RUNE[2]})
+    for y in range(16):
+        for x in range(16):
+            d, a = math.hypot(x - 7.5, y - 7.5), math.atan2(y - 7.5, x - 7.5)
+            if 6.0 <= d < 6.9:
+                t.put(x, y, BRASS[3])   # ровно: плиты ступеней берут кусок у края, полутона давали штрихи
+            elif 4.0 <= d < 4.8 and int((a + math.pi) / (math.pi / 6) + 0.5) % 2 == 0:
+                t.put(x, y, RUNE[2])
+            elif d < 1.6:
+                t.put(x, y, RUNE[3] if d < 0.8 else RUNE[1])
+            elif d < 2.3:
+                t.put(x, y, PALE[1])
     t.save("block/altar_pedestal_top")
     m = Model({"particle": "arcanum:block/altar_pedestal_side", "side": "arcanum:block/altar_pedestal_side",
                "top": "arcanum:block/altar_pedestal_top", "brass": "arcanum:block/crucible_brass"})
-    # Силуэт (п. 4.48): две ступени, стройная колонна с рунами, латунное кольцо, капитель, верхняя плита;
-    # угловые обелиски с кристаллами; парящее золотое кольцо над плитой.
-    m.box((1, 0, 1), (15, 1.5, 15), {f: "side" for f in SIDES} | {"up": "top", "down": "top"}, cull=("down",))
-    m.box((2.5, 1.5, 2.5), (13.5, 3, 13.5), {f: "side" for f in SIDES} | {"up": "top"}, faces=SIDES + ("up",))
-    round_prism(m, 8, 8, 3.2, 3, 9.5, "side", faces=SIDES)
-    round_prism(m, 8, 8, 3.7, 4.25, 5, "brass", faces=SIDES)
-    m.box((3.5, 9.5, 3.5), (12.5, 10.5, 12.5), {f: "side" for f in SIDES} | {"down": "top"}, faces=SIDES + ("down",))
-    m.box((2, 10.5, 2), (14, 12, 14), {f: "side" for f in SIDES} | {"up": "top", "down": "top"})
-    arcane_rune(m, (6.75, 5.75, 4.55), (9.25, 8.75, 4.8), "gold")
-    arcane_rune(m, (6.75, 5.75, 11.2), (9.25, 8.75, 11.45), "gold")
-    arcane_rune(m, (4.55, 5.75, 6.75), (4.8, 8.75, 9.25), "gold")
-    arcane_rune(m, (11.2, 5.75, 6.75), (11.45, 8.75, 9.25), "gold")
-    for (x, z) in ((1.5, 1.5), (13, 1.5), (1.5, 13), (13, 13)):
-        m.box((x, 1.5, z), (x + 1.5, 5.5, z + 1.5), "side")
-        m.box((x - 0.25, 1.5, z - 0.25), (x + 1.75, 2.25, z + 1.75), "brass")
-        glow_box(m, (x + 0.25, 5.5, z + 0.25), (x + 1.25, 7, z + 1.25), arcane_key(m, "gold"), rot=("y", 45, (x + 0.75, 6.25, z + 0.75)))
-        fx_spin(m)
+    # Силуэт (п. 4.106): круглые ступени, колонна с каннелюрами (желобки — плиты через одну глубже), латунные
+    # кольца, капитель чашей, круглая плита; по диагоналям — тумбы с парящими кристаллами, над плитой — кольцо.
+    lathe(m, [(0.0, 1.2, 7.4, 5.6, "side", None, "top", "top"), (1.2, 2.4, 6.3, 4.6, "side", None, "top", None),
+              (9.4, 10.2, 4.3, 2.2, "side", None, None, "top"), (10.2, 11.0, 5.7, 3.4, "side", None, None, "top"),
+              (11.0, 12.0, 6.9, 4.8, "side", None, "top", "top")])
+    disc(m, 0.0, 2.4, 5.8, "top", faces=("up", "down"))
+    disc(m, 9.4, 12.0, 5.0, "top", faces=("up", "down"))
+    for k in range(16):   # каннелюры
+        r = 3.1 if k % 2 == 0 else 2.75
+        hw = 3.1 * math.tan(math.pi / 16) + 0.03
+        radial(m, k * 22.5, (8 + 1.6, 2.4, 8 - hw), (8 + r, 9.4, 8 + hw), "side", faces=("east",))
+    lathe(m, [(2.4, 3.0, 3.6, 2.4, "brass", None, "brass", "brass"), (8.8, 9.4, 3.6, 2.4, "brass", None, "brass", "brass"),
+              (5.6, 6.0, 3.35, 2.4, "brass", None, "brass", "brass")])
+    # светящийся золотой поясок на колонне (рунные плашки на четырёх сторонах читались жёлтыми полосами-окнами)
+    start = len(m.elements)
+    lathe(m, [(7.2, 7.6, 3.2, 2.6, "gold_band", None, "gold_band", "gold_band")])
+    for e in m.elements[start:]:
+        e["shade"] = False
+        e["neoforge_data"] = dict(GLOW)
+    m.data["textures"]["gold_band"] = "arcanum:block/arcane_gold"
+    for ang in (45, 135, 225, 315):   # приземистые тумбы по диагоналям, над каждой парит острый кристалл
+        c = (8 + 6.2 * math.cos(math.radians(ang)), 8 - 6.2 * math.sin(math.radians(ang)))
+        lathe(m, [(1.2, 1.9, 1.35, 0.0, "brass", None, "brass", None), (1.9, 3.0, 1.1, 0.0, "side", None, None, None),
+                  (3.0, 3.5, 1.35, 0.0, "brass", None, "brass", "brass")], n=8, c=c)
+        hover_crystal(m, c[0], 5.0, c[1], 0.9, arcane_key(m, "gold"))
     arcane_ring(m, 13.5, 6.5, "gold")
     arcane_motes(m, "gold", 2, above=2.0)
     m.write("altar_pedestal")
 
-    # Матрица: парящий кристалл в латунных кольцах.
-    crystal(53, CRYSTAL, "block/ritual_matrix")
+    # Матрица: парящий кристалл в латунных рожках. Грань кристалла (п. 4.106) — два треугольных фасета со светлым
+    # ребром по диагонали и бликом у вершины (полосатая текстура крупным столбом читалась занавесом).
+    t = Tex(53)
+    for y in range(16):
+        for x in range(16):
+            up = x + y < 15
+            c = mix(CRYSTAL[3], CRYSTAL[2], y / 15) if up else mix(CRYSTAL[2], CRYSTAL[1], y / 15)
+            if abs(x + y - 15) < 1:
+                c = CRYSTAL[4]
+            t.put(x, y, c)
+    for (x, y) in ((3, 2), (4, 2), (3, 3), (11, 9)):
+        t.put(x, y, CRYSTAL[5])
+    t.frame(0, 0, 16, 16, CRYSTAL[4], CRYSTAL[1])
+    t.save("block/ritual_matrix")
     m = Model({"particle": "arcanum:block/ritual_matrix", "c": "arcanum:block/ritual_matrix",
                "brass": "arcanum:block/crucible_brass", "stone": "arcanum:block/altar_pedestal_side",
                "top": "arcanum:block/altar_pedestal_top"}, render_type="minecraft:cutout")
-    # Силуэт (п. 4.48): каменная плита, четыре изогнутых латунных рожка держат кольцо, в нём — парящий
-    # светящийся кристалл и малые кристаллы вокруг.
-    m.box((3, 0, 3), (13, 1.5, 13), {f: "stone" for f in SIDES} | {"up": "top", "down": "top"}, cull=("down",))
-    m.box((4.5, 1.5, 4.5), (11.5, 2.25, 11.5), "brass")
-    for (sx, sz) in ((-1, -1), (1, -1), (-1, 1), (1, 1)):
-        for (a, y0, y1) in ((3.0, 2.25, 4.5), (4.0, 4.5, 7.5), (4.5, 7.5, 10.5), (3.75, 10.5, 12)):
-            x, z = 8 + sx * a, 8 + sz * a
-            m.box((x - 0.5, y0, z - 0.5), (x + 0.5, y1, z + 0.5), "brass")
-    m.box((3, 10.5, 3), (13, 11, 3.75), "brass")
-    m.box((3, 10.5, 12.25), (13, 11, 13), "brass")
-    m.box((3, 10.5, 3.75), (3.75, 11, 12.25), "brass")
-    m.box((12.25, 10.5, 3.75), (13, 11, 12.25), "brass")
-    glow_box(m, (5.5, 5, 5.5), (10.5, 11, 10.5), "c", rot=("y", 45, (8, 8, 8)))
-    glow_box(m, (6.5, 3.5, 6.5), (9.5, 12.5, 9.5), "c", rot=("y", 45, (8, 8, 8)))
-    fx_spin(m, 2)
+    # Силуэт (п. 4.106): круглая каменная плита, латунное кольцо-основа, четыре рожка тюльпаном — кверху
+    # раскрываются наружу (звенья по касательной к дуге); кольцо на рожках сбоку складывалось с ними в «дверную
+    # раму», его нет. Внутри парит двойная пирамида кристалла, ярусы крутятся вместе.
+    lathe(m, [(0.0, 1.0, 5.6, 3.6, "stone", None, "top", "top"), (1.0, 1.6, 4.6, 3.0, "stone", None, "top", None)])
+    disc(m, 0.0, 1.6, 3.9, "top", faces=("up", "down"))
+    lathe(m, [(1.6, 2.3, 3.8, 2.9, "brass", None, "brass", "brass")])
+    pts = [(3.3, 2.0), (3.85, 3.8), (4.2, 5.8), (4.5, 7.8), (5.0, 9.6), (5.7, 11.0), (6.5, 11.9)]
+    for side, axis in ((1, "z"), (-1, "z"), (1, "x"), (-1, "x")):
+        for (r0, y0), (r1, y1) in zip(pts, pts[1:]):
+            L = math.hypot(r1 - r0, y1 - y0) + 0.25
+            rm, ym = (r0 + r1) / 2, (y0 + y1) / 2
+            tilt = math.degrees(math.atan2(r1 - r0, y1 - y0))
+            if axis == "z":   # рожок на востоке или западе: дуга в плоскости xy, поворот вокруг z
+                cx = 8 + side * rm
+                m.box((cx - 0.45, ym - L / 2, 7.55), (cx + 0.45, ym + L / 2, 8.45), "brass", rot=("z", round(-side * tilt, 3), (cx, ym, 8)))
+            else:             # на севере или юге: дуга в плоскости zy, поворот вокруг x
+                cz = 8 + side * rm
+                m.box((7.55, ym - L / 2, cz - 0.45), (8.45, ym + L / 2, cz + 0.45), "brass", rot=("x", round(side * tilt, 3), (8, ym, cz)))
+        # навершие на конце рожка: латунный шарик и фиолетовый огонёк
+        if axis == "z":
+            m.box((8 + side * 6.6 - 0.6, 11.7, 7.4), (8 + side * 6.6 + 0.6, 12.7, 8.6), "brass")
+            glow_box(m, (8 + side * 6.6 - 0.3, 12.7, 7.7), (8 + side * 6.6 + 0.3, 13.2, 8.3), arcane_key(m, "violet"))
+        else:
+            m.box((7.4, 11.7, 8 + side * 6.6 - 0.6), (8.6, 12.7, 8 + side * 6.6 + 0.6), "brass")
+            glow_box(m, (7.7, 12.7, 8 + side * 6.6 - 0.3), (8.3, 13.2, 8 + side * 6.6 + 0.3), arcane_key(m, "violet"))
+    for (h, y0, y1) in ((0.7, 4.2, 5.2), (1.4, 5.2, 6.4), (2.0, 6.4, 9.6), (1.4, 9.6, 10.8), (0.7, 10.8, 11.8)):
+        glow_box(m, (8 - h, y0, 8 - h), (8 + h, y1, 8 + h), "c", rot=("y", 45, (8, 8, 8)), full_uv=True)
+    fx_spin(m, 5)
     matrix_details(m)
     m.write("ritual_matrix")
 
@@ -818,11 +941,14 @@ def research_table():
     t.save("block/research_table_wood")
     t = Tex(62)
     t.noise(PARCH, 3, 4)
-    hexes = ["..#.#.#..", ".#.#.#.#.", "#.#.#.#.#", ".#.#.#.#.", "..#.#.#.."]
-    t.pattern(3, 4, hexes, {"#": 0x6A5A40})
-    t.put(7, 6, RUNE[2])
-    t.put(5, 6, 0xE8572A)
-    t.put(9, 6, 0x3A8FD8)
+    # п. 4.106: чертёж — круг с вписанным кругом и три стихии точками на ободе (узор «#.#.#» читался шахматкой)
+    for y in range(16):
+        for x in range(16):
+            d = math.hypot(x - 7.5, y - 7.5)
+            if 5.0 <= d < 5.7 or 2.6 <= d < 3.1:
+                t.put(x, y, 0x6A5A40)
+    for (x, y, c) in ((7, 2, 0xE8572A), (8, 2, 0xE8572A), (3, 10, 0x3A8FD8), (12, 10, 0x6B8E3A), (7, 7, RUNE[2]), (8, 8, RUNE[2])):
+        t.put(x, y, c)
     t.frame(0, 0, 16, 16, PARCH[5], PARCH[1])
     t.save("block/research_table_top")
     tex = {"particle": "arcanum:block/research_table_wood", "top": "arcanum:block/research_table_wood",
@@ -922,127 +1048,221 @@ def ramp_from(color):
 
 
 def distiller():
-    # Топка: кирпич с раскалённой решёткой (строки 11–15 — это высота 0–6 у модели).
-    t = Tex(71)
+    # Перегонный куб (п. 4.106): круглая кирпичная топка с огненным зевом, медный котёл с куполом и манометром,
+    # шлем-аламбик, «лебединая шея» дугой к стеклянной колбе-приёмнику в углу.
+    t = Tex(71)   # кирпич топки: только кладка (решётка была на каждой плите барабана)
     t.noise(STONE, 2, 3)
     for y in range(16):
         for x in range(16):
             if y % 4 == 3 or (x + (4 if (y // 4) % 2 else 0)) % 8 == 7:
                 t.put(x, y, STONE[1])
-    t.rect(5, 11, 11, 15, 0x1A0C06)
-    for x in range(5, 11):
-        for y in range(12, 15):
-            if x % 2 == 1:
-                t.put(x, y, (0xE8572A, 0xF0A040, 0xC83A1A)[(x + y) % 3])
-    t.frame(4, 10, 12, 16, IRON[4], IRON[1])
+            elif y % 4 == 0:
+                t.put(x, y, STONE[4] if (x + y) % 3 else STONE[3])
     t.save("block/distiller_side")
     t = Tex(72)
     t.noise(STONE, 1, 2)
     t.save("block/distiller_bottom")
-    # Котёл: медь-латунь, заклёпки по швам, окошко-манометр.
-    t = Tex(73)
+    t = Tex(73)   # котёл: кованая медь, блики-вмятины, к низу темнее; без окошка (оно стояло на каждой плите)
     copper = [0x2A140C, 0x5A2E18, 0x8A4A26, 0xB0683A, 0xD08A52, 0xF0B888]
-    t.noise(copper, 3, 3)
-    for _ in range(18):
-        t.put(t.rnd.randrange(16), t.rnd.randrange(16), copper[t.rnd.choice((2, 4))])
-    for x in range(16):  # объём котла: блик у верха, тень у низа
-        t.put(x, 1, copper[5] if x % 5 else copper[4])
-        t.put(x, 13, copper[2])
-        t.put(x, 14, copper[1])
-        t.put(x, 15, copper[1])
-    for x in range(1, 16, 3):
-        t.rivet(x, 2, BRASS)
-        t.rivet(x, 9, BRASS)
-    t.rect(6, 4, 10, 8, 0x1A1A22)
-    t.frame(6, 4, 10, 8, BRASS[5], BRASS[2])
-    t.put(8, 5, 0xE8E8F0)
-    t.put(7, 6, 0xC83A3A)
+    t.noise(copper, 3, 4)
+    for _ in range(5):   # редкие мягкие блики (парные светлые и тёмные точки складывались в «заклёпки»)
+        x, y = t.rnd.randrange(16), t.rnd.randrange(16)
+        t.put(x, y, copper[4])
     t.save("block/distiller_boiler")
     t = brass(74)
-    t.rect(5, 5, 11, 11, 0x14100A)
-    t.frame(5, 5, 11, 11, BRASS[1], BRASS[5])
     t.save("block/distiller_top")
+    t = Tex(75)   # жар в зеве: снизу угли с жёлтыми искрами, кверху тёмно-красный
+    for y in range(16):
+        for x in range(16):
+            k = y / 15
+            base = mix(0x5A1408, 0xE8572A, k)
+            if y > 9 and t.rnd.random() < 0.35:
+                base = (0xF0A040, 0xFFD878, 0xE8572A)[t.rnd.randrange(3)]
+            t.put(x, y, base)
+    t.save("block/distiller_fire")
     m = Model({"particle": "arcanum:block/distiller_boiler", "fire": "arcanum:block/distiller_side",
                "stone": "arcanum:block/distiller_bottom", "boiler": "arcanum:block/distiller_boiler",
-               "top": "arcanum:block/distiller_top", "brass": "arcanum:block/crucible_brass",
-               "gauge": "arcanum:block/gauge", "iron": "arcanum:block/focus_forge_side", "glass": "arcanum:block/filter_glass"})
-    # Силуэт перегонного куба (п. 4.48): печь, пузатый котёл с куполом, высокий шлем-аламбик и «лебединая шея»
-    # к колбе-приёмнику на углу печи.
-    m.box((0, 0, 0), (16, 5, 16), {f: "fire" for f in SIDES} | {"up": "stone", "down": "stone"}, cull=SIDES + ("down",))
-    m.box((-0.25, 4.5, -0.25), (16.25, 5.25, 16.25), "brass", faces=SIDES + ("up", "down"))
-    glow_box(m, (5, 1, -0.15), (11, 3.75, 0), arcane_key(m, "gold"), faces=("north",))
-    round_prism(m, 7.5, 7.5, 5.4, 5.25, 6.5, "boiler", faces=SIDES)
-    round_prism(m, 7.5, 7.5, 6.2, 6.5, 11, "boiler", faces=SIDES)
-    round_prism(m, 7.5, 7.5, 6.5, 8.25, 9.25, "brass", faces=SIDES)
-    round_prism(m, 7.5, 7.5, 5.3, 11, 12.5, {f: "boiler" for f in SIDES} | {"up": "brass"}, faces=SIDES + ("up",))
-    round_prism(m, 7.5, 7.5, 3.6, 12.5, 14, "brass", faces=SIDES + ("up",))
-    round_prism(m, 7.5, 7.5, 2.0, 14, 17, {f: "boiler" for f in SIDES} | {"up": "brass"}, faces=SIDES + ("up",))
-    m.box((6, 17, 6), (9, 17.75, 9), "brass")
-    m.box((9.25, 15.75, 7), (13.25, 16.75, 8), "boiler")
-    m.box((12.5, 15.75, 8), (13.5, 16.75, 12.75), "boiler")
-    m.box((12.5, 10.5, 12), (13.5, 16, 13), "boiler")
-    m.box((6, 9.5, 1.0), (9, 12.5, 1.5), {"north": "gauge", "east": "brass", "west": "brass", "up": "brass", "down": "brass"},
-          faces=("north", "east", "west", "up", "down"))
-    glow_box(m, (11, 5.25, 10.75), (15, 8.5, 14.75), arcane_key(m, "violet"))
-    m.box((11.25, 8.5, 11), (14.75, 9.25, 14.5), "glass")
-    m.box((12.25, 9.25, 12), (13.75, 10.5, 13.5), "glass", faces=SIDES)
-    arcane_rune(m, (5.5, 6.75, 1.0), (9.5, 8.0, 1.3), "gold")
+               "brass": "arcanum:block/crucible_brass", "gauge": "arcanum:block/gauge",
+               "glass": "arcanum:block/essence_jar_glass", "gleam": "arcanum:block/essence_jar_gleam",
+               "flame": "arcanum:block/distiller_fire"}, render_type="minecraft:translucent")
+    B, Cu = "brass", "boiler"
+    # Топка: каменный цоколь, кирпичный барабан, латунный обод с заклёпками.
+    lathe(m, [(0.0, 0.7, 7.9, 0.0, "stone", None, "stone", "stone"), (0.7, 4.4, 7.4, 0.0, "fire", None, None, None),
+              (4.4, 5.1, 7.8, 0.0, B, None, B, B)])
+    for k in range(16):
+        radial(m, k * 22.5 + 11.25, (8 + 7.75, 4.55, 7.7), (8 + 8.0, 4.95, 8.3), B, faces=("east", "up", "north", "south"))
+    # Зев топки на севере: ступенчатая арка жара в латунной раме.
+    for (y0, y1, w) in ((0.9, 2.9, 1.7), (2.9, 3.5, 1.25), (3.5, 3.85, 0.7)):
+        glow_box(m, (8 + 7.42, y0, 8 - w), (8 + 7.5, y1, 8 + w), "flame", rot=("y", 90, (8, y0, 8)), faces=("east",))
+        v = lambda yy: round((3.9 - yy) / 3.0 * 16, 3)   # угли внизу зева, тёмный жар под сводом
+        m.elements[-1]["faces"]["east"]["uv"] = [round(8 - w * 4, 3), v(y1), round(8 + w * 4, 3), v(y0)]
+    for s in (-1, 1):
+        radial(m, 90, (8 + 7.35, 0.7, 8 + s * 1.7 - 0.25), (8 + 7.8, 3.3, 8 + s * 1.7 + 0.25), B)
+        radial(m, 90, (8 + 7.35, 3.3, 8 + s * 1.25 - 0.25), (8 + 7.8, 3.75, 8 + s * 1.25 + 0.25), B)
+    radial(m, 90, (8 + 7.35, 3.75, 8 - 1.0), (8 + 7.8, 4.15, 8 + 1.0), B)
+    # Котёл: пузо из ярусов, латунный пояс на плече, купол.
+    lathe(m, [(5.1, 5.8, 5.2, 0.0, Cu, None, None, Cu), (5.8, 6.8, 6.0, 0.0, Cu, None, None, None),
+              (6.8, 9.8, 6.4, 0.0, Cu, None, None, None), (9.8, 10.8, 6.0, 0.0, Cu, None, None, None),
+              (10.8, 11.3, 5.5, 0.0, Cu, None, None, None), (11.3, 11.8, 4.9, 0.0, Cu, None, None, None),
+              (11.8, 12.3, 4.1, 0.0, Cu, None, None, None), (12.3, 12.7, 3.2, 0.0, Cu, None, None, None),
+              (12.7, 13.0, 2.4, 0.0, Cu, None, None, None), (13.0, 13.3, 1.8, 0.0, Cu, None, Cu, None)])
+    lathe(m, [(9.8, 10.5, 6.25, 5.5, B, None, B, B)])
+    for k in range(12):
+        radial(m, k * 30 + 15, (8 + 6.2, 9.95, 7.75), (8 + 6.45, 10.35, 8.25), B, faces=("east", "up", "north", "south"))
+    # Манометр на пузе (север): круглая латунная оправа, циферблат под ней.
+    m.box((7.2, 7.5, 1.38), (8.8, 9.1, 1.5), {"north": "gauge"}, faces=("north",), uv={"north": [0, 0, 16, 16]})
+    hoop(m, 8, 8.3, 1.4, 1.0, 0.32, B, n=12, axis="z")
+    m.box((7.7, 9.3, 1.45), (8.3, 9.9, 1.9), B)
+    # Шлем-аламбик и навершие с огоньком.
+    lathe(m, [(13.3, 13.8, 1.7, 0.0, B, None, B, B)], n=12)
+    lathe(m, [(13.8, 14.4, 2.2, 0.0, Cu, None, None, Cu), (14.4, 15.6, 2.7, 0.0, Cu, None, None, None),
+              (15.6, 16.4, 2.4, 0.0, Cu, None, None, None), (16.4, 16.9, 1.6, 0.0, Cu, None, Cu, None)], n=12)
+    lathe(m, [(16.9, 17.3, 0.9, 0.0, B, None, B, B)], n=8)
+    glow_box(m, (7.65, 17.3, 7.65), (8.35, 17.9, 8.35), arcane_key(m, "gold"), rot=("y", 45, (8, 17.6, 8)))
+    # Предохранительный клапан на плече (запад): трубка и колпачок.
+    radial(m, 180, (8 + 3.5, 11.3, 7.6), (8 + 4.3, 13.5, 8.4), B)
+    radial(m, 180, (8 + 3.3, 13.5, 7.4), (8 + 4.5, 14.0, 8.6), B)
+    # «Лебединая шея»: медная трубка дугой от шлема к колбе (бусины вдоль кривой Безье в диагональной плоскости),
+    # два латунных хомута; колба-приёмник на латунной подставке в северо-восточном углу.
+    P = ((2.5, 15.0), (5.8, 16.8), (9.4, 14.2), (9.5, 7.9))
+    def bez(u):
+        a, b, c, d = (1 - u) ** 3, 3 * u * (1 - u) ** 2, 3 * u * u * (1 - u), u ** 3
+        return (a * P[0][0] + b * P[1][0] + c * P[2][0] + d * P[3][0], a * P[0][1] + b * P[1][1] + c * P[2][1] + d * P[3][1])
+    for i in range(29):
+        s, y = bez(i / 28)
+        tex, h = (B, 0.62) if i in (3, 19) else (Cu, 0.45)
+        radial(m, 45, (8 + s - h, y - h, 8 - h), (8 + s + h, y + h, 8 + h), tex)
+    fc = (round(8 + 9.5 * math.cos(math.radians(45)), 3), round(8 - 9.5 * math.sin(math.radians(45)), 3))
+    lathe(m, [(0.0, 0.7, 1.75, 0.0, B, None, B, B)], n=12, c=fc)
+    flask = [(0.7, 1.3, 1.25), (1.3, 3.1, 1.6), (3.1, 3.4, 1.6), (3.4, 4.4, 1.35), (4.4, 5.2, 0.85), (5.2, 7.4, 0.55)]
+    start = len(m.elements)   # светящийся дистиллят — ровно за плитами стекла (сортировка полупрозрачных граней)
+    glass_lathe(m, [(0.75, 1.3, 0.95), (1.3, 3.1, 1.3)], arcane_key(m, "violet"), n=12, c=fc, inner=False)
+    disc(m, 3.08, 3.1, 1.3, arcane_key(m, "violet"), c=fc)
+    for e in m.elements[start:]:
+        e["shade"] = False
+        e["neoforge_data"] = dict(GLOW)
+    glass_lathe(m, flask, "glass", n=12, c=fc, gleam="gleam", gleam_at=(2,))
+    lathe(m, [(7.2, 7.7, 0.8, 0.45, B, None, B, B)], n=12, c=fc)
     arcane_motes(m, "gold", 2, above=0.5)
     m.write("distiller")
 
 
 def filter_column():
     glass(81, "block/filter_glass")
-    for name, pal, seed in (("block/filter_media", None, 82), ("block/filter_media_clogged", None, 83)):
+    for name, seed in (("block/filter_media", 82), ("block/filter_media_clogged", 83)):
+        # Слои засыпки (п. 4.106): видимая полоса v 4…13 — сверху песок с галькой, посередине фиолетовая крошка
+        # с искрами, внизу уголь; границы слоёв волнистые.
         t = Tex(seed)
         clogged = "clogged" in name
-        layers = ([0x2A2A2E, 0x3A3A40], [0xC8B48A, 0xB09C72], [0x6A48B0, 0x9A6CE0], [0x2A2A2E, 0x3A3A40])
         for y in range(16):
-            layer = layers[(y // 4) % 4]
             for x in range(16):
-                c = layer[t.rnd.randint(0, 1)]
+                wave = 0.6 * math.sin(x * 0.9 + seed)
+                if y + wave < 7.3:
+                    c = (0xC8B48A, 0xB09C72, 0xD8C8A0)[t.rnd.randrange(3)]
+                    if t.rnd.random() < 0.12:
+                        c = 0x8A7A62
+                elif y + wave < 10.8:
+                    c = (0x6A48B0, 0x7A58C0, 0x5A3AA0)[t.rnd.randrange(3)]
+                    if t.rnd.random() < 0.1:
+                        c = 0xD8C8FF
+                else:
+                    c = (0x2A2A2E, 0x3A3A40, 0x22222A)[t.rnd.randrange(3)]
+                    if t.rnd.random() < 0.08:
+                        c = 0x5A5A66
                 if clogged:
-                    c = mix(c, (0x3A1A40, 0x241228)[t.rnd.randint(0, 1)], 0.75)
+                    c = mix(c, (0x3A1A40, 0x241228)[t.rnd.randint(0, 1)], 0.7)
                 t.put(x, y, c)
         if clogged:
             for _ in range(10):
                 t.put(t.rnd.randrange(16), t.rnd.randrange(16), 0x7A2A8A)
         t.save(name)
-    t = brass(84)
-    t.rect(4, 4, 12, 12, BRASS[1])
-    for y in range(4, 12):
-        for x in range(4, 12):
-            if (x + y) % 2 == 0:
+    t = brass(84)   # сито в воронке: тёмная середина, к краю светлее, одно кольцо прорезей (шахматка читалась сеткой)
+    for y in range(16):
+        for x in range(16):
+            d = math.hypot(x - 7.5, y - 7.5)
+            if d < 3.0:
+                t.put(x, y, mix(0x0E0A06, 0x2A1E10, d / 3.0))
+            elif 3.6 <= d < 4.2:
                 t.put(x, y, 0x14100A)
-    t.frame(3, 3, 13, 13, BRASS[5], BRASS[2])
+            elif d < 5.0:
+                t.put(x, y, BRASS[1])
     t.save("block/filter_column_top")
     for name, media in (("filter_column", "filter_media"), ("filter_column_clogged", "filter_media_clogged")):
-        m = Model({"particle": "arcanum:block/filter_column_top", "glass": "arcanum:block/filter_glass",
-                   "media": "arcanum:block/" + media, "brass": "arcanum:block/crucible_brass",
-                   "top": "arcanum:block/filter_column_top"}, render_type="minecraft:translucent")
-        # Силуэт (п. 4.48): широкое основание с краном, стеклянная колонна со слоями и светящимся пояском, воронка,
-        # расширяющаяся кверху, рунные столбики по углам с кристаллами.
-        round_prism(m, 8, 8, 6.6, 0, 1.5, {f: "brass" for f in SIDES} | {"up": "top", "down": "top"}, cull=("down",))
-        round_prism(m, 8, 8, 5.2, 1.5, 3, {f: "brass" for f in SIDES} | {"up": "top"}, faces=SIDES + ("up",))
-        round_prism(m, 8, 8, 4.1, 3, 11.5, "media", faces=SIDES)
-        round_prism(m, 8, 8, 4.6, 3, 11.5, "glass", faces=SIDES)
-        round_prism(m, 8, 8, 4.9, 6.75, 7.75, "brass", faces=SIDES)
-        arcane_ring(m, 7.0, 5.4, "cyan", t=0.5)
-        round_prism(m, 8, 8, 5.0, 11.5, 12.5, "brass", faces=SIDES + ("down",))
-        round_prism(m, 8, 8, 6.2, 12.5, 14, "brass", faces=SIDES)
-        round_prism(m, 8, 8, 7.0, 14, 15, {f: "brass" for f in SIDES} | {"up": "top", "down": "brass"})
-        m.box((7, 1.5, -0.5), (9, 2.5, 3), "brass")
-        m.box((7.25, 0.5, -0.75), (8.75, 1.5, 0.25), "brass")
-        for (x, z) in ((1.25, 1.25), (13.75, 1.25), (1.25, 13.75), (13.75, 13.75)):
-            m.box((x, 1.5, z), (x + 1, 12.5, z + 1), "brass")
-            glow_box(m, (x, 12.5, z), (x + 1, 14, z + 1), arcane_key(m, "cyan"), rot=("y", 45, (x + 0.5, 13.25, z + 0.5)))
-            fx_spin(m)
+        m = Model({"particle": "arcanum:block/filter_column_top", "glass": "arcanum:block/essence_jar_glass",
+                   "gleam": "arcanum:block/essence_jar_gleam", "media": "arcanum:block/" + media,
+                   "brass": "arcanum:block/crucible_brass", "top": "arcanum:block/filter_column_top"},
+                  render_type="minecraft:translucent")
+        B = "brass"
+        # Круглое латунное основание-поддон, стеклянная колонна со слоями засыпки, пояс, воронка с ситом.
+        lathe(m, [(0.0, 0.9, 7.2, 0.0, B, None, B, B), (0.9, 1.6, 6.4, 0.0, B, None, None, None),
+                  (1.6, 3.0, 5.4, 0.0, B, None, "top", None)])
+        glass_lathe(m, [(3.0, 11.5, 4.35)], "media", inner=False)   # за плитами стекла — тот же угол и высота
+        glass_lathe(m, [(3.0, 11.5, 4.7)], "glass", gleam="gleam")
+        lathe(m, [(6.9, 7.6, 5.0, 4.5, B, None, B, B)])
+        for k in range(8):
+            radial(m, k * 45 + 22.5, (8 + 4.95, 7.05, 7.75), (8 + 5.2, 7.45, 8.25), B, faces=("east", "up", "north", "south"))
+        lathe(m, [(11.5, 12.4, 5.0, 4.2, B, B, None, B), (12.4, 13.4, 6.0, 5.0, B, B, None, None),
+                  (13.4, 14.6, 6.9, 6.0, B, B, None, None), (14.6, 15.0, 7.15, 6.1, B, B, B, None)])
+        disc(m, 11.5, 11.7, 4.6, "top", faces=("up",))
+        # Кран на севере: труба из поддона, носик вниз, маховичок.
+        radial(m, 90, (8 + 5.0, 1.7, 7.45), (8 + 7.4, 2.55, 8.55), B)
+        radial(m, 90, (8 + 6.75, 0.8, 7.55), (8 + 7.6, 1.7, 8.45), B)
+        radial(m, 90, (8 + 5.85, 2.55, 7.8), (8 + 6.25, 3.0, 8.2), B)
+        disc(m, 3.0, 3.25, 0.75, B, faces=("up", "down", "north", "south", "east", "west"), c=(8, 8 - 6.05))
+        # Точёные латунные стойки по углам, с поясками, — на них вращаются кристаллы.
+        for (x, z) in ((1.75, 1.75), (14.25, 1.75), (1.75, 14.25), (14.25, 14.25)):
+            lathe(m, [(0.0, 0.9, 1.0, 0.0, B, None, B, B), (0.9, 11.6, 0.5, 0.0, B, None, None, None),
+                      (11.6, 12.3, 0.9, 0.0, B, None, B, B)], n=8, c=(x, z))
+            for y in (4.0, 8.0):
+                lathe(m, [(y, y + 0.5, 0.75, 0.0, B, None, B, B)], n=8, c=(x, z))
+            hover_crystal(m, x, 13.9, z, 0.85, arcane_key(m, "cyan"))
+        arcane_ring(m, 7.25, 5.6, "cyan", t=0.5)
         arcane_motes(m, "cyan", 2, above=1.0)
         m.write(name)
 
 
+def hover_crystal(m, x, y, z, s, key, spin=True):
+    """Парящий кристалл двойной пирамидой (п. 4.106): нижнее острие, пояс, верхнее острие — повёрнуты на 45° вокруг
+    общей оси; у анимированных устройств крутятся и качаются вместе. Светящийся кубик прямо на тонкой стойке
+    читался свечкой, острый кристалл с зазором над стойкой — кристаллом."""
+    # пять ярусов ромбом: из трёх (узкий — широкий — узкий) сбоку складывался крестик «+»
+    tiers = ((0.16, -1.15, -0.8), (0.34, -0.8, -0.4), (0.52, -0.4, 0.4), (0.34, 0.4, 0.85), (0.16, 0.85, 1.3))
+    for (w, y0, y1) in tiers:
+        glow_box(m, (x - w * s, y + y0 * s, z - w * s), (x + w * s, y + y1 * s, z + w * s), key,
+                 rot=("y", 45, (x, y, z)), full_uv=True)
+    if spin:
+        fx_spin(m, len(tiers))
+
+
+def glass_lathe(m, tiers, tex, n=16, c=(8, 8), tint=None, inner=True, gleam=None, gleam_at=(4, 5)):
+    """Стеклянное тело вращения (п. 4.106): плиты нулевой толщины — наружная грань east и (inner) внутренняя west
+    в той же плоскости; ширина ровно по стороне многоугольника, так что полупрозрачные грани не перекрываются.
+    tiers — [(y0, y1, r)]; gleam — текстура блика на плитах gleam_at (вертикальная полоса света)."""
+    for i, (y0, y1, r) in enumerate(tiers):
+        hw = r * math.tan(math.pi / n) + 0.004
+        for k in range(n):
+            t = gleam if gleam and k in gleam_at else tex
+            faces = ("east", "west") if inner else ("east",)
+            radial(m, k * 360 / n, (c[0] + r, y0, c[1] - hw), (c[0] + r, y1, c[1] + hw), t, faces=faces, c=c, tint=tint)
+        # уступ к следующему ярусу — кольцо стекла сверху (сужение) или снизу (расширение), без щели
+        if i + 1 < len(tiers):
+            r2 = tiers[i + 1][2]
+            if abs(r2 - r) > 0.2:
+                lo, hi = sorted((r, r2))
+                hw2 = hi * math.tan(math.pi / n) + 0.004
+                for k in range(n):
+                    radial(m, k * 360 / n, (c[0] + lo, y1, c[1] - hw2), (c[0] + hi, y1, c[1] + hw2), tex,
+                           faces=("up", "down") if inner else (("up",) if r2 < r else ("down",)), c=c, tint=tint)
+
+
 def jars():
     glass(91, "block/essence_jar_glass", gleam=(5, 6))
+    t = Tex(95)   # блик стекла (п. 4.106): светлая полоса, к краям мягче
+    for y in range(t.W):
+        for x in range(t.W):
+            d = abs(x - (t.W - 1) / 2) / (t.W / 2)
+            t.fput(x, y, GLASS[2], int(170 - 90 * d))
+    t.save("block/essence_jar_gleam")
     t = Tex(92)
     cork = [0x5A3E22, 0x7A5632, 0x9A7044, 0xB48A58, 0xC8A070, 0xDCB888]
     t.noise(cork, 1, 3)
@@ -1056,27 +1276,59 @@ def jars():
     t.save("block/essence_jar_liquid")
     t = Tex(94)
     t.noise(PARCH, 3, 4)
-    t.frame(0, 0, 16, 16, PARCH[5], PARCH[1])
-    t.pattern(6, 6, ["#.#", ".#.", "#.#"], {"#": 0x3B2F20})
+    # Ярлык (п. 4.106) — полоса v 4…11 растянута по трём плитам пуза: пергамент с тёмной каймой и одной
+    # фиолетовой каплей посередине (капля в круге читалась значком «скачать», узор «#.#» — крестиком).
+    t.frame(0, 4, 16, 11, PARCH[5], PARCH[1])
+    for (x, y, c) in ((7, 5, 0x5A3A8A), (8, 5, 0x5A3A8A), (7, 6, 0x5A3A8A), (8, 6, 0x6A4A9A),
+                      (6, 7, 0x4A2E78), (7, 7, 0xA888E0), (8, 7, 0x7A58B8), (9, 7, 0x4A2E78),
+                      (6, 8, 0x4A2E78), (7, 8, 0x7A58B8), (8, 8, 0x6A4AA8), (9, 8, 0x4A2E78),
+                      (7, 9, 0x3A2460), (8, 9, 0x3A2460)):
+        t.put(x, y, c)
     t.save("block/jar_label")
+    wax = Tex(96)
+    wax.noise([0x5A1420, 0x701A28, 0x882230, 0xA02C3A, 0xB83A48, 0xCC5060], 2, 4)
+    wax.save("block/jar_wax")
+    # Профиль колбы (п. 4.106): пузо, плечо, горло; радиусы — по наружной стенке.
+    body = [(1.0, 1.8, 4.8), (1.8, 3.0, 5.3), (3.0, 7.0, 5.55), (7.0, 8.2, 5.3), (8.2, 9.2, 4.75), (9.2, 9.9, 3.9),
+            (9.9, 10.5, 3.0), (10.5, 12.6, 2.4)]
     for fill in range(9):
         m = Model({"particle": "arcanum:block/essence_jar_glass", "glass": "arcanum:block/essence_jar_glass",
+                   "gleam": "arcanum:block/essence_jar_gleam",
                    "lid": "arcanum:block/essence_jar_lid", "liquid": "arcanum:block/essence_jar_liquid",
-                   "brass": "arcanum:block/crucible_brass", "label": "arcanum:block/jar_label"},
+                   "brass": "arcanum:block/crucible_brass", "label": "arcanum:block/jar_label", "wax": "arcanum:block/jar_wax"},
                   render_type="minecraft:translucent")
-        # Колба: пузатое тело «крестом», плечо, горлышко, губа, пробка; жидкость — тоже «крестом» внутри.
-        if fill:
-            h = 0.8 + 8.4 * fill / 8
-            glass_cross(m, 8, 8, 4.3, 3.0, 0.8, h, "liquid", tint=0)
-        glass_cross(m, 8, 8, 5.2, 3.6, 0, 9.5, "glass")
-        glass_cross(m, 8, 8, 4.0, 2.8, 9.5, 10.5, "glass", down=False)
-        m.box((6, 10.5, 6), (10, 12.5, 10), "glass", faces=SIDES)
-        round_prism(m, 8, 8, 2.6, 12.5, 13.2, "brass")
-        m.box((6.5, 13.2, 6.5), (9.5, 14.8, 9.5), "lid")
-        m.box((7.3, 14.8, 7.3), (8.7, 15.4, 8.7), "lid")
-        m.box((4.6, 2.5, 2.75), (11.4, 7.5, 2.8), "label", faces=("north",))
-        round_prism(m, 8, 8, 5.4, 0, 0.6, "brass", faces=SIDES + ("up", "down"), cull=("down",))
-        glow_box(m, (7.5, 15.4, 7.5), (8.5, 15.9, 8.5), arcane_key(m, "violet"))
+        gbody = body
+        if fill:  # жидкость: такой же профиль на 0,35 уже, сверху — круглое зеркало
+            # Ярусы стекла режутся по уровню жидкости, а плиты жидкости стоят ровно за плитами стекла (тот же угол
+            # и высота): полупрозрачные грани сортируются по центру, и стекло тогда всегда «ближе» жидкости за ним.
+            # Иначе часть плит стекла рисовалась раньше жидкости, писала глубину — и жидкость пропадала полосами.
+            h = 1.2 + 7.6 * fill / 8
+            gbody = []
+            for (y0, y1, r) in body:
+                gbody += [(y0, h, r), (h, y1, r)] if y0 + 0.01 < h < y1 - 0.01 else [(y0, y1, r)]
+            liq = [(max(y0, 1.05), y1, r - 0.35) for (y0, y1, r) in gbody if y1 <= h + 0.01]
+            glass_lathe(m, liq, "liquid", tint=0, inner=False)
+            disc(m, h - 0.02, h, liq[-1][2] + 0.02, "liquid", tint=0)
+            disc(m, 1.05, 1.07, 4.4, "liquid", faces=("down",), tint=0)
+        glass_lathe(m, gbody, "glass", gleam="gleam")
+        # Латунное подножие с четырьмя лапками, пояс-обруч по пузу, воротник на горле.
+        lathe(m, [(0.0, 0.55, 5.7, 3.0, "brass", None, "brass", "brass"), (0.55, 1.05, 5.15, 3.0, "brass", None, "brass", None)])
+        disc(m, 0.0, 1.0, 3.2, "brass", faces=("up", "down"))
+        for ang in (45, 135, 225, 315):
+            radial(m, ang, (8 + 4.9, 0.0, 7.3), (8 + 6.3, 0.9, 8.7), "brass")
+        lathe(m, [(6.85, 7.45, 5.8, 5.3, "brass", None, "brass", "brass")])   # обруч под плечом, над ярлыком
+        lathe(m, [(12.3, 13.1, 2.95, 2.35, "brass", None, "brass", "brass")], n=12)
+        # Пробка, сургуч каплями по краю, огонёк-печать.
+        lathe(m, [(13.1, 14.5, 1.9, 0.0, "lid", None, None, None)], n=12)
+        disc(m, 14.5, 14.9, 1.75, "wax", faces=("up", "north", "south", "east", "west"))
+        for k, ang in enumerate((20, 150, 260)):
+            radial(m, ang, (8 + 1.6, 13.4 - k * 0.3, 7.6), (8 + 2.05, 14.8, 8.4), "wax")
+        glow_box(m, (7.55, 14.9, 7.55), (8.45, 15.4, 8.45), arcane_key(m, "violet"))
+        # Ярлык на север: три плиты по граням пуза, текстура одна на все три (u по третям, слева — восток).
+        hw = 5.6 * math.tan(math.pi / 16) + 0.004
+        for j, ang in enumerate((67.5, 90, 112.5)):
+            radial(m, ang, (8 + 5.6, 3.3, 8 - hw), (8 + 5.62, 6.5, 8 + hw), "label", faces=("east",),
+                   uv={"east": [round(j * 16 / 3, 3), 4, round((j + 1) * 16 / 3, 3), 11]})
         m.write(f"essence_jar_{fill}")
 
 
@@ -1213,23 +1465,35 @@ def pump_and_siphon():
     pump_details(m)
     m.write("suction_pump")
 
-    # Сифон: латунное основание и крышка, стеклянная колба с клубящимся паром.
+    # Сифон (п. 4.106): точёное латунное основание на лапках, круглая стеклянная колба (пар в ней рисует DeviceFx),
+    # латунное горло и воронка-заборник сверху, сбоку — вентиль с маховичком.
     t = glass(114, "block/siphon")
-    for (x, y) in ((6, 4), (7, 5), (8, 5), (9, 6), (8, 7), (7, 8), (6, 9), (7, 10), (8, 11), (9, 11)):
-        t.put(x, y, 0xE8E0FF, 170)
-    t.save("block/siphon")
-    t = brass(115)
-    t.rect(6, 6, 10, 10, 0x14100A)
-    t.frame(3, 3, 13, 13, BRASS[5], BRASS[2])
+    t = brass(115)   # заборник: тёмное горло и кольцо прорезей
+    for y in range(16):
+        for x in range(16):
+            d = math.hypot(x - 7.5, y - 7.5)
+            if d < 2.2 or 4.2 <= d < 4.9:
+                t.put(x, y, 0x14100A)
     t.save("block/siphon_top")
-    m = Model({"particle": "arcanum:block/siphon_top", "glass": "arcanum:block/siphon",
-               "top": "arcanum:block/siphon_top", "brass": "arcanum:block/crucible_brass"},
-              render_type="minecraft:translucent")
-    m.box((3, 0, 3), (13, 2, 13), {f: "brass" for f in SIDES} | {"up": "top", "down": "top"}, cull=("down",))
-    glass_cross(m, 8, 8, 4.4, 3.0, 2, 10, "glass", up=False, down=False)
-    m.box((3, 10, 3), (13, 12, 13), {f: "brass" for f in SIDES} | {"up": "top", "down": "brass"})
-    m.box((6.5, 12, 6.5), (9.5, 14, 9.5), "brass", faces=SIDES)
-    m.box((6, 14, 6), (10, 15, 10), {f: "brass" for f in SIDES} | {"up": "top", "down": "brass"})
+    m = Model({"particle": "arcanum:block/siphon_top", "glass": "arcanum:block/essence_jar_glass",
+               "gleam": "arcanum:block/essence_jar_gleam", "top": "arcanum:block/siphon_top",
+               "brass": "arcanum:block/crucible_brass"}, render_type="minecraft:translucent")
+    B = "brass"
+    lathe(m, [(0.0, 0.8, 5.2, 0.0, B, None, None, B), (0.8, 1.8, 4.5, 0.0, B, None, None, None),
+              (1.8, 2.6, 3.6, 0.0, B, None, B, None)])
+    for ang in (45, 135, 225, 315):
+        radial(m, ang, (8 + 4.4, 0.0, 7.35), (8 + 6.1, 0.7, 8.65), B)
+    for k in range(12):
+        radial(m, k * 30 + 15, (8 + 4.4, 1.15, 7.75), (8 + 4.65, 1.5, 8.25), B, faces=("east", "up", "north", "south"))
+    glass_lathe(m, [(2.6, 3.4, 3.1), (3.4, 4.4, 4.0), (4.4, 8.6, 4.5), (8.6, 9.6, 4.0), (9.6, 10.4, 3.1),
+                    (10.4, 11.0, 2.2)], "glass", gleam="gleam")
+    lathe(m, [(5.9, 6.5, 4.75, 4.4, B, None, B, B)])
+    lathe(m, [(11.0, 11.8, 2.6, 0.0, B, None, None, B), (11.8, 12.6, 1.9, 0.0, B, None, None, None),
+              (12.6, 13.2, 2.7, 1.6, B, B, None, B), (13.2, 13.9, 3.3, 2.4, B, B, B, None)])
+    disc(m, 12.5, 12.65, 2.0, "top", faces=("up",))
+    radial(m, 0, (8 + 3.6, 1.6, 7.45), (8 + 6.0, 2.5, 8.55), B)       # вентиль на востоке
+    radial(m, 0, (8 + 5.1, 2.5, 7.75), (8 + 5.5, 3.2, 8.25), B)
+    disc(m, 3.2, 3.45, 0.8, B, faces=("up", "down", "north", "south", "east", "west"), c=(8 + 5.3, 8))
     m.write("siphon")
 
 
@@ -1264,16 +1528,16 @@ GLOW = {"block_light": 15, "sky_light": 15, "ambient_occlusion": False}
 
 
 def focus_forge():
-    t = iron(131, 2, 3)
-    t.frame(0, 0, 16, 16, IRON[5], IRON[1])
-    t.rect(5, 5, 11, 11, 0x0E0A18)
-    t.frame(4, 4, 12, 12, BRASS[4], BRASS[1])
-    t.pattern(5, 5, ["..##..",
-                     ".#..#.",
-                     "#.##.#",
-                     "#.##.#",
-                     ".#..#.",
-                     "..##.."], {"#": RUNE[2]})
+    t = iron(131, 2, 3)   # верх: тёмное гнездо и рунное кольцо по кругу (квадратные рамки ушли)
+    for y in range(16):
+        for x in range(16):
+            d = math.hypot(x - 7.5, y - 7.5)
+            if d < 2.6:
+                t.put(x, y, 0x0E0A18)
+            elif d < 3.1:
+                t.put(x, y, BRASS[4] if y < 8 else BRASS[2])
+            elif 4.6 <= d < 5.3 and int((math.atan2(y - 7.5, x - 7.5) + math.pi) / (math.pi / 8)) % 2 == 0:
+                t.put(x, y, RUNE[2])
     t.put(7, 7, RUNE[4])
     t.put(8, 8, RUNE[3])
     t.save("block/focus_forge_top")
@@ -1281,35 +1545,39 @@ def focus_forge():
     for x in range(16):
         t.put(x, 3, IRON[5])
         t.put(x, 4, IRON[1])
-    for x in (2, 13):
-        t.rivet(x, 6, BRASS)
     t.save("block/focus_forge_side")
     t = Tex(133)
     t.noise(STONE, 2, 3)
-    t.frame(0, 0, 16, 16, STONE[4], STONE[1])
     t.save("block/focus_forge_bottom")
     m = Model({"particle": "arcanum:block/focus_forge_side", "top": "arcanum:block/focus_forge_top",
                "side": "arcanum:block/focus_forge_side", "stone": "arcanum:block/focus_forge_bottom",
                "brass": "arcanum:block/crucible_brass", "crystal": "arcanum:block/aural_crystal"})
-    # Силуэт (п. 4.48): наковальня — стопа, шейка, рабочее лицо с рогом и пяткой; руны на гранях, светящееся
-    # кольцо вокруг гнезда печати, линза-кристалл на латунном кронштейне.
-    m.box((2, 0, 3), (14, 2, 13), "stone", cull=("down",))
-    m.box((3, 2, 4), (13, 3, 12), "side")
-    m.box((5, 3, 5), (11, 7, 11), "side")
-    m.box((2.5, 7, 3.5), (13.5, 10, 12.5), {f: "side" for f in SIDES} | {"up": "top", "down": "side"})
-    m.box((0.5, 7.75, 5), (2.5, 9.75, 11), "side")
-    m.box((-1, 8.25, 6.25), (0.5, 9.5, 9.75), "side")
-    m.box((-2, 8.75, 7.25), (-1, 9.25, 8.75), "side")
-    m.box((13.5, 8, 4.5), (15, 10, 11.5), "side")
-    m.box((6, 10, 6), (10, 10.5, 10), "brass")
-    arcane_ring(m, 10.5, 2.5, "gold", t=0.5)
-    m.box((11.5, 10, 2.5), (12.5, 16, 3.5), "brass")
-    m.box((8.5, 15.5, 2.5), (12.5, 16.5, 3.5), "brass")
-    m.box((8.5, 15.5, 3.5), (9.5, 16.5, 7), "brass")
-    glow_box(m, (6.5, 14.5, 6.5), (9.5, 15.5, 9.5), "crystal", rot=("y", 45, (8, 15, 8)))
-    fx_spin(m)
-    arcane_rune(m, (5.5, 7.5, 3.2), (10.5, 9.5, 3.5), "gold")
-    arcane_rune(m, (5.5, 7.5, 12.5), (10.5, 9.5, 12.8), "gold")
+    # Силуэт (п. 4.106): круглая каменная стопа, точёная шейка-«рюмка», рабочее лицо наковальни с круглым рогом
+    # (ступенчатый конус) и пяткой; в лице — латунное гнездо печати; над ним на латунной дуге-кронштейне висит
+    # кольцо с линзой-кристаллом.
+    S, B = "side", "brass"
+    lathe(m, [(0.0, 1.2, 6.8, 0.0, "stone", None, "stone", "stone"), (1.2, 2.0, 5.8, 0.0, S, None, S, None),
+              (2.0, 3.0, 4.3, 0.0, S, None, None, None), (3.0, 4.2, 3.3, 0.0, S, None, None, None),
+              (4.2, 5.6, 2.9, 0.0, S, None, None, None), (5.6, 6.4, 3.4, 0.0, S, None, None, None),
+              (6.4, 7.0, 4.3, 0.0, S, None, S, None)])
+    lathe(m, [(4.6, 5.2, 3.2, 2.5, B, None, B, B)])
+    m.box((2.5, 7, 3.5), (13.5, 10, 12.5), {f: S for f in SIDES} | {"up": "top", "down": S}, uv={"up": [2.5, 3.5, 13.5, 12.5]})
+    for (x0, x1, h, w) in ((1.4, 2.5, 2.6, 3.6), (0.2, 1.4, 2.0, 2.8), (-0.9, 0.2, 1.4, 2.0), (-1.8, -0.9, 0.9, 1.2),
+                           (-2.4, -1.8, 0.5, 0.6)):   # рог: ступени конуса к западу, чуть задран кверху
+        y1 = 10 - (3 - h) * 0.25
+        m.box((x0, y1 - h, 8 - w / 2), (x1, y1, 8 + w / 2), S)
+    m.box((13.5, 7.8, 4.5), (15.0, 10, 11.5), S)    # пятка
+    lathe(m, [(10.0, 10.5, 2.7, 1.9, B, B, B, None)], n=12)
+    arcane_ring(m, 10.8, 2.6, "gold", t=0.5)
+    # Латунный кронштейн дугой: стойка у пятки, плечо к центру, кольцо-оправа линзы.
+    lathe(m, [(10.0, 15.2, 0.45, 0.0, B, None, None, None), (10.0, 10.6, 0.75, 0.0, B, None, B, None)], n=8, c=(12.6, 3.2))
+    for (x0, y0, x1, y1) in ((11.9, 15.0, 13.1, 15.8), (10.4, 15.3, 12.0, 16.0), (9.6, 15.0, 10.6, 15.7)):
+        m.box((x0, y0, 2.8), (x1, y1, 3.6), B)
+    m.box((9.6, 15.0, 3.6), (10.4, 15.6, 5.6), B)
+    lathe(m, [(14.9, 15.4, 2.2, 1.6, B, B, B, B)], n=12)
+    # линза — золотой кристалл двойной пирамидой (полосатый куб читался штрихкодом); рунные плашки на боках
+    # наковальни светились жёлтыми окнами — их нет, свет даёт гнездо
+    hover_crystal(m, 8, 15.1, 8, 1.3, arcane_key(m, "gold"))
     arcane_motes(m, "gold", 3, above=0.5)
     m.write("focus_forge")
 
@@ -1410,107 +1678,144 @@ def ether_lamp():
     t.save("block/ether_lamp_core")
     glass(142, "block/ether_lamp_glass", gleam=(6,))
     m = Model({"particle": "arcanum:block/ether_lamp_core", "brass": "arcanum:block/crucible_brass",
-               "glass": "arcanum:block/ether_lamp_glass", "core": "arcanum:block/ether_lamp_core",
-               "iron": "arcanum:block/focus_forge_side"}, render_type="minecraft:translucent")
-    # Силуэт (п. 4.48): фонарь на ножке — подножие, стеклянная клетка в железной раме с завитками-кронштейнами,
-    # светящийся кристалл внутри, ступенчатая шатровая крыша со шпилем и кольцом.
-    round_prism(m, 8, 8, 4.2, 0, 1, "brass", cull=("down",))
-    m.box((6.5, 1, 6.5), (9.5, 2, 9.5), "iron")
-    m.box((5, 2, 5), (11, 3, 11), "brass")
-    m.box((5.5, 3, 5.5), (10.5, 10, 10.5), "glass", faces=SIDES)
-    for (x, z) in ((5, 5), (10, 5), (5, 10), (10, 10)):
-        m.box((x, 3, z), (x + 1, 10.25, z + 1), "iron")
-    for sign in (-1, 1):
-        x0 = 11 if sign > 0 else 4
-        m.box((x0, 5, 7.5), (x0 + 1, 9, 8.5), "iron")
-        m.box((x0 + (0.5 if sign > 0 else -0.5), 8.5, 7.5), (x0 + (1.5 if sign > 0 else 0.5), 9.5, 8.5), "iron")
-        m.box((x0 + (0.5 if sign > 0 else -0.5), 4.5, 7.5), (x0 + (1.5 if sign > 0 else 0.5), 5.5, 8.5), "iron")
-    glow_box(m, (6.75, 4, 6.75), (9.25, 8.5, 9.25), "core", rot=("y", 45, (8, 6.25, 8)))
-    glow_box(m, (7.25, 8.5, 7.25), (8.75, 9.5, 8.75), "core", rot=("y", 45, (8, 9, 8)))
-    fx_spin(m, 2)
-    m.box((4.5, 10, 4.5), (11.5, 11, 11.5), "brass")
-    m.box((5.5, 11, 5.5), (10.5, 12, 10.5), "iron")
-    m.box((6.5, 12, 6.5), (9.5, 13, 9.5), "iron")
-    m.box((7.25, 13, 7.25), (8.75, 14.25, 8.75), "brass")
-    m.box((7.6, 14.25, 7.6), (8.4, 15.75, 8.4), "iron")
-    m.box((6.75, 15.75, 7.6), (9.25, 16.5, 8.4), "iron")
+               "glass": "arcanum:block/essence_jar_glass", "gleam": "arcanum:block/essence_jar_gleam",
+               "core": "arcanum:block/ether_lamp_core", "iron": "arcanum:block/focus_forge_side"},
+              render_type="minecraft:translucent")
+    # Силуэт (п. 4.106): точёное латунное подножие, круглый стеклянный шар-плафон в латунных воротниках, внутри —
+    # парящий кристалл двойной пирамидой; купол-крышка с навершием и кольцом для подвеса.
+    B = "brass"
+    lathe(m, [(0.0, 0.8, 4.6, 0.0, B, None, B, B), (0.8, 1.6, 3.7, 0.0, B, None, None, None),
+              (1.6, 2.3, 2.7, 0.0, "iron", None, None, None), (2.3, 3.0, 1.9, 0.0, "iron", None, None, None),
+              (3.0, 3.6, 3.5, 0.0, B, None, B, None)])
+    for ang in (45, 135, 225, 315):
+        radial(m, ang, (8 + 3.6, 0.0, 7.4), (8 + 5.1, 0.6, 8.6), B)
+    glass_lathe(m, [(3.6, 4.4, 3.3), (4.4, 5.4, 4.0), (5.4, 8.2, 4.4), (8.2, 9.2, 4.0), (9.2, 10.0, 3.3)], "glass",
+                gleam="gleam")
+    for (h, y0, y1) in ((0.6, 4.6, 5.4), (1.15, 5.4, 6.2), (1.55, 6.2, 8.0), (1.15, 8.0, 8.8), (0.6, 8.8, 9.6)):
+        glow_box(m, (8 - h, y0, 8 - h), (8 + h, y1, 8 + h), "core", rot=("y", 45, (8, 7, 8)), full_uv=True)
+    fx_spin(m, 5)
+    lathe(m, [(10.0, 10.6, 3.6, 0.0, B, None, None, B), (10.6, 11.4, 2.9, 0.0, B, None, None, None),
+              (11.4, 12.1, 2.0, 0.0, "iron", None, None, None), (12.1, 12.7, 1.1, 0.0, B, None, B, None)])
+    lathe(m, [(12.7, 13.3, 0.6, 0.0, B, None, B, None)], n=8)
+    hoop(m, 8, 14.2, 8, 0.85, 0.32, B, n=10, axis="x")
     arcane_motes(m, "cyan", 2, above=0.25)
     m.write("ether_lamp")
 
 
 def purity_ward():
-    t = Tex(151)
+    t = Tex(151)   # бледный камень без светлой жилы — она стояла на каждой плите колонны полосой
     t.noise(PALE, 3, 4)
     for x in range(16):
         t.put(x, 0, PALE[5])
-    for y in range(3, 12):
-        t.put(7, y, 0xC8E8F0)
-        t.put(8, y, 0xA0D0E0)
-    t.put(7, 2, 0xF0FCFF)
-    t.put(8, 12, 0x80B0C8)
+        t.put(x, 15, PALE[1])
     t.save("block/purity_ward")
-    t = Tex(152)
+    t = Tex(152)   # верх ступеней — круговые бороздки
     t.noise(PALE, 3, 4)
-    t.frame(4, 4, 12, 12, PALE[5], PALE[1])
+    for y in range(16):
+        for x in range(16):
+            d = math.hypot(x - 7.5, y - 7.5)
+            if 5.6 <= d < 6.2 or 3.4 <= d < 3.9:
+                t.put(x, y, PALE[1])
+            elif 6.2 <= d < 6.6 or 3.9 <= d < 4.3:
+                t.put(x, y, PALE[5])
     t.save("block/purity_ward_top")
     crystal(153, [0x2A5A70, 0x4A8AA8, 0x7AC0D8, 0xA8E0F0, 0xD8F4FC, 0xF8FFFF], "block/purity_crystal")
     m = Model({"particle": "arcanum:block/purity_ward", "side": "arcanum:block/purity_ward",
                "top": "arcanum:block/purity_ward_top", "brass": "arcanum:block/crucible_brass",
                "crystal": "arcanum:block/purity_crystal"})
-    m.box((4, 0, 4), (12, 2, 12), {f: "side" for f in SIDES} | {"up": "top", "down": "top"}, cull=("down",))
-    round_prism(m, 8, 8, 3.2, 2, 11, "side", faces=SIDES)
-    m.box((4.5, 11, 4.5), (11.5, 12, 11.5), "brass")
-    for x, z in ((4.5, 4.5), (10.5, 4.5), (4.5, 10.5), (10.5, 10.5)):
-        m.box((x, 12, z), (x + 1, 13.5, z + 1), "brass", faces=SIDES + ("up",))
-    m.box((6.25, 12, 6.25), (9.75, 14.5, 9.75), "crystal", rot=("y", 45, (8, 12, 8)))
-    m.box((7, 14.5, 7), (9, 15.5, 9), "crystal", rot=("y", 45, (8, 12, 8)))
-    ward_details(m)
+    # Силуэт (п. 4.106): круглые ступени, сужающаяся колонна с голубыми рунами, латунный пояс и капитель,
+    # каменная чаша с латунным ободом; в чаше — друза: высокий кристалл и четыре наклонённых наружу.
+    B, S = "brass", "side"
+    lathe(m, [(0.0, 1.0, 6.0, 0.0, S, None, "top", "top"), (1.0, 2.0, 5.0, 0.0, S, None, "top", None),
+              (2.0, 3.0, 3.5, 0.0, S, None, None, None), (3.0, 6.0, 3.25, 0.0, S, None, None, None),
+              (6.0, 9.2, 3.0, 0.0, S, None, None, None), (9.2, 10.8, 2.8, 0.0, S, None, None, None)])
+    lathe(m, [(5.6, 6.3, 3.5, 2.6, B, None, B, B), (10.8, 11.6, 3.7, 0.0, B, None, None, B)])
+    lathe(m, [(11.6, 12.4, 4.4, 0.0, S, None, None, S), (12.4, 12.9, 4.7, 3.7, B, B, B, None)])
+    disc(m, 12.0, 12.45, 4.0, "top", faces=("up",))
+    for ang in (0, 90, 180, 270):
+        glow_box(m, (8 + 3.24, 7.0, 7.3), (8 + 3.4, 8.8, 8.7), arcane_key(m, "rune_cyan"), rot=("y", ang, (8, 7, 8)),
+                 faces=("east",), full_uv=True)
+    m.box((6.4, 12.3, 6.4), (9.6, 15.0, 9.6), "crystal", rot=("y", 45, (8, 12.3, 8)))
+    m.box((7.0, 15.0, 7.0), (9.0, 16.0, 9.0), "crystal", rot=("y", 45, (8, 12.3, 8)))
+    m.box((7.5, 16.0, 7.5), (8.5, 16.6, 8.5), "crystal", rot=("y", 45, (8, 12.3, 8)))
+    for k, (axis, s) in enumerate((("z", 1), ("z", -1), ("x", 1), ("x", -1))):
+        hgt = 2.6 if k % 2 == 0 else 2.0
+        if axis == "z":
+            x = 8 + s * 2.6
+            m.box((x - 0.6, 12.3, 7.4), (x + 0.6, 12.3 + hgt, 8.6), "crystal", rot=("z", -s * 22.5, (x, 12.3, 8)))
+        else:
+            z = 8 + s * 2.6
+            m.box((7.4, 12.3, z - 0.6), (8.6, 12.3 + hgt, z + 0.6), "crystal", rot=("x", s * 22.5, (8, 12.3, z)))
+    arcane_ring(m, 9.0, 5.5, "cyan")
+    arcane_motes(m, "cyan", 2, above=0.5)
     m.write("purity_ward")
 
 
 def absorber_totem():
-    face = ["..........",
-            ".LLL..LLL.",
-            ".KKK..KKK.",
-            ".KEK..KEK.",
-            "....LL....",
-            ".R..LL..R.",
-            ".R......R.",
-            "..KKKKKK..",
-            "..KTKTKT..",
-            "..KKKKKK..",
-            ".........."]
-    for name, eye, vein in (("block/absorber_totem_side", 0xD8B060, None), ("block/absorber_totem_side_full", 0xE080FF, 0x9A3AC8)):
-        # Одно бревно с вертикальным волокном и резной лик (строки 3–13 — высота 13…3 у тела тотема).
-        t = Tex(161 if vein is None else 162)
-        tones = [t.rnd.choice((2, 3, 3, 4)) for _ in range(16)]
+    # Тотем-поглотитель (п. 4.106): точёный резной столб на корнях-когтях, в пазах между ярусами — жилы Скверны
+    # (тёмные, у полного — светятся), на макушке четыре деревянных когтя держат шар пустоты. Резной лик с
+    # квадратными глазами ушёл: читался маской.
+    for name, seed, lit in (("block/absorber_totem_side", 161, False), ("block/absorber_totem_side_full", 162, True)):
+        t = Tex(seed)   # дерево ровным крапом (столбцы волокна на каждой плите складывались в клёпки бочки), сучки
         for x in range(16):
             for y in range(16):
-                v = tones[x] + (1 if t.rnd.random() < 0.1 else 0) - (1 if t.rnd.random() < 0.1 else 0)
-                t.put(x, y, WOOD[max(1, min(5, v))])
-        hole = 0x0A0604 if vein is None else 0x1A0820
-        t.pattern(3, 3, face, {"L": WOOD[5], "K": hole, "E": eye, "R": 0x9A3A22, "T": 0xD8C8A0})
-        if vein:
-            for (x, y) in ((3, 13), (4, 14), (4, 15), (12, 13), (11, 14), (12, 15), (7, 14), (8, 15), (2, 9), (13, 9)):
-                t.put(x, y, vein)
+                v = 3 + (1 if t.rnd.random() < 0.18 else 0) - (1 if t.rnd.random() < 0.14 else 0)
+                t.put(x, y, WOOD[v])
+        for (x, y) in ((4, 5), (11, 11)):
+            t.put(x, y, WOOD[0])
+            t.put(x + 1, y, WOOD[1])
         t.save(name)
+    for name, lit in (("block/absorber_vein", False), ("block/absorber_vein_full", True)):
+        t = Tex(164 if lit else 165)
+        pal = (0x5A1A80, 0x9A3AC8, 0xD080FF) if lit else (0x140A1A, 0x22122A, 0x34183E)
+        for y in range(16):
+            for x in range(16):
+                t.put(x, y, pal[t.rnd.choice((0, 1, 1, 2))])
+        t.save(name)
+        t = Tex(166 if lit else 167)
+        for y in range(16):
+            for x in range(16):
+                d = math.hypot(x - 5.5, y - 5.5)
+                c = (0xF0D0FF, 0xC070F0, 0x8A30C0, 0x4A1270) if lit else (0x6A4A80, 0x3A2450, 0x22122E, 0x120818)
+                t.put(x, y, c[min(3, int(d / 3.2))])
+        t.save(name.replace("vein", "orb"))
     t = dark_planks(163)
-    t.frame(0, 0, 16, 16, BRASS[4], BRASS[1])
-    t.rect(6, 6, 10, 10, 0x2A1430)
-    t.put(7, 7, 0x9A6CE0)
     t.save("block/absorber_totem_top")
-    for name, side in (("absorber_totem", "absorber_totem_side"), ("absorber_totem_full", "absorber_totem_side_full")):
+    for name, side, lit in (("absorber_totem", "absorber_totem_side", False), ("absorber_totem_full", "absorber_totem_side_full", True)):
+        suf = "_full" if lit else ""
         m = Model({"particle": "arcanum:block/" + side, "side": "arcanum:block/" + side,
                    "top": "arcanum:block/absorber_totem_top", "brass": "arcanum:block/crucible_brass",
-                   "wood": "arcanum:block/dark_planks"})
-        m.box((2, 0, 2), (14, 2, 14), {f: "wood" for f in SIDES} | {"up": "top", "down": "wood"}, cull=("down",))
-        m.box((3, 2, 3), (13, 13, 13), "side", faces=SIDES)
-        ring(m, 3, 3, 3, 13, 4, 13, "brass")
-        m.box((2.5, 13, 2.5), (13.5, 15, 13.5), {f: "wood" for f in SIDES} | {"up": "top", "down": "wood"})
-        # Рога-уши на макушке.
-        m.box((3, 15, 7), (5, 17, 9), "wood")
-        m.box((11, 15, 7), (13, 17, 9), "wood")
-        totem_details(m)
+                   "vein": "arcanum:block/absorber_vein" + suf, "orb": "arcanum:block/absorber_orb" + suf})
+        S, B = "side", "brass"
+        lathe(m, [(0.0, 0.9, 5.3, 0.0, S, None, "top", S), (0.9, 2.2, 4.6, 0.0, S, None, S, None),
+                  (3.0, 6.0, 4.5, 0.0, S, None, S, S), (6.8, 9.6, 4.2, 0.0, S, None, S, S),
+                  (10.4, 12.4, 3.9, 0.0, S, None, None, S), (12.4, 13.2, 4.4, 0.0, S, None, "top", S)])
+        start = len(m.elements)
+        lathe(m, [(2.2, 3.0, 4.05, 0.0, "vein", None, None, None), (6.0, 6.8, 3.8, 0.0, "vein", None, None, None),
+                  (9.6, 10.4, 3.55, 0.0, "vein", None, None, None)])
+        if lit:
+            for e in m.elements[start:]:
+                e["shade"] = False
+                e["neoforge_data"] = dict(GLOW)
+        lathe(m, [(5.7, 6.1, 4.7, 4.2, B, None, B, B), (9.3, 9.7, 4.4, 3.9, B, None, B, B)])
+        for ang in (45, 135, 225, 315):   # корни-когти
+            radial(m, ang, (8 + 3.8, 0.0, 7.2), (8 + 6.2, 1.3, 8.8), S)
+            radial(m, ang, (8 + 5.8, 0.0, 7.45), (8 + 7.3, 0.7, 8.55), S)
+            radial(m, ang, (8 + 3.4, 1.3, 7.4), (8 + 4.9, 2.6, 8.6), S)
+        for ang in (0, 90, 180, 270):     # когти на макушке держат шар
+            radial(m, ang, (8 + 3.1, 13.2, 7.35), (8 + 4.1, 14.8, 8.65), S)
+            radial(m, ang, (8 + 2.7, 14.8, 7.45), (8 + 3.7, 16.0, 8.55), S)
+            radial(m, ang, (8 + 2.0, 16.0, 7.55), (8 + 3.0, 16.8, 8.45), S)
+            radial(m, ang, (8 + 1.6, 16.8, 7.7), (8 + 2.3, 17.3, 8.3), B)
+        start = len(m.elements)
+        lathe(m, [(13.4, 13.9, 1.4, 0.0, "orb", None, None, "orb"), (13.9, 14.6, 2.1, 0.0, "orb", None, None, None),
+                  (14.6, 15.8, 2.4, 0.0, "orb", None, None, None), (15.8, 16.5, 2.1, 0.0, "orb", None, None, None),
+                  (16.5, 17.0, 1.4, 0.0, "orb", None, "orb", None)], n=12)
+        if lit:
+            for e in m.elements[start:]:
+                e["shade"] = False
+                e["neoforge_data"] = dict(GLOW)
+        arcane_motes(m, "violet", 2, above=1.0)
         m.write(name)
 
 
@@ -4608,7 +4913,7 @@ def whisperer_parts():
         x, z = r * math.cos(a), r * math.sin(a)
         # п. 4.103: каждый обломок — один кристалл-ромб (узкий — широкий — узкий); два бруска со сдвигом при повороте
         # складывались в «Г» и «7», белые — в штрихи «- -» над головой
-        frags.append(GP(f"shard_{k}", (x, y, z), crystal(x, y, z, s, h, "shard"), rot=(rx, deg, rz)))
+        frags.append(GP(f"shard_{k}", (x, y, z), crystal3d(x, y, z, s, h, "shard"), rot=(rx, deg, rz)))
     shards = GP("shards", (0, 34, 0), [], children=frags, floating=True)
     # п. 4.103: капюшон куполом (бруски стопкой читались урной), конец свисает по затылку; лицо — тёмная глубина,
     # над ней козырёк, по бокам — мягкие края капюшона
@@ -6944,7 +7249,7 @@ def stick(x, y, z, s, h, role, st=0.0):
             gbox((x - s * 0.6, y - h + st, z - s), (x + s * 0.6, y + h - st, z + s), role)]
 
 
-def crystal(x, y, z, s, h, role):
+def crystal3d(x, y, z, s, h, role):
     """Парящий кристалл-ромб (п. 4.103): узкий — широкий — узкий, сечение круглое (round4). У ромба из stick сечение —
     крест из двух брусков: вдоль оси, с торца, обломок читался «+»."""
     return (round4((x - s * 0.5, y + h * 0.55, z - s * 0.5), (x + s * 0.5, y + h * 1.35, z + s * 0.5), role, st=0.03)
@@ -7820,7 +8125,7 @@ def storm_wisp_parts():
     for k, (deg, y, rx, rz) in enumerate(((20, 6.0, 18, 26), (140, 7.2, -22, 14), (260, 5.6, 12, -28))):
         a = math.radians(deg)
         x, z = 9.0 * math.cos(a), 9.0 * math.sin(a)
-        frags.append(GP(f"shard_{k}", (x, y, z), crystal(x, y, z, 0.62, 1.0, "shard"), rot=(rx, deg, rz)))
+        frags.append(GP(f"shard_{k}", (x, y, z), crystal3d(x, y, z, 0.62, 1.0, "shard"), rot=(rx, deg, rz)))
     shards = GP("shards", (0, 6.5, 0), [], children=frags, floating=True)
 
     # молнии (п. 4.101): ломаная из наклонных звеньев (прежние три бруска друг над другом читались палкой). Середины
@@ -9704,8 +10009,7 @@ def altar_details(m):
 
 
 def matrix_details(m):
-    for i, (x, y, z) in enumerate(((2.5, 7, 7.5), (12.5, 9, 7.5), (7.5, 11.5, 2.5), (7.5, 5, 12.5))):
-        m.box((x, y, z), (x + 1, y + 2, z + 1), "c", rot=("y", 45 if i % 2 else -45, (x + 0.5, y + 1, z + 0.5)))
+    # (п. 4.106: четыре неподвижных осколка-кубика у рожков читались случайными коробочками — убраны)
     arcane_motes(m, "violet", 4, above=1.0)
 
 
@@ -9905,14 +10209,17 @@ def gui_art():
         (RES / "particles").mkdir(exist_ok=True)
         (RES / "particles" / f"{name}.json").write_text(json.dumps({"textures": [f"arcanum:{name}_{i}" for i in range(len(frames))]},
                                                                    indent=2) + "\n", encoding="utf-8", newline="\n")
+    # п. 4.106: искра — круглая капля света, тает к краю и уменьшается (прежние «+» и «x» читались крестиками)
     sparks = []
-    for i, rows in enumerate((["...#....", "...#....", ".#####..", "...#....", "...#....", "........", "........", "........"],
-                              ["........", "..#.#...", "...#....", "..#.#...", "........", "........", "........", "........"],
-                              ["........", "...#....", "..###...", "...#....", "........", "........", "........", "........"],
-                              ["........", "........", "...#....", "........", "........", "........", "........", "........"])):
+    for i, rad in enumerate((2.6, 1.6, 0.8, 0.0)):
         t = Tex(810 + i, 8, 8, k=1)
-        t.pattern(0, 0, rows, {"#": 0xFFFFFF})
-        t.put(3, 2 if i == 0 else 2, 0xFFFFFF)
+        for y in range(8):
+            for x in range(8):
+                d = math.hypot(x - 3.5, y - 3.5)
+                if d <= rad:
+                    t.fput(x, y, 0xFFFFFF, 255 if d <= rad - 0.9 else 150)
+        if rad == 0.0:
+            t.fput(3, 3, 0xFFFFFF, 255)
         sparks.append(t)
     particle("essence", sparks)
     spores = []
@@ -10118,6 +10425,17 @@ def fx_textures():
                 c = int(255 * v)
                 t.fput(x, y, (c << 16) | (c << 8) | c, c)
     t.save("fx/halo")
+    # рябь (п. 4.106): мягкое кольцо по воде — тонкий гребень и тающий след внутрь, ступенями, как ореол
+    t = Tex(903, 64, 64, k=1)
+    for y in range(64):
+        for x in range(64):
+            d = math.hypot(x - 31.5, y - 31.5) / 31.5
+            v = math.exp(-((d - 0.86) / 0.06) ** 2) + 0.35 * math.exp(-((d - 0.7) / 0.12) ** 2) * (d < 0.86)
+            v = round(min(1.0, v) * 8) / 8
+            if v > 0 and d < 1:
+                c = int(255 * v)
+                t.fput(x, y, (c << 16) | (c << 8) | c, c)
+    t.save("fx/ripple")
     # рунный круг под работающим устройством: два кольца, пояс знаков, восьмиконечная звезда из двух квадратов,
     # кольцо точек-ромбов и малый круг в середине (знаки — ромбы и точки, без крестов и букв)
     t = Tex(902, 128, 128, k=1)

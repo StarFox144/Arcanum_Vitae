@@ -3,7 +3,7 @@
   "loader": "neoforge:obj",
   "model": "arcanum:models/block/purity_ward.obj",
   "flip_v": true,
-  "emissive_ambient": false,
+  "emissive_ambient": true,
   "textures": {
     "baked": "arcanum:block/baked/purity_ward",
     "particle": "arcanum:block/purity_ward"

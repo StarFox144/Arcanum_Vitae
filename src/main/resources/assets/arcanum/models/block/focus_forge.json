@@ -3,7 +3,7 @@
   "loader": "neoforge:obj",
   "model": "arcanum:models/block/focus_forge.obj",
   "flip_v": true,
-  "emissive_ambient": true,
+  "emissive_ambient": false,
   "textures": {
     "baked": "arcanum:block/baked/focus_forge",
     "particle": "arcanum:block/focus_forge_side"

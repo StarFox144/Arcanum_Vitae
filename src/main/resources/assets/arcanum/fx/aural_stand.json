@@ -5,14 +5,14 @@
    "kind": "mote",
    "sprite": "arcanum:block/arcane_cyan",
    "from": [
-    3.0,
-    17.0,
-    3.5
+    4.7,
+    17.1,
+    5.2
    ],
    "to": [
-    4.0,
-    18.0,
-    4.5
+    5.7,
+    18.1,
+    6.2
    ],
    "rot45": true
   },
@@ -20,14 +20,14 @@
    "kind": "mote",
    "sprite": "arcanum:block/arcane_cyan",
    "from": [
-    12.5,
-    18.0,
-    6.0
+    13.2,
+    18.1,
+    7.7
    ],
    "to": [
-    13.0,
-    18.5,
-    6.5
+    13.7,
+    18.6,
+    8.2
    ],
    "rot45": false
   },
@@ -35,14 +35,14 @@
    "kind": "mote",
    "sprite": "arcanum:block/arcane_cyan",
    "from": [
-    8.0,
-    19.0,
-    12.5
+    9.2,
+    19.1,
+    10.8
    ],
    "to": [
-    9.0,
-    20.0,
-    13.5
+    10.2,
+    20.1,
+    11.8
    ],
    "rot45": true
   }
