@@ -75,7 +75,7 @@ public class StaffItem extends Item {
         StaffData data = data(staff);
         Sigil sigil = data.activeSigil();
         boolean cast = Casting.cast((ServerPlayer) player, staff);
-        if (cast && sigil != null) player.getCooldowns().addCooldown(this, sigil.cooldown);
+        if (cast && sigil != null) player.getCooldowns().addCooldown(this, arcanum.gear.ArcanistGear.cooldown(player, sigil.cooldown));
         return cast ? InteractionResultHolder.success(staff) : InteractionResultHolder.fail(staff);
     }
 

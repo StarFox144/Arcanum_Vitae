@@ -1,0 +1,237 @@
+{
+ "format_version": "1.8.0",
+ "animations": {
+  "animation.lynx_hood.idle": {
+   "animation_length": 5.0,
+   "bones": {
+    "ear_r": {
+     "rotation": {
+      "0.0": [
+       0,
+       0,
+       0
+      ],
+      "1.2": [
+       0,
+       0,
+       0
+      ],
+      "1.32": [
+       -8,
+       0,
+       -6
+      ],
+      "1.5": [
+       0,
+       0,
+       0
+      ],
+      "5.0": [
+       0,
+       0,
+       0
+      ]
+     }
+    },
+    "ear_l": {
+     "rotation": {
+      "0.0": [
+       0,
+       0,
+       0
+      ],
+      "3.4": [
+       0,
+       0,
+       0
+      ],
+      "3.52": [
+       -8,
+       0,
+       6
+      ],
+      "3.7": [
+       0,
+       0,
+       0
+      ],
+      "3.82": [
+       -5,
+       0,
+       4
+      ],
+      "4.0": [
+       0,
+       0,
+       0
+      ],
+      "5.0": [
+       0,
+       0,
+       0
+      ]
+     }
+    },
+    "drape": {
+     "rotation": {
+      "0.00": {
+       "vector": [
+        0.0,
+        0.0,
+        0.0
+       ],
+       "easing": "easeInOutSine"
+      },
+      "0.62": {
+       "vector": [
+        0.0,
+        0.0,
+        1.061
+       ],
+       "easing": "easeInOutSine"
+      },
+      "1.25": {
+       "vector": [
+        0.0,
+        0.0,
+        1.5
+       ],
+       "easing": "easeInOutSine"
+      },
+      "1.88": {
+       "vector": [
+        0.0,
+        0.0,
+        1.061
+       ],
+       "easing": "easeInOutSine"
+      },
+      "2.50": {
+       "vector": [
+        0.0,
+        0.0,
+        0.0
+       ],
+       "easing": "easeInOutSine"
+      },
+      "3.12": {
+       "vector": [
+        0.0,
+        0.0,
+        -1.061
+       ],
+       "easing": "easeInOutSine"
+      },
+      "3.75": {
+       "vector": [
+        0.0,
+        0.0,
+        -1.5
+       ],
+       "easing": "easeInOutSine"
+      },
+      "4.38": {
+       "vector": [
+        0.0,
+        0.0,
+        -1.061
+       ],
+       "easing": "easeInOutSine"
+      },
+      "5.00": {
+       "vector": [
+        0.0,
+        0.0,
+        -0.0
+       ],
+       "easing": "easeInOutSine"
+      }
+     }
+    }
+   },
+   "loop": true
+  },
+  "animation.lynx_hood.walk": {
+   "animation_length": 0.55,
+   "bones": {
+    "drape": {
+     "rotation": {
+      "0.00": {
+       "vector": [
+        2.0,
+        0.0,
+        0.0
+       ],
+       "easing": "easeInOutSine"
+      },
+      "0.07": {
+       "vector": [
+        4.828,
+        0.0,
+        0.0
+       ],
+       "easing": "easeInOutSine"
+      },
+      "0.14": {
+       "vector": [
+        6.0,
+        0.0,
+        0.0
+       ],
+       "easing": "easeInOutSine"
+      },
+      "0.21": {
+       "vector": [
+        4.828,
+        0.0,
+        0.0
+       ],
+       "easing": "easeInOutSine"
+      },
+      "0.28": {
+       "vector": [
+        2.0,
+        0.0,
+        0.0
+       ],
+       "easing": "easeInOutSine"
+      },
+      "0.34": {
+       "vector": [
+        -0.828,
+        0.0,
+        0.0
+       ],
+       "easing": "easeInOutSine"
+      },
+      "0.41": {
+       "vector": [
+        -2.0,
+        0.0,
+        0.0
+       ],
+       "easing": "easeInOutSine"
+      },
+      "0.48": {
+       "vector": [
+        -0.828,
+        0.0,
+        0.0
+       ],
+       "easing": "easeInOutSine"
+      },
+      "0.55": {
+       "vector": [
+        2.0,
+        0.0,
+        0.0
+       ],
+       "easing": "easeInOutSine"
+      }
+     }
+    }
+   },
+   "loop": true
+  }
+ }
+}

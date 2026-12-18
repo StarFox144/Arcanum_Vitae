@@ -1,0 +1,41 @@
+{
+  "tab": "arcanum:artifacts",
+  "position": [
+    4,
+    6
+  ],
+  "icon": {
+    "item": "arcanum:arcanist_mantle"
+  },
+  "parents": [
+    "arcanum:artifacts/staff_upgrades"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "points",
+          "category": "arcanum:artifacts",
+          "kind": "observation",
+          "amount": 4
+        }
+      ],
+      "pages": [
+        "arcanum:artifacts/arcanist_mantle/1",
+        {
+          "recipe": "arcanum:runic/arcanist_cap"
+        },
+        {
+          "recipe": "arcanum:runic/arcanist_mantle"
+        },
+        {
+          "recipe": "arcanum:runic/arcanist_trousers"
+        },
+        {
+          "recipe": "arcanum:runic/arcanist_boots"
+        },
+        "arcanum:artifacts/arcanist_mantle/2"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "F": {
+      "item": "arcanum:bruin_fur"
+    },
+    "H": {
+      "item": "minecraft:honeycomb"
+    }
+  },
+  "pattern": [
+    "F F",
+    "FHF"
+  ],
+  "result": {
+    "count": 1,
+    "id": "arcanum:bruin_mantle"
+  }
+}

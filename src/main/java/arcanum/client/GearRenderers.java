@@ -252,9 +252,21 @@ public final class GearRenderers {
                 return HandAnimations.staffHand(pose, player, arm, stack, partial, equip, swing);
             }
         }, Reg.STAFF.get());
+        // п. 4.110: GeoArmorItem — модель по имени из самого предмета (наборы и одиночные трофеи)
+        java.util.Map<String, java.util.List<? extends net.minecraft.world.item.Item>> sets = new java.util.HashMap<>();
         for (var set : Map.of("ether_steel_armor", Reg.ETHER_STEEL_ARMOR_ITEMS, "void_armor", Reg.VOID_ARMOR_ITEMS,
                 "starsilver_armor", Reg.STARSILVER_ARMOR_ITEMS).entrySet()) {
-            for (var item : set.getValue().values()) {
+            sets.put(set.getKey(), set.getValue().values().stream().map(d -> (net.minecraft.world.item.Item) d.get()).toList());
+        }
+        for (var item : net.minecraft.core.registries.BuiltInRegistries.ITEM) {
+            if (item instanceof arcanum.gear.GeoArmorItem g) {
+                var list = new java.util.ArrayList<net.minecraft.world.item.Item>(sets.getOrDefault(g.model, java.util.List.of()));
+                list.add(item);
+                sets.put(g.model, list);
+            }
+        }
+        for (var set : sets.entrySet()) {
+            for (var item : set.getValue()) {
                 event.registerItem(new IClientItemExtensions() {
                     private GeoArmorRenderer renderer;
 
@@ -264,7 +276,7 @@ public final class GearRenderers {
                         renderer.prepForRender(entity, stack, slot, original);
                         return renderer;
                     }
-                }, item.get());
+                }, item);
             }
         }
     }

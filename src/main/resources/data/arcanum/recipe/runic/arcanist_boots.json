@@ -1,0 +1,24 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:artifacts/arcanist_mantle",
+  "ether": 12,
+  "crystals": {
+    "arcanum:magia": 1,
+    "arcanum:mens": 1
+  },
+  "pattern": [
+    "G G",
+    "W W"
+  ],
+  "key": {
+    "W": {
+      "tag": "minecraft:wool"
+    },
+    "G": {
+      "item": "minecraft:gold_ingot"
+    }
+  },
+  "result": {
+    "id": "arcanum:arcanist_boots"
+  }
+}

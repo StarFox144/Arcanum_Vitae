@@ -438,6 +438,10 @@ public final class DebugShots {
             DebugHold.tickStar(mc, ticks - 60);
             return;
         }
+        if (SCREEN.equals("armor110")) {
+            DebugHold.tickArmor110(mc, ticks - 60);
+            return;
+        }
         if (SCREEN.equals("fx")) {
             if (ticks == 60) {
                 iconsKnowledge(mc);

@@ -1,0 +1,39 @@
+{
+  "tab": "arcanum:basics",
+  "position": [
+    2,
+    8
+  ],
+  "icon": {
+    "item": "arcanum:frost_antler_helm"
+  },
+  "parents": [
+    "arcanum:basics/far_beasts"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "points",
+          "category": "arcanum:basics",
+          "kind": "observation",
+          "amount": 3
+        }
+      ],
+      "pages": [
+        "arcanum:basics/beast_trophies/1",
+        {
+          "recipe": "arcanum:frost_antler_helm"
+        },
+        "arcanum:basics/beast_trophies/2",
+        {
+          "recipe": "arcanum:lynx_hood"
+        },
+        "arcanum:basics/beast_trophies/3",
+        {
+          "recipe": "arcanum:bruin_mantle"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:artifacts/arcanist_mantle",
+  "ether": 12,
+  "crystals": {
+    "arcanum:magia": 1,
+    "arcanum:mens": 1
+  },
+  "pattern": [
+    "WAW",
+    "W W"
+  ],
+  "key": {
+    "W": {
+      "tag": "minecraft:wool"
+    },
+    "A": {
+      "item": "minecraft:amethyst_shard"
+    }
+  },
+  "result": {
+    "id": "arcanum:arcanist_cap"
+  }
+}

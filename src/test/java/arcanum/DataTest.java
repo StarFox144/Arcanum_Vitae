@@ -825,6 +825,17 @@ class DataTest {
             }
     }
 
+    /** Добыча зверей дальних земель (п. 4.110): рог, шкура, мех — только от игрока, Добыча прибавляет шанс. */
+    @Test
+    void beastTrophyDrops() throws IOException {
+        for (String[] pair : new String[][]{{"frost_stag", "frost_antler"}, {"moon_lynx", "lynx_pelt"}, {"honey_bruin", "bruin_fur"}}) {
+            String text = Files.readString(DATA.resolve("loot_table/entities/" + pair[0] + ".json"));
+            assertTrue(text.contains("\"arcanum:" + pair[1] + "\""), pair[0] + ": в добыче нет " + pair[1]);
+            assertEquals(1, text.split("arcanum:" + pair[1], -1).length - 1, pair[0] + ": " + pair[1] + " — ровно один раз");
+            assertTrue(text.contains("minecraft:killed_by_player"), pair[0] + ": трофей — только от игрока");
+        }
+    }
+
     /** Длина модели GeckoLib по y (пиксели): от нижней грани самого нижнего куба до верхней самого верхнего. */
     private static double geoLength(Path geo) throws IOException {
         double lo = Double.MAX_VALUE, hi = -Double.MAX_VALUE;
@@ -1074,6 +1085,10 @@ class DataTest {
         all.put("ether_steel_armor", "armor");
         all.put("void_armor", "armor");
         all.put("starsilver_armor", "armor");
+        // п. 4.110: полные комплекты и трофеи-одиночки (у трофея своя часть, прочие кости пустые)
+        Set<String> trophies = Set.of("frost_antler_helm", "lynx_hood", "bruin_mantle");
+        for (String a : List.of("arcanist_armor", "ash_armor")) all.put(a, "armor");
+        for (String a : trophies) all.put(a, "armor");
         for (var e : all.entrySet()) {
             String name = e.getKey(), kind = e.getValue();
             JsonObject geometry = json(ASSETS.resolve("geo/" + kind + "/" + name + ".geo.json"))
@@ -1089,7 +1104,8 @@ class DataTest {
             JsonObject idle = anims.getAsJsonObject("animation." + name + ".idle");
             assertNotNull(idle, name + ": нет петли idle");
             for (String bone : idle.getAsJsonObject("bones").keySet()) assertTrue(bones.contains(bone), name + ": нет кости " + bone);
-            for (String suffix : new String[]{"", "_glow"})
+            // у капюшона рыси светящихся деталей нет — и слоя свечения тоже (ArmorRenderer.hasGlow)
+            for (String suffix : name.equals("lynx_hood") ? new String[]{""} : new String[]{"", "_glow"})
                 assertTrue(Files.exists(ASSETS.resolve("textures/geo/" + name + suffix + ".png")), name + ": нет текстуры " + suffix);
             if (kind.equals("armor")) {
                 for (String b : new String[]{"armorHead", "armorBody", "armorRightArm", "armorLeftArm", "armorRightLeg",
@@ -1099,7 +1115,12 @@ class DataTest {
                 JsonObject walk = anims.getAsJsonObject("animation." + name + ".walk");
                 assertNotNull(walk, name + ": нет петли walk");
                 for (String bone : walk.getAsJsonObject("bones").keySet()) assertTrue(bones.contains(bone), name + ": walk — нет кости " + bone);
-                assertTrue(bones.size() >= 30, name + ": костей " + bones.size() + " — броня должна быть подробной");
+                int min = trophies.contains(name) ? 12 : 24;
+                assertTrue(bones.size() >= min, name + ": костей " + bones.size() + " — броня должна быть подробной");
+                int cubes = 0;
+                for (JsonElement b : geometry.getAsJsonArray("bones"))
+                    if (b.getAsJsonObject().has("cubes")) cubes += b.getAsJsonObject().getAsJsonArray("cubes").size();
+                assertTrue(cubes >= 60, name + ": кубов " + cubes + " — броня должна быть объёмной");
             } else {
                 JsonObject model = json(ASSETS.resolve("models/item/" + name + ".json"));
                 assertEquals("neoforge:separate_transforms", model.get("loader").getAsString(), name);

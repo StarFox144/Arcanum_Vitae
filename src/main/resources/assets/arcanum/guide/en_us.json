@@ -422,6 +422,32 @@
         "**Starsilver** — second-tier gear between iron and diamond: tools and armor on the runic workbench. At night the silver grows stronger: its tools dig a third faster, each armor piece quickens your step, the helmet grants night vision; the sword hits the undead and the corrupted half again as hard. In the Underside the night never ends.",
         {
           "items": [
+            "arcanum:arcanist_cap",
+            "arcanum:arcanist_mantle",
+            "arcanum:arcanist_trousers",
+            "arcanum:arcanist_boots"
+          ]
+        },
+        "**Arcanist's Mantle** — a mage's attire from the runic workbench (wool, amethyst, gold): each piece makes sigils 5% cheaper in ether and shortens the staff's cooldown by 8%.",
+        {
+          "items": [
+            "arcanum:ash_iron_helmet",
+            "arcanum:ash_iron_chestplate",
+            "arcanum:ash_iron_leggings",
+            "arcanum:ash_iron_boots"
+          ]
+        },
+        "**Ash Iron Plate** — forged from the Underside's ash iron on a plain crafting table: tough as diamond, each piece quenches a quarter of fire damage (the full plate does not burn), and embers scorch whoever strikes up close.",
+        {
+          "items": [
+            "arcanum:frost_antler_helm",
+            "arcanum:lynx_hood",
+            "arcanum:bruin_mantle"
+          ]
+        },
+        "**Beast trophies**: Frost Stag antlers make a crown (cold cannot touch you, frost binds attackers), Moon Lynx pelt a hood (sneaking, you are noticed at half the distance and strike harder from the shadows), Honey Bruin fur a mantle (bees won't sting, honey heals your wounds).",
+        {
+          "items": [
             "arcanum:ether_steel_pickaxe",
             "arcanum:ether_steel_axe",
             "arcanum:ether_steel_shovel",

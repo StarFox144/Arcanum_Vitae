@@ -1279,6 +1279,93 @@ public final class Reg {
         }
     }
 
+    // ---------- Броня п. 4.110: Мантия арканиста, Пепельные латы, трофеи зверей ----------
+    private static net.minecraft.world.item.ArmorMaterial armorMaterial(String layer, int boots, int legs, int chest, int helmet,
+                                                                        int enchant, net.minecraft.core.Holder<net.minecraft.sounds.SoundEvent> sound,
+                                                                        java.util.function.Supplier<net.minecraft.world.item.crafting.Ingredient> repair,
+                                                                        float toughness, float knockback) {
+        var defense = new java.util.EnumMap<net.minecraft.world.item.ArmorItem.Type, Integer>(net.minecraft.world.item.ArmorItem.Type.class);
+        defense.put(net.minecraft.world.item.ArmorItem.Type.BOOTS, boots);
+        defense.put(net.minecraft.world.item.ArmorItem.Type.LEGGINGS, legs);
+        defense.put(net.minecraft.world.item.ArmorItem.Type.CHESTPLATE, chest);
+        defense.put(net.minecraft.world.item.ArmorItem.Type.HELMET, helmet);
+        defense.put(net.minecraft.world.item.ArmorItem.Type.BODY, chest);
+        return new net.minecraft.world.item.ArmorMaterial(defense, enchant, sound, repair,
+                java.util.List.of(new net.minecraft.world.item.ArmorMaterial.Layer(ArcanumMod.rl(layer))), toughness, knockback);
+    }
+
+    private static Map<net.minecraft.world.item.ArmorItem.Type, DeferredItem<arcanum.gear.GeoArmorItem>> armorSet(
+            DeferredHolder<net.minecraft.world.item.ArmorMaterial, net.minecraft.world.item.ArmorMaterial> material, String model,
+            int durability, boolean openFace, String tip, String helmet, String chest, String legs, String boots) {
+        return armorSet(material, model, durability, openFace, false, tip, helmet, chest, legs, boots);
+    }
+
+    /** hood — шлем закрывает голову с боков и сзади: второй слой скина под ним прятать (п. 4.110, Пепельные латы). */
+    private static Map<net.minecraft.world.item.ArmorItem.Type, DeferredItem<arcanum.gear.GeoArmorItem>> armorSet(
+            DeferredHolder<net.minecraft.world.item.ArmorMaterial, net.minecraft.world.item.ArmorMaterial> material, String model,
+            int durability, boolean openFace, boolean hood, String tip, String helmet, String chest, String legs, String boots) {
+        var map = new java.util.EnumMap<net.minecraft.world.item.ArmorItem.Type, DeferredItem<arcanum.gear.GeoArmorItem>>(
+                net.minecraft.world.item.ArmorItem.Type.class);
+        String[] ids = {helmet, chest, legs, boots};
+        var types = new net.minecraft.world.item.ArmorItem.Type[]{net.minecraft.world.item.ArmorItem.Type.HELMET,
+                net.minecraft.world.item.ArmorItem.Type.CHESTPLATE, net.minecraft.world.item.ArmorItem.Type.LEGGINGS,
+                net.minecraft.world.item.ArmorItem.Type.BOOTS};
+        for (int i = 0; i < 4; i++) {
+            var type = types[i];
+            map.put(type, ITEMS.register(ids[i], () -> {
+                var item = new arcanum.gear.GeoArmorItem(material, type,
+                        new Item.Properties().durability(type.getDurability(durability)), model, openFace, true, tip);
+                return hood && type == net.minecraft.world.item.ArmorItem.Type.HELMET ? item.hood() : item;
+            }));
+        }
+        return map;
+    }
+
+    /** Мантия арканиста: ткань тира 2 — 2/4/3/1, чары 25; каждая часть −5 % эфира и −8 % отката печатей. */
+    public static final DeferredHolder<net.minecraft.world.item.ArmorMaterial, net.minecraft.world.item.ArmorMaterial> ARCANIST_ARMOR =
+            ARMOR_MATERIALS.register("arcanist", () -> armorMaterial("arcanist", 1, 3, 4, 2, 25,
+                    net.minecraft.sounds.SoundEvents.ARMOR_EQUIP_LEATHER,
+                    () -> net.minecraft.world.item.crafting.Ingredient.of(net.minecraft.tags.ItemTags.WOOL), 0f, 0f));
+    public static final Map<net.minecraft.world.item.ArmorItem.Type, DeferredItem<arcanum.gear.GeoArmorItem>> ARCANIST_ARMOR_ITEMS =
+            armorSet(ARCANIST_ARMOR, arcanum.gear.ArcanistGear.MODEL, 15, true, "arcanist_armor",
+                    "arcanist_cap", "arcanist_mantle", "arcanist_trousers", "arcanist_boots");
+    /** Пепельные латы: защита алмаза 3/8/6/3, прочность 2,5, отбрасывание 0,1 за часть; огонь и угли-шипы (AshGear). */
+    public static final DeferredHolder<net.minecraft.world.item.ArmorMaterial, net.minecraft.world.item.ArmorMaterial> ASH_ARMOR =
+            ARMOR_MATERIALS.register("ash_iron", () -> armorMaterial("ash_iron", 3, 6, 8, 3, 12,
+                    net.minecraft.sounds.SoundEvents.ARMOR_EQUIP_NETHERITE,
+                    () -> net.minecraft.world.item.crafting.Ingredient.of(ASH_IRON_INGOT.get()), 2.5f, 0.1f));
+    public static final Map<net.minecraft.world.item.ArmorItem.Type, DeferredItem<arcanum.gear.GeoArmorItem>> ASH_ARMOR_ITEMS =
+            armorSet(ASH_ARMOR, arcanum.gear.AshGear.MODEL, 30, true, true, "ash_armor",
+                    "ash_iron_helmet", "ash_iron_chestplate", "ash_iron_leggings", "ash_iron_boots");
+    /** Трофеи зверей: рог Инеевого оленя, шкура Лунной рыси, мех Медовика (добыча) и вещи из них (BeastTrophies). */
+    public static final DeferredItem<Item> FROST_ANTLER = ITEMS.registerSimpleItem("frost_antler");
+    public static final DeferredItem<Item> LYNX_PELT = ITEMS.registerSimpleItem("lynx_pelt");
+    public static final DeferredItem<Item> BRUIN_FUR = ITEMS.registerSimpleItem("bruin_fur");
+    public static final DeferredHolder<net.minecraft.world.item.ArmorMaterial, net.minecraft.world.item.ArmorMaterial> FROST_ANTLER_ARMOR =
+            ARMOR_MATERIALS.register("frost_antler", () -> armorMaterial("frost_antler", 0, 0, 0, 3, 15,
+                    net.minecraft.sounds.SoundEvents.ARMOR_EQUIP_LEATHER,
+                    () -> net.minecraft.world.item.crafting.Ingredient.of(FROST_ANTLER.get()), 1f, 0f));
+    public static final DeferredHolder<net.minecraft.world.item.ArmorMaterial, net.minecraft.world.item.ArmorMaterial> LYNX_ARMOR =
+            ARMOR_MATERIALS.register("lynx_pelt", () -> armorMaterial("lynx_pelt", 0, 0, 0, 2, 18,
+                    net.minecraft.sounds.SoundEvents.ARMOR_EQUIP_LEATHER,
+                    () -> net.minecraft.world.item.crafting.Ingredient.of(LYNX_PELT.get()), 0f, 0f));
+    public static final DeferredHolder<net.minecraft.world.item.ArmorMaterial, net.minecraft.world.item.ArmorMaterial> BRUIN_ARMOR =
+            ARMOR_MATERIALS.register("bruin_fur", () -> armorMaterial("bruin_fur", 0, 0, 5, 0, 15,
+                    net.minecraft.sounds.SoundEvents.ARMOR_EQUIP_LEATHER,
+                    () -> net.minecraft.world.item.crafting.Ingredient.of(BRUIN_FUR.get()), 1f, 0.05f));
+    public static final DeferredItem<arcanum.gear.GeoArmorItem> FROST_ANTLER_HELM = ITEMS.register("frost_antler_helm",
+            () -> new arcanum.gear.GeoArmorItem(FROST_ANTLER_ARMOR, net.minecraft.world.item.ArmorItem.Type.HELMET,
+                    new Item.Properties().durability(net.minecraft.world.item.ArmorItem.Type.HELMET.getDurability(20)),
+                    arcanum.gear.BeastTrophies.FROST, true, true, "frost_antler_helm").hood());
+    public static final DeferredItem<arcanum.gear.GeoArmorItem> LYNX_HOOD = ITEMS.register("lynx_hood",
+            () -> new arcanum.gear.GeoArmorItem(LYNX_ARMOR, net.minecraft.world.item.ArmorItem.Type.HELMET,
+                    new Item.Properties().durability(net.minecraft.world.item.ArmorItem.Type.HELMET.getDurability(15)),
+                    arcanum.gear.BeastTrophies.LYNX, true, true, "lynx_hood").hood());
+    public static final DeferredItem<arcanum.gear.GeoArmorItem> BRUIN_MANTLE = ITEMS.register("bruin_mantle",
+            () -> new arcanum.gear.GeoArmorItem(BRUIN_ARMOR, net.minecraft.world.item.ArmorItem.Type.CHESTPLATE,
+                    new Item.Properties().durability(net.minecraft.world.item.ArmorItem.Type.CHESTPLATE.getDurability(18)),
+                    arcanum.gear.BeastTrophies.BRUIN, true, false, "bruin_mantle"));
+
     // ---------- Пустотная материя и детали посоха тира 4 (8.1, 20.1–20.2) ----------
     public static final DeferredItem<Item> VOID_MATTER_INGOT = ITEMS.register("void_matter_ingot",
             () -> new Item(new Item.Properties().rarity(net.minecraft.world.item.Rarity.RARE).fireResistant()));
@@ -1680,6 +1767,14 @@ public final class Reg {
                 out.accept(STARSILVER_AXE.get());
                 out.accept(STARSILVER_SHOVEL.get());
                 STARSILVER_ARMOR_ITEMS.values().forEach(i -> out.accept(i.get()));
+                ARCANIST_ARMOR_ITEMS.values().forEach(i -> out.accept(i.get()));
+                ASH_ARMOR_ITEMS.values().forEach(i -> out.accept(i.get()));
+                out.accept(FROST_ANTLER.get());
+                out.accept(FROST_ANTLER_HELM.get());
+                out.accept(LYNX_PELT.get());
+                out.accept(LYNX_HOOD.get());
+                out.accept(BRUIN_FUR.get());
+                out.accept(BRUIN_MANTLE.get());
                 out.accept(ETHER_STEEL_INGOT.get());
                 out.accept(FOCUS_FORGE_ITEM.get());
                 out.accept(ETHER_BATTERY.get());

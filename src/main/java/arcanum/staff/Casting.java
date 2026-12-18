@@ -82,7 +82,8 @@ public final class Casting {
             castFx(player, staff, false);
             return false;
         }
-        float cost = data.cost(sigil);
+        // Мантия арканиста (п. 4.110): −5 % цены за каждую надетую часть
+        float cost = data.cost(sigil) * arcanum.gear.ArcanistGear.costFactor(player);
         float missing = cost - data.ether();
         boolean fromAura = false;
         if (missing > 1e-4f) {

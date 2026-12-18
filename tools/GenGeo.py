@@ -2684,6 +2684,60 @@ def star_armor_anims():
     return {"idle": idle, "walk": walk}
 
 
+def arcanist_armor_anims():
+    """Мантия арканиста (п. 4.110): перо на берете покачивается, аметист дышит; на ходу полы, фалды, концы кушака
+    и гримуар качает физика (phys_*), анимация добавляет лёгкое колыхание."""
+    L, W = 6.0, 0.55
+    idle = anim(L, {
+        "quill": {"rotation": sway(L, 0, 2.5)}, "brooch": {"scale": pulse(L, 1.15, 2)},
+        "sash": {"rotation": sway(L, 2, 2.0, phase=0.3)}, "tails": {"rotation": sway(L, 0, 1.2, base=0.8)}}, True)
+    walk = anim(W, {
+        "quill": {"rotation": sway(W, 0, 5.0)}, "sash": {"rotation": sway(W, 2, 5.0, phase=0.25)},
+        "tails": {"rotation": sway(W, 0, 4.0, base=2.0, phase=0.25)}}, True)
+    return {"idle": idle, "walk": walk}
+
+
+def ash_armor_anims():
+    """Пепельные латы (п. 4.110): уголь у грудины тлеет — дышит неровно (два вздоха разной силы)."""
+    L = 4.0
+    coal = {0.0: (1, 1, 1), 0.9: (1.14, 1.14, 1.14), 1.6: (1.04, 1.04, 1.04), 2.4: (1.2, 1.2, 1.2), 4.0: (1, 1, 1)}
+    idle = anim(L, {"coal": {"scale": coal}}, True)
+    return {"idle": idle, "walk": idle}
+
+
+def frost_helm_anims():
+    """Венец Инеевого оленя (п. 4.110): ледяной камень медленно дышит."""
+    L = 6.0
+    idle = anim(L, {"ice_gem": {"scale": pulse(L, 1.15, 1)}}, True)
+    return {"idle": idle, "walk": idle}
+
+
+def lynx_hood_anims():
+    """Капюшон Лунной рыси (п. 4.110): уши изредка вздрагивают — то одно, то другое; хвостик на спине качается."""
+    L, W = 5.0, 0.55
+    ear_r = {0.0: (0, 0, 0), 1.2: (0, 0, 0), 1.32: (-8, 0, -6), 1.5: (0, 0, 0), 5.0: (0, 0, 0)}
+    ear_l = {0.0: (0, 0, 0), 3.4: (0, 0, 0), 3.52: (-8, 0, 6), 3.7: (0, 0, 0), 3.82: (-5, 0, 4), 4.0: (0, 0, 0), 5.0: (0, 0, 0)}
+    idle = anim(L, {"ear_r": {"rotation": ear_r}, "ear_l": {"rotation": ear_l},
+                    "drape": {"rotation": sway(L, 2, 1.5)}}, True)
+    walk = anim(W, {"drape": {"rotation": sway(W, 0, 4.0, base=2.0)}}, True)
+    return {"idle": idle, "walk": walk}
+
+
+def bruin_mantle_anims():
+    """Накидка Медовика (п. 4.110): накидка колышется волной, как плащ Звёздного серебра; янтарь дышит."""
+    L, W = 7.0, 0.55
+    idle = anim(L, {
+        "amber": {"scale": pulse(L, 1.12, 1)},
+        "cape": {"rotation": sway(L, 0, 1.2, base=1.0)},
+        "cape_mid": {"rotation": sway(L, 0, 1.6, base=0.8, phase=0.2)},
+        "cape_low": {"rotation": sway(L, 0, 2.4, base=0.8, phase=0.4)}}, True)
+    walk = anim(W, {
+        "cape": {"rotation": sway(W, 0, 2.5, base=2.0)},
+        "cape_mid": {"rotation": sway(W, 0, 4.0, base=1.0, phase=0.25)},
+        "cape_low": {"rotation": sway(W, 0, 6.0, base=1.0, phase=0.5)}}, True)
+    return {"idle": idle, "walk": walk}
+
+
 # снаряжение → (папка geo/animations, ключевые кадры)
 GEAR = {}
 for _void, _prefix in ((False, "ether_steel"), (True, "void_matter")):
@@ -2698,6 +2752,11 @@ NO_CENTER = {n for n, (k, _) in GEAR.items() if k == "item"}
 GEAR["ether_steel_armor"] = ("armor", lambda: armor_anims(False))
 GEAR["void_armor"] = ("armor", lambda: armor_anims(True))
 GEAR["starsilver_armor"] = ("armor", star_armor_anims)
+GEAR["arcanist_armor"] = ("armor", arcanist_armor_anims)
+GEAR["ash_armor"] = ("armor", ash_armor_anims)
+GEAR["frost_antler_helm"] = ("armor", frost_helm_anims)
+GEAR["lynx_hood"] = ("armor", lynx_hood_anims)
+GEAR["bruin_mantle"] = ("armor", bruin_mantle_anims)
 
 
 # ---------- совпадающие грани (п. 4.63) ----------

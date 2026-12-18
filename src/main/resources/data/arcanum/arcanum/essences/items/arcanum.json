@@ -517,6 +517,30 @@
         "arcanum:herba": 1,
         "arcanum:vitrum": 1
       }
+    },
+    {
+      "target": "arcanum:frost_antler",
+      "essences": {
+        "arcanum:gelum": 2,
+        "arcanum:bestia": 1,
+        "arcanum:saxum": 1
+      }
+    },
+    {
+      "target": "arcanum:lynx_pelt",
+      "essences": {
+        "arcanum:bestia": 2,
+        "arcanum:umbra": 1,
+        "arcanum:pannus": 1
+      }
+    },
+    {
+      "target": "arcanum:bruin_fur",
+      "essences": {
+        "arcanum:bestia": 2,
+        "arcanum:pannus": 1,
+        "arcanum:vita": 1
+      }
     }
   ]
 }

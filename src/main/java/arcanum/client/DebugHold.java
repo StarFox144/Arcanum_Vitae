@@ -186,6 +186,47 @@ final class DebugHold {
         tick(mc, k, STAR);
     }
 
+    /**
+     * Сцена {@code -PdebugScreen=armor110} (п. 4.110): Мантия арканиста и Пепельные латы со всех сторон, крупно и на ходу;
+     * трофеи — Венец Инеевого оленя с Накидкой Медовика и Капюшон Лунной рыси.
+     */
+    private static final Object[][] ARMOR110 = plan110();
+
+    private static Object[][] plan110() {
+        java.util.List<Object[]> out = new java.util.ArrayList<>();
+        out.add(new Object[]{0, "setup"});
+        out.add(new Object[]{40, "dummy none"});
+        String[][] looks = {{"arc", "wear arcanist"}, {"ash", "wear ash"}, {"fb", "wear_item frost_antler_helm;wear_item bruin_mantle"},
+                {"lynx", "wear_item lynx_hood"}};
+        int t = 41;
+        for (String[] look : looks) {
+            out.add(new Object[]{t, "unwear"});
+            for (String cmd : look[1].split(";")) out.add(new Object[]{t + 1, cmd});
+            String n = "a110_" + look[0];
+            Object[][] steps = {{"mode 3", "_front"}, {"mode 1", "_34"}, {"mode 0", "_side"}, {"mode 4", "_back"}};
+            int s = t + 2;
+            for (Object[] st : steps) {
+                out.add(new Object[]{s, st[0]});
+                out.add(new Object[]{s + 14, "series " + n + st[1] + " 1 0"});
+                s += 16;
+            }
+            out.add(new Object[]{s, "radius 1.5"});
+            out.add(new Object[]{s + 1, "mode 1"});
+            out.add(new Object[]{s + 15, "series " + n + "_close 1 0"});
+            out.add(new Object[]{s + 17, "radius 2.6"});
+            out.add(new Object[]{s + 18, "mode 2"});
+            out.add(new Object[]{s + 33, "series " + n + "_walk 3 150"});
+            out.add(new Object[]{s + 40, "mode 3"});
+            t = s + 42;
+        }
+        out.add(new Object[]{t + 4, "done"});
+        return out.toArray(new Object[0][]);
+    }
+
+    static void tickArmor110(Minecraft mc, int k) {
+        tick(mc, k, ARMOR110);
+    }
+
     private static void tick(Minecraft mc, int k, Object[][] plan) {
         if (dummy != null) moveDummy();
         if (walkSelf && mc.player != null) mc.options.keyUp.setDown(true);
@@ -259,9 +300,21 @@ final class DebugHold {
             case "wear_vanilla" -> dummy.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST,
                     new ItemStack(net.minecraft.world.item.Items.IRON_CHESTPLATE));
             case "wear" -> {
-                var set = a[1].equals("void") ? Reg.VOID_ARMOR_ITEMS
-                        : a[1].equals("starsilver") ? Reg.STARSILVER_ARMOR_ITEMS : Reg.ETHER_STEEL_ARMOR_ITEMS;
+                java.util.Map<net.minecraft.world.item.ArmorItem.Type, ? extends java.util.function.Supplier<? extends net.minecraft.world.item.Item>> set =
+                        switch (a[1]) {
+                            case "void" -> Reg.VOID_ARMOR_ITEMS;
+                            case "starsilver" -> Reg.STARSILVER_ARMOR_ITEMS;
+                            case "arcanist" -> Reg.ARCANIST_ARMOR_ITEMS;
+                            case "ash" -> Reg.ASH_ARMOR_ITEMS;
+                            default -> Reg.ETHER_STEEL_ARMOR_ITEMS;
+                        };
                 for (var e : set.entrySet()) dummy.setItemSlot(e.getKey().getSlot(), new ItemStack(e.getValue().get()));
+            }
+            case "wear_item" -> {
+                var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(
+                        net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(arcanum.ArcanumMod.ID, a[1]));
+                if (item instanceof net.minecraft.world.item.ArmorItem armor)
+                    dummy.setItemSlot(armor.getEquipmentSlot(), new ItemStack(item));
             }
             case "night", "day" -> {
                 long time = a[0].equals("night") ? 18000L : 6000L;

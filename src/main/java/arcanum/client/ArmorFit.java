@@ -30,7 +30,14 @@ public final class ArmorFit {
 
     static boolean ours(LivingEntity e, EquipmentSlot slot) {
         var item = e.getItemBySlot(slot).getItem();
-        return item instanceof EtherArmorItem || item instanceof VoidGear.Armor || item instanceof arcanum.gear.StarsilverGear.Armor;
+        return item instanceof EtherArmorItem || item instanceof VoidGear.Armor || item instanceof arcanum.gear.StarsilverGear.Armor
+                || item instanceof arcanum.gear.GeoArmorItem;
+    }
+
+    /** Нагрудник мода закрывает торс и руки (накидка Медовика — нет: мех на плечах, торс виден). */
+    static boolean coversBody(LivingEntity e) {
+        return ours(e, EquipmentSlot.CHEST) && !(e.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof arcanum.gear.GeoArmorItem g
+                && !g.coversBody);
     }
 
     @SubscribeEvent
@@ -45,7 +52,11 @@ public final class ArmorFit {
             m.hat.visible = false;
             m.head.visible = false;
         }
-        if (ours(p, EquipmentSlot.CHEST)) {
+        // п. 4.110: капюшон рыси и венец открывают лицо, но второй слой скина (пряди) торчал из-за круглого колпака
+        if (p.getItemBySlot(EquipmentSlot.HEAD).getItem() instanceof arcanum.gear.GeoArmorItem g && g.hidesHat) {
+            m.hat.visible = false;
+        }
+        if (coversBody(p)) {
             m.jacket.visible = false;
             m.leftSleeve.visible = false;
             m.rightSleeve.visible = false;
@@ -66,7 +77,8 @@ public final class ArmorFit {
     /** На голове — открытый капюшон Мантии Пустоты, открытый шлем Эфирной стали или Звёздного серебра: голову не прятать. */
     static boolean openHood(LivingEntity e) {
         var item = e.getItemBySlot(EquipmentSlot.HEAD).getItem();
-        return item instanceof VoidGear.Armor || item instanceof EtherArmorItem || item instanceof arcanum.gear.StarsilverGear.Armor;
+        return item instanceof VoidGear.Armor || item instanceof EtherArmorItem || item instanceof arcanum.gear.StarsilverGear.Armor
+                || item instanceof arcanum.gear.GeoArmorItem g && g.openFace;
     }
 
     /** У игрока тонкие руки? */

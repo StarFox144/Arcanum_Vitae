@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "A": {
+      "item": "arcanum:frost_antler"
+    },
+    "L": {
+      "item": "minecraft:leather"
+    },
+    "W": {
+      "item": "minecraft:white_wool"
+    }
+  },
+  "pattern": [
+    "A A",
+    "LWL"
+  ],
+  "result": {
+    "count": 1,
+    "id": "arcanum:frost_antler_helm"
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "tab": "arcanum:underside",
+  "position": [
+    14,
+    10
+  ],
+  "icon": {
+    "item": "arcanum:ash_iron_chestplate"
+  },
+  "parents": [
+    "arcanum:underside/underside_ores"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "item",
+          "item": "arcanum:ash_iron_ingot",
+          "amount": 4
+        }
+      ],
+      "pages": [
+        "arcanum:underside/ash_plate/1",
+        {
+          "recipe": "arcanum:ash_iron_helmet"
+        },
+        {
+          "recipe": "arcanum:ash_iron_chestplate"
+        },
+        {
+          "recipe": "arcanum:ash_iron_leggings"
+        },
+        {
+          "recipe": "arcanum:ash_iron_boots"
+        },
+        "arcanum:underside/ash_plate/2"
+      ]
+    }
+  ]
+}
