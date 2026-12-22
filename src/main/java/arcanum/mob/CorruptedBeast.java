@@ -213,10 +213,10 @@ public class CorruptedBeast extends Monster implements GeoEntity {
         howled = tag.getBoolean("Howled");
     }
 
-    /** Бросок с распахнутой пастью — у всех, кто видит зверя. */
+    /** Бросок с распахнутой пастью или удар лапой наискось (п. 4.114) — у всех, кто видит зверя. */
     @Override
     public boolean doHurtTarget(net.minecraft.world.entity.Entity target) {
-        arcanum.boss.BossAnims.play(this, "attack");
+        arcanum.boss.BossAnims.play(this, random.nextInt(5) < 2 ? "claw" : "attack");
         return super.doHurtTarget(target);
     }
 }

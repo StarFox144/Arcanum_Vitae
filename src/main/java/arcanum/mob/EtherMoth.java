@@ -34,7 +34,7 @@ import javax.annotation.Nullable;
  * к свету — к узлу силы или самому яркому месту рядом (фонари, светящиеся блоки) — и вьётся вокруг него. С крыльев
  * сыплется светящаяся пыльца цвета окраса. Окрасы (золотой, лазурный, фиалковый) — по UUID.
  */
-public class EtherMoth extends AmbientCreature implements GeoEntity {
+public class EtherMoth extends AmbientCreature implements GeoEntity, BossAnims.Posed {
     private final AnimatableInstanceCache geoCache = GeckoLibUtil.createInstanceCache(this);
 
     /** Цвет пыльцы — в том же порядке, что окрасы в рендере. */
@@ -66,6 +66,78 @@ public class EtherMoth extends AmbientCreature implements GeoEntity {
     @Override
     public AnimatableInstanceCache getAnimatableInstanceCache() {
         return geoCache;
+    }
+
+    // ---------- посадка (п. 4.114) ----------
+
+    /** С этим шансом летит не на свет, а отдохнуть: садится на верх блока или листвы и складывает крылья на 5–12 секунд. */
+    public static final float PERCH_CHANCE = 0.3f;
+    public static final int PERCH_MIN = 100, PERCH_MAX = 240;
+    /** Ближе этого идущий в рост игрок вспугивает сидящего; крадущийся — нет, можно рассмотреть. */
+    public static final double SCARE_RANGE = 3.5;
+    private static final net.minecraft.network.syncher.EntityDataAccessor<Boolean> PERCHED =
+            net.minecraft.network.syncher.SynchedEntityData.defineId(EtherMoth.class, net.minecraft.network.syncher.EntityDataSerializers.BOOLEAN);
+    private boolean landing;
+    private int perchTicks;
+
+    @Override
+    protected void defineSynchedData(net.minecraft.network.syncher.SynchedEntityData.Builder data) {
+        super.defineSynchedData(data);
+        data.define(PERCHED, false);
+    }
+
+    public boolean isPerched() {
+        return entityData.get(PERCHED);
+    }
+
+    @Override
+    public String pose() {
+        return isPerched() ? "perch" : null;
+    }
+
+    /** Можно ли сесть в {@code p}: воздух над полным верхом блока или над листвой. */
+    public static boolean canPerch(Level level, BlockPos p) {
+        BlockState below = level.getBlockState(p.below());
+        return level.isEmptyBlock(p) && below.getFluidState().isEmpty()
+                && (below.is(net.minecraft.tags.BlockTags.LEAVES) || below.isFaceSturdy(level, p.below(), net.minecraft.core.Direction.UP));
+    }
+
+    /** Лететь садиться в {@code p}. Публичный — для игровых тестов и отладочной сцены. */
+    public void landAt(BlockPos p) {
+        target = p.immutable();
+        landing = true;
+        retarget = 160;
+    }
+
+    /** Сесть сейчас. Публичный — для игровых тестов и отладочной сцены. */
+    public void settle(BlockPos p) {
+        landing = false;
+        perchTicks = PERCH_MIN + random.nextInt(PERCH_MAX - PERCH_MIN);
+        setPos(getX(), p.getY(), getZ());
+        setDeltaMovement(Vec3.ZERO);
+        entityData.set(PERCHED, true);
+    }
+
+    /** Взлететь: вспугнули, ранили, выбили блок или отдохнул. */
+    public void takeOff() {
+        if (!isPerched()) return;
+        entityData.set(PERCHED, false);
+        target = blockPosition().above(2);
+        retarget = 30;
+        setDeltaMovement(getDeltaMovement().add(0, 0.25, 0));
+        BossAnims.play(this, "flutter");
+    }
+
+    private boolean scared() {
+        return lampBearer() != null || !level().getEntitiesOfClass(net.minecraft.world.entity.player.Player.class, getBoundingBox().inflate(SCARE_RANGE),
+                p -> !p.isSpectator() && !p.isCrouching() && p.distanceToSqr(this) < SCARE_RANGE * SCARE_RANGE).isEmpty();
+    }
+
+    @Override
+    public boolean hurt(DamageSource source, float amount) {
+        boolean hurt = super.hurt(source, amount);
+        if (hurt && !level().isClientSide && isAlive()) takeOff();
+        return hurt;
     }
 
     @Nullable
@@ -106,7 +178,7 @@ public class EtherMoth extends AmbientCreature implements GeoEntity {
     @Override
     public void aiStep() {
         super.aiStep();
-        if (level().isClientSide && isAlive() && random.nextInt(3) == 0) {
+        if (level().isClientSide && isAlive() && random.nextInt(isPerched() ? 12 : 3) == 0) {
             int c = DUST[BossAnims.variant(this, 1, DUST.length)];
             level().addParticle(ColorParticleOption.create(Reg.SPARK_FX.get(), 0x50 << 24 | c), getRandomX(0.6), getY() + 0.3 + random.nextDouble() * 0.2,
                     getRandomZ(0.6), 0, -0.015, 0);
@@ -120,7 +192,34 @@ public class EtherMoth extends AmbientCreature implements GeoEntity {
             var lamp = lampBearer();
             if (lamp != null && lamp.distanceToSqr(this) < 9) {
                 lamp.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.NIGHT_VISION, POLLEN_TICKS, 0, true, true), this);
-                BossAnims.play(this, "flutter");
+                BossAnims.play(this, "dust"); // завис стоймя и трясёт крыльями — пыльца облачком (п. 4.114)
+                if (level() instanceof net.minecraft.server.level.ServerLevel server) server.sendParticles(
+                        ColorParticleOption.create(Reg.SPARK_FX.get(), 0xA0 << 24 | DUST[BossAnims.variant(this, 1, DUST.length)]),
+                        getX(), getY() + 0.3, getZ(), 24, 0.35, 0.15, 0.35, 0.02);
+            }
+        }
+        if (isPerched()) {
+            if (--perchTicks <= 0 || !canPerch(level(), blockPosition()) || tickCount % 5 == 0 && scared()) takeOff();
+            else {
+                setDeltaMovement(Vec3.ZERO);
+                return;
+            }
+        }
+        if (landing && target != null) {
+            Vec3 spot = Vec3.atBottomCenterOf(target);
+            double d2 = spot.distanceToSqr(position());
+            if (!canPerch(level(), target) || --retarget <= 0) {
+                landing = false;
+                target = null;
+            } else if (d2 < 0.06 || onGround() && d2 < 0.8) {
+                settle(target);
+                return;
+            } else { // над местом сбрасывает ход и опускается
+                Vec3 to = spot.subtract(position());
+                Vec3 v = getDeltaMovement(), want = to.normalize().scale(Math.min(SPEED, 0.05 + 0.14 * Math.sqrt(d2)));
+                setDeltaMovement(v.add(want.subtract(v).scale(0.25)));
+                face();
+                return;
             }
         }
         if (target != null && !level().isEmptyBlock(target)) target = null;
@@ -131,6 +230,12 @@ public class EtherMoth extends AmbientCreature implements GeoEntity {
         want = want.add(0, Math.sin(tickCount * 0.55) * 0.05, 0); // порхание вверх-вниз
         Vec3 nv = v.add(want.subtract(v).scale(0.12));
         setDeltaMovement(nv);
+        face();
+    }
+
+    /** Развернуться по ходу полёта. */
+    private void face() {
+        Vec3 nv = getDeltaMovement();
         if (nv.horizontalDistanceSqr() > 1e-4) {
             float yaw = (float) (Mth.atan2(nv.z, nv.x) * Mth.RAD_TO_DEG) - 90f;
             setYRot(getYRot() + Mth.wrapDegrees(yaw - getYRot()) * 0.3f);
@@ -178,6 +283,14 @@ public class EtherMoth extends AmbientCreature implements GeoEntity {
             if (level().isEmptyBlock(p)) {
                 target = p;
                 retarget = 15 + random.nextInt(15);
+                return;
+            }
+        }
+        if (random.nextFloat() < PERCH_CHANCE) for (int i = 0; i < 10; i++) {
+            int x = here.getX() + random.nextInt(13) - 6, z = here.getZ() + random.nextInt(13) - 6;
+            BlockPos p = new BlockPos(x, level().getHeight(Heightmap.Types.MOTION_BLOCKING, x, z), z);
+            if (Math.abs(p.getY() - here.getY()) <= 10 && canPerch(level(), p)) {
+                landAt(p);
                 return;
             }
         }

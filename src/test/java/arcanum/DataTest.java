@@ -1133,6 +1133,64 @@ class DataTest {
     }
 
     /**
+     * Походка (п. 4.114): скорости из BossAnims.GAITS — те, на которых ступни не скользят: 4 · высота бедра · sin(размах) /
+     * длина цикла. Поменяли размах или модель в GenGeo — таблица обязана поменяться следом.
+     */
+    @Test
+    void gaitsMatchStrides() throws IOException {
+        Map<String, Double> scales = Map.of("grove_keeper", 0.85, "threshold_guardian", 1.6, "threshold_sentinel", 1.1); // как в ClientSetup
+        for (var e : arcanum.boss.BossAnims.GAITS.entrySet()) {
+            String name = e.getKey(), prefix = "animation." + arcanum.boss.BossAnims.animName(name) + ".";
+            Map<String, Double> hips = new java.util.HashMap<>();
+            for (JsonElement b : json(ASSETS.resolve("geo/entity/" + name + ".geo.json")).getAsJsonArray("minecraft:geometry").get(0).getAsJsonObject().getAsJsonArray("bones")) {
+                JsonObject bone = b.getAsJsonObject();
+                if (bone.get("name").getAsString().startsWith("leg_")) hips.put(bone.get("name").getAsString(), bone.getAsJsonArray("pivot").get(1).getAsDouble() / 16);
+            }
+            JsonObject anims = json(ASSETS.resolve("animations/entity/" + name + ".animation.json")).getAsJsonObject("animations");
+            for (String gait : e.getValue().runAt() > 0 ? List.of("walk", "run") : List.of("walk")) {
+                JsonObject a = anims.getAsJsonObject(prefix + gait);
+                assertTrue(a != null, name + ": нет анимации " + gait);
+                double sum = 0;
+                int n = 0;
+                for (var bone : a.getAsJsonObject("bones").entrySet()) {
+                    if (!hips.containsKey(bone.getKey()) || !bone.getValue().getAsJsonObject().has("rotation")) continue;
+                    double lo = 1e9, hi = -1e9;
+                    for (var f : bone.getValue().getAsJsonObject().getAsJsonObject("rotation").entrySet()) {
+                        double x = f.getValue().getAsJsonObject().getAsJsonArray("vector").get(0).getAsDouble();
+                        lo = Math.min(lo, x);
+                        hi = Math.max(hi, x);
+                    }
+                    sum += 4 * hips.get(bone.getKey()) * scales.getOrDefault(name, 1.0) * Math.sin(Math.toRadians((hi - lo) / 2)) / a.get("animation_length").getAsDouble();
+                    n++;
+                }
+                double want = sum / n, have = gait.equals("run") ? e.getValue().run() : e.getValue().walk();
+                assertEquals(want, have, want * 0.08, name + "." + gait + ": скорость шага");
+            }
+        }
+    }
+
+    /** Темп шага: в границах, на пороге бега существо не сбивается с шага на бег и обратно. */
+    @Test
+    void gaitPaceAndGallopThreshold() {
+        var g = arcanum.boss.BossAnims.GAITS.get("moon_lynx");
+        assertEquals(1.0, arcanum.boss.BossAnims.pace(g, g.walk(), false, 1), 1e-9);
+        assertEquals(1.0, arcanum.boss.BossAnims.pace(g, g.run(), true, 1), 1e-9);
+        assertEquals(arcanum.boss.BossAnims.PACE_MIN, arcanum.boss.BossAnims.pace(g, 0.01, false, 1), 1e-9);
+        assertEquals(arcanum.boss.BossAnims.PACE_MAX, arcanum.boss.BossAnims.pace(g, 50, false, 1), 1e-9);
+        assertTrue(arcanum.boss.BossAnims.pace(g, 1.0, false, 0.55) > arcanum.boss.BossAnims.pace(g, 1.0, false, 1), "детёныш семенит");
+        double edge = g.runAt() * 0.9;
+        assertTrue(!arcanum.boss.BossAnims.gallops(g, edge, false), "ещё идёт");
+        assertTrue(arcanum.boss.BossAnims.gallops(g, edge, true), "уже бежит — не сбивается");
+        assertTrue(!arcanum.boss.BossAnims.gallops(arcanum.boss.BossAnims.GAITS.get("shardback"), 9, true), "друзник не бегает");
+        for (var e : arcanum.boss.BossAnims.GAITS.entrySet()) { // у порога бега ни шаг, ни бег не упираются в предел темпа — ноги не скользят
+            var k = e.getValue();
+            if (k.runAt() <= 0) continue;
+            assertTrue(k.runAt() / k.walk() <= arcanum.boss.BossAnims.PACE_MAX, e.getKey() + ": шаг не успевает до бега");
+            assertTrue(k.runAt() * 0.75 / k.run() >= arcanum.boss.BossAnims.PACE_MIN, e.getKey() + ": бег слишком медленный у порога");
+        }
+    }
+
+    /**
      * Големы (п. 4.113): в модели каждого тела лежат вещи всех восьми ядер, кости ладони, ядра и лица, а у материала есть
      * модель. Лишняя или пропавшая вещь в игре видна сразу у всех големов этого ядра.
      */

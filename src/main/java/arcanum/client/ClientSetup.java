@@ -142,19 +142,19 @@ public final class ClientSetup {
                 .textures("whisperer", "whisperer_violet").jitter(0.06f)
                 .visibleWhen(e -> Minecraft.getInstance().player != null && arcanum.research.Scanning.hasMonocle(Minecraft.getInstance().player)));
         event.registerEntityRenderer(Reg.CREEPING_SLIME.get(), ctx -> new BossGeoRenderer.Slimy<>(ctx, "creeping_slime", 0.25f));
-        event.registerEntityRenderer(Reg.TUMOR.get(), ctx -> new BossGeoRenderer<arcanum.mob.Tumor>(ctx, "tumor", "tumor", 1f, 0.8f).jitter(0.1f));
+        event.registerEntityRenderer(Reg.TUMOR.get(), ctx -> new BossGeoRenderer<arcanum.mob.Tumor>(ctx, "tumor", "tumor", 1f, 0.8f).jitter(0.1f).custom(BossGeoRenderer.watchfulStalks(3, 14)));
         // Существа мира (п. 4.75): окрасы по UUID, у Друзника — по стихии, скат клонится носом по движению.
         event.registerEntityRenderer(Reg.ETHER_MOTH.get(), ctx -> new BossGeoRenderer<arcanum.mob.EtherMoth>(ctx, "ether_moth", "ether_moth", 1.35f, 0.25f)
-                .textures("ether_moth", "ether_moth_azure", "ether_moth_violet").jitter(0.12f));
+                .textures("ether_moth", "ether_moth_azure", "ether_moth_violet").bank(28f).jitter(0.12f));
         event.registerEntityRenderer(Reg.SHARDBACK.get(), ctx -> new BossGeoRenderer<arcanum.mob.Shardback>(ctx, "shardback", "shardback_terra", 1f, 0.7f)
                 .textures("shardback_ignis", "shardback_aqua", "shardback_terra", "shardback_ventus", "shardback_ordo", "shardback_chaos")
                 .skinBy(arcanum.mob.Shardback::elementIndex).jitter(0.1f));
         event.registerEntityRenderer(Reg.STORM_WISP.get(), ctx -> new BossGeoRenderer<arcanum.mob.StormWisp>(ctx, "storm_wisp", "storm_wisp", 1f, 0f)
-                .textures("storm_wisp", "storm_wisp_violet").jitter(0.08f));
+                .textures("storm_wisp", "storm_wisp_violet").bank(18f).jitter(0.08f));
         event.registerEntityRenderer(Reg.GROVE_KEEPER.get(), ctx -> new BossGeoRenderer<arcanum.mob.GroveKeeper>(ctx, "grove_keeper", "grove_keeper", 0.85f, 1.1f)
                 .textures("grove_keeper", "grove_keeper_oak", "grove_keeper_autumn").jitter(0.08f));
         event.registerEntityRenderer(Reg.VOID_RAY.get(), ctx -> new BossGeoRenderer<arcanum.mob.VoidRay>(ctx, "void_ray", "void_ray", 1f, 0f)
-                .textures("void_ray", "void_ray_abyss").pitchWithMotion().jitter(0.12f));
+                .textures("void_ray", "void_ray_abyss").pitchWithMotion().bank(32f).jitter(0.12f));
         // Обитатели Изнанки (п. 4.101): у мохоспина состриженный мох прячется (вместо сада — щетинка), детёныши мельче;
         // ловчий, медуза и тинник — с полупрозрачными вуалями и студнем
         event.registerEntityRenderer(Reg.MOSSBACK.get(), ctx -> new BossGeoRenderer<arcanum.mob.Mossback>(ctx, "mossback", "mossback", 1f, 0.9f)
@@ -176,7 +176,7 @@ public final class ClientSetup {
         event.registerEntityRenderer(Reg.FROST_STAG.get(), ctx -> new BossGeoRenderer<arcanum.mob.FrostStag>(ctx, "frost_stag", "frost_stag", 1f, 0.7f)
                 .textures("frost_stag", "frost_stag_dusk").jitter(0.08f));
         event.registerEntityRenderer(Reg.MIST_HERON.get(), ctx -> new BossGeoRenderer<arcanum.mob.MistHeron>(ctx, "mist_heron", "mist_heron", 1f, 0.4f)
-                .textures("mist_heron", "mist_heron_slate").jitter(0.06f)
+                .textures("mist_heron", "mist_heron_slate").bank(30f).jitter(0.06f)
                 .hideWhen(e -> !e.isFlying(), "wing_r", "wing_l").hideWhen(arcanum.mob.MistHeron::isFlying, "folded_r", "folded_l"));
         event.registerEntityRenderer(Reg.MOON_LYNX.get(), ctx -> new BossGeoRenderer<arcanum.mob.MoonLynx>(ctx, "moon_lynx", "moon_lynx", 1f, 0.5f)
                 .textures("moon_lynx", "moon_lynx_shadow").translucent(e -> e.isVeiled() ? 0x30FFFFFF : -1).jitter(0.08f));

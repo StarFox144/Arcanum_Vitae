@@ -603,4 +603,68 @@ public final class FaunaGameTests {
                 })
                 .thenSucceed();
     }
+
+    // ---------- п. 4.114: движения существ ----------
+
+    /** Мотылёк летит к месту, садится и сидит; выбили блок из-под него — взлетает. */
+    @GameTest(template = "empty", timeoutTicks = 240)
+    public static void mothPerchesAndTakesOff(GameTestHelper helper) {
+        BlockPos stone = new BlockPos(3, 1, 3);
+        helper.setBlock(stone, Blocks.STONE);
+        EtherMoth moth = helper.spawn(Reg.ETHER_MOTH.get(), new BlockPos(1, 3, 1));
+        BlockPos spot = helper.absolutePos(stone.above());
+        helper.assertTrue(EtherMoth.canPerch(helper.getLevel(), spot), "на камень сесть можно");
+        helper.assertTrue(!EtherMoth.canPerch(helper.getLevel(), spot.above()), "в воздухе не сядет");
+        moth.landAt(spot);
+        boolean[] broken = {false};
+        helper.succeedWhen(() -> {
+            if (!broken[0]) {
+                helper.assertTrue(moth.isPerched(), "ещё не сел: " + moth.position());
+                helper.assertTrue(Math.abs(moth.getY() - spot.getY()) < 0.05 && "perch".equals(moth.pose()), "сидит на верху камня");
+                helper.setBlock(stone, Blocks.AIR);
+                broken[0] = true;
+            }
+            helper.assertTrue(!moth.isPerched(), "камня нет — должен взлететь");
+        });
+    }
+
+    /** Идущий в рост игрок вспугивает сидящего мотылька. */
+    @GameTest(template = "empty", timeoutTicks = 60, batch = "mothScare")
+    public static void mothFliesFromPlayer(GameTestHelper helper) {
+        helper.setBlock(new BlockPos(1, 1, 1), Blocks.STONE);
+        EtherMoth moth = helper.spawn(Reg.ETHER_MOTH.get(), new BlockPos(1, 2, 1));
+        moth.settle(helper.absolutePos(new BlockPos(1, 2, 1)));
+        helper.assertTrue(moth.isPerched(), "сел");
+        survivor(helper, new BlockPos(3, 1, 3));
+        helper.succeedWhen(() -> helper.assertTrue(!moth.isPerched(), "игрок рядом — должен взлететь"));
+    }
+
+    /** Опухоль прорастает: сразу после появления растёт, хлыст ждёт; через две секунды выросла. */
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void tumorGrowsFromGround(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        var tumor = helper.spawn(Reg.TUMOR.get(), new BlockPos(2, 1, 2));
+        helper.assertTrue(!tumor.isGrowing(), "без появления (загрузка чанка) не растёт");
+        tumor.finalizeSpawn(level, level.getCurrentDifficultyAt(tumor.blockPosition()), net.minecraft.world.entity.MobSpawnType.EVENT, null);
+        helper.assertTrue(tumor.isGrowing() && "grow".equals(tumor.pose()), "растёт");
+        helper.runAfterDelay(arcanum.mob.Tumor.GROW_TICKS + 5, () -> {
+            helper.assertTrue(!tumor.isGrowing() && tumor.pose() == null, "выросла");
+            helper.succeed();
+        });
+    }
+
+    /** Взмах Хранителя сносит цель вбок, по ходу руки, а не подбрасывает. */
+    @GameTest(template = "empty")
+    public static void keeperSwipeShovesSideways(GameTestHelper helper) {
+        GroveKeeper keeper = helper.spawn(Reg.GROVE_KEEPER.get(), new BlockPos(2, 1, 1));
+        keeper.setNoAi(true);
+        keeper.setYRot(0f); // смотрит на +Z
+        var pig = helper.spawn(EntityType.PIG, new BlockPos(2, 1, 3));
+        keeper.setTarget(pig);
+        float hp = pig.getHealth();
+        helper.assertTrue(keeper.swipe(), "удар прошёл");
+        var v = pig.getDeltaMovement();
+        helper.assertTrue(pig.getHealth() < hp && Math.abs(v.x) > 0.5 && Math.abs(v.x) > Math.abs(v.y), "снесло вбок: " + v);
+        helper.succeed();
+    }
 }

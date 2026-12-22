@@ -146,12 +146,12 @@ public class VoidRay extends FlyingMob implements GeoEntity {
     // ---------- волна Пустоты (п. 4.101) ----------
 
     /**
-     * Кружа над обидчиком, скат отмечает место у него под ногами (круг на земле), через секунду туда падает волна
+     * Кружа над обидчиком, скат отмечает место у него под ногами (круг на земле), на взмахе крыльев (1.25 с) туда падает волна
      * Пустоты: кто остался в 2.5 блоках — 3 урона и Замедление II на 3 секунды. Раз в 7 секунд; успел отойти — цел.
      */
     public static final double PULSE_RADIUS = 2.5;
     public static final float PULSE_DAMAGE = 3f;
-    public static final int PULSE_DELAY = 20, PULSE_COOLDOWN = 140;
+    public static final int PULSE_DELAY = 25, PULSE_COOLDOWN = 140;
     private static final int VOID = 0x8A5AE0;
     private Vec3 pulseAt;
     private int pulseCooldown = 60, pulseTimer;
@@ -161,7 +161,7 @@ public class VoidRay extends FlyingMob implements GeoEntity {
         pulseAt = t.position();
         pulseTimer = PULSE_DELAY;
         pulseCooldown = PULSE_COOLDOWN;
-        BossAnims.play(this, "roll");
+        BossAnims.play(this, "pulse"); // крылья чашей вверх, дрожат — и бьют вниз (п. 4.114)
         arcanum.core.Fx.send(server, arcanum.core.Fx.Kind.AIM, pulseAt.add(0, 0.05, 0), VOID, (float) PULSE_RADIUS);
         playSound(Reg.sfx("entity.void_ray.pulse"), 2f, 0.9f + random.nextFloat() * 0.2f);
     }
@@ -195,6 +195,7 @@ public class VoidRay extends FlyingMob implements GeoEntity {
             if (level() instanceof ServerLevel level) Fx.send(level, Fx.Kind.BURST, target.getBoundingBox().getCenter(), SPOT, 0.9f);
         }
         setDeltaMovement(getDeltaMovement().scale(-0.3).add(0, 0.4, 0)); // отскок вверх
+        BossAnims.play(this, "rebound"); // кувырок через хвост
         return hit;
     }
 

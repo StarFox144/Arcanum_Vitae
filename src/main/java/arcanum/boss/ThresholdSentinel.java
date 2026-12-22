@@ -72,6 +72,9 @@ public class ThresholdSentinel extends Monster implements Construct, GeoEntity {
         if (guard > 0) guard--;
     }
 
+    /** Толчок щитом сильнее обычного удара. */
+    public static final double BASH_KNOCKBACK = 0.9;
+
     /** Щит поднят: урон спереди (по взгляду ±60°) — вдвое меньше. */
     public boolean guarding() {
         return guard > 0;
@@ -97,8 +100,15 @@ public class ThresholdSentinel extends Monster implements Construct, GeoEntity {
     public boolean doHurtTarget(Entity entity) {
         attackAnim = 10;
         level().broadcastEntityEvent(this, (byte) 4);
-        BossAnims.play(this, "attack");
-        return super.doHurtTarget(entity);
+        // п. 4.114: каждый третий удар — щитом: шаг вперёд и толчок, цель отлетает
+        boolean bash = random.nextInt(3) == 0;
+        BossAnims.play(this, bash ? "bash" : "attack");
+        boolean hit = super.doHurtTarget(entity);
+        if (hit && bash && entity instanceof net.minecraft.world.entity.LivingEntity le) {
+            le.knockback(BASH_KNOCKBACK, getX() - le.getX(), getZ() - le.getZ());
+            playSound(SoundEvents.SHIELD_BLOCK, 0.9f, 0.7f);
+        }
+        return hit;
     }
 
     @Override

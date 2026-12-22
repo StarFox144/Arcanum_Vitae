@@ -4920,6 +4920,20 @@ def beast():
 
 # --- Шепчущий: парящий капюшон, лоскуты подола по отдельности, руки с когтями, венец осколков ---
 
+def hood_rim():
+    """Кайма капюшона (п. 4.114): валики по овалу проёма, над лбом толще и ближе к зрителю — козырёк."""
+    out = []
+    for k in range(11):
+        deg = -62 + (304 - 0) * k / 10            # от левого низа через макушку к правому низу
+        a = math.radians(deg)
+        x, y = 3.15 * math.cos(a), 25.5 + 3.75 * math.sin(a)
+        top = max(0.0, math.sin(a))
+        r = 0.72 + 0.4 * top
+        out += [gbox((x - r, y - r * 0.62, -4.62 - 0.5 * top - 0.012 * k), (x + r, y + r * 0.62, -3.5 - 0.03 * (k % 3) + 1.3 * top), "hood"),
+                gbox((x - r * 0.62, y - r, -4.66 - 0.5 * top - 0.012 * k), (x + r * 0.62, y + r, -3.515 - 0.03 * (k % 3) + 1.3 * top), "hood")]
+    return out
+
+
 def whisperer_parts():
     """Шепчущий (п. 4.101 — проработан): капюшон куполом с козырьком, лицо — тёмная глубина отступом внутрь, из неё два
     огонька; высокий ворот, плащ расширяется книзу и рвётся на лоскуты (клочья, а не полосы); рукава раструбом,
@@ -4944,13 +4958,14 @@ def whisperer_parts():
     shards = GP("shards", (0, 34, 0), [], children=frags, floating=True)
     # п. 4.103: капюшон куполом (бруски стопкой читались урной), конец свисает по затылку; лицо — тёмная глубина,
     # над ней козырёк, по бокам — мягкие края капюшона
-    hood = (loft_y([(22.2, 0, 0.5, 3.9, 3.9), (25.0, 0, 0.4, 4.6, 4.4), (27.8, 0, 0.5, 4.5, 4.4), (30.0, 0, 0.7, 3.6, 3.7),
-                    (31.4, 0, 1.0, 2.2, 2.4)], "hood", k=0.08)
-            + loft_z([(3.6, 30.4, 1.5, 1.4), (5.2, 29.2, 0.9, 0.95), (6.0, 27.8, 0.45, 0.5)], "hood", k=0.03)
-            + [gbox((-3.0, 22.4, -4.3), (3.0, 28.0, -3.9), "face")]
-            + round_xy(0, 28.9, -5.0, -3.7, 3.7, 0.95, "hood", st=0.05)
-            + loft_y([(28.6, -3.45, -4.1, 0.55, 0.6), (25.4, -3.55, -4.05, 0.5, 0.55), (22.6, -3.4, -3.9, 0.45, 0.5)], "hood", k=0.03)
-            + loft_y([(28.6, 3.45, -4.1, 0.55, 0.6), (25.4, 3.55, -4.05, 0.5, 0.55), (22.6, 3.4, -3.9, 0.45, 0.5)], "hood", k=0.03))
+    # п. 4.114: макушка сходится мягким остриём, отклонённым назад, — прежние четыре станции срезали капюшон сверху плоско,
+    # и сбоку он читался пнём
+    hood = (loft_y([(22.2, 0, 0.5, 3.9, 3.9), (24.6, 0, 0.4, 4.5, 4.4), (27.0, 0, 0.4, 4.55, 4.45), (28.6, 0, 0.55, 4.3, 4.3), (29.9, 0, 0.8, 3.75, 3.85),
+                    (31.0, 0, 1.15, 3.0, 3.2), (31.9, 0, 1.6, 2.15, 2.4), (32.6, 0, 2.15, 1.35, 1.6), (33.1, 0, 2.7, 0.7, 0.9)], "hood", k=0.05)
+            + loft_z([(3.0, 31.8, 1.6, 1.25), (4.3, 31.2, 1.25, 1.15), (5.2, 30.4, 0.95, 1.05), (5.9, 29.3, 0.7, 1.0), (6.35, 28.1, 0.4, 0.85)], "hood", k=0.03)
+            # п. 4.114: проём — вытянутый овал в кайме из девяти валиков по дуге, края заходят на лицо (квадрат лица между
+            # двумя столбиками читался экраном)
+            + oval_xy(0, 25.3, -4.32, -3.9, 2.75, 3.15, "face", st=0.02) + hood_rim())
     head = GP("head", (0, 22, 0), hood, children=[shards] + eye_pair((-1.2, 25.6, -4.3), 1.2, 0.62, white=False, lash=0, flick=False,
                                                                      glint=0.34, glint2=False, pupil=(0.5, 0.45)))
     claws = []
@@ -5137,28 +5152,38 @@ def tumor():
 # --- Ползучая слизь: студень, ядро, обломки внутри (Матерь с п. 4.82 — дева из студня, maidens) ---
 
 def slime_parts():
-    """Ползучая слизь (п. 4.101): капля-купол из круглых ярусов с лужицей у основания, потёки-капли по бокам,
-    два глазка в толще студня, пузырьки, светящееся ядро Скверны; вокруг ядра плывут обломки — кость, камень, осколок."""
+    """Ползучая слизь (п. 4.114 — третий заход): капля-купол над лужицей, вокруг — пять ложноножек (кости lobe_*: тянутся
+    по земле, расплёскиваются при падении), по бокам сползают капли (drip_*), внутри всплывают пузырьки (bub_*), в толще
+    студня — светящееся ядро и обломки: кость, камень, осколок — у каждого своя кость (кувыркаются порознь)."""
     # п. 4.103: бок — один круглый брусок, сверху купол из вложенных уровней (ярусы стопкой читались башенкой);
-    # на высоте ядра стенка одна — ядро видно сквозь студень
-    jelly = (round4((-4.9, 0, -4.9), (4.9, 1.1, 4.9), "puddle", st=0.06)
-             + round4((-4.6, 0.8, -4.6), (4.6, 4.6, 4.6), "jelly", st=0.06))
-    for k, a in enumerate((75, 52, 28)):
-        w, h = 4.35 * math.cos(math.radians(a)), 4.0 * math.sin(math.radians(a))
+    # на высоте ядра стенка одна — ядро видно сквозь студень. п. 4.114: уровней купола пять — ступени вдвое мельче
+    jelly = round4((-4.6, 0.3, -4.6), (4.6, 4.6, 4.6), "jelly", st=0.06)
+    for k, a in enumerate((78, 62, 47, 32, 17)):
+        w, h = 4.42 * math.cos(math.radians(a)), 4.1 * math.sin(math.radians(a))
         jelly += round4((-w, 4.4 - 0.04 * k, -w), (w, 4.4 + h, w), "jelly", st=0.05 * (k + 1))
-    jelly += ball(-4.2, 3.6, -1.4, 0.75, "drip") + ball(-4.35, 2.4, -1.3, 0.5, "drip") + ball(3.9, 4.6, 1.6, 0.7, "drip")
-    jelly += ball(3.0, 3.9, -3.95, 0.55, "drip") + ball(3.05, 2.85, -4.25, 0.4, "drip")      # п. 4.104: не перед глазом
-    # п. 4.104: глаз — тёмный овал из брусков, блик — отдельный квадратик; маска эллипса на сетке 3×3 текселя
-    # и блик уголком складывались в буквы «P» и «7»
-    # п. 4.105: каждый глаз — своя кость blink_<s> (моргает)
+    puddle = round4((-5.0, 0.02, -5.0), (5.0, 0.95, 5.0), "puddle", st=0.06)
+    lobes = []
+    for i, (deg, r, w, h) in enumerate(((35, 4.5, 1.7, 1.25), (105, 4.6, 1.45, 1.0), (170, 4.4, 1.75, 1.35), (238, 4.6, 1.5, 1.05), (300, 4.5, 1.6, 1.2))):
+        x, z = r * math.cos(math.radians(deg)), r * math.sin(math.radians(deg))
+        lobes.append(GP(f"lobe_{i}", (x * 0.6, 0, z * 0.6), round4((x - w, 0.057 + 0.0137 * i, z - w), (x + w, h * 0.62, z + w), "puddle", st=0.04)
+                        + round4((x - w * 0.62, 0.1003 + 0.0137 * i, z - w * 0.62), (x + w * 0.62, h, z + w * 0.62), "puddle", st=0.05)))
+    drips = []
+    for i, (x, y, z, s) in enumerate(((-4.45, 4.7, -1.2, 0.62), (4.35, 5.0, 1.5, 0.7), (-1.2, 4.6, 4.4, 0.66), (3.1, 4.3, -3.75, 0.5))):
+        drips.append(GP(f"drip_{i}", (x, y, z), ball(x, y - s * 0.6, z, s, "drip")
+                        + [gbox((x - s * 0.36, y - 0.1, z - s * 0.36), (x + s * 0.36, y + s * 0.9, z + s * 0.36), "drip")], floating=True))
+    # п. 4.104: глаз — тёмный овал из брусков, блик — отдельный квадратик; п. 4.105: каждый глаз — своя кость blink_<s>
     blinks = [GP(f"blink_{sd}", (ex, 5.0, -4.12), round_xy(ex, 5.0, -4.12, -3.78, 0.72, 0.88, "eye", st=0.03)
                  + [gbox((ex - 0.5, 5.3, -4.2), (ex - 0.1, 5.7, -4.08), "glint")], floating=True) for sd, ex in (("r", -1.65), ("l", 1.65))]
-    bubbles = ball(-2.2, 2.2, 1.8, 0.55, "bubble") + ball(2.4, 6.0, -0.8, 0.45, "bubble") + ball(1.8, 1.6, 2.6, 0.4, "bubble")
+    bubs = [GP(f"bub_{i}", (x, y, z), ball(x, y, z, s, "bubble"), floating=True)
+            for i, (x, y, z, s) in enumerate(((-2.4, 1.4, 1.8, 0.55), (2.5, 1.3, -0.8, 0.45), (1.7, 1.2, 2.7, 0.4), (-1.6, 1.5, -2.6, 0.38)))]
     core = ball(0, 3.0, 0.4, 2.0, "nucleus") + ball(0, 3.0, 0.4, 1.1, "nucleus_core")
-    debris = (stick(2.4, 3.0, 0.0, 0.35, 0.9, "bone", st=0.03) + ball(-1.3, 3.4, 2.1, 0.6, "debris")
-              + stick(-1.2, 2.8, -2.0, 0.3, 0.7, "shard", st=0.03))
-    return [GP("core", (0, 0, 0), core), GP("jelly", (0, 0, 0), jelly + bubbles, children=blinks),
-            GP("debris", (0, 3, 0), debris, floating=True)]
+    debris = [GP("deb_0", (2.4, 3.0, 0.0), stick(2.4, 3.0, 0.0, 0.35, 0.9, "bone", st=0.03) + ball(2.4, 3.95, 0.0, 0.42, "bone"), rot=(0, 0, 24)),
+              GP("deb_1", (-1.3, 3.4, 2.1), ball(-1.3, 3.4, 2.1, 0.62, "debris")),
+              GP("deb_2", (-1.3, 2.8, -2.0), crystal3d(-1.3, 2.8, -2.0, 0.36, 0.6, "shard"), rot=(20, 0, -30))]
+    for d in debris:
+        d.floating = True
+    return [GP("core", (0, 0, 0), core), GP("debris", (0, 3, 0), children=debris, floating=True), GP("puddle", (0, 0, 0), puddle, children=lobes),
+            GP("jelly", (0, 0, 0), jelly, children=blinks + drips + bubs)]
 
 
 def slimes():
@@ -7777,17 +7802,14 @@ def wing_brush(pal, glow, eyespot=True, band=False):
                     if rnd.random() < 0.12:
                         gl = mix(glow, 0x000000, 0.45)
                 if eyespot:
-                    ex, ey = (u - 0.62) / 0.19, (v - 0.5) / 0.3
-                    e = ex * ex + ey * ey
+                    # п. 4.114: «глазок» — капля остриём к корню крыла, светлая у кончика, тает к краям (рамка в рамке
+                    # из четырёх колец читалась квадратным экраном)
+                    ex, ey = (i + 0.5 - 0.66 * W) / t.k, (j + 0.5 - 0.5 * H) / t.k
+                    e = math.hypot(ex if ex > 0 else ex * 0.52, ey) / 1.75
                     if e < 1.0:
-                        if e < 0.16:
-                            c = 0x0A0608
-                        elif e < 0.32:
-                            c, gl = mix(glow, 0xFFFFFF, 0.55), mix(glow, 0xFFFFFF, 0.3)
-                        elif e < 0.55:
-                            c = pal[0]
-                        else:
-                            c, gl = glow, mix(glow, 0x000000, 0.25)
+                        m = 1 - e
+                        c = mix(pal[0], glow, min(1.0, 0.35 + m * 1.1)) if e > 0.3 else mix(glow, 0xFFFFFF, 0.6)
+                        gl = mix(0x000000, glow, min(0.9, 0.2 + m))
                 if band and 0.55 < u < 0.68 and r2 < 0.74:
                     c, gl = mix(glow, pal[4], 0.3), mix(glow, 0x000000, 0.4)
                 if under:
@@ -7799,14 +7821,49 @@ def wing_brush(pal, glow, eyespot=True, band=False):
     return brush
 
 
-def plume_brush(pal):
-    """Перистый ус: гребёнка — чётные столбцы целиком, нечётные короче; остальное прозрачно."""
+def plume_brush(pal, tip=False):
+    """Перистый ус (п. 4.114): частые бородки под углом от стержня, контур — лист: к верхушке (tip) сужается, к корню тоже.
+    Прежняя гребёнка столбцами разной высоты читалась рваной тряпкой."""
     def brush(face, t, g, x, y, w, h, rnd):
         X, Y, W, H = _full(t, x, y, w, h)
-        for i in range(W):
-            n = H if i % 2 == 0 else max(1, H // 2)
-            for j in range(n):
-                t.fput(X + i, Y + j, pal[3 if j < 2 else 2])
+        K = t.k
+        for j in range(H):
+            v = (j + 0.5) / H                       # 0 — верх
+            half = (0.16 + 0.84 * math.sin(math.pi * min(1.0, 0.04 + v * 0.62))) if tip else (1.0 - 0.45 * max(0.0, v - 0.45) / 0.55)
+            for i in range(W):
+                u = (i + 0.5) / W * 2 - 1
+                if abs(u) > half:
+                    continue
+                stem = abs(u) < 0.14
+                barb = ((j + int(abs(u) * W * 0.5)) // max(1, K // 2)) % 2 == 0
+                if stem or barb:
+                    t.fput(X + i, Y + j, pal[4 if stem else 3 if abs(u) < half * 0.7 else 2])
+    return brush
+
+
+def moth_tail(pal, glow):
+    """Шлейф заднего крыла (п. 4.114): узкая лента расширяется к концу листком; кромка светлая, конец светится."""
+    def brush(face, t, g, x, y, w, h, rnd):
+        if face not in ("up", "down"):
+            return
+        X, Y, W, H = _full(t, x, y, w, h)
+        for j in range(H):
+            v = (j + 0.5) / H
+            v = v if face == "down" else 1 - v      # 0 — у крыла, 1 — конец
+            half = 0.34 + 0.3 * (1 - v) ** 2 + 0.5 * math.exp(-((v - 0.68) / 0.24) ** 2)
+            half *= 1.0 if v < 0.7 else 1 - ((v - 0.7) / 0.3) ** 1.7
+            for i in range(W):
+                u = (i + 0.5) / W * 2 - 1
+                if abs(u) > half:
+                    continue
+                k = abs(u) / max(half, 1e-3)
+                c = pal[5] if k > 0.78 else mix(pal[3], pal[4], 1 - k)
+                e = max(0.0, 1 - ((v - 0.72) / 0.2) ** 2 - (u / 0.6) ** 2)
+                if e > 0:
+                    c = mix(c, glow, min(1.0, e * 1.2))
+                    if face == "up":
+                        g.fput(X + i, Y + j, mix(0x000000, glow, min(0.8, e)))
+                t.fput(X + i, Y + j, mix(c, 0xF0E8D8, 0.25) if face == "down" else c)
     return brush
 
 
@@ -8006,9 +8063,12 @@ def moth_parts():
     for z, sp in ((-1.6, -0.4), (-0.3, 0.0), (1.0, 0.5)):
         legs += ([gbox((-2.6, 4.6, z - 0.2), (-1.2, 5.0, z + 0.2), "leg")] + ball(-2.65, 4.8, z, 0.28, "leg")
                  + loft_y([(4.8, -2.7, z + sp * 0.3, 0.2, 0.2), (3.0, -2.75, z + sp, 0.16, 0.16)], "leg", k=0.02))
-    ant = GP("antenna_r", (-0.6, 7.6, -4.2), [gbox((-0.8, 7.6, -4.4), (-0.4, 11.4, -4.0), "antenna"),
-                                             gbox((-2.6, 8.8, -4.2), (-0.8, 11.2, -4.2), "plume"), gbox((-0.4, 8.8, -4.2), (0.9, 11.0, -4.2), "plume")],
-            rot=(-25, 0, 18))
+    # п. 4.114: усы — перья в два звена, расходятся в стороны и дугой наружу (прямые, наклонённые внутрь, спереди
+    # скрещивались в «X»)
+    tip = GP("antenna_tip_r", (-0.6, 9.5, -4.2), [gbox((-0.76, 9.4, -4.36), (-0.44, 11.7, -4.04), "antenna"),
+                                                  gbox((-1.75, 9.5, -4.2), (0.35, 12.1, -4.2), "plume_tip")], rot=(-14, 0, -24))
+    ant = GP("antenna_r", (-0.6, 7.4, -4.2), [gbox((-0.8, 7.3, -4.4), (-0.4, 9.6, -4.0), "antenna"),
+                                              gbox((-1.85, 7.9, -4.2), (0.45, 9.7, -4.2), "plume")], rot=(-38, 0, -34), children=[tip])
     head = GP("head", (0, 6.6, -2.4), sphere(0, 6.4, -3.7, 1.35, "head") + sphere(-1.15, 6.7, -3.95, 0.74, "eye") + sphere(1.15, 6.7, -3.95, 0.74, "eye")
               + [gbox((-0.22, 4.6, -4.75), (0.22, 5.4, -4.3), "mouth"), gbox((-0.22, 4.45, -4.45), (0.22, 4.85, -3.95), "mouth")],
               children=side(ant))
@@ -8017,7 +8077,8 @@ def moth_parts():
                  + loft_z([(6.4, 5.3, 0.72, 0.66), (7.6, 5.25, 0.48, 0.45)], "fur_tip", k=0.03)
                  + sphere(0, 5.25, 7.7, 0.5, "fur_tip"), rot=(-8, 0, 0))
     fore = GP("wing_r", (-1.6, 7.0, -1.0), [gbox((-12.6, 7.0, -6.4), (-1.6, 7.0, 2.6), "forewing")], rot=(0, 0, 8))
-    hind = GP("hindwing_r", (-1.4, 6.6, 1.0), [gbox((-9.4, 6.6, -0.6), (-1.4, 6.6, 7.2), "hindwing")], rot=(0, 0, 4))
+    hind = GP("hindwing_r", (-1.4, 6.6, 1.0), [gbox((-9.4, 6.6, -0.6), (-1.4, 6.6, 7.2), "hindwing")], rot=(0, 0, 4),
+              children=[GP("hindtail_r", (-4.6, 6.6, 6.0), [gbox((-6.0, 6.47, 5.4), (-3.4, 6.47, 13.4), "hindtail")], rot=(0, 9, 0))])
     ruff = (sphere(0, 7.7, -2.2, 1.05, "collar") + sphere(-1.45, 6.9, -2.3, 0.9, "collar") + sphere(1.45, 6.9, -2.3, 0.9, "collar")
             + sphere(-0.9, 5.4, -2.5, 0.75, "collar") + sphere(0.9, 5.4, -2.5, 0.75, "collar"))
     body = sphere(0, 6.1, -0.5, 1.95, "thorax") + sphere(0, 7.3, 0.2, 1.3, "thorax") + ruff + legs + mirror_x(legs)
@@ -8035,8 +8096,9 @@ def moth_skin(wing, glow):
         "abdomen": layered(f, body_brush(lambda X, Y, Z, rgb: rgb * (1 - 0.22 * (np.cos(Z * math.pi) > 0.55)[..., None]))),
         "fur_tip": fur([mix(c, wing[3], 0.4) for c in MOTH_FUR]),
         "forewing": wing_brush(wing, glow, eyespot=True), "hindwing": wing_brush(hind, glow, eyespot=False, band=True),
+        "hindtail": moth_tail(hind, glow),
         "eye": glow_fill(mix(glow, 0x000000, 0.55), mix(glow, 0xFFFFFF, 0.2)),
-        "antenna": surface(MOTH_FUR, 0, 1), "plume": plume_brush(MOTH_FUR), "leg": surface(MOTH_FUR, 0, 1),
+        "antenna": surface(MOTH_FUR, 1, 2), "plume": plume_brush(MOTH_FUR), "plume_tip": plume_brush(MOTH_FUR, tip=True), "leg": surface(MOTH_FUR, 0, 1),
         "mouth": flat_dark(0x1A120C),
     })
 
@@ -8300,10 +8362,12 @@ def ray_parts():
     pelvic = [gbox((-4.6, 3.4, 8.6), (-3.1, 4.2, 11.4), "fin"), gbox((-4.2, 3.5, 11.2), (-3.3, 4.1, 12.4), "fin")]
     # п. 4.103: тело — сплюснутый овал вдоль, горб и киль плавно; крыло — профиль капли: толще к передней кромке и
     # к телу, к задней кромке и к кончику тоньше (плоские плиты читались доской)
-    body = (loft_zf([(-12.6, 4.0, 3.4, 1.0), (-9.6, 4.1, 5.6, 1.45), (-4.0, 4.2, 6.6, 1.8), (2.0, 4.1, 6.0, 1.65),
-                     (7.0, 4.0, 4.2, 1.2), (10.6, 4.0, 2.4, 0.85)], "back", k=0.06)
-            + loft_zf([(-7.2, 5.4, 3.0, 0.9), (-2.0, 5.7, 3.6, 1.15), (4.0, 5.3, 2.6, 0.8)], "ridge", k=0.04)
-            + loft_zf([(-8.0, 2.6, 4.4, 0.35), (5.6, 2.6, 4.2, 0.35)], "belly", k=0.03)
+    # п. 4.114: тело толще (сбоку было доской): выпуклая голова, горб с тремя шипами-кристаллами, брюхо чашей
+    body = (loft_zf([(-13.0, 4.0, 2.8, 1.0), (-11.0, 4.15, 4.7, 1.7), (-8.0, 4.3, 6.0, 2.25), (-3.0, 4.35, 6.7, 2.6), (2.0, 4.2, 6.1, 2.3),
+                     (7.0, 4.05, 4.3, 1.6), (11.0, 4.05, 2.3, 1.05)], "back", k=0.06)
+            + loft_zf([(-8.4, 6.0, 2.5, 0.9), (-3.0, 6.5, 3.3, 1.35), (2.6, 6.0, 2.6, 1.05), (7.0, 5.2, 1.4, 0.7)], "ridge", k=0.04)
+            + loft_zf([(-9.0, 2.5, 4.2, 0.6), (-2.0, 2.1, 4.8, 0.7), (6.0, 2.6, 3.4, 0.5)], "belly", k=0.03)
+            + stick(0, 8.0, -3.2, 0.42, 0.75, "thorn", st=0.03) + stick(0, 7.6, 0.4, 0.36, 0.65, "thorn", st=0.03) + stick(0, 6.8, 3.6, 0.3, 0.5, "thorn", st=0.03)
             + eye + mirror_x(eye) + pelvic + mirror_x(pelvic))
 
     def wingseg(x0, x1, c0, c1, t0, t1, role):
@@ -8326,10 +8390,18 @@ def ray_parts():
     tip = GP("wing_tip_r", (-21, 4.1, -2), wingseg(-21.0, -29.6, (-4.0, 1.8), (-2.2, 0.4), 0.32, 0.12, "wingtip"))
     mid = GP("wing_mid_r", (-14, 4.1, -2), wingseg(-14.0, -21.2, (-7.6, 5.2), (-4.0, 1.8), 0.62, 0.34, "wing"), children=[tip])
     wing = GP("wing_r", (-6, 4.1, -2), wingseg(-5.8, -14.2, (-10.2, 7.2), (-7.6, 5.2), 1.05, 0.64, "wing"), children=[mid])
-    t3 = GP("tail3", (0, 4.1, 22), loft_z([(22.0, 4.1, 0.55, 0.5), (30.0, 4.1, 0.32, 0.3)], "tail", k=0.03) + stick(0, 4.1, 30.4, 0.7, 0.9, "barb", st=0.04))
+    t3 = GP("tail3", (0, 4.1, 22), loft_z([(22.0, 4.1, 0.55, 0.5), (28.4, 4.1, 0.34, 0.32)], "tail", k=0.03)
+            # п. 4.114: на конце — раздвоенный плавник-листок с тонким светящимся ядром (кубик на палочке читался лампочкой)
+            + loft_z([(25.6, 4.1, 0.36, 0.42), (28.0, 4.15, 0.4, 0.95), (30.4, 4.25, 0.4, 1.6), (32.6, 4.35, 0.34, 1.75), (34.6, 4.5, 0.26, 1.15), (36.2, 4.7, 0.18, 0.4)],
+                     "fin", k=0.03, sub=2, fine=True)
+            + loft_z([(27.0, 4.1, 0.46, 0.2), (31.0, 4.2, 0.48, 0.3), (34.4, 4.4, 0.4, 0.2)], "barb", k=0.02))
     t2 = GP("tail2", (0, 4.1, 15.5), loft_z([(15.5, 4.1, 1.0, 0.85), (22.2, 4.1, 0.58, 0.52)], "tail", k=0.04), children=[t3])
     tail = GP("tail1", (0, 4.1, 9.5), loft_z([(9.5, 4.1, 1.6, 1.15), (15.7, 4.1, 1.02, 0.87)], "tail", k=0.05), children=[t2])
-    return [GP("root", (0, 0, 0), children=[GP("body", (0, 4, 0), body, children=side(fin) + side(wing) + [tail])])]
+    # п. 4.114: два длинных шлейфа от брюшных плавников — волокутся за скатом, в поворотах изгибаются
+    s2 = GP("stream_tip_r", (-3.6, 3.6, 19.6), loft_z([(19.4, 3.6, 0.42, 0.22), (24.0, 3.6, 0.3, 0.18), (27.0, 3.6, 0.16, 0.12)], "fin", cx=-3.6, k=0.02))
+    stream = GP("stream_r", (-3.6, 3.6, 11.4), loft_z([(11.2, 3.6, 0.7, 0.35), (15.0, 3.6, 0.55, 0.28), (19.7, 3.6, 0.42, 0.22)], "fin", cx=-3.6, k=0.02),
+                rot=(0, -7, 0), children=[s2])
+    return [GP("root", (0, 0, 0), children=[GP("body", (0, 4, 0), body, children=side(fin) + side(wing) + side(stream) + [tail])])]
 
 
 def ray_skin(spot):
@@ -8339,7 +8411,8 @@ def ray_skin(spot):
         "wing": ray_brush(RAY_TOP, RAY_UNDER, spot, lines=True), "wingtip": ray_brush(RAY_TOP, RAY_UNDER, spot, spots=False),
         "ridge": ray_brush(RAY_TOP, RAY_UNDER, spot),
         "tail": ray_brush(RAY_TOP, RAY_UNDER, spot, spots=False), "fin": ray_brush(RAY_TOP, RAY_UNDER, spot, spots=False),
-        "barb": glow_fill(spot, 0xFFFFFF), "eye": glow_fill(mix(spot, 0xFFFFFF, 0.4), 0xFFFFFF),
+        "barb": glow_fill(mix(spot, 0x000000, 0.25), spot), "thorn": facet_crystal(mix(spot, 0x4A3A80, 0.35), 0.4),
+        "eye": glow_fill(mix(spot, 0xFFFFFF, 0.4), 0xFFFFFF),
     })
 
 
@@ -9369,7 +9442,11 @@ def bruin_parts():
                   + ball(-4.0, 15.4, -18.6, 2.5, "ruff") + ball(4.0, 15.4, -18.6, 2.5, "ruff")
                   + loft_z([(-20.6, 15.8, 3.1, 2.5), (-23.8, 15.6, 2.8, 2.2), (-25.8, 15.6, 2.3, 1.9)], "muzzle", k=0.08)
                   + sphere(0, 16.7, -25.5, 1.25, "nose", ry=0.95) + [gbox((-0.18, 15.2, -26.0), (0.18, 16.0, -25.6), "nose")]
-                  + [gbox((-1.8, 13.8, -25.4), (1.8, 14.4, -21.0), "honey")]
+                  # п. 4.114: сплошная полоса мёда в пасти на рёве светилась по углам морды парой «глаз» — теперь тёмное
+                  # нёбо, клыки и одна нить мёда сбоку
+                  + [gbox((-1.83, 13.77, -25.1), (1.83, 14.43, -21.0), "maw")]
+                  + [gbox((sx * 1.45 - 0.27, 13.05, -25.33), (sx * 1.45 + 0.27, 14.2, -24.79), "claw") for sx in (-1, 1)]
+                  + [gbox((0.37, 13.33, -24.57), (0.73, 14.1, -24.21), "honey")]
                   + eye + mirror_x(eye) + ear + mirror_x(ear))
     jaw = GP("jaw", (0, 14.2, -17), round_xy(0, 13.4, -24.6, -17.0, 2.6, 1.0, "muzzle", st=0.06)
              + [gbox((-0.14, 11.9, -23.72), (0.14, 12.5, -23.44), "honey")] + ball(0, 11.62, -23.58, 0.36, "honey"))
@@ -9383,11 +9460,16 @@ def bruin_parts():
              + round4((-9.4, 15.0, 5.0), (-7.8, 19.4, 9.6), "comb", st=0.06)
              + [gbox((-0.4, 21.6, -8.9), (0.4, 23.8, -8.4), "honey"), gbox((-0.25, 20.4, -8.85), (0.25, 21.8, -8.45), "honey"),
                 gbox((-9.7, 13.6, 6.6), (-9.2, 15.2, 7.2), "honey"), gbox((3.0, 21.2, 4.0), (3.5, 23.0, 4.5), "honey")])
-    fringe = [gbox((-6.0 + i * 3.0, 6.9, -7.0), (-4.2 + i * 3.0, 8.2, 6.0), "fur_dark") for i in range(5)]   # бахрома по брюху
+    # п. 4.114: пять длинных брусков бахромы на вставшем медведе читались решёткой — теперь круглое светлое брюхо
+    # и клочья шерсти вразбежку по его краям
+    tufts = [(-6.1, 8.5, -5.6, 1.5), (-6.6, 8.3, -1.9, 1.7), (-6.3, 8.4, 2.3, 1.45), (-5.6, 8.6, 5.7, 1.6)]
+    fringe = (loft_z([(-8.6, 9.1, 4.9, 1.5), (-5.0, 8.7, 6.1, 1.9), (0.0, 8.45, 6.5, 2.0), (4.6, 8.65, 6.0, 1.85), (8.4, 9.2, 4.7, 1.4)],
+                     "belly", k=0.13, sub=2, fine=True)
+              + [b for i, (x, y, z, r) in enumerate(tufts) for b in ball(x, y, z, r, "fur") + ball(-x + 0.17, y + 0.13, z + 0.9 - 0.31 * i, r * 0.96, "fur")])
     body_boxes = (loft_z([(-11.6, 14.6, 7.0, 6.6), (-9.0, 15.4, 8.8, 7.8), (-5.0, 16.0, 9.2, 8.3), (0.0, 15.5, 8.8, 7.7),
                           (5.0, 15.3, 9.0, 7.5), (9.4, 15.3, 8.7, 7.1), (12.6, 15.1, 7.5, 6.3), (14.0, 14.9, 5.6, 5.0)], "fur", k=0.2, sub=2, fine=True)
                   + round_xy(0, 22.0, -10.4, -1.0, 6.2, 1.9, "fur_dark", st=0.12)                      # горб
-                  + round4((-6.6, 7.4, -9.0), (6.6, 8.8, 8.0), "belly", st=0.08) + fringe
+                  + fringe
                   + ball(0, 17.6, 14.4, 1.7, "fur_dark") + combs)
     body = GP("body", (0, 12.5, 8), body_boxes, children=[neck] + side(leg_f))
     return [GP("root", (0, 0, 0), children=[body] + side(leg_b))]
@@ -9401,6 +9483,7 @@ def bruin_skin(fur_pal, belly, muzzle):
         "belly": surface(belly, 2, 3), "muzzle": surface(muzzle, 2, 3), "paw": surface(dark, 1, 3),
         "claw": surface(HORN, 2, 4), "nose": surface([0x0A0604, 0x140C08, 0x20140C, 0x2C1C12, 0x3A2618, 0x4A3220], 2, 4),
         "eye": beast_eye(0x2A1608, 0xFFF4D8), "ear": fur(dark), "ear_in": surface(muzzle, 1, 2),
+        "maw": surface([0x1E0A0A, 0x301212, 0x461C1A, 0x5E2824, 0x763630, 0x8C463C], 1, 2),
         **eye_skin(0x5A3414, pupil=0x0A0604, lash=dark[0], iris_light=0.16),
         "comb": comb_brush(HONEY_COMB), "honey": glow_fill(0xF0A41C, 0xFFD060),
     })
@@ -14824,7 +14907,7 @@ def lynx_hood():
     armor_model_fit("lynx_hood", bones_110(head=head), lynx_hood_skin())
 
 
-def bruin_skin():
+def bruin_mantle_skin():
     return Skin({
         "*": shoulder_fur(HONEY_FUR), "fur": shoulder_fur(HONEY_FUR),
         "ruff": shoulder_fur([mix(c, 0xFFE0A0, 0.18) for c in HONEY_FUR]),
@@ -14859,7 +14942,7 @@ def bruin_mantle():
     for i, x in enumerate((-8.0, -6.6, -5.2)):
         paw += tube([(x, 20.2, -3.0), (x, 19.0, -3.45), (x - 0.05, 18.0, -3.15)], 0.42, 0.1, "claw", seed=11 + i)
     arm_r = GP("pelt_r", (-5, 22, 0), paw)
-    armor_model_fit("bruin_mantle", bones_110(chest=chest, arm_r=arm_r), bruin_skin())
+    armor_model_fit("bruin_mantle", bones_110(chest=chest, arm_r=arm_r), bruin_mantle_skin())
 
 
 def armors_110():

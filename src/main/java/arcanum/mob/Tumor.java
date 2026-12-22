@@ -24,7 +24,7 @@ import net.minecraft.world.phys.Vec3;
  * отбрасывается и не исчезает вдали от игрока; раз в 30 секунд выпускает маленькую ползучую слизь (не больше 4 рядом),
  * пока её не убьют. Дроп — Шлак Скверны.
  */
-public class Tumor extends Monster implements GeoEntity {
+public class Tumor extends Monster implements GeoEntity, arcanum.boss.BossAnims.Posed {
     // ---------- GeckoLib (п. 4.54): анимации — arcanum.boss.BossAnims, ключевые кадры — tools/GenGeo.py ----------
     private final AnimatableInstanceCache geoCache = GeckoLibUtil.createInstanceCache(this);
 
@@ -36,6 +36,39 @@ public class Tumor extends Monster implements GeoEntity {
     @Override
     public AnimatableInstanceCache getAnimatableInstanceCache() {
         return geoCache;
+    }
+
+    // ---------- прорастает из земли (п. 4.114) ----------
+
+    /** Столько тиков растёт, появившись (событие, яйцо, команда — но не загрузка чанка); хлыст ждёт, пока вырастет. */
+    public static final int GROW_TICKS = 40;
+    private static final net.minecraft.network.syncher.EntityDataAccessor<Boolean> GROWING =
+            net.minecraft.network.syncher.SynchedEntityData.defineId(Tumor.class, net.minecraft.network.syncher.EntityDataSerializers.BOOLEAN);
+    private int growTimer;
+
+    @Override
+    protected void defineSynchedData(net.minecraft.network.syncher.SynchedEntityData.Builder data) {
+        super.defineSynchedData(data);
+        data.define(GROWING, false);
+    }
+
+    public boolean isGrowing() {
+        return entityData.get(GROWING);
+    }
+
+    @Override
+    public String pose() {
+        return isGrowing() ? "grow" : null;
+    }
+
+    @Override
+    public net.minecraft.world.entity.SpawnGroupData finalizeSpawn(net.minecraft.world.level.ServerLevelAccessor level,
+            net.minecraft.world.DifficultyInstance difficulty, net.minecraft.world.entity.MobSpawnType reason,
+            @org.jetbrains.annotations.Nullable net.minecraft.world.entity.SpawnGroupData data) {
+        entityData.set(GROWING, true);
+        growTimer = GROW_TICKS;
+        lashCooldown = GROW_TICKS + 5;
+        return super.finalizeSpawn(level, difficulty, reason, data);
     }
 
     public static final int SPAWN_TICKS = 600;
@@ -134,6 +167,10 @@ public class Tumor extends Monster implements GeoEntity {
         super.aiStep();
         setDeltaMovement(getDeltaMovement().multiply(0, 1, 0));
         if (level() instanceof ServerLevel s && isAlive()) {
+            if (growTimer > 0) {
+                if (growTimer % 5 == 0) s.sendParticles(arcanum.core.Reg.CORRUPTION_PARTICLE.get(), getX(), getY() + 0.1, getZ(), 6, 0.5, 0.05, 0.5, 0.06);
+                if (--growTimer == 0) entityData.set(GROWING, false);
+            }
             if (lashCooldown > 0) lashCooldown--;
             if (sporeCooldown > 0) sporeCooldown--;
             if (lashTimer < 0 && lashCooldown == 0 && tickCount % 4 == 0 && !near(LASH_RANGE).isEmpty()) startLash();

@@ -544,6 +544,12 @@ public class GolemEntity extends PathfinderMob implements InventoryCarrier, GeoE
         return isDrained() ? 0.6 : 1.0;
     }
 
+    /** Шаг — своего тела (п. 4.114): у соломенного и каменного ноги и размах разные. */
+    @Override
+    public String gait(String name) {
+        return "golem_" + material().name().toLowerCase(java.util.Locale.ROOT);
+    }
+
     /** С грузом левая рука занята — остаётся только повертеть вещь в правой. */
     @Override
     public List<String> fidgets(List<String> all) {

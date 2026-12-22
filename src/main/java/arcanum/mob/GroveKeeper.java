@@ -181,8 +181,10 @@ public class GroveKeeper extends PathfinderMob implements GeoEntity {
             }
             double d2 = distanceToSqr(t);
             if (d2 < SLAM_RANGE * SLAM_RANGE && slamCooldown <= 0) {
-                BossAnims.play(GroveKeeper.this, "slam");
-                pendingSlam = BossAnims.lead(GroveKeeper.this, 0.75);
+                boolean swipe = random.nextInt(5) < 2; // п. 4.114: рукой наотмашь — отбрасывает вбок, а не вверх
+                BossAnims.play(GroveKeeper.this, swipe ? "swipe" : "slam");
+                pendingSlam = BossAnims.lead(GroveKeeper.this, swipe ? 0.55 : 0.75);
+                swiping = swipe;
                 slamCooldown = SLAM_COOLDOWN;
             } else if (d2 > 16 && d2 < SNARE_RANGE * SNARE_RANGE && snareCooldown <= 0 && hasLineOfSight(t)) {
                 BossAnims.play(GroveKeeper.this, "snare");
@@ -192,6 +194,28 @@ public class GroveKeeper extends PathfinderMob implements GeoEntity {
                 getNavigation().moveTo(t, 1.1);
             }
         }
+    }
+
+    private boolean swiping;
+
+    /** Взмах рукой наотмашь (п. 4.114): тот же урон, но цель сносит вбок, по ходу руки. Публичный — для игровых тестов. */
+    public boolean swipe() {
+        LivingEntity t = getTarget();
+        if (!(level() instanceof ServerLevel level)) return false;
+        Vec3 look = Vec3.directionFromRotation(0, getYRot()), side = new Vec3(look.z, 0, -look.x); // рука идёт справа налево
+        for (int k = -2; k <= 2; k++) { // листья срываются по дуге взмаха
+            Vec3 at = position().add(look.scale(1.8 - 0.15 * k * k)).add(side.scale(-0.7 * k)).add(0, 1.4 - 0.12 * k, 0);
+            level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, net.minecraft.world.level.block.Blocks.OAK_LEAVES.defaultBlockState()), at.x, at.y, at.z, 6, 0.2, 0.2, 0.2, 0.1);
+        }
+        playSound(net.minecraft.sounds.SoundEvents.PLAYER_ATTACK_SWEEP, 1.2f, 0.6f);
+        if (t == null || !t.isAlive() || distanceToSqr(t) > (SLAM_RANGE + 1) * (SLAM_RANGE + 1)) return false;
+        boolean hit = t.hurt(damageSources().mobAttack(this), SLAM_DAMAGE);
+        if (hit) {
+            Vec3 push = side.scale(0.75).add(look.scale(0.35));
+            t.push(push.x, 0.25, push.z);
+            t.hurtMarked = true;
+        }
+        return hit;
     }
 
     /** Удар обеими руками: по цели в досягаемости — урон и подброс. */
@@ -260,7 +284,10 @@ public class GroveKeeper extends PathfinderMob implements GeoEntity {
             if (rootTicks % 6 == 0 && level() instanceof net.minecraft.server.level.ServerLevel server)
                 server.sendParticles(net.minecraft.core.particles.ParticleTypes.COMPOSTER, getX(), getY() + 0.2, getZ(), 6, 0.9, 0.1, 0.9, 0);
         }
-        if (pendingSlam > 0 && --pendingSlam == 0) slam();
+        if (pendingSlam > 0 && --pendingSlam == 0) {
+            if (swiping) swipe();
+            else slam();
+        }
         if (pendingSnare > 0 && --pendingSnare == 0) snare();
         if (tickCount % 40 == 0 && level().isDay() && getHealth() < getMaxHealth() && level().canSeeSky(blockPosition().above(3))) heal(1f);
         if (getTarget() == null && --tendIn <= 0) {

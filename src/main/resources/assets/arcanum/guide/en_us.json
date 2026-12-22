@@ -591,10 +591,10 @@
             "arcanum:void_ray_spawn_egg"
           ]
         },
-        "**Ether Moth**: over forests and meadows at night; flies to aura nodes and lanterns, sheds glowing dust. Peaceful. Circles anyone carrying a torch or lantern; its dust grants Night Vision.",
+        "**Ether Moth**: over forests and meadows at night; flies to aura nodes and lanterns, sheds glowing dust. Peaceful. Circles anyone carrying a torch or lantern; its dust grants Night Vision. Now and then it settles on a block or leaves and folds its wings — sneak up and it will stay.",
         "**Shardback**: in caves (Y −40…60); its shell carries a Shardite druse of the local element. Strike it and it hides (damage ×0.2), then charges. When it opens up next to a foe it scatters shards — damage plus its element (fire, slowness, launch, levitation, weakness). Drops shards of its element.",
         "**Storm Wisp**: in thunderstorms and at night high in the mountains. Strikes with lightning from afar (harder when you are wet); the bolt jumps to a neighbour. Get too close and it discharges a ring of arcs that throws you back.",
-        "**Grove Keeper**: in forests with Silverwood. Tends saplings; angered by felling trees nearby: slams from above and snares with roots. When wounded it takes root: nearly invulnerable for 3 seconds, heals, and bark thorns prick close attackers.",
+        "**Grove Keeper**: in forests with Silverwood. Tends saplings; angered by felling trees nearby: its slam tosses you up, a sweep of the arm knocks you aside, roots hold you. When wounded it takes root: nearly invulnerable for 3 seconds, heals, and bark thorns prick close attackers.",
         {
           "tip": "Study all five with the Monocle: the entries «Wild Creatures» and «Void Ray»."
         },

@@ -180,7 +180,7 @@ public class Shardback extends PathfinderMob implements GeoEntity {
 
     /** Выстрелить осколками сейчас; возвращает, скольких задело. Публичный — для игровых тестов. */
     public int burst(net.minecraft.server.level.ServerLevel server) {
-        BossAnims.play(this, "shake");
+        BossAnims.play(this, "burst");
         int c = COLORS[elementIndex()];
         playSound(Reg.sfx("entity.shardback.burst"), 1.3f, 0.9f + random.nextFloat() * 0.2f);
         arcanum.core.Fx.send(server, arcanum.core.Fx.Kind.SHATTER, position().add(0, 0.6, 0), c, (float) BURST_RADIUS * 0.6f);

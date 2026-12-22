@@ -190,7 +190,7 @@ public class StormWisp extends Monster implements GeoEntity {
     /** Разрядиться сейчас; возвращает, скольких задело. Публичный — для игровых тестов. */
     public int nova(ServerLevel level) {
         novaCooldown = NOVA_COOLDOWN;
-        BossAnims.play(this, "zap");
+        BossAnims.play(this, "nova");
         playSound(Reg.sfx("entity.storm_wisp.nova"), 1.6f, 0.9f + random.nextFloat() * 0.2f);
         Vec3 from = position().add(0, CORE_Y, 0);
         Fx.send(level, Fx.Kind.BURST, from, COLOR, 0.8f);

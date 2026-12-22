@@ -52,6 +52,10 @@ public class BossGeoRenderer<T extends Mob & GeoEntity> extends GeoEntityRendere
     private ToIntFunction<T> skin, glowTint = e -> -1;
     private java.util.function.ToDoubleFunction<T> drowsy = e -> 0;
     private boolean pitch;
+    private float bank;
+    private java.util.function.BiConsumer<T, java.util.function.Function<String, java.util.Optional<software.bernie.geckolib.cache.object.GeoBone>>> custom;
+    /** Крен летуна: прошлый и нынешний тик, градусы. */
+    private final Map<T, float[]> banks = new WeakHashMap<>();
     private int minLight;
     private java.util.function.Function<T, String> modelBy;
     private final List<java.util.Map.Entry<Predicate<T>, String[]>> hiddenWhen = new ArrayList<>();
@@ -165,6 +169,40 @@ public class BossGeoRenderer<T extends Mob & GeoEntity> extends GeoEntityRendere
         return this;
     }
 
+    /** Крен на повороте (п. 4.114): летун ложится на крыло внутрь виража, не круче {@code degrees}. */
+    public BossGeoRenderer<T> bank(float degrees) {
+        this.bank = degrees;
+        return this;
+    }
+
+    /** Ещё одно движение поверх анимаций: кости уже стоят по кадру, правка — абсолютная (п. 4.114: глаза Опухоли). */
+    public BossGeoRenderer<T> custom(java.util.function.BiConsumer<T, java.util.function.Function<String, java.util.Optional<software.bernie.geckolib.cache.object.GeoBone>>> custom) {
+        this.custom = custom;
+        return this;
+    }
+
+    /**
+     * Глаза на стебельках следят за ближайшим игроком (п. 4.114): каждый доворачивается своим темпом, без игрока —
+     * смотрят вперёд. Поворот — поверх качания из «idle», которое задаёт кость каждый кадр.
+     */
+    public static <E extends Mob> java.util.function.BiConsumer<E, java.util.function.Function<String, java.util.Optional<software.bernie.geckolib.cache.object.GeoBone>>> watchfulStalks(
+            int n, double range) {
+        Map<E, float[]> looks = new WeakHashMap<>();
+        return (e, bones) -> {
+            float[] f = looks.computeIfAbsent(e, k -> new float[n + 1]);
+            float t = e.tickCount + Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false), dt = Mth.clamp(t - f[n], 0f, 5f);
+            f[n] = t;
+            if (e.isDeadOrDying()) return;
+            var p = e.level().getNearestPlayer(e.getX(), e.getY(), e.getZ(), range, x -> !x.isSpectator());
+            float want = p == null ? 0f : Mth.clamp(Mth.wrapDegrees((float) (Mth.atan2(p.getZ() - e.getZ(), p.getX() - e.getX()) * Mth.RAD_TO_DEG) - 90f - e.yBodyRot), -140f, 140f);
+            for (int i = 0; i < n; i++) {
+                f[i] += (want - f[i]) * (1f - (float) Math.exp(-dt * (0.12f + 0.07f * i)));
+                float turn = -f[i] * Mth.DEG_TO_RAD;
+                bones.apply("stalk_" + i).ifPresent(b -> b.setRotY(b.getRotY() + turn));
+            }
+        };
+    }
+
     private int skinIndex(T e) {
         return skin == null ? variant(e, 1, textures.size()) : Math.floorMod(skin.applyAsInt(e), textures.size());
     }
@@ -183,6 +221,8 @@ public class BossGeoRenderer<T extends Mob & GeoEntity> extends GeoEntityRendere
         if (pitch && !entity.isDeadOrDying()) {
             pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(-net.minecraft.util.Mth.lerp(partialTick, entity.xRotO, entity.getXRot())));
         }
+        float[] roll = bank > 0 ? banks.get(entity) : null;
+        if (roll != null && !entity.isDeadOrDying()) pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(net.minecraft.util.Mth.lerp(partialTick, roll[0], roll[1])));
     }
 
     @Override
@@ -200,6 +240,13 @@ public class BossGeoRenderer<T extends Mob & GeoEntity> extends GeoEntityRendere
         if (t[0] == now) return;
         t[0] = now;
         if (e.isDeadOrDying()) return;
+        if (bank > 0) {
+            float[] r = banks.computeIfAbsent(e, k -> new float[2]);
+            r[0] = r[1];
+            boolean still = e instanceof BossAnims.Posed p && "perch".equals(p.pose()) || e.onGround();
+            float turn = still ? 0f : Mth.clamp(Mth.wrapDegrees(e.yBodyRot - e.yBodyRotO) * 5f, -bank, bank);
+            r[1] += (turn - r[1]) * 0.15f;
+        }
         if (e.hurtTime > 0 && e.hurtTime >= e.hurtDuration - 2 && now - t[1] > 6) {
             t[1] = now;
             e.triggerAnim(BossAnims.REACT, "hurt");
@@ -212,7 +259,9 @@ public class BossGeoRenderer<T extends Mob & GeoEntity> extends GeoEntityRendere
             if (p.pose() != null) return; // висит, зарылся, пеплом — без причуд
             fidgets = p.fidgets(fidgets);
         }
-        if (e.getDeltaMovement().horizontalDistanceSqr() > 0.002) return;
+        if (e.isAggressive()) return; // в бою не до того
+        // летун почти всегда в движении — причуды и на лету (п. 4.114): до этого бочка ската и трепет мотылька не играли никогда
+        if (!BossAnims.FLYERS.contains(modelName(e)) && e.getDeltaMovement().horizontalDistanceSqr() > 0.002) return;
         var action = e.getAnimatableInstanceCache().getManagerForId(e.getId()).getAnimationControllers().get(BossAnims.ACTION);
         if (action != null && action.isPlayingTriggeredAnimation()) return;
         e.triggerAnim(BossAnims.ACTION, fidgets.get(e.getRandom().nextInt(fidgets.size())));
@@ -287,6 +336,7 @@ public class BossGeoRenderer<T extends Mob & GeoEntity> extends GeoEntityRendere
                 for (String b : h.getValue()) getBone(b).ifPresent(bone -> bone.setHidden(hide));
             }
             face(entity, state);
+            if (owner.custom != null) owner.custom.accept(entity, this::getBone);
         }
 
         /**

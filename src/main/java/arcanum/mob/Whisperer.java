@@ -72,7 +72,7 @@ public class Whisperer extends Monster implements GeoEntity {
 
     @Override
     public boolean doHurtTarget(Entity target) {
-        arcanum.boss.BossAnims.play(this, "attack");
+        arcanum.boss.BossAnims.play(this, random.nextBoolean() ? "attack" : "rake"); // правой сверху или левой наотмашь (п. 4.114)
         boolean hit = super.doHurtTarget(target);
         if (hit && target instanceof ServerPlayer player) Warp.addEvent(player, WARP_PER_HIT);
         return hit;
@@ -83,9 +83,9 @@ public class Whisperer extends Monster implements GeoEntity {
     /** Ударили — с шансом 50 % тает дымом и возникает в 2 блоках за спиной обидчика; не чаще раза в 5 секунд. */
     public static final float BLINK_CHANCE = 0.5f;
     public static final int BLINK_COOLDOWN = 100;
-    /** Проклятие: цель в 3–10 блоках на виду — тянет к ней руку и шепчет; через 0.6 с Тошнота 6 с и Слабость 5 с. */
+    /** Проклятие: цель в 3–10 блоках на виду — тянет к ней ладони и шепчет; на толчке ладоней (0.72 с) Тошнота 6 с и Слабость 5 с. */
     public static final double CURSE_MIN = 3, CURSE_MAX = 10;
-    public static final int CURSE_COOLDOWN = 200, CURSE_DELAY = 15;
+    public static final int CURSE_COOLDOWN = 200, CURSE_DELAY = 17;
     private static final int VIOLET = 0xB088FF;
     private int blinkCooldown, curseCooldown = 80, curseTimer = -1;
     private net.minecraft.world.entity.LivingEntity cursed;
@@ -115,6 +115,7 @@ public class Whisperer extends Monster implements GeoEntity {
             playSound(arcanum.core.Reg.sfx("entity.whisperer.blink"), 1f, getVoicePitch());
             lookAt(foe, 360f, 360f);
             setYHeadRot(getYRot());
+            arcanum.boss.BossAnims.play(this, "appear"); // разворачивается из нити дыма (п. 4.114)
             return true;
         }
         return false;
@@ -126,7 +127,7 @@ public class Whisperer extends Monster implements GeoEntity {
         curseCooldown = CURSE_COOLDOWN;
         curseTimer = CURSE_DELAY;
         getNavigation().stop();
-        arcanum.boss.BossAnims.play(this, "whisper");
+        arcanum.boss.BossAnims.play(this, "curse");
         playSound(arcanum.core.Reg.sfx("entity.whisperer.curse"), 1.4f, getVoicePitch());
     }
 

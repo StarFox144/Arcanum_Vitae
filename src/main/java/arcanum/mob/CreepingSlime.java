@@ -45,8 +45,20 @@ public class CreepingSlime extends Slime implements GeoEntity {
         super.tick();
         if (!level().isClientSide) {
             if (onGround() && !wasGrounded && random.nextFloat() < CORRUPT_CHANCE) corruptBelow();
-            wasGrounded = onGround();
+        } else if (isAlive() && tickCount > 2 && onGround() != wasGrounded) {
+            // п. 4.114: оторвалась — тянется вверх, шлёпнулась — расплёскивает ложноножки (клиент видит это сам)
+            if (onGround()) triggerAnim(arcanum.boss.BossAnims.ACTION, "land");
+            else if (getDeltaMovement().y > 0.1) triggerAnim(arcanum.boss.BossAnims.ACTION, "hop");
         }
+        wasGrounded = onGround();
+    }
+
+    /** Обожгла — накрывает гребнем вперёд (п. 4.114). */
+    @Override
+    protected void dealDamage(net.minecraft.world.entity.LivingEntity target) {
+        float before = target.getHealth() + target.getAbsorptionAmount();
+        super.dealDamage(target);
+        if (target.getHealth() + target.getAbsorptionAmount() < before) arcanum.boss.BossAnims.play(this, "lunge");
     }
 
     /** Испортить блок под собой; публичный — для игровых тестов. */
