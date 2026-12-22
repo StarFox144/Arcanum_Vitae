@@ -108,7 +108,15 @@ final class ArmorPhysics {
         set(model, "phys_talisman_r", s.pendX.a, s.pendZ.a);
         set(model, "phys_talisman_l", s.pendX.a, s.pendZ.a);
         set(model, "phys_sash", 0.7f * s.pendX.a, s.pendZ.a);
+        // лапы шкуры на груди (Накидка Медовика, п. 4.115): грудь не пускает назад, вперёд — слабее пол; ноги до них не достают
+        set(model, "phys_paw_r", -pawAngle(s.pendX.a, s.legL), 0.5f * s.pendZ.a);
+        set(model, "phys_paw_l", -pawAngle(s.pendX.a, s.legR), 0.5f * s.pendZ.a);
         set(model, "phys_visor", s.visor.a, 0);
+    }
+
+    /** Отклонение висящей лапы вперёд (градусы): на шаге чуть качается, в падении поднимается, назад не идёт. */
+    static float pawAngle(float pend, float leg) {
+        return Mth.clamp(2f - 0.5f * pend + 0.14f * leg, 0f, 25f);
     }
 
     /** GeckoLib при загрузке меняет знак поворотов x и y — так же и здесь, чтобы «+» значил то же, что в анимациях. */

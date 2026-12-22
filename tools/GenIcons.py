@@ -474,7 +474,7 @@ def staff_icons():
 
 
 # Магические предметы без 3D-модели: блик и пульс светящихся пикселей поверх прежнего значка.
-SHINY = [f"{a}_{p}" for a in ("ether_steel", "void", "starsilver") for p in ("helmet", "chestplate", "leggings", "boots")] + [
+SHINY = [f"{a}_{p}" for a in ("ether_steel", "void", "starsilver", "ash_iron") for p in ("helmet", "chestplate", "leggings", "boots")] + [
     "brass_sigil_socket", "star_sigil_socket", "ether_sigil_socket", "aqua_shard", "chaos_shard", "ignis_shard", "ordo_shard", "terra_shard", "ventus_shard", "silent_shard",
          "essence_crystal", "star_fragment", "threshold_heart", "world_thread", "underside_key", "crown_of_silence",
          "reserve_amulet", "silent_amulet", "step_ring", "ether_battery", "void_dust", "silent_dust", "insight_dust",

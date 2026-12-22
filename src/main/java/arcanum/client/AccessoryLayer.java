@@ -24,9 +24,11 @@ import net.minecraft.world.item.ItemStack;
  *   у шлема Эфирной стали Монокль встроен.</li>
  *   <li>Шея — амулет: цепочка от верха груди к подвеске с камнем; поверх рубашки или ванильной кирасы (выдвинут
  *   вперёд); под кирасами мода не виден — у них на груди свои детали.</li>
- *   <li>Кольца — ободок с камнем на кисти: первое гнездо — правая рука, второе — левая; на тонких руках ободок уже.</li>
+ *   <li>Кольца — ободок с камнем на крайнем пальце, камень снаружи: первое гнездо — правая рука, второе — левая
+ *   (у неё своя, зеркальная модель — вид NONE).</li>
  * </ul>
- * Модели амулета и кольца — в пикселях скина: (8, 16, 8) — шея или плечевой шарнир, y вверх, лицо — к −z.
+ * Модели амулета и кольца — в пикселях скина: (8, 16, 8) — шея или плечевой шарнир, y вверх, лицо — к −z, x — справа
+ * налево (зеркально осям части тела).
  */
 final class AccessoryLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
     private final ItemInHandRenderer items;
@@ -36,9 +38,12 @@ final class AccessoryLayer extends RenderLayer<AbstractClientPlayer, PlayerModel
         this.items = items;
     }
 
-    /** Из пространства части тела (блоки, y вниз) — в пространство модели аксессуара (пиксели, (8, 16, 8) — начало). */
+    /**
+     * Из пространства части тела (блоки, y вниз) — в пространство модели аксессуара (пиксели, (8, 16, 8) — начало).
+     * Поворот, а не зеркало (п. 4.115): отражение по одной оси выворачивало модель наизнанку — видны были задние грани.
+     */
     private static void toPartSpace(PoseStack pose) {
-        pose.scale(1f, -1f, 1f);
+        pose.scale(-1f, -1f, 1f);
         pose.translate(0f, -0.5f, 0f);
     }
 
@@ -82,7 +87,7 @@ final class AccessoryLayer extends RenderLayer<AbstractClientPlayer, PlayerModel
             pose.translate(shift / 16f, 0f, 0f);
             if (slim) pose.scale(0.75f, 1f, 1f);
             toPartSpace(pose);
-            items.renderItem(player, ring, ItemDisplayContext.HEAD, false, pose, buffers, light);
+            items.renderItem(player, ring, left ? ItemDisplayContext.NONE : ItemDisplayContext.HEAD, false, pose, buffers, light);
             pose.popPose();
         }
     }

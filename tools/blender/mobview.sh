@@ -1,7 +1,8 @@
 #!/bin/bash
 # Быстрый просмотр мобов без запуска игры (п. 4.103): рендер в Blender и лист «строка на моба, 4 ракурса».
 # Запуск из mod/:  bash tools/blender/mobview.sh ПАПКА моб[:скин],моб2,...
-# Переменные: BLENDER (путь к blender.exe), PY (python с Pillow), HIDE=часть;часть (спрятать части).
+# Переменные: BLENDER (путь к blender.exe), PY (python с Pillow), HIDE=часть;часть (спрятать части), MC=1 (свет игры),
+# BODY=1 (манекен под бронёй, п. 4.115), FLOAT=1 (показать парящие детали).
 set -e
 cd "$(dirname "$0")/../.."
 BLENDER=${BLENDER:-../tools/blender-4.5.16-windows-x64/blender.exe}

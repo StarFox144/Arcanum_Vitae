@@ -3495,6 +3495,21 @@ def tool_anims(kind, void):
     return {"idle": anim(L, bones, True)}
 
 
+def light_wings(L, amp):
+    """Крылья света за спиной лат (п. 4.115): взмах вокруг вертикали, правое и левое — зеркально."""
+    return {"light_r": {"rotation": sway(L, 1, amp, base=-amp * 0.4)}, "light_l": {"rotation": sway(L, 1, -amp, base=amp * 0.4)}}
+
+
+def feather_wave(L, amp):
+    """Перья на шлеме и у лодыжек (п. 4.115): каждое качается с запаздыванием от соседнего — по крылу бежит волна."""
+    out = {}
+    for s in ("r", "l"):
+        for name, n, k in (("feather", 5, 1.0), ("covert", 3, 0.6), ("ankle", 3, 1.6)):
+            for i in range(n):
+                out[f"{name}{i}_{s}"] = {"rotation": sway(L, 0, amp * k, phase=0.12 * i)}
+    return out
+
+
 def armor_anims(void):
     """Броня (п. 4.59): idle — всегда; walk — пока носитель идёт (GearAnims, контроллер move, перекрывает idle на своих
     костях): плащ развевается назад, набедренники, кисти, крылья и плавники машут в такт шагам (≈ 0.55 с — шаг)."""
@@ -3506,9 +3521,9 @@ def armor_anims(void):
             "brow_gem": {"scale": pulse(L, 1.25, 2)},
             "heart": {"scale": scl({0: (1, 1, 1), 0.3: (1.3, 1.3, 1.3), 0.6: (1, 1, 1), 0.9: (1.2, 1.2, 1.2), 1.3: (1, 1, 1),
                                     3: (1, 1, 1), 3.3: (1.3, 1.3, 1.3), 3.6: (1, 1, 1), 3.9: (1.2, 1.2, 1.2), 4.3: (1, 1, 1), L: (1, 1, 1)})},
-            "sigil": {"rotation": rot({0: (0, 0, 0), L: (0, 0, 90)}, "linear")},
+            # п. 4.115: за спиной — крылья света у броши (вместо крутящегося знака), перья шлема и лодыжек идут волной
+            **light_wings(L, 9.0), **feather_wave(L, 2.2),
             "buckle": {"scale": pulse(L, 1.3, 3)},
-            "ring_r": {"rotation": spin(L, 2)}, "ring_l": {"rotation": spin(L, -2)},
             "wing_r": {"rotation": sway(L, 1, 7.0, base=-4.0)}, "wing_l": {"rotation": sway(L, 1, -7.0, base=4.0)},
             # п. 4.73: отклонение от движения даёт физика (обёртки phys_*), здесь — лишь лёгкое колыхание
             # п. 4.77: набедренники и табарды на ходу ведёт физика с упором в ноги — анимация лишь чуть колышет в покое
@@ -3517,7 +3532,7 @@ def armor_anims(void):
             "fin_r": {"rotation": sway(L, 1, 10.0, base=6.0)}, "fin_l": {"rotation": sway(L, 1, -10.0, base=-6.0)},
             "knee_r": {"scale": pulse(L, 1.3, 2)}, "knee_l": {"scale": pulse(L, 1.3, 2)}}, True)
         walk = anim(W, {
-            "sash": {"rotation": sway(W, 2, 10.0, phase=0.4)},
+            "sash": {"rotation": sway(W, 2, 10.0, phase=0.4)}, **light_wings(W, 15.0), **feather_wave(W, 4.0),
             "wing_r": {"rotation": sway(W, 1, 16.0, base=-10.0)}, "wing_l": {"rotation": sway(W, 1, -16.0, base=10.0)},
             "fin_r": {"rotation": sway(W, 1, 22.0, base=10.0)}, "fin_l": {"rotation": sway(W, 1, -22.0, base=-10.0, phase=0.5)}}, True)
         return {"idle": idle, "walk": walk}
@@ -3533,9 +3548,8 @@ def armor_anims(void):
         "cape_low": {"rotation": sway(L, 0, 3.5, base=1.5, phase=0.4)},
         "hood_tip": {"rotation": sway(L, 0, 4.0, base=-3.0)},
         "sleeve_r": {"rotation": sway(L, 0, 2.0)}, "sleeve_l": {"rotation": sway(L, 0, 2.0, phase=0.5)},
-        "ring_r": {"rotation": spin(L, -2)}, "ring_l": {"rotation": spin(L, 2)},
-        "mote_r": {"rotation": spin(L, 2)}, "mote_l": {"rotation": spin(L, -2)},
-        "void_sigil": {"rotation": rot({0: (0, 0, 0), L: (0, 0, -90)}, "linear"), "position": bob(L, 0.35)},
+        # п. 4.115: клинки-осколки за спиной парят и чуть покачиваются (крутить их нельзя — это крылья, а не знак)
+        "void_sigil": {"rotation": sway(L, 2, 2.5), "position": bob(L, 0.6, 0.3)},
         "talisman_r": {"rotation": sway(L, 2, 4.0)}, "talisman_l": {"rotation": sway(L, 2, -4.0, phase=0.4)}}, True)
     walk = anim(W, {
         "talisman_r": {"rotation": sway(W, 0, 8.0)}, "talisman_l": {"rotation": sway(W, 0, 8.0, phase=0.5)},
@@ -3588,18 +3602,22 @@ def arcanist_armor_anims():
 
 
 def ash_armor_anims():
-    """Пепельные латы (п. 4.110): уголь у грудины тлеет — дышит неровно (два вздоха разной силы)."""
-    L = 4.0
+    """Пепельные латы (п. 4.110, 4.115): уголь у грудины тлеет — дышит неровно (два вздоха разной силы); рваная ткань
+    сзади колышется, на ходу полощется."""
+    L, W = 4.0, 0.55
     coal = {0.0: (1, 1, 1), 0.9: (1.14, 1.14, 1.14), 1.6: (1.04, 1.04, 1.04), 2.4: (1.2, 1.2, 1.2), 4.0: (1, 1, 1)}
-    idle = anim(L, {"coal": {"scale": coal}}, True)
-    return {"idle": idle, "walk": idle}
+    idle = anim(L, {"coal": {"scale": coal}, "tabard_b": {"rotation": sway(L, 0, 1.6, base=1.6)}}, True)
+    walk = anim(W, {"tabard_b": {"rotation": sway(W, 0, 4.0, base=3.0, phase=0.2)}}, True)
+    return {"idle": idle, "walk": walk}
 
 
 def frost_helm_anims():
-    """Венец Инеевого оленя (п. 4.110): ледяной камень медленно дышит."""
-    L = 6.0
-    idle = anim(L, {"ice_gem": {"scale": pulse(L, 1.15, 1)}}, True)
-    return {"idle": idle, "walk": idle}
+    """Венец Инеевого оленя (п. 4.110, 4.115): ледяной камень медленно дышит, бусины на шнурках качаются вразнобой."""
+    L, W = 6.0, 0.55
+    idle = anim(L, {"ice_gem": {"scale": pulse(L, 1.15, 1)}, "tie_r": {"rotation": sway(L, 0, 5.0)},
+                    "tie_l": {"rotation": sway(L, 0, 5.0, phase=0.35)}}, True)
+    walk = anim(W, {"tie_r": {"rotation": sway(W, 0, 16.0)}, "tie_l": {"rotation": sway(W, 0, 16.0, phase=0.3)}}, True)
+    return {"idle": idle, "walk": walk}
 
 
 def lynx_hood_anims():
@@ -3608,8 +3626,8 @@ def lynx_hood_anims():
     ear_r = {0.0: (0, 0, 0), 1.2: (0, 0, 0), 1.32: (-8, 0, -6), 1.5: (0, 0, 0), 5.0: (0, 0, 0)}
     ear_l = {0.0: (0, 0, 0), 3.4: (0, 0, 0), 3.52: (-8, 0, 6), 3.7: (0, 0, 0), 3.82: (-5, 0, 4), 4.0: (0, 0, 0), 5.0: (0, 0, 0)}
     idle = anim(L, {"ear_r": {"rotation": ear_r}, "ear_l": {"rotation": ear_l},
-                    "drape": {"rotation": sway(L, 2, 1.5)}}, True)
-    walk = anim(W, {"drape": {"rotation": sway(W, 0, 4.0, base=2.0)}}, True)
+                    "drape": {"rotation": sway(L, 2, 1.5)}, "charm": {"rotation": sway(L, 0, 6.0)}}, True)
+    walk = anim(W, {"drape": {"rotation": sway(W, 0, 4.0, base=2.0)}, "charm": {"rotation": sway(W, 0, 18.0)}}, True)
     return {"idle": idle, "walk": walk}
 
 
@@ -3617,7 +3635,7 @@ def bruin_mantle_anims():
     """Накидка Медовика (п. 4.110): накидка колышется волной, как плащ Звёздного серебра; янтарь дышит."""
     L, W = 7.0, 0.55
     idle = anim(L, {
-        "amber": {"scale": pulse(L, 1.12, 1)},
+        "amber": {"scale": pulse(L, 1.12, 1)}, "paw_r": {"rotation": sway(L, 0, 1.5)}, "paw_l": {"rotation": sway(L, 0, 1.5, phase=0.3)},
         "cape": {"rotation": sway(L, 0, 1.2, base=1.0)},
         "cape_mid": {"rotation": sway(L, 0, 1.6, base=0.8, phase=0.2)},
         "cape_low": {"rotation": sway(L, 0, 2.4, base=0.8, phase=0.4)}}, True)

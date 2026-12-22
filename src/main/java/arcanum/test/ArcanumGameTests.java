@@ -2806,7 +2806,9 @@ public final class ArcanumGameTests {
     @GameTest(template = "empty", batch = "sigil_spikes", timeoutTicks = 120)
     public static void sigilStoneSpikes(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
-        // стена обрывает волну на площадке: за её краем чанки могут не тикать, и шипы там не исчезли бы
+        // стена обрывает волну на площадке; площадка бывает на стыке чанков — соседние держим тикающими, иначе шипы там не исчезнут
+        BlockPos home = helper.absolutePos(new BlockPos(2, 1, 2));
+        forceAround(helper, home, 10, true);
         for (int x = 0; x <= 4; x++) for (int y = 1; y <= 3; y++) helper.setBlock(new BlockPos(x, y, 5), Blocks.STONE);
         var pig = helper.spawn(net.minecraft.world.entity.EntityType.PIG, new BlockPos(2, 1, 3));
         pig.setNoAi(true);
@@ -2823,6 +2825,7 @@ public final class ArcanumGameTests {
             helper.assertTrue(arcanum.staff.SigilFields.active(helper.getLevel()) == 0, "волна кончилась");
             helper.assertTrue(helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.Display.BlockDisplay.class, area).isEmpty(), "шипы ушли");
             pig.discard();
+            forceAround(helper, home, 10, false);
         });
     }
 

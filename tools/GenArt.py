@@ -50,7 +50,6 @@ def mix(a, b, k):
     return out
 
 
-
 # ---------- Объём (п. 4.41): карта высот → свет по нормалям → палитра со сдвигом оттенка ----------
 # Свет падает сверху слева, как у ванильных текстур. Каждая поверхность — рельеф (бугры, фаски, складки), его нормали
 # дают рассеянный свет и блик (у металла и кристаллов), результат раскладывается по ступеням палитры с лёгким дизерингом.
@@ -1521,7 +1520,6 @@ def shardite():
                        encoding="utf-8", newline="\n")
 
 
-
 # ---------- Партия 3: Фокус-кузня, Эфирная лампа, Оберег чистоты, Тотем-поглотитель ----------
 
 GLOW = {"block_light": 15, "sky_light": 15, "ambient_occlusion": False}
@@ -1819,7 +1817,6 @@ def absorber_totem():
         m.write(name)
 
 
-
 # ---------- Часть 3, партия A: блоки мира — Серебрянник, Скверна, руды, камни Изнанки ----------
 
 SILVER_BARK = [0x3E424C, 0x5C626E, 0x7E8490, 0xA0A6B2, 0xC2C8D2, 0xE2E6EE]
@@ -2094,7 +2091,6 @@ def world_blocks():
     t.put(7, 7, RUNE[4])
     t.put(8, 8, RUNE[3])
     t.save("block/node_stone")
-
 
 
 # ---------- блоки мира подробнее (п. 4.64) ----------
@@ -2678,173 +2674,8 @@ ARMOR = {
 }
 
 
-# Значки брони (п. 4.56): силуэт как у ванильных значков, но детали и цвета — с 3D-брони (GearRenderers):
-# Эфирная сталь — сталь с золотой каймой, голубые кристаллы и нимб; Пустота — тёмная ткань, капюшон с глазами,
-# мантия и розовые руны. Светящиеся пиксели (G, C, R, E, s) GenIcons потом заставит пульсировать.
-ARMOR_ICONS = {
-    "ether_steel": {
-        "helmet": ["................",
-                   ".......TT.......",
-                   ".....MMTTMM.....",
-                   "..F.MMMMMMMM.F..",
-                   "..FFMMMMMMMMFF..",
-                   "...FMMMGGMMMF...",
-                   "...TTTTTTTTTT...",
-                   "...MMDDDDDDMM...",
-                   "...MMDDDDDDMM...",
-                   "...MMDDDDDDMM...",
-                   "...MMMDDDDMMM...",
-                   "....MM....MM....",
-                   "................"],
-        "chestplate": ["..C..........C..",
-                       ".CC..........CC.",
-                       ".TTTT......TTTT.",
-                       ".MMMMTTTTTTMMMM.",
-                       ".MMMMMMMMMMMMMM.",
-                       ".MMMMMMGGMMMMMM.",
-                       "..TMMMMGGMMMMT..",
-                       "...MMGMMMMGMM...",
-                       "...MMMMMMMMMM...",
-                       "...TTTTTTTTTT...",
-                       "...MMMMGGMMMM...",
-                       "...MMMMMMMMMM...",
-                       "....MMMMMMMM...."],
-        "leggings": ["................",
-                     "...TTTTTTTTTT...",
-                     "...TTTTGGTTTT...",
-                     "...MMMMMMMMMM...",
-                     "...MMMMTTMMMM...",
-                     "...MMMM..MMMM...",
-                     "...MMMM..MMMM...",
-                     "...MGMM..MMGM...",
-                     "...MMMM..MMMM...",
-                     "...MMMM..MMMM...",
-                     "...TTTT..TTTT...",
-                     "...MMMM..MMMM...",
-                     "...MMMM..MMMM...",
-                     "...MMMM..MMMM..."],
-        "boots": ["................",
-                  "................",
-                  "................",
-                  "..C........C....",
-                  "..CC.......CC...",
-                  "...MMM....MMM...",
-                  "...MGM....MGM...",
-                  "...MMM....MMM...",
-                  "...TTT....TTT...",
-                  "...MMM....MMM...",
-                  "..MMMM....MMMM..",
-                  ".MMMMM....MMMMM.",
-                  ".SSSSS....SSSSS."],
-    },
-    "void": {
-        "helmet": ["................",
-                   ".......HH.......",
-                   "......HHHH......",
-                   ".....HHHHHH.....",
-                   "....HHHHHHHH....",
-                   "...HHHHGGHHHH...",
-                   "...HRRRRRRRRH...",
-                   "..HHRDDDDDDRHH..",
-                   "..HHRDDDDDDRHH..",
-                   "..HHRDDDDDDRHH..",
-                   "..HHHRDDDDRHHH..",
-                   ".HHHHHRRRRHHHHH.",
-                   ".HHHHHH..HHHHHH."],
-        "chestplate": ["................",
-                       "................",
-                       ".WWWWW....WWWWW.",
-                       ".WWWWWWWWWWWWWW.",
-                       ".HHHHHHRRHHHHHH.",
-                       ".HHHHHHRRHHHHHH.",
-                       "..HHHHHRRHHHHH..",
-                       "...HHHHRRHHHH...",
-                       "...TTTTTTTTTT...",
-                       "...HHHHHHHHHH...",
-                       "...HHRRRRRRHH...",
-                       "...HHHHHHHHHH...",
-                       "....HHHHHHHH...."],
-        "leggings": ["................",
-                     "...TTTTTTTTTT...",
-                     "...HHHHRRHHHH...",
-                     "...HHHHRRHHHH...",
-                     "...HHHHRRHHHH...",
-                     "...HHHHRRHHHH...",
-                     "..HHHHHRRHHHHH..",
-                     "..HHHHHRRHHHHH..",
-                     "..TTTTTRRTTTTT..",
-                     "..HHHHHRRHHHHH..",
-                     ".HHHHHHRRHHHHHH.",
-                     ".HHHHHHRRHHHHHH.",
-                     ".RRRRRRTTRRRRRR."],
-        "boots": ["................",
-                  "................",
-                  "................",
-                  "................",
-                  "................",
-                  "...HHH....HHH...",
-                  "...HHH....HHH...",
-                  "...RRR....RRR...",
-                  "...HHH....HHH...",
-                  "...HHH....HHH...",
-                  "..HHHH....HHHH..",
-                  ".WWWWW....WWWWW.",
-                  ".SSSSS....SSSSS."],
-    },
-    "starsilver": {  # п. 4.109: серебро, ночная эмаль, лунные камни, тёмная кожа; шлем открытый
-        "helmet": ["................",
-                   ".......TT.......",
-                   ".....MMMMMM.....",
-                   "....MMMMMMMM....",
-                   "...MMMMMMMMMM...",
-                   "...NNNNGGNNNN...",
-                   "...MMDDDDDDMM...",
-                   "...MMDDDDDDMM...",
-                   "...MMDDDDDDMM...",
-                   "...MMMDDDDMMM...",
-                   "....MM....MM....",
-                   "................"],
-        "chestplate": ["................",
-                       ".TMMM......MMMT.",
-                       ".MMMMMLLLLMMMMM.",
-                       ".MMMMMMGGMMMMMM.",
-                       ".LLMMMMMMMMMMLL.",
-                       "..LMMMMMMMMMML..",
-                       "...MMMMMMMMMM...",
-                       "...MMMMMMMMMM...",
-                       "...NNNNNNNNNN...",
-                       "...LLLLLLLLLL...",
-                       "...LLLLLLLLLL...",
-                       "....LLLLLLLL...."],
-        "leggings": ["................",
-                     "...LLLLLLLLLL...",
-                     "...LLLLGGLLLL...",
-                     "...MMMMMMMMMM...",
-                     "...MMMM..MMMM...",
-                     "...LLLL..LLLL...",
-                     "...LLLL..LLLL...",
-                     "...MTMM..MMTM...",
-                     "...MMMM..MMMM...",
-                     "...LLLL..LLLL...",
-                     "...MMMM..MMMM...",
-                     "...MMMM..MMMM...",
-                     "...MMMM..MMMM...",
-                     "...MMMM..MMMM..."],
-        "boots": ["................",
-                  "................",
-                  "................",
-                  "................",
-                  "................",
-                  "...MMM....MMM...",
-                  "...MMM....MMM...",
-                  "...NNN....NNN...",
-                  "...MMM....MMM...",
-                  "...MMM....MMM...",
-                  "..MMMM....MMMM..",
-                  ".MMMMM....MMMMM.",
-                  ".SSSSS....SSSSS."],
-    },
-}
+# Маски 16×16 значков брони из новых материалов (п. 4.110) — заполняются ниже; у Эфирной стали, Пустоты и Звёздного
+# серебра значки рисует armor_icon плавными формами (п. 4.115).
 
 
 def glow_pal(c):
@@ -2853,23 +2684,213 @@ def glow_pal(c):
             mix(c, 0xFFFFFF, 0.45)]
 
 
+def boots_shape(ic, pal, trim, top=5.2, sole=None, trim_h=1.0):
+    """Пара сапог для значка (п. 4.115): голенище, плавный подъём и круглый носок, носки врозь."""
+    sole = sole or SOLE
+
+    def boot(x, y):
+        u = (8 - x) if x < 8 else (x - 8)                                    # от середины наружу
+        if not (0.9 <= u <= 7.6 and top <= y <= 14.4):
+            return None
+        out = lerp_pts([(top, 4.7), (9.4, 4.5), (10.6, 5.1), (11.6, 6.5), (12.6, 7.3), (13.6, 7.45), (14.4, 7.3)], y)
+        if u > out:
+            return None
+        return u
+    ic.shape(lambda x, y: (pal, None) if boot(x, y) is not None else None)
+    ic.shape(lambda x, y: (sole, None) if boot(x, y) is not None and y > 13.5 else None)
+    if trim:
+        def cuff(x, y):
+            u = abs(x - 8)
+            return 0.6 <= u <= 5.05 and top - 0.2 <= y <= top + trim_h
+        ic.shape(lambda x, y: (trim, None) if cuff(x, y) else None)
+
+
+def helmet_shape(ic, pal, dark, jaw=2.7, brow=7.9, open_w=3.3, back=0.0):
+    """Круглый открытый шлем анфас (п. 4.115): купол, нащёчники с выемкой, тёмный проём лица."""
+    def shell(x, y):
+        u = abs(x - 8)
+        if y < 7.2:
+            return oval_at(x, y, 8, 7.6, 5.25, 5.7)
+        w = lerp_pts([(7.2, 5.25), (11.0, 5.2), (13.0, 4.9), (14.3, 4.1)], y)
+        return y <= 14.3 and u <= w
+
+    def hole(x, y):
+        u = abs(x - 8)
+        w = lerp_pts([(brow, open_w), (10.6, open_w + 0.1), (12.0, jaw - 0.2), (13.2, jaw - 0.5), (14.6, jaw)], y)
+        return y >= brow and u <= w
+    ic.shape(lambda x, y: (pal, None) if shell(x, y) else None)
+    ic.shape(lambda x, y: (dark, 1) if shell(x, y) and hole(x, y) else None)
+    return shell, hole
+
+
+def cuirass_shape(ic, pal, under, sleeve, glove=None, bottom=13.4):
+    """Нагрудник анфас (п. 4.115): купола-наплечники, рукава до локтя, выпуклая кираса, сужается к поясу."""
+    ic.shape(lambda x, y: (under, None) if 3.1 <= y <= bottom + 0.9 and abs(x - 8) <= 3.9 else None)
+    ic.shape(lambda x, y: (sleeve, None) if 5.0 <= y <= 11.4 and 4.4 <= abs(x - 8) <= 7.15 else None)
+    if glove:
+        ic.shape(lambda x, y: (glove, None) if 8.6 <= y <= 11.6 and 4.4 <= abs(x - 8) <= 7.4 else None)
+    ic.shape(lambda x, y: (pal, None) if 2.6 <= y <= bottom and abs(x - 8) <= lerp_pts([(2.6, 3.4), (4.6, 4.2), (8.5, 4.2), (bottom, 3.5)], y)
+             and not (y < 3.7 and abs(x - 8) < 1.9) else None)
+    ic.shape(lambda x, y: (pal, None) if oval_at(x, y, 8 + math.copysign(5.45, x - 8), 5.0, 2.35, 2.9) and y <= 6.9 else None)
+
+
+def icon_moon(ic, cx, cy, r, w, pal, tilt=0.0, tone=None):
+    """Серп для значка: круг минус круг, сдвинутый в сторону разрыва (tilt 0 — вверх)."""
+    a = math.radians(tilt)
+    ox, oy = math.sin(a) * w, -math.cos(a) * w
+    ic.shape(lambda x, y: (pal, tone) if circ(x, y, cx, cy, r) and not circ(x, y, cx + ox, cy + oy, r * 0.82) else None)
+
+
+def leg_icon(ic, pal, hose, belt):
+    """Поножи анфас (п. 4.115): пояс, тёмные штанины, круглые наколенники и поножи."""
+    ic.shape(lambda x, y: (hose, None) if 2.4 <= y <= 14.6 and 0.55 <= abs(x - 8) <= 5.2 else None)
+    ic.shape(lambda x, y: (hose, None) if 2.4 <= y <= 5.2 and abs(x - 8) <= 5.2 else None)
+    ic.shape(lambda x, y: (pal, None) if 8.4 <= y <= 14.6 and 0.6 <= abs(x - 8) <= 5.35 - 0.05 * (y - 8.4) else None)
+    ic.shape(lambda x, y: (pal, None) if oval_at(x, y, 8 + math.copysign(2.95, x - 8), 9.4, 2.1, 1.9) else None)
+    ic.shape(lambda x, y: (belt, None) if 1.6 <= y <= 3.7 and abs(x - 8) <= 5.3 else None)
+
+
 def armor_icon(name, part, armor):
-    ic = Icon(seed_of(name))
+    """Значки брони (п. 4.115) — плавные формы по новым моделям; прежние — маски 16×16. (Съёмка модели на 32 пикселя
+    даёт кашу: у шлема изнутри проступало «лицо», сапоги — комья.)"""
+    ic, gl = Icon(seed_of(name)), []
+    dark = [0x05070C] * 5 + [0x0C1220]
     if armor == "ether_steel":
-        crystal_pal = [0x0C2A34, 0x1A5A6E, 0x2E8EA8, 0x52C0DA, 0x8AE6F6, 0xD8FAFF]
-        # сталь брони темнее, чем у значков слитка и клинка: на 3D-броне она голубовато-серая, а не белая
-        steel = [0x101420, 0x242E44, 0x3E4E6C, 0x60789A, 0x8CA4C4, 0xBCD0E6]
-        mats = {"M": (steel, None), "T": (GOLD, None), "F": (GOLD, None), "G": (glow_pal(EC), 4),
-                "C": (crystal_pal, None), "D": ([0x05070C] * 5 + [0x0C1220], 1), "S": (SOLE, None)}
+        steel = [0x101420, 0x2A3650, 0x4A5C7E, 0x6E88AC, 0x9AB2D0, 0xCCDEF0]
+        navy = [0x070C1E, 0x101A3A, 0x1A2A58, 0x28407C, 0x3C5AA0, 0x5A7CC4]
+        feather = [0x1E5A72, 0x3E90AC, 0x74BCD0, 0xA8DCE8, 0xD8F4FA, 0xFFFFFF]
+        belt, gem = [0x1C0E08, 0x3A1E10, 0x5A3018, 0x7A4424, 0x9A5C34, 0xBC7C4C], glow_pal(EC)
+        if part == "helmet":
+            for s in (-1, 1):                                                # крылья: четыре пера веером
+                for i, (dx, dy, L) in enumerate(((0.5, -1.0, 6.6), (0.85, -0.85, 5.6), (1.0, -0.5, 4.3))):
+                    n = math.hypot(dx, dy)
+                    a = (8 + s * 5.1, 8.0)
+                    b = (a[0] + s * dx / n * L * 0.62, a[1] + dy / n * L)
+                    ic.shape(lambda x, y, a=a, b=b: (feather, None) if capsule(x, y, a, b, 0.62) else None)
+            helmet_shape(ic, steel, dark, brow=8.6)
+            # поднятое забрало: светлая дуга со щелями, по нижнему краю золото
+            ic.shape(lambda x, y: (steel, None) if oval_at(x, y, 8, 7.9, 5.5, 4.3) and y <= 7.9 else None)
+            ic.shape(lambda x, y: (dark, 1) if 5.1 <= y - 0.10 * (x - 8) ** 2 * 0.6 <= 5.75 and abs(x - 8) <= 3.9 and int((x + 0.25) * 2) % 3 != 0 else None)
+            ic.shape(lambda x, y: (GOLD, None) if 7.55 <= y <= 8.6 and abs(x - 8) <= 5.5 else None)
+            ic.shape(lambda x, y: (GOLD, None) if abs(x - 8) <= 0.55 and 1.5 <= y <= 4.0 else None)
+            ic.shape(lambda x, y: (GOLD, None) if circ(x, y, 8 + math.copysign(5.0, x - 8), 8.6, 1.05) else None)
+            ic.shape(lambda x, y: (gem, 4) if circ(x, y, 8, 8.05, 0.8) else None)
+        elif part == "chestplate":
+            cuirass_shape(ic, steel, navy, navy, steel)
+            ic.shape(lambda x, y: (GOLD, None) if 6.3 <= y <= 7.0 and 3.4 <= abs(x - 8) <= 7.75 else None)
+            ic.shape(lambda x, y: (GOLD, None) if 8.3 <= y <= 8.95 and 4.4 <= abs(x - 8) <= 7.5 else None)
+            for k in (0.0, 1.25):                                            # золотые перья от камня к плечам
+                ic.shape(lambda x, y, k=k: (GOLD, None) if 0.9 <= abs(x - 8) <= 3.6 - k * 0.4 and abs(y - (6.6 + k - 0.62 * abs(x - 8))) <= 0.36 else None)
+            ic.shape(lambda x, y: (GOLD, None) if abs(x - 8) <= 3.3 and abs(y - (11.6 - 0.09 * (x - 8) ** 2)) <= 0.36 else None)
+            ic.shape(lambda x, y: (GOLD, None) if oval_at(x, y, 8, 6.6, 1.5, 1.75) else None)
+            ic.shape(lambda x, y: (gem, 4) if oval_at(x, y, 8, 6.6, 0.95, 1.2) else None)
+            ic.shape(lambda x, y: (belt, None) if 13.0 <= y <= 14.5 and abs(x - 8) <= 3.95 else None)
+            gl = [(7, 6, 0xFFFFFF)]
+        elif part == "leggings":
+            leg_icon(ic, steel, navy, belt)
+            ic.shape(lambda x, y: (navy, None) if 3.0 <= y <= 11.8 - 0.5 * abs(x - 8) and abs(x - 8) <= 1.75 else None)
+            ic.shape(lambda x, y: (GOLD, None) if (1.75 <= abs(x - 8) <= 2.25 and 3.2 <= y <= 11.6) or (abs(x - 8) <= 2.25 and 11.6 - 0.5 * abs(x - 8) <= y <= 12.4 - 0.5 * abs(x - 8)) else None)
+            ic.shape(lambda x, y: (GOLD, None) if circ(x, y, 8, 2.6, 1.45) else None)
+            ic.shape(lambda x, y: (gem, 4) if circ(x, y, 8, 2.6, 0.9) else None)
+            ic.shape(lambda x, y: (GOLD, None) if circ(x, y, 8 + math.copysign(3.75, x - 8), 10.2, 1.05) else None)
+            ic.shape(lambda x, y: (gem, 4) if circ(x, y, 8 + math.copysign(3.75, x - 8), 10.2, 0.6) else None)
+        else:
+            for s in (-1, 1):
+                for dx, dy in ((0.35, -4.4), (1.5, -3.7), (2.3, -2.5)):
+                    a = (8 + s * 3.7, 9.8)
+                    b = (a[0] + s * dx, a[1] + dy)
+                    ic.shape(lambda x, y, a=a, b=b: (feather, None) if capsule(x, y, a, b, 0.6) else None)
+            boots_shape(ic, steel, GOLD, top=6.4, sole=[0x101420, 0x4A5C7E, 0x7E96B8, 0xA6BCD8, 0xCCDEF0, 0xF0F8FF])
+            for s in (-1, 1):
+                for dx, dy in ((1.6, -2.9), (2.5, -1.7)):
+                    a = (8 + s * 3.4, 10.4)
+                    b = (a[0] + s * dx, a[1] + dy)
+                    ic.shape(lambda x, y, a=a, b=b: (feather, None) if capsule(x, y, a, b, 0.55) else None)
+            ic.shape(lambda x, y: (GOLD, None) if circ(x, y, 8 + math.copysign(3.3, x - 8), 10.6, 0.9) else None)
     elif armor == "starsilver":
-        mats = {"M": (ARMOR_SILVER, None), "T": (STARSILVER, None), "N": ([0x04071A] + NIGHT[1:], None),
-                "G": (glow_pal(SC), 4), "L": (SILVER_LEATHER, None), "D": ([0x05070C] * 5 + [0x0C1220], 1), "S": (SOLE, None)}
+        silver = [0x141A28, 0x364054, 0x59667E, 0x7E8CA6, 0xA6B4CA, 0xD2DCEC]
+        light = [0x2A3448, 0x8E9CB4, 0xBECADC, 0xDEE8F4, 0xF2F8FF, 0xFFFFFF]
+        night = [0x04071A, 0x0A1038, 0x142058, 0x22347C, 0x38509E, 0x5C78C4]
+        leather, gem = [0x08090E, 0x14161E, 0x22252F, 0x343844, 0x4A5060, 0x666E80], glow_pal(SC)
+        moonstone = [0x16285A, 0x2A4C98, 0x4A7AD0, 0x7AA8F0, 0xB0D0FF, 0xF0F8FF]
+        if part == "helmet":
+            helmet_shape(ic, silver, dark, brow=8.3)
+            ic.shape(lambda x, y: (light, None) if abs(x - 8) <= 0.6 and 1.0 <= y <= 4.4 else None)
+            ic.shape(lambda x, y: (night, None) if 6.5 <= y <= 7.7 and abs(x - 8) <= 5.25 else None)
+            ic.shape(lambda x, y: (light, None) if 7.6 <= y <= 8.35 and abs(x - 8) <= 5.4 else None)
+            ic.shape(lambda x, y: (light, None) if circ(x, y, 8 + math.copysign(4.75, x - 8), 10.2, 1.0) else None)
+            ic.shape(lambda x, y: (moonstone, None) if circ(x, y, 8 + math.copysign(4.75, x - 8), 10.2, 0.55) else None)
+            icon_moon(ic, 8, 6.2, 2.5, 1.25, light)
+            ic.shape(lambda x, y: (moonstone, None) if circ(x, y, 8, 5.2, 1.1) else None)
+            gl = [(7, 5, 0xFFFFFF)]
+        elif part == "chestplate":
+            ic.shape(lambda x, y: (night, None) if 4.0 <= y <= 15.2 - 0.02 * (x - 8) ** 2 and abs(x - 8) <= 5.6 else None)   # плащ сзади
+            cuirass_shape(ic, silver, leather, leather, silver, bottom=12.8)
+            ic.shape(lambda x, y: (night, None) if 5.9 <= y <= 6.5 and 3.3 <= abs(x - 8) <= 7.75 else None)
+            ic.shape(lambda x, y: (light, None) if 6.5 <= y <= 7.05 and 3.3 <= abs(x - 8) <= 7.75 else None)
+            ic.shape(lambda x, y: (light, None) if (8.3 <= y <= 8.95 and 4.4 <= abs(x - 8) <= 7.5) or (11.0 <= y <= 11.6 and abs(x - 8) <= 3.9) else None)
+            icon_moon(ic, 8, 7.9, 2.2, 1.15, light, 38, 5)
+            ic.shape(lambda x, y: (light, None) if circ(x, y, 8, 3.8, 1.25) else None)
+            ic.shape(lambda x, y: (moonstone, None) if circ(x, y, 8, 3.8, 0.8) else None)
+        elif part == "leggings":
+            leg_icon(ic, silver, leather, leather)
+            for s in (-1, 1):                                                # набедренники из пластин
+                ic.shape(lambda x, y, s=s: (silver, None) if 0.5 <= s * (x - 8) <= 4.9 and 3.7 <= y <= 7.6 - 0.05 * (s * (x - 8) - 2.7) ** 2 else None)
+                ic.shape(lambda x, y, s=s: (light, None) if 0.5 <= s * (x - 8) <= 4.9 and 6.9 <= y + 0.05 * (s * (x - 8) - 2.7) ** 2 <= 7.6 else None)
+                ic.shape(lambda x, y, s=s: (silver, 1) if 0.5 <= s * (x - 8) <= 4.9 and 5.15 <= y + 0.05 * (s * (x - 8) - 2.7) ** 2 <= 5.6 else None)
+            ic.shape(lambda x, y: (light, None) if circ(x, y, 8, 2.6, 1.5) else None)
+            ic.shape(lambda x, y: (moonstone, None) if circ(x, y, 8, 2.6, 0.95) else None)
+        else:
+            boots_shape(ic, silver, light, top=5.2, sole=silver, trim_h=0.6)
+            ic.shape(lambda x, y: (light, None) if circ(x, y, 8 + math.copysign(3.0, x - 8), 7.6, 1.0) else None)
+            ic.shape(lambda x, y: (moonstone, None) if circ(x, y, 8 + math.copysign(3.0, x - 8), 7.6, 0.55) else None)
     else:
-        mats = {"H": (VOID, None), "W": (VOID_CLOTH[1:] + [0x5C4A84], None), "T": (VOID_SILVER, None),
-                "R": (glow_pal(VC), 4), "G": (glow_pal(VC), 5), "E": (glow_pal(0xFF8AF0), 5), "s": (VOID_CRYSTAL, None),
-                "D": ([0x020104] * 5 + [0x0A0614], 1), "S": (SOLE, None)}
-    ic.ascii(ARMOR_ICONS[armor][part], mats)
-    ic.render(name)
+        cloth = [0x0A0614, 0x180F2C, 0x281A48, 0x3A2866, 0x513A88, 0x7256AE]
+        mantle = [0x100920, 0x271A48, 0x3E2A6C, 0x573C90, 0x7656B4, 0xA084DA]
+        thread = [0x2A2238, 0x544A6C, 0x807498, 0xA89EC0, 0xCCC4DE, 0xF0ECFA]
+        gem = [0x2A0A5A, 0x5A20B0, 0x8A3EE8, 0xB070FF, 0xD8B0FF, 0xFFFFFF]
+        void_dark = [0x020104] * 5 + [0x0A0614]
+        if part == "helmet":
+            def hood(x, y):
+                w = lerp_pts([(1.2, 0.5), (2.2, 2.0), (3.6, 3.7), (5.6, 5.0), (8.5, 5.6), (12.0, 5.5), (14.4, 6.2)], y)
+                return 1.2 <= y <= 14.4 and abs(x - 8) <= w
+            ic.shape(lambda x, y: (cloth, None) if hood(x, y) else None)
+            arch = lambda x, y, d: abs(x - 8) <= lerp_pts([(4.6 - d, 0.6), (5.4 - d, 2.3), (6.6 - d, 3.3), (8.0, 3.5), (10.8, 3.3), (12.4, 2.4), (13.4, 0.9), (14.0, 0.1)], y) + d and y >= 4.6 - d
+            ic.shape(lambda x, y: (mantle, None) if arch(x, y, 1.15) and y <= 14.4 else None)
+            ic.shape(lambda x, y: (void_dark, 1) if arch(x, y, 0.0) and y <= 13.4 else None)
+            ic.shape(lambda x, y: (thread, None) if circ(x, y, 8, 4.0, 1.25) else None)
+            ic.shape(lambda x, y: (gem, None) if circ(x, y, 8, 4.0, 0.8) else None)
+        elif part == "chestplate":
+            ic.shape(lambda x, y: (cloth, None) if 3.0 <= y <= 14.6 and abs(x - 8) <= lerp_pts([(3, 3.6), (8, 3.7), (14.6, 4.2)], y) else None)
+            bell = lambda x, y: 4.6 <= y <= 12.6 and lerp_pts([(4.6, 3.2), (8.0, 4.0), (12.6, 4.3)], y) <= abs(x - 8) <= lerp_pts([(4.6, 6.3), (8.0, 6.8), (12.6, 7.7)], y)
+            ic.shape(lambda x, y: (cloth, None) if bell(x, y) else None)
+            ic.shape(lambda x, y: (mantle, None) if bell(x, y) and y >= 10.9 else None)
+            ic.shape(lambda x, y: (thread, None) if bell(x, y) and y >= 11.95 else None)
+            ic.shape(lambda x, y: (mantle, None) if 7.0 <= y <= 12.4 and abs((x - 8) - (9.6 - y) * 0.95) <= 0.85 and abs(x - 8) < 3.6 else None)
+            ic.shape(lambda x, y: (mantle, None) if 11.4 <= y <= 13.1 and abs(x - 8) <= 3.95 else None)
+            scal = lambda x: 7.3 + 0.75 * abs(math.sin((x - 8) * math.pi / 3.2))
+            ic.shape(lambda x, y: (mantle, None) if y >= 2.2 and y <= scal(x) and abs(x - 8) <= lerp_pts([(2.2, 3.0), (3.6, 5.0), (5.5, 6.3), (8.2, 6.5)], y) and not (y < 3.3 and abs(x - 8) < 1.6) else None)
+            ic.shape(lambda x, y: (thread, None) if scal(x) - 0.3 <= y <= scal(x) + 0.35 and abs(x - 8) <= 6.5 else None)
+            icon_moon(ic, 8, 5.0, 1.95, 1.0, thread)
+            ic.shape(lambda x, y: (gem, None) if circ(x, y, 8, 4.5, 0.95) else None)
+        elif part == "leggings":
+            skirt = lambda x, y: 1.6 <= y <= 14.6 - 0.45 * abs(math.sin((x - 8) * 2.1)) and abs(x - 8) <= lerp_pts([(1.6, 3.9), (4.0, 4.4), (14.6, 6.4)], y)
+            ic.shape(lambda x, y: (cloth, None) if skirt(x, y) else None)
+            ic.shape(lambda x, y: (mantle, None) if skirt(x, y) and y >= 12.4 else None)
+            flap = lambda x, y: 3.0 <= y <= 13.6 and 0.12 * (y - 3) + 0.1 <= abs(x - 8) <= 3.2 + 0.09 * (y - 3) and y <= 11.6 + 0.6 * abs(x - 8)
+            ic.shape(lambda x, y: (mantle, None) if flap(x, y) else None)
+            ic.shape(lambda x, y: (thread, None) if flap(x, y) and y >= 10.95 + 0.6 * abs(x - 8) else None)
+            ic.shape(lambda x, y: (mantle, None) if 1.6 <= y <= 3.7 and abs(x - 8) <= 4.3 else None)
+            ic.shape(lambda x, y: (thread, None) if circ(x, y, 8, 2.8, 1.45) else None)
+            ic.shape(lambda x, y: (gem, None) if circ(x, y, 8, 2.8, 0.95) else None)
+            for s in (-1, 1):                                                # талисманы
+                ic.shape(lambda x, y, s=s: (thread, 4) if abs(x - 8 - s * 4.5) <= 0.26 and 3.6 <= y <= 6.4 else None)
+                ic.shape(lambda x, y, s=s: (gem, None) if abs(x - 8 - s * 4.5) * 1.7 + abs(y - 7.7) <= 1.5 else None)
+        else:
+            boots_shape(ic, cloth, mantle, top=5.0, sole=[0x05030A, 0x100A1C, 0x1A1230, 0x261A44, 0x342458, 0x46306E], trim_h=1.5)
+            ic.shape(lambda x, y: (thread, None) if 6.5 <= y <= 7.05 and 0.6 <= abs(x - 8) <= 5.05 else None)
+            ic.shape(lambda x, y: (gem, None) if circ(x, y, 8 + math.copysign(3.9, x - 8), 8.9, 0.8) else None)
+    ic.render(name, glints=gl)
 
 
 def ingot(name, metal, accent=None):
@@ -2965,7 +2986,6 @@ def items_metal():
     icons_110()
 
 
-
 def armor_layers(prefix, metal, accent, seed):
     """Развёртки брони 64×32 (ванильная раскладка гуманоида): layer_1 — шлем, нагрудник, сапоги; layer_2 — поножи."""
 
@@ -3034,7 +3054,6 @@ def armor_layers(prefix, metal, accent, seed):
     t.put(6, 25, accent)
     t.img.save(RES / "textures" / "models" / "armor" / f"{prefix}_layer_2.png")
     OWNED.append(f"models/armor/{prefix}_layer_2")
-
 
 
 # ---------- Часть 3, партия C: Изнанка и лабиринт, ядро Порога, оболочки големов ----------
@@ -3293,7 +3312,6 @@ def labyrinth_blocks():
         t.save(name)
 
 
-
 # ---------- Часть 3, партия D: Журнал Странника, Ртуть, Монокль ----------
 LEATHER = [0x1A0A08, 0x3A1A14, 0x5A2A1E, 0x7A3C28, 0x9A5234, 0xB86A44]
 
@@ -3327,18 +3345,6 @@ def items_misc():
                 if math.hypot(x + 0.5 - cx, y + 0.5 - cy) <= r:
                     ic.set(x, y, silver, None)
     ic.render("item/quicksilver", glints=[(4, 8, 0xFFFFFF), (5, 8, 0xFFFFFF), (4, 9, 0xE2E8F0), (11, 4, 0xFFFFFF)])
-
-    ic = Icon(503)
-    lens = [0x3A6070, 0x6A98A8, 0x9FC8D8, 0xC8E4EE, 0xE6F4FA, 0xFFFFFF]
-    for y in range(16):
-        for x in range(16):
-            d = math.hypot(x + 0.5 - 7, y + 0.5 - 6.5)
-            if d <= 4.9:
-                ic.set(x, y, BRASS if d > 3.6 else lens, None)
-    for (x, y) in ((10, 11), (11, 13), (13, 14), (15, 14)):
-        ic.set(x, y, BRASS, 4)
-    ic.render("item/monocle", glints=[(5, 4, 0xFFFFFF), (5, 5, 0xFFFFFF), (6, 4, 0xE6F4FA)])
-
 
 
 # ---------- Часть 4: посох в 3D (в руке, на земле, на стойке) и плоский значок в инвентаре ----------
@@ -4105,35 +4111,251 @@ def staff():
                                                          encoding="utf-8", newline="\n")
 
 
+def full_uv(el, rot90=False):
+    """Вся текстура на каждую грань (п. 4.115): светлый верх — тёмный низ на каждой мелкой детали, как фаска;
+    rot90 — повернуть (вертикальные части колец: свет снаружи, тень внутри)."""
+    for f in el["faces"].values():
+        f["uv"] = [0, 0, 16, 16]
+        if rot90:
+            f["rotation"] = rot90
+    return el
+
+
+def ring16(m, c, r0, r1, a0, a1, tex, axis="z", j=0.012):
+    """Ровное кольцо из 16 граней (п. 4.115): по четыре бруска на стороны света, повёрнутых на −22,5…45° (игра
+    разрешает только такие углы). c — центр (две координаты поперёк оси), r0…r1 — толщина, a0…a1 — вдоль оси."""
+    h = r1 * math.tan(math.radians(11.25)) + 0.01
+    u, v = c
+    for k, ang in enumerate((-22.5, 0, 22.5, 45)):
+        d = j * (k % 2)
+        for n, (du, dv) in enumerate(((0, 1), (0, -1), (1, 0), (-1, 0))):
+            lo_u, hi_u = (u - h, u + h) if dv else sorted((u + du * r0, u + du * r1))
+            lo_v, hi_v = (v - h, v + h) if du else sorted((v + dv * r0, v + dv * r1))
+            if axis == "z":
+                m.box((lo_u, lo_v, a0 - d), (hi_u, hi_v, a1 + d), tex, rot=("z", ang, (u, v, (a0 + a1) / 2)) if ang else None)
+                full_uv(m.elements[-1], {0: 0, 1: 180, 2: 90, 3: 270}[n])
+            else:
+                m.box((lo_u, a0 - d, lo_v), (hi_u, a1 + d, hi_v), tex, rot=("y", ang, (u, (a0 + a1) / 2, v)) if ang else None)
+                full_uv(m.elements[-1])
+
+
+def disc16(m, c, r, z0, z1, tex, axis="z", dome=0.0, back=False):
+    """Круглая бляха или камень из 16 граней (п. 4.115): восемь брусков через центр; dome — середина выпуклее края:
+    поверх ещё круг меньше. Рисунок текстуры — от центра (по кругу поворот её не меняет)."""
+    u, v = c
+    a, b = r * math.cos(math.radians(11.25)), r * math.sin(math.radians(11.25))
+    for k, ang in enumerate((-22.5, 0, 22.5, 45)):
+        for hu, hv in ((a, b), (b, a)):
+            d = 0.006 * (2 * k + (hu > hv))
+            if axis == "z":
+                lo, hi = (u - hu, v - hv, z0 - d), (u + hu, v + hv, z1 + d)
+                m.box(lo, hi, tex, rot=("z", ang, (u, v, (z0 + z1) / 2)) if ang else None)
+            else:                                                             # ось x: c = (y, z)
+                lo, hi = (z0 - d, u - hu, v - hv), (z1 + d, u + hu, v + hv)
+                m.box(lo, hi, tex, rot=("x", ang, ((z0 + z1) / 2, u, v)) if ang else None)
+            for f, face in m.elements[-1]["faces"].items():
+                main = ("north", "south") if axis == "z" else ("east", "west")
+                if f in main:
+                    p, q = (hu, hv) if axis == "z" else (hv, hu)
+                    face["uv"] = [8 - 8 * p / r, 8 - 8 * q / r, 8 + 8 * p / r, 8 + 8 * q / r]
+                else:
+                    face["uv"] = [0, 0, 16, 2]
+    if dome:
+        disc16(m, c, r * 0.62, z0 - dome, z1 + (dome if back else 0), tex, axis)
+
+
+def link(m, x, y, z0, z1, L, w, ang, tex):
+    """Звено цепочки (п. 4.115): брусок L×w, повёрнутый вдоль цепочки на ближайший угол, кратный 22,5°."""
+    a = (round(ang / 22.5) * 22.5 + 90) % 180 - 90                            # брусок симметричен: −90…90
+    if abs(a) > 45:                                                           # круче 45° — брусок стоя и малый поворот
+        a -= math.copysign(90, a)
+        L, w = w, L
+    m.box((x - L / 2, y - w / 2, z0), (x + L / 2, y + w / 2, z1), tex, rot=("z", a, (x, y, (z0 + z1) / 2)) if a else None)
+    full_uv(m.elements[-1])
+
+
+def neck_chain(m, x0, y1, tex, n=9, zc=(-2.62, -2.36), bow=1.7, w=0.36, plain=False):
+    """Цепочка или шнурок на груди (п. 4.115): плавная дуга от плеч к подвеске; звенья по касательной, через одно —
+    ребром (узкие). Координаты тела: x от середины, y вниз от шеи."""
+    def P(t):
+        return x0 * (1 - t), y1 * (1 - (1 - t) ** bow)
+    L = sum(math.dist(P(i / 60), P((i + 1) / 60)) for i in range(60)) / n
+    for s in (-1, 1):
+        for i in range(n):
+            t = (i + 0.5) / n
+            (xa, ya), (xb, yb) = P(max(0, t - 0.04)), P(min(1, t + 0.04))
+            x, y = P(t)
+            ang = math.degrees(math.atan2(-(yb - ya), xb - xa))                # y модели — вверх
+            thin = i % 2 and not plain
+            dz = 0.07 if thin else 0.0
+            link(m, 8 + s * x, 16 - y, 8 + zc[0] + dz, 8 + zc[1] + 0.004 * i, L * (0.92 if thin else 1.12), w * (0.55 if thin else 1.0), ang * s, tex)
+        # уходит за плечо под голову
+        m.box((8 + s * x0 - w / 2, 15.9, 8 + zc[0]), (8 + s * x0 + w / 2, 16.12, 8 - 1.2), tex)
+        full_uv(m.elements[-1])
+
+
+def body_oval(m, y, rx, ry, z0, z1, tex, n=7, pw=2.0, taper=0.0):
+    """Овал или капля на груди (п. 4.115) из полос по высоте; taper — сужение кверху (капля). Радиальная текстура."""
+    for i in range(n):
+        a, b = -1 + 2 * i / n, -1 + 2 * (i + 1) / n
+        c = (a + b) / 2
+        w = rx * max(0.0, 1 - abs(c) ** pw) ** (1 / pw) * (1 - taper * max(0.0, -c))
+        d = 0.01 * (i % 2)
+        dz = 0.12 * abs(c) ** 2
+        m.box((8 - w, 16 - (y + ry * b), 8 + z0 + dz - d), (8 + w, 16 - (y + ry * a), 8 + z1), tex)
+        for f, face in m.elements[-1]["faces"].items():
+            face["uv"] = [8 - 8 * w / rx, 8 + 8 * a, 8 + 8 * w / rx, 8 + 8 * b] if f in ("north", "south") else [0, 0, 16, 3]
+
+
+def silent_amulet_worn(m):
+    """Амулет тишины (п. 4.115): цепочка дугой, овальный серый камень в золотой оправе с тремя лапками, снизу капля."""
+    neck_chain(m, 2.95, 3.3, "metal")
+    m.box((7.55, 12.45, 5.2), (8.45, 13.0, 5.75), "metal")
+    full_uv(m.elements[-1])
+    body_oval(m, 4.85, 1.22, 1.45, -2.78, -2.34, "metal", n=9)
+    body_oval(m, 4.85, 0.92, 1.14, -3.06, -2.5, "gem", n=7)
+    body_oval(m, 4.8, 0.52, 0.66, -3.2, -2.6, "gem", n=5)
+    for x, y in ((0.0, 3.62), (-0.98, 5.55), (0.98, 5.55)):
+        disc16(m, (8 + x, 16 - y), 0.27, 8 - 3.12, 8 - 2.5, "metal")
+    body_oval(m, 6.85, 0.34, 0.6, -2.78, -2.42, "metal", n=5, taper=0.7)
+
+
+def reserve_amulet_worn(m):
+    """Амулет запаса (п. 4.115): круглый светящийся голубой камень в кольце, по бокам золотые бусины, снизу подвешен
+    кристалл — запас эфира."""
+    neck_chain(m, 2.95, 3.0, "metal")
+    m.box((7.6, 12.75, 5.2), (8.4, 13.3, 5.75), "metal")
+    full_uv(m.elements[-1])
+    ring16(m, (8, 11.7), 0.92, 1.36, 8 - 2.92, 8 - 2.36, "metal")
+    disc16(m, (8, 11.7), 1.0, 8 - 2.9, 8 - 2.45, "gem", dome=0.2)
+    glow_last(m, 16)
+    for s in (-1, 1):
+        disc16(m, (8 + s * 1.52, 11.7), 0.3, 8 - 2.88, 8 - 2.42, "metal")
+    m.box((7.72, 9.95, 5.25), (8.28, 10.42, 5.7), "metal")
+    full_uv(m.elements[-1])
+    for i, (y0, y1, w) in enumerate(((6.0, 6.25, 0.3), (6.25, 6.75, 0.46), (6.75, 7.2, 0.32), (7.2, 7.6, 0.16))):
+        for a, b in ((w, w * 0.55), (w * 0.55, w)):
+            m.box((8 - a, 16 - y1, 8 - 2.65 - b), (8 + a, 16 - y0, 8 - 2.65 + b), "gem")
+            full_uv(m.elements[-1])
+    glow_last(m, 8)
+
+
+def necklace_icon(ic, pal, beads=1.0, cx=8.0, cy=5.4, rx=6.1, ry=4.5):
+    """Петля ожерелья для значка (п. 4.115): замкнутый овал, звенья цепочки толще через одно (beads = 0 — шнурок)."""
+    def fn(x, y):
+        d = (math.hypot((x - cx) / rx, (y - cy) / ry) - 1) * min(rx, ry)
+        a = math.degrees(math.atan2((y - cy) / ry, (x - cx) / rx)) + 90
+        thin = beads and (a % 24) >= 13
+        lo, hi = (-0.6, -0.15) if thin else (-0.85, 0.08)
+        if lo <= d <= hi:
+            return pal, (2 if thin else None)
+        return None
+    ic.shape(fn)
+
+
+ICON_STONE = [0x2C2C38, 0x4C4C5C, 0x747486, 0x9C9CAE, 0xC4C4D2, 0xF0F0F8]
+ICON_VIOLET = [0x140C24, 0x2A1C48, 0x46307A, 0x6A4CB0, 0x9A7CE0, 0xD8C8FF]
+ICON_LENS = [0x3A6070, 0x6A98A8, 0x9FC8D8, 0xC8E4EE, 0xE6F4FA, 0xFFFFFF]
+def oval_at(x, y, cx, cy, rx, ry):
+    return ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1
+
+
+def accessory_icons():
+    """Значки аксессуаров (п. 4.115) — те же формы, что у надетых моделей. Прежние: у амулетов цепочка висела отдельно
+    от подвески-треугольника, корона — плоский вырез с тремя серыми квадратами, у монокля — гранёный бочонок."""
+    ic = Icon(seed_of("silent_amulet"))
+    necklace_icon(ic, GOLD)
+    ic.shape(lambda x, y: (GOLD, None) if oval_at(x, y, 8, 12.1, 2.75, 3.3) else None)
+    ic.shape(lambda x, y: (ICON_STONE, None) if oval_at(x, y, 8, 12.1, 1.95, 2.5) else None)
+    ic.shape(lambda x, y: (GOLD, 4) if any(circ(x, y, a, b, 0.55) for a, b in ((8, 9.4), (6.1, 13.9), (9.9, 13.9))) else None)
+    ic.render("item/silent_amulet", glints=[(7, 11, 0xFFFFFF)])
+    ic = Icon(seed_of("reserve_amulet"))
+    blue = ramp_of(0x3A8FD8)
+    necklace_icon(ic, GOLD, cy=4.7, ry=3.9)
+    ic.shape(lambda x, y: (GOLD, None) if circ(x, y, 8, 9.9, 2.65) or circ(x, y, 4.9, 9.9, 0.75) or circ(x, y, 11.1, 9.9, 0.75) else None)
+    ic.shape(lambda x, y: (blue, None) if circ(x, y, 8, 9.9, 1.85) else None)
+    ic.shape(lambda x, y: (blue, None) if poly(x, y, [(8, 12.4), (9.3, 13.6), (8, 15.7), (6.7, 13.6)]) else None)
+    ic.render("item/reserve_amulet", glints=[(7, 9, 0xFFFFFF)])
+    ic = Icon(seed_of("step_ring"))
+    green = ramp_of(0x3EA83A)
+    ic.shape(lambda x, y: (GOLD, None) if ring_at(x, y, 8, 10.2, 3.5, 4.75) else None)
+    ic.shape(lambda x, y: (GOLD, None) if poly(x, y, [(5.0, 4.2), (11.0, 4.2), (9.6, 7.2), (6.4, 7.2)]) else None)
+    ic.shape(lambda x, y: (green, None) if poly(x, y, [(5.7, 3.6), (7.0, 1.6), (9.0, 1.6), (10.3, 3.6), (9.2, 5.6), (6.8, 5.6)]) else None)
+    ic.shape(lambda x, y: (green, 4) if poly(x, y, [(6.9, 3.4), (7.5, 2.3), (8.5, 2.3), (9.1, 3.4)]) else None)
+    ic.render("item/step_ring", glints=[(7, 2, 0xFFFFFF)])
+    ic = Icon(seed_of("crown_of_silence"))
+
+    def leaf(x, y, cx, top, base, w):                                        # зубец: широкое основание, вогнутые бока
+        if not top <= y <= base:
+            return False
+        t = (base - y) / (base - top)
+        return abs(x - cx) <= w * lerp_pts([(0, 1.0), (0.3, 0.72), (0.65, 0.4), (1.0, 0.12)], t)
+    # задний край обруча виден поверх переднего — корона круглая
+    ic.shape(lambda x, y: (SILVERY, 1) if oval_at(x, y, 8, 9.4, 6.2, 1.9) else None)
+    for cx, top, base, w in ((2.0, 4.2, 11.0, 1.7), (14.0, 4.2, 11.0, 1.7), (4.9, 5.6, 11.4, 1.9), (11.1, 5.6, 11.4, 1.9), (8.0, 1.8, 11.6, 2.5)):
+        ic.shape(lambda x, y, a=(cx, top, base, w): (SILVERY, None) if leaf(x, y, *a) else None)
+
+    def band(x, y, d0, d1):
+        c = 11.6 - 1.9 * (1 - max(0.0, 1 - ((x - 8) / 7.0) ** 2) ** 0.5)      # дуга обруча
+        return abs(x - 8) <= 6.9 and c + d0 <= y <= c + d1
+    ic.shape(lambda x, y: (SILVERY, None) if band(x, y, -0.9, 1.9) else None)
+    ic.shape(lambda x, y: (SILVERY, 5) if band(x, y, 1.4, 1.9) else None)
+    for cx, cy, rx, ry in ((8, 12.0, 1.35, 1.0), (4.1, 11.55, 0.75, 0.75), (11.9, 11.55, 0.75, 0.75)):
+        ic.shape(lambda x, y, a=(cx, cy, rx, ry): (ICON_VIOLET, None) if oval_at(x, y, *a) else None)
+    ic.render("item/crown_of_silence", glints=[(7, 11, 0xE8DCFF)])
+    ic = Icon(503)
+    # цепочка от оправы дугой к зажиму
+    pts = [(9.9, 10.7), (10.9, 12.0), (12.2, 12.9), (13.6, 13.1), (14.9, 12.5)]
+    for i, (a, b) in enumerate(pts):
+        ic.shape(lambda x, y, a=a, b=b, r=(0.85 if i % 2 == 0 else 0.62), t=(None if i % 2 == 0 else 3): (GOLD, t) if circ(x, y, a, b, r) else None)
+    ic.shape(lambda x, y: (GOLD, None) if circ(x, y, 6.4, 6.7, 5.1) else None)
+    ic.shape(lambda x, y: (ICON_LENS, None) if circ(x, y, 6.4, 6.7, 3.75) else None)
+    ic.shape(lambda x, y: (ICON_LENS, 5) if circ(x, y, 6.4, 6.7, 3.1) and 0.0 <= (x + y) - 10.4 <= 1.3 else None)   # блик наискось
+    ic.shape(lambda x, y: (blue, None) if circ(x, y, 6.4, 1.6, 0.95) else None)
+    ic.render("item/monocle", glints=[(6, 1, 0xFFFFFF)])
+
 
 def monocle_worn():
-    """Монокль на голове: латунная оправа перед глазом, стекло и цепочка к виску. В слоте головы предмет рисуется
-    в пространстве, где голова занимает 1.6…14.4 по каждой оси (1 пиксель скина = 1.6 единицы), лицо — сторона north."""
-    glass(601, "item/monocle_lens", gleam=(3,))
-    m = Model({"particle": "arcanum:item/monocle", "brass": "arcanum:block/crucible_brass",
+    """Монокль на голове (п. 4.115; прежде — квадратная рамка п. 4.63): круглая золотая оправа из двух колец, выпуклый
+    край, голубой камешек сверху; стекло; от нижнего края цепочка провисает по щеке и цепляется за ухо. В слоте
+    головы предмет рисуется в пространстве, где голова занимает 1.6…14.4 по каждой оси (1 пиксель скина = 1.6
+    единицы), лицо — сторона north; второй слой скина лежит в 0,8 единицы от головы — всё чуть дальше него."""
+    m = Model({"particle": "arcanum:item/monocle", "metal": "arcanum:item/worn_gold", "gem": "arcanum:item/worn_gem_blue",
                "lens": "arcanum:item/monocle_lens"}, parent=None, render_type="minecraft:translucent")
     del m.data["parent"]
-    cx, cy, z0, z1 = MONOCLE_EYE[0], MONOCLE_EYE[1], 0.85, 1.5
-    m.box((cx - 2.2, cy + 1.4, z0), (cx + 2.2, cy + 2.2, z1), "brass")
-    m.box((cx - 2.2, cy - 2.2, z0), (cx + 2.2, cy - 1.4, z1), "brass")
-    m.box((cx - 2.2, cy - 1.4, z0), (cx - 1.4, cy + 1.4, z1), "brass")
-    m.box((cx + 1.4, cy - 1.4, z0), (cx + 2.2, cy + 1.4, z1), "brass")
-    m.box((cx - 1.4, cy - 1.4, 1.15), (cx + 1.4, cy + 1.4, 1.2), "lens", faces=("north", "south"))
-    side = 14.65 if cx > 8 else 1.35
-    step = 1 if cx > 8 else -1
-    links = [(cx + step * 2.0, cy - 2.6), (cx + step * 2.9, cy - 3.3)]
-    for (x, y) in links:
-        m.box((x - 0.3, y - 0.3, 1.0), (x + 0.3, y + 0.3, 1.4), "brass")
-    for zz in (2.4, 3.8, 5.2):
-        m.box((side - 0.3, cy - 3.5, zz - 0.3), (side + 0.3, cy - 2.9, zz + 0.3), "brass")
+    cx, cy = MONOCLE_EYE
+    ring16(m, (cx, cy), 1.75, 2.5, 0.42, 0.95, "metal")
+    ring16(m, (cx, cy), 1.62, 2.1, 0.14, 0.9, "metal")
+    m.box((cx - 1.66, cy - 1.66, 0.6), (cx + 1.66, cy + 1.66, 0.62), "lens", faces=("north", "south"))
+    for f in m.elements[-1]["faces"].values():
+        f["uv"] = [0, 0, 16, 16]
+    disc16(m, (cx, cy + 2.35), 0.62, 0.1, 0.9, "metal")
+    disc16(m, (cx, cy + 2.35), 0.4, -0.08, 0.3, "gem", dome=0.08)
+    out = 1 if cx > 8 else -1                                                 # наружу, к уху
+    side = 8 + out * 7.4
+    # цепочка: от края оправы к виску, дальше по щеке к уху — провисает
+    pts = [(cx + out * 1.75, cy - 1.75, 0.55), (cx + out * 2.6, cy - 2.7, 0.5), (cx + out * 3.55, cy - 3.3, 0.5)]
+    for i, (x, y, z) in enumerate(pts):
+        m.box((x - 0.36, y - 0.2, z - 0.14), (x + 0.36, y + 0.2, z + 0.14), "metal", rot=("z", -45 * out if i < 2 else -22.5 * out, (x, y, z)))
+        full_uv(m.elements[-1])
+    n = 9
+    for i in range(n):
+        t = i / (n - 1)
+        z = 0.9 + 6.9 * t
+        y = cy - 3.55 - 1.2 * math.sin(math.pi * t * 0.75) + 3.6 * t ** 2.2
+        dy = (-1.2 * math.pi * 0.75 * math.cos(math.pi * t * 0.75) + 3.6 * 2.2 * t ** 1.2) / 6.9
+        a = max(-45.0, min(45.0, round(-math.degrees(math.atan(dy)) / 22.5) * 22.5))
+        thin = i % 2
+        h, x = (0.13 if thin else 0.22), side
+        m.box((x - (0.2 if thin else 0.12), y - h, z - 0.48), (x + (0.2 if thin else 0.12), y + h, z + 0.48), "metal", rot=("x", a, (x, y, z)) if a else None)
+        full_uv(m.elements[-1])
+    ex = sorted((8 + out * 6.9, 8 + out * 7.75))
+    disc16(m, (cy + 0.35 - 0.5, 8.3), 0.75, ex[0], ex[1], "metal", axis="x")
+    disc16(m, (cy + 0.35 - 0.5, 8.3), 0.42, ex[0] - 0.12, ex[1] + 0.12, "gem", axis="x")
     m.data["display"] = {"head": {"rotation": [0, 0, 0], "translation": [0, 0, 0], "scale": [1, 1, 1]}}
     m.data["elements"] = m.elements
     (RES / "models" / "item" / "monocle_worn.json").write_text(json.dumps(m.data, indent=2) + "\n", encoding="utf-8", newline="\n")
-    (RES / "models" / "item" / "monocle.json").write_text(json.dumps({
-        "loader": "neoforge:separate_transforms", "gui_light": "front",
-        "base": {"parent": "minecraft:item/generated", "textures": {"layer0": "arcanum:item/monocle"}},
-        "perspectives": {"head": {"parent": "arcanum:item/monocle_worn"}},
-    }, indent=2) + "\n", encoding="utf-8", newline="\n")
+    worn_item("monocle", "monocle", "monocle_worn")
 
 
 # ---------- аксессуары на игроке (п. 4.67) ----------
@@ -4143,22 +4365,37 @@ def monocle_worn():
 # y вверх, лицо — north (−z).
 
 def worn_textures():
-    """Ровные текстуры для мелких деталей надетых аксессуаров: основной тон, на гранях — свет игры."""
-    tex = {"worn_gold": GOLD, "worn_silver": SILVERY, "worn_gem_blue": ramp_of(0x3A8FD8), "worn_gem_grey": ramp_of(0x6A6A78),
-           "worn_gem_green": ramp_of(0x3EA83A), "worn_gem_dark": ramp_of(0x2A2A3A)}
-    for name, pal in tex.items():
+    """Текстуры мелких деталей надетых аксессуаров (п. 4.115). Металл — перелив сверху вниз с бликом (кладётся целиком
+    на каждую грань — full_uv), камень — от светлого ядра к тёмному краю с бликом (от центра — disc16)."""
+    for name, pal in {"worn_gold": GOLD, "worn_silver": SILVERY}.items():
+        t = Tex(seed_of(name), 16, 16, k=1)
+        tone = [4.4, 4.9, 4.7, 4.3, 4.0, 3.8, 3.5, 3.3, 3.1, 2.9, 2.7, 2.5, 2.3, 2.1, 1.8, 1.5]
+        for y in range(16):
+            i = int(tone[y])
+            for x in range(16):
+                t.fput(x, y, mix(pal[i], pal[min(5, i + 1)], tone[y] - i))
+        t.save(f"item/{name}")
+    for name, col in {"worn_gem_blue": 0x3A8FD8, "worn_gem_grey": 0x8A8A9C, "worn_gem_green": 0x3EA83A, "worn_gem_dark": 0x4A3A72}.items():
+        pal = ramp_of(col)
         t = Tex(seed_of(name), 16, 16, k=1)
         for y in range(16):
             for x in range(16):
-                t.fput(x, y, pal[3] if (x + y) % 7 else pal[4])
+                d = math.hypot(x - 7.5, y - 7.5) / 8
+                v = max(0.6, min(4.8, 4.2 - 3.3 * d))
+                i = int(v)
+                t.fput(x, y, mix(pal[i], pal[min(5, i + 1)], v - i))
         t.save(f"item/{name}")
 
 
-def worn_item(name, sprite, worn_model):
+def worn_item(name, sprite, worn_model, left=None):
+    """left — отдельная модель для левой руки: вид NONE (им предметы в игре не рисуют) — его берёт AccessoryLayer."""
+    views = {"head": {"parent": f"arcanum:item/{worn_model}"}}
+    if left:
+        views["none"] = {"parent": f"arcanum:item/{left}"}
     (RES / "models" / "item" / f"{name}.json").write_text(json.dumps({
         "loader": "neoforge:separate_transforms", "gui_light": "front",
         "base": {"parent": "minecraft:item/generated", "textures": {"layer0": f"arcanum:item/{sprite}"}},
-        "perspectives": {"head": {"parent": f"arcanum:item/{worn_model}"}},
+        "perspectives": views,
     }, indent=2) + "\n", encoding="utf-8", newline="\n")
 
 
@@ -4177,87 +4414,81 @@ def glow_last(m, n=1):
 
 
 def crown_worn(m):
-    """Корона Безмолвия: серебряный обруч поверх головы, зубцы по кругу (спереди и сзади — три, по бокам — по два,
-    средний передний выше), тёмные камни безмолвия — большой спереди и малые на боковых зубцах."""
+    """Корона Безмолвия (п. 4.115; прежде — квадратный обруч): тонкий круглый обруч из 16 граней лежит на макушке,
+    понизу валик, по кругу — высокие заострённые зубцы через один с низкими, передний выше всех; под передним
+    зубцом крупный тёмный камень, под остальными высокими — малые."""
     P = lambda p: 1.6 + 1.6 * p
-    o = 0.4
+    c, R = (8, 8), 4.42 * 1.6
+    ring16(m, c, R - 0.62, R, P(7.95), P(9.0), "metal", axis="y")
+    ring16(m, c, R - 0.8, R + 0.2, P(7.85), P(8.15), "metal", axis="y")
+    ring16(m, c, R - 0.72, R + 0.1, P(8.95), P(9.12), "metal", axis="y")
+    for n, (dx, dz) in enumerate(((0, -1), (1, 0), (0, 1), (-1, 0))):
+        for ang in (-22.5, 0, 22.5, 45):
+            tall = ang in (0, 45)
+            front = n == 0 and ang == 0
+            top = 2.5 if front else 1.75 if tall else 0.75
+            w = (1.25 if front else 1.05) if tall else 0.7
+            prof = ((0.0, 0.22, 1.0), (0.22, 0.42, 0.8), (0.42, 0.62, 0.6), (0.62, 0.82, 0.4), (0.82, 1.0, 0.2)) if tall else ((0.0, 0.4, 1.0), (0.4, 0.72, 0.66), (0.72, 1.0, 0.33))
+            for i, (f0, f1, k) in enumerate(prof):
+                hw, th = w * k, 0.24 - 0.02 * i
+                r = R - 0.3
+                lo = (8 + dx * r - (th if dx else hw), P(9.05) + 1.6 * top * f0, 8 + dz * r - (th if dz else hw))
+                hi = (8 + dx * r + (th if dx else hw), P(9.05) + 1.6 * top * f1 + 0.02, 8 + dz * r + (th if dz else hw))
+                m.box(lo, hi, "metal", rot=("y", ang, (8, 10, 8)) if ang else None)
+                for f in m.elements[-1]["faces"].values():
+                    f["uv"] = [0, 13 - 12 * f1, 16, 13 - 12 * f0]
+            if tall:                                                          # камень на обруче под зубцом
+                gw, gh, o = (0.95, 0.62, 0.34) if front else (0.42, 0.42, 0.2)
+                for i, (a, b) in enumerate(((1.0, 0.5), (0.8, 0.8), (0.5, 1.0))):
+                    r0, r1 = R - 0.1, R + o + 0.012 * i
+                    q = [sorted((8 + d * r0, 8 + d * r1)) if d else [8 - gw * a, 8 + gw * a] for d in (dx, dz)]
+                    m.box((q[0][0], P(8.55) - gh * b, q[1][0]), (q[0][1], P(8.55) + gh * b, q[1][1]), "gem", rot=("y", ang, (8, 10, 8)) if ang else None)
+                    for f in m.elements[-1]["faces"].values():
+                        f["uv"] = [8 - 7 * a, 8 - 7 * b, 8 + 7 * a, 8 + 7 * b]
 
-    def B(lo, hi, tex):
-        m.box(tuple(P(v) for v in lo), tuple(P(v) for v in hi), tex)
-    y0, y1 = 6.6, 7.8
-    B((-o, y0, -o), (8 + o, y1, 0), "metal")
-    B((-o, y0, 8), (8 + o, y1, 8 + o), "metal")
-    B((-o, y0, 0), (0, y1, 8), "metal")
-    B((8, y0, 0), (8 + o, y1, 8), "metal")
-    for z0, z1 in ((-o, 0), (8, 8 + o)):  # спереди и сзади
-        for cx, top in ((1.2, 9.0), (4.0, 9.8), (6.8, 9.0)):
-            B((cx - 0.6, y1, z0), (cx + 0.6, y1 + 0.9, z1), "metal")
-            B((cx - 0.3, y1 + 0.9, z0), (cx + 0.3, top, z1), "metal")
-    for x0, x1 in ((-o, 0), (8, 8 + o)):  # по бокам
-        for cz in (2.7, 5.3):
-            B((x0, y1, cz - 0.5), (x1, y1 + 0.7, cz + 0.5), "metal")
-            B((x0, y1 + 0.7, cz - 0.25), (x1, y1 + 1.3, cz + 0.25), "metal")
-    B((3.5, 6.8, -o - 0.25), (4.5, 7.6, -o), "gem")
-    for cx in (1.2, 6.8):
-        B((cx - 0.3, 7.0, -o - 0.2), (cx + 0.3, 7.5, -o), "gem")
-    for x0, x1 in ((-o - 0.2, -o), (8 + o, 8 + o + 0.2)):
-        B((x0, 7.0, 3.7), (x1, 7.5, 4.3), "gem")
 
-
-def amulet_worn(gem_glow):
+def ring_worn(left):
     def build(m):
-        """Амулет: золотая цепочка буквой V от верха груди к подвеске (звенья поочерёдно — вдоль и поперёк),
-        ушко, золотая подвеска-треугольник и камень спереди. Модель — в пространстве тела (см. выше)."""
-        def B(lo, hi, tex):  # px: x — от середины груди, y — вниз от шеи, z — от середины тела (грудь — −2)
-            (x0, y0, z0), (x1, y1, z1) = lo, hi
-            m.box((8 + x0, 16 - y1, 8 + z0), (8 + x1, 16 - y0, 8 + z1), tex)
-        zc0, zc1 = -2.6, -2.3  # цепочка — перед курткой скина (−2,25)
-        for side in (-1, 1):
-            for i in range(7):
-                t = i / 6
-                cx, cy = side * (2.6 - 2.1 * t), 0.15 + 3.6 * t
-                w, h = (0.6, 0.35) if i % 2 == 0 else (0.35, 0.6)
-                B((cx - w / 2, cy - h / 2, zc0), (cx + w / 2, cy + h / 2, zc1), "metal")
-        B((-0.4, 3.6, -2.85), (0.4, 4.1, -2.45), "metal")  # ушко
-        for i, (y0, w) in enumerate(((4.1, 3.2), (4.7, 2.4), (5.3, 1.6), (5.9, 0.8))):
-            B((-w / 2, y0, -2.95), (w / 2, y0 + 0.6, -2.35), "metal")
-        for (y0, y1, w) in ((4.4, 4.9, 2.0), (4.9, 5.4, 1.2), (5.4, 5.8, 0.5)):
-            B((-w / 2, y0, -3.1), (w / 2, y1, -2.95), "gem")
-            if gem_glow:
-                glow_last(m)
+        """Кольцо шагов (п. 4.115; прежде — обруч вокруг всей кисти, читался браслетом): тонкий золотой ободок на
+        крайнем пальце — у переднего нижнего ребра кисти, снаружи зелёный камень в оправе. Пространство руки: (8, 16, 8)
+        — плечевой шарнир, y вниз, у модели x развёрнут (AccessoryLayer.toPartSpace); кисть x −3…1, z −2…2."""
+        S = -1 if left else 1                                                 # наружная сторона кисти
+        X = lambda v: 9 + S * v                                               # v — от середины кисти наружу (0…2)
+        y0, y1 = 8.05, 8.6
+
+        def B(v0, v1, ya, yb, z0, z1, tex):
+            a, b = sorted((X(v0), X(v1)))
+            m.box((a, 16 - yb, 8 + z0), (b, 16 - ya, 8 + z1), tex)
+            full_uv(m.elements[-1])
+        B(0.55, 2.24, y0, y1, -2.26, -1.98, "metal")                          # спереди
+        B(1.98, 2.25, y0 + 0.004, y1 - 0.004, -2.255, -0.6, "metal")          # снаружи
+        B(0.5, 0.62, y0 + 0.05, y1 - 0.05, -2.2, -1.9, "metal")
+        zc, yc = -1.42, (y0 + y1) / 2
+        x0, x1 = sorted((X(1.9), X(2.42)))
+        disc16(m, (16 - yc, 8 + zc), 0.62, x0, x1, "metal", axis="x")
+        x0, x1 = sorted((X(1.9), X(2.62)))
+        disc16(m, (16 - yc, 8 + zc), 0.44, x0, x1, "gem", axis="x")
+        glow_last(m, 8)
+        x0, x1 = sorted((X(1.9), X(2.74)))
+        disc16(m, (16 - yc, 8 + zc), 0.26, x0, x1, "gem", axis="x")
+        glow_last(m, 8)
     return build
-
-
-def ring_worn(m):
-    """Кольцо шагов: золотой ободок вокруг кисти и зелёный камень спереди. Пространство руки: модель (8, 16, 8) —
-    плечевой шарнир правой руки, рука (широкая) — x −3…1, y −2…10 вниз, z −2…2; кольцо — внизу, на кисти."""
-    def B(lo, hi, tex):
-        (x0, y0, z0), (x1, y1, z1) = lo, hi
-        m.box((8 + x0, 16 - y1, 8 + z0), (8 + x1, 16 - y0, 8 + z1), tex)
-    o = 0.35
-    ya, yb = 9.2, 10.0
-    B((-3 - o, ya, -2 - o), (1 + o, yb, -2), "metal")
-    B((-3 - o, ya, 2), (1 + o, yb, 2 + o), "metal")
-    B((-3 - o, ya, -2), (-3, yb, 2), "metal")
-    B((1, ya, -2), (1 + o, yb, 2), "metal")
-    B((-1.5, 9.15, -2 - o - 0.3), (-0.5, yb, -2 - o), "gem")
-    glow_last(m)
 
 
 def accessory_worn_models():
     worn_textures()
     worn_model("crown_of_silence_worn", {"metal": "worn_silver", "gem": "worn_gem_dark"}, crown_worn)
     worn_item("crown_of_silence", "crown_of_silence", "crown_of_silence_worn")
-    worn_model("silent_amulet_worn", {"metal": "worn_gold", "gem": "worn_gem_grey"}, amulet_worn(False))
+    worn_model("silent_amulet_worn", {"metal": "worn_gold", "gem": "worn_gem_grey"}, silent_amulet_worn)
     worn_item("silent_amulet", "silent_amulet", "silent_amulet_worn")
-    worn_model("reserve_amulet_worn", {"metal": "worn_gold", "gem": "worn_gem_blue"}, amulet_worn(True))
+    worn_model("reserve_amulet_worn", {"metal": "worn_gold", "gem": "worn_gem_blue"}, reserve_amulet_worn)
     worn_item("reserve_amulet", "reserve_amulet", "reserve_amulet_worn")
-    worn_model("step_ring_worn", {"metal": "worn_gold", "gem": "worn_gem_green"}, ring_worn)
-    worn_item("step_ring", "step_ring", "step_ring_worn")
+    worn_model("step_ring_worn", {"metal": "worn_gold", "gem": "worn_gem_green"}, ring_worn(False))
+    worn_model("step_ring_worn_left", {"metal": "worn_gold", "gem": "worn_gem_green"}, ring_worn(True))
+    worn_item("step_ring", "step_ring", "step_ring_worn", left="step_ring_worn_left")
 
 
 MONOCLE_EYE = (11.2, 7.2)
-
 
 
 # ---------- Часть 5: мобы. Геометрия — JSON для arcanum.client.JsonEntityModels, текстура — из той же модели ----------
@@ -9899,7 +10130,6 @@ def mobs():
     fauna()
 
 
-
 # ---------- Детали к моделям устройств (веха «Арт», п. 4.38: объёмнее и детальнее) ----------
 
 def detail_textures():
@@ -9933,7 +10163,6 @@ def detail_textures():
     for k in range(5):
         t.put(7 + k // 2, 7 - k, 0xC83A3A)
     t.save("block/gauge")
-
 
 
 # ---------- Магические детали (п. 4.46) ----------
@@ -10182,7 +10411,6 @@ def totem_details(m):
         m.box((x0, 6, 7), (x1, 7, 9), "wood")
     m.box((6.5, 15, 1.5), (9.5, 16, 3), "brass")
     arcane_motes(m, "violet", 2, above=1.0)
-
 
 
 # ---------- Часть 6: интерфейс «старая бумага + чернила», узел силы, частицы ----------
@@ -10516,7 +10744,6 @@ def fx_particles():
                     px(t, x, y, 255, 255 * v)
         frames.append(t)
     save("glow", frames)
-
 
 
 # ---------- Магический свет (п. 4.76): ореол, рунные круги устройств, светящиеся слои блоков ----------
@@ -11409,7 +11636,6 @@ def shift_palettes():
             done.add(id(p))
 
 
-
 # ---------- Значки 32×32 для всех предметов (п. 4.42): ядра, улучшения, сигилы, печати, находки ----------
 
 def circ(x, y, cx, cy, r):
@@ -11634,24 +11860,7 @@ def misc_icons():
                              ("golem_seal_send", 0xE8572A, "send"), ("golem_seal_zone", 0x6AC84A, "zone")):
         seal_icon(name, color, sym)
 
-    # Амулеты, кольцо, корона.
-    for name, gem in (("reserve_amulet", 0x3A8FD8), ("silent_amulet", 0x6A6A78)):
-        ic = Icon(seed_of(name))
-        gem_pal = ramp_of(gem)
-        ic.shape(lambda x, y: (GOLD, None) if ring_at(x, y, 8, 5.5, 4.6, 5.4) and y < 6.5 else None)
-        ic.shape(lambda x, y: (GOLD, None) if poly(x, y, [(5, 7.5), (11, 7.5), (8, 14.5)]) else None)
-        ic.shape(lambda x, y, g=gem_pal: (g, None) if poly(x, y, [(6.2, 8.4), (9.8, 8.4), (8, 12.6)]) else None)
-        ic.render(f"item/{name}", glints=[(7, 9, 0xFFFFFF)])
-    ic = Icon(seed_of("step_ring"))
-    ic.shape(lambda x, y: (GOLD, None) if ring_at(x, y, 8, 9.5, 3.4, 5.0) else None)
-    ic.shape(lambda x, y: (ramp_of(0x3EA83A), None) if circ(x, y, 8, 4.4, 2.0) else None)
-    ic.render("item/step_ring", glints=[(7, 3, 0xFFFFFF)])
-    ic = Icon(seed_of("crown_of_silence"))
-    crown = [(2, 13), (2, 6), (5, 9), (8, 3.5), (11, 9), (14, 6), (14, 13)]
-    ic.shape(lambda x, y: (SILVERY, None) if poly(x, y, crown) else None)
-    for (cx, cy) in ((8, 10.5), (4.5, 11), (11.5, 11)):
-        ic.shape(lambda x, y, cx=cx, cy=cy: (ramp_of(0x2A2A3A), None) if circ(x, y, cx, cy, 1.1) else None)
-    ic.render("item/crown_of_silence")
+    accessory_icons()
 
     # Ключ Изнанки и Сердце Порога.
     ic = Icon(seed_of("underside_key"))
@@ -11776,7 +11985,6 @@ def seal_textures():
     t.save("block/filter_tube_band")
 
 
-
 def underside_models():
     """Устройства Изнанки круглее (п. 4.42): гранёное Сердце лабиринта на круглом основании с латунным ободом,
     пьедестал замка с круглыми основанием, колонной и плитой."""
@@ -11806,7 +12014,6 @@ def underside_models():
     round_prism(m, 8, 8, 5.2, 12, 14, {f: "side" for f in SIDES} | {"up": "top", "down": "side"})
     arcane_motes(m, "violet", 2, above=1.0)
     m.write("lock_pedestal")
-
 
 
 def devices_more():
@@ -11844,7 +12051,6 @@ def devices_more():
             m.box(a, b, "brass", rot=rot, rescale=True)
         m.write(name)
     # Оболочки големов — tools/GenShells.py из моделей самих големов (п. 4.113).
-
 
 
 # ---------- Путеводитель арканиста (п. 4.69): обложка, закладка, значок ----------
@@ -13266,24 +13472,339 @@ def sole_plate(pal, tone=2):
     return layered(plate_brush, on_faces(("down",), tread))
 
 
+# --- Круглая броня (п. 4.115): общие заготовки лат Эфирной стали, Мантии Пустоты и Звёздного серебра ---
+SQ = (0.6, 0.8, 0.93)      # сечение «скруглённый квадрат»: плотно обнимает квадратную руку, ногу и тело
+FEATHER = [(0.0, 0.5), (0.2, 0.8), (0.55, 1.0), (0.78, 0.86), (0.92, 0.5), (1.0, 0.12)]
+def loft_sq(st, role, sub=1, k=SQ, ov=0.03):
+    """loft_y со скруглённо-квадратным сечением (п. 4.115). Размер каждого среза чуть свой (доли сотой пикселя):
+    у одинаковых соседних срезов стенки лежали в одной плоскости, и GenGeo разводил их без конца."""
+    pts = [st[0]]
+    for a, b in zip(st, st[1:]):
+        pts += [tuple(a[i] + (b[i] - a[i]) * j / sub for i in range(5)) for j in range(1, sub + 1)]
+    out = []
+    for i, (a, b) in enumerate(zip(pts, pts[1:])):
+        y0, y1 = sorted((a[0], b[0]))
+        cx, cz, hx, hz = ((a[j] + b[j]) / 2 for j in (1, 2, 3, 4))
+        s = 1 + 0.005 * math.sin(i * 2.7 + st[0][0])
+        out += round4((cx - hx * s, y0 - 0.03, cz - hz * s), (cx + hx * s, y1, cz + hz * s), role, k=k, st=-ov)
+    return out
+
+
+def loft_rd(st, role, sub=1):
+    """То же с круглым сечением — шлемы, капюшоны, кираса, наплечники."""
+    return loft_sq(st, role, sub, k=(0.38, 0.68, 0.88))
+
+
+def arc_band(y0, y1, rx, rz, cz, a0, a1, n, role, th=0.35, cx=0.0):
+    """Полоса по дуге эллипса в плане (п. 4.115): угол 0 — вперёд (−z), 90 — к +x. y0, y1 — числа или функции угла
+    (венец с зубцом, фестоны подола); th — толщина внутрь."""
+    out = []
+    for i in range(n):
+        da, db = a0 + (a1 - a0) * i / n, a0 + (a1 - a0) * (i + 1) / n
+        a, b, m = math.radians(da), math.radians(db), math.radians((da + db) / 2)
+        x0, x1 = sorted((cx + rx * math.sin(a), cx + rx * math.sin(b)))
+        z0, z1 = sorted((cz - rz * math.cos(a), cz - rz * math.cos(b)))
+        ox, oz = math.sin(m), -math.cos(m)
+        x0, x1 = (x0 - th * abs(ox), x1) if ox > 0 else (x0, x1 + th * abs(ox))
+        z0, z1 = (z0, z1 + th * abs(oz)) if oz < 0 else (z0 - th * abs(oz), z1)
+        lo = y0((da + db) / 2) if callable(y0) else y0
+        hi = y1((da + db) / 2) if callable(y1) else y1
+        if hi - lo < 0.08:
+            continue
+        j = 0.0045 * ((i * 3) % 7)
+        out.append(gbox((x0 - 0.02, lo - j, z0), (x1 + 0.02, hi + j, z1), role))
+    return out
+
+
+def front_of(st, k=(0.38, 0.68, 0.88)):
+    """Передняя поверхность тела loft_*: (x, y) → z — плавная огибающая ступеней сечения (сверхэллипс через их углы):
+    по самим ступеням рельеф рвался на разрозненные кирпичики."""
+    p = math.log(0.5) / math.log(k[1] if k[1] > 0.9 else 0.79)
+
+    def f(x, y):
+        P = sorted(st)
+        y = min(max(y, P[0][0]), P[-1][0])
+        for a, b in zip(P, P[1:]):
+            if y <= b[0]:
+                t = (y - a[0]) / max(1e-6, b[0] - a[0])
+                cx, cz, hx, hz = (a[i] * (1 - t) + b[i] * t for i in (1, 2, 3, 4))
+                break
+        u = min(0.985, abs(x - cx) / hx)
+        return cz - hz * (1 - u ** p) ** (1 / p)
+    return f
+
+
+def relief(pts, w, role, surf, out=0.14, step=0.34, back=False, depth=0.6):
+    """Накладной рельеф по поверхности (п. 4.115): перо, лунный серп, кайма запаха — цепочкой мелких брусков по
+    сглаженной линии pts (x, y); w — полуширина (число или функция доли длины)."""
+    P = [(x, y, 0.0) for x, y in pts]
+    L = sum(math.dist(a, b) for a, b in zip(P, P[1:]))
+    n = max(3, int(L / step) + 1)
+    res = []
+    for i, (x, y, _) in enumerate(catmull(P, n)):
+        r = w(i / (n - 1)) if callable(w) else w
+        if r < 0.05:
+            continue
+        z = surf(x, y)
+        o, q = out + 0.0093 * ((i * 3) % 7), depth + 0.0057 * ((i * 5) % 11)      # грани соседних брусков — в разных плоскостях
+        lo, hi = (z - o, z + q) if not back else (-z - q, -z + o)
+        res.append(gbox((x - r, y - r * 0.92, lo), (x + r, y + r * 0.92, hi), role))
+    return res
+
+
+def feather_w(k0=1.0):
+    """Профиль пера: у корня узко, к середине шире, к концу острее."""
+    return lambda t: k0 * lerp_pts(FEATHER, t)
+
+
+def feather_gp(name, at, L, w, tilt, role, out=0.0, th=0.2, n=8, sx=-1):
+    """Маховое перо крыла (п. 4.115): плоская полоса в плоскости yz, от корня at вверх на L; отклонена назад на tilt
+    градусов костью (вокруг x — у зеркальной стороны тот же знак); out — насколько конец отходит наружу."""
+    x, y, z = at
+    boxes = []
+    for i in range(n):
+        a, b = i / n, (i + 1) / n
+        r = w * lerp_pts(FEATHER, (a + b) / 2)
+        ox = sx * out * ((a + b) / 2) ** 1.5
+        back = 0.22 * w * ((a + b) / 2) ** 2          # кончик чуть загнут назад
+        boxes.append(gbox((x + ox - th / 2, y + L * a - 0.02, z - r + back), (x + ox + th / 2, y + L * b, z + r + back), role))
+    return GP(name, at, boxes, rot=(-tilt, 0, 0))
+
+
+def curved_plate(x0, x1, y0, y1, z, bulge, role, th=0.3, n=5):
+    """Пластина, выгнутая вперёд (п. 4.115): набедренник, полы — столбцы, середина ближе к зрителю на bulge."""
+    out = []
+    for i in range(n):
+        a, b = x0 + (x1 - x0) * i / n, x0 + (x1 - x0) * (i + 1) / n
+        u = ((a + b) / 2 - (x0 + x1) / 2) / ((x1 - x0) / 2)
+        zf = z - bulge * (1 - u * u)
+        d = 0.10 * abs(u) ** 3
+        out.append(gbox((a - 0.02, y0 + d + 0.004 * i, zf), (b + 0.02, y1 - 0.004 * i, zf + th), role))
+    return out
+
+
+def round_foot(role, sole="sole", toe=-4.6, w=2.6, cx=-2.0, top=2.9):
+    """Круглая ступня (п. 4.115): овальные срезы по высоте — подошва, носок, подъём; сверху круглый мысок. (Срезы вдоль
+    z спереди давали вложенные овалы — пару глаз.)"""
+    cz, hz = (2.95 + toe) / 2, (2.95 - toe) / 2
+    st = [(0.25, cx, cz, w, hz), (0.95, cx, cz, w * 1.01, hz * 1.0), (1.6, cx, cz + 0.12, w * 0.97, hz * 0.95),
+          (2.2, cx, cz + 0.45, w * 0.92, hz * 0.84), (top, cx, cz + 0.95, w * 0.86, hz * 0.66)]
+    return loft_rd(st, role) + loft_rd([(-0.25, cx, cz, w * 1.05, hz * 1.04), (0.3, cx, cz, w * 1.05, hz * 1.04)], sole)
+
+
+def metal3d(pal, c, r, lo=1.3, hi=4.3, gleam=0.5, step=0.25):
+    """Кованый металл по телу (п. 4.115): светотень — по нормали эллипсоида с центром c и радиусами r, а не по каждому
+    бруску: верх светлее, низ и края темнее, слева мягкий блик. У рук и ног центр зеркалится по знаку x. Ступени
+    тона — четверть цвета палитры: переливы без полос на стыках срезов."""
+    P = np.array([rgba(v)[:3] for v in pal], float)
+
+    def fn(X, Y, Z, face):
+        xc = np.where(X < 0, -c[0], c[0]) if c[0] else 0.0
+        nx, ny, nz = (X - xc) / r[0], (Y - c[1]) / r[1], (Z - c[2]) / r[2]
+        d = np.sqrt(nx * nx + ny * ny + nz * nz) + 1e-6
+        nx, ny, nz = nx / d, ny / d, nz / d
+        v = 0.52 + 0.36 * ny + 0.12 * np.abs(nz) - 0.1 * np.abs(nx) ** 2
+        v = v + gleam * 0.42 * np.exp(-((nx + 0.36) / 0.2) ** 2 - ((ny - 0.35) / 0.55) ** 2)
+        v = v + (0.08 if face == "up" else -0.2 if face == "down" else 0.0)
+        t = np.clip(np.round((lo + (hi - lo) * np.clip(v, 0, 1)) / step) * step, 0, len(P) - 1.001)
+        i = t.astype(int)
+        return P[i] * (1 - (t - i))[..., None] + P[i + 1] * (t - i)[..., None]
+    return body_paint(fn)
+
+
+def cloth3d(pal, tone=2.0, c=(0.0, 0.0), folds=9, amp=0.45, y0=0.0, y1=24.0, dark=0.7, seed=0.0, glow_fn=None):
+    """Ткань по телу (п. 4.115): мягкие складки по углу вокруг оси c = (x, z), книзу глубже; к подолу y0 темнее на
+    dark ступеней палитры."""
+    P = np.array([rgba(v)[:3] for v in pal], float)
+
+    def fn(X, Y, Z, face):
+        xc = np.where(X < 0, -c[0], c[0]) if c[0] else 0.0
+        a = np.arctan2(X - xc, -(Z - c[1]))
+        k = np.clip((y1 - Y) / max(1e-6, y1 - y0), 0, 1)
+        f = np.sin(folds * a + 0.9 * np.sin(Y * 0.33 + seed)) + 0.35 * np.sin(folds * 1.7 * a + 1.3 + seed)
+        t = tone + amp * (0.35 + 0.65 * k) * f - dark * k ** 1.5 + (0.35 if face == "up" else -0.7 if face == "down" else 0.0)
+        t = np.clip(np.round(t * 4) / 4, 0, len(P) - 1.001)
+        i = t.astype(int)
+        return P[i] * (1 - (t - i))[..., None] + P[i + 1] * (t - i)[..., None]
+    return body_paint(fn, glow_fn=glow_fn)
+
+
+def flat_cloth3d(pal, tone=2.0, period=2.6, amp=0.4, y0=0.0, y1=22.0, dark=0.6, seed=0.0):
+    """Ткань плаща и полы (п. 4.115): складки сверху вниз по x, чуть извилистые, без резких полос."""
+    P = np.array([rgba(v)[:3] for v in pal], float)
+
+    def fn(X, Y, Z, face):
+        k = np.clip((y1 - Y) / max(1e-6, y1 - y0), 0, 1)
+        u = X * math.tau / period + 0.8 * np.sin(Y * 0.3 + seed)
+        t = tone + amp * (0.4 + 0.6 * k) * (np.sin(u) + 0.4 * np.sin(u * 0.53 + 2.0)) - dark * k
+        t = np.clip(np.round(t * 4) / 4 - (0.6 if face == "down" else 0.0), 0, len(P) - 1.001)
+        i = t.astype(int)
+        return P[i] * (1 - (t - i))[..., None] + P[i + 1] * (t - i)[..., None]
+    return body_paint(fn)
+
+
+def specks(cols, density=26, glow=0.6, far=2):
+    """Редкие звёзды поверх ткани (п. 4.115): по пикселю модели, не у края и не рядом; glow — доля в слое свечения."""
+    def brush(face, t, g, x, y, w, h, rnd):
+        if face in ("up", "down") or w < 2 or h < 3:
+            return
+        used = []
+        for _ in range((w * h) // density + (1 if rnd.random() < ((w * h) % density) / density else 0)):
+            sx, sy = x + rnd.randrange(0, w), y + rnd.randrange(1, h - 1)
+            if any(abs(sx - a) <= far and abs(sy - b) <= far for a, b in used):
+                continue
+            used.append((sx, sy))
+            c = cols[rnd.randrange(len(cols))]
+            t.put(sx, sy, c)
+            g.put(sx, sy, mix(c, 0x000000, 1.0 - glow))
+    return brush
+
+
+def grad3d(pal, axis, a, b, glow=(0.0, 0.0)):
+    """Перелив по телу вдоль оси axis (0, 1, 2) от a к b по палитре (п. 4.115): перья, кристаллы. glow — доля
+    свечения у начала и у конца. По x — от середины тела в обе стороны."""
+    P = np.array([rgba(v)[:3] for v in pal], float)
+
+    def k(X, Y, Z):
+        v = (np.abs(X), Y, Z)[axis]
+        return np.clip((v - a) / (b - a), 0, 1)
+
+    def fn(X, Y, Z, face):
+        t = np.clip(k(X, Y, Z) * (len(P) - 1), 0, len(P) - 1.001)
+        t = np.clip(t + (0.25 if face == "up" else -0.3 if face == "down" else 0.0), 0, len(P) - 1.001)
+        i = t.astype(int)
+        return P[i] * (1 - (t - i))[..., None] + P[i + 1] * (t - i)[..., None]
+    return body_paint(fn, glow_fn=lambda X, Y, Z: glow[0] + (glow[1] - glow[0]) * k(X, Y, Z))
+
+
+def bones_115(head, chest, belt, arm_r, leg_r, boot_r, head_extra=()):
+    """Кости брони без внутренней подкладки (п. 4.115): основа каждой части — замкнутый круглый объём, просветов нет."""
+    bones = bones_110(head, chest, belt, arm_r, leg_r, boot_r)
+    bones[0].children += list(head_extra)
+    return bones
+
+
+def helm_shell(role, brow, hx=5.25):
+    """Круглый шлем вокруг головы (п. 4.115): до бровей перёд среза за плоскостью лица — лицо открыто, срезы сдвинуты
+    назад, чтобы углы квадратной головы остались внутри; выше бровей — купол, накрывающий лоб."""
+    low = loft_rd([(23.8, 0, 1.25, 4.9, 4.1), (25.6, 0, 1.05, 5.1, 4.5), (28.0, 0, 1.0, hx, 4.6), (31.7, 0, 0.95, hx, 4.7)], role)
+    dome = [(31.7, 0, 0.42, 5.22, 5.2), (32.5, 0, 0.42, 5.05, 5.05), (33.3, 0, 0.45, 4.55, 4.6), (34.0, 0, 0.5, 3.8, 3.9),
+            (34.55, 0, 0.55, 2.85, 2.95), (34.95, 0, 0.6, 1.6, 1.7)]
+    return low + loft_sq(dome[:3], brow) + loft_rd(dome[2:], role)
+
+
+def dome_y(z):
+    """Высота купола helm_shell над осью x = 0."""
+    return 31.9 + 3.1 * max(0.0, 1 - ((z - 0.5) / 5.35) ** 2) ** 0.62
+
+
+def cheek_guard(role, edge, jaw=2.7, zb=-1.7):
+    """Нащёчник (п. 4.115): от виска вниз с вырезом у глаза, у челюсти заходит вперёд скруглённым крылом; по
+    переднему краю — кант."""
+    prof = [(24.1, -4.55), (25.0, -4.85), (26.2, -4.7), (27.3, -4.05), (28.4, -3.62), (29.6, -3.62), (30.6, -4.0), (31.7, -4.6)]
+    wid = [(24.1, jaw + 0.5), (24.9, jaw), (25.8, jaw + 0.45), (26.6, 3.7), (27.2, 4.3), (32.0, 4.3)]
+    out, y, step = [], 24.0, 0.66
+    i = 0
+    while y < 31.9:
+        ym = y + step / 2
+        zf, xi = lerp_pts(prof, ym), lerp_pts(wid, ym)
+        j = 0.006 * (i % 4)
+        out += [gbox((-5.32 - j, y - 0.02, zf + 0.6), (-4.05, y + step, zb), role),
+                gbox((-5.0 + j, y - 0.02, zf - 0.02 - j), (-min(4.1, xi + 0.35), y + step, zf + 0.65), edge)]
+        if xi < 4.1:
+            out.append(gbox((-4.55, y - 0.02, zf - 0.17 - j), (-xi, y + step, zf + 0.35), role))
+        y += step
+        i += 1
+    return out
+
+
+ETHER_BLUE = [0x081022, 0x10203C, 0x1A3058, 0x264474, 0x345A92, 0x4A74AE]          # сукно и поддоспешник
+ETHER_FEATHER = [0x4C6488, 0x7E9ABC, 0xA8C2DC, 0xBFE2F2, 0x9CE6F6]                 # перо: сталь → светлый кончик
+def ether_wing(base, feathers, coverts, role="feather", cov="covert"):
+    """Крыло на виске (п. 4.115): веер маховых перьев (длина, ширина, наклон) и второй ряд коротких поверх корней."""
+    x, y, z = base
+    kids = []
+    for i, (L, w, tilt) in enumerate(feathers):
+        kids.append(feather_gp(f"feather{i}_r", (x - 0.02 - 0.13 * i, y - 0.12 * i, z + 0.16 * i), L, w, tilt, role, out=0.55 + 0.1 * i, n=6))
+    for i, (L, w, tilt) in enumerate(coverts):
+        kids.append(feather_gp(f"covert{i}_r", (x - 0.42 - 0.12 * i, y - 0.1 * i, z - 0.1 + 0.18 * i), L, w, tilt, cov, out=0.3, th=0.17, n=4))
+    return kids
+
+
+def mini_shard(x, y, z, s, h, role):
+    """Мелкий осколок-ромб (п. 4.115): пять ровных ярусов по два бруска — гранёный ромб (три яруса с узкими концами
+    читались кеглями)."""
+    out = []
+    for k, w in enumerate((0.3, 0.68, 1.0, 0.68, 0.3)):
+        out += stick(x, y + h * 0.4 * (k - 2), z, s * w, h * 0.215, role, st=0.015)
+    return out
+
+
+def flat_metal(pal, tone=3):
+    """Кант (п. 4.115): ровный тон на каждой грани, верх светлее, низ темнее — у перелива polished на мелких
+    ступенях кайма рябила зубцами, как молния."""
+    def brush(face, t, g, x, y, w, h, rnd):
+        c = mix(pal[tone], pal[tone + 1], 0.55) if face == "up" else mix(pal[tone], pal[tone - 1], 0.45) if face == "down" else pal[tone]
+        for X, Y, fx, fy in px_loop(t, x, y, w, h):
+            t.fput(X, Y, c)
+    return brush
+
+
+def orbit_arcs(name, center, r, n, span, role="glyph", h=0.34, th=0.22, seg=4, tilt=0.0):
+    """Разорванное кольцо света (п. 4.115): n дуг по span градусов вокруг вертикали — нимб, кольцо у запястья. Вместо
+    кубиков и осколков по кругу: столбики над шлемом читались кеглями."""
+    cx, cy, cz = center
+    boxes = []
+    for i in range(n):
+        a0 = 360.0 * i / n
+        boxes += arc_band(cy - h / 2, cy + h / 2, r, r, cz, a0, a0 + span, seg, role, th=th, cx=cx)
+    return GP(name, center, boxes, floating=True, rot=(tilt, 0, 0))
+
+
+def dark_blade(x, y, z, L, w, lean, role, th=0.16, n=7):
+    """Плоский осколок-клинок (п. 4.115): шире всего у верха, вниз — длинное острие; lean — уход вбок на всю длину."""
+    prof = [(0.0, 0.15), (0.14, 0.7), (0.3, 1.0), (0.6, 0.72), (0.85, 0.36), (1.0, 0.1)]
+    out = []
+    for i in range(n):
+        a, b = i / n, (i + 1) / n
+        m = (a + b) / 2
+        r, cx = w * lerp_pts(prof, m), x + lean * m
+        out.append(gbox((cx - r, y - L * b, z - th * (1.3 - m)), (cx + r, y - L * a + 0.02, z + th * (1.3 - m)), role))
+    return out
+
+
+def hem_thread(fn, rx, rz, cz, a0, a1, n, role, th=0.34, cx=0.0, w=0.12):
+    """Нить по краю с перепадами (п. 4.115): каждый кусочек достаёт до соседних — нить не рвётся на чёрточки."""
+    d = (a1 - a0) / n / 2
+    return arc_band(lambda a: min(fn(a - d), fn(a), fn(a + d)) - w, lambda a: max(fn(a - d), fn(a), fn(a + d)) + w * 0.5, rx, rz, cz, a0, a1, n, role, th, cx)
+
+
 def ether_armor_skin():
-    """Броня Эфирной стали — чистые пластины (п. 4.60); камни, знаки и прорези — как у оружия."""
+    """Броня Эфирной стали (п. 4.115): кованый металл со светом по телу, синее сукно, золото кантов, перья."""
     sk = ether_skin()
-    plate_b = clean_plate(ARMOR_STEEL, 3, rivet=BRASS)
-    sk.brushes.update({"*": plate_b, "metal": plate_b, "metal_rune": clean_plate(ARMOR_STEEL, 3, rivet=BRASS, rune=EC),
-                       # п. 4.71: прорези забрала светятся, табард — синее сукно
-                       "eye": glow_fill(mix(EC, 0x000000, 0.25), EC),
-                       "slit": flat_dark(0x05070B),  # п. 4.77: смотровая щель и отдушины поднятого забрала
-                       "tabard": clean_cloth([0x060C1C, 0x0C1830, 0x14264A, 0x1E3666, 0x2C4C88, 0x3E66AA], 2),
-                       # п. 4.73: стёганый поддоспешник — синее сукно с ромбами стёжки; кожаные ремни и пояс
-                       "gambeson": layered(clean_cloth([0x081022, 0x10203C, 0x1A3058, 0x264474, 0x345A92, 0x4A74AE], 2),
-                                           lambda face, t, g, x, y, w, h, rnd: [
-                                               t.put(xx, yy, mix(t.get(xx, yy), 0x050A16, 0.45))
-                                               for yy in range(y, y + h) for xx in range(x, x + w)
-                                               if face not in ("up", "down") and ((xx - x + yy - y) % 4 == 0 or (xx - x - (yy - y)) % 4 == 0)]),
-                       "leather": clean_plate(GEAR_LEATHER, 3),
-                       "trim": clean_plate(BRASS, 3), "sole": sole_plate(ARMOR_STEEL, 2),
-                       "liner": clean_cloth([0x06070A, 0x0C0E14, 0x14161E, 0x1C1F2A, 0x262A36, 0x323644], 2)})
+    gold = flat_metal(BRASS, 3)
+    sk.brushes.update({
+        "*": metal3d(ARMOR_STEEL, (0, 20, 0), (5.2, 8, 3.8)),
+        "helm": metal3d(ARMOR_STEEL, (0, 28.6, 0.8), (5.3, 6.4, 5.3), 1.5, 4.4, 0.7),
+        "visor": metal3d(ARMOR_STEEL, (0, 27.4, -1.3), (5.8, 4.4, 6.0), 1.7, 4.0, 0.6),
+        "slit": solid(0x1A2234),
+        "cuir": metal3d(ARMOR_STEEL, (0, 20.6, 0), (5.2, 6.4, 3.9), 1.4, 4.4, 0.7),
+        "lame": metal3d(ARMOR_STEEL, (0, 14.5, 0), (5.2, 4.5, 3.6), 0.9, 3.4, 0.4),
+        "arm": metal3d(ARMOR_STEEL, (6.1, 19.2, 0), (3.6, 7.2, 3.5), 1.3, 4.3, 0.7),
+        "leg": metal3d(ARMOR_STEEL, (2.1, 3.6, -0.4), (2.8, 5.4, 3.8), 1.2, 4.1, 0.6),
+        "trim": gold,
+        "gambeson": cloth3d(ETHER_BLUE, 2.2, (0, 0), 7, 0.3, 11, 24, 0.5),
+        "sleeve": cloth3d(ETHER_BLUE, 2.2, (6.0, 0), 5, 0.35, 12, 22, 0.6),
+        "hose": cloth3d(ETHER_BLUE, 1.8, (2.2, 0), 5, 0.3, 3, 13, 0.6),
+        "tabard": flat_cloth3d([0x060C1C, 0x0C1830, 0x14264A, 0x1E3666, 0x2C4C88, 0x3E66AA], 2.6, 1.9, 0.35, 2, 12, 0.7),
+        "leather": metal3d(GEAR_LEATHER, (0, 12.6, 0), (5.0, 2.5, 3.4), 1.6, 3.8, 0.3),
+        "glove": metal3d(GEAR_LEATHER, (6.0, 13, 0), (2.8, 3, 2.8), 1.4, 3.4, 0.3),
+        "feather": grad3d(ETHER_FEATHER, 1, 30.4, 36.5, (0.0, 0.3)),
+        "covert": grad3d(ETHER_FEATHER[:4], 1, 29.6, 33.4),
+        "fin": grad3d(ETHER_FEATHER, 1, 2.0, 5.8, (0.0, 0.3)),
+        "ghost": grad3d([0x1C4C74, 0x2E7CA6, 0x58B4D4, 0xA6E8F6], 0, 1.4, 8.0, (0.35, 0.75)),
+        "gem": moon_gem_brush(EC, 0.55), "glyph": dim_glow(EC, 0.6),
+        "sole": sole_plate(ARMOR_STEEL, 2)})
     return sk
 
 
@@ -13304,30 +13825,57 @@ def face_shade_brush():
     return brush
 
 
+VOID_MANTLE = [0x0C0816, 0x1A1230, 0x2A1E48, 0x3E2E64, 0x564284, 0x7660A8]
+VOID_THREAD = [0x2A2238, 0x433A58, 0x605476, 0x807498, 0x9E94B6, 0xC0B8D4]
+VOID_STAR = [0x6E52AE, 0x5A4294, 0x8A6CCB]
+def cape_part(x0, y0, y1, z, role, n=7, th=0.42, amp=0.13, seed=0.0, tongues=None, hem=None):
+    """Звено плаща (п. 4.115): столбцы-складки чуть разной глубины; tongues — длины рваных языков снизу (сужаются
+    к концу), hem — роль языков."""
+    out = []
+    w = 2 * x0 / n
+    for i in range(n):
+        a = -x0 + w * i
+        d = amp * math.sin(i * 2.1 + 0.8 + seed)
+        k = 0.004 * i
+        out.append(gbox((a - 0.03, y0 + k, z + d), (a + w + 0.03, y1 - k, z + th + d), role))
+        if tongues:
+            L, c = tongues[i % len(tongues)], a + w / 2
+            for f0, f1, r in ((0.0, 0.45, 0.5), (0.45, 0.78, 0.34), (0.78, 1.0, 0.16)):
+                out.append(gbox((c - w * r - (0.03 if r == 0.5 else 0), y0 - L * f1, z + d + 0.02), (c + w * r + (0.03 if r == 0.5 else 0), y0 - L * f0 + 0.03, z + th + d - 0.02), hem or role))
+    return out
+
+
 def void_armor_skin():
-    """Мантия Пустоты — чистая ткань (п. 4.60, 4.70): жилы Пустоты редкие и только спереди и сзади на пелерине;
-    подвёрнутый край капюшона светлее, шов и пояс — с серебром."""
+    """Мантия Пустоты (п. 4.115): тёмная ткань со складками по телу, редкие звёзды на плаще, серебряная нить,
+    фиолетовый туман по низу подолов — вместо неоновых рамок, лент и ромбов из точек."""
     sk = void_skin()
-    mantle_pal = [0x0C0816, 0x1A1230, 0x2A1E48, 0x3E2E64, 0x564284, 0x7660A8]
-    cloth = clean_cloth(VOID_CLOTH, 2)
-    silver = [0x2A2238, 0x433A58, 0x605476, 0x807498, 0x9E94B6, 0xC0B8D4]
-    sk.brushes.update({"*": cloth, "cloth": cloth, "cape": cloth, "hood": cloth,
-                       "brim": clean_cloth(mantle_pal, 3),
-                       "pelerine": layered(clean_cloth(mantle_pal, 2), on_faces(("front", "back"), veins(VC, 60))),
-                       "seam": clean_plate(silver, 3),
-                       "tunic": clean_cloth([0x040208, 0x08050E, 0x0E0918, 0x140E22, 0x1C142E, 0x261C3C], 2),
-                       "face_shade": face_shade_brush(),
-                       "sash": layered(clean_cloth(VOID_CLOTH, 3), lambda face, t, g, x, y, w, h, rnd: [
-                           t.put(xx, yy, silver[2]) for yy in range(y, y + h) for xx in range(x, x + w)
-                           if (xx - x) % 3 == 1 and face not in ("up", "down")]),
-                       "mantle": layered(clean_plate(mantle_pal, 3, rivet=VOID_SILVER), on_faces(("front", "back"), veins(VC, 60))),
-                       "trim": clean_plate([0x2A2238, 0x433A58, 0x605476, 0x807498, 0x9E94B6, 0xC0B8D4], 3),
-                       "wrap": layered(clean_cloth(VOID_CLOTH, 2), lambda face, t, g, x, y, w, h, rnd: [
-                           t.put(xx, yy, VOID_SILVER[1]) for yy in range(y, y + h) for xx in range(x, x + w)
-                           if (yy - y) % 2 == 1 and face not in ("up", "down")]),
-                       # подошва — тёмный фиолетовый металл (п. 4.63): коричневая кожа на чёрно-фиолетовых латах читалась дырой
-                       "sole": sole_plate([0x08050C, 0x1A1228, 0x2A2040, 0x3A2E56, 0x4C3E6E, 0x625488], 2),
-                       "liner": clean_cloth([0x040208, 0x08050E, 0x0E0918, 0x140E22, 0x1C142E, 0x261C3C], 2)})
+    thread = flat_metal(VOID_THREAD, 3)
+
+    def mist(y0, y1, k):                                            # свечение у самого подола, кверху тает
+        return lambda X, Y, Z: k * np.clip((y1 - Y) / (y1 - y0), 0, 1) ** 1.6
+    sk.brushes.update({
+        "*": cloth3d(VOID_CLOTH, 2.7, (0, 0), 7, 0.4, 11, 25, 0.5),
+        "robe": cloth3d(VOID_CLOTH, 2.8, (0, 0), 8, 0.35, 11, 24, 0.5),
+        "hood": cloth3d(VOID_CLOTH, 3.1, (0, 0.8), 5, 0.4, 22, 36, 0.9),
+        "brim": cloth3d(VOID_MANTLE, 2.9, (0, 0), 3, 0.3, 23, 34, 0.9),
+        "pelerine": cloth3d(VOID_MANTLE, 2.6, (0, 0), 9, 0.35, 19, 25, 0.5),
+        "lapel": cloth3d(VOID_MANTLE, 2.8, (0, 0), 4, 0.25, 12, 22, 0.4),
+        "cape": layered(flat_cloth3d(VOID_CLOTH, 2.9, 3.3, 0.45, 2, 22, 0.4), specks(VOID_STAR, 70, 0.5)),
+        "cape_hem": flat_cloth3d(VOID_MANTLE, 2.4, 3.3, 0.45, 1, 9, 0.2),
+        "sleeve": cloth3d(VOID_CLOTH, 3.0, (6.0, 0), 6, 0.45, 10.5, 21, 0.4),
+        "cuff": cloth3d(VOID_MANTLE, 2.8, (6.0, 0), 6, 0.35, 10.5, 13, 0.4),
+        "mouth": solid(0x0A0712),
+        "skirt": cloth3d(VOID_CLOTH, 2.8, (2.2, 0), 6, 0.45, 1, 13, 0.3),
+        "skirt_hem": cloth3d(VOID_MANTLE, 2.3, (2.2, 0), 6, 0.4, 1, 6, 0.2, glow_fn=mist(0.9, 3.4, 0.35)),
+        "flap": flat_cloth3d(VOID_MANTLE, 2.4, 2.4, 0.35, 0, 12, 0.4),
+        "sash": cloth3d(VOID_MANTLE, 1.9, (0, 0), 3, 0.25, 11, 14, 0.2),
+        "seam": thread, "trim": thread,
+        "boot": metal3d([0x0A0712, 0x181026, 0x281C3C, 0x3A2A56, 0x4E3C70, 0x665090], (2.0, 3.0, -0.6), (2.8, 4.0, 4.0), 1.2, 4.0, 0.4),
+        "crystal": grad3d([0xB48CF4, 0x7E50D0, 0x4A2A8E, 0x2A1454], 0, 1.6, 8.4, (0.6, 0.3)),
+        "shard": dim_glow(0x8C5CE0, 0.55, core=0xC8A8FF),
+        "gem": moon_gem_brush(0x9A66F0, 0.55), "rift": moon_gem_brush(0x7A3CE8, 0.6),
+        "glyph": dim_glow(VC, 0.5), "face_shade": face_shade_brush(),
+        "sole": solid(0x140E20)})
     return sk
 
 
@@ -13751,291 +14299,234 @@ def phys(name, child):
 
 
 def ether_armor():
-    """Латы Эфирной стали (п. 4.73; прежде — латы целиком, п. 4.59, 4.71): рыцарь-маг в открытых латах. Шлем
-    открытый — лицо видно: стальной купол с золотым гребнем, лобная пластина с обручем и камнем, нащёчники по краям
-    лица, назатыльник, крылья по бокам, над головой — нимб знаков. Нагрудник и наспинник с килем поверх синего
-    стёганого поддоспешника, на боках — кожаные ремни с пряжками; сердце-камень в золотой рамке. Наплечники из трёх
-    пластин, наручи с рунным пояском и кольцом знаков; рукава поддоспешника видны. На ногах — стёганые штаны, спереди
-    набедренник с руной, наколенник, гранёные поножи; сапоги — как в п. 4.71. На поясе — табарды спереди и сзади и
-    кушак сбоку: висят на физике (phys_*). Координаты «верхние» абсолютные: голова x −4…4, y 24…32; туловище y 12…24,
-    z −2…2; правая рука x −8…−4; правая нога x −4…0; лицо — −z."""
-    H0, H1 = 4.6, 5.1  # шлем: изнутри — за вторым слоем скина (4.5)
-    shell = [gbox((-4.45, 32.6, -4.45), (4.45, 33.2, 4.45), "metal"),
-             gbox((-3.6, 33.2, -3.6), (3.6, 33.7, 3.6), "metal"),
-             gbox((-0.45, 33.7, -3.4), (0.45, 34.3, 3.9), "trim"),                   # гребень
-             gbox((-H1, 26.0, -4.45), (-H0, 32.45, 4.3), "metal"), gbox((H0, 26.0, -4.45), (H1, 32.45, 4.3), "metal"),
-             gbox((-H1, 24.6, -3.2), (-H0, 26.05, 4.3), "metal"), gbox((H0, 24.6, -3.2), (H1, 26.05, 4.3), "metal"),
-             gbox((-4.45, 24.6, H0), (4.45, 32.45, H1), "metal"),
-             gbox((-4.95, 24.65, 4.3), (-4.3, 32.3, 4.95), "metal"), gbox((4.3, 24.65, 4.3), (4.95, 32.3, 4.95), "metal"),
-             gbox((-4.95, 32.35, -4.45), (-4.3, 32.95, 4.3), "metal"), gbox((4.3, 32.35, -4.45), (4.95, 32.95, 4.3), "metal"),
-             gbox((-4.4, 32.4, 4.3), (4.4, 32.9, 4.95), "metal"),
-             gbox((-H1, 31.0, -4.95), (H1, 32.6, -4.45), "metal"),                    # лобная пластина
-             gbox((-H1 - 0.1, 30.2, -5.05), (H1 + 0.1, 31.0, -4.45), "trim"),         # золотой обруч
-             gbox((-4.3, 24.0, 4.9), (4.3, 25.2, 5.6), "metal"),                       # назатыльник
-             gbox((-4.4, 23.7, 5.0), (4.4, 24.0, 5.7), "trim")]
-    cheek = [gbox((-H1, 24.6, -4.95), (-4.15, 30.2, -3.2), "metal"),                 # нащёчник — по краю лица
-             gbox((-H1 - 0.15, 25.0, -4.7), (-H1, 29.6, -3.5), "trim")]
-    wing = [gbox((-5.55, 29.25, -0.25), (-5.1, 31.75, 3), "metal"), gbox((-5.8, 30.75, 1.5), (-5.3, 33.25, 4.25), "metal"),
-            gbox((-6.05, 32.25, 3), (-5.55, 34.25, 5), "metal"), gbox((-6.05, 31, 2), (-5.8, 32.75, 3.75), "glyph")]
-    wing_r = GP("wing_r", (-5.1, 30.5, 1), wing, floating=True)
-    # п. 4.77: забрало с клювом и смотровой щелью; поднято на петлях у висков и не заперто — болтается (phys_visor)
-    arm_v = [gbox((-5.65, 28.6, -5.8), (-4.35, 30.0, -5.45), "metal"),                 # угол забрала к петле
-             gbox((-5.65, 28.6, -5.45), (-5.35, 30.0, -1.0), "metal"),                 # плечо петли
-             gbox((-5.85, 28.95, -1.7), (-5.6, 29.65, -0.9), "trim")]                  # заклёпка-петля
-    visor = GP("visor", (0, 29.3, -1.3), [gbox((-4.4, 25.2, -5.8), (4.4, 30.4, -5.5), "metal"),
-                                          gbox((-1.2, 25.6, -6.5), (1.2, 29.6, -5.78), "metal"),  # клюв
-                                          gbox((-0.6, 26.4, -7.0), (0.6, 28.8, -6.48), "metal"),
-                                          gbox((-4.0, 28.3, -5.85), (-1.3, 28.9, -5.75), "slit"),
-                                          gbox((1.3, 28.3, -5.85), (4.0, 28.9, -5.75), "slit"),
-                                          gbox((1.9, 26.0, -5.85), (2.3, 26.4, -5.75), "slit"),     # отдушины
-                                          gbox((2.7, 26.0, -5.85), (3.1, 26.4, -5.75), "slit"),
-                                          gbox((2.3, 26.8, -5.85), (2.7, 27.2, -5.75), "slit"),
-                                          gbox((-4.55, 24.9, -5.9), (4.55, 25.25, -5.45), "trim"),
-                                          gbox((-0.45, 29.6, -6.3), (0.45, 30.6, -5.75), "trim")]   # ручка подъёма
-                  + arm_v + mirror_x(arm_v), rot=(-55, 0, 0))
-    head = GP("helmet", (0, 24, 0), shell + cheek + mirror_x(cheek), children=[
+    """Латы Эфирной стали (п. 4.115; прежде — п. 4.73, коробка из плоских пластин): крылатый рыцарь. Шлем круглый,
+    лицо открыто: купол, вокруг лица нащёчники с вырезом у глаз, золотой венец с зубцом и камнем, по темени —
+    низкий гребень; забрало — выгнутый щиток на шарнирах-розетках, поднято на темя (phys_visor). На висках —
+    крылья из перьев веером. Кираса — выпуклая, с золотой каймой мысом, на груди сердце-камень, от него золотые
+    перья к плечам; под ней — пластина и синий поддоспешник. За спиной — крылья света (знак). Наплечники-купола с
+    пластинами, наручи с раструбом и камнем, перчатки. Пояс с круглой пряжкой, выгнутые набедренники и табарды на
+    физике. Наколенники-чаши, круглые поножи и сабатоны, у щиколоток — крылышки. Координаты «верхние» абсолютные:
+    голова x −4…4, y 24…32; туловище y 12…24, z −2…2; правая рука x −8…−4; правая нога x −4…0; лицо — −z."""
+    shell = helm_shell("helm", "helm")
+    guard = cheek_guard("helm", "trim")
+    shell += guard + mirror_x(guard)
+    for i in range(11):                                                            # гребень от лба к затылку
+        z = -3.9 + i * 0.85
+        shell.append(gbox((-0.26 - 0.003 * (i % 3), dome_y(z) - 0.5, z - 0.01), (0.26 + 0.003 * (i % 3), dome_y(z) + 0.34 + 0.2 * math.sin(math.pi * i / 10), z + 0.86), "trim"))
+    # венец: к вискам узкий, посередине зубец вверх и мыс вниз; за висками — тонкий обруч
+    shell += arc_band(lambda a: 31.35 - 0.7 * max(0.0, 1 - abs(a) / 26) ** 1.4, lambda a: 31.95 + 0.5 * max(0.0, 1 - abs(a) / 34) ** 1.5,
+                      5.42, 5.12, 0.42, -84, 84, 15, "trim", th=0.4)
+    shell += round4((-5.42, 31.5, -3.7), (5.42, 31.95, 5.86), "trim", st=0.03)
+    shell += arc_band(23.3, 24.5, 5.1, 5.0, 1.0, 112, 248, 7, "helm", th=0.5) \
+        + arc_band(22.6, 23.6, 5.25, 5.45, 1.0, 118, 242, 7, "helm", th=0.5) + arc_band(22.35, 22.62, 5.32, 5.55, 1.0, 118, 242, 7, "trim", th=0.5)
+    # забрало: в закрытом положении — дуги вокруг лица, к подбородку уже; поднято поворотом кости
+    # одна гладкая дуга столбцов (ряды срезов в повороте читались чёлкой), снизу мысом, с ребром посередине
+    def low(a):
+        return 25.5 + 2.3 * (abs(a) / 62) ** 2
+
+    def high(a):
+        return 30.7 - 0.5 * (abs(a) / 62) ** 2
+    vis = arc_band(low, high, 5.65, 6.0, -1.3, -62, 62, 13, "visor", th=0.36)
+    vis += arc_band(28.5, 30.0, 5.68, 6.02, -1.3, 58, 92, 3, "visor", th=0.32) + arc_band(28.5, 30.0, 5.68, 6.02, -1.3, -92, -58, 3, "visor", th=0.32)
+    vis += arc_band(lambda a: low(a) - 0.3, lambda a: low(a) + 0.1, 5.78, 6.13, -1.3, -63, 63, 13, "trim", th=0.55)
+    vis += arc_band(28.35, 28.7, 5.7, 6.06, -1.3, -40, 40, 8, "slit", th=0.2)
+    vis += [gbox((-0.32, 25.35, -7.62), (0.32, 30.9, -7.0), "visor"), gbox((-0.2, 25.9, -7.85), (0.2, 30.2, -7.6), "visor")]   # ребро
+    hinge = rod_x(-6.05, -5.5, 29.4, -1.3, 0.95, "trim") + rod_x(-6.22, -6.0, 29.4, -1.3, 0.55, "helm")
+    visor = GP("visor", (0, 29.4, -1.3), vis + hinge + mirror_x(hinge), rot=(-60, 0, 0))
+    wing_r = GP("wing_r", (-5.6, 29.6, 1.2), rod_x(-6.0, -5.2, 29.7, 1.3, 1.15, "trim") + rod_x(-6.3, -5.9, 29.7, 1.3, 0.6, "gem"), children=ether_wing(
+        (-5.72, 29.9, 1.5), ((6.6, 0.82, 14), (6.5, 0.86, 28), (5.9, 0.86, 42), (5.0, 0.82, 56), (4.0, 0.74, 70)),
+        ((3.4, 0.86, 18), (3.2, 0.86, 38), (2.6, 0.78, 58))))
+    head = GP("helmet", (0, 24, 0), shell, children=[
         phys("phys_visor", visor),
-        GP("brow_gem", (0, 30.6, -5.15), [gbox((-0.55, 30.1, -5.35), (0.55, 31.1, -5.05), "gem")]),
+        GP("brow_gem", (0, 31.55, -5.0), cabochon(0, 31.55, -5.12, -4.72, 0.5, "gem", 0.66)),
         wing_r, mirror_gp(wing_r, "wing_l"),
-        orbit("halo", (0, 36.5, 0), 4.0, 6, 0.75, 1.0)])
-    # --- нагрудник и наспинник с килем поверх поддоспешника; ремни с пряжками на боках, сердце-камень в рамке
-    chest_boxes = [gbox((-4.5, 11.75, -2.75), (4.5, 24.25, 2.75), "gambeson"),
-                   gbox((-4.05, 16.25, -3.25), (4.05, 23.75, -2.75), "metal"),
-                   gbox((-1.4, 15.6, -3.5), (1.4, 23.4, -3.25), "metal_rune"),
-                   gbox((-4.15, 15.9, -3.3), (4.15, 16.25, -2.7), "trim"),
-                   gbox((-4.05, 16.25, 2.75), (4.05, 23.75, 3.25), "metal"),
-                   gbox((-1.2, 16.6, 3.25), (1.2, 23.4, 3.45), "metal"),
-                   gbox((-4.15, 15.9, 2.7), (4.15, 16.25, 3.3), "trim"),
-                   gbox((-3.2, 23.75, -3.2), (3.2, 24.85, 3.2), "metal"),                 # ворот
-                   gbox((-3.35, 24.85, -3.35), (3.35, 25.15, 3.35), "trim"),
-                   # рамка сердца — золото; знак на спине парит
-                   gbox((-1.6, 19.85, -3.7), (1.6, 20.2, -3.45), "trim"), gbox((-1.6, 22.0, -3.7), (1.6, 22.35, -3.45), "trim"),
-                   gbox((-1.6, 20.2, -3.7), (-1.25, 22.0, -3.45), "trim"), gbox((1.25, 20.2, -3.7), (1.6, 22.0, -3.45), "trim")]
-    for side in (-1, 1):  # кожаные ремни с пряжками связывают нагрудник и наспинник
-        for y0 in (17.6, 21.2):
-            x0, x1 = (-4.65, -4.5) if side < 0 else (4.5, 4.65)
-            chest_boxes += [gbox((x0, y0, -2.85), (x1, y0 + 0.7, 2.85), "leather"),
-                            gbox((x0 - 0.1 if side < 0 else x1, y0 - 0.05, -0.45), (x0 if side < 0 else x1 + 0.1, y0 + 0.75, 0.45), "trim")]
-    sigil = [gbox((-3, 21, 3.65), (3, 21.5, 4.15), "glyph"), gbox((-3, 15.5, 3.65), (3, 16, 4.15), "glyph"),
-             gbox((-3, 16, 3.65), (-2.5, 21, 4.15), "glyph"), gbox((2.5, 16, 3.65), (3, 21, 4.15), "glyph"),
-             gbox((-0.5, 19.5, 3.65), (0.5, 20.5, 4.15), "glyph"), gbox((-0.5, 16.5, 3.65), (0.5, 17.5, 4.15), "glyph"),
-             gbox((-2, 18, 3.65), (-1, 19, 4.15), "glyph"), gbox((1, 18, 3.65), (2, 19, 4.15), "glyph")]
+        orbit_arcs("halo", (0, 37.6, 1.2), 3.9, 3, 84, h=0.4, th=0.3, seg=5)])
+    # --- кираса и поддоспешник
+    cst = [(16.0, 0, 0, 4.98, 3.2), (17.2, 0, -0.04, 5.05, 3.5), (19.0, 0, -0.08, 5.15, 3.78), (21.0, 0, -0.08, 5.18, 3.86),
+           (22.4, 0, -0.04, 5.02, 3.66), (23.5, 0, 0, 4.6, 3.3), (24.2, 0, 0, 3.9, 2.9)]
+    zf = front_of(cst)
+    chest_boxes = loft_sq([(11.7, 0, 0, 4.72, 2.8), (14.0, 0, 0, 4.6, 2.72), (17.5, 0, 0, 4.7, 2.9), (24.1, 0, 0, 4.3, 2.8)], "gambeson")
+    chest_boxes += loft_rd(cst, "cuir")
+    chest_boxes += loft_rd([(13.7, 0, 0, 5.14, 3.36), (15.4, 0, 0, 4.98, 3.2), (16.2, 0, 0, 4.9, 3.12)], "lame", sub=1)
+    # кайма кирасы: спереди мысом вниз, сзади ровнее
+    chest_boxes += hem_thread(lambda a: 16.117 - 1.5 * max(0.0, 1 - min(abs(a), abs(360 - a)) / 70) ** 1.1, 5.5, 3.74, 0, 0, 360, 24, "trim", th=0.7, w=0.16)
+    chest_boxes += arc_band(lambda a: 15.95 - 1.5 * max(0.0, 1 - abs(a) / 70) ** 1.1, 16.4, 5.42, 3.66, 0, -66, 66, 11, "cuir", th=0.8)   # мыс
+    chest_boxes += loft_rd([(23.6, 0, 0.1, 4.5, 3.4), (24.35, 0, 0.1, 4.2, 3.2)], "trim", sub=1)
+    # золотые перья от сердца к плечам
+    plume = []
+    for (pts, w) in ((((1.0, 21.6), (2.2, 22.5), (3.4, 23.0), (4.4, 23.1)), 0.42), (((1.25, 20.9), (2.6, 21.6), (3.8, 21.95), (4.75, 21.8)), 0.4),
+                     (((1.2, 20.2), (2.4, 20.5), (3.5, 20.6), (4.4, 20.25)), 0.35)):
+        plume += relief(pts, feather_w(w), "trim", zf, out=0.16, step=0.36)
+    chest_boxes += plume + mirror_x(plume)
+    chest_boxes += oval_xy(0, 20.8, zf(0, 20.8) - 0.22, zf(0, 20.8) + 0.4, 1.35, 1.5, "trim", st=0.03)
+    # крылья света: перья от лопаток в стороны и вверх, нижние короче
+    ghost = []
+    for i, (pts, w) in enumerate(((((1.3, 21.2), (3.4, 23.6), (5.8, 25.2), (8.2, 25.9)), 0.72), (((1.4, 20.4), (3.8, 22.0), (6.2, 22.9), (8.4, 22.8)), 0.68),
+                                  (((1.4, 19.6), (3.6, 20.3), (5.7, 20.4), (7.6, 19.7)), 0.6), (((1.3, 18.8), (3.1, 18.7), (4.8, 18.1), (6.1, 17.0)), 0.5))):
+        for (x, y, _), k in ((p, j) for j, p in enumerate(catmull([(a, b, 0.0) for a, b in pts], 10))):
+            r = w * lerp_pts(FEATHER, k / 9)
+            z = 4.55 + 0.16 * i + 0.24 * (k / 9) ** 2 * 6
+            ghost.append(gbox((x - 0.42, y - r, z - 0.1), (x + 0.42, y + r, z + 0.1 + 0.003 * (k % 3)), "ghost"))
+    sigil = GP("sigil", (0, 20.6, 4.4), rod_z(3.7, 4.75, 0, 20.4, 0.95, "trim") + rod_z(4.7, 5.0, 0, 20.4, 0.6, "gem"), children=[
+        GP("light_r", (-1.0, 20.6, 4.5), mirror_x(ghost), floating=True), GP("light_l", (1.0, 20.6, 4.5), ghost, floating=True)])
     chest = GP("chest_plate", (0, 24, 0), chest_boxes, children=[
-        GP("heart", (0, 21.1, -3.6), [gbox((-0.9, 20.2, -3.8), (0.9, 22.0, -3.5), "gem")]),
-        GP("sigil", (0, 18.5, 3.9), sigil, floating=True)])
-    # --- пояс: пряжка-камень; спереди набедренник-пластина и табард, сзади — табард, сбоку кушак (всё на физике)
-    tabard = GP("tabard", (0, 11.4, -3.75), [gbox((-1.6, 3.0, -3.85), (1.6, 11.4, -3.65), "tabard"),
-                                            gbox((-1.75, 2.65, -3.9), (1.75, 3.0, -3.6), "trim"),
-                                            gbox((-0.35, 4.0, -3.95), (0.35, 7.0, -3.85), "glyph")])
-    # п. 4.77: набедренник над каждым бедром — три пластины внахлёст с каймой и заклёпками; на ходу нога толкает
-    # его вперёд, он отлетает и падает обратно на бедро (ArmorPhysics: упор в ногу)
-    lames = [gbox((-4.7, 10.2, -3.25), (-0.5, 11.6, -2.95), "metal"),
-             gbox((-4.75, 8.75, -3.38), (-0.45, 10.35, -3.08), "metal"),
-             gbox((-4.8, 7.3, -3.51), (-0.4, 8.9, -3.21), "metal_rune"),
-             gbox((-4.9, 7.0, -3.56), (-0.3, 7.32, -3.16), "trim"),
-             gbox((-4.45, 10.95, -3.32), (-4.05, 11.35, -3.22), "trim"), gbox((-1.15, 10.95, -3.32), (-0.75, 11.35, -3.22), "trim")]
+        GP("heart", (0, 20.8, -4.2), cabochon(0, 20.8, -4.42, -4.0, 0.88, "gem", 1.02)), sigil])
+    # --- пояс, набедренники, табарды, концы кушака
+    def tab(y, w0=1.55, w1=1.85, top=11.6, bot=4.0, tip=2.5):
+        if y >= bot:
+            return w1 + (w0 - w1) * (y - bot) / (top - bot)
+        return w1 * max(0.0, (y - tip) / (bot - tip)) ** 0.75
+    tabard = GP("tabard", (0, 11.6, -3.8), strips_y(2.5, 11.6, 0.9, tab, 0.1, "tabard", zc=-3.86)
+                + strips_y(2.2, 11.6, 0.9, lambda y: tab(y + 0.3) + 0.2, 0.07, "trim", zc=-3.82))
+    lames = []
+    for i, (y0, y1) in enumerate(((9.9, 11.7), (8.35, 10.15), (6.75, 8.6))):
+        lames += curved_plate(-4.85 - 0.06 * i, -0.62 + 0.05 * i, y0, y1, -3.1 - 0.12 * i, 0.4, "lame")
+    lames += curved_plate(-5.02, -0.48, 6.6, 6.92, -3.4, 0.4, "trim", th=0.36)
     tasset_r = GP("tasset_r", (-2.6, 11.6, -3.05), lames)
-    tabard_b = GP("tabard_b", (0, 11.0, 3.2), [gbox((-2.2, 3.0, 3.1), (2.2, 11.0, 3.3), "tabard"),
-                                               gbox((-2.35, 2.65, 3.05), (2.35, 3.0, 3.35), "trim")])
-    sash = GP("sash", (3.8, 12.0, -2.7), [gbox((3.35, 6.8, -2.95), (4.25, 12.0, -2.75), "tabard"),
-                                          gbox((3.3, 6.4, -3.0), (4.3, 6.8, -2.7), "trim")])
-    belt = GP("belt", (0, 12, 0), [gbox((-4.6, 11.5, -2.85), (4.6, 13.0, 2.85), "leather"),
-                                   gbox((-1.25, 11.6, -3.15), (1.25, 12.9, -2.85), "trim")], children=[
-        GP("buckle", (0, 12.25, -3.2), [gbox((-0.6, 11.75, -3.4), (0.6, 12.75, -3.15), "gem")]),
+    tabard_b = GP("tabard_b", (0, 11.4, 3.3), strips_y(2.5, 11.6, 0.9, lambda y: tab(y, 2.2, 2.6), 0.1, "tabard", zc=3.36)
+                  + strips_y(2.2, 11.6, 0.9, lambda y: tab(y + 0.3, 2.2, 2.6) + 0.2, 0.07, "trim", zc=3.32))
+    sash = GP("sash", (4.4, 12.0, -1.2), [gbox((4.72, 6.4 + 0.2 * i, -1.95 + 0.42 * i), (4.92, 12.1, -1.5 + 0.42 * i), "tabard") for i in range(3)]
+              + [gbox((4.7, 5.9 + 0.2 * i, -1.93 + 0.42 * i), (4.94, 6.42 + 0.2 * i, -1.52 + 0.42 * i), "trim") for i in range(3)])
+    belt = GP("belt", (0, 12, 0), loft_sq([(11.4, 0, 0, 4.98, 3.16), (12.2, 0, 0, 5.02, 3.2), (13.0, 0, 0, 4.98, 3.16)], "leather")
+              + oval_xy(0, 12.2, -3.62, -3.0, 1.35, 1.1, "trim", st=0.03), children=[
+        GP("buckle", (0, 12.2, -3.7), cabochon(0, 12.2, -3.86, -3.5, 0.72, "gem", 0.6)),
         phys("phys_tasset_r", tasset_r), mirror_gp(phys("phys_tasset_r", tasset_r), "phys_tasset_l"), phys("phys_tabard", tabard),
         phys("phys_tabard_b", tabard_b), phys("phys_sash", sash)])
-    # --- наплечник из трёх пластин с золотой каймой, рукав поддоспешника, наруч с рунным пояском и кольцом знаков
-    arm = (chamfer_y((-8.9, 22.2, -2.9), (-3.7, 24.9, 2.9), 0.5, "metal")
-           + [gbox((-8.4, 24.9, -2.4), (-4.2, 25.3, 2.4), "metal"),
-              gbox((-9.15, 20.9, -2.75), (-3.95, 22.3, 2.75), "metal"),
-              gbox((-9.25, 20.6, -2.85), (-3.9, 20.9, 2.85), "trim"),
-              gbox((-9.0, 19.7, -2.55), (-4.2, 20.6, 2.55), "metal"),
-              gbox((-9.1, 19.4, -2.65), (-4.15, 19.7, 2.65), "trim"),
-              gbox((-9.1, 22.9, -0.6), (-8.9, 24.2, 0.6), "glyph"),
-              gbox((-8.45, 12.6, -2.45), (-3.55, 21.0, 2.45), "gambeson"),               # рукав поддоспешника
-              gbox((-8.75, 15.9, -1.0), (-8.45, 17.4, 1.0), "metal"),                    # налокотник
-              gbox((-8.6, 12.0, -2.6), (-3.4, 12.75, 2.6), "metal")]                     # манжета рукавицы
-           + chamfer_y((-8.6, 12.75, -2.6), (-3.4, 16.25, 2.6), 0.45, "metal")          # наруч
-           + [gbox((-8.7, 14.25, -2.7), (-3.3, 15.0, 2.7), "glyph"),
-              gbox((-8.7, 16.25, -2.7), (-3.3, 16.6, 2.7), "trim"),
-              gbox((-8.8, 13.0, -0.45), (-8.6, 13.9, 0.45), "gem")])
-    arm_r = GP("pauldron_r", (-5, 22, 0), arm, children=[orbit("ring_r", (-6, 14.6, 0), 3.7, 4, 0.5, 0.75)])
-    # --- стёганые штаны, набедренник с руной, наколенник, гранёные поножи
-    leg = ([gbox((-4.45, 7.0, -2.45), (-0.05, 12.75, 2.45), "gambeson"),
-            gbox((-4.3, 8.2, -2.85), (-0.3, 11.2, -2.45), "metal_rune"),
-            gbox((-4.4, 7.9, -2.9), (-0.2, 8.2, -2.4), "trim")]
-           + chamfer_y((-4.4, 3.75, -2.6), (0.0, 7.0, 2.4), 0.5, "metal")
-           + [gbox((-3.25, 5.0, -3.1), (-0.75, 7.25, -2.6), "metal"),
-              gbox((-2.9, 5.3, -3.3), (-1.1, 6.95, -3.1), "metal"),
-              gbox((-4.6, 5.4, -1.8), (-4.4, 6.9, -0.2), "metal"),                       # крылышко наколенника
-              gbox((-2.2, 4.0, -2.8), (-1.8, 4.9, -2.6), "glyph")])
-    leg_r = GP("greave_r", (-2, 12, 0), leg, children=[
-        GP("knee_r", (-2, 6.1, -3.4), [gbox((-2.5, 5.6, -3.55), (-1.5, 6.6, -3.3), "gem")])])
-    # сапог (п. 4.71): голенище гранёное, носок и пятка скруглены ступенями, подошва — овальная, без квадратного низа
-    boot = (chamfer_y((-4.6, 0.25, -2.75), (0.6, 4.75, 2.6), 0.5, "metal")
-            + round_sole(-4.85, 0.85, -3.75, 3.0, -0.25, 0.35)
-            + [gbox((-4.35, 0.35, -3.45), (0.35, 2.5, -2.75), "metal"),       # носок: ярус 1
-               gbox((-3.85, 0.35, -4.0), (-0.15, 1.9, -3.45), "metal"),       # ярус 2
-               gbox((-3.2, 0.35, -4.4), (-0.8, 1.3, -4.0), "metal"),          # кончик
-               gbox((-2.25, 1.9, -3.55), (-1.75, 2.4, -3.45), "glyph"),       # руна на носке
-               gbox((-4.3, 0.35, 2.6), (0.3, 2.2, 3.0), "metal"),             # пятка: ярус 1
-               gbox((-3.6, 0.35, 3.0), (-0.4, 1.5, 3.3), "metal")]            # ярус 2
-            + chamfer_y((-4.85, 4.5, -2.95), (0.85, 5.25, 2.8), 0.6, "trim")
-            + [gbox((-2.5, 0.6, 3.3), (-1.5, 1.6, 4.1), "trim"),              # шпора
-               gbox((-2.6, 2.85, -3.0), (-1.4, 3.85, -2.7), "gem"),
-               gbox((-4.75, 1.5, -0.4), (-4.6, 3.75, 0.4), "glyph")])
-    fin = [gbox((-5.25, 2, 0.5), (-4.75, 4.5, 2.5), "metal"), gbox((-5.25, 3.5, 2.5), (-4.75, 6, 4), "metal"),
-           gbox((-5.5, 2.5, 2), (-5.25, 6, 4), "glyph")]
-    boot_r = GP("boot_r", (-2, 12, 0), boot, children=[GP("fin_r", (-5, 3.5, 0.5), fin, floating=True)])
-    # шлем открытый (п. 4.73): подкладки головы нет, ArmorFit не прячет голову — лицо видно
-    gear_model("ether_steel_armor", armor_bones(head, chest, belt, arm_r, leg_r, boot_r, head_liner=False), ether_armor_skin(), 128, 256)  # с подкладкой (п. 4.65) — выше
-
+    # --- рука: рукав, наплечник-купол и две пластины, налокотник, наруч с раструбом, перчатка
+    arm = loft_sq([(12.6, -6, 0, 2.2, 2.2), (15.5, -6, 0, 2.28, 2.28), (17.4, -6, 0, 2.26, 2.26), (19.2, -6, 0, 2.3, 2.3), (19.6, -6, 0, 2.1, 2.1), (23.2, -5.9, 0, 2.0, 2.0)], "sleeve")
+    arm += loft_rd([(19.3, -6.1, 0, 2.78, 2.78), (20.6, -6.1, 0, 2.55, 2.6)], "arm") + loft_rd([(20.4, -6.15, 0, 2.95, 2.95), (21.7, -6.1, 0, 2.7, 2.75)], "arm")
+    arm += loft_rd([(21.4, -6.15, 0, 3.12, 3.14), (22.6, -6.15, 0, 3.1, 3.12), (23.5, -6.1, 0, 2.9, 2.92), (24.3, -6.0, 0, 2.45, 2.45), (24.85, -5.95, 0, 1.7, 1.7),
+                    (25.15, -5.95, 0, 0.8, 0.8)], "arm") + loft_rd([(21.16, -6.15, 0, 3.24, 3.26), (21.48, -6.15, 0, 3.24, 3.26)], "trim")
+    arm += rod_x(-8.62, -8.0, 17.3, 0.1, 1.25, "arm") + rod_x(-8.86, -8.6, 17.3, 0.1, 0.7, "arm")
+    arm += loft_sq([(12.8, -6, 0, 2.42, 2.42), (14.3, -6, 0, 2.5, 2.5), (15.4, -6, 0, 2.66, 2.66), (16.1, -6, 0, 2.84, 2.84)], "arm")
+    arm += loft_sq([(16.0, -6, 0, 2.92, 2.92), (16.3, -6, 0, 2.95, 2.95)], "trim")
+    arm += rod_x(-8.62, -8.3, 14.35, 0, 0.72, "trim") + rod_x(-8.8, -8.58, 14.35, 0, 0.46, "gem")
+    arm += loft_sq([(11.85, -6, 0, 1.92, 1.98), (12.15, -6, 0, 2.12, 2.16), (12.9, -6, 0, 2.24, 2.24)], "glove")
+    arm_r = GP("pauldron_r", (-5, 22, 0), arm)
+    # --- нога: штаны, наколенник-чаша, поножи
+    leg = loft_sq([(3.4, -2.24, 0, 2.18, 2.3), (7.0, -2.24, 0, 2.2, 2.4), (12.9, -2.26, 0, 2.24, 2.7)], "hose")
+    leg += loft_sq([(3.4, -2.22, -0.05, 2.24, 2.5), (4.8, -2.24, 0.05, 2.26, 2.72), (6.3, -2.24, -0.05, 2.26, 2.6)], "leg")
+    leg += [b for b in sphere(-2.2, 6.9, -2.05, 1.5, "leg", ry=1.55)]
+    leg += curved_plate(-4.3, -0.3, 8.3, 11.0, -2.75, 0.3, "leg")
+    leg_r = GP("greave_r", (-2, 12, 0), leg, children=[GP("knee_r", (-2.2, 6.9, -3.5), cabochon(-2.2, 6.9, -3.76, -3.45, 0.5, "gem"))])
+    boot = (loft_sq([(0.6, -2, 0, 2.52, 2.5), (2.4, -2, 0, 2.52, 2.55), (4.0, -2, 0, 2.66, 2.72), (4.7, -2, 0, 2.86, 2.95)], "leg")
+            + arc_band(lambda a: 4.6 + 0.5 * max(0.0, 1 - min(a, 360 - a) / 50), lambda a: 4.95 + 0.75 * max(0.0, 1 - min(a, 360 - a) / 50), 2.98, 3.08, 0,
+                       0, 360, 14, "trim", th=0.4, cx=-2.0)
+            + round_foot("leg"))
+    fin_r = GP("fin_r", (-4.6, 2.4, 0.9), rod_x(-4.95, -4.5, 2.5, 0.9, 0.7, "trim"), children=[
+        feather_gp(f"ankle{i}_r", (-4.86 - 0.12 * i, 2.5 - 0.08 * i, 1.0 + 0.1 * i), L, 0.5, tilt, "fin", out=0.35, th=0.16, n=5)
+        for i, (L, tilt) in enumerate(((3.1, 26), (2.7, 46), (2.1, 66)))])
+    boot_r = GP("boot_r", (-2, 12, 0), boot, children=[fin_r])
+    armor_model_fit("ether_steel_armor", bones_115(head, chest, belt, arm_r, leg_r, boot_r), ether_armor_skin())
 
 
 def void_armor():
-    """Мантия Пустоты (п. 4.70; прежде — латы с глухим капюшоном, п. 4.59). Капюшон открытый — лицо видно: оболочка
-    вокруг головы за вторым слоем скина, толстый подвёрнутый край обрамляет лицо, по краю проёма — светящийся кант,
-    над лбом — камень, острый кончик свисает на спину, над головой кружат осколки. Наплечная пелерина с серебряной
-    каймой и брошью; мантия с открытым передом (серебряные края, тёмная туника, рунная линия); плащ из трёх звеньев до
-    щиколоток, шире тела и расширяется книзу (развевается на ходу, кайма светится). Рукава — колокола со светящимися манжетами, над плечом парит кристалл,
-    вокруг манжеты — кольцо осколков. Полы мантии на ногах расширяются книзу, спереди — длинная рунная лента;
-    мягкие сапоги с обмотками. Координаты — как у брони Эфирной стали."""
-    H0, H1 = 4.6, 5.15  # капюшон: изнутри — за вторым слоем скина (4.5), снаружи
-    # п. 4.72: оболочка со срезанными рёбрами (задние углы, верхние рёбра, купол) — капюшон круглится, а не коробка;
-    # уровни подобраны так, чтобы верх и низ соседних брусков не лежали в одной плоскости
-    hood = [gbox((-H1, 24.0, -4.4), (-H0, 32.45, 4.25), "hood"), gbox((H0, 24.0, -4.4), (H1, 32.45, 4.25), "hood"),
-            gbox((-4.45, 24.0, H0), (4.45, 32.45, H1), "hood"),
-            gbox((-4.95, 24.05, 4.3), (-4.3, 32.3, 4.95), "hood"), gbox((4.3, 24.05, 4.3), (4.95, 32.3, 4.95), "hood"),
-            gbox((-4.95, 32.35, -4.4), (-4.3, 32.95, 4.3), "hood"), gbox((4.3, 32.35, -4.4), (4.95, 32.95, 4.3), "hood"),
-            gbox((-4.4, 32.4, 4.3), (4.4, 32.9, 4.95), "hood"),
-            gbox((-4.45, 32.6, -4.4), (4.45, 33.15, 4.45), "hood"),
-            gbox((-3.6, 33.15, -3.4), (3.6, 33.7, 3.8), "hood"),
-            gbox((-2.2, 33.7, -2.0), (2.2, 34.0, 2.6), "hood"),
-            # подвёрнутый край: сверху — нависающий козырёк (от него тень на лоб), по бокам сужается книзу
-            gbox((-5.35, 31.6, -5.0), (5.35, 32.6, -4.4), "brim"),
-            gbox((-4.85, 32.55, -5.0), (4.85, 33.4, -4.4), "brim"),
-            gbox((-4.6, 31.95, -5.5), (4.6, 33.25, -5.0), "brim"),
-            gbox((-5.35, 28.0, -5.0), (-4.15, 31.6, -4.4), "brim"), gbox((4.15, 28.0, -5.0), (5.35, 31.6, -4.4), "brim"),
-            gbox((-5.2, 24.0, -4.85), (-4.15, 28.0, -4.4), "brim"), gbox((4.15, 24.0, -4.85), (5.2, 28.0, -4.4), "brim"),
-            # светящийся кант по краю проёма
-            gbox((-4.15, 31.4, -5.1), (4.15, 31.6, -4.9), "rune_band"),
-            gbox((-4.35, 24.2, -5.1), (-4.15, 31.4, -4.9), "rune_band"),
-            gbox((4.15, 24.2, -5.1), (4.35, 31.4, -4.9), "rune_band"),
-            # шов серебряной нитью по куполу и спине, руны-вышивки на боках
-            gbox((-0.2, 34.0, -1.6), (0.2, 34.1, 2.2), "seam"),
-            gbox((-0.2, 25.0, H1 + 0.02), (0.2, 32.3, H1 + 0.12), "seam"),
-            *[gbox((sx * H1 if sx > 0 else -5.25, y0, z0), (5.25 if sx > 0 else -H1, y0 + 0.35, z0 + 0.35), "rune_band")
-              for sx in (-1, 1) for (y0, z0) in ((29.85, -0.18), (27.95, -0.18), (28.9, -1.05), (28.9, 0.7), (28.9, -0.18))]]
-    # тень капюшона на лице: полупрозрачная пластина перед лицом — сверху и по краям гуще, к низу тает (рисует
-    # слой GearRenderers.FaceShade; в основном проходе кость скрыта: «вырезающий» рендер сделал бы её чёрной)
-    face_shade = GP("face_shade", (0, 24, 0), [gbox((-4.15, 24.2, -4.62), (4.15, 31.6, -4.56), "face_shade")])
+    """Мантия Пустоты (п. 4.115; прежде — п. 4.70, 4.72): тёмный странник. Капюшон глубокий и круглый, с острым
+    верхом, уходящим назад свисающим хвостом; край — мягкий валик, высокой аркой вокруг лица, лицо открыто (тень на
+    лице — face_shade); над лбом камень в серебре, над капюшоном кружат осколки. На плечах — оплечье с фестонами по
+    краю и серебряной нитью, застёжка — серп с камнем, от неё цепочки. Мантия запахнута наискось. Плащ — три звена
+    складками, рваный подол в звёздах; за спиной парят осколки-крылья. Рукава-колокола с тёмным устьем, полы, юбка
+    с туманом по подолу, мягкие сапоги с загнутым носком. Координаты — как у лат Эфирной стали."""
+    hood = loft_rd([(22.9, 0, 1.55, 5.1, 4.4), (24.4, 0, 1.4, 5.15, 4.5), (26.4, 0, 1.4, 5.4, 4.95), (29.0, 0, 1.45, 5.5, 5.15), (31.6, 0, 1.2, 5.4, 5.0)], "hood")
+    hood += loft_sq([(31.6, 0, 0.35, 5.3, 5.25), (32.6, 0, 0.45, 5.1, 5.15)], "hood")
+    hood += loft_rd([(32.6, 0, 0.6, 4.95, 5.05), (33.4, 0, 0.95, 4.3, 4.65), (34.1, 0, 1.4, 3.5, 4.0), (34.7, 0, 1.95, 2.5, 3.2),
+                     (35.15, 0, 2.6, 1.5, 2.2)], "hood")
+    # край капюшона: по бокам валики, сверху арка; к зрителю выступает больше всего надо лбом
+    side = loft_rd([(23.7, -4.55, -3.05, 0.62, 1.35), (25.6, -4.8, -3.35, 0.78, 1.7), (28.4, -4.98, -3.6, 0.86, 1.95),
+                    (31.0, -4.9, -3.75, 0.92, 2.05), (32.3, -4.5, -3.85, 0.95, 1.9)], "brim")
+    hood += side + mirror_x(side)
+    for i in range(9):
+        x0, x1 = -4.75 + 9.5 * i / 9, -4.75 + 9.5 * (i + 1) / 9
+        u = abs((x0 + x1) / 2) / 4.75
+        yc = 32.35 + 1.05 * (1 - u ** 2.2)
+        zf = -5.55 - 0.45 * (1 - u * u)
+        j = 0.005 * (i % 3)
+        hood += [gbox((x0 - 0.02, yc - 0.78 - j, zf + 0.22), (x1 + 0.02, yc + 0.8 + j, -3.6), "brim"),
+                 gbox((x0 - 0.02, yc - 0.48 - j, zf), (x1 + 0.02, yc + 0.5 + j, -3.7), "brim")]
+    tip = loft_z([(4.0, 32.9, 2.7, 2.25), (5.6, 32.5, 2.35, 2.1), (6.9, 31.6, 1.75, 1.75), (8.0, 30.3, 1.2, 1.35), (8.8, 28.9, 0.75, 1.0),
+                  (9.3, 27.6, 0.4, 0.7)], "hood", k=0.05)
+    tip += ball(0, 26.95, 9.2, 0.42, "trim") + mini_shard(0, 26.1, 9.2, 0.3, 0.75, "shard")
+    face_shade = GP("face_shade", (0, 24, 0), [gbox((-4.05, 24.0, -4.4), (4.05, 32.0, -4.34), "face_shade")])
     head = GP("hood", (0, 24, 0), hood, children=[
-        GP("brow_gem", (0, 32.5, -5.2), [gbox((-0.6, 31.9, -5.35), (0.6, 33.1, -5.0), "gem")]),
-        GP("hood_tip", (0, 32.5, H1), [gbox((-2.5, 29.5, H1), (2.5, 33.0, 6.4), "hood"),
-                                       gbox((-1.6, 28.0, 6.4), (1.6, 31.6, 7.6), "hood"),
-                                       gbox((-0.7, 26.6, 7.6), (0.7, 29.8, 8.8), "hood"),
-                                       gbox((-0.35, 26.0, 8.8), (0.35, 27.2, 9.3), "rune_band")]),
-        orbit("crown", (0, 36.5, 0), 4.5, 3, 1.0, 2.0, role="shard")])
-    robe = [gbox((-4.5, 11.75, -2.75), (4.5, 24.5, 2.75), "cloth"),
-            gbox((-5.25, 20.25, -3.3), (5.25, 24.6, 3.3), "pelerine"),
-            gbox((-5.4, 19.85, -3.45), (5.4, 20.25, 3.45), "trim"),
-            # открытый перед: полы с серебряными краями, между ними — тёмная туника и светящаяся руна
-            gbox((-1.3, 14.0, -2.95), (-0.9, 19.85, -2.75), "seam"), gbox((0.9, 14.0, -2.95), (1.3, 19.85, -2.75), "seam"),
-            gbox((-0.9, 14.0, -2.85), (0.9, 19.85, -2.75), "tunic"),
-            gbox((-0.2, 14.75, -2.95), (0.2, 19.25, -2.85), "rune_band"),
-            gbox((-4.75, 13.0, -3.0), (4.75, 14.0, 3.0), "sash")]
-    # п. 4.72: зубчатый край пелерины спереди — серебряные зубцы со светящимися кончиками
-    for i in range(6):
-        x0 = -4.85 + i * 1.72
-        robe += [gbox((x0, 19.2, -3.45), (x0 + 0.8, 19.85, -3.3), "trim"),
-                 gbox((x0 + 0.25, 18.95, -3.45), (x0 + 0.55, 19.2, -3.3), "rune_band")]
-    # цепочки от броши к краям пелерины — провисают, звенья поочерёдно вдоль и поперёк
-    for side in (-1, 1):
-        for i, (cx, cy) in enumerate(((1.75, 21.55), (2.5, 21.2), (3.25, 21.05), (4.0, 21.2), (4.7, 21.55))):
-            w, h = (0.7, 0.35) if i % 2 == 0 else (0.35, 0.6)
-            robe.append(gbox((side * cx - w / 2, cy - h / 2, -3.6), (side * cx + w / 2, cy + h / 2, -3.42), "trim"))
-    def diamond(cx, cy, z0, z1, r=1.1):
-        """Вышитая руна-ромб (п. 4.72): контур ступенями и точка в середине."""
-        return [gbox((cx - 0.3, cy + r - 0.35, z0), (cx + 0.3, cy + r, z1), "rune_band"),
-                gbox((cx - 0.3, cy - r, z0), (cx + 0.3, cy - r + 0.35, z1), "rune_band"),
-                gbox((cx - r, cy - 0.35, z0), (cx - r + 0.35, cy + 0.35, z1), "rune_band"),
-                gbox((cx + r - 0.35, cy - 0.35, z0), (cx + r, cy + 0.35, z1), "rune_band"),
-                gbox((cx - r + 0.35, cy + 0.35, z0), (cx - 0.3, cy + r - 0.35, z1), "rune_band"),
-                gbox((cx + 0.3, cy + 0.35, z0), (cx + r - 0.35, cy + r - 0.35, z1), "rune_band"),
-                gbox((cx - r + 0.35, cy - r + 0.35, z0), (cx - 0.3, cy - 0.35, z1), "rune_band"),
-                gbox((cx + 0.3, cy - r + 0.35, z0), (cx + r - 0.35, cy - 0.35, z1), "rune_band"),
-                gbox((cx - 0.2, cy - 0.2, z0), (cx + 0.2, cy + 0.2, z1), "rune_band")]
-    cape_low = GP("cape_low", (0, 8.0, 3.55), [gbox((-5.8, 1.5, 3.25), (5.8, 8.0, 3.85), "cape"),
-                                               gbox((-5.95, 0.9, 3.2), (5.95, 1.5, 3.9), "rune_band"),
-                                               gbox((-1.0, 5.8, 3.85), (1.0, 6.15, 4.0), "rune_band"),
-                                               gbox((-0.6, 5.2, 3.85), (0.6, 5.8, 4.0), "rune_band"),
-                                               gbox((-0.25, 4.6, 3.85), (0.25, 5.2, 4.0), "rune_band")])
-    cape_mid = GP("cape_mid", (0, 15.0, 3.55), [gbox((-5.4, 8.0, 3.25), (5.4, 15.0, 3.85), "cape"),
-                                                *diamond(0, 11.5, 3.85, 4.0, r=0.9)], children=[phys("phys_cape_low", cape_low)])
-    cape = GP("cape", (0, 22.0, 3.55), [gbox((-5.0, 15.0, 3.25), (5.0, 22.0, 3.85), "cape")]
-              + diamond(0, 18.3, 3.85, 4.0), children=[phys("phys_cape_mid", cape_mid)])
-    # знак Пустоты за спиной: кольцо осколков и ромб вокруг тёмного камня, медленно вращается (п. 4.72)
-    sigil = []
-    for k in range(8):
-        a = math.tau * k / 8
-        cx, cy = 3.1 * math.cos(a), 18.5 + 3.1 * math.sin(a)
-        sigil.append(gbox((cx - 0.35, cy - 0.35, 6.1), (cx + 0.35, cy + 0.35, 6.4), "rune_band"))
-    for (dx, dy) in ((0, 1.5), (0, -1.5), (1.5, 0), (-1.5, 0)):
-        sigil.append(gbox((dx - 0.3, 18.5 + dy - 0.3, 6.1), (dx + 0.3, 18.5 + dy + 0.3, 6.4), "shard"))
-    sigil.append(gbox((-0.5, 18.0, 6.05), (0.5, 19.0, 6.45), "rift"))
-    void_sigil = GP("void_sigil", (0, 18.5, 6.25), sigil, floating=True)
+        GP("brow_gem", (0, 33.35, -6.05), oval_xy(0, 33.35, -6.12, -5.75, 0.85, 0.78, "trim", st=0.03) + cabochon(0, 33.35, -6.35, -6.05, 0.5, "gem", 0.46)),
+        GP("hood_tip", (0, 32.6, 4.4), tip),
+        GP("crown", (0, 37.6, 1.0), [b for i, (r, s, h) in enumerate(((4.4, 0.42, 1.25), (4.0, 0.34, 0.95), (4.6, 0.38, 1.1)))
+                                     for b in mini_shard(r * math.cos(math.tau * i / 3), 37.2 + 0.35 * i, 1.0 + r * math.sin(math.tau * i / 3), s, h, "shard")],
+           floating=True)])
+    # --- мантия: запах наискось, широкий кушак, оплечье с фестонами
+    rst = [(11.6, 0, 0, 4.75, 2.85), (14.2, 0, 0, 4.6, 2.75), (18.0, 0, 0, 4.72, 2.95), (24.2, 0, 0, 4.4, 2.9)]
+    zf = front_of(rst, SQ)
+    robe = loft_sq(rst, "robe")
+    robe += relief(((3.6, 20.6), (1.6, 18.2), (-0.8, 16.0), (-3.2, 14.2)), 0.62, "lapel", zf, out=0.14, step=0.8)
+    robe += relief(((4.3, 20.4), (2.3, 18.0), (-0.1, 15.8), (-2.5, 14.0)), 0.17, "seam", zf, out=0.2, step=0.3)
+    robe += loft_sq([(12.7, 0, 0, 4.95, 3.12), (13.5, 0, 0, 5.02, 3.2), (14.3, 0, 0, 4.92, 3.08)], "sash")
+    robe += loft_rd([(25.0, 0, 0.35, 4.0, 3.45), (24.2, 0, 0.25, 4.75, 3.5), (23.1, 0, 0.1, 5.3, 3.7), (21.6, 0, 0.05, 5.6, 3.95), (20.4, 0, 0.05, 5.75, 4.1)][::-1], "pelerine")
+
+    def scallop(a):                                                       # фестон — дуга в 40 градусов, острый низ
+        u = abs(((a + 20) % 40) / 20 - 1)
+        return 19.3 + 0.9 * u ** 1.2
+    robe += arc_band(scallop, 20.57, 5.785, 4.137, 0.05, 0, 360, 36, "pelerine", th=0.31)
+    robe += hem_thread(scallop, 5.873, 4.226, 0.05, 0, 360, 36, "seam", th=0.29)
+    # цепочки от застёжки к плечам
+    pz = front_of([(20.4, 0, 0.05, 5.75, 4.1), (21.6, 0, 0.05, 5.6, 3.95), (23.1, 0, 0.1, 5.3, 3.7), (24.2, 0, 0.25, 4.75, 3.5)])
+    chain = relief(((1.2, 22.4), (2.3, 21.6), (3.5, 21.6), (4.6, 22.6)), lambda t: 0.17 if int(t * 12) % 2 else 0.12, "trim", pz, out=0.16, step=0.38, depth=0.1)
+    robe += chain + mirror_x(chain)
+    cape_low = GP("cape_low", (0, 8.4, 3.55), cape_part(5.7, 5.2, 8.5, 3.4, "cape", amp=0.2, tongues=(2.6, 3.9, 3.1, 4.4, 2.8, 4.1, 2.4), hem="cape_hem"))
+    cape_mid = GP("cape_mid", (0, 15.2, 3.55), cape_part(5.3, 8.3, 15.3, 3.4, "cape", amp=0.17), children=[phys("phys_cape_low", cape_low)])
+    cape = GP("cape", (0, 22.0, 3.55), cape_part(4.9, 15.1, 22.0, 3.4, "cape", amp=0.13), children=[phys("phys_cape_mid", cape_mid)])
+    # осколки-крылья за спиной: по три с каждой стороны, от лопаток вниз — мельче
+    wings = []
+    for i, (x, y, L, w, lean) in enumerate(((1.9, 24.2, 7.4, 0.95, 1.6), (3.9, 23.0, 6.0, 0.8, 2.0), (5.7, 21.2, 4.4, 0.62, 1.9))):
+        sh = dark_blade(x, y, 6.0 + 0.4 * i, L, w, lean, "crystal")
+        wings += sh + mirror_x(sh)
+    void_sigil = GP("void_sigil", (0, 19.5, 6.2), wings, floating=True)
+    # застёжка: серебряный серп рожками вверх и камень
+    moon = relief([(1.25 * math.sin(math.radians(a)), 22.6 - 1.25 * math.cos(math.radians(a))) for a in range(-130, 131, 26)],
+                  lambda t: 0.12 + 0.34 * math.sin(math.pi * t), "trim", lambda x, y: -3.86, out=0.18, step=0.34, depth=0.4)
     chest = GP("chest_plate", (0, 24, 0), robe, children=[
-        GP("brooch", (0, 22, -3.45), [gbox((-1.3, 21.0, -3.6), (1.3, 23.0, -3.3), "trim"),
-                                      gbox((-0.65, 21.35, -3.85), (0.65, 22.65, -3.6), "rift")]),
+        GP("brooch", (0, 22.6, -4.0), moon + cabochon(0, 22.75, -4.3, -3.6, 0.66, "rift", 0.7)),
         phys("phys_cape", cape), void_sigil])
-    # талисманы на поясе: камень Пустоты на цепочке у бедра, качается (п. 4.72)
-    talisman = GP("talisman_r", (-3.6, 11.5, -3.1), [gbox((-3.75, 10.0, -3.2), (-3.45, 11.5, -3.0), "trim"),
-                                                    gbox((-4.15, 9.85, -3.35), (-3.05, 10.1, -2.85), "trim"),
-                                                    gbox((-4.05, 8.6, -3.3), (-3.15, 9.85, -2.9), "rift")])
-    # п. 4.77: полы спереди — по одной на ногу (между ними разрез), из двух звеньев: верхнее толкает бедро, нижнее
-    # запаздывает волной, как ткань; на каждой — ромбы Пустоты (без лент: лента с ромбом читалась крестом),
-    # серебряная кайма снизу и по краю разреза
-    flap_low = GP("flap_low_r", (-2.05, 6.4, -3.45), [gbox((-3.9, 1.3, -3.62), (-0.35, 6.4, -3.3), "cape"),
-                                                     gbox((-4.05, 0.75, -3.67), (-0.2, 1.3, -3.25), "trim"),
-                                                     gbox((-0.5, 1.3, -3.66), (-0.3, 6.4, -3.6), "trim"),
-                                                     *diamond(-2.05, 3.9, -3.75, -3.6, r=0.7)])
-    flap_r = GP("flap_r", (-2.0, 11.5, -3.4), [gbox((-3.8, 6.35, -3.58), (-0.35, 11.5, -3.28), "cape"),
-                                              gbox((-0.5, 6.35, -3.62), (-0.3, 11.5, -3.56), "trim"),
-                                              *diamond(-2.05, 9.0, -3.7, -3.55, r=1.0)],
-                children=[phys("phys_flap_low_r", flap_low)])
-    belt = GP("belt", (0, 12, 0), [gbox((-4.75, 11.5, -3.0), (4.75, 13.0, 3.0), "sash"),
-                                   gbox((-1.0, 11.6, -3.25), (1.0, 12.9, -3.0), "trim")], children=[
+    # --- пояс: застёжка, талисманы-кристаллы на цепочке, полы из двух звеньев с заострённым концом
+    talisman = GP("talisman_r", (-4.3, 11.6, -2.9), [gbox((-4.38, 10.95 - 0.42 * i, -3.18 + 0.03 * (i % 2)), (-4.22, 11.3 - 0.42 * i, -3.02 - 0.03 * (i % 2)), "trim") for i in range(4)]
+                  + rod_z(-3.3, -2.9, -4.3, 9.35, 0.36, "trim") + mini_shard(-4.3, 8.2, -3.1, 0.42, 1.0, "rift"))
+
+    # полы — столбцы-складки с косым рваным низом (из полос по высоте на них рябил пунктир)
+    fx = (-3.95, -3.05, -2.12, -1.2, -0.3)
+    fy = (1.15, 1.0, 1.75, 2.9)
+
+    def flap(y0, y1, hem=False):
+        out = []
+        for i in range(4):
+            d, k = (0.0, 0.13, 0.03, 0.15)[i], 0.005 * i
+            lo = fy[i] if hem else y0
+            out.append(gbox((fx[i] - 0.02, lo, -3.66 + d), (fx[i + 1] + 0.02, y1 - k, -3.34 + d), "flap"))
+            if hem:
+                out.append(gbox((fx[i] - 0.04, lo - 0.3, -3.71 + d), (fx[i + 1] + 0.04, lo + 0.05 + k, -3.29 + d), "seam"))
+        return out
+    flap_low = GP("flap_low_r", (-2.05, 6.4, -3.45), flap(0, 6.5, hem=True))
+    flap_r = GP("flap_r", (-2.0, 11.7, -3.4), flap(6.4, 11.8), children=[phys("phys_flap_low_r", flap_low)])
+    belt = GP("belt", (0, 12, 0), loft_sq([(11.3, 0, 0, 5.0, 3.16), (12.1, 0, 0, 5.05, 3.22), (12.9, 0, 0, 5.0, 3.16)], "sash")
+              + oval_xy(0, 12.1, -3.75, -3.0, 1.2, 0.95, "trim", st=0.03) + cabochon(0, 12.1, -3.98, -3.7, 0.7, "rift", 0.5), children=[
         phys("phys_talisman_r", talisman), mirror_gp(phys("phys_talisman_r", talisman), "phys_talisman_l"),
         phys("phys_flap_r", flap_r), mirror_gp(phys("phys_flap_r", flap_r), "phys_flap_l")])
-    sleeve = GP("sleeve_r", (-6.0, 19.0, 0), [gbox((-8.65, 15.0, -2.7), (-3.35, 19.0, 2.7), "cloth"),
-                                             *[gbox((-8.75, y0, z0), (-8.65, y0 + 0.35, z0 + 0.35), "rune_band")
-                                               for (y0, z0) in ((17.85, -0.18), (16.15, -0.18), (17.0, -1.0), (17.0, 0.65), (17.0, -0.18))],
-                                             gbox((-8.9, 11.2, -2.95), (-3.1, 15.0, 2.95), "cloth"),
-                                             gbox((-9.05, 10.6, -3.1), (-2.95, 11.2, 3.1), "rune_band")])
-    arm_r = GP("mantle_r", (-5, 22, 0), [gbox((-8.5, 19.0, -2.6), (-3.5, 24.6, 2.6), "cloth"),
-                                         gbox((-8.8, 21.6, -2.9), (-3.4, 24.8, 2.9), "pelerine"),
-                                         gbox((-8.95, 21.25, -3.05), (-3.3, 21.6, 3.05), "trim"),
-                                         gbox((-9.0, 22.4, -0.8), (-8.8, 24.2, 0.8), "rune_band")],
-               children=[sleeve, orbit("ring_r", (-6, 12.0, 0), 4.3, 3, 0.5, 0.75, role="shard")])  # без кристалла над плечом (п. 4.73)
-    leg_r = GP("skirt_r", (-2, 12, 0), [gbox((-4.55, 7.0, -2.85), (0.0, 12.8, 2.85), "cloth"),
-                                        gbox((-4.9, 2.0, -2.55), (0.0, 7.0, 2.55), "cloth"),   # подол — со скошенными
-                                        gbox((-4.4, 2.0, -3.05), (0.0, 7.0, 3.05), "cloth"),   # углами (п. 4.71)
-                                        gbox((-4.75, 6.75, -2.95), (0.0, 7.25, 2.95), "trim"),
-                                        gbox((-5.0, 1.4, -2.65), (0.0, 2.0, 2.65), "rune_band"),
-                                        gbox((-4.5, 1.4, -3.15), (0.0, 2.0, 3.15), "rune_band")])
-    # мягкий сапог (п. 4.71): голенище гранёное, носок острый и скруглённый ступенями, пятка круглая, подошва овальная
-    boot_r = GP("boot_r", (-2, 12, 0), chamfer_y((-4.5, 0, -3), (0.5, 4.5, 2.5), 0.45, "wrap")
-                + round_sole(-4.85, 0.85, -5.0, 2.95, -0.5, 0.0)
-                + [gbox((-4.25, 0, -4.1), (0.25, 2, -3.0), "mantle"),
-                   gbox((-3.6, 0.1, -4.75), (-0.4, 1.5, -4.1), "mantle"),
-                   gbox((-2.9, 0.2, -5.3), (-1.1, 1.0, -4.75), "mantle"),
-                   gbox((-3.9, 0, 2.5), (-0.4, 1.8, 2.9), "mantle"),
-                   gbox((-3.4, 0, 2.9), (-0.6, 1.2, 3.2), "mantle")]
-                + chamfer_y((-4.75, 2.5, -3.25), (0.75, 3.0, 2.75), 0.6, "rune_band"),
-                children=[orbit("mote_r", (-2, 2.5, 0), 3.5, 1, 0.75, 1.25, role="shard")])
-    # подкладки головы нет: лицо открыто, голову и второй слой скина ArmorFit не прячет
-    gear_model("void_armor", armor_bones(head, chest, belt, arm_r, leg_r, boot_r, head_liner=False, head_extra=(face_shade,)),
-               void_armor_skin(), 128, 256)
+    # --- рукав: округлое плечо, рукав-колокол с тёмным устьем, перчатка
+    sleeve = GP("sleeve_r", (-6.0, 19.0, 0), loft_sq([(19.4, -6, 0, 2.35, 2.35), (17.0, -6, 0, 2.55, 2.55), (14.8, -6, 0.05, 2.85, 2.9), (12.9, -6, 0.15, 3.2, 3.4)][::-1], "sleeve")
+                + loft_sq([(12.95, -6, 0.15, 3.22, 3.42), (11.5, -6, 0.3, 3.42, 3.75)][::-1], "cuff")
+                + loft_sq([(11.62, -6, 0.3, 3.48, 3.81), (11.38, -6, 0.3, 3.48, 3.81)][::-1], "seam")
+                + [gbox((-8.8, 11.3, -2.7), (-3.2, 11.42, 3.3), "mouth")])
+    arm = loft_sq([(11.75, -6, 0, 1.95, 2.0), (12.1, -6, 0, 2.12, 2.16), (19.6, -6, 0, 2.2, 2.2)], "mouth")
+    arm += loft_rd([(18.9, -6.05, 0, 2.75, 2.75), (20.8, -6.1, 0, 2.9, 2.92), (22.6, -6.1, 0, 2.95, 2.98), (23.8, -6.0, 0, 2.6, 2.65), (24.5, -5.95, 0, 1.9, 1.95),
+                    (24.85, -5.9, 0, 1.0, 1.05)], "sleeve")
+    arm += loft_rd([(18.66, -6.05, 0, 2.86, 2.86), (18.98, -6.05, 0, 2.86, 2.86)], "seam")
+    arm_r = GP("mantle_r", (-5, 22, 0), arm, children=[sleeve])
+    leg = loft_sq([(12.9, -2.26, 0, 2.24, 2.75), (9.5, -2.3, 0, 2.28, 2.85), (6.0, -2.42, 0, 2.42, 3.05)][::-1], "skirt")
+    leg += loft_sq([(6.05, -2.44, 0, 2.44, 3.08), (3.6, -2.56, 0, 2.56, 3.28), (2.0, -2.66, 0, 2.66, 3.42)][::-1], "skirt_hem")
+    leg += arc_band(lambda a: 1.2 + 0.75 * abs(((a + 20) % 40) / 20 - 1), 2.1, 2.66, 3.44, 0, 0, 360, 18, "skirt_hem", th=0.3, cx=-2.66)
+    leg_r = GP("skirt_r", (-2, 12, 0), leg)
+    boot = loft_sq([(0.5, -2, 0, 2.3, 2.3), (2.6, -2, 0, 2.3, 2.35), (4.6, -2, 0, 2.5, 2.55)], "boot") + round_foot("boot", toe=-5.1, w=2.5)
+    boot += loft_sq([(4.3, -2, 0, 2.6, 2.66), (5.0, -2, 0, 2.72, 2.78)], "cuff")
+    boot_r = GP("boot_r", (-2, 12, 0), boot)
+    armor_model_fit("void_armor", bones_115(head, chest, belt, arm_r, leg_r, boot_r, head_extra=(face_shade,)), void_armor_skin())
 
 
 # --- Звёздное серебро (п. 4.109): серебро, ночная эмаль со звёздами и лунный камень ---
@@ -14090,17 +14581,34 @@ def starsilver_skin():
     })
 
 
+def crescent(cx, cy, r, w, tilt, role, surf, out=0.18, span=250, step=0.34, depth=0.35, back=False):
+    """Лунный серп (п. 4.115): дуга с толстой серединой и острыми рожками; tilt — куда смотрит разрыв (0 — вверх)."""
+    pts = []
+    for k in range(11):
+        a = math.radians(180 + tilt - span / 2 + span * k / 10)
+        pts.append((cx + r * math.sin(a), cy + r * math.cos(a)))
+    return relief(pts, lambda t: 0.09 + w * math.sin(math.pi * t) ** 0.8, role, surf, out=out, step=step, depth=depth, back=back)
+
+
 def starsilver_armor_skin():
-    """Латы Звёздного серебра — чистые пластины (как п. 4.60), тёмная кожа, ночной плащ со звёздами."""
+    """Латы Звёздного серебра (п. 4.115): серебро со светом по телу, тёмная кожа, ночная эмаль и плащ в звёздах."""
     sk = starsilver_skin()
-    plate_s = clean_plate(ARMOR_SILVER, 3)
-    sk.brushes.update({"*": plate_s, "metal": plate_s, "trim": clean_plate(STARSILVER, 3),
-                       # выпуклость кирасы — без фаски: ярусы с кромкой читались квадратом в квадрате, мишенью
-                       "dome": polished(ARMOR_SILVER, 3, bevel=False),
-                       "leather": clean_cloth(SILVER_LEATHER, 2), "strap": clean_plate(SILVER_LEATHER, 3),
-                       "cloak": starry(NIGHT, 2, 16, cloth=True), "enamel": starry(NIGHT, 2, 10),
-                       "sole": sole_plate(ARMOR_SILVER, 2),
-                       "liner": clean_cloth([0x05060A, 0x0A0C12, 0x12151C, 0x1A1E28, 0x242936, 0x303644], 2)})
+    sk.brushes.update({
+        "*": metal3d(ARMOR_SILVER, (0, 20, 0), (5.2, 8, 3.8)),
+        "helm": metal3d(ARMOR_SILVER, (0, 28.6, 0.8), (5.3, 6.4, 5.3), 1.7, 4.6, 0.7),
+        "cuir": metal3d(ARMOR_SILVER, (0, 20.6, 0), (5.2, 6.4, 3.9), 1.6, 4.5, 0.7),
+        "lame": metal3d(ARMOR_SILVER, (0, 14.5, 0), (5.2, 4.5, 3.6), 1.2, 3.8, 0.4),
+        "arm": metal3d(ARMOR_SILVER, (6.1, 19.2, 0), (3.6, 7.2, 3.5), 1.5, 4.5, 0.7),
+        "leg": metal3d(ARMOR_SILVER, (2.1, 3.6, -0.4), (2.8, 5.4, 3.8), 1.4, 4.3, 0.6),
+        "trim": flat_metal(STARSILVER, 4), "moon": flat_metal(STARSILVER, 4),
+        "leather": cloth3d(SILVER_LEATHER, 2.2, (0, 0), 6, 0.25, 11, 24, 0.5),
+        "sleeve": cloth3d(SILVER_LEATHER, 2.3, (6.0, 0), 5, 0.3, 12, 22, 0.6),
+        "hose": cloth3d(SILVER_LEATHER, 2.0, (2.2, 0), 5, 0.3, 3, 13, 0.6),
+        "glove": metal3d(SILVER_LEATHER, (6.0, 13, 0), (2.8, 3, 2.8), 1.4, 3.4, 0.3),
+        "strap": metal3d(SILVER_LEATHER, (0, 12.6, 0), (5.0, 2.5, 3.4), 1.8, 4.0, 0.3),
+        "cloak": layered(flat_cloth3d(NIGHT, 2.6, 2.9, 0.75, 2, 23, 0.7), specks([0xC8DCFF, 0x8FB0F0], 60, 0.7)), "enamel": layered(flat_metal(NIGHT, 2), specks([0xC8DCFF, 0x8FB0F0], 9, 0.8, far=1)),
+        "enamel_flat": flat_metal(NIGHT, 2),
+        "gem": moon_gem_brush(MOONSTONE), "sole": solid(ARMOR_SILVER[2])})
     return sk
 
 
@@ -14233,113 +14741,87 @@ STAR_TOOL_PARTS = {"sword": starsilver_sword_parts, "pickaxe": starsilver_pickax
 
 
 def starsilver_armor():
-    """Латы Звёздного серебра (п. 4.109): лёгкий страж ночи. Шлем открытый — лицо видно: круглый купол из ярусов
-    с низким гребнем, ночная эмаль со звёздами на лобной ленте и лунный камень, нащёчники, кожаный назатыльник.
-    Кираса — скруглённые пластины поверх тёмной кожи, ворот, внизу эмалевый поясок; лунная застёжка на вороте держит
-    короткий звёздный плащ (три звена на физике, как у Мантии Пустоты). Наплечники-купола, наручи с эмалью; кожаные
-    штаны, круглые наколенники, поножи и сапоги. Без вертикальных полос посередине (с поясом они читались крестом)."""
-    H0, H1 = 4.6, 5.1
-    shell = []
-    for i, (y0, y1, r) in enumerate(((32.4, 33.0, 4.45), (33.0, 33.5, 3.95), (33.5, 33.9, 3.2), (33.9, 34.2, 2.2))):
-        shell += round4((-r, y0, -r), (r, y1, r), "metal", st=0.02 + 0.01 * i)
-    shell += round4((-0.42, 34.1, -3.3), (0.42, 34.55, 3.6), "trim", st=0.02)                       # низкий гребень
-    shell += [gbox((-H1, 26.0, -4.45), (-H0, 32.45, 4.3), "metal"), gbox((H0, 26.0, -4.45), (H1, 32.45, 4.3), "metal"),
-              gbox((-H1, 24.6, -3.2), (-H0, 26.05, 4.3), "metal"), gbox((H0, 24.6, -3.2), (H1, 26.05, 4.3), "metal"),
-              gbox((-4.45, 24.6, H0), (4.45, 32.45, H1), "metal"),
-              gbox((-4.95, 24.65, 4.3), (-4.3, 32.3, 4.95), "metal"), gbox((4.3, 24.65, 4.3), (4.95, 32.3, 4.95), "metal"),
-              gbox((-H1, 31.05, -4.95), (H1, 32.55, -4.45), "metal"),                                 # лобная пластина
-              gbox((-H1 - 0.1, 30.1, -5.05), (H1 + 0.1, 31.05, -4.45), "enamel"),                    # лобная лента
-              gbox((-H1 - 0.15, 29.85, -5.1), (H1 + 0.15, 30.1, -4.4), "trim"),
-              gbox((-4.3, 23.7, 4.9), (4.3, 25.3, 5.6), "strap"),                                     # назатыльник
-              gbox((-4.4, 23.45, 5.0), (4.4, 23.7, 5.7), "trim")]
-    # Обруч эмали вокруг всей головы (продолжение лобной ленты), кант по низу боков и пологая выпуклость под обручем
-    # на боках и затылке: плоские боковые плиты сбоку читались коробкой. Выпуклость — один ярус без фаски (два яруса
-    # с кромкой — «мишень», как ярусы кирасы).
-    band = [gbox((-H1 - 0.12, 30.1, -4.45), (-H1, 31.05, 4.45), "enamel"),
-            gbox((-H1 - 0.16, 29.85, -4.45), (-H1, 30.1, 4.45), "trim"),
-            gbox((-H1 - 0.1, 25.95, -4.4), (-H1 + 0.05, 26.3, 4.25), "trim"),
-            gbox((-H1 - 0.22, 26.8, -3.1), (-H1, 29.45, 3.9), "dome"),
-            gbox((-H1 - 0.22, 26.55, -2.8), (-H1, 29.7, 3.6), "dome")]
-    shell += band + mirror_x(band)
-    shell += [gbox((-4.45, 30.1, H1), (4.45, 31.05, H1 + 0.12), "enamel"),
-              gbox((-4.45, 29.85, H1), (4.45, 30.1, H1 + 0.16), "trim"),
-              gbox((-3.6, 26.8, H1), (3.6, 29.45, H1 + 0.22), "dome"),
-              gbox((-3.3, 26.55, H1), (3.3, 29.7, H1 + 0.22), "dome"),
-              gbox((-5.12, 30.1, 4.45), (-4.45, 31.05, 5.12), "enamel"),
-              gbox((4.45, 30.1, 4.45), (5.12, 31.05, 5.12), "enamel")]
-    cheek = [gbox((-H1, 25.0, -4.95), (-4.15, 29.85, -3.2), "metal"),
-             gbox((-H1 + 0.15, 24.5, -4.75), (-4.25, 25.05, -3.4), "metal"),                          # скруглённый низ
-             gbox((-H1 - 0.15, 25.4, -4.7), (-H1, 29.4, -3.5), "trim")]
-    head = GP("helmet", (0, 24, 0), shell + cheek + mirror_x(cheek), children=[
-        GP("brow_gem", (0, 30.6, -5.2), cabochon(0, 30.6, -5.35, -5.0, 0.62, "gem", 0.55))])
-    # --- кираса: пластины поверх кожаной куртки, скруглены ярусами; эмалевый поясок; ворот; лунная застёжка
-    chest_boxes = [gbox((-4.5, 11.75, -2.75), (4.5, 24.25, 2.75), "leather"),
-                   gbox((-4.05, 16.0, -3.25), (4.05, 23.7, -2.75), "metal"),
-                   # верх груди — две горизонтальные пластины внахлёст под воротом (выпуклость из овала давала
-                   # вертикальную планку — с поясом читался крест)
-                   gbox((-3.85, 21.75, -3.5), (3.85, 23.55, -3.2), "metal"),
-                   gbox((-3.65, 20.2, -3.42), (3.65, 21.85, -3.15), "metal"),
-                   gbox((-3.95, 21.6, -3.55), (3.95, 21.78, -3.45), "trim"),
-                   gbox((-4.15, 15.35, -3.35), (4.15, 16.05, -2.7), "enamel"),
-                   gbox((-4.2, 15.1, -3.4), (4.2, 15.38, -2.65), "trim"),
-                   gbox((-4.05, 16.0, 2.75), (4.05, 23.7, 3.25), "metal"),
-                   gbox((-3.6, 21.0, 3.2), (3.6, 23.4, 3.45), "metal"),
-                   gbox((-4.15, 15.35, 2.7), (4.15, 16.05, 3.35), "enamel"),
-                   gbox((-3.2, 23.7, -3.2), (3.2, 24.85, 3.2), "metal"),                                  # ворот
-                   gbox((-3.35, 24.85, -3.35), (3.35, 25.15, 3.35), "trim")]
-    for side in (-1, 1):  # кожаные ремни по бокам связывают нагрудник и наспинник
-        x0, x1 = (-4.65, -4.5) if side < 0 else (4.5, 4.65)
-        for y0 in (18.0, 21.4):
-            chest_boxes += [gbox((x0, y0, -2.85), (x1, y0 + 0.65, 2.85), "strap")]
-    cape_low = GP("cape_low", (0, 8.6, 3.55), [gbox((-5.6, 2.6, 3.25), (5.6, 8.6, 3.85), "cloak"),
-                                               gbox((-5.75, 2.1, 3.2), (5.75, 2.6, 3.9), "trim")])
-    cape_mid = GP("cape_mid", (0, 15.2, 3.55), [gbox((-5.25, 8.6, 3.25), (5.25, 15.2, 3.85), "cloak")],
-                  children=[phys("phys_cape_low", cape_low)])
-    cape = GP("cape", (0, 23.0, 3.55), [gbox((-4.9, 15.2, 3.25), (4.9, 23.0, 3.85), "cloak"),
-                                        gbox((-5.0, 22.6, 3.2), (5.0, 23.3, 3.9), "trim")],
-              children=[phys("phys_cape_mid", cape_mid)])
-    chest = GP("chest_plate", (0, 24, 0), chest_boxes, children=[
-        GP("brooch", (0, 23.3, -3.55), round_xy(0, 23.3, -3.75, -3.3, 0.95, 0.8, "trim", st=0.03)
-           + cabochon(0, 23.3, -3.95, -3.7, 0.6, "gem", 0.5)),
+    """Латы Звёздного серебра (п. 4.115; прежде — п. 4.109): лёгкий страж ночи. Шлем круглый, лицо открыто: по лбу —
+    ночная эмаль со звёздами между двумя серебряными валиками, над бровями серп рожками вверх и лунный камень,
+    низкий гребень, назатыльник из пластин. Кираса выпуклая, на груди — наклонённый лунный серп, понизу эмаль;
+    ниже — пластина, под ней тёмная кожа. Застёжка на вороте держит короткий звёздный плащ складками (три звена на
+    физике). Наплечники-купола с эмалевой каймой, наручи с раструбом; круглые наколенники, поножи и сапоги."""
+    shell = helm_shell("helm", "helm")
+    guard = cheek_guard("helm", "helm", jaw=3.1)
+    shell += guard + mirror_x(guard)
+    for i in range(15):
+        z = -4.3 + i * 0.7
+        h = lerp_pts([(-4.4, 0.12), (-1.0, 0.7), (3.0, 1.25), (5.0, 1.15), (6.3, 0.5)], z + 0.35)
+        shell += [gbox((-0.36 - 0.003 * (i % 3), dome_y(z) - 0.6, z - 0.01), (0.36 + 0.003 * (i % 3), dome_y(z) + h * 0.55, z + 0.72), "trim"),
+                  gbox((-0.2 - 0.003 * (i % 3), dome_y(z), z - 0.01), (0.2 + 0.003 * (i % 3), dome_y(z) + h, z + 0.71), "trim")]
+    for s in (-1, 1):                                                       # круглые бляхи у висков: серебро и камень
+        x = 5.3 * s
+        shell += rod_x(x - 0.2 * s, x + 0.5 * s, 28.9, 0.6, 1.25, "helm") + rod_x(x - 0.2 * s, x + 0.62 * s, 28.9, 0.6, 0.95, "trim") + rod_x(x - 0.2 * s, x + 0.78 * s, 28.9, 0.6, 0.56, "gem")
+    shell += arc_band(31.25, 32.0, 5.36, 5.12, 0.42, -84, 84, 15, "enamel_flat", th=0.4) + round4((-5.36, 31.3, -3.7), (5.36, 31.95, 5.82), "enamel_flat", st=0.03)
+    for y0, y1 in ((30.98, 31.3),):
+        shell += arc_band(y0, y1, 5.48, 5.24, 0.42, -84, 84, 15, "trim", th=0.45) + round4((-5.46, y0 + 0.01, -3.7), (5.46, y1 - 0.01, 5.92), "trim", st=0.02)
+    shell += arc_band(23.3, 24.5, 5.1, 5.0, 1.0, 112, 248, 7, "helm", th=0.5) \
+        + arc_band(22.5, 23.6, 5.25, 5.5, 1.0, 118, 242, 7, "helm", th=0.5) + arc_band(22.28, 22.55, 5.32, 5.6, 1.0, 118, 242, 7, "trim", th=0.5)
+    # серп над бровями: рожками вверх, камень лежит в нём
+    shell += crescent(0, 32.75, 1.35, 0.42, 0, "moon", lambda x, y: -5.0, out=0.5, span=240, step=0.36, depth=0.2)
+    head = GP("helmet", (0, 24, 0), shell, children=[
+        GP("brow_gem", (0, 32.95, -5.4), cabochon(0, 32.95, -5.72, -4.9, 0.6, "gem", 0.64))])
+    cst = [(16.0, 0, 0, 4.98, 3.2), (17.2, 0, -0.04, 5.05, 3.48), (19.0, 0, -0.08, 5.14, 3.74), (21.0, 0, -0.08, 5.16, 3.8),
+           (22.4, 0, -0.04, 5.0, 3.62), (23.5, 0, 0, 4.6, 3.3), (24.2, 0, 0, 3.9, 2.9)]
+    zf = front_of(cst)
+    boxes = loft_sq([(11.7, 0, 0, 4.72, 2.8), (14.0, 0, 0, 4.6, 2.72), (17.5, 0, 0, 4.7, 2.9), (24.1, 0, 0, 4.3, 2.8)], "leather")
+    boxes += loft_rd(cst, "cuir") + loft_rd([(13.8, 0, 0, 5.12, 3.34), (15.5, 0, 0, 4.96, 3.18)], "lame")
+    boxes += loft_rd([(15.75, 0, 0, 5.14, 3.4), (16.1, 0, 0, 5.16, 3.42)], "trim")
+    boxes += loft_rd([(23.5, 0, 0.1, 4.6, 3.45), (24.35, 0, 0.1, 4.25, 3.25)], "trim")
+    boxes += crescent(0.15, 19.4, 1.75, 0.5, 38, "moon", zf, out=0.22, span=255, step=0.36)
+    # плащ одной ширины сверху донизу (звенья шире друг друга читались плитами стопкой), складки глубже, подол дугами
+    hem_y = [2.9, 2.35, 2.05, 1.95, 2.0, 2.0, 1.95, 2.05, 2.35, 2.9]
+
+    def cloak(y0, y1, hem=False):
+        out, n = [], len(hem_y)
+        w = 10.5 / n
+        for i in range(n):
+            a = -5.25 + w * i
+            d = 0.24 * math.sin(i * 1.75 + 0.6) + 0.05 * (i % 2)
+            k = 0.004 * i
+            lo = hem_y[i] if hem else y0
+            out.append(gbox((a - 0.03, lo + k, 3.4 + d), (a + w + 0.03, y1 - k, 3.86 + d), "cloak"))
+            if hem:
+                out.append(gbox((a - 0.05, lo - 0.3 + k, 3.33 + d), (a + w + 0.05, lo + 0.06 + k, 3.93 + d), "trim"))
+        return out
+    cape_low = GP("cape_low", (0, 8.6, 3.55), cloak(2.0, 8.7, hem=True))
+    cape_mid = GP("cape_mid", (0, 15.2, 3.55), cloak(8.5, 15.3), children=[phys("phys_cape_low", cape_low)])
+    cape = GP("cape", (0, 23.0, 3.55), cloak(15.1, 23.2) + rod_x(-4.9, 4.9, 23.3, 3.6, 0.5, "trim")
+              + crescent(0.2, 18.0, 1.9, 0.55, 38, "moon", lambda x, y: -4.1, out=0.24, span=255, step=0.36, back=True), children=[phys("phys_cape_mid", cape_mid)])
+    chest = GP("chest_plate", (0, 24, 0), boxes, children=[
+        GP("brooch", (0, 23.2, -3.6), oval_xy(0, 23.2, -4.05, -3.3, 1.05, 0.85, "trim", st=0.03) + cabochon(0, 23.2, -4.3, -4.0, 0.64, "gem", 0.5)),
         phys("phys_cape", cape)])
-    # --- пояс с пряжкой-камнем; над бёдрами — по две скруглённые пластины (набедренники на физике)
-    lames = [gbox((-4.6, 9.9, -3.25), (-0.55, 11.6, -2.95), "metal"),
-             gbox((-4.4, 8.4, -3.38), (-0.75, 10.0, -3.08), "metal"),
-             gbox((-4.5, 8.1, -3.45), (-0.65, 8.42, -3.05), "trim")]
+    lames = []
+    for i, (y0, y1) in enumerate(((9.9, 11.7), (8.2, 10.15))):
+        lames += curved_plate(-4.85 - 0.06 * i, -0.62 + 0.05 * i, y0, y1, -3.1 - 0.12 * i, 0.4, "lame")
+    lames += curved_plate(-5.0, -0.5, 7.85, 8.2, -3.3, 0.4, "trim", th=0.38)
     tasset_r = GP("tasset_r", (-2.6, 11.6, -3.05), lames)
-    belt = GP("belt", (0, 12, 0), [gbox((-4.6, 11.5, -2.85), (4.6, 13.0, 2.85), "strap"),
-                                   gbox((-1.15, 11.6, -3.15), (1.15, 12.9, -2.85), "trim")], children=[
-        GP("buckle", (0, 12.25, -3.2), cabochon(0, 12.25, -3.4, -3.12, 0.4, "gem", 0.36)),
+    belt = GP("belt", (0, 12, 0), loft_sq([(11.4, 0, 0, 4.98, 3.16), (12.2, 0, 0, 5.02, 3.2), (13.0, 0, 0, 4.98, 3.16)], "strap")
+              + oval_xy(0, 12.2, -3.62, -3.0, 1.2, 1.0, "trim", st=0.03), children=[
+        GP("buckle", (0, 12.2, -3.7), cabochon(0, 12.2, -3.86, -3.5, 0.62, "gem", 0.52)),
         phys("phys_tasset_r", tasset_r), mirror_gp(phys("phys_tasset_r", tasset_r), "phys_tasset_l")])
-    # --- наплечник-купол из двух ярусов, кожаный рукав, наруч с эмалевым пояском
-    arm = (chamfer_y((-8.85, 22.2, -2.85), (-3.75, 24.75, 2.85), 0.75, "metal")
-           + chamfer_y((-8.35, 24.75, -2.35), (-4.25, 25.35, 2.35), 0.6, "metal")
-           + chamfer_y((-9.1, 20.85, -2.75), (-4.0, 22.25, 2.75), 0.6, "metal")
-           + [gbox((-9.2, 20.55, -2.85), (-3.95, 20.88, 2.85), "trim"),
-              gbox((-8.45, 12.6, -2.45), (-3.55, 21.0, 2.45), "leather"),                # кожаный рукав
-              gbox((-8.6, 12.0, -2.6), (-3.4, 12.75, 2.6), "trim")]                      # манжета
-           + chamfer_y((-8.6, 12.75, -2.6), (-3.4, 16.2, 2.6), 0.5, "metal")             # наруч
-           + chamfer_y((-8.7, 14.0, -2.7), (-3.3, 14.9, 2.7), 0.55, "enamel")
-           + chamfer_y((-8.7, 16.2, -2.7), (-3.3, 16.55, 2.7), 0.55, "trim"))
+    arm = loft_sq([(12.6, -6, 0, 2.2, 2.2), (15.5, -6, 0, 2.28, 2.28), (17.4, -6, 0, 2.26, 2.26), (19.6, -6, 0, 2.3, 2.3), (20.4, -6, 0, 2.1, 2.1), (23.2, -5.9, 0, 2.0, 2.0)], "sleeve")
+    arm += loft_rd([(20.2, -6.15, 0, 2.95, 2.95), (21.6, -6.1, 0, 2.66, 2.7)], "arm")
+    arm += loft_rd([(21.8, -6.15, 0, 3.1, 3.12), (22.8, -6.15, 0, 3.08, 3.1), (23.6, -6.1, 0, 2.86, 2.88), (24.3, -6.0, 0, 2.4, 2.4), (24.85, -5.95, 0, 1.65, 1.65),
+                    (25.15, -5.95, 0, 0.75, 0.75)], "arm")
+    arm += loft_rd([(21.25, -6.15, 0, 3.12, 3.14), (21.7, -6.15, 0, 3.14, 3.16)], "enamel_flat") + loft_rd([(21.02, -6.15, 0, 3.22, 3.24), (21.3, -6.15, 0, 3.22, 3.24)], "trim")
+    arm += loft_sq([(12.8, -6, 0, 2.42, 2.42), (14.3, -6, 0, 2.5, 2.5), (15.4, -6, 0, 2.66, 2.66), (16.1, -6, 0, 2.84, 2.84)], "arm")
+    arm += loft_sq([(16.0, -6, 0, 2.92, 2.92), (16.3, -6, 0, 2.95, 2.95)], "trim") + rod_x(-8.62, -8.3, 14.35, 0, 0.74, "trim") + rod_x(-8.8, -8.58, 14.35, 0, 0.48, "gem")
+    arm += loft_sq([(11.85, -6, 0, 1.92, 1.98), (12.15, -6, 0, 2.12, 2.16), (12.9, -6, 0, 2.24, 2.24)], "glove")
     arm_r = GP("pauldron_r", (-5, 22, 0), arm)
-    # --- кожаные штаны, круглый наколенник, гранёные поножи
-    leg = ([gbox((-4.45, 7.0, -2.45), (-0.05, 12.75, 2.45), "leather")]
-           + chamfer_y((-4.4, 3.75, -2.6), (0.0, 7.0, 2.4), 0.5, "metal")
-           + round_xy(-2.0, 6.25, -3.1, -2.55, 1.35, 1.2, "metal", st=0.03)              # наколенник
-           + [gbox((-4.55, 5.4, -1.6), (-4.4, 6.9, -0.2), "metal")])
+    leg = loft_sq([(3.4, -2.24, 0, 2.18, 2.3), (7.0, -2.24, 0, 2.2, 2.4), (12.9, -2.26, 0, 2.24, 2.7)], "hose")
+    leg += loft_sq([(3.4, -2.22, -0.05, 2.24, 2.5), (4.8, -2.24, 0.05, 2.26, 2.72), (6.3, -2.24, -0.05, 2.26, 2.6)], "leg")
+    leg += sphere(-2.2, 6.9, -2.05, 1.5, "leg", ry=1.55)
     leg_r = GP("greave_r", (-2, 12, 0), leg)
-    boot = (chamfer_y((-4.6, 0.25, -2.75), (0.6, 4.75, 2.6), 0.5, "metal")
-            + round_sole(-4.85, 0.85, -3.75, 3.0, -0.25, 0.35)
-            + [gbox((-4.35, 0.35, -3.45), (0.35, 2.5, -2.75), "metal"),
-               gbox((-3.85, 0.35, -4.0), (-0.15, 1.9, -3.45), "metal"),
-               gbox((-3.2, 0.35, -4.4), (-0.8, 1.3, -4.0), "metal"),
-               gbox((-4.3, 0.35, 2.6), (0.3, 2.2, 3.0), "metal"),
-               gbox((-3.6, 0.35, 3.0), (-0.4, 1.5, 3.3), "metal")]
-            + chamfer_y((-4.85, 4.5, -2.95), (0.85, 5.25, 2.8), 0.6, "trim")
-            + chamfer_y((-4.75, 2.9, -2.9), (0.75, 3.55, 2.75), 0.55, "enamel"))
+    boot = loft_sq([(0.6, -2, 0, 2.52, 2.5), (2.4, -2, 0, 2.52, 2.55), (3.9, -2, 0, 2.66, 2.72)], "leg") + round_foot("leg")
+    boot += loft_sq([(3.83, -2, 0, 2.68, 2.75), (4.68, -2, 0, 2.82, 2.92)], "leg") + loft_sq([(4.7, -2, 0, 2.9, 3.0), (5.0, -2, 0, 2.92, 3.02)], "trim")
     boot_r = GP("boot_r", (-2, 12, 0), boot)
-    gear_model("starsilver_armor", armor_bones(head, chest, belt, arm_r, leg_r, boot_r, head_liner=False),
-               starsilver_armor_skin(), 128, 256)
+    armor_model_fit("starsilver_armor", bones_115(head, chest, belt, arm_r, leg_r, boot_r), starsilver_armor_skin())
 
 
 def starsilver_gear():
@@ -14588,230 +15070,289 @@ def armor_model_fit(name, bones, skin):
 
 
 # --- Мантия арканиста ---
+def ember_dust(density=70, glow=0.5):
+    """Редкие тлеющие искры поверх металла или ткани (п. 4.115): по одному текселю, не у края и не рядом."""
+    def brush(face, t, g, x, y, w, h, rnd):
+        if face in ("up", "down") or w < 2 or h < 2 or rnd.random() > (w * h) / density + 0.25:
+            return
+        used = []
+        for _ in range(max(1, (w * h) // density)):
+            sx, sy = x + rnd.randrange(0, w), y + rnd.randrange(0, h)
+            if any(abs(sx - a) <= 2 and abs(sy - b) <= 2 for a, b in used):
+                continue
+            used.append((sx, sy))
+            c = EMBER[1] if rnd.random() < 0.7 else EMBER[2]
+            X, Y = sx * t.k + rnd.randrange(t.k), sy * t.k + rnd.randrange(t.k)
+            t.fput(X, Y, c)
+            g.fput(X, Y, mix(c, 0x000000, 1 - glow))
+    return brush
+
+
+def fur3d(pal, tone=3.0, c=(0.0, 0.0), n=16, row=1.8, amp=0.7, seed=0.0, y0=22.0, y1=35.0, dark=0.6, spots=None, flat=False):
+    """Мех по телу (п. 4.115): ряды прядей внахлёст — середина пряди светлее, под верхним рядом тень; к низу y0
+    темнее. flat — для плаща (пряди по x, а не по углу). spots — (палитра, порог): мягкие пятна поверх."""
+    P = np.array([rgba(v)[:3] for v in pal], float)
+    S = np.array([rgba(v)[:3] for v in spots[0]], float) if spots else None
+    f1, f2 = _waves(int(seed * 10) + 5, 1.3), _waves(int(seed * 10) + 23, 2.6)
+
+    def fn(X, Y, Z, face):
+        xc = np.where(X < 0, -c[0], c[0]) if c[0] else 0.0
+        a = X * math.tau / 20.0 if flat else np.arctan2(X - xc, -(Z - c[1]))
+        yy = Y + 0.35 * np.sin(3 * a + seed)
+        r = np.floor(yy / row)
+        jit = np.abs(np.modf(np.sin(r * 12.9 + seed) * 437.58)[0])
+        u = a * n / math.tau + 0.5 * r + 0.7 * jit
+        du = 2 * np.abs(u - np.floor(u) - 0.5)
+        v = yy / row - r
+        k = np.clip((y1 - Y) / (y1 - y0), 0, 1)
+        t = tone + amp * (0.75 * (1 - v) - 0.55 * du) + 0.3 * f1(X, Y, Z) - dark * k ** 1.4
+        t = t + (0.3 if face == "up" else -0.8 if face == "down" else 0.0)
+        t = np.clip(np.round(t * 4) / 4, 0, len(P) - 1.001)
+        i = t.astype(int)
+        q = (t - i)[..., None]
+        rgb = P[i] * (1 - q) + P[i + 1] * q
+        if S is not None:
+            m = np.clip((f2(X, Y, Z) - spots[1]) * 4, 0, 1)[..., None] * spots[2]
+            rgb = rgb * (1 - m) + (S[i] * (1 - q) + S[i + 1] * q) * m
+        return rgb
+    return body_paint(fn)
+
+
+def fur_edge(y, rx, rz, cz, a0, a1, n, L, r0, role, flare=0.55, cx=0.0, vary=0.35, seed=0, dy=0.0):
+    """Пряди по краю меха (п. 4.115): n заострённых прядей по дуге эллипса, свисают вниз на L и чуть наружу; длина у
+    каждой своя. Край силуэта — рваный мех, а не срез."""
+    out = []
+    for i in range(n):
+        a = math.radians(a0 + (a1 - a0) * (i + 0.5) / n)
+        k = 1 + vary * math.sin(i * 2.3 + seed) + 0.12 * math.sin(i * 5.1 + 1.0)
+        dx, dz = math.sin(a), -math.cos(a)
+        x, z, yy = cx + rx * dx, cz + rz * dz, y + dy * math.sin(i * 1.7 + seed)
+        f = flare * k
+        out += tube([(x, yy, z), (x + dx * f * 0.75, yy - L * k * 0.5, z + dz * f * 0.75), (x + dx * f, yy - L * k, z + dz * f)],
+                    r0 * (0.9 + 0.1 * (i % 3)), 0.1, role, step=0.42, seed=seed + i)
+    return out
+
+
+FROST_HIDE = [0x4A4038, 0x6E6154, 0x958676, 0xB9AA98, 0xD6C9B8, 0xEEE5D8]        # шкура шапки: тёплая — серый мех читался железом
+SNOW_FUR = [0x9CAABB, 0xC2CEDA, 0xDEE6EE, 0xF2F6FA, 0xFFFFFF, 0xFFFFFF]
+LYNX_FUR = [mix(c, 0xE0C49A, 0.34) for c in (0x606A7C, 0x7A8496, 0x949EB0, 0xAEB6C6, 0xC6CED8, 0xDCE1EA)]
+LYNX_RUFF = [0xA89C8C, 0xCCC2B4, 0xE4DCD0, 0xF4EEE6, 0xFFFCF6, 0xFFFFFF]
+
+
 def arcanist_skin():
-    cloth = clean_cloth(WINE, 2)
+    """Мантия арканиста (п. 4.115): вино, крем и бирюза — складками по телу; кант ровным золотом."""
     return Skin({
-        "*": cloth, "coat": cloth, "lapel": clean_cloth(WINE, 3), "cuff": clean_cloth(WINE, 3),
-        "beret": clean_cloth(WINE, 2), "band": clean_cloth(WINE, 1),
-        "trim": clean_plate(GOLD, 3), "cream": clean_cloth(CREAM, 3), "lace": clean_cloth(CREAM, 4),
-        "quill": clean_cloth(CREAM, 4), "quill_tip": clean_cloth(TEAL, 3), "shaft": clean_plate(CREAM, 4),
-        "sash": clean_cloth(TEAL, 2), "fringe": clean_plate(GOLD, 2),
-        "leather": clean_plate(BROWN, 2), "boot": clean_plate(BROWN, 2), "boot_cuff": clean_plate(BROWN, 3),
-        "book": clean_plate(BROWN, 1), "pages": clean_cloth(CREAM, 3),
-        "trousers": clean_cloth(CHARCOAL, 2), "sole": sole_plate(BROWN, 1),
-        "gem": moon_gem_brush(AMETHYST, 0.45), "liner": clean_cloth(ARMOR_LINER, 2)})
+        "*": cloth3d(WINE, 2.4, seed=1.0), "coat": cloth3d(WINE, 2.4, (0, 0), 8, 0.4, 11, 25, 0.5, seed=1.0),
+        "sleeve": cloth3d(WINE, 2.5, (6.0, 0), 7, 0.45, 13, 25, 0.6, seed=2.0), "cuff": cloth3d(WINE, 3.1, (6.0, 0), 5, 0.25, 11, 15, 0.4),
+        "skirt": flat_cloth3d(WINE, 2.6, 2.3, 0.6, 3, 12, 0.7, seed=0.5), "lapel": flat_metal(WINE, 3),
+        "beret": cloth3d(WINE, 2.7, (-0.6, 0.2), 9, 0.4, 30.5, 34.5, 0.8, seed=3.0), "band": cloth3d(WINE, 1.5, (0, 0), 6, 0.15),
+        "trim": flat_metal(GOLD, 3), "cream": cloth3d(CREAM, 3.2, (0, 4), 26, 0.5, 18, 24, 0.5), "lace": cloth3d(CREAM, 3.9, (0, 4), 26, 0.5, 18, 24, 0.4),
+        "wrist": cloth3d(CREAM, 3.7, (6.0, 0), 12, 0.5, 11, 13, 0.4),
+        "quill": flat_metal(CREAM, 4), "quill_tip": flat_metal(TEAL, 3), "shaft": flat_metal(CREAM, 4),
+        "sash": cloth3d(TEAL, 2.4, (0, 0), 7, 0.35, 12, 16, 0.5), "sash_end": flat_cloth3d(TEAL, 2.5, 1.5, 0.45, 8, 15, 0.5), "fringe": flat_metal(GOLD, 2),
+        "leather": metal3d(BROWN, (0, 10, 0), (5.6, 4, 3.6), 1.6, 3.8, 0.3), "boot": metal3d(BROWN, (2.0, 3.4, -0.6), (2.9, 4.6, 4.0), 1.5, 4.0, 0.5),
+        "boot_cuff": metal3d(BROWN, (2.0, 6.4, 0), (3.2, 2.2, 3.4), 2.4, 4.6, 0.4),
+        "book": flat_metal(BROWN, 2), "pages": flat_metal(CREAM, 3),
+        "trousers": cloth3d(CHARCOAL, 2.2, (2.2, 0), 5, 0.3, 3, 13, 0.5), "sole": solid(BROWN[1]),
+        "gem": moon_gem_brush(AMETHYST, 0.45)})
 
 
 def arcanist_armor():
-    """Мантия арканиста (п. 4.110): учёный маг. Берет чуть набок с пером и аметистовой брошью, лицо открыто.
-    Камзол цвета вина: отложные лацканы с золотой каймой буквой V, в вырезе — кремовое жабо каскадом оборок,
-    стоячий воротник; на талии бирюзовый кушак с узлом на боку, концы с золотой бахромой качаются (физика).
-    Полы спереди и фалды сзади до колен (физика), рукава с пышными плечами и широкими отворотами, из-под них —
-    кружево. Штаны тёмные, на поясе — сумка и гримуар на цепочке (качается); мягкие сапоги с отворотом и пряжкой.
-    Без вертикальной полосы посередине и без пар пуговиц (с кушаком читались крестом и «глазами»)."""
-    # --- берет: обод вокруг головы, пышная «подушка» набок, хвостик сверху; перо за ободом, брошь
-    band = [gbox((-4.75, 30.55, -4.75), (4.75, 31.55, -4.35), "band"), gbox((-4.75, 30.55, 4.35), (4.75, 31.55, 4.75), "band"),
-            gbox((-4.75, 30.55, -4.35), (-4.35, 31.55, 4.35), "band"), gbox((4.35, 30.55, -4.35), (4.75, 31.55, 4.35), "band")]
-    puff = (round4((-6.0, 31.45, -5.35), (5.0, 32.75, 5.45), "beret", st=0.04)
-            + round4((-5.2, 32.75, -4.6), (4.3, 33.55, 4.7), "beret", st=0.04)
-            + round4((-3.7, 33.55, -3.2), (2.9, 33.95, 3.4), "beret", st=0.03)
-            + round4((-0.55, 33.95, -0.45), (0.35, 34.45, 0.45), "beret", st=0.02))
+    """Мантия арканиста (п. 4.115; прежде — п. 4.110, коробками): учёный маг. Пышный берет набок с пером и брошью,
+    лицо открыто. Высокий стоячий воротник с золотым кантом, к затылку выше; отложные лацканы буквой V, в вырезе
+    кремовое жабо; бирюзовый кушак с узлом на боку, концы с бахромой (физика). Полы спереди и фалды сзади —
+    складками, с золотой каймой по низу (физика). Рукав: пышное круглое плечо, перехват, широкий круглый отворот,
+    из-под него фестоны кружева. Сумка и гримуар на цепочке (качается); мягкие круглые сапоги с отворотом и пряжкой."""
+    band = loft_sq([(30.45, 0, 0, 5.02, 5.02), (31.6, 0, 0, 5.02, 5.02)], "band", k=(0.8, 0.91, 0.97)) + loft_sq([(30.3, 0, 0, 5.1, 5.1), (30.6, 0, 0, 5.1, 5.1)], "trim", k=(0.8, 0.91, 0.97))
+    puff = loft_rd([(31.2, -0.2, 0.0, 5.3, 5.3), (31.8, -0.5, 0.1, 6.3, 6.1), (32.6, -0.7, 0.2, 6.55, 6.35), (33.3, -0.8, 0.2, 6.0, 5.85), (33.9, -0.8, 0.2, 4.9, 4.8),
+                    (34.3, -0.8, 0.2, 3.4, 3.3), (34.55, -0.8, 0.2, 1.7, 1.7)], "beret")
+    puff += tube([(-0.8, 34.4, 0.2), (-0.75, 34.9, 0.2), (-0.5, 35.3, 0.3)], 0.36, 0.2, "band", seed=1)
     beret = GP("beret", (0, 31.5, 0), puff, rot=(0, 0, 7))
-    vane = strips_y(31.2, 38.2, 0.35, lambda y: 0.16 + 0.85 * math.sin(math.pi * min(1.0, (y - 31.2) / 7.0)) ** 0.8, 0.09,
-                    "quill", zc=0.0)
-    vane = [b if b[1][1] < 37.0 else gbox(b[0], b[1], "quill_tip") for b in vane]
-    quill = GP("quill", (4.6, 31.2, 2.4),
-               [gbox((x0 + 4.7, y0, z0 + 2.4), (x1 + 4.7, y1, z1 + 2.4), r) for (x0, y0, z0), (x1, y1, z1), r, *_ in vane]
-               + [gbox((4.62, 30.6, 2.32), (4.78, 37.6, 2.48), "shaft")], rot=(-38, 0, -16))
+    vane = strips_y(31.2, 38.4, 0.3, lambda y: 0.14 + 0.95 * math.sin(math.pi * min(1.0, (y - 31.2) / 7.2)) ** 0.8, 0.09, "quill", zc=0.0)
+    vane = [b if b[1][1] < 36.9 else gbox(b[0], b[1], "quill_tip") for b in vane]
+    quill = GP("quill", (4.9, 31.2, 2.4), [gbox((x0 + 5.0, y0, z0 + 2.4), (x1 + 5.0, y1, z1 + 2.4), r) for (x0, y0, z0), (x1, y1, z1), r, *_ in vane]
+               + [gbox((4.92, 30.6, 2.29), (5.08, 37.8, 2.51), "shaft")], rot=(-38, 0, -16))
     head = GP("cap", (0, 24, 0), band, children=[
-        beret, quill,
-        GP("brooch", (4.8, 31.05, -1.6), [gbox((4.72, 30.3, -2.4), (4.98, 31.8, -0.8), "trim"),
-                                           gbox((4.72, 30.5, -2.6), (4.98, 31.6, -0.6), "trim"),
-                                           gbox((4.98, 30.6, -2.05), (5.22, 31.5, -1.15), "gem"),
-                                           gbox((4.98, 30.75, -2.2), (5.22, 31.35, -1.0), "gem")])])
-    # --- камзол
-    coat = [gbox((-4.55, 11.75, -2.8), (4.55, 24.3, 2.8), "coat")]
-    # лацканы буквой V: к плечам шире, внизу сходятся над кушаком; по внутреннему краю — золотая кайма
-    for side in (-1, 1):
+        beret, quill, GP("brooch", (5.1, 31.05, -1.6), rod_x(5.0, 5.36, 31.05, -1.6, 0.98, "trim") + rod_x(5.0, 5.62, 31.05, -1.6, 0.64, "gem"))])
+    coat = loft_sq([(11.75, 0, 0, 4.78, 2.95), (14.0, 0, 0, 4.66, 2.86), (18.0, 0, 0, 4.76, 2.95), (22.0, 0, 0, 4.78, 2.95), (24.3, 0, 0, 4.35, 2.8)], "coat")
+    for side in (-1, 1):                                                          # лацканы буквой V и кайма по краю
         def lap(y, s=side):
             xi = 0.35 + (y - 17.6) * 0.42
-            xo = xi + 1.15 + (y - 17.6) * 0.12
+            xo = xi + 1.15 + (y - 17.6) * 0.16
             return (min(s * xi, s * xo), max(s * xi, s * xo))
 
         def edge(y, s=side):
             xi = 0.35 + (y - 17.6) * 0.42
-            return (min(s * (xi - 0.3), s * (xi + 0.02)), max(s * (xi - 0.3), s * (xi + 0.02)))
-        coat += strips_y(17.6, 24.0, 0.32, lap, 0.13, "lapel", zc=-2.98)
-        coat += strips_y(17.6, 24.0, 0.32, edge, 0.16, "trim", zc=-2.98)
-    # жабо: три оборки каскадом, нижняя уже и ближе
-    coat += (round_xy(0, 23.0, -3.25, -2.8, 1.75, 1.0, "cream", st=0.03)
-             + round_xy(0, 21.55, -3.42, -2.8, 1.35, 0.95, "lace", st=0.03)
-             + round_xy(0, 20.15, -3.55, -2.8, 0.95, 0.85, "cream", st=0.03)
-             + round_xy(0, 19.0, -3.48, -2.8, 0.55, 0.55, "lace", st=0.02))
-    # стоячий воротник: сзади и по бокам, сверху золотой кант
-    coat += [gbox((-3.7, 23.9, 2.0), (3.7, 26.3, 2.75), "coat"), gbox((-3.8, 26.3, 1.95), (3.8, 26.6, 2.8), "trim"),
-             gbox((-4.15, 23.9, -1.4), (-3.45, 25.8, 2.4), "coat"), gbox((3.45, 23.9, -1.4), (4.15, 25.8, 2.4), "coat"),
-             gbox((-4.2, 25.8, -1.45), (-3.4, 26.1, 2.45), "trim"), gbox((3.4, 25.8, -1.45), (4.2, 26.1, 2.45), "trim")]
-    # кушак и узел на левом боку
-    coat += [gbox((-4.78, 13.15, -3.02), (4.78, 14.85, 3.02), "sash"),
-             gbox((-4.85, 13.0, -3.06), (4.85, 13.18, 3.06), "trim")]
-    coat += round_xy(2.75, 14.0, -3.45, -2.95, 0.95, 1.05, "sash", st=0.03)
+            return (min(s * (xi - 0.3), s * (xi + 0.04)), max(s * (xi - 0.3), s * (xi + 0.04)))
+        coat += strips_y(17.6, 24.0, 0.3, lap, 0.16, "lapel", zc=-3.08)
+        coat += strips_y(17.6, 24.0, 0.3, edge, 0.2, "trim", zc=-3.09)
+    coat += (oval_xy(0, 23.0, -3.5, -2.8, 1.85, 1.0, "cream", st=0.03) + oval_xy(0, 21.55, -3.62, -2.8, 1.45, 0.95, "lace", st=0.03)      # жабо
+             + oval_xy(0, 20.15, -3.7, -2.8, 1.0, 0.85, "cream", st=0.03) + oval_xy(0, 19.0, -3.6, -2.8, 0.6, 0.6, "lace", st=0.02))
+
+    def rise(a):
+        return 24.2 + 2.2 * max(0.0, (min(a, 360 - a) - 80) / 100) ** 0.8
+    coat += arc_band(22.9, rise, 5.95, 5.7, 0.45, 80, 280, 21, "coat", th=0.42)                                     # воротник
+    coat += arc_band(lambda a: rise(a) - 0.12, lambda a: rise(a) + 0.24, 6.05, 5.8, 0.45, 80, 280, 21, "trim", th=0.56)
+    coat += loft_sq([(12.95, 0, 0, 4.98, 3.14), (13.6, 0, 0, 5.08, 3.26), (14.4, 0, 0, 5.08, 3.26), (15.0, 0, 0, 4.92, 3.1)], "sash")       # кушак
+    coat += oval_xy(2.75, 14.0, -3.85, -3.1, 1.05, 1.1, "sash", st=0.03) + oval_xy(2.75, 14.0, -4.02, -3.7, 0.55, 0.6, "sash", st=0.02)
     ends = []
-    for (x, ln, dx) in ((2.3, 5.2, -0.35), (3.25, 4.4, 0.4)):
-        ends += strips_y(14.0 - ln, 14.0, 0.4, lambda y, x=x, dx=dx, ln=ln: (x + dx * (14.0 - y) / ln - 0.42, x + dx * (14.0 - y) / ln + 0.42),
-                         0.12, "sash", zc=-3.3 - 0.05 * (x > 3))
-        ends += strips_y(14.0 - ln - 0.6, 14.0 - ln, 0.3, lambda y, x=x, dx=dx: (x + dx - 0.45, x + dx + 0.45), 0.14, "fringe",
-                         zc=-3.3 - 0.05 * (x > 3))
-    sash = GP("sash", (2.75, 14.0, -3.3), ends)
-    # полы спереди (физика) и фалды сзади (физика)
-    def skirt(y):
-        return (-4.65, -0.45 if y > 9.0 else -0.45 - (9.0 - y) * 0.35)
-    flap = GP("flap_r", (-2.4, 11.8, -3.05),
-              strips_y(6.4, 11.8, 0.45, skirt, 0.15, "coat", zc=-3.1)
-              + strips_y(5.9, 6.4, 0.5, lambda y: (-4.75, -1.4), 0.17, "trim", zc=-3.1))
-    def tail(y):
-        k = max(0.0, (6.0 - y) / 2.6)
-        return (-4.6 + k * 1.2, -0.3 - k * 0.6)
-    tail_r = strips_y(3.4, 11.8, 0.45, tail, 0.17, "coat", zc=3.12)
-    tail_r += strips_y(3.0, 3.4, 0.4, lambda y: (-3.3, -1.0), 0.19, "trim", zc=3.12)
-    tails = GP("tails", (0, 11.8, 3.1), tail_r + mirror_x(tail_r))
+    for x, ln, dx, z in ((2.2, 5.3, -0.4, -3.5), (3.35, 4.4, 0.45, -3.62)):
+        ends += strips_y(14.0 - ln, 14.0, 0.4, lambda y, x=x, dx=dx, ln=ln: (x + dx * (14.0 - y) / ln - 0.42 - 0.02 * (14.0 - y), x + dx * (14.0 - y) / ln + 0.42 + 0.02 * (14.0 - y)), 0.15, "sash_end", zc=z)
+        for k in range(4):                                                        # бахрома — отдельными кистями
+            fx = x + dx - 0.42 + 0.28 * k
+            ends.append(gbox((fx - 0.11, 14.0 - ln - 0.75 - 0.15 * (k % 2), z - 0.1 - 0.01 * k), (fx + 0.11, 14.05 - ln, z + 0.1), "fringe"))
+    sash = GP("sash", (2.75, 14.0, -3.45), ends)
+
+    def pleats(x0, x1, y0, y1, z, role, n, amp=0.16, back=False):
+        """Пола складками: столбцы, у каждого свой вынос; низ дугой, по нему кант."""
+        out = []
+        for i in range(n):
+            a, b = x0 + (x1 - x0) * i / n, x0 + (x1 - x0) * (i + 1) / n
+            a, b = min(a, b), max(a, b)
+            d = amp * math.sin(i * 1.9 + 0.5) + 0.03 * (i % 2)
+            lo = y0((a + b) / 2) if callable(y0) else y0
+            z0, z1 = (z - d, z - d + 0.36) if not back else (z + d - 0.36, z + d)
+            out += [gbox((a - 0.03, lo + 0.004 * i, z0), (b + 0.03, y1 - 0.004 * i, z1), role),
+                    gbox((a - 0.05, lo - 0.3 + 0.004 * i, z0 - 0.05), (b + 0.05, lo + 0.05 + 0.004 * i, z1 + 0.05), "trim")]
+        return out
+    flap = GP("flap_r", (-2.4, 11.9, -3.05), pleats(-4.85, -0.35, lambda x: 5.6 + 0.10 * (x + 4.85) ** 1.8, 12.0, -3.2, "skirt", 7))
+    tail_r = pleats(-4.8, -0.12, lambda x: 2.4 + 0.12 * (-0.12 - x) ** 1.7, 12.0, 3.5, "skirt", 7, back=True)
+    tails = GP("tails", (0, 11.9, 3.2), tail_r + mirror_x(tail_r))
     chest = GP("chest_plate", (0, 24, 0), coat, children=[
-        phys("phys_sash", sash), phys("phys_flap_r", flap), mirror_gp(phys("phys_flap_r", flap), "phys_flap_l"),
-        phys("phys_tabard_b", tails)])
-    # --- пояс штанов: сумка справа, гримуар на цепочке слева
-    satchel = (chamfer_y((-5.55, 8.4, -2.0), (-4.55, 11.0, 1.4), 0.35, "leather")
-               + [gbox((-5.75, 9.9, -2.15), (-4.5, 11.25, 1.55), "leather"),        # клапан
-                  gbox((-5.8, 9.6, -0.55), (-5.7, 10.4, 0.0), "trim")])
+        phys("phys_sash", sash), phys("phys_flap_r", flap), mirror_gp(phys("phys_flap_r", flap), "phys_flap_l"), phys("phys_tabard_b", tails)])
+    satchel = (loft_sq([(8.2, -5.25, -0.3, 0.6, 1.75), (9.2, -5.3, -0.3, 0.72, 1.95), (11.0, -5.25, -0.3, 0.62, 1.8)], "leather", k=(0.5, 0.8, 0.93))
+               + loft_sq([(9.6, -5.36, -0.3, 0.74, 1.98), (10.6, -5.34, -0.3, 0.8, 2.04), (11.3, -5.2, -0.3, 0.7, 1.9)], "boot_cuff", k=(0.5, 0.8, 0.93))      # клапан
+               + rod_x(-6.3, -6.05, 9.75, -0.3, 0.36, "trim"))
     chain = [gbox((3.95, y - 0.18, -0.45), (4.15, y + 0.18, -0.1), "trim") if i % 2 == 0 else
              gbox((3.92, y - 0.25, -0.38), (4.18, y + 0.25, -0.17), "trim") for i, y in enumerate((11.2, 10.75, 10.3))]
     book = [gbox((4.3, 7.2, -1.95), (4.48, 10.05, 0.75), "book"), gbox((5.12, 7.2, -1.95), (5.3, 10.05, 0.75), "book"),
-            gbox((4.48, 7.35, -1.8), (5.12, 9.9, 0.6), "pages"),
-            gbox((4.3, 7.2, 0.6), (5.3, 10.05, 0.8), "book"),                          # корешок
-            gbox((4.25, 9.65, -2.0), (4.5, 10.1, -1.55), "trim"), gbox((5.1, 9.65, -2.0), (5.35, 10.1, -1.55), "trim"),
-            gbox((4.25, 7.15, -2.0), (4.5, 7.6, -1.55), "trim"), gbox((5.1, 7.15, -2.0), (5.35, 7.6, -1.55), "trim"),
-            gbox((4.4, 8.35, -2.05), (5.2, 8.85, -1.9), "trim")]                          # застёжка
+            gbox((4.48, 7.35, -1.8), (5.12, 9.9, 0.6), "pages")]
+    book += [gbox((4.8 - 0.5 * c, 7.23 + 0.02 * s, 0.55), (4.8 + 0.5 * c, 10.02 - 0.02 * s, 0.55 + 0.42 * s), "book") for c, s in ((1.0, 0.45), (0.8, 0.8), (0.5, 1.0))]        # круглый корешок
+    for y0, z0 in ((9.65, -2.0), (7.15, -2.0)):
+        book += [gbox((4.25, y0, z0), (4.5, y0 + 0.45, z0 + 0.45), "trim"), gbox((5.1, y0, z0), (5.35, y0 + 0.45, z0 + 0.45), "trim")]
+    book += [gbox((4.4, 8.35, -2.05), (5.2, 8.85, -1.9), "trim")] + rod_x(5.28, 5.42, 8.65, -0.6, 0.62, "trim") + rod_x(5.28, 5.52, 8.65, -0.6, 0.36, "gem")
     grimoire = GP("grimoire", (4.05, 11.4, -0.3), chain + book)
-    belt = GP("belt", (0, 12, 0), [gbox((-4.65, 10.95, -2.88), (4.65, 12.15, 2.88), "leather")], children=[
+    belt = GP("belt", (0, 12, 0), loft_sq([(10.9, 0, 0, 4.86, 3.0), (12.2, 0, 0, 4.86, 3.0)], "leather"), children=[
         GP("satchel", (-5.0, 10.0, 0), satchel), phys("phys_talisman_l", grimoire)])
-    # --- рукав: пышное плечо, рукав, широкий отворот с каймой, кружево
-    arm = (round4((-8.95, 19.9, -2.95), (-3.65, 24.75, 2.95), "coat", st=0.05)
-           + [gbox((-8.75, 19.55, -2.78), (-3.7, 19.95, 2.78), "trim"),
-              gbox((-8.45, 14.55, -2.45), (-3.55, 19.6, 2.45), "coat")]
-           + chamfer_y((-8.95, 12.1, -2.9), (-3.05, 14.6, 2.9), 0.6, "cuff")
-           + chamfer_y((-9.0, 14.6, -2.95), (-3.0, 14.95, 2.95), 0.62, "trim")
-           + chamfer_y((-8.65, 11.4, -2.6), (-3.35, 12.15, 2.6), 0.5, "lace"))
+    arm = loft_sq([(12.4, -6, 0, 2.3, 2.3), (15.0, -6, 0, 2.36, 2.36), (17.5, -6, 0, 2.44, 2.44), (19.8, -6, 0, 2.6, 2.6)], "sleeve")
+    arm += loft_rd([(19.7, -6.1, 0, 2.95, 2.95), (20.6, -6.2, 0, 3.4, 3.35), (21.8, -6.3, 0, 3.62, 3.52), (23.0, -6.25, 0, 3.5, 3.4), (24.0, -6.15, 0, 2.95, 2.9),
+                    (24.7, -6.05, 0, 2.1, 2.1), (25.05, -6.0, 0, 1.1, 1.1)], "sleeve")
+    arm += loft_rd([(19.35, -6.05, 0, 3.05, 3.05), (19.8, -6.05, 0, 3.05, 3.05)], "trim")
+    arm += loft_rd([(12.3, -6.05, 0, 3.55, 3.5), (13.3, -6.0, 0, 3.42, 3.38), (14.7, -6.0, 0, 3.12, 3.1)], "cuff") + loft_rd([(14.6, -6.0, 0, 3.25, 3.22), (14.92, -6.0, 0, 3.22, 3.2)], "trim")
+    arm += loft_rd([(12.12, -6.05, 0, 3.65, 3.6), (12.42, -6.05, 0, 3.65, 3.6)], "trim")
+    arm += arc_band(lambda a: 11.5 - 0.42 * abs(math.sin(math.radians(a * 5.5))), 12.4, 3.05, 3.0, 0, 0, 360, 33, "wrist", th=0.5, cx=-6.0)          # фестоны кружева
     arm_r = GP("sleeve_r", (-5, 22, 0), arm)
-    leg_r = GP("trouser_r", (-2, 12, 0), [gbox((-4.42, 4.6, -2.42), (-0.05, 12.65, 2.42), "trousers")])
-    boot = (chamfer_y((-4.55, 0.3, -2.7), (0.55, 6.0, 2.6), 0.5, "boot")
-            + chamfer_y((-4.8, 5.7, -2.95), (0.8, 7.3, 2.85), 0.62, "boot_cuff")
-            + round_sole(-4.8, 0.8, -4.5, 2.95, -0.25, 0.3)
-            + [gbox((-4.3, 0.3, -3.5), (0.3, 2.3, -2.7), "boot"), gbox((-3.8, 0.3, -4.05), (-0.2, 1.75, -3.5), "boot"),
-               gbox((-3.15, 0.3, -4.45), (-0.85, 1.2, -4.05), "boot"),
-               gbox((-4.25, 0.3, 2.6), (0.25, 2.0, 2.95), "boot"),
-               gbox((-4.68, 2.05, -2.82), (0.68, 2.65, 2.72), "leather"),
-               gbox((-4.85, 1.95, -1.1), (-4.65, 2.75, -0.1), "trim")])
+    leg_r = GP("trouser_r", (-2, 12, 0), loft_sq([(4.4, -2.22, 0, 2.16, 2.36), (8.0, -2.24, 0, 2.2, 2.4), (12.7, -2.26, 0, 2.22, 2.62)], "trousers"))
+    boot = loft_sq([(0.6, -2, 0, 2.5, 2.5), (2.6, -2, 0, 2.46, 2.5), (5.0, -2, 0, 2.52, 2.6), (6.2, -2, 0, 2.6, 2.7)], "boot") + round_foot("boot", toe=-4.6, w=2.56)
+    boot += loft_sq([(5.5, -2, 0, 2.86, 2.96), (6.4, -2, 0, 2.94, 3.04), (7.2, -2, 0, 2.9, 3.0)], "boot_cuff")
+    boot += loft_sq([(2.55, -2, 0.0, 2.6, 2.64), (3.1, -2, 0.0, 2.6, 2.64)], "leather") + rod_x(-4.82, -4.5, 2.83, -0.4, 0.52, "trim")
     boot_r = GP("boot_r", (-2, 12, 0), boot)
-    armor_model_fit("arcanist_armor", bones_110(head, chest, belt, arm_r, leg_r, boot_r, liners=("chest", "arm", "leg", "boot")),
-                    arcanist_skin())
+    armor_model_fit("arcanist_armor", bones_115(head, chest, belt, arm_r, leg_r, boot_r), arcanist_skin())
 
 
 # --- Пепельные латы ---
 def ash_skin():
-    plate = embers(ASH_IRON, 2)
+    """Пепельные латы (п. 4.115): тёмное железо со светом по телу и редкими искрами, рог, обожжённая ткань."""
+    P = ASH_IRON
+    rag = [0x0C090C, 0x181218, 0x261C22, 0x36282E, 0x4A383C, 0x64504E]
     return Skin({
-        "*": plate, "metal": plate, "dark": clean_plate(ASH_IRON, 1), "dome": polished(ASH_IRON, 2, bevel=False),
-        "trim": clean_plate(ASH_IRON, 4), "horn": surface(ASH_HORN, 3, 3, bevel=False, edge=False),
-        "horn_tip": surface(ASH_HORN, 4, 4, bevel=False, edge=False),
-        "leather": clean_cloth(BROWN, 1), "sole": sole_plate(ASH_IRON, 1),
-        "coal": dim_glow(EMBER[1], 0.7, core=EMBER[2]), "liner": clean_cloth(ARMOR_LINER, 2)})
+        "*": metal3d(P, (0, 20, 0), (5.2, 8, 3.8), 1.4, 4.0),
+        "helm": layered(metal3d(P, (0, 28.6, 0.8), (5.4, 6.4, 5.4), 1.4, 4.4, 0.8), ember_dust(240)),
+        "neck": metal3d(P, (0, 25.5, 0.8), (5.6, 4.5, 5.6), 1.3, 3.9, 0.3),
+        "cuir": layered(metal3d(P, (0, 20.6, 0), (5.4, 6.4, 4.1), 1.4, 4.4, 0.8), ember_dust(240)),
+        "lame": layered(metal3d(P, (0, 14.2, 0), (5.6, 4.0, 4.0), 1.3, 4.0, 0.5), ember_dust(240)),
+        "arm": layered(metal3d(P, (6.2, 19.4, 0), (3.8, 7.0, 3.7), 1.4, 4.5, 0.8), ember_dust(240)),
+        "leg": layered(metal3d(P, (2.1, 3.8, -0.4), (2.9, 5.6, 3.9), 1.3, 4.3, 0.7), ember_dust(240)),
+        "dark": flat_metal(P, 1), "trim": flat_metal(P, 4), "rivet": flat_metal(P, 4),
+        "horn": surface(ASH_HORN, 3, 3, bevel=False, edge=False), "horn_tip": surface(ASH_HORN, 4, 4, bevel=False, edge=False),
+        "leather": cloth3d(BROWN, 1.8, (0, 0), 6, 0.25, 11, 24, 0.5), "sleeve": cloth3d(BROWN, 1.9, (6.0, 0), 5, 0.3, 12, 22, 0.6),
+        "hose": cloth3d(BROWN, 1.6, (2.2, 0), 5, 0.3, 3, 13, 0.6), "glove": metal3d(P, (6.0, 12.8, 0), (2.8, 3, 2.8), 1.2, 3.2, 0.3),
+        "strap": metal3d(BROWN, (0, 12.2, 0), (5.2, 2.5, 3.4), 1.4, 3.6, 0.3), "sole": solid(P[1]),
+        "rag": layered(flat_cloth3d(rag, 3.0, 2.7, 0.8, 1, 12, 1.0), ember_dust(40, 0.7)),
+        "coal": dim_glow(EMBER[1], 0.7, core=EMBER[2])})
 
 
 def ash_armor():
-    """Пепельные латы (п. 4.110): тяжёлый страж Пепельной пустоши. Шлем открытый — лицо видно: высокий купол,
-    тяжёлое надбровье-валик, толстые нащёчники, назатыльник из пластин; по бокам — рога, загнутые назад и вверх.
-    Кираса с выпуклой грудью и тремя пластинами внахлёст ниже, у грудины — тлеющий уголь в оправе; широкий
-    ворот-оплечье; наплечники в три яруса с шипом наружу-вверх, наручи с раструбом. Пояс с набедренниками (физика),
-    наколенник с коротким шипом, поножи; тяжёлые сабатоны с пластинами на носке. По всем пластинам — редкие
-    тлеющие искры."""
-    H0, H1 = 4.6, 5.2
-    shell = dome_cap(32.4, 4.6, ((0.7, 4.65), (0.6, 4.15), (0.5, 3.35), (0.35, 2.3)), "metal")
-    shell += [gbox((-H1, 25.6, -4.5), (-H0, 32.45, 4.3), "metal"), gbox((H0, 25.6, -4.5), (H1, 32.45, 4.3), "metal"),
-              gbox((-4.45, 23.9, H0), (4.45, 32.45, H1), "metal"),          # затылок до шеи: под ним виден был скин
-              gbox((-5.0, 23.95, 4.3), (-4.3, 32.3, 5.0), "metal"), gbox((4.3, 23.95, 4.3), (5.0, 32.3, 5.0), "metal"),
-              gbox((-H1, 31.2, -5.0), (H1, 32.55, -4.45), "metal"),
-              # бока до шеи, от нащёчника до затылка: в игре между ними сбоку видны были пряди скина
-              gbox((-H1 + 0.03, 23.93, -3.05), (-H0, 25.65, 4.3), "metal"), gbox((H0, 23.93, -3.05), (H1 - 0.03, 25.65, 4.3), "metal")]
-    shell += rod_x(-5.35, 5.35, 30.75, -5.0, 0.72, "dark")                                 # надбровье-валик
-    shell += head_bulges(H1, 25.4, 30.0, "dome", zf=-2.6)
-    for i, (y0, y1, d) in enumerate(((23.2, 24.6, 0.0), (22.1, 23.4, 0.3))):          # назатыльник
-        shell += chamfer_y((-4.35 + d, y0, 4.85 + 0.05 * i), (4.35 - d, y1, 5.75 + 0.25 * i), 0.4, "metal")
-    cheek = [gbox((-H1 - 0.1, 24.6, -5.15), (-4.1, 30.1, -3.0), "metal"),
-             gbox((-H1 + 0.1, 24.1, -4.95), (-4.2, 24.65, -3.2), "metal"),
-             gbox((-H1 - 0.28, 25.2, -4.9), (-H1 - 0.08, 29.6, -3.3), "trim")]
-    # рог: от виска наружу, назад и вверх, к концу тоньше и светлее; у основания — кольцо
-    horn = tube([(-5.0, 30.2, 0.4), (-6.4, 31.0, 1.0), (-7.2, 32.6, 2.2), (-7.3, 34.3, 3.7), (-6.8, 35.5, 5.2),
-                 (-6.1, 36.0, 6.4)], 1.0, 0.18, "horn", tip="horn_tip", tip_from=0.7, rib=0.06, seed=1)
-    horn += round4((-5.75, 29.35, -0.55), (-5.05, 31.15, 1.35), "trim", st=0.03)
-    head = GP("helmet", (0, 24, 0), shell + cheek + mirror_x(cheek), children=[
-        GP("horn_r", (-5.4, 30.3, 0.4), horn), mirror_gp(GP("horn_r", (-5.4, 30.3, 0.4), horn), "horn_l")])
-    # --- кираса
-    plates = [gbox((-4.55, 11.75, -2.8), (4.55, 24.25, 2.8), "leather"),
-              gbox((-4.25, 18.0, -3.3), (4.25, 23.6, -2.75), "metal"),
-              *oval_xy(0, 20.75, -3.7, -3.28, 3.6, 2.35, "dome", st=0.03),
-              gbox((-4.25, 18.0, 2.75), (4.25, 23.6, 3.3), "metal"),
-              gbox((-3.5, 18.6, 3.28), (3.5, 23.0, 3.6), "dome")]
-    for i, (y0, y1, w) in enumerate(((16.2, 18.3, 4.3), (14.4, 16.5, 4.2), (12.5, 14.7, 4.05))):
-        z = -3.32 - 0.07 * i
-        plates += [gbox((-w, y0, z), (w, y1, -2.75), "metal"), gbox((-w - 0.05, y0, z - 0.06), (w + 0.05, y0 + 0.3, z + 0.2), "trim"),
-                   gbox((-w, y0, 2.75), (w, y1, -z), "metal")]
-    plates += chamfer_y((-4.85, 22.6, -3.45), (4.85, 24.45, 3.45), 0.8, "metal")       # ворот-оплечье
-    plates += chamfer_y((-4.95, 24.45, -3.55), (4.95, 24.75, 3.55), 0.82, "trim")
-    chest = GP("chest_plate", (0, 24, 0), plates, children=[
-        GP("coal", (0, 20.7, -3.95), round_xy(0, 20.7, -4.05, -3.82, 1.15, 1.15, "trim", st=0.03)
-           + cabochon(0, 20.7, -4.3, -4.0, 0.75, "coal"))])
-    # --- пояс и набедренники
+    """Пепельные латы (п. 4.115; прежде — п. 4.110, коробками): тяжёлый страж Пепельной пустоши. Шлем круглый, лицо
+    открыто: толстый валик надбровья по дуге, нащёчники с кантом, рога от висков назад и вверх, по гребню — ряд
+    загнутых назад шипов, шею закрывают три пластины веером. Кираса выпуклая, на груди тлеющий уголь в круглой
+    оправе и два ребра к плечам; ниже — три пластины-юбки, каждая шире прежней. Наплечник: купол и две пластины под
+    ним, шип наружу-вверх. Наручи с раструбом, рукавицы; набедренники из трёх пластин (физика), наколенник с шипом,
+    круглые сабатоны. Сзади от пояса — обожжённая рваная ткань (физика)."""
+    shell = helm_shell("helm", "helm", hx=5.3)
+    guard = cheek_guard("helm", "trim", jaw=2.95)
+    shell += guard + mirror_x(guard)
+    for y0, y1, d in ((30.75, 31.1, 0.3), (31.1, 31.5, 0.62), (31.5, 32.0, 0.74), (32.0, 32.35, 0.55), (32.35, 32.6, 0.25)):
+        shell += arc_band(y0, y1, 5.3 + d, 5.15 + d, 0.42, -104, 104, 19, "neck", th=0.7)
+    for i, (y0, y1, r, a) in enumerate(((23.5, 24.9, 5.15, 108), (22.6, 23.8, 5.5, 114), (21.8, 22.9, 5.85, 122))):
+        shell += arc_band(y0, y1, r, r + 0.1, 0.95, a, 360 - a, 9, "neck", th=0.5)
+    shell += arc_band(21.6, 21.85, 5.94, 6.04, 0.95, 122, 238, 9, "trim", th=0.55)
+    for i, (z, h) in enumerate(((-2.7, 1.5), (-0.5, 1.9), (1.8, 1.8), (3.9, 1.35))):          # шипы гребня — назад
+        y = dome_y(z)
+        shell += tube([(0, y - 0.5, z), (0, y + h * 0.55, z + 0.35), (0, y + h, z + 1.35)], 0.58, 0.12, "horn", tip="horn_tip", tip_from=0.6, seed=i)
+    horn = tube([(-5.0, 30.0, 0.4), (-6.5, 30.7, 0.9), (-7.5, 32.4, 1.9), (-7.7, 34.4, 3.3), (-7.0, 35.9, 4.8),
+                 (-6.0, 36.5, 6.0)], 1.12, 0.16, "horn", tip="horn_tip", tip_from=0.68, rib=0.07, seed=1)
+    horn += rod_x(-5.95, -5.15, 30.1, 0.45, 1.5, "lame") + rod_x(-6.2, -5.9, 30.25, 0.5, 1.28, "trim")
+    horn_r = GP("horn_r", (-5.4, 30.1, 0.4), horn)
+    head = GP("helmet", (0, 24, 0), shell, children=[horn_r, mirror_gp(horn_r, "horn_l")])
+    cst = [(16.6, 0, 0, 5.05, 3.4), (18.0, 0, -0.08, 5.2, 3.78), (19.8, 0, -0.12, 5.3, 4.02), (21.4, 0, -0.1, 5.26, 3.94),
+           (22.6, 0, -0.04, 5.06, 3.68), (23.6, 0, 0, 4.6, 3.3), (24.2, 0, 0, 3.95, 2.9)]
+    zf = front_of(cst)
+    boxes = loft_sq([(11.7, 0, 0, 4.74, 2.82), (14.0, 0, 0, 4.7, 2.75), (17.5, 0, 0, 4.75, 2.95), (24.1, 0, 0, 4.3, 2.8)], "leather")
+    boxes += loft_rd(cst, "cuir")
+    for i, (y0, y1, r) in enumerate(((15.4, 17.0, 5.12), (13.9, 15.75, 5.26), (12.5, 14.25, 5.4))):          # пластины-юбки
+        boxes += loft_rd([(y0, 0, 0, r + 0.12, 3.62 + 0.13 * i), (y1, 0, 0, r - 0.14, 3.4 + 0.12 * i)], "lame")
+    boxes += loft_rd([(12.28, 0, 0, 5.62, 3.98), (12.55, 0, 0, 5.62, 3.98)], "trim")
+    boxes += loft_rd([(23.3, 0, 0.1, 4.9, 3.6), (24.1, 0, 0.1, 4.75, 3.5), (24.7, 0, 0.1, 4.35, 3.3)], "lame")
+    boxes += loft_rd([(24.68, 0, 0.1, 4.45, 3.4), (24.95, 0, 0.1, 4.42, 3.38)], "trim")
+    rib = relief([(1.45, 20.2), (2.5, 20.7), (3.5, 21.6), (4.1, 22.8)], lambda t: 0.4 - 0.16 * t, "lame", zf, out=0.3, step=0.15)
+    boxes += rib + mirror_x(rib)
+    hem_y = [1.8, 0.7, 2.6, 1.2, 0.3, 1.9, 0.9, 2.4, 1.1, 2.0]
+
+    def rag(k):
+        out, w = [], 9.4 / len(hem_y)
+        for i, lo in enumerate(hem_y):
+            a, d = -4.7 + w * i, 0.22 * math.sin(i * 1.9 + 0.4) + 0.05 * (i % 2)
+            j = 0.004 * i
+            out.append(gbox((a - 0.03, lo + 1.3 + j, 3.55 + d), (a + w + 0.03, 12.4 - j, 3.9 + d), "rag"))
+            c, r = a + w * (0.3 + 0.4 * ((i * 7) % 5) / 4), w * 0.27
+            out.append(gbox((c - r, lo + j, 3.58 + d), (c + r, lo + 1.4, 3.87 + d), "rag"))          # рваные концы
+        return out
+    tail = GP("tabard_b", (0, 12.2, 3.7), rag(0))
+    chest = GP("chest_plate", (0, 24, 0), boxes, children=[
+        phys("phys_tabard_b", tail),
+        GP("coal", (0, 19.9, -4.3), round_xy(0, 19.9, -4.5, -3.7, 1.5, 1.5, "dark", st=0.03) + round_xy(0, 19.9, -4.66, -4.3, 1.22, 1.22, "trim", st=0.03)
+           + cabochon(0, 19.9, -4.95, -4.5, 0.86, "coal", 0.9) + cabochon(0, 19.9, -5.12, -4.9, 0.5, "coal", 0.54))])
     lames = []
-    for i, (y0, y1) in enumerate(((9.7, 11.5), (8.2, 9.95), (6.8, 8.45))):
-        z = -3.2 - 0.09 * i
-        lames += [gbox((-4.75 + 0.1 * i, y0, z), (-0.5 - 0.05 * i, y1, z + 0.32), "metal"),
-                  gbox((-4.8 + 0.1 * i, y0, z - 0.05), (-0.45 - 0.05 * i, y0 + 0.28, z + 0.36), "trim")]
-    tasset = GP("tasset_r", (-2.6, 11.5, -3.1), lames)
-    belt = GP("belt", (0, 12, 0), [gbox((-4.75, 11.3, -3.0), (4.75, 13.0, 3.0), "dark"),
-                                   gbox((-4.6, 9.6, 2.9), (4.6, 11.4, 3.3), "metal")]
-              + round_xy(0, 12.15, -3.35, -2.95, 1.2, 1.0, "trim", st=0.03), children=[
-        phys("phys_tasset_r", tasset), mirror_gp(phys("phys_tasset_r", tasset), "phys_tasset_l")])
-    # --- наплечник в три яруса с шипом, наруч с раструбом
-    arm = (chamfer_y((-9.4, 22.0, -3.15), (-3.6, 24.9, 3.15), 0.85, "metal")
-           + chamfer_y((-8.8, 24.9, -2.6), (-4.1, 25.6, 2.6), 0.7, "metal")
-           + chamfer_y((-9.65, 20.4, -3.05), (-3.85, 22.1, 3.05), 0.75, "metal")
-           + chamfer_y((-9.8, 19.0, -2.9), (-4.0, 20.5, 2.9), 0.72, "metal")
-           + [gbox((-9.85, 18.75, -2.95), (-3.95, 19.05, 2.95), "trim"),
-              gbox((-8.45, 12.6, -2.45), (-3.55, 19.0, 2.45), "leather")]
-           + chamfer_y((-8.65, 13.3, -2.65), (-3.35, 17.0, 2.65), 0.5, "metal")
-           + chamfer_y((-9.1, 12.0, -3.0), (-2.9, 13.35, 3.0), 0.65, "metal")
-           + chamfer_y((-9.15, 13.35, -3.05), (-2.85, 13.65, 3.05), 0.66, "trim")
-           + tube([(-8.3, 24.6, 0.0), (-9.4, 26.1, 0.0), (-10.4, 27.9, 0.0)], 0.85, 0.12, "horn", tip="horn_tip",
-                  tip_from=0.65, seed=2))
+    for i, (y0, y1) in enumerate(((9.7, 11.6), (8.0, 10.0), (6.4, 8.3))):
+        lames += curved_plate(-5.0 - 0.07 * i, -0.55 + 0.05 * i, y0, y1, -3.3 - 0.13 * i, 0.45, "lame", th=0.34)
+    lames += curved_plate(-5.24, -0.36, 6.1, 6.42, -3.62, 0.45, "trim", th=0.42)
+    tasset_r = GP("tasset_r", (-2.6, 11.5, -3.2), lames)
+    belt = GP("belt", (0, 12, 0), loft_sq([(11.2, 0, 0, 5.0, 3.2), (12.0, 0, 0, 5.05, 3.24), (12.7, 0, 0, 5.0, 3.2)], "strap")
+              + oval_xy(0, 11.9, -3.95, -3.1, 1.35, 1.05, "trim", st=0.03) + oval_xy(0, 11.9, -4.08, -3.6, 0.82, 0.6, "dark", st=0.03), children=[
+        phys("phys_tasset_r", tasset_r), mirror_gp(phys("phys_tasset_r", tasset_r), "phys_tasset_l")])
+    arm = loft_sq([(12.6, -6, 0, 2.2, 2.2), (15.5, -6, 0, 2.28, 2.28), (17.6, -6, 0, 2.3, 2.3), (20.4, -6, 0, 2.2, 2.2), (23.2, -5.9, 0, 2.0, 2.0)], "sleeve")
+    arm += loft_rd([(18.7, -6.1, 0, 2.95, 2.98), (20.2, -6.15, 0, 2.75, 2.78)], "arm") + loft_rd([(18.48, -6.1, 0, 3.05, 3.08), (18.76, -6.1, 0, 3.05, 3.08)], "trim")
+    arm += loft_rd([(19.95, -6.2, 0, 3.22, 3.25), (21.6, -6.2, 0, 3.0, 3.03)], "arm")
+    arm += loft_rd([(21.3, -6.3, 0, 3.5, 3.5), (22.4, -6.3, 0, 3.52, 3.52), (23.4, -6.25, 0, 3.3, 3.32), (24.3, -6.15, 0, 2.82, 2.85),
+                    (25.0, -6.1, 0, 2.1, 2.12), (25.4, -6.1, 0, 1.2, 1.2)], "arm")
+    arm += loft_rd([(21.05, -6.3, 0, 3.6, 3.6), (21.35, -6.3, 0, 3.6, 3.6)], "trim")
+    arm += tube([(-8.2, 23.7, 0.03), (-9.5, 25.0, 0.07), (-10.3, 26.7, 0.15), (-10.5, 28.3, 0.33)], 0.97, 0.12, "horn", tip="horn_tip", tip_from=0.62, rib=0.06, seed=2)
+    arm += loft_sq([(12.9, -6, 0, 2.45, 2.45), (14.4, -6, 0, 2.52, 2.52), (15.6, -6, 0, 2.66, 2.66)], "arm") + loft_rd([(15.4, -6, 0, 3.0, 3.0), (16.2, -6, 0, 3.12, 3.12), (16.8, -6, 0, 3.3, 3.3)], "arm")
+    arm += loft_rd([(16.72, -6, 0, 3.4, 3.4), (17.02, -6, 0, 3.42, 3.42)], "trim")
+    arm += loft_sq([(11.8, -6, 0, 2.0, 2.05), (12.15, -6, 0, 2.2, 2.22), (13.0, -6, 0, 2.3, 2.3)], "glove")
     arm_r = GP("pauldron_r", (-5, 22, 0), arm)
-    leg = ([gbox((-4.45, 6.6, -2.45), (-0.05, 12.75, 2.45), "leather")]
-           + chamfer_y((-4.45, 7.2, -2.75), (0.05, 11.0, -1.4), 0.4, "metal")
-           + chamfer_y((-4.4, 3.6, -2.65), (0.0, 6.8, 2.45), 0.5, "metal")
-           + round_xy(-2.0, 6.25, -3.15, -2.55, 1.45, 1.3, "metal", st=0.03)
-           + tube([(-2.0, 6.2, -3.0), (-2.0, 5.9, -4.2), (-2.0, 5.4, -5.1)], 0.6, 0.1, "horn", tip="horn_tip",
-                  tip_from=0.6, seed=3))
+    leg = loft_sq([(3.4, -2.24, 0, 2.18, 2.3), (7.0, -2.24, 0, 2.2, 2.4), (12.9, -2.26, 0, 2.24, 2.7)], "hose")
+    leg += loft_sq([(3.4, -2.22, -0.05, 2.28, 2.55), (4.8, -2.24, 0.05, 2.3, 2.76), (6.3, -2.24, -0.05, 2.3, 2.66)], "leg")
+    leg += loft_sq([(7.4, -2.24, -0.1, 2.3, 2.62), (9.6, -2.24, -0.1, 2.32, 2.74), (11.6, -2.24, -0.1, 2.3, 2.76)], "leg")
+    leg += sphere(-2.2, 7.0, -2.05, 1.72, "leg", ry=1.7)
+    leg += tube([(-2.2, 7.0, -3.4), (-2.2, 7.25, -4.5), (-2.2, 8.0, -5.3)], 0.62, 0.1, "horn", tip="horn_tip", tip_from=0.55, seed=3)
     leg_r = GP("greave_r", (-2, 12, 0), leg)
-    boot = (chamfer_y((-4.7, 0.25, -2.85), (0.7, 5.1, 2.7), 0.55, "metal")
-            + round_sole(-5.0, 1.0, -4.9, 3.1, -0.3, 0.35)
-            + [gbox((-4.45, 0.35, -3.6), (0.45, 2.75, -2.85), "metal"),
-               gbox((-4.2, 0.35, -4.15), (0.2, 2.2, -3.55), "metal"),
-               gbox((-3.7, 0.35, -4.6), (-0.3, 1.6, -4.1), "metal"),
-               gbox((-4.5, 2.7, -3.65), (0.5, 2.95, -2.85), "trim"),
-               gbox((-4.25, 2.15, -4.2), (0.25, 2.35, -3.6), "trim"),
-               gbox((-4.35, 0.35, 2.7), (0.35, 2.3, 3.15), "metal")]
-            + chamfer_y((-4.95, 4.8, -3.05), (0.95, 5.55, 2.9), 0.62, "trim"))
+    boot = loft_sq([(0.6, -2, 0, 2.56, 2.55), (2.4, -2, 0, 2.56, 2.6), (3.9, -2, 0, 2.7, 2.78)], "leg") + round_foot("leg", toe=-4.9, w=2.72)
+    boot += loft_sq([(3.83, -2, 0, 2.76, 2.85), (4.9, -2, 0, 2.95, 3.05)], "leg") + loft_sq([(4.92, -2, 0, 3.04, 3.14), (5.22, -2, 0, 3.06, 3.16)], "trim")
+    boot += tube([(-2.0, 1.7, 2.6), (-2.0, 1.95, 3.6), (-2.0, 2.6, 4.4)], 0.5, 0.1, "horn", tip="horn_tip", tip_from=0.6, seed=4)          # шпора
     boot_r = GP("boot_r", (-2, 12, 0), boot)
-    armor_model_fit("ash_armor", bones_110(head, chest, belt, arm_r, leg_r, boot_r, liners=("chest", "arm", "leg", "boot")),
-                    ash_skin())
+    armor_model_fit("ash_armor", bones_115(head, chest, belt, arm_r, leg_r, boot_r), ash_skin())
 
 
 # --- Трофеи зверей ---
@@ -14829,119 +15370,149 @@ def shoulder_fur(pal):
 
 
 def frost_helm_skin():
+    P, lt = FROST_HIDE, SNOW_FUR
     return Skin({
-        "*": head_fur(FROST_FUR), "fur": head_fur(FROST_FUR),
-        "band": head_fur([mix(c, 0xFFFFFF, 0.15) for c in FROST_FUR]),
+        "*": fur3d(P, 2.9, (0, 0.6), seed=1.0, y0=24), "fur": fur3d(P, 2.9, (0, 0.6), seed=1.0, y0=24),
+        "band": fur3d(lt, 3.4, (0, 0.4), n=20, row=1.4, amp=0.8, seed=2.0, y0=29.5, y1=33.5, dark=0.9),
         "antler": surface(ANTLER, 3, 3, bevel=False, edge=False), "tip": dim_glow(mix(ICE, 0xFFFFFF, 0.15), 0.4, core=mix(ICE, 0xFFFFFF, 0.45)),
-        "trim": clean_plate(ANTLER, 4), "gem": moon_gem_brush(0x4AAEF0, 0.45)})
+        "trim": flat_metal(ANTLER, 4), "cord": flat_metal(BROWN, 3), "gem": moon_gem_brush(0x4AAEF0, 0.45)})
 
 
 def frost_antler_helm():
-    """Венец Инеевого оленя (п. 4.110): меховая шапка с толстой опушкой и наушами, сзади мех до шеи; на опушке —
-    ледяной камень. Рога лирой: от макушки наружу и вверх, к концам сходятся (спереди не крестом, как прежние рога
-    оленя), по три отростка — вперёд над бровью, наружу, назад; кончики ледяные и тихо светятся."""
-    # по снимкам из игры: купол ярусами над широким ободом читался плоским подносом — шапка теперь круглая
-    # (срезы loft_y), выше и уже, обод-валик тоньше; ниже обода перед срезов за лицом
-    cap = loft_y([(27.8, 0, 1.0, 4.9, 4.5), (29.6, 0, 1.0, 5.0, 4.5), (31.4, 0, 0.9, 5.05, 4.75),
-                  (32.6, 0, 0.6, 4.85, 4.7), (33.6, 0, 0.45, 4.35, 4.25), (34.4, 0, 0.4, 3.45, 3.35),
-                  (34.9, 0, 0.4, 2.2, 2.1)], "fur", sub=2)   # сдвинута назад: углы головы внутри (как капюшон рыси)
-    # обод до верха лба (между ним и куполом видна была чёлка), ось переднего валика у самого лица — выступает на 1
-    cap += ring_xz(30.1, 32.1, 4.7, 4.65, 0.7, "band", cz=0.6)
-    cap += loft_y([(24.8, 0, 4.55, 3.5, 0.55), (26.3, 0, 4.7, 4.2, 0.7), (28.4, 0, 4.75, 4.45, 0.75)], "fur")  # затылок
-    flap = loft_y([(25.0, -4.85, -0.9, 0.38, 1.25), (25.9, -4.85, -0.85, 0.45, 1.75), (29.8, -4.9, -0.8, 0.45, 1.85)],
-                  "fur")                                                                                # науши
+    """Венец Инеевого оленя (п. 4.115): круглая меховая шапка с пышной белой опушкой, пряди по краю торчат врозь;
+    науши скруглены, на шнурках — ледяные бусины (качаются); на опушке ледяной камень в костяной оправе с двумя
+    листьями. Рога лирой: наружу и вверх, к концам сходятся, по три отростка, кончики ледяные."""
+    cap = helm_shell("fur", "fur", hx=5.2)
+    cap += loft_rd([(32.6, 0, 0.42, 5.3, 5.25), (33.8, 0, 0.45, 5.05, 5.0), (34.9, 0, 0.5, 4.4, 4.4), (35.8, 0, 0.55, 3.4, 3.4), (36.4, 0, 0.6, 2.2, 2.2), (36.75, 0, 0.6, 1.1, 1.1)], "fur")
+    for i, (y0, y1, d) in enumerate(((30.45, 30.85, 0.35), (30.85, 31.4, 0.85), (31.4, 32.1, 1.08), (32.1, 32.6, 0.9), (32.6, 33.0, 0.42))):      # опушка-валик
+        cap += loft_sq([(y0, 0, 0.42, 5.12 + d, 5.05 + d), (y1, 0, 0.42, 5.12 + d, 5.05 + d)], "band", k=(0.5, 0.75, 0.91))
+    cap += fur_edge(31.2, 5.85, 5.75, 0.42, 52, 308, 17, 1.5, 0.5, "band", flare=0.75, seed=3, dy=0.25)
+    cap += fur_edge(24.8, 4.6, 4.3, 1.2, 104, 256, 11, 2.0, 0.6, "fur", flare=0.35, seed=5)                                # мех до шеи
+    cap += fur_edge(28.6, 4.95, 4.4, 1.05, 96, 264, 13, 2.6, 0.66, "fur", flare=0.3, seed=15, dy=0.3)                          # пряди поверх стыков
+    flap = loft_rd([(23.5, -5.0, -0.7, 0.3, 0.75), (24.1, -5.05, -0.7, 0.55, 1.35), (25.4, -5.1, -0.65, 0.72, 1.85), (27.4, -5.1, -0.6, 0.78, 2.05),
+                    (30.6, -5.0, -0.4, 0.72, 2.1)], "fur", sub=2)
     cap += flap + mirror_x(flap)
     antler = bend_chain("antler_r", (-3.7, 33.9, 0.4),
-                        [(2.4, 48, 0), (2.4, -18, 0), (2.4, -20, 0), (2.3, -22, 0), (2.0, -26, 0)], 0.7, 0.24, "antler",
+                        [(2.4, 48, 0), (2.4, -18, 0), (2.4, -20, 0), (2.3, -22, 0), (2.0, -26, 0)], 0.74, 0.24, "antler",
                         tip="tip", tip_len=0.8,
-                        branches=((0, 0.85, [(1.5, -40, 55), (1.0, -10, -25)], 0.42, 0.16),
-                                  (2, 0.45, [(1.8, 52, 0), (1.0, -24, 0)], 0.44, 0.16),
-                                  (3, 0.55, [(1.5, 18, -48), (0.9, 0, 20)], 0.38, 0.14)))
-    antler.boxes += round4((-4.35, 33.4, -0.5), (-3.05, 34.5, 1.3), "trim", st=0.03)  # венчик у основания рога
+                        branches=((0, 0.85, [(1.5, -40, 55), (1.0, -10, -25)], 0.44, 0.16),
+                                  (2, 0.45, [(1.8, 52, 0), (1.0, -24, 0)], 0.46, 0.16),
+                                  (3, 0.55, [(1.5, 18, -48), (0.9, 0, 20)], 0.4, 0.14)))
+    antler.boxes += sphere(-4.55, 34.5, 0.4, 1.3, "trim", ry=1.15)          # венчик рога
+    tie = [gbox((-5.32, 21.9, -0.92), (-5.12, 23.7, -0.72), "cord")] + sphere(-5.22, 21.4, -0.82, 0.55, "tip", ry=0.6)
+    tie_r = GP("tie_r", (-5.22, 23.6, -0.82), tie)
+    leaf = relief([(1.0, 31.55), (1.9, 31.95), (2.8, 32.1), (3.6, 31.9)], lambda t: 0.1 + 0.34 * math.sin(math.pi * min(1, t * 1.05)), "trim", lambda x, y: -5.72 + 0.045 * x * x, out=0.2, step=0.3, depth=0.4)
+    cap += leaf + mirror_x(leaf)
     head = GP("crown", (0, 24, 0), cap, children=[
-        antler, mirror_gp(antler, "antler_l"),
-        GP("ice_gem", (0, 31.1, -5.1), round_xy(0, 31.1, -5.2, -4.95, 0.95, 0.85, "trim", st=0.03)
-           + cabochon(0, 31.1, -5.45, -5.15, 0.62, "gem"))])
+        antler, mirror_gp(antler, "antler_l"), tie_r, mirror_gp(tie_r, "tie_l"),
+        GP("ice_gem", (0, 31.7, -5.9), oval_xy(0, 31.7, -6.05, -5.5, 1.1, 1.25, "trim", st=0.03) + cabochon(0, 31.7, -6.32, -5.9, 0.74, "gem", 0.88))])
     armor_model_fit("frost_antler_helm", bones_110(head=head), frost_helm_skin())
 
 
 def lynx_hood_skin():
+    spots = ([mix(c, 0x20242E, 0.62) for c in LYNX_FUR], 0.5, 0.36)
     return Skin({
-        "*": head_fur(LYNX_SILVER), "fur": head_fur(LYNX_SILVER),
-        "ruff": head_fur(LYNX_LIGHT), "ear": fur(LYNX_SILVER, edge=False),
-        "ear_in": clean_cloth(LYNX_PINK, 4), "tuft": fur(LYNX_DARK, edge=False)})
+        "*": fur3d(LYNX_FUR, 3.8, (0, 0.8), amp=0.45, seed=4.0, y0=23, spots=spots), "fur": fur3d(LYNX_FUR, 3.8, (0, 0.8), amp=0.45, seed=4.0, y0=23, spots=spots),
+        "ruff": fur3d(LYNX_RUFF, 3.6, (0, 0.4), n=20, row=1.4, amp=0.8, seed=6.0, y0=22, y1=34, dark=0.7),
+        "ear": fur3d(LYNX_FUR, 3.7, (2.9, 0.3), n=8, row=1.4, amp=0.6, seed=7.0, y0=32, y1=38, dark=0.3),
+        "ear_in": flat_metal(LYNX_PINK, 3), "tuft": flat_metal(LYNX_DARK, 3),
+        "cord": flat_metal(BROWN, 3), "moon": flat_metal(STARSILVER, 4)})
 
 
 def lynx_hood():
-    """Капюшон Лунной рыси (п. 4.110): серебристый мех с редкими пятнами, лицо открыто; вокруг лица — светлая
-    опушка, внизу по бокам — заострённые бакенбарды; сверху короткие уши с розовой внутренней стороной и тёмными
-    кисточками (не антенны, п. 4.104); сзади мех спускается на спину и кончается коротким хвостиком с чёрным
-    кончиком."""
-    # по снимкам из игры: стенки и выпуклости ярусами сбоку читались экраном в рамке — колпак теперь из круглых
-    # срезов loft_y вокруг головы; перед каждого среза за плоскостью лица (z > −4), лицо открыто
-    # срезы сдвинуты назад (cz ≈ 1): у круглого среза задние углы срезаны, и углы квадратной головы с прядями
-    # скина торчали из-за колпака; брусок-«диагональ» (0,88 hx × cz + 0,68 hz) теперь накрывает угол (±4, 4)
-    hood = loft_y([(23.9, 0, 1.2, 4.9, 4.2), (25.6, 0, 1.0, 5.1, 4.55), (28.0, 0, 1.0, 5.3, 4.6),
-                   (30.6, 0, 1.0, 5.25, 4.6), (32.1, 0, 1.0, 5.0, 4.55), (33.1, 0, 0.95, 4.4, 4.1),
-                   (33.8, 0, 0.95, 3.4, 3.2), (34.2, 0, 0.95, 2.0, 1.9)], "fur", sub=2)
-    # опушка вокруг лица: сверху валик, по бокам круглые валики до щёк, в углах шары, внизу заострённые бакенбарды
-    hood += rod_x(-4.75, 4.75, 32.1, -4.45, 0.74, "ruff")
-    side = (round4((-5.5, 24.6, -4.75), (-4.1, 31.7, -2.0), "ruff", st=0.04) + ball(-4.8, 32.05, -4.4, 0.86, "ruff")
-            + loft_y([(22.9, -5.7, -4.15, 0.18, 0.15), (24.0, -5.3, -4.25, 0.42, 0.3), (25.0, -4.85, -4.35, 0.6, 0.38)],
-                     "ruff"))
-    hood += side + mirror_x(side)
-    ear = (strips_y(32.8, 36.4, 0.3, lambda y: (-1.55 + 1.35 * (y - 32.8) / 3.6, 1.45 * (1 - (y - 32.8) / 3.6) + 0.06),
-                    0.4, "ear", zc=0.25)
-           + strips_y(33.0, 35.6, 0.3, lambda y: (-1.05 + 0.95 * (y - 33.0) / 2.6, 0.95 * (1 - (y - 33.0) / 2.6) + 0.03),
-                      0.09, "ear_in", zc=-0.24)
-           + tube([(-0.12, 36.2, 0.25), (-0.2, 36.75, 0.3), (-0.3, 37.15, 0.33)], 0.26, 0.08, "tuft", seed=9))
-    ear_r = GP("ear_r", (-2.9, 33.0, 0.25), [gbox((x0 - 2.9, y0, z0), (x1 - 2.9, y1, z1), r) for (x0, y0, z0), (x1, y1, z1), r, *_ in ear],
-               rot=(0, 0, 12))
-    # мех на затылок: круглая полоса сужается книзу и кончается светлым краем (хвостик с чёрным кончиком читался
-    # чёрной «V» на рубашке; плоские бруски — полосами)
-    drape = (loft_y([(31.17, 0, 5.45, 3.3, 0.55), (28.17, 0, 5.6, 3.0, 0.6), (25.67, 0, 5.5, 2.3, 0.55),
-                     (24.07, 0, 5.25, 1.5, 0.45)], "fur")       # уровни срезов не совпадают с колпаком
-             + loft_y([(24.07, 0, 5.25, 1.5, 0.45), (23.37, 0, 5.0, 1.0, 0.36), (22.97, 0, 4.85, 0.5, 0.25)], "ruff"))
+    """Капюшон Лунной рыси (п. 4.115): круглый колпак из пятнистого серебристого меха; лицо открыто овалом, вокруг —
+    пышный светлый валик без углов, от щёк в стороны и вниз — заострённые бакенбарды прядями; уши объёмные, внутри
+    розовые, с тёмными кисточками; у щеки на шнурке серебряный серп (качается). Сзади мех спускается на плечи и
+    кончается прядями."""
+    hood = helm_shell("fur", "fur", hx=5.3)
+    side = loft_rd([(23.9, -4.55, -2.9, 0.62, 1.5), (26.0, -4.7, -2.95, 0.66, 1.6), (29.0, -4.75, -3.0, 0.68, 1.65), (32.6, -4.5, -3.1, 0.62, 1.6)], "fur", sub=2)
+    hood += side + mirror_x(side)                                                 # между колпаком и опушкой щели не видно
+    ruff = tube([(-3.9, 23.7, -3.7), (-4.95, 25.2, -4.1), (-5.2, 27.8, -4.25), (-4.95, 30.4, -4.5), (-3.7, 32.4, -4.85), (-1.8, 33.25, -5.05), (0.0, 33.45, -5.1)],
+                0.8, 0.72, "ruff", step=0.31, seed=3)
+    rim = catmull([(-4.6, 25.4, -4.1), (-5.3, 27.8, -4.25), (-5.05, 30.4, -4.5), (-3.8, 32.5, -4.85), (-1.8, 33.4, -5.05), (-0.45, 33.6, -5.1)], 9)
+    for i, (x, y, z) in enumerate(rim[2:]):                                       # пряди наружу: гладкий валик читался шлангом
+        a = math.atan2(y - 28.3, x)
+        L = 1.35 + 0.35 * math.sin(i * 2.1)
+        ruff += tube([(x, y, z), (x + math.cos(a) * L * 0.6, y + math.sin(a) * L * 0.6 - 0.05, z + 0.15), (x + math.cos(a + 0.35) * L, y + math.sin(a + 0.35) * L - 0.25, z + 0.35)],
+                     0.62, 0.12, "ruff", step=0.4, seed=40 + i)
+    hood += ruff + mirror_x(ruff)
+    whisk = []                                                                    # бакенбарды: четыре пряди веером
+    for i, (y, ex, ey, r) in enumerate(((27.2, -7.3, 25.6, 0.6), (26.0, -7.2, 23.9, 0.68), (24.9, -6.5, 22.5, 0.66), (24.0, -5.3, 21.6, 0.58))):
+        x0 = -5.0 + 0.25 * i
+        whisk += tube([(x0, y, -3.9), ((x0 + ex) / 2 - 0.25, (y + ey) / 2 + 0.25, -3.95), (ex, ey, -3.7)], r, 0.1, "ruff", step=0.38, seed=12 + i)
+    hood += whisk + mirror_x(whisk)
+    hood += fur_edge(24.4, 4.7, 4.3, 1.25, 96, 264, 10, 1.9, 0.62, "fur", flare=0.5, seed=9)
+    for k, (y, r, m) in enumerate(((27.6, 5.05, 13), (30.4, 5.1, 14))):          # ряды прядей поверх стыков колпака
+        hood += fur_edge(y, r, r - 0.4, 1.0, 92, 268, m, 2.5, 0.68, "fur", flare=0.32, seed=30 + 7 * k, dy=0.35)
+    ear = loft_rd([(32.6, -3.1, 0.3, 1.75, 0.95), (33.6, -3.1, 0.3, 1.6, 0.85), (34.6, -3.12, 0.3, 1.22, 0.68), (35.6, -3.16, 0.3, 0.8, 0.48), (36.5, -3.2, 0.3, 0.36, 0.28)], "ear", sub=2)
+    ear += [gbox((x0 - 3.1, y0, z0), (x1 - 3.1, y1, z1), r) for (x0, y0, z0), (x1, y1, z1), r, *_ in
+            strips_y(33.3, 35.9, 0.3, lambda y: 1.05 * (1 - (y - 33.3) / 3.0) ** 0.8 + 0.03, lambda y: 0.5 - 0.12 * (y - 33.3), "ear_in", zc=-0.16)]
+    ear += tube([(-3.18, 36.0, 0.3), (-3.26, 36.6, 0.36), (-3.4, 37.3, 0.5)], 0.42, 0.16, "tuft", seed=9)
+    ear_r = GP("ear_r", (-3.1, 33.0, 0.3), ear, rot=(0, 0, 14))
+    drape = loft_rd([(31.17, 0, 4.9, 3.6, 0.9), (28.17, 0, 5.2, 3.9, 0.95), (25.67, 0, 5.3, 4.0, 0.9), (23.4, 0, 5.2, 3.7, 0.75)], "fur", sub=2)
+    for i, x in enumerate((-3.0, -1.5, 0.0, 1.5, 3.0)):
+        L = (1.5, 2.3, 2.9, 2.2, 1.6)[i]
+        drape += tube([(x, 23.9, 5.35), (x * 0.95, 23.4 - L * 0.5, 5.7), (x * 0.85, 23.4 - L, 5.6)], 0.8, 0.12, "fur", step=0.42, seed=20 + i)
+    charm = [gbox((4.98, 21.9, -4.95), (5.16, 24.6, -4.77), "cord")]
+    for k in range(9):
+        a = math.radians(-115 + 230 * k / 8)
+        r = 0.1 + 0.24 * math.sin(math.pi * k / 8) ** 0.8
+        cx, cy = 5.07 + 0.78 * math.sin(a), 21.1 - 0.78 * math.cos(a)
+        charm.append(gbox((cx - r, cy - r, -5.02 - 0.012 * k), (cx + r, cy + r, -4.72 + 0.007 * k), "moon"))
     head = GP("hood", (0, 24, 0), hood, children=[
-        ear_r, mirror_gp(ear_r, "ear_l"), GP("drape", (0, 31.5, 5.4), drape)])
+        ear_r, mirror_gp(ear_r, "ear_l"), GP("drape", (0, 31.0, 5.0), drape), GP("charm", (5.07, 24.5, -4.86), charm)])
     armor_model_fit("lynx_hood", bones_110(head=head), lynx_hood_skin())
 
 
 def bruin_mantle_skin():
+    P = HONEY_FUR
+    lt = [mix(c, 0xFFE0A0, 0.22) for c in P]
     return Skin({
-        "*": shoulder_fur(HONEY_FUR), "fur": shoulder_fur(HONEY_FUR),
-        "ruff": shoulder_fur([mix(c, 0xFFE0A0, 0.18) for c in HONEY_FUR]),
-        "cape": layered(fur([mix(c, 0x000000, 0.08) for c in HONEY_FUR], edge=False),
-                        shade3d(lambda X, Y, Z: 1.0 + 0.06 * np.clip((Y - 20.0) / 3.0, 0, 1) - 0.16 * np.clip((12.0 - Y) / 7.0, 0, 1))),
-        "claw": clean_plate(BONE, 4), "trim": clean_plate(GOLD, 2), "leather": clean_plate(BROWN, 2),
+        "*": fur3d(P, 2.9, seed=1.0, y0=18, y1=26), "fur": fur3d(P, 2.9, (6.3, 0), n=12, seed=1.5, y0=18.5, y1=26, dark=0.9),
+        "ruff": fur3d(lt, 3.1, n=22, row=1.5, amp=0.85, seed=2.5, y0=20.5, y1=26, dark=1.1),
+        "cape": fur3d(P, 2.8, n=11, row=2.1, amp=0.5, seed=3.5, y0=2, y1=23, dark=0.9, flat=True),
+        "paw": fur3d(P, 2.7, (3.3, -3.4), n=8, row=1.7, amp=0.6, seed=4.5, y0=13, y1=23, dark=0.6),
+        "claw": flat_metal(BONE, 4), "trim": flat_metal(GOLD, 3), "leather": flat_metal(BROWN, 2),
         "amber": moon_gem_brush(AMBER[4], 0.4)})
 
 
 def bruin_mantle():
-    """Накидка Медовика (п. 4.110): мех медовика на плечах — толстый воротник-валик вокруг шеи, на плечах меховые
-    купола с тремя костяными когтями, свисающими спереди; сзади широкая накидка из трёх звеньев (физика) с рваным
-    краем; спереди воротник скреплён янтарём в оправе. Тело под накидкой видно — подкладки нет."""
-    ruff = ring_xz(22.4, 25.1, 4.35, 2.75, 1.3, "ruff")
-    cape_low = GP("cape_low", (0, 9.2, 3.6),
-                  [gbox((-6.2, 4.4, 3.25), (6.2, 9.2, 4.0), "cape")]
-                  + [gbox((-6.2 + i * 1.55 + 0.05, 4.4 - ln, 3.3 + 0.01 * i), (-6.2 + (i + 1) * 1.55 - 0.05, 4.45, 3.95 - 0.01 * i), "cape")
-                     for i, ln in enumerate((1.1, 2.0, 0.6, 1.6, 2.2, 0.8, 1.8, 1.0))])
-    cape_mid = GP("cape_mid", (0, 15.6, 3.6), [gbox((-5.8, 9.2, 3.25), (5.8, 15.6, 4.0), "cape")],
-                  children=[phys("phys_cape_low", cape_low)])
-    cape = GP("cape", (0, 23.0, 3.6), [gbox((-5.2, 15.6, 3.2), (5.2, 23.0, 4.05), "cape")],
-              children=[phys("phys_cape_mid", cape_mid)])
+    """Накидка Медовика (п. 4.115): шкура медовика на плечах. Пышный круглый воротник с прядями по краю; на плечах
+    меховые купола с рваным краем; спереди свисают две лапы шкуры с костяными когтями (физика); сзади — широкая
+    накидка складками из трёх звеньев (физика), понизу пряди. Воротник скреплён янтарём в золотой оправе."""
+    ruff = loft_rd([(21.6, 0, 0.1, 4.9, 3.3), (22.2, 0, 0.1, 5.6, 3.95), (23.0, 0, 0.1, 6.0, 4.35), (23.9, 0, 0.2, 6.25, 4.6), (24.8, 0, 0.55, 6.05, 4.7),
+                    (25.7, 0, 1.2, 5.6, 4.35), (26.4, 0, 1.6, 4.8, 3.7)], "ruff")
+    ruff += fur_edge(22.5, 5.6, 3.95, 0.1, 22, 338, 18, 1.8, 0.6, "ruff", flare=0.45, seed=4, dy=0.2)
+    n, w = 9, 12.4 / 9
+
+    def fold(i):
+        return 0.3 * math.sin(i * 1.75 + 0.6) + 0.05 * (i % 2)
+
+    def cloak(y0, y1, hem=False):
+        out = []
+        for i in range(n):
+            a, d, k = -6.2 + w * i, fold(i), 0.004 * i
+            out.append(gbox((a - 0.03, y0 + k, 3.5 + d), (a + w + 0.03, y1 - k, 4.2 + d), "cape"))
+            if hem:
+                L = 1.5 + 0.8 * math.sin(i * 2.4 + 1.0)
+                for s in (-0.27, 0.27):
+                    x = a + w * (0.5 + s)
+                    out += tube([(x, y0 + 0.4, 3.85 + d), (x, y0 - L * 0.5, 4.0 + d), (x + s * 0.4, y0 - L * (1.0 if s < 0 else 0.75), 3.95 + d)], 0.42, 0.1, "cape", step=0.45, seed=i)
+        return out
+    cape_low = GP("cape_low", (0, 9.2, 3.85), cloak(4.2, 9.3, hem=True))
+    cape_mid = GP("cape_mid", (0, 15.8, 3.85), cloak(9.1, 15.9), children=[phys("phys_cape_low", cape_low)])
+    cape = GP("cape", (0, 23.0, 3.85), cloak(15.7, 23.0), children=[phys("phys_cape_mid", cape_mid)])
+    paw = loft_rd([(21.8, -3.3, -3.45, 1.5, 0.7), (19.0, -3.35, -3.5, 1.3, 0.66), (16.4, -3.4, -3.55, 1.2, 0.68)], "paw", sub=2) + sphere(-3.4, 15.4, -3.7, 1.5, "paw", ry=1.25)
+    for i, x in enumerate((-4.35, -3.4, -2.45)):
+        paw += tube([(x, 14.7, -4.5), (x, 13.8, -5.0), (x, 12.9, -4.75)], 0.38, 0.09, "claw", step=0.3, seed=11 + i)
+    paw_r = GP("paw_r", (-3.3, 21.8, -3.3), paw)
     chest = GP("chest_plate", (0, 24, 0), ruff, children=[
-        GP("amber", (0, 22.6, -4.3), round_xy(0, 22.6, -4.35, -4.05, 1.1, 1.0, "trim", st=0.03)
-           + cabochon(0, 22.6, -4.65, -4.3, 0.72, "amber")),
-        phys("phys_cape", cape)])
-    # купол меха на плече: круглый в плане брусок во всю ширину руки и пологий верх — у купола-шара верхний угол
-    # руки (и рукав рубашки) торчал сквозь мех
-    # меховой ком на плече — шар из уровней разной высоты: у брусков round4 и срезов одинаковой ширины уступы
-    # вставали в одни вертикали — полосы-клёпки, бочка
-    paw = sphere(-6.3, 22.7, 0.0, 3.1, "fur", ry=3.25)
-    for i, x in enumerate((-8.0, -6.6, -5.2)):
-        paw += tube([(x, 20.2, -3.0), (x, 19.0, -3.45), (x - 0.05, 18.0, -3.15)], 0.42, 0.1, "claw", seed=11 + i)
-    arm_r = GP("pelt_r", (-5, 22, 0), paw)
+        GP("amber", (0, 22.6, -4.6), oval_xy(0, 22.6, -4.95, -4.0, 1.35, 1.2, "trim", st=0.03) + cabochon(0, 22.6, -5.3, -4.8, 0.95, "amber", 0.8)),
+        phys("phys_cape", cape), phys("phys_paw_r", paw_r), mirror_gp(phys("phys_paw_r", paw_r), "phys_paw_l")])
+    pelt = loft_rd([(19.9, -6.25, 0, 2.7, 2.8), (20.9, -6.35, 0, 3.15, 3.2), (22.4, -6.35, 0, 3.35, 3.4), (23.7, -6.25, 0, 3.1, 3.15), (24.7, -6.1, 0, 2.5, 2.5),
+                    (25.4, -6.0, 0, 1.6, 1.6)], "fur", sub=2)
+    pelt += fur_edge(20.9, 3.0, 3.05, 0, 0, 360, 13, 2.1, 0.6, "fur", flare=0.35, cx=-6.35, seed=6, dy=0.3)
+    arm_r = GP("pelt_r", (-5, 22, 0), pelt)
     armor_model_fit("bruin_mantle", bones_110(chest=chest, arm_r=arm_r), bruin_mantle_skin())
 
 
@@ -14954,158 +15525,154 @@ def armors_110():
 
 
 # --- значки (п. 4.110) ---
-ARMOR_ICONS["arcanist"] = {
-    "helmet": ["................",
-               "...........q....",
-               "..........qq....",
-               "....WWWWWWqWW...",
-               "..WWWWWWWWWWWWW.",
-               ".WWWWWWWWWWWWWW.",
-               ".WWWWWWWWWWWWW..",
-               "..BBBBBBBBBAB...",
-               "..BBBBBBBBBBB...",
-               "................"],
-    "chestplate": ["................",
-                   ".WWWW.WCCW.WWWW.",
-                   "WWWWWTLCCLTWWWWW",
-                   "WWWWWWTCCTWWWWWW",
-                   "WWWWWWWTTWWWWWWW",
-                   ".WWWWWWWWWWWWWW.",
-                   "..WWWWWWWWWWWW..",
-                   "..AAAAAAAAAAAA..",
-                   "..WWWWWW.WWWWW..",
-                   "..WWWWWW.WWWWW..",
-                   "..TTTTTT.TTTTT..",
-                   "................"],
-    "leggings": ["................",
-                 "...LLLLLLLLLL...",
-                 "...KKKKKKKKKK...",
-                 "..PKKKK..KKKKG..",
-                 "..PKKKK..KKKKG..",
-                 "...KKKK..KKKK...",
-                 "...KKKK..KKKK...",
-                 "...KKKK..KKKK...",
-                 "...KKKK..KKKK...",
-                 "...KKKK..KKKK...",
-                 "...KKKK..KKKK..."],
-    "boots": ["................",
-              "................",
-              "................",
-              "..bbbb....bbbb..",
-              "..PPPP....PPPP..",
-              "...PPP....PPP...",
-              "...PPP....PPP...",
-              "..TPPP....PPPT..",
-              "..PPPP....PPPP..",
-              ".PPPPP....PPPPP.",
-              ".SSSSS....SSSSS."],
-}
-ARMOR_ICONS["ash_iron"] = {
-    "helmet": ["................",
-               ".H............H.",
-               ".HH..........HH.",
-               "..H..MMMMMM..H..",
-               "..HHMMMMMMMMHH..",
-               "...MMMMMMMMMM...",
-               "...DDDDDDDDDD...",
-               "...MMddddddMM...",
-               "...MMddddddMM...",
-               "...MMMddddMMM...",
-               "....MM....MM....",
-               "................"],
-    "chestplate": ["H..............H",
-                   ".HMMM......MMMH.",
-                   ".MMMMMTTTTMMMMM.",
-                   ".MMMMMMMMMMMMMM.",
-                   ".TTMMMMEEMMMMTT.",
-                   "..MMMMMEEMMMMM..",
-                   "...MMMMMMMMMM...",
-                   "...TTTTTTTTTT...",
-                   "...MMMMMMMMMM...",
-                   "...TTTTTTTTTT...",
-                   "...MMMMMMMMMM...",
-                   "....MMMMMMMM...."],
-    "leggings": ["................",
-                 "...DDDDDDDDDD...",
-                 "...DDDDTTDDDD...",
-                 "..MMMMM..MMMMM..",
-                 "..TMMMM..MMMMT..",
-                 "..MMMMM..MMMMM..",
-                 "...MMMM..MMMM...",
-                 "..HMMMM..MMMMH..",
-                 "...MMMM..MMMM...",
-                 "...MMMM..MMMM...",
-                 "...MMMM..MMMM...",
-                 "...MMMM..MMMM..."],
-    "boots": ["................",
-              "................",
-              "................",
-              "................",
-              "..TTTT....TTTT..",
-              "..MMMM....MMMM..",
-              "..MMMM....MMMM..",
-              "..MMMM....MMMM..",
-              ".TMMMM....MMMMT.",
-              "MMMMMM....MMMMMM",
-              "SSSSSS....SSSSSS"],
-}
-TROPHY_ICONS = {
-    "frost_antler_helm": ["..A..........A..",
-                          ".AA.A......A.AA.",
-                          ".A..AA....AA..A.",
-                          "..AAA......AAA..",
-                          "...AA......AA...",
-                          "....A.FFFF.A....",
-                          "....FFFFFFFF....",
-                          "...FFFFFFFFFF...",
-                          "..BBBBBIIBBBBB..",
-                          "..BBBBBBBBBBBB..",
-                          "..FF........FF..",
-                          "..FF........FF..",
-                          "...F........F..."],
-    "lynx_hood": ["................",
-                  "...t........t...",
-                  "...E........E...",
-                  "..EpE......EpE..",
-                  "..EpEFFFFFFEpE..",
-                  "...FFFFFFFFFF...",
-                  "..FFFFFFFFFFFF..",
-                  "..RRRRRRRRRRRR..",
-                  "..RRddddddddRR..",
-                  "..RRddddddddRR..",
-                  "..RRRddddddRRR..",
-                  "...RR......RR...",
-                  "....R......R...."],
-    "bruin_mantle": ["................",
-                     "................",
-                     "..FFFRRRRRRFFF..",
-                     ".FFFRRRRRRRRFFF.",
-                     "FFFFRRRAARRRFFFF",
-                     "FFFF.RRAARR.FFFF",
-                     "FcFc.CCCCCC.cFcF",
-                     "....CCCCCCCC....",
-                     "....CCCCCCCC....",
-                     "....CCCCCCCC....",
-                     "....CCCCCCCC....",
-                     "....C.CC.CC.C..."],
-}
 
 
-def icon_mats_110():
-    dark = ([0x05070C] * 5 + [0x0C1220], 1)
-    return {
-        "arcanist": {"W": (WINE, None), "B": (WINE[:-1] + [WINE[3]], 2), "T": (GOLD, None), "A": (TEAL, None),
-                     "C": (CREAM, None), "L": (WINE, 4), "q": (CREAM, None), "K": (CHARCOAL, None), "P": (BROWN, None),
-                     "b": (BROWN[1:] + [0xB07C4C], None),
-                     "G": (BROWN, 1), "S": (SOLE, None)},
-        "ash_iron": {"M": (ASH_IRON, None), "T": (ASH_IRON, 4), "D": (ASH_IRON, 1), "H": (ASH_HORN, None),
-                     "E": (glow_pal(EMBER[2]), 4), "d": dark, "S": (SOLE, None)},
-        "frost_antler_helm": {"A": (ANTLER, None), "F": (FROST_FUR, None), "B": (FROST_FUR, 4), "I": (glow_pal(ICE), 4)},
-        "lynx_hood": {"E": (LYNX_SILVER, 2), "p": (LYNX_PINK, None), "t": (LYNX_DARK, None), "F": (LYNX_SILVER, None),
-                      "R": (LYNX_LIGHT, None), "d": dark},
-        "bruin_mantle": {"F": (HONEY_FUR, None), "R": (HONEY_FUR, 4), "A": (glow_pal(AMBER[4]), 4),
-                         "C": ([mix(c, 0x000000, 0.08) for c in HONEY_FUR], None), "c": (BONE, None)},
-    }
+def horn_icon(ic, pal, pts, r0, r1):
+    """Изогнутый рог для значка: цепочка капсул по сглаженной линии, к концу тоньше."""
+    P = catmull([(x, y, 0.0) for x, y in pts], 14)
+    for i, (a, b) in enumerate(zip(P, P[1:])):
+        r = r0 + (r1 - r0) * i / 12
+        ic.shape(lambda x, y, a=a, b=b, r=r: (pal, None) if capsule(x, y, a[:2], b[:2], r) else None)
+
+
+def fur_fringe(x, amp=0.7, f=2.6, ph=0.0):
+    """Рваный край меха для значка."""
+    return amp * (0.6 * abs(math.sin(x * f + ph)) + 0.4 * abs(math.sin(x * f * 0.53 + 1.3 + ph)))
+
+
+def armor_icon_110(name, armor, part):
+    """Значки Мантии арканиста, Пепельных лат и трофеев зверей (п. 4.115) — плавные формы по новым моделям."""
+    ic, gl = Icon(seed_of(name)), []
+    dark = [0x05070C] * 5 + [0x0C1220]
+    if armor == "arcanist":
+        gold = [0x4A3008, 0x8A5C10, 0xC08A18, 0xE8B828, 0xF8D860, 0xFFF4B0]
+        if part == "helmet":
+            for a, b, r, p in (((11.6, 9.0), (13.2, 3.6), 1.0, CREAM), ((13.0, 4.4), (13.4, 1.6), 0.75, TEAL)):          # перо
+                ic.shape(lambda x, y, a=a, b=b, r=r, p=p: (p, None) if capsule(x, y, a, b, r) else None)
+            ic.shape(lambda x, y: (WINE, None) if oval_at(x, y, 7.3 , 8.0 + 0.12 * (x - 7.3), 6.5, 3.5) else None)
+            ic.shape(lambda x, y: (WINE, None) if circ(x, y, 6.9, 4.4, 0.7) else None)
+            ic.shape(lambda x, y: (WINE, 1) if 10.2 <= y <= 12.2 and abs(x - 8) <= 4.7 else None)
+            ic.shape(lambda x, y: (gold, None) if 11.8 <= y <= 12.7 and abs(x - 8) <= 4.8 else None)
+            ic.shape(lambda x, y: (gold, None) if circ(x, y, 11.6, 10.4, 1.35) else None)
+            ic.shape(lambda x, y: (glow_pal(AMETHYST), 4) if circ(x, y, 11.6, 10.4, 0.8) else None)
+        elif part == "chestplate":
+            ic.shape(lambda x, y: (WINE, None) if 2.0 <= y <= 5.0 and abs(x - 8) <= 3.6 and abs(x - 8) >= 1.6 else None)      # воротник
+            ic.shape(lambda x, y: (WINE, None) if 5.0 <= y <= 11.6 and 4.2 <= abs(x - 8) <= 6.9 else None)
+            ic.shape(lambda x, y: (WINE, None) if 3.0 <= y <= 14.6 and abs(x - 8) <= lerp_pts([(3, 3.8), (9, 3.9), (14.6, 4.5)], y) else None)
+            ic.shape(lambda x, y: (WINE, None) if oval_at(x, y, 8 + math.copysign(5.4, x - 8), 5.3, 2.4, 2.9) else None)
+            ic.shape(lambda x, y: (gold, None) if 7.7 <= y <= 8.3 and 4.0 <= abs(x - 8) <= 7.1 else None)
+            ic.shape(lambda x, y: (WINE, 4) if 9.6 <= y <= 11.8 and 4.1 <= abs(x - 8) <= 7.6 else None)
+            ic.shape(lambda x, y: (gold, None) if 9.1 <= y <= 9.7 and 4.1 <= abs(x - 8) <= 7.5 else None)
+            ic.shape(lambda x, y: (CREAM, None) if 11.8 <= y <= 12.6 and 4.4 <= abs(x - 8) <= 7.3 else None)
+            v = lambda y: lerp_pts([(3.0, 2.6), (9.4, 0.1)], y)
+            ic.shape(lambda x, y: (WINE, 4) if 2.8 <= y <= 9.8 and abs(x - 8) <= v(y) + 1.4 else None)
+            ic.shape(lambda x, y: (gold, None) if 2.8 <= y <= 9.6 and abs(x - 8) <= v(y) + 0.45 else None)
+            ic.shape(lambda x, y: (CREAM, None) if 2.8 <= y <= 9.0 and abs(x - 8) <= v(y) - 0.1 else None)
+            ic.shape(lambda x, y: (TEAL, None) if 10.3 <= y <= 12.2 and abs(x - 8) <= 4.1 else None)
+            for a, b in (((9.8, 11.4), (9.4, 14.8)), ((10.6, 11.4), (11.3, 14.0))):
+                ic.shape(lambda x, y, a=a, b=b: (TEAL, None) if capsule(x, y, a, b, 0.62) else None)
+            ic.shape(lambda x, y: (gold, None) if 14.2 <= y <= 14.9 and abs(x - 8) <= 4.5 and x < 8.6 else None)
+        elif part == "leggings":
+            leg_icon(ic, CHARCOAL, CHARCOAL, BROWN)
+            ic.shape(lambda x, y: (BROWN, None) if 3.6 <= y <= 8.0 and 2.4 <= x <= 5.4 and not (y > 7.4 and (x < 2.9 or x > 4.9)) else None)      # сумка
+            ic.shape(lambda x, y: (BROWN[1:] + [0xB07C4C], None) if 3.4 <= y <= 5.6 - 0.12 * (x - 3.9) ** 2 and 2.3 <= x <= 5.5 else None)
+            ic.shape(lambda x, y: (gold, None) if circ(x, y, 3.9, 5.6, 0.6) else None)
+            ic.shape(lambda x, y: (BROWN, 1) if 5.0 <= y <= 9.0 and 10.9 <= x <= 13.6 else None)                                               # гримуар
+            ic.shape(lambda x, y: (CREAM, None) if 5.4 <= y <= 8.6 and 13.0 <= x <= 13.6 else None)
+            ic.shape(lambda x, y: (gold, None) if circ(x, y, 12.1, 7.0, 0.75) else None)
+            ic.shape(lambda x, y: (gold, None) if abs(x - 12.1) <= 0.25 and 3.4 <= y <= 5.0 else None)
+            ic.shape(lambda x, y: (gold, None) if 0.75 <= math.hypot(x - 8, y - 2.65) <= 1.4 else None)
+        else:
+            boots_shape(ic, BROWN, BROWN[1:] + [0xB07C4C], top=5.0, sole=[0x100804, 0x1C100A, 0x2C180C, 0x3C2414, 0x4C301C, 0x5E3E26], trim_h=2.2)
+            ic.shape(lambda x, y: (BROWN, 1) if 9.2 <= y <= 10.1 and 0.9 <= abs(x - 8) <= 4.9 else None)
+            ic.shape(lambda x, y: (gold, None) if circ(x, y, 8 + math.copysign(3.4, x - 8), 9.65, 0.9) else None)
+    elif armor == "ash_iron":
+        iron = [0x120E14, 0x2E2834, 0x4C4452, 0x6A6070, 0x8C8292, 0xBAB0BE]
+        lt = [0x2E2834, 0x5E5462, 0x8C8292, 0xAEA4B2, 0xCEC6D2, 0xEAE4EC]
+        horn, coal, leather = [0x1A1410, 0x342A20, 0x54442E, 0x78623E, 0xA08654, 0xCCB27C], glow_pal(EMBER[2]), BROWN
+        if part == "helmet":
+            for s in (-1, 1):
+                horn_icon(ic, horn, [(8 + s * 4.6, 7.6), (8 + s * 6.7, 6.6), (8 + s * 7.2, 4.0), (8 + s * 5.9, 1.4)], 1.35, 0.4)
+            for x0, h in ((8.0, 1.0),):
+                horn_icon(ic, horn, [(x0, 3.4), (x0, 2.2), (x0 + 0.2, h)], 0.8, 0.35)
+            helmet_shape(ic, iron, dark, brow=8.6, jaw=2.7)
+            ic.shape(lambda x, y: (lt, None) if oval_at(x, y, 8, 7.7, 5.7, 1.35) else None)
+            for s in (-1, 1):
+                ic.shape(lambda x, y, s=s: (iron, None) if circ(x, y, 8 + s * 5.0, 7.7, 1.35) else None)
+        elif part == "chestplate":
+            for s in (-1, 1):
+                horn_icon(ic, horn, [(8 + s * 6.2, 4.0), (8 + s * 7.3, 2.8), (8 + s * 7.5, 1.0)], 0.95, 0.35)
+            cuirass_shape(ic, iron, leather, leather, iron, bottom=13.6)
+            ic.shape(lambda x, y: (lt, None) if 6.3 <= y <= 6.9 and 3.3 <= abs(x - 8) <= 7.75 else None)
+            ic.shape(lambda x, y: (lt, None) if 8.3 <= y <= 8.9 and 4.4 <= abs(x - 8) <= 7.6 else None)
+            for k in (9.7, 11.7):                                             # края пластин-юбок
+                ic.shape(lambda x, y, k=k: (iron, 1) if k <= y + 0.05 * (x - 8) ** 2 <= k + 0.55 and abs(x - 8) <= 3.9 else None)
+            ic.shape(lambda x, y: (lt, None) if 13.2 <= y <= 13.9 and abs(x - 8) <= 4.0 else None)
+            ic.shape(lambda x, y: (lt, None) if circ(x, y, 8, 6.6, 1.95) else None)
+            ic.shape(lambda x, y: (iron, 1) if circ(x, y, 8, 6.6, 1.5) else None)
+            ic.shape(lambda x, y: (coal, 4) if circ(x, y, 8, 6.6, 1.1) else None)
+        elif part == "leggings":
+            leg_icon(ic, iron, leather, leather)
+            for s in (-1, 1):
+                ic.shape(lambda x, y, s=s: (iron, None) if 0.5 <= s * (x - 8) <= 5.1 and 3.6 <= y <= 8.2 - 0.05 * (s * (x - 8) - 2.7) ** 2 else None)
+                for k in (5.0, 6.4):
+                    ic.shape(lambda x, y, s=s, k=k: (iron, 1) if 0.5 <= s * (x - 8) <= 5.1 and k <= y + 0.05 * (s * (x - 8) - 2.7) ** 2 <= k + 0.45 else None)
+                ic.shape(lambda x, y, s=s: (lt, None) if 0.5 <= s * (x - 8) <= 5.1 and 7.6 <= y + 0.05 * (s * (x - 8) - 2.7) ** 2 <= 8.2 else None)
+                horn_icon(ic, horn, [(8 + s * 2.95, 11.2), (8 + s * 3.3, 10.2), (8 + s * 4.1, 9.2)], 0.75, 0.35)
+            ic.shape(lambda x, y: (lt, None) if circ(x, y, 8, 2.7, 1.65) else None)
+            ic.shape(lambda x, y: (iron, 1) if oval_at(x, y, 8, 2.7, 1.05, 1.02) else None)
+        else:
+            boots_shape(ic, iron, lt, top=5.2, sole=iron, trim_h=0.7)
+            for k in (11.2, 12.4):
+                ic.shape(lambda x, y, k=k: (iron, 1) if k <= y - 0.16 * (abs(x - 8) - 3.4) <= k + 0.45 and 1.4 <= abs(x - 8) <= 6.8 and y < 13.4 else None)
+            for s in (-1, 1):
+                horn_icon(ic, horn, [(8 + s * 3.2, 8.8), (8 + s * 4.6, 8.2), (8 + s * 5.9, 7.0)], 0.85, 0.35)
+    elif armor == "frost_antler_helm":
+        furp = FROST_HIDE
+        white = [0x8C9AAC, 0xB4C0CE, 0xD0DAE4, 0xE6EEF4, 0xF6FAFD, 0xFFFFFF]
+        for s in (-1, 1):
+            for pts, r0, r1 in (([(3.2, 6.6), (5.6, 5.2), (6.7, 3.0), (5.9, 1.0)], 0.95, 0.5), ([(6.0, 4.6), (7.3, 3.9), (7.7, 2.9)], 0.6, 0.4),
+                                ([(4.6, 5.8), (4.5, 4.4), (3.9, 3.4)], 0.6, 0.4)):
+                horn_icon(ic, ANTLER, [(8 + s * x, y) for x, y in pts], r0, r1)
+            for tx, ty in ((5.9, 1.0), (7.7, 2.9), (3.9, 3.4)):
+                ic.shape(lambda x, y, tx=tx, ty=ty, s=s: (glow_pal(ICE), 4) if circ(x, y, 8 + s * tx, ty, 0.65) else None)
+        ic.shape(lambda x, y: (furp, None) if oval_at(x, y, 8, 9.0, 4.7, 4.7) and y <= 9.4 else None)
+        ic.shape(lambda x, y: (furp, None) if 9.0 <= y <= 14.4 - fur_fringe(x, 0.7, 3.1) and 3.1 <= abs(x - 8) <= 5.2 else None)
+        ic.shape(lambda x, y: (dark, 1) if 10.2 <= y <= 13.4 and abs(x - 8) <= 3.2 else None)
+        ic.shape(lambda x, y: (white, None) if oval_at(x, y, 8, 9.3, 6.0, 1.75 + 0.25 * math.sin(x * 3.4)) else None)
+        ic.shape(lambda x, y: (ANTLER, 4) if oval_at(x, y, 8, 9.3, 1.35, 1.6) else None)
+        ic.shape(lambda x, y: (glow_pal(ICE), 4) if oval_at(x, y, 8, 9.3, 0.9, 1.15) else None)
+    elif armor == "lynx_hood":
+        white = [0x8088A0, 0xB4BCCA, 0xD2D8E2, 0xE6EAF0, 0xF4F6FA, 0xFFFFFF]
+        for s in (-1, 1):                                                     # уши
+            tri = lambda x, y, k, s=s: 1.6 <= y <= 6.6 and abs((x - 8) - s * (3.7 + 0.16 * (6.6 - y))) <= k * (y - 1.4) / 5.0
+            ic.shape(lambda x, y, tri=tri: (LYNX_FUR, None) if tri(x, y, 2.0) else None)
+            ic.shape(lambda x, y, tri=tri: ([0x8A6A74, 0xA8848E, 0xC49CA4, 0xDCB6BC, 0xECCCD0, 0xF8E4E6], None) if y >= 3.4 and tri(x, y - 0.6, 1.1) else None)
+            ic.shape(lambda x, y, s=s: (LYNX_DARK, None) if capsule(x, y, (8 + s * 4.5, 2.4), (8 + s * 4.75, 0.8), 0.5) else None)
+        ic.shape(lambda x, y: (LYNX_FUR, None) if oval_at(x, y, 8, 9.2, 5.6, 5.6) else None)
+        ic.shape(lambda x, y: (LYNX_FUR, None) if 9.0 <= y <= 14.2 and abs(x - 8) <= 5.5 else None)
+        for sx, sy in ((5.6, 5.1), (9.3, 4.7), (11.6, 6.3)):                    # пятна на макушке
+            ic.shape(lambda x, y, sx=sx, sy=sy: (LYNX_FUR, 1) if circ(x, y, sx, sy, 0.55) else None)
+        ruff = lambda x, y: oval_at(x, y, 8, 10.4, 5.0, 4.6) or (10.4 <= y <= 14.9 - fur_fringe(x, 1.1, 2.3) and 2.2 <= abs(x - 8) <= lerp_pts([(10.4, 5.0), (13.0, 6.6), (15, 6.0)], y))
+        ic.shape(lambda x, y: (white, None) if ruff(x, y) else None)
+        ic.shape(lambda x, y: (dark, 1) if oval_at(x, y, 8, 11.0, 3.2, 3.5) else None)
+    else:
+        lt = [mix(c, 0xFFE0A0, 0.35) for c in HONEY_FUR]
+        dk = [mix(c, 0x1A0C02, 0.42) for c in HONEY_FUR]
+        ic.shape(lambda x, y: (dk, None) if 4.0 <= y <= 15.2 - fur_fringe(x, 1.7, 2.2) and abs(x - 8) <= lerp_pts([(4.0, 5.0), (15.0, 6.6)], y) else None)      # накидка сзади, темнее
+        for s in (-1, 1):                                                     # меховые купола плеч с рваным краем
+            ic.shape(lambda x, y, s=s: (HONEY_FUR, None) if oval_at(x, y, 8 + s * 5.0, 5.8, 3.0, 3.1) or (5.8 <= y <= 9.9 - fur_fringe(x, 1.5, 2.9, 0.6) and 2.6 <= s * (x - 8) <= 7.9) else None)
+        for s in (-1, 1):                                                     # лапы шкуры с когтями
+            ic.shape(lambda x, y, s=s: (dk, 1) if capsule(x, y, (8 + s * 2.2, 6.0), (8 + s * 2.35, 10.4), 1.65) or circ(x, y, 8 + s * 2.4, 11.0, 2.05) else None)
+            ic.shape(lambda x, y, s=s: (HONEY_FUR, None) if capsule(x, y, (8 + s * 2.2, 6.0), (8 + s * 2.35, 10.4), 1.15) or circ(x, y, 8 + s * 2.4, 10.9, 1.6) else None)
+            for k in (-1.0, 0.0, 1.0):
+                ic.shape(lambda x, y, s=s, k=k: ([mix(c, 0xFFFFFF, 0.35) for c in BONE], 4) if capsule(x, y, (8 + s * 2.4 + k, 12.3), (8 + s * 2.4 + k, 13.6), 0.27) else None)
+        ic.shape(lambda x, y: (lt, None) if oval_at(x, y, 8, 4.4, 4.9, 2.5 + 0.35 * math.sin(x * 3.1)) else None)
+        ic.shape(lambda x, y: (dk, 1) if oval_at(x, y, 8, 3.0, 2.7, 1.0) else None)
+        ic.shape(lambda x, y: (GOLD, None) if circ(x, y, 8, 6.0, 1.75) else None)
+        ic.shape(lambda x, y: (glow_pal(AMBER[4]), 4) if circ(x, y, 8, 6.0, 1.2) else None)
+        gl = [(7, 5, 0xFFFFFF)]
+    ic.render(name, glints=gl)
 
 
 def trophy_material_icons():
@@ -15168,19 +15735,14 @@ def trophy_material_icons():
 
 
 def icons_110():
-    mats = icon_mats_110()
+    """Значки мантии, пепельных лат, трофеев зверей и их добычи (п. 4.110, формы — п. 4.115)."""
     for armor, parts in (("arcanist", ("cap", "mantle", "trousers", "boots")),
                          ("ash_iron", ("helmet", "chestplate", "leggings", "boots"))):
         for slot, part in zip(("helmet", "chestplate", "leggings", "boots"), parts):
-            ic = Icon(seed_of(f"item/{armor}_{part}"))
-            ic.ascii(ARMOR_ICONS[armor][slot], mats[armor])
-            ic.render(f"item/{armor}_{part}")
-    for name, rows in TROPHY_ICONS.items():
-        ic = Icon(seed_of(f"item/{name}"))
-        ic.ascii(rows, mats[name])
-        ic.render(f"item/{name}")
+            armor_icon_110(f"item/{armor}_{part}", armor, slot)
+    for name in ("frost_antler_helm", "lynx_hood", "bruin_mantle"):
+        armor_icon_110(f"item/{name}", name, None)
     trophy_material_icons()
-
 
 
 def gear():
@@ -15726,41 +16288,33 @@ def weapon_item_json(name, kind, parts):
 
 
 def amber_charm_worn(m):
-    """Янтарный амулет надетый (п. 4.111): кожаный шнурок буквой V от плеч к груди, латунный колпачок и капля янтаря."""
-    def B(lo, hi, tex):
-        (x0, y0, z0), (x1, y1, z1) = lo, hi
-        m.box((8 + x0, 16 - y1, 8 + z0), (8 + x1, 16 - y0, 8 + z1), tex)
-    zc0, zc1 = -2.55, -2.3
-    for side in (-1, 1):
-        for i in range(6):
-            t = i / 5
-            cx, cy = side * (2.7 - 2.3 * t), 0.2 + 3.3 * t
-            B((cx - 0.28, cy - 0.3, zc0), (cx + 0.28, cy + 0.32, zc1), "cord")
-    B((-0.55, 3.45, -2.85), (0.55, 4.0, -2.4), "metal")
-    for (y0, y1, w, z) in ((3.95, 4.4, 1.1, 0.0), (4.4, 5.3, 1.6, 0.05), (5.3, 5.9, 1.2, 0.1), (5.9, 6.3, 0.6, 0.15)):
-        B((-w / 2, y0, -3.05 + z), (w / 2, y1, -2.45 - z), "gem")
+    """Янтарный амулет надетый (п. 4.115): кожаный шнурок дугой от плеч, латунный колпачок с бусиной и круглая капля
+    янтаря — светлая в середине."""
+    neck_chain(m, 2.9, 3.35, "cord", n=8, w=0.42, plain=True)
+    disc16(m, (8, 12.55), 0.36, 8 - 2.86, 8 - 2.4, "metal")
+    m.box((7.45, 11.75, 5.05), (8.55, 12.25, 5.7), "metal")
+    full_uv(m.elements[-1])
+    body_oval(m, 5.55, 1.18, 1.5, -2.95, -2.4, "gem", n=9, taper=0.45)
+    body_oval(m, 5.7, 0.8, 1.0, -3.18, -2.6, "gem", n=7, taper=0.4)
 
 
 def amber_charm_assets():
     t = Tex(seed_of("worn_cord"), 16, 16, k=1)
     for y in range(16):
-        for x in range(16):
-            t.fput(x, y, W_HONEY_LEATHER[2] if (x + y) % 3 else W_HONEY_LEATHER[3])
+        for x in range(16):                                                  # витой шнур: косые пряди
+            t.fput(x, y, W_HONEY_LEATHER[max(1, min(4, 3 - y // 7 + (1 if (x + y) % 6 < 2 else 0)))])
     t.save("item/worn_cord")
     t = Tex(seed_of("worn_amber"), 16, 16, k=1)
     for y in range(16):
         for x in range(16):
-            d = min(1.0, ((x - 7.5) ** 2 + (y - 6.5) ** 2) ** 0.5 / 8)
-            t.fput(x, y, mix(AMBER[4], AMBER[2], d))
+            v = max(0.8, min(4.9, 4.7 - 3.6 * math.hypot(x - 7.5, y - 8.5) / 8))
+            i = int(v)
+            t.fput(x, y, mix(AMBER[i], AMBER[min(5, i + 1)], v - i))
     t.save("item/worn_amber")
     worn_model("amber_charm_worn", {"metal": "worn_gold", "gem": "worn_amber", "cord": "worn_cord"}, amber_charm_worn)
     worn_item("amber_charm", "amber_charm", "amber_charm_worn")
     ic = Icon(seed_of("amber_charm"))
-    # шнурок — замкнутая петля ожерелья (полукруг сверху читался ручкой сумочки), капля висит на её нижней точке
-    def cord(x, y, cx=8.0, cy=5.4, rx=6.1, ry=4.5):
-        d = (math.hypot((x - cx) / rx, (y - cy) / ry) - 1) * min(rx, ry)
-        return -0.85 <= d <= 0.05
-    ic.shape(lambda x, y: (W_HONEY_LEATHER, None) if cord(x, y) else None)
+    necklace_icon(ic, W_HONEY_LEATHER, 0.0)
     ic.shape(lambda x, y: (GOLD, None) if ((x - 8) / 1.5) ** 2 + ((y - 10.2) / 1.0) ** 2 <= 1 else None)
     ic.shape(lambda x, y: (AMBER, None) if ((x - 8) / 2.6) ** 2 + ((y - 12.9) / 2.8) ** 2 <= 1 else None)
     ic.render("item/amber_charm", glints=[(7, 12, 0xFFFFFF)])

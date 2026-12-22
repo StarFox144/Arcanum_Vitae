@@ -10,6 +10,9 @@
   "perspectives": {
     "head": {
       "parent": "arcanum:item/step_ring_worn"
+    },
+    "none": {
+      "parent": "arcanum:item/step_ring_worn_left"
     }
   }
 }

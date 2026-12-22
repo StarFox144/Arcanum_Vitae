@@ -41,7 +41,11 @@ for spec in os.environ["MOBS"].split(","):
     fq = []
     name, _, skin = spec.partition(":")
     skin = skin or ea.SKINS.get(name, [name])[0]
-    data = json.loads((pathlib.Path(os.environ.get("SRCDIR", str(ea.MOBS[0]))) / f"{name}.json").read_text(encoding="utf-8"))  # SRCDIR: tools/geo_src — оружие (п. 4.107)
+    # оружие и броня (п. 4.107, 4.115) лежат в tools/geo_src и textures/geo; SRCDIR и TEXDIR — взять из других папок
+    gear = not (pathlib.Path(ea.MOBS[0]) / f"{name}.json").exists()
+    src = pathlib.Path(os.environ.get("SRCDIR") or (pathlib.Path("tools/geo_src").resolve() if gear else ea.MOBS[0]))
+    texdir = pathlib.Path(os.environ.get("TEXDIR") or (pathlib.Path("src/main/resources/assets/arcanum/textures/geo").resolve() if gear else ea.MOBS[1]))
+    data = json.loads((src / f"{name}.json").read_text(encoding="utf-8"))
     tw, th = data["texture"]
     quads = []
     for part in data["parts"]:
@@ -70,7 +74,7 @@ for spec in os.environ["MOBS"].split(","):
     bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
     bsdf.inputs["Roughness"].default_value = 0.8
     tex = nt.nodes.new("ShaderNodeTexImage")
-    tex.image = bpy.data.images.load(str(pathlib.Path(os.environ.get("TEXDIR", str(ea.MOBS[1]))) / f"{skin}.png"), check_existing=False)
+    tex.image = bpy.data.images.load(str(texdir / f"{skin}.png"), check_existing=False)
     tex.interpolation = "Closest"
     nt.links.new(tex.outputs[0], bsdf.inputs["Base Color"])
     nt.links.new(tex.outputs[1], bsdf.inputs["Alpha"])
@@ -109,7 +113,24 @@ for spec in os.environ["MOBS"].split(","):
         nt.links.new(nt.nodes.new("ShaderNodeBsdfTransparent").outputs[0], mix.inputs[1])
         nt.links.new(em.outputs[0], mix.inputs[2])
         nt.links.new(mix.outputs[0], out_n.inputs[0])
+    if os.environ.get("BODY") == "1":  # п. 4.115: броня на манекене — тело игрока ровным цветом, глаза на лице
+        bodies = [((-4, 24, -4), (4, 32, 4), 0), ((-4, 12, -2), (4, 24, 2), 1), ((-8, 12, -2), (-4, 24, 2), 1), ((4, 12, -2), (8, 24, 2), 1),
+                  ((-4, 0, -2), (0, 12, 2), 1), ((0, 0, -2), (4, 12, 2), 1), ((-3, 27, -4.03), (-1, 28, -3.9), 2), ((1, 27, -4.03), (3, 28, -3.9), 2)]
+        bodies = [b for i, b in enumerate(bodies) if str(i) not in os.environ.get("BODYHIDE", "1;2;3;4;5").split(";")]   # торс, руки и ноги под бронёй скрыты
+        first = len(bm.faces)
+        bm.faces.ensure_lookup_table()
+        for (x0, y0, z0), (x1, y1, z1), mi in bodies:
+            P = [Vector((x, z, y)) / 16 for x in (x0, x1) for y in (y0, y1) for z in (z0, z1)]
+            vs = [bm.verts.new(q) for q in P]
+            for idx in ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)):
+                bm.faces.new([vs[i] for i in idx]).material_index = mi + 1
+        bm.to_mesh(me)
     me.materials.append(mat)
+    for col in ((0.62, 0.40, 0.28, 1), (0.25, 0.42, 0.42, 1), (0.05, 0.04, 0.12, 1)):
+        bmat = bpy.data.materials.new("body")
+        bmat.use_nodes = True
+        bmat.node_tree.nodes["Principled BSDF"].inputs[0].default_value = col
+        me.materials.append(bmat)
     obj = bpy.data.objects.new(name, me)
     bpy.context.scene.collection.objects.link(obj)
     sc = bpy.context.scene

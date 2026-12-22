@@ -50,9 +50,13 @@ SKIP = {"creeping_slime", "slime_bubble", "slime_tendril", "mother_of_slime", "s
         "prism_jelly", "mire_lurker"}  # п. 4.101: стеклянная медуза и студенистый тинник — полупрозрачные  # голоса Хора (п. 4.85) — полупрозрачные, светятся  # девы из студня (п. 4.82) — тоже полупрозрачные
 
 
+FURRY = {"frost_antler_helm", "lynx_hood", "bruin_mantle"}  # п. 4.115: мех из множества мелких прядей
+
+
 def geckolib(name):
     """Моб рисуется GeckoLib — у него развёртка по граням из GenGeo (face_uv), а не коробкой ModelPart."""
-    return (ab.RES / "geo" / "entity" / f"{name}.geo.json").exists() or (ab.RES / "geo" / "item" / f"{name}.geo.json").exists()
+    # п. 4.115: и броня — без неё тени лат запекались по коробочной раскладке и ложились на соседние грани швами
+    return any((ab.RES / "geo" / kind / f"{name}.geo.json").exists() for kind in ("entity", "item", "armor"))
 
 
 def cube_quads(c, tw, th, ceil_uv=False):
@@ -157,7 +161,9 @@ def bake_model(name, where=MOBS):
     # 256 лучей и шаг 1/16 (п. 4.65): при 64 лучах затенение выходило зернистым, а округление до 1/8 превращало
     # зерно в рябь из отдельных пикселей — она мерцала на броне и оружии. Размывать нельзя: смешались бы острова UV.
     ao = ab._bake_pass(obj, img, "ao", ["skin"], 256)[..., 0]
-    depth = 0.3 if armor or name.startswith("golem_") else 0.5  # на броне тень мягче: пластины чистые, без грязи в стыках
+    # на броне тень мягче: пластины чистые, без грязи в стыках; на мехе — едва: каждая прядь накрывает соседнюю, и при
+    # обычной силе тень ложилась тёмной кладкой, а белая опушка серела (п. 4.115)
+    depth = 0.16 if name in FURRY else 0.3 if armor or name.startswith("golem_") else 0.5
     shade = np.round((1 - depth * (1 - np.clip(ao, 0, 1))) * 16) / 16
     if where is GEAR and shade.shape[0] % 2 == 0 and shade.shape[1] % 2 == 0:
         # снаряжение (п. 4.66): тень — по пикселям модели (2×2 текселя), как и сама текстура

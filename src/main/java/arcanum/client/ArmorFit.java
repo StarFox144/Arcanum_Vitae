@@ -47,13 +47,15 @@ public final class ArmorFit {
         // брони (GenArt armor_bones); иначе скин проглядывал в щели между пластинами и у шеи, на любом скине
         var p = event.getEntity();
         PlayerModel<AbstractClientPlayer> m = event.getRenderer().getModel();
-        // капюшон Мантии Пустоты и шлем Эфирной стали открытые (п. 4.70, 4.73): лицо и второй слой скина видны
+        // капюшон Мантии Пустоты и шлем Эфирной стали открытые (п. 4.70, 4.73): лицо видно
         if (ours(p, EquipmentSlot.HEAD) && !openHood(p)) {
             m.hat.visible = false;
             m.head.visible = false;
         }
-        // п. 4.110: капюшон рыси и венец открывают лицо, но второй слой скина (пряди) торчал из-за круглого колпака
-        if (p.getItemBySlot(EquipmentSlot.HEAD).getItem() instanceof arcanum.gear.GeoArmorItem g && g.hidesHat) {
+        // п. 4.110: капюшон рыси и венец открывают лицо, но второй слой скина (пряди) торчал из-за круглого колпака;
+        // п. 4.115: шлемы Эфирной стали и Звёздного серебра и капюшон Пустоты теперь тоже круглые
+        var helm = p.getItemBySlot(EquipmentSlot.HEAD).getItem();
+        if (helm instanceof arcanum.gear.GeoArmorItem g ? g.hidesHat : openHood(p)) {
             m.hat.visible = false;
         }
         if (coversBody(p)) {
