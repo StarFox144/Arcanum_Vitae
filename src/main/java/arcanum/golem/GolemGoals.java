@@ -38,6 +38,8 @@ final class GolemGoals {
         private int nextSearch = -1;
         private int timeout;
         private int wait;
+        /** На каком тике ожидания начать анимацию дела, чтобы её ключевой кадр пришёлся на {@link #act}. */
+        private int cue;
         private boolean done;
 
         Task(GolemEntity golem) {
@@ -53,6 +55,12 @@ final class GolemGoals {
         abstract boolean valid(ServerLevel level);
 
         abstract void act(ServerLevel level);
+
+        /** Анимация дела (BossAnims.SPECS, п. 4.113); null — без неё. */
+        @Nullable
+        String motion() {
+            return "take";
+        }
 
         /** Цель так и не достигнута (нет пути или истекло время). */
         void gaveUp() {}
@@ -105,9 +113,14 @@ final class GolemGoals {
                 golem.getNavigation().stop();
                 if (wait < 0) {
                     wait = GolemMath.workDelay(golem.isDrained());
+                    cue = Math.min(wait, arcanum.boss.BossAnims.lead(golem, GolemEntity.WORK_KEY));
                 } else if (wait-- == 0 && golem.level() instanceof ServerLevel level) {
                     act(level);
                     done = true;
+                }
+                if (wait == cue && !done && motion() != null) {
+                    golem.motion(motion());
+                    cue = -2; // один раз
                 }
             } else if (golem.getNavigation().isDone() && timeout % 10 == 0) {
                 path();
@@ -164,6 +177,11 @@ final class GolemGoals {
         }
 
         @Override
+        String motion() {
+            return "reap";
+        }
+
+        @Override
         void act(ServerLevel level) {
             BlockState state = level.getBlockState(crop);
             if (!(state.getBlock() instanceof CropBlock c) || !c.isMaxAge(state)) return;
@@ -185,7 +203,6 @@ final class GolemGoals {
             }
             if (!planted) planted = !inv.removeItemType(seed, 1).isEmpty();
             level.destroyBlock(crop, false, golem);
-            golem.swingArms();
             if (planted) level.setBlockAndUpdate(crop, c.getStateForAge(0));
             for (ItemStack d : drops) {
                 if (d.isEmpty()) continue;
@@ -375,6 +392,11 @@ final class GolemGoals {
         }
 
         @Override
+        String motion() {
+            return "give";
+        }
+
+        @Override
         void act(ServerLevel level) {
             IItemHandler h = handler(level);
             if (h == null) return;
@@ -386,7 +408,6 @@ final class GolemGoals {
                     inv.setItem(i, ItemHandlerHelper.insertItemStacked(h, s, false));
                 }
             }
-            golem.swingArms();
             golem.overflow = false;
             if (seal != null && seal.equals(golem.deliverTo)) golem.deliverTo = null;
             if (golem.hasCargo()) golem.storeCooldownUntil = golem.tickCount + (golem.core() == GolemCore.PORTER ? 20 : 100);
@@ -537,7 +558,6 @@ final class GolemGoals {
                 left -= taken.getCount();
             }
             if (!inv.isEmpty()) {
-                golem.swingArms();
                 golem.deliverTo = forRequest;
             }
         }

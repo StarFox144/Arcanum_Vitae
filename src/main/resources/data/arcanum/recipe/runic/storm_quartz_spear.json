@@ -1,0 +1,28 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:artifacts/ore_weapons",
+  "ether": 18,
+  "crystals": {
+    "arcanum:telum": 1,
+    "arcanum:potentia": 1
+  },
+  "pattern": [
+    "  Q",
+    " C ",
+    "R  "
+  ],
+  "key": {
+    "Q": {
+      "item": "arcanum:storm_quartz"
+    },
+    "C": {
+      "item": "minecraft:copper_ingot"
+    },
+    "R": {
+      "tag": "c:rods/wooden"
+    }
+  },
+  "result": {
+    "id": "arcanum:storm_quartz_spear"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:artifacts/ore_weapons",
+  "ether": 12,
+  "crystals": {
+    "arcanum:tutela": 1,
+    "arcanum:motus": 1
+  },
+  "pattern": [
+    " S ",
+    "SAS",
+    " G "
+  ],
+  "key": {
+    "S": {
+      "item": "minecraft:string"
+    },
+    "A": {
+      "item": "arcanum:amber"
+    },
+    "G": {
+      "item": "minecraft:gold_nugget"
+    }
+  },
+  "result": {
+    "id": "arcanum:amber_charm"
+  }
+}

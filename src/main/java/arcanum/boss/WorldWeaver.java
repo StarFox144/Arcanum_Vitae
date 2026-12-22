@@ -1100,6 +1100,7 @@ public class WorldWeaver extends Monster implements ArenaBoss, GeoEntity {
         bar.removeAllPlayers();
         if (!wasAlive || !(level() instanceof ServerLevel level)) return;
         spawnAtLocation(new ItemStack(Reg.WORLD_THREAD.get()));
+        spawnAtLocation(new ItemStack(Reg.NEEDLE_RAPIER.get())); // п. 4.112: трофей
         clearField(level);
         threads.clear();
         snares.clear();

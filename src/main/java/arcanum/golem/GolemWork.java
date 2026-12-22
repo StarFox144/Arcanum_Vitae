@@ -161,7 +161,6 @@ public final class GolemWork {
             }
             golem.supplyWanted = null;
             golem.idle = false; // взятое — для работы, а не обратно на склад
-            golem.swingArms();
         }
 
         @Override
@@ -277,6 +276,11 @@ public final class GolemWork {
         }
 
         @Override
+        String motion() {
+            return "chop";
+        }
+
+        @Override
         void act(ServerLevel level) {
             List<BlockPos> logs = tree(level, base);
             if (logs.isEmpty()) return;
@@ -285,7 +289,6 @@ public final class GolemWork {
                 stow(level, golem, base, Block.getDrops(state, level, p, level.getBlockEntity(p), golem, golem.tool()));
                 level.destroyBlock(p, false, golem);
             }
-            golem.swingArms();
             if (!replant(level, golem, base) && golem.plantSpots.size() < GolemMath.PLANT_SPOTS && !golem.plantSpots.contains(base)) {
                 golem.plantSpots.add(base);
             }
@@ -334,10 +337,14 @@ public final class GolemWork {
         }
 
         @Override
+        String motion() {
+            return "plant";
+        }
+
+        @Override
         void act(ServerLevel level) {
             replant(level, golem, spot);
             golem.plantSpots.remove(spot);
-            golem.swingArms();
         }
     }
 
@@ -431,6 +438,11 @@ public final class GolemWork {
         }
 
         @Override
+        String motion() {
+            return culling ? "strike" : "feed";
+        }
+
+        @Override
         void act(ServerLevel level) {
             if (animal == null || !animal.isAlive()) return;
             if (culling) {
@@ -441,7 +453,6 @@ public final class GolemWork {
             if (slot < 0 || !ready(animal)) return;
             golem.getInventory().getItem(slot).shrink(1);
             animal.setInLove(null);
-            golem.swingArms();
         }
     }
 
@@ -501,11 +512,15 @@ public final class GolemWork {
         }
 
         @Override
+        String motion() {
+            return "sweep";
+        }
+
+        @Override
         void act(ServerLevel level) {
             int slot = slotOf(golem.getInventory(), s -> s.is(Reg.PURIFYING_SALT.get()));
             if (slot < 0 || !Corruption.cleanse(level, block)) return;
             golem.getInventory().getItem(slot).shrink(1);
-            golem.swingArms();
             level.sendParticles(ParticleTypes.WHITE_ASH, block.getX() + 0.5, block.getY() + 1.0, block.getZ() + 0.5, 20, 0.35, 0.2, 0.35, 0.02);
             level.playSound(null, block, SoundEvents.SAND_PLACE, SoundSource.BLOCKS, 0.8f, 1.4f);
         }
@@ -624,6 +639,11 @@ public final class GolemWork {
         }
 
         @Override
+        String motion() {
+            return pour ? "pour" : "toss";
+        }
+
+        @Override
         void act(ServerLevel level) {
             if (!(level.getBlockEntity(crucible) instanceof CrucibleBlockEntity be)) return;
             SimpleContainer inv = golem.getInventory();
@@ -633,7 +653,6 @@ public final class GolemWork {
                 inv.setItem(slot, new ItemStack(Items.BUCKET));
                 be.addWater(CrucibleBlockEntity.MAX_WATER);
                 level.playSound(null, crucible, SoundEvents.BUCKET_EMPTY, SoundSource.BLOCKS, 1f, 1f);
-                golem.swingArms();
                 return;
             }
             for (int i = 0; i < inv.getContainerSize(); i++) {
@@ -648,7 +667,6 @@ public final class GolemWork {
                 if (owner != null) item.setThrower(owner);
                 item.setPickUpDelay(600); // чтобы Подборщик не унёс его из тигля
                 level.addFreshEntity(item);
-                golem.swingArms();
                 return;
             }
         }

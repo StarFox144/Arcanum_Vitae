@@ -1078,6 +1078,7 @@ public class ThresholdGuardian extends Monster implements Construct, Echo, GeoEn
         level.playSound(null, blockPosition(), SoundEvents.RESPAWN_ANCHOR_DEPLETE.value(), SoundSource.HOSTILE, 2f, 0.5f);
         if (echo) return;
         spawnAtLocation(new ItemStack(Reg.THRESHOLD_HEART.get()));
+        spawnAtLocation(new ItemStack(Reg.THRESHOLD_SPEAR.get())); // п. 4.112: трофей
         Set<ServerPlayer> winners = new HashSet<>(bar.getPlayers());
         for (Player p : level.getEntitiesOfClass(Player.class, new AABB(home()).inflate(48))) {
             if (p instanceof ServerPlayer sp) winners.add(sp);

@@ -63,6 +63,13 @@ def translate(t):
 
 # Виды: оружие и посохи — по диагонали (рукоять слева внизу), чуть повёрнуты, чтобы был виден объём; броня — вполоборота.
 VIEW_DIAGONAL = rz(-45) @ rx(12) @ ry(205)
+# п. 4.111: лук — как ванильный значок: плечи из верхнего левого угла в нижний правый, тетива к зрителю справа снизу
+VIEW_BOW = rz(45) @ rx(8) @ ry(195)
+# п. 4.112: кистень — круче к зрителю, чтобы в раструбе колокола было видно тёмное нутро (иначе — факел или воронка)
+VIEW_FLAIL = rz(-45) @ rx(40) @ ry(205)
+WEAPONS_111 = ("luminite_dagger", "storm_quartz_spear", "blightglass_scythe", "ash_iron_hammer", "amber_pickaxe", "amber_axe",
+               "amber_shovel")
+TROPHIES_112 = ("threshold_spear", "jelly_whip", "toll_flail", "needle_rapier")  # трофеи боссов (п. 4.112)
 
 
 # ---------- текстуры ----------
@@ -197,11 +204,13 @@ class GeoModel:
             name = self.parent[name]
         return False
 
-    def faces(self, t, roots=None, spread=None):
+    def faces(self, t, roots=None, spread=None, skip=None):
         mats = bone_matrices(self.bones, self.anim, t, spread)
         out = []
         for b in self.bones:
             if roots and not self.under(b["name"], roots):
+                continue
+            if skip and self.under(b["name"], skip):   # п. 4.111: стрела лука на значке не нужна
                 continue
             m = mats[b["name"]]
             for c in b.get("cubes", []):
@@ -405,9 +414,9 @@ def pulse(f):
 
 # ---------- предметы ----------
 
-def geo_icon(kind, model_name, item, view, roots=None, spread=None):
+def geo_icon(kind, model_name, item, view, roots=None, spread=None, skip=None):
     m = GeoModel(kind, model_name)
-    faces = m.faces(0.0, roots, spread)  # неподвижная поза: края не «прыгают» от кадра к кадру
+    faces = m.faces(0.0, roots, spread, skip)  # неподвижная поза: края не «прыгают» от кадра к кадру
     fit = fit_for([np.concatenate([fc.corners for fc in faces])], view)
     frames = []
     for f in range(FRAMES):
@@ -507,8 +516,17 @@ def main():
         for kind in ("sword", "pickaxe", "axe", "shovel"):
             name = f"{prefix}_{kind}"
             geo_icon("item", name, name, VIEW_DIAGONAL)
+    weapon_icons_111()
     staff_icons()
     print("значки из моделей: 12 инструментов, 35 посохов + 5 сердечников; анимированных силуэтов:", shiny_icons())
+
+
+def weapon_icons_111():
+    for name in WEAPONS_111:
+        geo_icon("item", name, name, VIEW_DIAGONAL)
+    geo_icon("item", "prismatite_bow", "prismatite_bow", VIEW_BOW, skip={"arrow"})
+    for name in TROPHIES_112:
+        geo_icon("item", name, name, VIEW_FLAIL if name == "toll_flail" else VIEW_DIAGONAL)
 
 
 def armor_only():
@@ -518,4 +536,7 @@ def armor_only():
 
 
 if __name__ == "__main__":
-    armor_only() if "--armor" in sys.argv else main()
+    if "--weapons" in sys.argv:
+        weapon_icons_111()
+    else:
+        armor_only() if "--armor" in sys.argv else main()

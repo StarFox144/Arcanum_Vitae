@@ -23,9 +23,12 @@ public final class DebugShots {
 
     /** Снимки отклика мира по времени: имя → момент (мс); снимаются сразу после кадра, а не в тике (п. 4.55). */
     private static final java.util.Map<String, Long> fxQueue = new java.util.LinkedHashMap<>();
+    /** Отрисованных кадров всего: в фоне кадр идёт 1,5–4 с, и сцена по часам обгоняет камеру (п. 4.113). */
+    static long frames;
 
     @SubscribeEvent
     static void onFrame(net.neoforged.neoforge.client.event.RenderFrameEvent.Post event) {
+        frames++;
         if (fxQueue.isEmpty()) return;
         long now = net.minecraft.Util.getMillis();
         var it = fxQueue.entrySet().iterator();
@@ -52,7 +55,24 @@ public final class DebugShots {
         if (ticks == 60 && SCREEN.equals("weave")) WeaveScreen.openDemo(mc.player.blockPosition());
         if (ticks == 60 && SCREEN.equals("mobs")) showMobs(mc);
         if (ticks == 60 && SCREEN.equals("breach")) showBreach(mc);
-        if (ticks == 60 && SCREEN.equals("golems")) showGolems(mc);
+        if (SCREEN.equals("atlas")) { // п. 4.113: сколько стоит тик атласа — со всеми значками и только с видимыми
+            if (ticks < 100) return;
+            for (int k = 0; k < 2; k++) {
+                IconMotion.off = k == 0;
+                IconMotion.moved = IconMotion.still = 0;
+                long t0 = System.nanoTime();
+                for (int i = 0; i < 20; i++) mc.getTextureManager().tick();
+                ArcanumMod.LOG.info("Arcanum debug: atlas {} — {} ms per tick, icons moved {} still {}", k == 0 ? "vanilla" : "seen only",
+                        String.format("%.2f", (System.nanoTime() - t0) / 20e6), IconMotion.moved / 20, IconMotion.still / 20);
+            }
+            IconMotion.off = false;
+            finish("atlas");
+            return;
+        }
+        if (SCREEN.equals("golems")) {
+            if (ticks >= 60) DebugGolems.tick(mc, ticks - 60);
+            return;
+        }
         if (ticks == 60 && SCREEN.startsWith("seal")) showSeals(mc, SCREEN.equals("seal_menu"));
         if (ticks == 60 && SCREEN.equals("ores")) showOres(mc);
         if (ticks == 60 && SCREEN.equals("forge")) showForge(mc);
@@ -333,6 +353,12 @@ public final class DebugShots {
             }
             return;
         }
+        if (SCREEN.equals("weapons")) { // п. 4.111: новое оружие — хват, удары по фазам, лук, бросок копья, удар молота
+            if (ticks == 60) weaponsSetup(mc);
+            int k = ticks - 100;
+            for (String[] step : WEAPONS) if (Integer.parseInt(step[0]) == k) weaponsStep(mc, step[1]);
+            return;
+        }
         if (SCREEN.equals("hands")) {
             // Как держат и бьют посохом и оружием (п. 4.52): от первого лица и спереди (F5), игра замедлена до 2 тиков
             // в секунду — взмах (6 тиков) снимается покадрово.
@@ -436,6 +462,10 @@ public final class DebugShots {
         }
         if (SCREEN.equals("starsilver")) {
             DebugHold.tickStar(mc, ticks - 60);
+            return;
+        }
+        if (SCREEN.equals("weapons_tp")) { // п. 4.111: манекен с новым оружием рядом с ванильным, сбоку и вполоборота
+            DebugHold.tickWeapons(mc, ticks - 60);
             return;
         }
         if (SCREEN.equals("armor110")) {
@@ -1348,45 +1378,6 @@ public final class DebugShots {
                     mob.setYHeadRot(180f);
                     mob.setYBodyRot(180f);
                 }
-            }
-        });
-    }
-
-    /**
-     * Големы всех шести тел в ряд (без ИИ, чтобы стояли), за ними — их Пустые оболочки: та же площадка под светокамнем,
-     * что и у мобов. Голем из соломы поднимает руки — проверка анимации удара.
-     */
-    private static void showGolems(Minecraft mc) {
-        var server = mc.getSingleplayerServer();
-        if (server == null || mc.player == null) return;
-        var uuid = mc.player.getUUID();
-        server.execute(() -> {
-            var sp = server.getPlayerList().getPlayer(uuid);
-            if (sp == null) return;
-            var level = sp.serverLevel();
-            level.setDayTime(6000);
-            var base = net.minecraft.core.BlockPos.containing(sp.getX() + 64, 240, sp.getZ());
-            for (int dx = -6; dx <= 6; dx++) for (int dz = -6; dz <= 5; dz++) {
-                level.setBlockAndUpdate(base.offset(dx, 0, dz), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
-                level.setBlockAndUpdate(base.offset(dx, 5, dz), net.minecraft.world.level.block.Blocks.GLOWSTONE.defaultBlockState());
-            }
-            sp.teleportTo(level, base.getX() + 0.5, base.getY() + 1, base.getZ() - 4.5, 0f, 20f);
-            var materials = arcanum.golem.GolemMaterial.values();
-            for (int i = 0; i < materials.length; i++) {
-                int x = base.getX() + (2 - i) * 2;
-                var golem = arcanum.core.Reg.GOLEM.get().create(level);
-                if (golem == null) continue;
-                var home = new net.minecraft.core.BlockPos(x, base.getY() + 1, base.getZ());
-                golem.moveTo(x + 0.5, base.getY() + 1, base.getZ() + 0.5, 180f, 0f);
-                golem.setup(materials[i], arcanum.golem.GolemCore.values()[i % 3], null, home);
-                golem.setNoAi(true);
-                golem.setYHeadRot(180f);
-                golem.setYBodyRot(180f);
-                level.addFreshEntity(golem);
-                if (i == 0) golem.swingArms();
-                var shell = arcanum.core.Reg.GOLEM_SHELLS.get(materials[i]).get().defaultBlockState()
-                        .setValue(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING, net.minecraft.core.Direction.NORTH);
-                level.setBlockAndUpdate(new net.minecraft.core.BlockPos(x, base.getY() + 1, base.getZ() + 3), shell);
             }
         });
     }
@@ -2920,6 +2911,235 @@ public final class DebugShots {
             ArcanumMod.LOG.info("Arcanum debug: hands done");
             done = true;
         }
+    }
+
+    /** -PdebugArg=trophies (п. 4.112): вместо оружия п. 4.111 — трофеи боссов, их удары и приёмы (объявлен до WEAPONS). */
+    private static final boolean TROPHIES = System.getProperty("arcanum.debugArg", "").equals("trophies");
+    private static final String[][] WEAPONS = weaponsPlan();
+
+    /**
+     * Сцена weapons (п. 4.111): в слотах 0–8 кинжал, копьё, коса, молот, лук, янтарные кирка, топор, лопата и железный
+     * меч для сравнения. Каждый — в руке и удар покадрово (поза заморожена); лук натянут на половину и полностью;
+     * затем настоящие действия (клавиша «использовать» зажата — сервер тоже их видит): выстрел, бросок, удар о землю;
+     * брошенные копья — висящее сбоку и воткнутое; от третьего лица спереди.
+     */
+    private static String[][] weaponsPlan() {
+        if (TROPHIES) return trophiesPlan();
+        java.util.List<String[]> plan = new java.util.ArrayList<>();
+        int t = 0;
+        String[][] items = {{"0", "STAB", "dagger"}, {"1", "THRUST", "spear"}, {"2", "REAP", "scythe"}, {"3", "SLAM", "hammer"},
+                {"4", "", "bow"}, {"5", "TOOL", "amber_pick"}, {"6", "CHOP", "amber_axe"}, {"7", "", "amber_shovel"}, {"8", "", "iron_sword"}};
+        float[] ps = {0.15f, 0.35f, 0.55f, 0.8f};
+        // -PdebugArg=actions — только настоящие действия (лук, бросок, удар о землю) и вид спереди, без покадровых поз
+        if (System.getProperty("arcanum.debugArg", "").equals("actions")) items = new String[0][];
+        for (String[] it : items) {
+            plan.add(new String[]{String.valueOf(t), "slot " + it[0]});
+            t += 14; // предмет поднимается в руку (при 2 тиках в секунду — дольше)
+            plan.add(new String[]{String.valueOf(t), "shot wfp_" + it[2]});
+            t += 1;
+            if (it[1].isEmpty()) continue;
+            for (int i = 0; i < ps.length; i++) {
+                plan.add(new String[]{String.valueOf(t), "pose " + it[1] + " " + ps[i]});
+                t += 3;
+                plan.add(new String[]{String.valueOf(t), "shot wfp_" + it[2] + "_" + i});
+                t += 1;
+            }
+            plan.add(new String[]{String.valueOf(t), "unpose"});
+            t += 3;
+        }
+        String[][] rest = {
+                {"0", "slot 4"}, {"4", "bowpull 0.5"}, {"7", "shot wfp_bow_half"}, {"8", "bowpull 1"}, {"11", "shot wfp_bow_full"},
+                {"12", "bowpull -1"},
+                {"14", "hold"}, {"22", "shot wfp_bow_draw_a"}, {"36", "shot wfp_bow_draw_b"}, {"37", "release"}, {"39", "shot wfp_bow_arrow_a"},
+                {"41", "shot wfp_bow_arrow_b"},
+                {"46", "slot 1"}, {"52", "hold"}, {"62", "shot wfp_spear_aim"}, {"63", "release"}, {"65", "shot wfp_spear_fly_a"},
+                {"68", "shot wfp_spear_fly_b"},
+                {"74", "slot 3"}, {"80", "hold"}, {"92", "shot wfp_hammer_charge"}, {"93", "release"}, {"94", "shot wfp_slam_a"},
+                {"96", "shot wfp_slam_b"}, {"99", "shot wfp_slam_c"},
+                {"104", "spears"}, {"110", "shot wspears_a"}, {"111", "look_down"}, {"114", "shot wspears_b"}, {"115", "look_level"}, {"116", "unspears"},
+                {"118", "front"}, {"119", "slot 0"}, {"125", "shot wtp_dagger"}, {"126", "pose STAB 0.4"}, {"129", "shot wtp_dagger_stab"},
+                {"130", "unpose"}, {"131", "slot 1"}, {"137", "shot wtp_spear"}, {"138", "pose THRUST 0.45"}, {"141", "shot wtp_spear_thrust"},
+                {"142", "unpose"}, {"143", "slot 2"}, {"149", "shot wtp_scythe"}, {"150", "pose REAP 0.45"}, {"153", "shot wtp_scythe_reap"},
+                {"154", "unpose"}, {"155", "slot 3"}, {"161", "shot wtp_hammer"}, {"162", "pose SLAM 0.3"}, {"165", "shot wtp_hammer_raise"},
+                {"166", "pose SLAM 0.6"}, {"169", "shot wtp_hammer_slam"}, {"170", "unpose"}, {"171", "slot 4"}, {"177", "shot wtp_bow"},
+                {"178", "slot 6"}, {"184", "shot wtp_amber_axe"}, {"186", "done"}};
+        for (String[] r : rest) plan.add(new String[]{String.valueOf(t + Integer.parseInt(r[0])), r[1]});
+        return plan.toArray(new String[0][]);
+    }
+
+    /**
+     * Трофеи боссов (п. 4.112): копьё, хлыст, кистень, игла в слотах 0–3 — каждый в руке и удар покадрово; затем
+     * настоящие приёмы (клавиша «использовать»): разлом копья, рывок хлыста к стене, набат кистеня, стежок иглы сквозь
+     * свиней; от третьего лица спереди.
+     */
+    private static String[][] trophiesPlan() {
+        java.util.List<String[]> plan = new java.util.ArrayList<>();
+        int t = 0;
+        String[][] items = {{"0", "THRUST", "t_spear"}, {"1", "LASH", "t_whip"}, {"2", "SLAM", "t_flail"}, {"3", "STAB", "t_rapier"}};
+        float[] ps = {0.15f, 0.35f, 0.55f, 0.8f};
+        for (String[] it : items) {
+            plan.add(new String[]{String.valueOf(t), "slot " + it[0]});
+            t += 14;
+            plan.add(new String[]{String.valueOf(t), "shot wfp_" + it[2]});
+            t += 1;
+            for (int i = 0; i < ps.length; i++) {
+                plan.add(new String[]{String.valueOf(t), "pose " + it[1] + " " + ps[i]});
+                t += 3;
+                plan.add(new String[]{String.valueOf(t), "shot wfp_" + it[2] + "_" + i});
+                t += 1;
+            }
+            plan.add(new String[]{String.valueOf(t), "unpose"});
+            t += 3;
+        }
+        String[][] rest = {
+                {"0", "slot 0"}, {"6", "look_down"}, {"7", "hold"}, {"20", "shot wfp_t_spear_charge"}, {"21", "release"},
+                {"22", "shot wfp_t_rift_a"}, {"24", "shot wfp_t_rift_b"}, {"28", "shot wfp_t_rift_c"}, {"30", "look_level"},
+                {"34", "slot 1"}, {"40", "hold"}, {"41", "release"}, {"42", "shot wfp_t_lash_a"}, {"44", "shot wfp_t_lash_b"},
+                {"50", "pigs"}, {"52", "slot 2"}, {"58", "hold"}, {"70", "shot wfp_t_flail_charge"}, {"71", "release"},
+                {"72", "shot wfp_t_toll_a"}, {"74", "shot wfp_t_toll_b"}, {"77", "shot wfp_t_toll_c"},
+                {"82", "pigs"}, {"84", "slot 3"}, {"90", "hold"}, {"91", "release"}, {"92", "shot wfp_t_stitch_a"},
+                {"93", "look_back"}, {"95", "shot wfp_t_stitch_b"}, {"98", "shot wfp_t_stitch_c"},
+                {"102", "home"}, {"104", "front"}, {"105", "slot 0"}, {"111", "shot wtp_t_spear"}, {"112", "pose THRUST 0.45"}, {"115", "shot wtp_t_spear_thrust"},
+                {"116", "unpose"}, {"117", "slot 1"}, {"123", "shot wtp_t_whip"}, {"124", "pose LASH 0.45"}, {"127", "shot wtp_t_whip_lash"},
+                {"128", "unpose"}, {"129", "slot 2"}, {"135", "shot wtp_t_flail"}, {"136", "pose SLAM 0.3"}, {"139", "shot wtp_t_flail_raise"},
+                {"140", "unpose"}, {"141", "slot 3"}, {"147", "shot wtp_t_rapier"}, {"148", "pose STAB 0.4"}, {"151", "shot wtp_t_rapier_stab"},
+                {"152", "unpose"}, {"154", "done"}};
+        for (String[] r : rest) plan.add(new String[]{String.valueOf(t + Integer.parseInt(r[0])), r[1]});
+        return plan.toArray(new String[0][]);
+    }
+
+    private static net.minecraft.core.BlockPos trophyBase;
+
+    /**
+     * Игрок — обратно на исходную точку лицом вперёд (хлыст и стежок уносят его к стене), прежние свиньи убираются;
+     * pigs — две новые свиньи без ИИ впереди.
+     */
+    private static void trophyPigs(Minecraft mc, boolean pigs) {
+        mc.player.setYRot(0f);
+        mc.player.yRotO = 0f;
+        mc.player.setXRot(0f);
+        mc.player.xRotO = 0f;
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) return;
+        var uuid = mc.player.getUUID();
+        server.execute(() -> {
+            var sp = server.getPlayerList().getPlayer(uuid);
+            if (sp == null) return;
+            var level = sp.serverLevel();
+            if (trophyBase != null) {
+                sp.teleportTo(level, trophyBase.getX() + 0.5, trophyBase.getY() + 1, trophyBase.getZ() + 0.5, 0f, 0f);
+                sp.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+            }
+            level.getEntitiesOfClass(net.minecraft.world.entity.animal.Pig.class, sp.getBoundingBox().inflate(30))
+                    .forEach(net.minecraft.world.entity.Entity::discard);
+            if (pigs) for (double dz : new double[]{3.0, 5.0}) {
+                var pig = net.minecraft.world.entity.EntityType.PIG.create(level);
+                if (pig == null) continue;
+                pig.setNoAi(true);
+                pig.moveTo(sp.getX() + (dz > 4 ? 0.8 : -0.6), sp.getY(), sp.getZ() + dz, 180f, 0f);
+                level.addFreshEntity(pig);
+            }
+        });
+    }
+
+    /** Площадка, оружие п. 4.111 в слотах 0–8, посох с эфиром (для стрел лука) и стрелы; игра — 2 тика в секунду. */
+    private static void weaponsSetup(Minecraft mc) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) return;
+        mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE); // подсказки управления заслоняют кадр
+        mc.getToasts().clear();
+        var uuid = mc.player.getUUID();
+        server.execute(() -> {
+            var sp = server.getPlayerList().getPlayer(uuid);
+            if (sp == null) return;
+            var level = sp.serverLevel();
+            level.setDayTime(6000);
+            sp.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+            var base = net.minecraft.core.BlockPos.containing(sp.getX() - 96, 240, sp.getZ() - 64);
+            for (int dx = -8; dx <= 8; dx++) for (int dz = -8; dz <= 16; dz++) {
+                level.setBlockAndUpdate(base.offset(dx, 0, dz), Math.floorMod(dx + dz, 4) == 0
+                        ? net.minecraft.world.level.block.Blocks.POLISHED_DEEPSLATE.defaultBlockState()
+                        : net.minecraft.world.level.block.Blocks.SMOOTH_STONE.defaultBlockState());
+                for (int dy = 1; dy <= 6; dy++) level.setBlockAndUpdate(base.offset(dx, dy, dz), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+            }
+            sp.teleportTo(level, base.getX() + 0.5, base.getY() + 1, base.getZ() + 0.5, 0f, 0f);
+            var inv = sp.getInventory();
+            inv.clearContent();
+            if (TROPHIES) { // стена в 9 блоках впереди — хлыст тянет к ней игрока
+                trophyBase = base;
+                for (int dx = -3; dx <= 3; dx++) for (int dy = 1; dy <= 5; dy++)
+                    level.setBlockAndUpdate(base.offset(dx, dy, 9), net.minecraft.world.level.block.Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState());
+                net.minecraft.world.item.Item[] tr = {arcanum.core.Reg.THRESHOLD_SPEAR.get(), arcanum.core.Reg.JELLY_WHIP.get(),
+                        arcanum.core.Reg.TOLL_FLAIL.get(), arcanum.core.Reg.NEEDLE_RAPIER.get()};
+                for (int i = 0; i < tr.length; i++) inv.setItem(i, new net.minecraft.world.item.ItemStack(tr[i]));
+                server.tickRateManager().setTickRate(2f);
+                return;
+            }
+            net.minecraft.world.item.Item[] items = {arcanum.core.Reg.LUMINITE_DAGGER.get(), arcanum.core.Reg.STORM_QUARTZ_SPEAR.get(),
+                    arcanum.core.Reg.BLIGHTGLASS_SCYTHE.get(), arcanum.core.Reg.ASH_IRON_HAMMER.get(), arcanum.core.Reg.PRISMATITE_BOW.get(),
+                    arcanum.core.Reg.AMBER_PICKAXE.get(), arcanum.core.Reg.AMBER_AXE.get(), arcanum.core.Reg.AMBER_SHOVEL.get(),
+                    net.minecraft.world.item.Items.IRON_SWORD};
+            for (int i = 0; i < items.length; i++) inv.setItem(i, new net.minecraft.world.item.ItemStack(items[i]));
+            inv.setItem(9, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ARROW, 64));
+            inv.setItem(10, arcanum.staff.StaffItem.assemble(arcanum.staff.StaffParts.Shaft.SILVERWOOD,
+                    arcanum.staff.StaffParts.Cap.STARSILVER, "arcanum:ignis", 200f));
+            server.tickRateManager().setTickRate(2f);
+        });
+    }
+
+    private static void weaponsStep(Minecraft mc, String step) {
+        if (mc.player == null) return;
+        var use = mc.options.keyUse.getKey();
+        if (step.startsWith("bowpull ")) BowPose.debugPull = Float.parseFloat(step.substring(8));
+        else if (step.equals("hold")) net.minecraft.client.KeyMapping.set(use, true); // игра сама начнёт «использовать» и сообщит серверу
+        else if (step.equals("release")) net.minecraft.client.KeyMapping.set(use, false);
+        else if (step.equals("pigs")) trophyPigs(mc, true);
+        else if (step.equals("home")) trophyPigs(mc, false);
+        else if (step.equals("look_back")) { // после стежка — назад: золотая нить и связанные свиньи
+            mc.player.setYRot(180f);
+            mc.player.yRotO = 180f;
+            mc.player.setXRot(10f);
+            mc.player.xRotO = 10f;
+        }
+        else if (step.equals("look_down") || step.equals("look_level")) {
+            float pitch = step.equals("look_down") ? 35f : 0f;
+            mc.player.setXRot(pitch);
+            mc.player.xRotO = pitch;
+        } else if (step.equals("spears")) { // висящее в воздухе копьё боком (видно в профиль) и воткнутое в пол наискось
+            var server = mc.getSingleplayerServer();
+            var uuid = mc.player.getUUID();
+            if (server != null) server.execute(() -> {
+                var sp = server.getPlayerList().getPlayer(uuid);
+                if (sp == null) return;
+                var level = sp.serverLevel();
+                var stack = new net.minecraft.world.item.ItemStack(arcanum.core.Reg.STORM_QUARTZ_SPEAR.get());
+                var hover = new arcanum.gear.ThrownSpear(level, sp, stack);
+                hover.setNoGravity(true);
+                hover.moveTo(sp.getX() + 0.6, sp.getEyeY() - 0.1, sp.getZ() + 3.2, 0f, 0f);
+                hover.setDeltaMovement(-0.002, 0.0006, 0);
+                level.addFreshEntity(hover);
+                var stuck = new arcanum.gear.ThrownSpear(level, sp, stack.copy());
+                stuck.moveTo(sp.getX() - 1.2, sp.getY() + 1.6, sp.getZ() + 3.0, 0f, 0f);
+                stuck.setDeltaMovement(0.35, -1.2, 0.5);
+                level.addFreshEntity(stuck);
+            });
+        } else if (step.equals("unspears")) {
+            var server = mc.getSingleplayerServer();
+            var uuid = mc.player.getUUID();
+            if (server != null) server.execute(() -> {
+                var sp = server.getPlayerList().getPlayer(uuid);
+                if (sp != null) sp.serverLevel().getEntitiesOfClass(arcanum.gear.ThrownSpear.class, sp.getBoundingBox().inflate(40))
+                        .forEach(net.minecraft.world.entity.Entity::discard);
+            });
+        } else if (step.equals("done")) {
+            net.minecraft.client.KeyMapping.set(use, false);
+            BowPose.debugPull = -1f;
+            mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+            var server = mc.getSingleplayerServer();
+            if (server != null) server.execute(() -> server.tickRateManager().setTickRate(20f));
+            ArcanumMod.LOG.info("Arcanum debug: weapons done");
+            done = true;
+        } else handsStep(mc, step);
     }
 
     private static final int[] GEO_SHOTS = {4, 9, 14, 20, 28};
@@ -5005,7 +5225,7 @@ public final class DebugShots {
         }
     }
 
-    private static void lookFrom(net.minecraft.server.level.ServerPlayer sp, double x, double y, double z, double tx, double ty, double tz) {
+    static void lookFrom(net.minecraft.server.level.ServerPlayer sp, double x, double y, double z, double tx, double ty, double tz) {
         double dx = tx - x, dy = ty - y, dz = tz - z;
         float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
         float pitch = (float) -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz)));
@@ -5303,6 +5523,11 @@ public final class DebugShots {
             default -> {
             }
         }
+    }
+
+    /** Есть ещё не снятые кадры: сцене рано двигать камеру. */
+    static boolean pending() {
+        return !fxQueue.isEmpty();
     }
 
     /** Снимок через ms миллисекунд — сразу после ближайшего отрисованного кадра (onFrame), а не в тике. */

@@ -1,0 +1,10 @@
+{
+ "loader": "neoforge:obj",
+ "model": "arcanum:models/block/golem_shell_core_clay.obj",
+ "flip_v": true,
+ "emissive_ambient": true,
+ "textures": {
+  "core": "arcanum:block/golem_shell_core",
+  "particle": "arcanum:block/golem_shell_core"
+ }
+}

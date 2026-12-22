@@ -2,6 +2,7 @@ package arcanum.golem;
 
 import arcanum.ArcanumMod;
 import arcanum.aura.ChunkAura;
+import arcanum.boss.BossAnims;
 import arcanum.core.Reg;
 import arcanum.golem.logic.GolemMath;
 import net.minecraft.core.BlockPos;
@@ -49,6 +50,13 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import arcanum.golem.logic.SealMath;
+import software.bernie.geckolib.animatable.GeoEntity;
+import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.animation.AnimatableManager;
+import software.bernie.geckolib.animation.AnimationController;
+import software.bernie.geckolib.animation.PlayState;
+import software.bernie.geckolib.animation.RawAnimation;
+import software.bernie.geckolib.util.GeckoLibUtil;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -61,11 +69,13 @@ import java.util.UUID;
  * оживили, — и складывает добычу в контейнер рядом с домом. Раз в минуту берёт 1 эфир из ауры чанка; если эфира нет,
  * ходит и работает вдвое медленнее (16.6).
  */
-public class GolemEntity extends PathfinderMob implements InventoryCarrier {
+public class GolemEntity extends PathfinderMob implements InventoryCarrier, GeoEntity, BossAnims.Posed {
     private static final EntityDataAccessor<Byte> DATA_MATERIAL = SynchedEntityData.defineId(GolemEntity.class, EntityDataSerializers.BYTE);
     private static final EntityDataAccessor<Byte> DATA_CORE = SynchedEntityData.defineId(GolemEntity.class, EntityDataSerializers.BYTE);
     private static final EntityDataAccessor<Boolean> DATA_DRAINED = SynchedEntityData.defineId(GolemEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Optional<UUID>> DATA_OWNER = SynchedEntityData.defineId(GolemEntity.class, EntityDataSerializers.OPTIONAL_UUID);
+    /** Что видно в левой руке (п. 4.113): первый предмет груза, без груза — расходник ядра. */
+    private static final EntityDataAccessor<ItemStack> DATA_CARRIED = SynchedEntityData.defineId(GolemEntity.class, EntityDataSerializers.ITEM_STACK);
     private static final ResourceLocation DRAINED_ID = ArcanumMod.rl("golem_drained");
 
     private SimpleContainer inventory = new SimpleContainer(GolemMaterial.CLAY.slots);
@@ -97,7 +107,9 @@ public class GolemEntity extends PathfinderMob implements InventoryCarrier {
     java.util.function.Predicate<ItemStack> supplyWanted;
     int supplyAmount;
     private int feedIn = 1;
-    private int attackAnim;
+    /** Проснулся из оболочки — до этого тика стоит и осматривается. */
+    private int awakeAt;
+    private final AnimatableInstanceCache geo = GeckoLibUtil.createInstanceCache(this);
     /** Последний поиск работы ничего не нашёл — пора отнести груз. */
     boolean idle;
     /** Добыча не поместилась в инвентарь — пора отнести груз. */
@@ -127,6 +139,7 @@ public class GolemEntity extends PathfinderMob implements InventoryCarrier {
         builder.define(DATA_CORE, (byte) GolemCore.COLLECTOR.ordinal());
         builder.define(DATA_DRAINED, false);
         builder.define(DATA_OWNER, Optional.empty());
+        builder.define(DATA_CARRIED, ItemStack.EMPTY);
     }
 
     @Override
@@ -138,7 +151,7 @@ public class GolemEntity extends PathfinderMob implements InventoryCarrier {
             }
         });
         goalSelector.addGoal(1, new GolemWork.Repair(this));
-        goalSelector.addGoal(2, new MeleeAttackGoal(this, 1.1, true));
+        goalSelector.addGoal(2, new Strike(this));
         goalSelector.addGoal(2, new GolemGoals.Deliver(this));
         goalSelector.addGoal(2, new GolemWork.Restock(this));
         goalSelector.addGoal(3, new GolemGoals.Fetch(this));
@@ -449,10 +462,6 @@ public class GolemEntity extends PathfinderMob implements InventoryCarrier {
         return inventory;
     }
 
-    public int attackAnimationTick() {
-        return attackAnim;
-    }
-
     // ---------- Эфир (16.6) ----------
 
     private void setDrained(boolean drained) {
@@ -485,32 +494,138 @@ public class GolemEntity extends PathfinderMob implements InventoryCarrier {
         }
         LivingEntity target = getTarget();
         if (target != null && !inZone(target.blockPosition()) && distanceToSqr(target) > 16) setTarget(null);
+        if (tickCount < awakeAt) getNavigation().stop();
+        if (tickCount % 10 == 0) showCargo();
+    }
+
+    /** Показать груз в руке: клиенту нужен только вид предмета, не число. */
+    public void showCargo() {
+        ItemStack show = ItemStack.EMPTY;
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            ItemStack s = inventory.getItem(i);
+            if (s.isEmpty()) continue;
+            if (show.isEmpty() || !isSupply(s)) show = s;
+            if (!isSupply(s)) break;
+        }
+        if (!ItemStack.isSameItemSameComponents(show, carried())) entityData.set(DATA_CARRIED, show.isEmpty() ? ItemStack.EMPTY : show.copyWithCount(1));
+    }
+
+    /** Предмет в левой руке; пусто — руки свободны. */
+    public ItemStack carried() {
+        return entityData.get(DATA_CARRIED);
     }
 
     // ---------- Бой и анимация ----------
 
+    /** Ключевой кадр дела и удара (с от начала анимации, GenGeo golem_anims) — на него приходится само событие. */
+    static final double WORK_KEY = 0.35, STRIKE_KEY = 0.2;
+
+    @Override
+    public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
+        RawAnimation carry = RawAnimation.begin().thenLoop("animation.golem.carry");
+        BossAnims.register(this, controllers, "golem_clay", new AnimationController<>(this, "carry", 5,
+                state -> carried().isEmpty() || isDeadOrDying() || pose() != null ? PlayState.STOP : state.setAndContinue(carry)));
+    }
+
+    @Override
+    public AnimatableInstanceCache getAnimatableInstanceCache() {
+        return geo;
+    }
+
+    /** Без эфира стоит обмякшим; идёт и работает — вдвое медленнее, но выпрямившись. */
+    @Nullable
+    @Override
+    public String pose() {
+        return isDrained() && walkAnimation.speed() < 0.1f ? "drained" : null;
+    }
+
+    @Override
+    public double pace() {
+        return isDrained() ? 0.6 : 1.0;
+    }
+
+    /** С грузом левая рука занята — остаётся только повертеть вещь в правой. */
+    @Override
+    public List<String> fidgets(List<String> all) {
+        return carried().isEmpty() ? all : List.of("tinker");
+    }
+
+    /** Сыграть дело: анимация из BossAnims.SPECS у всех, кто видит голема. */
+    public void motion(String action) {
+        if (!level().isClientSide) BossAnims.play(this, action);
+    }
+
+    /** Ожил из оболочки: выпрямляется, оглядывает руки; пока не проснулся — не уходит. */
+    void wake() {
+        awakeAt = tickCount + 34;
+        motion("wake");
+    }
+
+    /**
+     * Удар стража (п. 4.113): урон приходится на сам удар, а не на начало замаха. Замах идёт внутри прежней перезарядки
+     * (20 тиков), поэтому бьёт он так же часто.
+     */
+    private static final class Strike extends MeleeAttackGoal {
+        private int windup = -1;
+
+        Strike(GolemEntity golem) {
+            super(golem, 1.1, true);
+        }
+
+        @Override
+        public void start() {
+            super.start();
+            windup = -1;
+        }
+
+        @Override
+        protected void checkAndPerformAttack(LivingEntity target) {
+            GolemEntity golem = (GolemEntity) mob;
+            if (windup < 0) {
+                if (!canPerformAttack(target)) return;
+                resetAttackCooldown();
+                windup = BossAnims.lead(golem, STRIKE_KEY);
+                golem.motion("strike");
+            } else if (windup-- == 0 && target.isAlive() && (mob.isWithinMeleeAttackRange(target) || mob.distanceToSqr(target) < 6.25)) {
+                mob.doHurtTarget(target);
+            }
+        }
+    }
+
+    @Override
+    public boolean killedEntity(ServerLevel level, LivingEntity entity) {
+        if (core() == GolemCore.GUARD && random.nextInt(3) == 0) motion("cheer");
+        return super.killedEntity(level, entity);
+    }
+
     @Override
     public void aiStep() {
         super.aiStep();
-        if (attackAnim > 0) attackAnim--;
+        if (level().isClientSide && !isDrained() && !isInvisible()) breathe();
     }
 
-    /** Взмах руками — и при ударе, и при работе. */
-    public void swingArms() {
-        attackAnim = 10;
-        level().broadcastEntityEvent(this, (byte) 4);
-    }
-
-    @Override
-    public boolean doHurtTarget(Entity entity) {
-        swingArms();
-        return super.doHurtTarget(entity);
-    }
-
-    @Override
-    public void handleEntityEvent(byte id) {
-        if (id == 4) attackAnim = 10;
-        else super.handleEntityEvent(id);
+    /** Дыхание тела: котёл железного дымит, серебро и Эфирная сталь роняют искры, из соломы летят соломинки. */
+    private void breathe() {
+        switch (material()) {
+            case IRON -> {
+                if (core() != GolemCore.COLLECTOR && core() != GolemCore.PORTER && random.nextInt(12) == 0) {
+                    float a = yBodyRot * net.minecraft.util.Mth.DEG_TO_RAD;
+                    double x = 0.125, z = -0.31; // труба котла: справа за спиной
+                    level().addParticle(net.minecraft.core.particles.ParticleTypes.WHITE_SMOKE,
+                            getX() - x * Math.cos(a) - z * Math.sin(a), getY() + 1.42, getZ() - x * Math.sin(a) + z * Math.cos(a), 0, 0.025, 0);
+                }
+            }
+            case STARSILVER, ETHER_STEEL -> {
+                if (random.nextInt(18) == 0) level().addParticle(net.minecraft.core.particles.ColorParticleOption.create(Reg.GLOW_FX.get(),
+                        material() == GolemMaterial.STARSILVER ? 0xB4D8E4FF : 0xB470E8FF), getRandomX(0.7), getRandomY(), getRandomZ(0.7), 0, 0.012, 0);
+            }
+            case STRAW -> {
+                if (walkAnimation.speed() > 0.2f && random.nextInt(16) == 0) level().addParticle(new net.minecraft.core.particles.BlockParticleOption(
+                        net.minecraft.core.particles.ParticleTypes.BLOCK, net.minecraft.world.level.block.Blocks.HAY_BLOCK.defaultBlockState()),
+                        getRandomX(0.5), getY() + 0.5, getRandomZ(0.5), 0, 0, 0);
+            }
+            default -> {}
+        }
     }
 
     @Override

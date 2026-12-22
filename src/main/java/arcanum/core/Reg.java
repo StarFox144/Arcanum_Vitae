@@ -1366,6 +1366,38 @@ public final class Reg {
                     new Item.Properties().durability(net.minecraft.world.item.ArmorItem.Type.CHESTPLATE.getDurability(18)),
                     arcanum.gear.BeastTrophies.BRUIN, true, false, "bruin_mantle"));
 
+    // ---------- Новое оружие из руд п. 4.108 (п. 4.111) ----------
+    public static final DeferredItem<arcanum.gear.Weapons.Dagger> LUMINITE_DAGGER = ITEMS.register("luminite_dagger",
+            () -> new arcanum.gear.Weapons.Dagger(new Item.Properties()));
+    public static final DeferredItem<arcanum.gear.Weapons.Spear> STORM_QUARTZ_SPEAR = ITEMS.register("storm_quartz_spear",
+            () -> new arcanum.gear.Weapons.Spear(new Item.Properties()));
+    public static final DeferredItem<arcanum.gear.Weapons.Scythe> BLIGHTGLASS_SCYTHE = ITEMS.register("blightglass_scythe",
+            () -> new arcanum.gear.Weapons.Scythe(new Item.Properties()));
+    public static final DeferredItem<arcanum.gear.Weapons.Hammer> ASH_IRON_HAMMER = ITEMS.register("ash_iron_hammer",
+            () -> new arcanum.gear.Weapons.Hammer(new Item.Properties()));
+    public static final DeferredItem<arcanum.gear.PrismBow> PRISMATITE_BOW = ITEMS.register("prismatite_bow",
+            () -> new arcanum.gear.PrismBow(new Item.Properties().durability(640)));
+    public static final DeferredItem<arcanum.gear.Weapons.AmberPickaxe> AMBER_PICKAXE = ITEMS.register("amber_pickaxe",
+            () -> new arcanum.gear.Weapons.AmberPickaxe(new Item.Properties()));
+    public static final DeferredItem<arcanum.gear.Weapons.AmberAxe> AMBER_AXE = ITEMS.register("amber_axe",
+            () -> new arcanum.gear.Weapons.AmberAxe(new Item.Properties()));
+    public static final DeferredItem<arcanum.gear.Weapons.AmberShovel> AMBER_SHOVEL = ITEMS.register("amber_shovel",
+            () -> new arcanum.gear.Weapons.AmberShovel(new Item.Properties()));
+    public static final DeferredItem<arcanum.gear.Weapons.AmberCharm> AMBER_CHARM = ITEMS.register("amber_charm",
+            () -> new arcanum.gear.Weapons.AmberCharm(new Item.Properties()));
+    // ---------- Трофеи боссов тира 4 (п. 4.112) ----------
+    public static final DeferredItem<arcanum.gear.BossTrophies.ThresholdSpear> THRESHOLD_SPEAR = ITEMS.register("threshold_spear",
+            () -> new arcanum.gear.BossTrophies.ThresholdSpear(new Item.Properties().rarity(net.minecraft.world.item.Rarity.EPIC)));
+    public static final DeferredItem<arcanum.gear.BossTrophies.JellyWhip> JELLY_WHIP = ITEMS.register("jelly_whip",
+            () -> new arcanum.gear.BossTrophies.JellyWhip(new Item.Properties().rarity(net.minecraft.world.item.Rarity.EPIC)));
+    public static final DeferredItem<arcanum.gear.BossTrophies.TollFlail> TOLL_FLAIL = ITEMS.register("toll_flail",
+            () -> new arcanum.gear.BossTrophies.TollFlail(new Item.Properties().rarity(net.minecraft.world.item.Rarity.EPIC)));
+    public static final DeferredItem<arcanum.gear.BossTrophies.NeedleRapier> NEEDLE_RAPIER = ITEMS.register("needle_rapier",
+            () -> new arcanum.gear.BossTrophies.NeedleRapier(new Item.Properties().rarity(net.minecraft.world.item.Rarity.EPIC)));
+    public static final Supplier<EntityType<arcanum.gear.ThrownSpear>> THROWN_SPEAR = ENTITIES.register("thrown_spear",
+            () -> EntityType.Builder.<arcanum.gear.ThrownSpear>of(arcanum.gear.ThrownSpear::new, MobCategory.MISC)
+                    .sized(0.5f, 0.5f).eyeHeight(0.13f).clientTrackingRange(4).updateInterval(20).build(ArcanumMod.ID + ":thrown_spear"));
+
     // ---------- Пустотная материя и детали посоха тира 4 (8.1, 20.1–20.2) ----------
     public static final DeferredItem<Item> VOID_MATTER_INGOT = ITEMS.register("void_matter_ingot",
             () -> new Item(new Item.Properties().rarity(net.minecraft.world.item.Rarity.RARE).fireResistant()));
@@ -1775,6 +1807,9 @@ public final class Reg {
                 out.accept(LYNX_HOOD.get());
                 out.accept(BRUIN_FUR.get());
                 out.accept(BRUIN_MANTLE.get());
+                for (var i : java.util.List.of(LUMINITE_DAGGER, STORM_QUARTZ_SPEAR, BLIGHTGLASS_SCYTHE, ASH_IRON_HAMMER, PRISMATITE_BOW,
+                        AMBER_PICKAXE, AMBER_AXE, AMBER_SHOVEL, AMBER_CHARM, THRESHOLD_SPEAR, JELLY_WHIP, TOLL_FLAIL, NEEDLE_RAPIER))
+                    out.accept(i.get());
                 out.accept(ETHER_STEEL_INGOT.get());
                 out.accept(FOCUS_FORGE_ITEM.get());
                 out.accept(ETHER_BATTERY.get());

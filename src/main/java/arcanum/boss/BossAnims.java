@@ -47,7 +47,21 @@ public final class BossAnims {
     public interface Posed {
         @org.jetbrains.annotations.Nullable
         String pose();
+
+        /** Темп движений; 0 — обычный: в ярости (мало здоровья) на треть быстрее. У голема (п. 4.113) — по эфиру. */
+        default double pace() {
+            return 0;
+        }
+
+        /** Причуды, уместные сейчас: голем с грузом в руке не машет ею и не потягивается (п. 4.113). */
+        default List<String> fidgets(List<String> all) {
+            return all;
+        }
     }
+
+    /** Голем (п. 4.113): семь тел — семь моделей с общими ключами «animation.golem.*». */
+    private static final Spec GOLEM = new Spec(true, List.of("strike", "chop", "reap", "plant", "pour", "toss", "take", "give", "sweep",
+            "feed", "cheer", "wake"), List.of("wave", "dust", "tinker", "stretch"), List.of("drained"));
 
     public static final Map<String, Spec> SPECS = Map.ofEntries(
             // п. 4.86: цепь, луч из ядра, рёв (смена фазы); у привратника — своя модель, удар копьём и щит;
@@ -92,15 +106,19 @@ public final class BossAnims {
             Map.entry("sun_scarab", new Spec(true, List.of("flare", "ram", "jab"), List.of("polish", "wiggle"), List.of("sleep"))),
             Map.entry("frost_stag", new Spec(true, List.of("breath", "ram", "toss"), List.of("bugle", "paw"))),
             Map.entry("mist_heron", new Spec(true, List.of("fish", "bow"), List.of("preen", "stretch"), List.of("fly"))),
-            Map.entry("moon_lynx", new Spec(true, List.of("swipe", "maul", "pounce", "hiss"), List.of("groom", "stalk"))));
+            Map.entry("moon_lynx", new Spec(true, List.of("swipe", "maul", "pounce", "hiss"), List.of("groom", "stalk"))),
+            Map.entry("golem_straw", GOLEM), Map.entry("golem_clay", GOLEM), Map.entry("golem_wood", GOLEM), Map.entry("golem_stone", GOLEM),
+            Map.entry("golem_iron", GOLEM), Map.entry("golem_starsilver", GOLEM), Map.entry("golem_ether_steel", GOLEM));
 
     /**
      * Модели с общими ключами анимаций (GenGeo ANIM_PREFIX): у трёх дочерей Матери — «animation.slime_daughter.*», каждая
      * в файле своей модели. Контроллеры тогда не зависят от вида дочери (вид приходит с данными сущности позже).
      */
-    public static final Map<String, String> ANIM_PREFIX = Map.of("slime_daughter_caustic", "slime_daughter",
-            "slime_daughter_mire", "slime_daughter", "slime_daughter_brood", "slime_daughter",
-            "choir_silencer", "choir_singer", "choir_herald", "choir_singer", "choir_healer", "choir_singer");
+    public static final Map<String, String> ANIM_PREFIX = Map.ofEntries(Map.entry("slime_daughter_caustic", "slime_daughter"),
+            Map.entry("slime_daughter_mire", "slime_daughter"), Map.entry("slime_daughter_brood", "slime_daughter"),
+            Map.entry("choir_silencer", "choir_singer"), Map.entry("choir_herald", "choir_singer"), Map.entry("choir_healer", "choir_singer"),
+            Map.entry("golem_straw", "golem"), Map.entry("golem_clay", "golem"), Map.entry("golem_wood", "golem"), Map.entry("golem_stone", "golem"),
+            Map.entry("golem_iron", "golem"), Map.entry("golem_starsilver", "golem"), Map.entry("golem_ether_steel", "golem"));
 
     /** Имя в ключах анимаций модели: «animation.<имя>.<анимация>». */
     public static String animName(String model) {
@@ -114,6 +132,12 @@ public final class BossAnims {
     }
 
     public static <T extends LivingEntity & GeoEntity> void register(T boss, AnimatableManager.ControllerRegistrar controllers, String name) {
+        register(boss, controllers, name, null);
+    }
+
+    /** {@code extra} — ещё один контроллер между ambient и action: перекрывает покой и ходьбу, но уступает делу (груз в руке голема). */
+    public static <T extends LivingEntity & GeoEntity> void register(T boss, AnimatableManager.ControllerRegistrar controllers, String name,
+                                                                     @org.jetbrains.annotations.Nullable AnimationController<T> extra) {
         Spec spec = SPECS.get(name);
         String prefix = "animation." + animName(name) + ".";
         RawAnimation idle = RawAnimation.begin().thenLoop(prefix + "idle");
@@ -136,11 +160,14 @@ public final class BossAnims {
         react.triggerableAnim("hurt", RawAnimation.begin().thenPlay(prefix + "hurt"));
         main.setAnimationSpeedHandler(BossAnims::speed);
         action.setAnimationSpeedHandler(BossAnims::speed);
-        controllers.add(main, amb, action, react);
+        controllers.add(main, amb);
+        if (extra != null) controllers.add(extra);
+        controllers.add(action, react);
     }
 
     static double speed(LivingEntity boss) {
         if (boss.isDeadOrDying()) return 1.4;
+        if (boss instanceof Posed p && p.pace() > 0) return p.pace();
         return boss.getHealth() < boss.getMaxHealth() * RAGE_HEALTH ? 1.35 : 1.0;
     }
 

@@ -44,6 +44,11 @@ public final class ClientSetup {
             }
             return Essences.WATER_COLOR;
         }, Reg.CRUCIBLE.get());
+        // Оболочка голема (п. 4.113): камень ядра — цветом вставленного ядра, как потом у самого голема.
+        event.register((state, getter, pos, tintIndex) -> {
+            var core = arcanum.golem.GolemShellBlock.core(state);
+            return core == null ? 0xFFFFFF : GolemRenderer.glow(core, false) & 0xFFFFFF;
+        }, Reg.GOLEM_SHELLS.values().stream().map(java.util.function.Supplier::get).toArray(net.minecraft.world.level.block.Block[]::new));
         // Банка эссенции: жидкость (tintindex 0) — цвет её эссенции (12.2).
         event.register((state, getter, pos, tintIndex) -> {
             Minecraft mc = Minecraft.getInstance();
@@ -207,6 +212,7 @@ public final class ClientSetup {
                 "choir_silencer", 1.35f, 0.5f).textures("choir_silencer", "choir_herald", "choir_healer").skinBy(e -> e.voice().ordinal())
                 .modelBy(e -> e.voice().model()).translucent(e -> 0xF0FFFFFF));
         event.registerEntityRenderer(Reg.CHOIR_NOTE.get(), net.minecraft.client.renderer.entity.NoopRenderer::new);
+        event.registerEntityRenderer(Reg.THROWN_SPEAR.get(), ThrownSpearRenderer::new); // п. 4.111
         event.registerEntityRenderer(Reg.WEAVER_SHUTTLE.get(), net.minecraft.client.renderer.entity.NoopRenderer::new);
         event.registerEntityRenderer(Reg.WORLD_WEAVER.get(), ctx -> new BossGeoRenderer<arcanum.boss.WorldWeaver>(ctx, "world_weaver",
                 "world_weaver", 1.65f, 1.0f).translucent(e -> 0xE8FFFFFF).hideWhen(arcanum.boss.WorldWeaver::shuttleOut, "shuttle"));
@@ -217,7 +223,6 @@ public final class ClientSetup {
 
     @SubscribeEvent
     static void onLayers(EntityRenderersEvent.RegisterLayerDefinitions event) {
-        event.registerLayerDefinition(GolemRenderer.LAYER, () -> JsonEntityModels.load("golem"));
     }
 
     @SubscribeEvent

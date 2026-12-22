@@ -1,0 +1,24 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:artifacts/ore_weapons",
+  "ether": 12,
+  "crystals": {
+    "arcanum:lux": 1,
+    "arcanum:telum": 1
+  },
+  "pattern": [
+    "L",
+    "R"
+  ],
+  "key": {
+    "L": {
+      "item": "arcanum:luminite"
+    },
+    "R": {
+      "tag": "c:rods/wooden"
+    }
+  },
+  "result": {
+    "id": "arcanum:luminite_dagger"
+  }
+}

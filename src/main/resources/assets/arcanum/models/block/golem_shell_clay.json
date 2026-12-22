@@ -1,11 +1,106 @@
 {
-  "parent": "minecraft:block/block",
-  "loader": "neoforge:obj",
-  "model": "arcanum:models/block/golem_shell_clay.obj",
-  "flip_v": true,
-  "emissive_ambient": false,
-  "textures": {
-    "baked": "arcanum:block/baked/golem_shell_clay",
-    "particle": "minecraft:block/clay"
+ "parent": "minecraft:block/block",
+ "loader": "neoforge:obj",
+ "model": "arcanum:models/block/golem_shell_clay.obj",
+ "flip_v": true,
+ "emissive_ambient": false,
+ "render_type": "minecraft:cutout",
+ "textures": {
+  "baked": "arcanum:block/baked/golem_shell_clay",
+  "particle": "minecraft:block/clay"
+ },
+ "display": {
+  "gui": {
+   "rotation": [
+    14,
+    206,
+    0
+   ],
+   "translation": [
+    0,
+    -1.6,
+    0
+   ],
+   "scale": [
+    0.72,
+    0.72,
+    0.72
+   ]
+  },
+  "ground": {
+   "translation": [
+    0,
+    2,
+    0
+   ],
+   "scale": [
+    0.3,
+    0.3,
+    0.3
+   ]
+  },
+  "fixed": {
+   "translation": [
+    0,
+    -1.5,
+    0
+   ],
+   "scale": [
+    0.6,
+    0.6,
+    0.6
+   ]
+  },
+  "thirdperson_righthand": {
+   "rotation": [
+    75,
+    45,
+    0
+   ],
+   "translation": [
+    0,
+    2.5,
+    0
+   ],
+   "scale": [
+    0.36,
+    0.36,
+    0.36
+   ]
+  },
+  "firstperson_righthand": {
+   "rotation": [
+    0,
+    225,
+    0
+   ],
+   "translation": [
+    0,
+    0.5,
+    0
+   ],
+   "scale": [
+    0.38,
+    0.38,
+    0.38
+   ]
+  },
+  "firstperson_lefthand": {
+   "rotation": [
+    0,
+    135,
+    0
+   ],
+   "translation": [
+    0,
+    0.5,
+    0
+   ],
+   "scale": [
+    0.38,
+    0.38,
+    0.38
+   ]
   }
+ }
 }

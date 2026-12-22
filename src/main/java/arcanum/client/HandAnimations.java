@@ -322,6 +322,18 @@ public final class HandAnimations {
                 a.zRot -= s * 0.25f * Mth.sin(t * Mth.PI);
             }
             case CHOP -> a.xRot -= 0.75f * Mth.sin(Mth.clamp(t / 0.6f, 0f, 1f) * Mth.PI); // выше над головой — тяжёлый удар
+            // п. 4.111: молот — ещё выше и тяжелее; коса — шире и ниже меча; укол и выпад — рука вперёд, а не сверху вниз
+            case SLAM -> a.xRot -= 1.05f * Mth.sin(Mth.clamp(t / 0.62f, 0f, 1f) * Mth.PI);
+            case REAP -> {
+                a.yRot += s * 1.2f * Mth.sin(t * Mth.PI);
+                a.xRot += 0.8f * Mth.sin(t * Mth.PI);
+                a.zRot -= s * 0.32f * Mth.sin(t * Mth.PI);
+            }
+            case STAB, THRUST -> {
+                float k = st == Strike.THRUST ? 1f : 0.7f;
+                a.xRot += 0.55f * k * Mth.sin(t * Mth.PI);
+                a.yRot -= s * 0.3f * k * Mth.sin(t * Mth.PI);
+            }
             default -> { }
         }
     }
@@ -336,7 +348,12 @@ public final class HandAnimations {
      * след — наклон к горизонту (°), сторона, откуда начинается (1 — справа), радиус (0 — без следа).
      */
     enum Strike {
-        SLASH(8, 35, 1, 0.75f), SWEEP(8, 6, 1, 0.8f), CHOP(10, 90, 1, 0.8f), TOOL(6, 90, 1, 0f);
+        SLASH(8, 35, 1, 0.75f), SWEEP(8, 6, 1, 0.8f), CHOP(10, 90, 1, 0.8f), TOOL(6, 90, 1, 0f),
+        // п. 4.111: кинжал — короткий укол (STAB) вперемежку с ударом наискось; копьё — выпад (THRUST); коса — широкий
+        // низкий взмах справа налево (REAP), след шире; молот — высокий замах и удар сверху (SLAM)
+        STAB(6, 0, 1, 0f), THRUST(10, 0, 1, 0f), REAP(12, 10, 1, 1.3f), SLAM(14, 90, 1, 0.95f),
+        // п. 4.112: хлыст — тот же путь, что удар мечом наискось, но быстрее и с длинным следом (бьёт на 3 блока дальше)
+        LASH(7, 40, 1, 1.45f);
 
         final int ticks;
         final float trailTilt, trailFrom, trailRadius;
@@ -349,7 +366,9 @@ public final class HandAnimations {
         }
     }
 
-    static final Strike[] SWORD = {Strike.SLASH, Strike.SWEEP}, AXE = {Strike.CHOP}, TOOLS = {Strike.TOOL};
+    static final Strike[] SWORD = {Strike.SLASH, Strike.SWEEP}, AXE = {Strike.CHOP}, TOOLS = {Strike.TOOL},
+            DAGGER = {Strike.STAB, Strike.SLASH, Strike.STAB}, SPEAR = {Strike.THRUST}, SCYTHE = {Strike.REAP}, HAMMER = {Strike.SLAM},
+            WHIP = {Strike.LASH, Strike.SWEEP}, RAPIER = {Strike.STAB, Strike.THRUST, Strike.STAB};
     /** Пауза дольше этого (тики) — серия меча начинается заново, с удара наискось. */
     static final int COMBO_RESET = 30;
     /** Сколько тиков недоигранный удар перетекает в новый (когда бьют чаще, чем удар кончается). */
@@ -365,6 +384,17 @@ public final class HandAnimations {
     static final float[][] SWEEP_KEYS = {{0f, 0f, 0f, 0f, 0f, 0f}, {0.18f, 0.16f, 0.12f, 0.02f, 46f, -30f},
             {0.45f, -0.32f, 0.1f, -0.14f, 54f, 0f}, {0.62f, -0.72f, 0.08f, -0.06f, 60f, 32f},
             {0.82f, -0.34f, 0.03f, 0f, 30f, 14f}, {1f, 0f, 0f, 0f, 0f, 0f}};
+
+    /** Молот (п. 4.111): как топор, но замах выше и дольше, удар ниже, отдача сильнее. */
+    static final float[][] HAMMER_KEYS = {{0f, 0f, 0f, 0f, 0f}, {0.34f, 16f, 0.16f, -0.08f, 10f}, {0.58f, -108f, -0.2f, -0.26f, -14f},
+            {0.72f, -100f, -0.17f, -0.22f, -12f}, {1f, 0f, 0f, 0f, 0f}};
+    /** Коса (п. 4.111): как взмах меча поперёк, но шире и ниже — лезвие проходит через весь экран у пояса. */
+    static final float[][] REAP_KEYS = {{0f, 0f, 0f, 0f, 0f, 0f}, {0.2f, 0.24f, 0.08f, 0.04f, 52f, -36f},
+            {0.46f, -0.36f, -0.02f, -0.16f, 62f, 0f}, {0.64f, -0.88f, -0.06f, -0.06f, 66f, 38f},
+            {0.84f, -0.42f, -0.02f, 0f, 34f, 16f}, {1f, 0f, 0f, 0f, 0f, 0f}};
+    /** Укол и выпад (п. 4.111): ход; сдвиг x, y, z (вперёд — минус); наклон острия вперёд (°). Короткий отвод, бросок, возврат. */
+    static final float[][] STAB_KEYS = {{0f, 0f, 0f, 0f, 0f}, {0.22f, 0.02f, -0.03f, 0.08f, -10f}, {0.46f, -0.1f, 0.05f, -0.42f, -38f},
+            {0.62f, -0.1f, 0.05f, -0.4f, -36f}, {1f, 0f, 0f, 0f, 0f}};
 
     /** Удар на сущность: номер в серии, начало (тик мира), предмет, рука; прошлый недоигранный — для перетекания. */
     static final class Swing {
@@ -388,12 +418,20 @@ public final class HandAnimations {
 
     static Strike[] strikesFor(ItemStack stack) {
         String name = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
+        if (name.endsWith("_dagger")) return DAGGER;
+        if (name.endsWith("_spear")) return SPEAR;
+        if (name.endsWith("_scythe")) return SCYTHE;
+        if (name.endsWith("_hammer") || name.endsWith("_flail")) return HAMMER; // п. 4.112: кистень — тяжёлый удар сверху
+        if (name.endsWith("_whip")) return WHIP;
+        if (name.endsWith("_rapier")) return RAPIER;
         return name.endsWith("_sword") ? SWORD : name.endsWith("_axe") ? AXE : TOOLS;
     }
 
     /** Бьёт ли сущность сейчас по блоку (добыча): тогда любое оружие машет ровно, по-ванильному. */
     static boolean mining(Minecraft mc, LivingEntity e) {
+        // свой игрок: смотрит на блок и жмёт атаку (взмах после броска или удара молотом о землю — не добыча)
         return e == mc.player ? mc.hitResult != null && mc.hitResult.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK
+                && mc.options.keyAttack.isDown()
                 : e.pick(4.5, 1f, false).getType() == net.minecraft.world.phys.HitResult.Type.BLOCK;
     }
 
@@ -453,8 +491,22 @@ public final class HandAnimations {
                 pose.mulPose(Axis.YP.rotationDegrees(s * c[4] * k));   // сначала крен в плоскости экрана, потом поворот
                 pose.mulPose(Axis.ZP.rotationDegrees(s * c[3] * k));   // вокруг настоящей вертикали
             }
-            case CHOP -> {
-                float[] c = keys(p, CHOP_KEYS);
+            case REAP -> {
+                float[] c = spline(p, REAP_KEYS);
+                pose.translate(s * c[0] * k, c[1] * k, c[2] * k);
+                pose.mulPose(Axis.YP.rotationDegrees(s * c[4] * k));
+                pose.mulPose(Axis.ZP.rotationDegrees(s * c[3] * k));
+            }
+            case STAB, THRUST -> { // острие вперёд: короткий отвод и бросок к цели; выпад копьём — длиннее
+                float[] c = keys(p, STAB_KEYS);
+                float big = st == Strike.THRUST ? 1.45f : 1f;
+                pose.translate(s * c[0] * k, c[1] * k, c[2] * big * k);
+                pose.mulPose(Axis.YP.rotationDegrees(s * 45f));
+                pose.mulPose(Axis.XP.rotationDegrees(c[3] * big * k));
+                pose.mulPose(Axis.YP.rotationDegrees(s * -45f));
+            }
+            case CHOP, SLAM -> {
+                float[] c = keys(p, st == Strike.SLAM ? HAMMER_KEYS : CHOP_KEYS);
                 pose.translate(s * -0.1f * Mth.sin(p * Mth.PI) * k, c[1] * k, c[2] * k);
                 pose.mulPose(Axis.YP.rotationDegrees(s * 45f));
                 pose.mulPose(Axis.ZP.rotationDegrees(s * c[3] * k));
@@ -463,7 +515,7 @@ public final class HandAnimations {
             }
             default -> {
                 float e = st == Strike.TOOL ? p : 0.5f * p + 0.5f * smooth(p);
-                float sq = Mth.sin(Mth.sqrt(e) * Mth.PI), f = Mth.sin(e * e * Mth.PI), big = st == Strike.SLASH ? 1.1f : 1f;
+                float sq = Mth.sin(Mth.sqrt(e) * Mth.PI), f = Mth.sin(e * e * Mth.PI), big = st == Strike.SLASH || st == Strike.LASH ? 1.1f : 1f;
                 pose.translate(s * -0.4f * sq * k, 0.2f * Mth.sin(Mth.sqrt(e) * Mth.TWO_PI) * k, -0.2f * Mth.sin(e * Mth.PI) * k);
                 pose.mulPose(Axis.YP.rotationDegrees(s * (45f - 20f * f * k)));
                 pose.mulPose(Axis.ZP.rotationDegrees(s * -20f * sq * k));
@@ -501,6 +553,16 @@ public final class HandAnimations {
     /** Цвет следа и отклика: Эфирная сталь — голубой, Пустота — фиолетовый. */
     static int weaponColor(ItemStack stack) {
         String name = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
+        if (name.startsWith("luminite")) return 0x8CFFD0;
+        if (name.startsWith("storm_quartz")) return 0xB8DCFF;
+        if (name.startsWith("blightglass")) return 0xD87AE0;
+        if (name.startsWith("ash_iron")) return 0xFF8A3C;
+        if (name.startsWith("amber")) return 0xFFB43C;
+        // п. 4.112: трофеи — цвета хозяев
+        if (name.startsWith("threshold")) return 0xB070F0;
+        if (name.startsWith("jelly")) return 0xFF8CD0;
+        if (name.startsWith("toll")) return 0xF4DC9A;
+        if (name.startsWith("needle")) return 0xF8D860;
         return name.startsWith("void") ? 0xD090FF : name.startsWith("starsilver") ? 0xE6EEFF : 0x9CF0FF;
     }
 
@@ -519,7 +581,8 @@ public final class HandAnimations {
         double tilt = Math.toRadians(st.trailTilt);
         net.minecraft.world.phys.Vec3 d = r.scale(Math.cos(tilt) * st.trailFrom).add(u.scale(Math.sin(tilt))).normalize();
         net.minecraft.world.phys.Vec3 c = eye.add(f.scale(1.05)).add(u.scale(-0.12)).add(r.scale(0.05));
-        mc.particleEngine.add(new FxParticles.Slash(mc.level, c, f, d, st.trailRadius, weaponColor(stack), st == Strike.CHOP ? 4 : 3));
+        int life = st == Strike.CHOP || st == Strike.SLAM || st == Strike.REAP ? 4 : 3;
+        mc.particleEngine.add(new FxParticles.Slash(mc.level, c, f, d, st.trailRadius, weaponColor(stack), life));
     }
 
     static float smooth(float t) {

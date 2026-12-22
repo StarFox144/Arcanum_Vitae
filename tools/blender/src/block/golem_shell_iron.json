@@ -1,7 +1,0 @@
-{
-  "parent": "arcanum:block/golem_shell",
-  "textures": {
-    "all": "minecraft:block/iron_block",
-    "particle": "minecraft:block/iron_block"
-  }
-}

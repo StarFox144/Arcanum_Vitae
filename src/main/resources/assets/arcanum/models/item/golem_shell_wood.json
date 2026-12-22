@@ -1,1 +1,3 @@
-{ "parent": "arcanum:block/golem_shell_wood" }
+{
+ "parent": "arcanum:block/golem_shell_wood"
+}

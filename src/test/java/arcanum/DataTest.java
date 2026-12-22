@@ -825,6 +825,95 @@ class DataTest {
             }
     }
 
+    /** Оружие п. 4.111 и длина в руке относительно ванильного спрайта: кинжал короче меча, копьё и коса длиннее. */
+    private static final Map<String, double[]> ORE_WEAPONS = Map.of(
+            "luminite_dagger", new double[]{0.6, 0.9}, "storm_quartz_spear", new double[]{1.4, 2.0},
+            "blightglass_scythe", new double[]{1.2, 1.7}, "ash_iron_hammer", new double[]{1.0, 1.4},
+            "prismatite_bow", new double[]{0.9, 1.2}, "amber_pickaxe", new double[]{0.95, 1.35},
+            "amber_axe", new double[]{0.95, 1.35}, "amber_shovel", new double[]{0.95, 1.35});
+
+    /**
+     * Оружие из новых руд (п. 4.111): у каждого — анимированный значок, рецепт рунного верстака за исследованием
+     * ore_weapons (и страница рецепта в нём), имя и подсказка; длина в руке — в своих пределах, рукоять в кулаке.
+     */
+    @Test
+    void oreWeapons() throws IOException {
+        JsonObject research = json(DATA.resolve("arcanum/research/artifacts/ore_weapons.json"));
+        String pages = research.toString();
+        JsonObject ru = json(ASSETS.resolve("lang/ru_ru.json")), en = json(ASSETS.resolve("lang/en_us.json"));
+        java.util.List<String> all = new java.util.ArrayList<>(ORE_WEAPONS.keySet());
+        all.add("amber_charm");
+        for (String name : all) {
+            assertTrue(Files.exists(ASSETS.resolve("textures/item/" + name + ".png")), name + ": нет значка");
+            JsonObject recipe = json(DATA.resolve("recipe/runic/" + name + ".json"));
+            assertEquals("arcanum:runic", recipe.get("type").getAsString(), name);
+            assertEquals("arcanum:artifacts/ore_weapons", recipe.get("research").getAsString(), name + ": рецепт за исследованием");
+            assertEquals("arcanum:" + name, recipe.getAsJsonObject("result").get("id").getAsString(), name);
+            assertTrue(pages.contains("arcanum:runic/" + name), name + ": рецепта нет в журнале");
+            for (JsonObject lang : new JsonObject[]{ru, en}) assertTrue(lang.has("item.arcanum." + name), name + ": нет имени");
+        }
+        for (String key : new String[]{"tooltip.arcanum.luminite_dagger", "tooltip.arcanum.storm_quartz_spear", "tooltip.arcanum.blightglass_scythe",
+                "tooltip.arcanum.ash_iron_hammer", "tooltip.arcanum.prismatite_bow", "tooltip.arcanum.prismatite_bow.next",
+                "tooltip.arcanum.amber_tool", "tooltip.arcanum.amber_charm", "element.arcanum.arrow.fire", "element.arcanum.arrow.frost",
+                "element.arcanum.arrow.storm", "entity.arcanum.thrown_spear", "journal.arcanum.artifacts.ore_weapons.4"})
+            for (JsonObject lang : new JsonObject[]{ru, en}) assertTrue(lang.has(key), "нет перевода " + key);
+        for (var e : ORE_WEAPONS.entrySet()) {
+            String name = e.getKey();
+            JsonObject m = json(ASSETS.resolve("models/item/" + name + ".json"));
+            assertTrue(Files.exists(ASSETS.resolve("textures/item/" + name + ".png.mcmeta")), name + ": значок из модели анимирован");
+            JsonObject tp = m.getAsJsonObject("base").getAsJsonObject("display").getAsJsonObject("thirdperson_righthand");
+            double ratio = geoLength(ASSETS.resolve("geo/item/" + name + ".geo.json")) * tp.getAsJsonArray("scale").get(0).getAsDouble() / (19.8 * 0.85);
+            assertTrue(ratio >= e.getValue()[0] && ratio <= e.getValue()[1], name + ": в руке " + ratio + " ванильного");
+            if (!name.equals("prismatite_bow")) { // у лука — ванильный хват лука
+                var t = tp.getAsJsonArray("translation");
+                assertEquals(-2, t.get(1).getAsDouble(), 0.2, name + ": рукоять в кулаке (вперёд)");
+                assertEquals(2, t.get(2).getAsDouble(), 0.2, name + ": рукоять в кулаке (вверх)");
+            }
+        }
+        assertTrue(Files.readString(DATA.resolve("tags/item/accessories/neck.json")).contains("arcanum:amber_charm"), "оберег — на шею");
+    }
+
+    /** Трофеи боссов (п. 4.112), босс (файл кода) и длина в руке относительно ванильного спрайта. */
+    private static final Map<String, String> BOSS_TROPHIES = Map.of("threshold_spear", "ThresholdGuardian", "jelly_whip", "MotherOfSlime",
+            "toll_flail", "ChoirSinger", "needle_rapier", "WorldWeaver");
+    private static final Map<String, double[]> TROPHY_LENGTH = Map.of("threshold_spear", new double[]{1.5, 2.0},
+            "jelly_whip", new double[]{1.1, 1.5}, "toll_flail", new double[]{0.95, 1.3}, "needle_rapier", new double[]{1.2, 1.6});
+
+    /**
+     * Трофеи боссов (п. 4.112): падают только с босса (рецептов нет), у каждого — анимированный значок из модели,
+     * имя и подсказка, абзац в книге; длина в руке — в своих пределах, рукоять в кулаке; зачаровываются как оружие.
+     */
+    @Test
+    void bossTrophies() throws IOException {
+        JsonObject ru = json(ASSETS.resolve("lang/ru_ru.json")), en = json(ASSETS.resolve("lang/en_us.json"));
+        String guideRu = Files.readString(ASSETS.resolve("guide/ru_ru.json")), guideEn = Files.readString(ASSETS.resolve("guide/en_us.json"));
+        for (var e : BOSS_TROPHIES.entrySet()) {
+            String name = e.getKey();
+            assertTrue(Files.exists(ASSETS.resolve("textures/item/" + name + ".png.mcmeta")), name + ": значок из модели анимирован");
+            assertFalse(Files.exists(DATA.resolve("recipe/runic/" + name + ".json")), name + ": трофей не крафтится");
+            for (JsonObject lang : new JsonObject[]{ru, en}) {
+                assertTrue(lang.has("item.arcanum." + name), name + ": нет имени");
+                assertTrue(lang.has("tooltip.arcanum." + name), name + ": нет подсказки");
+            }
+            assertTrue(guideRu.contains("arcanum:" + name) && guideEn.contains("arcanum:" + name), name + ": нет в книге");
+            String boss = Files.readString(Path.of("src/main/java/arcanum/boss/" + e.getValue() + ".java"));
+            assertTrue(boss.contains("Reg." + name.toUpperCase(java.util.Locale.ROOT) + ".get()"), name + ": не падает с " + e.getValue());
+            JsonObject tp = json(ASSETS.resolve("models/item/" + name + ".json")).getAsJsonObject("base").getAsJsonObject("display")
+                    .getAsJsonObject("thirdperson_righthand");
+            double ratio = geoLength(ASSETS.resolve("geo/item/" + name + ".geo.json")) * tp.getAsJsonArray("scale").get(0).getAsDouble() / (19.8 * 0.85);
+            double[] r = TROPHY_LENGTH.get(name);
+            assertTrue(ratio >= r[0] && ratio <= r[1], name + ": в руке " + ratio + " ванильного");
+            var t = tp.getAsJsonArray("translation");
+            assertEquals(-2, t.get(1).getAsDouble(), 0.2, name + ": рукоять в кулаке (вперёд)");
+            assertEquals(2, t.get(2).getAsDouble(), 0.2, name + ": рукоять в кулаке (вверх)");
+        }
+        assertTrue(Files.readString(Path.of("src/main/resources/data/minecraft/tags/item/swords.json")).contains("arcanum:needle_rapier"),
+                "игла — меч (Острота, Разящий клинок)");
+        String sharp = Files.readString(Path.of("src/main/resources/data/minecraft/tags/item/enchantable/sharp_weapon.json"));
+        for (String n : new String[]{"threshold_spear", "jelly_whip", "toll_flail"})
+            assertTrue(sharp.contains("arcanum:" + n), n + ": зачаровывается Остротой");
+    }
+
     /** Добыча зверей дальних земель (п. 4.110): рог, шкура, мех — только от игрока, Добыча прибавляет шанс. */
     @Test
     void beastTrophyDrops() throws IOException {
@@ -902,8 +991,8 @@ class DataTest {
                     }
                 }
                 String name = p.getFileName().toString().replace(".json", "");
-                // у голема и Стража модель общая на несколько окрасов: проверяется первый
-                String tex = name.equals("golem") ? "golem_iron" : name.equals("threshold_guardian") ? "construct_guardian"
+                // у Стража текстура зовётся иначе, чем модель; у големов (п. 4.113) у каждого тела свои модель и текстура
+                String tex = name.equals("threshold_guardian") ? "construct_guardian"
                         : name.equals("threshold_sentinel") ? "construct_sentinel" // у привратника — своя модель (п. 4.86)
                         : name.equals("shardback") ? "shardback_terra" : name; // у Друзника окрас — по стихии (п. 4.75)
                 Path png = ASSETS.resolve("textures/entity/" + tex + ".png");
@@ -916,7 +1005,7 @@ class DataTest {
                 models++;
             }
         }
-        assertEquals(32, models, "исходников существ: голем и тридцать одно существо на GeckoLib (боссы, порченые мобы — п. 4.54, существа мира — п. 4.75, три дочери Матери — п. 4.83, три голоса Хора — п. 4.85, привратник — п. 4.86, пузырь и щупальце Матери — п. 4.88, пять обитателей Изнанки — п. 4.101, пять зверей дальних земель — п. 4.102)");
+        assertEquals(38, models, "исходников существ на GeckoLib (семь тел голема — п. 4.113, боссы, порченые мобы — п. 4.54, существа мира — п. 4.75, три дочери Матери — п. 4.83, три голоса Хора — п. 4.85, привратник — п. 4.86, пузырь и щупальце Матери — п. 4.88, пять обитателей Изнанки — п. 4.101, пять зверей дальних земель — п. 4.102)");
     }
 
     /**
@@ -1004,7 +1093,11 @@ class DataTest {
                 "sun_scarab", new String[]{"sun_scarab", "sun_scarab_ruby", "sun_scarab_azure"},
                 "frost_stag", new String[]{"frost_stag", "frost_stag_dusk"},
                 "mist_heron", new String[]{"mist_heron", "mist_heron_slate"},
-                "moon_lynx", new String[]{"moon_lynx", "moon_lynx_shadow"});
+                "moon_lynx", new String[]{"moon_lynx", "moon_lynx_shadow"},
+                // големы (п. 4.113): тело и текстура — по материалу
+                "golem_straw", new String[]{"golem_straw"}, "golem_clay", new String[]{"golem_clay"}, "golem_wood", new String[]{"golem_wood"},
+                "golem_stone", new String[]{"golem_stone"}, "golem_iron", new String[]{"golem_iron"},
+                "golem_starsilver", new String[]{"golem_starsilver"}, "golem_ether_steel", new String[]{"golem_ether_steel"});
         assertEquals(arcanum.boss.BossAnims.SPECS.keySet(), textures.keySet(), "существа на GeckoLib");
         for (var e : textures.entrySet()) {
             String boss = e.getKey();
@@ -1036,6 +1129,29 @@ class DataTest {
             for (String tex : e.getValue())
                 assertTrue(Files.exists(ASSETS.resolve("textures/entity/" + tex + ".png")), boss + ": нет текстуры " + tex);
             assertTrue(Files.exists(ASSETS.resolve("textures/entity/" + e.getValue()[0] + "_glow.png")), boss + ": нет свечения");
+        }
+    }
+
+    /**
+     * Големы (п. 4.113): в модели каждого тела лежат вещи всех восьми ядер, кости ладони, ядра и лица, а у материала есть
+     * модель. Лишняя или пропавшая вещь в игре видна сразу у всех големов этого ядра.
+     */
+    @Test
+    void golemBodiesCarryEveryKit() throws IOException {
+        for (var material : arcanum.golem.GolemMaterial.values()) {
+            String name = "golem_" + material.name().toLowerCase(java.util.Locale.ROOT);
+            assertTrue(arcanum.boss.BossAnims.SPECS.containsKey(name), name + ": нет в BossAnims");
+            Set<String> bones = new HashSet<>();
+            int cubes = 0;
+            for (JsonElement b : json(ASSETS.resolve("geo/entity/" + name + ".geo.json")).getAsJsonArray("minecraft:geometry").get(0)
+                    .getAsJsonObject().getAsJsonArray("bones")) {
+                bones.add(b.getAsJsonObject().get("name").getAsString());
+                if (b.getAsJsonObject().has("cubes")) cubes += b.getAsJsonObject().getAsJsonArray("cubes").size();
+            }
+            for (var core : arcanum.golem.GolemCore.values()) assertTrue(bones.contains("kit_" + core.id), name + ": нет вещи ядра " + core.id);
+            for (String bone : List.of("held", "tool", "core", "top", "pack", "cargo", "blink_r", "blink_l", "brow_r", "brow_l", "look_r", "look_l"))
+                assertTrue(bones.contains(bone), name + ": нет кости " + bone);
+            assertTrue(cubes < 1000, name + ": " + cubes + " кубов — на ферме из тридцати големов это тяжело");
         }
     }
 
@@ -1082,6 +1198,8 @@ class DataTest {
             for (String kind : new String[]{"sword", "pickaxe", "axe", "shovel"}) tools.add(set + "_" + kind);
         Map<String, String> all = new TreeMap<>();
         for (String t : tools) all.put(t, "item");
+        for (String w : ORE_WEAPONS.keySet()) all.put(w, "item"); // п. 4.111
+        for (String w : BOSS_TROPHIES.keySet()) all.put(w, "item"); // п. 4.112
         all.put("ether_steel_armor", "armor");
         all.put("void_armor", "armor");
         all.put("starsilver_armor", "armor");

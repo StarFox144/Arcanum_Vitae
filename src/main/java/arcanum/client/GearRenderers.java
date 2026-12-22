@@ -84,11 +84,14 @@ public final class GearRenderers {
             return anim;
         }
 
-        /** Висящие детали брони — на физике (п. 4.73): повороты костей phys_* после анимаций. */
+        /** Висящие детали брони — на физике (п. 4.73): повороты костей phys_* после анимаций; лук — натяжение (п. 4.111). */
         @Override
         public void setCustomAnimations(T animatable, long instanceId, software.bernie.geckolib.animation.AnimationState<T> state) {
             if (armor && state.getData(software.bernie.geckolib.constant.DataTickets.ENTITY) instanceof LivingEntity e) {
                 ArmorPhysics.apply(this, e, state.getPartialTick());
+            }
+            if (animatable instanceof arcanum.gear.PrismBow) {
+                BowPose.apply(this, state.getData(software.bernie.geckolib.constant.DataTickets.ITEMSTACK), state.getPartialTick());
             }
         }
     }
@@ -195,7 +198,10 @@ public final class GearRenderers {
 
     static final List<DeferredItem<? extends Item>> TOOLS = List.of(Reg.ETHER_STEEL_SWORD, Reg.ETHER_STEEL_PICKAXE,
             Reg.ETHER_STEEL_AXE, Reg.ETHER_STEEL_SHOVEL, Reg.VOID_SWORD, Reg.VOID_PICKAXE, Reg.VOID_AXE, Reg.VOID_SHOVEL,
-            Reg.STARSILVER_SWORD, Reg.STARSILVER_PICKAXE, Reg.STARSILVER_AXE, Reg.STARSILVER_SHOVEL);
+            Reg.STARSILVER_SWORD, Reg.STARSILVER_PICKAXE, Reg.STARSILVER_AXE, Reg.STARSILVER_SHOVEL,
+            Reg.LUMINITE_DAGGER, Reg.STORM_QUARTZ_SPEAR, Reg.BLIGHTGLASS_SCYTHE, Reg.ASH_IRON_HAMMER,
+            Reg.AMBER_PICKAXE, Reg.AMBER_AXE, Reg.AMBER_SHOVEL,
+            Reg.THRESHOLD_SPEAR, Reg.JELLY_WHIP, Reg.TOLL_FLAIL, Reg.NEEDLE_RAPIER);
 
     @SubscribeEvent
     static void onAdditionalModels(ModelEvent.RegisterAdditional event) {
@@ -230,6 +236,16 @@ public final class GearRenderers {
                 }
             }, item.get());
         }
+        // Лук (п. 4.111): 3D-модель, плечи гнутся по натяжению (Model.bowPull); поза рук и рука от первого лица — ванильные
+        event.registerItem(new IClientItemExtensions() {
+            private GeoItemRenderer renderer;
+
+            @Override
+            public BlockEntityWithoutLevelRenderer getCustomRenderer() {
+                if (renderer == null) renderer = new ItemRenderer("prismatite_bow");
+                return renderer;
+            }
+        }, Reg.PRISMATITE_BOW.get());
         // Посох (п. 4.52): 3D-модель, наклон по позе и аура — StaffRenderer; позы рук — HandAnimations.
         event.registerItem(new IClientItemExtensions() {
             private StaffRenderer renderer;

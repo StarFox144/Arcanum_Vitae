@@ -1,0 +1,123 @@
+{
+  "loader": "neoforge:separate_transforms",
+  "gui_light": "front",
+  "base": {
+    "parent": "minecraft:builtin/entity",
+    "textures": {
+      "particle": "arcanum:item/prismatite_bow"
+    },
+    "display": {
+      "thirdperson_righthand": {
+        "rotation": [
+          -80.0,
+          80.0,
+          -95.0
+        ],
+        "translation": [
+          -1.0,
+          -2.0,
+          2.5
+        ],
+        "scale": [
+          0.558,
+          0.558,
+          0.558
+        ]
+      },
+      "thirdperson_lefthand": {
+        "rotation": [
+          100.0,
+          -80.0,
+          5.0
+        ],
+        "translation": [
+          -1.0,
+          -2.0,
+          2.5
+        ],
+        "scale": [
+          0.558,
+          0.558,
+          0.558
+        ]
+      },
+      "firstperson_righthand": {
+        "rotation": [
+          -160.0,
+          90.0,
+          0.0
+        ],
+        "translation": [
+          1.13,
+          3.2,
+          1.13
+        ],
+        "scale": [
+          0.4216,
+          0.4216,
+          0.4216
+        ]
+      },
+      "firstperson_lefthand": {
+        "rotation": [
+          110.0,
+          -90.0,
+          0.0
+        ],
+        "translation": [
+          1.13,
+          3.2,
+          1.13
+        ],
+        "scale": [
+          0.4216,
+          0.4216,
+          0.4216
+        ]
+      },
+      "ground": {
+        "rotation": [
+          -180.0,
+          -0.0,
+          45.0
+        ],
+        "translation": [
+          0.0,
+          2.0,
+          0.0
+        ],
+        "scale": [
+          0.31,
+          0.31,
+          0.31
+        ]
+      },
+      "fixed": {
+        "rotation": [
+          -0.0,
+          -0.0,
+          -135.0
+        ],
+        "translation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          0.62,
+          0.62,
+          0.62
+        ]
+      }
+    }
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "minecraft:item/handheld",
+      "textures": {
+        "layer0": "arcanum:item/prismatite_bow"
+      }
+    }
+  },
+  "_comment": "Пишет tools/GenArt.py (п. 4.51, 4.56): геометрия geo/item, анимации animations/item, текстура textures/geo."
+}

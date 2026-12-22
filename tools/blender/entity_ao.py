@@ -24,8 +24,7 @@ import arcanum_blender as ab
 SRC = ab.ROOT / "tools" / "blender" / "src" / "entity"
 GEAR = (ab.ROOT / "tools" / "geo_src", ab.RES / "textures" / "geo", ab.ROOT / "tools" / "blender" / "src" / "geo")
 MOBS = (ab.RES / "models" / "entity", ab.RES / "textures" / "entity", SRC)
-SKINS = {"golem": [f"golem_{m}" for m in ("straw", "clay", "wood", "stone", "iron", "starsilver", "ether_steel")],
-         # одна модель — несколько окрасов (п. 4.54)
+SKINS = {  # одна модель — несколько окрасов (п. 4.54); у големов (п. 4.113) модель и текстура свои у каждого материала
          "threshold_guardian": ["construct_guardian"],
          "threshold_sentinel": ["construct_sentinel"],  # п. 4.86: у привратника своя модель
          "corrupted_beast": ["corrupted_beast", "corrupted_beast_ash", "corrupted_beast_blight"],
@@ -84,9 +83,18 @@ def cube_quads(c, tw, th, ceil_uv=False):
     return out
 
 
+KITS = {}
+
+
 def walk(part, parent_m, tw, th, out, ceil_uv=False):
     if part.get("float"):
         return
+    if part.get("name", "").startswith("kit_"):
+        # вещи ядер голема (п. 4.113) лежат в модели одна в другой, а видна одна: запекаем их поодаль, иначе короб
+        # носильщика оставил бы тень на спине лесоруба
+        kit = part["name"].split("_")[1]
+        KITS.setdefault(kit, len(KITS) + 1)
+        parent_m = Matrix.Translation(Vector((160 * KITS[kit], 0, 0))) @ parent_m
     px, py, pz = part["pivot"]
     rx, ry, rz = (math.radians(a) for a in part.get("rotation", [0, 0, 0]))
     local = Matrix.Translation(Vector((px, py, pz))) @ Euler((rx, ry, rz), "XYZ").to_matrix().to_4x4()
@@ -149,7 +157,7 @@ def bake_model(name, where=MOBS):
     # 256 лучей и шаг 1/16 (п. 4.65): при 64 лучах затенение выходило зернистым, а округление до 1/8 превращало
     # зерно в рябь из отдельных пикселей — она мерцала на броне и оружии. Размывать нельзя: смешались бы острова UV.
     ao = ab._bake_pass(obj, img, "ao", ["skin"], 256)[..., 0]
-    depth = 0.3 if armor else 0.5  # на броне тень мягче: пластины чистые, без грязи в стыках
+    depth = 0.3 if armor or name.startswith("golem_") else 0.5  # на броне тень мягче: пластины чистые, без грязи в стыках
     shade = np.round((1 - depth * (1 - np.clip(ao, 0, 1))) * 16) / 16
     if where is GEAR and shade.shape[0] % 2 == 0 and shade.shape[1] % 2 == 0:
         # снаряжение (п. 4.66): тень — по пикселям модели (2×2 текселя), как и сама текстура

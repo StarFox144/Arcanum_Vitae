@@ -1,0 +1,6 @@
+# golem_shell_core_clay: tools/GenShells.py (п. 4.113)
+newmtl core
+Kd 1 1 1
+Ka 1 1 1
+neoforge_TintIndex 0
+map_Kd #core

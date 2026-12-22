@@ -49,7 +49,8 @@ public class BossGeoRenderer<T extends Mob & GeoEntity> extends GeoEntityRendere
     private boolean translucent;
     private ToIntFunction<T> colour = e -> -1;
     private Predicate<T> visible = e -> true;
-    private ToIntFunction<T> skin;
+    private ToIntFunction<T> skin, glowTint = e -> -1;
+    private java.util.function.ToDoubleFunction<T> drowsy = e -> 0;
     private boolean pitch;
     private int minLight;
     private java.util.function.Function<T, String> modelBy;
@@ -132,6 +133,18 @@ public class BossGeoRenderer<T extends Mob & GeoEntity> extends GeoEntityRendere
         return modelBy == null ? name : modelBy.apply(e);
     }
 
+    /** Цвет слоя свечения по состоянию существа (п. 4.113: ядро голема — у каждой профессии своё, без эфира тусклое). */
+    public BossGeoRenderer<T> glowTint(ToIntFunction<T> glowTint) {
+        this.glowTint = glowTint;
+        return this;
+    }
+
+    /** Насколько прикрыты глаза (0…1) по состоянию существа (п. 4.113: голем без эфира дремлет). */
+    public BossGeoRenderer<T> drowsy(java.util.function.ToDoubleFunction<T> drowsy) {
+        this.drowsy = drowsy;
+        return this;
+    }
+
     /**
      * п. 4.88: светится изнутри — освещённость модели не ниже level (0…15): студень Матери в тёмном Чертоге иначе
      * сливался с полом.
@@ -194,11 +207,15 @@ public class BossGeoRenderer<T extends Mob & GeoEntity> extends GeoEntityRendere
         }
         var spec = BossAnims.SPECS.get(modelName(e));
         if (spec == null || spec.fidgets().isEmpty() || e.getRandom().nextInt(260) != 0) return;
-        if (e instanceof BossAnims.Posed p && p.pose() != null) return; // висит, зарылся, пеплом — без причуд
+        var fidgets = spec.fidgets();
+        if (e instanceof BossAnims.Posed p) {
+            if (p.pose() != null) return; // висит, зарылся, пеплом — без причуд
+            fidgets = p.fidgets(fidgets);
+        }
         if (e.getDeltaMovement().horizontalDistanceSqr() > 0.002) return;
         var action = e.getAnimatableInstanceCache().getManagerForId(e.getId()).getAnimationControllers().get(BossAnims.ACTION);
         if (action != null && action.isPlayingTriggeredAnimation()) return;
-        e.triggerAnim(BossAnims.ACTION, spec.fidgets().get(e.getRandom().nextInt(spec.fidgets().size())));
+        e.triggerAnim(BossAnims.ACTION, fidgets.get(e.getRandom().nextInt(fidgets.size())));
     }
 
     @Override
@@ -286,7 +303,8 @@ public class BossGeoRenderer<T extends Mob & GeoEntity> extends GeoEntityRendere
             if (getBone("blink_r").isEmpty() && getBone("brow_r").isEmpty()) return;
             float t = (entity.tickCount + state.getPartialTick()) / 20f;
             int id = entity.getId();
-            float shut = debugShut >= 0 ? debugShut : entity.isDeadOrDying() || entity.isSleeping() ? 1f : blink(id, t);
+            float shut = debugShut >= 0 ? debugShut : entity.isDeadOrDying() || entity.isSleeping() ? 1f
+                    : Math.max(blink(id, t), (float) owner.drowsy.applyAsDouble(entity));
             float sy = 1f - 0.94f * shut;
             float period = 1.4f + 0.9f * hash01(id, 3);
             int k = Mth.floor(t / period);
@@ -361,7 +379,7 @@ public class BossGeoRenderer<T extends Mob & GeoEntity> extends GeoEntityRendere
             if (entity.isInvisible() || glow == null) return;
             RenderType type = RenderType.eyes(glow);
             getRenderer().reRender(model, pose, buffers, entity, type, buffers.getBuffer(type), partialTick, 0xF00000,
-                    OverlayTexture.NO_OVERLAY, -1);
+                    OverlayTexture.NO_OVERLAY, owner.glowTint.applyAsInt(entity));
         }
     }
 

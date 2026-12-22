@@ -1,0 +1,28 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:artifacts/ore_weapons",
+  "ether": 20,
+  "crystals": {
+    "arcanum:telum": 1,
+    "arcanum:chaos": 1
+  },
+  "pattern": [
+    "BBB",
+    "  O",
+    "  R"
+  ],
+  "key": {
+    "B": {
+      "item": "arcanum:blightglass_shard"
+    },
+    "O": {
+      "item": "minecraft:bone"
+    },
+    "R": {
+      "tag": "c:rods/wooden"
+    }
+  },
+  "result": {
+    "id": "arcanum:blightglass_scythe"
+  }
+}

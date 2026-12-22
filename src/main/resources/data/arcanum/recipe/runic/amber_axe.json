@@ -1,0 +1,25 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:artifacts/ore_weapons",
+  "ether": 10,
+  "crystals": {
+    "arcanum:herba": 1,
+    "arcanum:terra": 1
+  },
+  "pattern": [
+    "AA",
+    "AR",
+    " R"
+  ],
+  "key": {
+    "A": {
+      "item": "arcanum:amber"
+    },
+    "R": {
+      "tag": "c:rods/wooden"
+    }
+  },
+  "result": {
+    "id": "arcanum:amber_axe"
+  }
+}

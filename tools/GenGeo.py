@@ -14,6 +14,8 @@
 """
 import json
 import math
+
+import numpy as np
 import pathlib
 
 RES = pathlib.Path("src/main/resources/assets/arcanum")
@@ -2506,6 +2508,225 @@ def lynx_anims():
     return a
 
 
+# --- Големы (п. 4.113) ---
+GOLEM_MATS = ("straw", "clay", "wood", "stone", "iron", "starsilver", "ether_steel")
+GOLEM_ACTIONS = ["strike", "chop", "reap", "plant", "pour", "toss", "take", "give", "sweep", "feed", "cheer", "wake", "drained_in", "drained"]
+GOLEM_FIDGETS = ["wave", "dust", "tinker", "stretch"]
+# повадка тела: длина шага (с), размах ног, перевалка, подскок, качание рук, наклон корпуса, дыхание
+GOLEM_GAIT = {"straw": (0.9, 26, 5, 1.0, 26, 3, 1.5), "clay": (1.0, 22, 7, 0.8, 18, 2, 1.0), "wood": (1.1, 24, 6, 0.7, 16, 3, 0.8), "stone": (1.5, 20, 7, 1.1, 12, 5, 0.6),
+              "iron": (1.2, 21, 4, 0.9, 14, 3, 0.7), "starsilver": (0.95, 27, 2, 0.8, 22, 4, 1.2), "ether_steel": (1.1, 24, 3, 0.9, 18, 4, 0.9)}
+
+
+# сидит и спит: так голем выглядит оболочкой (tools/GenShells.py), и с этого начинается пробуждение (wake)
+GOLEM_SIT = {"root": {"pos": (0, 3.5, 0)}, "torso": {"rot": (9, 0, 0)}, "neck": {"rot": (24, 0, 6)}, "arm_r": {"rot": (-44, 0, 4)}, "arm_l": {"rot": (-44, 0, -4)},
+             "forearm_r": {"rot": (-10, 0, 0)}, "forearm_l": {"rot": (-10, 0, 0)}, "leg_r": {"rot": (-82, 0, 9)}, "leg_l": {"rot": (-82, 0, -9)},
+             "shin_r": {"rot": (6, 0, 0)}, "shin_l": {"rot": (6, 0, 0)}}
+
+
+def golem_anims(mat):
+    """Големы: у семи тел скелет и работа общие, походка и дыхание — свои (GOLEM_GAIT: камень тяжело переваливается,
+    солома пружинит, серебро скользит). Вещь в правой руке (кость tool) сама остаётся стоймя: её поворот гасит наклон руки.
+    Работа — анимация на каждое дело, ключ через 0,35 с: сервер запускает её за столько же до самого дела."""
+    W, stride, roll, hop, swing, lean, breath = GOLEM_GAIT[mat]
+    UP = -86                                        # вещь стоймя: сумма поворотов руки, предплечья и вещи
+    A, F = (-8, 0, 5), (-40, 0, 0)                  # стойка правой руки
+    AL, FL = (-5, 0, -5), (-20, 0, 0)
+
+    def hold(frames, upright=UP):
+        """frames: {t: (рука, предплечье)[, наклон вещи]} → кости arm_r, forearm_r, tool."""
+        arm, fore, tool = {}, {}, {}
+        for t, v in frames.items():
+            up = v[2] if len(v) > 2 else upright
+            arm[t], fore[t] = v[0], (v[1], 0, 0)
+            tool[t] = (up - v[0][0] - v[1], v[3] if len(v) > 3 else 0, v[4] if len(v) > 4 else 0)
+        return {"arm_r": {"rotation": rot(arm)}, "forearm_r": {"rotation": rot(fore)}, "tool": {"rotation": rot(tool)}}
+    rest = (A, F[0])
+
+    def left(frames):
+        return {"arm_l": {"rotation": rot({t: v[0] for t, v in frames.items()})}, "forearm_l": {"rotation": rot({t: (v[1], 0, v[2] if len(v) > 2 else 0) for t, v in frames.items()})}}
+    lrest = (AL, FL[0])
+    a = {}
+    L = 8.0
+    amb = {"core": {"scale": scl(osc(L, (0.07, 0.07, 0.07), base=(1, 1, 1), cycles=4), "linear")},
+           "orbit": {"rotation": turn(L, 360 if mat != "stone" else -360), "position": pos(osc(L, (0, 0.6, 0), cycles=2), "linear")},
+           "top": {"rotation": lin(osc(L, (3, 0, 5) if mat in ("straw", "wood", "stone") else (2, 0, 3), cycles=4))},
+           "sway": {"rotation": lin(osc(L, (7, 0, 4), base=(-3, 0, 0), phase=0.2, cycles=4))},
+           "cargo": {"position": pos(osc(L, (0, 0.12, 0), cycles=8), "linear")}}
+    if mat == "iron":      # котёл пыхтит и подрагивает
+        amb["pack"] = {"position": pos(osc(L, (0.05, 0.1, 0), cycles=24, n=4), "linear"), "rotation": lin(osc(L, (0, 0, 0.7), cycles=16, n=4))}
+        amb["top"] = {"rotation": lin(osc(L, (2, 0, 6), cycles=12, n=8))}
+    elif mat == "starsilver":   # полумесяц за плечами покачивается, как лодка
+        amb["pack"] = {"rotation": lin(osc(L, (0, 0, 5), cycles=2)), "position": pos(osc(L, (0, 0.35, 0), phase=0.3, cycles=2), "linear")}
+    elif mat == "ether_steel":
+        for i, k in enumerate("abcde"):
+            amb[f"shard_{k}"] = {"position": pos(osc(L, (0, 0.28, 0), phase=i * 0.21, cycles=3), "linear")}
+    a["ambient"] = anim(L, amb, True)
+
+    # --- покой: дышит, переносит вес, оглядывается
+    L = 4.0
+    b = {"torso": {"rotation": lin(osc(L, (0.8 * breath, 0, 0.9))), "position": pos(osc(L, (0, 0.28 * breath, 0), phase=0.1, cycles=2), "linear")},
+         "neck": {"rotation": lin(osc(L, (1.5, 5, 1.2), phase=0.15))},
+         "leg_r": {"rotation": lin(osc(L, (0, 0, -0.8)))}, "leg_l": {"rotation": lin(osc(L, (0, 0, -0.8)))}}
+    b |= hold({0: rest, L / 2: ((A[0] - 2 * breath, 0, A[2] + 1.5), F[0] - 2), L: rest})
+    b |= left({0: lrest, L / 2: ((AL[0] - 2 * breath, 0, AL[2] - 1.5), FL[0] - 3), L: lrest})
+    a["idle"] = anim(L, b, True)
+
+    # --- шаг: перевалка, колено сгибается на переносе; тяжёлые тела приседают на опоре
+    q = W / 4
+    b = {"leg_r": {"rotation": rot({0: (stride, 0, 0), 2 * q: (-stride, 0, 0), W: (stride, 0, 0)})},
+         "leg_l": {"rotation": rot({0: (-stride, 0, 0), 2 * q: (stride, 0, 0), W: (-stride, 0, 0)})},
+         "shin_r": {"rotation": rot({0: (4, 0, 0), q: (stride * 1.5, 0, 0), 2 * q: (0, 0, 0), 3 * q: (2, 0, 0), W: (4, 0, 0)})},
+         "shin_l": {"rotation": rot({0: (0, 0, 0), q: (2, 0, 0), 2 * q: (4, 0, 0), 3 * q: (stride * 1.5, 0, 0), W: (0, 0, 0)})},
+         "torso": {"rotation": rot({0: (lean, 4, 0), q: (lean + 1, 0, -roll), 2 * q: (lean, -4, 0), 3 * q: (lean + 1, 0, roll), W: (lean, 4, 0)}),
+                   "position": pos({0: (0, hop * 0.5, 0), q: (0, -hop * 0.5, 0), 2 * q: (0, hop * 0.5, 0), 3 * q: (0, -hop * 0.5, 0), W: (0, hop * 0.5, 0)})},
+         "neck": {"rotation": rot({0: (-lean, -4, 0), q: (-lean, 0, roll * 0.7), 2 * q: (-lean, 4, 0), 3 * q: (-lean, 0, -roll * 0.7), W: (-lean, -4, 0)})},
+         "sway": {"position": pos(osc(W, (0, 0.2, 0), cycles=2, n=8), "linear")}}
+    b |= hold({0: ((A[0] - swing * 0.35, 0, 6), F[0] - 4), 2 * q: ((A[0] + swing * 0.35, 0, 6), F[0] + 2), W: ((A[0] - swing * 0.35, 0, 6), F[0] - 4)})
+    b |= left({0: ((swing, 0, -6), -12), 2 * q: ((-swing, 0, -6), -26), W: ((swing, 0, -6), -12)})
+    a["walk"] = anim(W, b, True)
+
+    # --- груз в левой руке: ладонь вперёд и вверх, предмет стоит над ней (кость held гасит наклон)
+    b = left({0: ((-24, 0, -7), -64), 1.5: ((-26, 0, -7), -64), 3.0: ((-24, 0, -7), -64)})
+    b["held"] = {"rotation": rot({0: (88, 0, 0), 1.5: (90, 0, 0), 3.0: (88, 0, 0)}), "position": pos({0: (0, 0, 0), 1.5: (0, 0, -0.35), 3.0: (0, 0, 0)})}
+    a["carry"] = anim(3.0, b, True)
+
+    # --- дела (ключ 0,35 с)
+    # удар: короткий замах над плечом, рубящий вперёд-вниз с шагом; щит — перед собой
+    b = {"torso": {"rotation": rot({0: (0, 0, 0), 0.09: (-9, -20, 0), 0.2: (17, 20, 0), 0.38: (13, 16, 0), 0.7: (0, 0, 0)}), "position": pos({0: (0, 0, 0), 0.2: (0, 0.8, -1.4), 0.7: (0, 0, 0)})},
+         "neck": {"rotation": rot({0: (0, 0, 0), 0.2: (-8, -14, 0), 0.7: (0, 0, 0)})},
+         "leg_l": {"rotation": rot({0: (0, 0, 0), 0.2: (-22, 0, 0), 0.7: (0, 0, 0)})}, "leg_r": {"rotation": rot({0: (0, 0, 0), 0.2: (16, 0, 0), 0.7: (0, 0, 0)})}}
+    b |= hold({0: rest, 0.09: ((-128, 0, -10), -42, -200), 0.2: ((-56, 0, -8), -6, -20), 0.38: ((-42, 0, -12), -6, 4), 0.7: rest})
+    b |= left({0: lrest, 0.09: ((-52, 0, 6), -58), 0.38: ((-46, 0, 8), -56), 0.7: lrest})
+    a["strike"] = anim(0.7, b)
+    # рубка: топор из-за правого плеча в ствол, лезвие «застревает», рывок назад
+    b = {"torso": {"rotation": rot({0: (0, 0, 0), 0.2: (-8, -36, 4), 0.35: (13, 24, -3), 0.55: (12, 22, -3), 0.68: (4, 8, 0), 1.0: (0, 0, 0)}), "position": pos({0: (0, 0, 0), 0.35: (0, 0.7, -0.8), 0.55: (0, 0.6, -0.8), 1.0: (0, 0, 0)})},
+         "neck": {"rotation": rot({0: (0, 0, 0), 0.2: (0, 28, 0), 0.35: (-4, -18, 0), 0.55: (-4, -18, 0), 1.0: (0, 0, 0)})},
+         "leg_l": {"rotation": rot({0: (0, 0, 0), 0.35: (-18, 0, 0), 0.6: (-18, 0, 0), 1.0: (0, 0, 0)})}, "leg_r": {"rotation": rot({0: (0, 0, 0), 0.35: (15, 0, 0), 0.6: (15, 0, 0), 1.0: (0, 0, 0)})}}
+    b |= hold({0: rest, 0.2: ((-108, 0, 46), -58, -190), 0.35: ((-66, 0, -14), -10, -12), 0.55: ((-64, 0, -13), -12, -14), 0.68: ((-54, 0, 6), -34, -60), 1.0: rest})
+    b |= left({0: lrest, 0.2: ((-62, 0, 18), -50), 0.35: ((-44, 0, 10), -34), 0.55: ((-44, 0, 10), -34), 1.0: lrest})
+    a["chop"] = anim(1.0, b)
+    # жатва: низкий поклон, серп идёт дугой справа налево у самой земли, левая рука придерживает стебли
+    b = {"torso": {"rotation": rot({0: (0, 0, 0), 0.2: (26, -28, 0), 0.35: (34, 6, 0), 0.5: (32, 26, 0), 0.9: (0, 0, 0)}), "position": pos({0: (0, 0, 0), 0.2: (0, 1.4, 0), 0.5: (0, 1.8, 0), 0.9: (0, 0, 0)})},
+         "neck": {"rotation": rot({0: (0, 0, 0), 0.25: (-14, 10, 0), 0.5: (-14, -12, 0), 0.9: (0, 0, 0)})}}
+    b |= hold({0: rest, 0.2: ((-42, 0, 52), -14, -46), 0.35: ((-60, 0, 8), -8, -42), 0.5: ((-52, 0, -24), -14, -50), 0.9: rest})
+    b |= left({0: lrest, 0.2: ((-70, 0, 2), -8), 0.5: ((-66, 0, 4), -16), 0.9: lrest})
+    both({0: (0, 0, 0), 0.25: (-24, 0, 3), 0.5: (-24, 0, 3), 0.9: (0, 0, 0)}, "leg", b)
+    both({0: (0, 0, 0), 0.25: (38, 0, 0), 0.5: (38, 0, 0), 0.9: (0, 0, 0)}, "shin", b)
+    a["reap"] = anim(0.9, b)
+    # посадка: приседает и дважды прихлопывает землю
+    b = {"root": {"position": pos({0: (0, 0, 0), 0.25: (0, 2.0, 0), 0.9: (0, 2.0, 0), 1.2: (0, 0, 0)})},
+         "torso": {"rotation": rot({0: (0, 0, 0), 0.25: (36, 0, 0), 0.35: (42, 0, 0), 0.5: (34, 0, 0), 0.65: (42, 0, 0), 0.9: (34, 0, 0), 1.2: (0, 0, 0)})},
+         "neck": {"rotation": rot({0: (0, 0, 0), 0.3: (-8, 0, 0), 0.9: (-8, 0, 0), 1.2: (0, 0, 0)})}}
+    b |= hold({0: rest, 0.25: ((-58, 0, 26), -24, -60), 0.9: ((-58, 0, 26), -24, -60), 1.2: rest})
+    b |= left({0: lrest, 0.25: ((-84, 0, 2), -12), 0.35: ((-62, 0, 4), -4), 0.5: ((-84, 0, 2), -14), 0.65: ((-62, 0, 4), -4), 0.9: ((-80, 0, 2), -12), 1.2: lrest})
+    both({0: (0, 0, 0), 0.25: (-52, 0, 6), 0.9: (-52, 0, 6), 1.2: (0, 0, 0)}, "leg", b)
+    both({0: (0, 0, 0), 0.25: (80, 0, 0), 0.9: (80, 0, 0), 1.2: (0, 0, 0)}, "shin", b)
+    a["plant"] = anim(1.2, b)
+    # налить: колба выносится над тиглем и опрокидывается, плечо поднято, голова следит за струёй
+    b = {"torso": {"rotation": rot({0: (0, 0, 0), 0.3: (10, 14, 0), 0.9: (12, 14, 0), 1.3: (0, 0, 0)})},
+         "neck": {"rotation": rot({0: (0, 0, 0), 0.3: (12, -12, 10), 0.9: (12, -12, 10), 1.3: (0, 0, 0)})}}
+    b |= hold({0: rest, 0.22: ((-84, 0, 6), -18, -84), 0.4: ((-90, 0, 6), -12, 34), 0.9: ((-92, 0, 6), -12, 44), 1.05: ((-70, 0, 6), -26, -60), 1.3: rest})
+    a["pour"] = anim(1.3, b)
+    # бросить сырьё: левая рука снизу вверх, щепоть летит в тигель
+    b = {"torso": {"rotation": rot({0: (0, 0, 0), 0.18: (6, 16, 0), 0.35: (2, -14, 0), 0.8: (0, 0, 0)})},
+         "neck": {"rotation": rot({0: (0, 0, 0), 0.35: (6, 8, 0), 0.8: (0, 0, 0)})}}
+    b |= left({0: lrest, 0.18: ((14, 0, -8), -44), 0.35: ((-104, 0, -2), -12), 0.5: ((-112, 0, -2), -8), 0.8: lrest})
+    a["toss"] = anim(0.8, b)
+    # взять: обе руки вперёд и вниз в сундук, потом на себя и вверх
+    b = {"torso": {"rotation": rot({0: (0, 0, 0), 0.25: (24, 0, 0), 0.42: (26, 0, 0), 0.65: (-6, 0, 0), 0.95: (0, 0, 0)}), "position": pos({0: (0, 0, 0), 0.3: (0, 0.8, -0.8), 0.95: (0, 0, 0)})},
+         "neck": {"rotation": rot({0: (0, 0, 0), 0.3: (-6, 0, 0), 0.65: (8, 0, 0), 0.95: (0, 0, 0)})}}
+    b |= hold({0: rest, 0.25: ((-66, 0, 2), -8, -70), 0.42: ((-64, 0, -4), -14, -74), 0.65: ((-46, 0, 0), -66, -100), 0.95: rest})
+    b |= left({0: lrest, 0.25: ((-68, 0, -2), -8), 0.42: ((-64, 0, 5), -14), 0.65: ((-46, 0, 0), -68), 0.95: lrest})
+    a["take"] = anim(0.95, b)
+    # отдать: груз от груди вперёд, наклон, руки раскрываются
+    b = {"torso": {"rotation": rot({0: (0, 0, 0), 0.15: (-7, 0, 0), 0.35: (24, 0, 0), 0.55: (22, 0, 0), 0.9: (0, 0, 0)}), "position": pos({0: (0, 0, 0), 0.35: (0, 0.7, -0.9), 0.9: (0, 0, 0)})},
+         "neck": {"rotation": rot({0: (0, 0, 0), 0.35: (-8, 0, 0), 0.9: (0, 0, 0)})}}
+    b |= hold({0: rest, 0.15: ((-34, 0, 0), -76, -104), 0.35: ((-70, 0, 0), -10, -76), 0.55: ((-66, 0, 16), -10, -76), 0.9: rest})
+    b |= left({0: lrest, 0.15: ((-34, 0, 0), -78), 0.35: ((-72, 0, 0), -10), 0.55: ((-66, 0, -16), -10), 0.9: lrest})
+    a["give"] = anim(0.9, b)
+    # метла: два широких маха из стороны в сторону, щётка у земли, левая рука на древке
+    b = {"torso": {"rotation": rot({0: (0, 0, 0), 0.18: (12, -26, 0), 0.4: (14, 26, 0), 0.65: (14, -24, 0), 0.9: (12, 24, 0), 1.2: (0, 0, 0)}), "position": pos({0: (0, 0, 0), 0.2: (0, 0.5, 0), 0.9: (0, 0.5, 0), 1.2: (0, 0, 0)})},
+         "neck": {"rotation": rot({0: (0, 0, 0), 0.2: (6, 12, 0), 0.4: (6, -12, 0), 0.65: (6, 12, 0), 0.9: (6, -12, 0), 1.2: (0, 0, 0)})}}
+    b |= hold({0: rest, 0.18: ((-50, 0, 14), -34, -112, 0, 26), 0.4: ((-52, 0, -8), -34, -112, 0, -26), 0.65: ((-50, 0, 14), -34, -112, 0, 26), 0.9: ((-52, 0, -8), -34, -112, 0, -26), 1.2: rest})
+    b |= left({0: lrest, 0.18: ((-78, 0, 20), -46), 0.4: ((-70, 0, 8), -52), 0.65: ((-78, 0, 20), -46), 0.9: ((-70, 0, 8), -52), 1.2: lrest})
+    a["sweep"] = anim(1.2, b)
+    # корм: наклон, левая ладонь вверх у самой морды; посох опирается в землю
+    b = {"root": {"position": pos({0: (0, 0, 0), 0.3: (0, 1.0, 0), 1.0: (0, 1.0, 0), 1.35: (0, 0, 0)})},
+         "torso": {"rotation": rot({0: (0, 0, 0), 0.3: (22, -10, 0), 1.0: (22, -10, 0), 1.35: (0, 0, 0)})},
+         "neck": {"rotation": rot({0: (0, 0, 0), 0.3: (-14, 8, 8), 0.65: (-14, 8, -4), 1.0: (-14, 8, 8), 1.35: (0, 0, 0)})}}
+    b |= hold({0: rest, 0.3: ((-34, 0, 14), -34, -106), 1.0: ((-34, 0, 14), -34, -106), 1.35: rest})
+    b |= left({0: lrest, 0.3: ((-74, 0, -4), -30, -14), 0.65: ((-70, 0, -4), -34, -14), 1.0: ((-74, 0, -4), -30, -14), 1.35: lrest})
+    both({0: (0, 0, 0), 0.3: (-28, 0, 3), 1.0: (-28, 0, 3), 1.35: (0, 0, 0)}, "leg", b)
+    both({0: (0, 0, 0), 0.3: (44, 0, 0), 1.0: (44, 0, 0), 1.35: (0, 0, 0)}, "shin", b)
+    a["feed"] = anim(1.35, b)
+    # радость: присел и дважды подпрыгнул с поднятыми руками
+    b = {"root": {"position": pos({0: (0, 0, 0), 0.15: (0, 1.1, 0), 0.35: (0, -4.0, 0), 0.52: (0, 0.9, 0), 0.7: (0, -3.0, 0), 0.88: (0, 0.7, 0), 1.2: (0, 0, 0)}, "easeInOutQuad")},
+         "torso": {"rotation": rot({0: (0, 0, 0), 0.15: (12, 0, 0), 0.35: (-9, 0, 5), 0.52: (8, 0, 0), 0.7: (-8, 0, -5), 1.2: (0, 0, 0)})},
+         "neck": {"rotation": rot({0: (0, 0, 0), 0.35: (-16, 0, 6), 0.7: (-16, 0, -6), 1.2: (0, 0, 0)})}}
+    b |= hold({0: rest, 0.15: ((10, 0, 10), -46), 0.35: ((-160, 0, -30), -10, -172), 0.7: ((-156, 0, -38), -14, -172), 1.2: rest})
+    b |= left({0: lrest, 0.15: ((12, 0, -10), -40), 0.35: ((-160, 0, 30), -10), 0.7: ((-156, 0, 38), -14), 1.2: lrest})
+    both({0: (0, 0, 0), 0.15: (-26, 0, 0), 0.35: (6, 0, 6), 0.52: (-22, 0, 0), 0.7: (6, 0, 6), 0.88: (-16, 0, 0), 1.2: (0, 0, 0)}, "leg", b)
+    both({0: (0, 0, 0), 0.15: (44, 0, 0), 0.35: (14, 0, 0), 0.52: (38, 0, 0), 0.7: (14, 0, 0), 0.88: (28, 0, 0), 1.2: (0, 0, 0)}, "shin", b)
+    a["cheer"] = anim(1.2, b)
+
+    # --- поза «без эфира»: обмяк, руки висят, голова на груди; время от времени вздрагивает
+    slump = {"root": (0, 0.9, 0), "torso": (20, 0, 3), "neck": (26, 0, 8), "arm": (-20, 0, 2), "fore": (-6, 0, 0), "leg": (-20, 0, 3), "shin": (32, 0, 0)}
+
+    def limp(t_in):
+        two = (lambda v: {0: (0, 0, 0), t_in: v}) if t_in else (lambda v: {0: v, 4.0: v})
+        b = {"root": {"position": pos(two(slump["root"]), "easeInOutQuad")}, "torso": {"rotation": rot(two(slump["torso"]), "easeInOutQuad") if t_in else rot(osc(4.0, (1.2, 0, 0.6), base=slump["torso"]))},
+             "neck": {"rotation": rot(two(slump["neck"]), "easeInOutQuad") if t_in else rot({0: slump["neck"], 2.5: slump["neck"], 2.62: (16, 6, 4), 2.78: (28, -4, 9), 3.0: slump["neck"], 4.0: slump["neck"]})},
+             "arm_r": {"rotation": rot({0: A, t_in: slump["arm"]} if t_in else two(slump["arm"]))}, "forearm_r": {"rotation": rot({0: F, t_in: slump["fore"]} if t_in else two(slump["fore"]))},
+             "tool": {"rotation": rot({0: (UP - A[0] - F[0], 0, 0), t_in: (18, 0, 0)} if t_in else two((18, 0, 0)))},
+             "arm_l": {"rotation": rot({0: AL, t_in: (-20, 0, -2)} if t_in else two((-20, 0, -2)))}, "forearm_l": {"rotation": rot({0: FL, t_in: slump["fore"]} if t_in else two(slump["fore"]))}}
+        both(two(slump["leg"]), "leg", b)
+        both(two(slump["shin"]), "shin", b)
+        return b
+    a["drained_in"] = anim(0.9, limp(0.9))
+    a["drained"] = anim(4.0, limp(0), True)
+    # пробуждение: из обмякшей оболочки — дрожь, выпрямился, осмотрел руки, встряхнулся
+    sit = {n: v.get("rot") for n, v in GOLEM_SIT.items()}
+    b = {"root": {"position": pos({0: GOLEM_SIT["root"]["pos"], 0.38: GOLEM_SIT["root"]["pos"], 0.62: (0, 3.0, 0), 0.92: (0, -0.5, 0), 1.08: (0, 0.3, 0), 1.25: (0, 0, 0)})},
+         "torso": {"rotation": rot({0: sit["torso"], 0.12: (10, 0, 4), 0.24: (10, 0, -4), 0.36: (10, 0, 3), 0.62: (30, 0, 0), 0.92: (-10, 0, 0), 1.25: (3, 0, 0), 2.0: (0, 0, 0)})},
+         "neck": {"rotation": rot({0: sit["neck"], 0.3: (22, 0, 0), 0.62: (-12, 0, 0), 0.92: (-10, 0, 0), 1.2: (16, 14, 0), 1.55: (16, -14, 0), 1.8: (0, 0, 0), 2.0: (0, 0, 0)})},
+         "core": {"scale": scl({0: (0.3, 0.3, 0.3), 0.35: (0.4, 0.4, 0.4), 0.7: (1.45, 1.45, 1.45), 1.1: (1, 1, 1), 2.0: (1, 1, 1)})}}
+    b |= hold({0: (sit["arm_r"], -10, -60), 0.38: (sit["arm_r"], -10, -60), 0.62: ((-30, 0, 24), -6, -50), 0.92: ((-18, 0, 34), -20, -60), 1.2: ((-44, 0, 4), -58, -110), 1.55: ((-44, 0, 4), -56, -104), 2.0: rest})
+    b |= left({0: (sit["arm_l"], -10), 0.38: (sit["arm_l"], -10), 0.62: ((-30, 0, -24), -6), 0.92: ((-18, 0, -34), -20), 1.2: ((-44, 0, -4), -58), 1.55: ((-44, 0, -4), -62), 2.0: lrest})
+    both({0: sit["leg_r"], 0.38: sit["leg_r"], 0.62: (-66, 0, 6), 0.92: (2, 0, 0), 1.08: (-6, 0, 0), 1.25: (0, 0, 0)}, "leg", b)
+    both({0: sit["shin_r"], 0.38: sit["shin_r"], 0.62: (88, 0, 0), 0.92: (0, 0, 0), 1.08: (10, 0, 0), 1.25: (0, 0, 0)}, "shin", b)
+    a["wake"] = anim(2.0, b)
+
+    # --- причуды
+    b = {"torso": {"rotation": rot({0: (0, 0, 0), 0.35: (-3, 0, 5), 1.7: (-3, 0, 5), 2.1: (0, 0, 0)})}, "neck": {"rotation": rot({0: (0, 0, 0), 0.4: (-6, 0, -9), 1.7: (-6, 0, -9), 2.1: (0, 0, 0)})}}
+    b |= left({0: lrest, 0.35: ((-150, 0, 38), -16, 0), 0.6: ((-150, 0, 42), -12, 26), 0.85: ((-150, 0, 36), -12, -22), 1.1: ((-150, 0, 42), -12, 26), 1.35: ((-150, 0, 36), -12, -22), 1.65: ((-146, 0, 36), -18, 0), 2.1: lrest})
+    a["wave"] = anim(2.1, b)
+    b = {"torso": {"rotation": rot({0: (0, 0, 0), 0.4: (10, 8, 0), 1.6: (10, -8, 0), 2.0: (0, 0, 0)})}, "neck": {"rotation": rot({0: (0, 0, 0), 0.4: (22, 8, 0), 1.0: (22, -6, 0), 1.6: (22, -10, 0), 2.0: (0, 0, 0)})}}
+    b |= left({0: lrest, 0.4: ((-46, 0, 22), -78), 0.6: ((-34, 0, 14), -66), 0.8: ((-46, 0, 24), -78), 1.0: ((-32, 0, 12), -64), 1.2: ((-44, 0, 26), -74), 1.4: ((-28, 0, 12), -58), 2.0: lrest})
+    a["dust"] = anim(2.0, b)
+    b = {"torso": {"rotation": rot({0: (0, 0, 0), 0.5: (4, 12, 0), 2.0: (4, 12, 0), 2.5: (0, 0, 0)})}, "neck": {"rotation": rot({0: (0, 0, 0), 0.5: (12, -20, 8), 1.2: (12, -20, -8), 2.0: (12, -20, 8), 2.5: (0, 0, 0)})}}
+    b |= hold({0: rest, 0.5: ((-50, 0, -8), -52, -120), 1.0: ((-50, 0, -8), -52, -120, 50, 0), 1.5: ((-50, 0, -8), -52, -120, -40, 0), 2.0: ((-50, 0, -8), -52, -120), 2.5: rest})
+    a["tinker"] = anim(2.5, b)
+    b = {"torso": {"rotation": rot({0: (0, 0, 0), 0.6: (-14, 0, 0), 1.0: (-15, 0, 8), 1.4: (-15, 0, -8), 1.8: (-10, 0, 0), 2.2: (0, 0, 0)}), "position": pos({0: (0, 0, 0), 0.6: (0, -0.8, 0), 1.6: (0, -0.8, 0), 2.2: (0, 0, 0)})},
+         "neck": {"rotation": rot({0: (0, 0, 0), 0.6: (-16, 0, 0), 1.6: (-14, 0, 0), 2.2: (0, 0, 0)})}}
+    b |= hold({0: rest, 0.6: ((-158, 0, -34), -14, -176), 1.1: ((-164, 0, -26), -8, -176), 1.6: ((-158, 0, -40), -18, -176), 2.2: rest})
+    b |= left({0: lrest, 0.6: ((-158, 0, 34), -14), 1.1: ((-164, 0, 26), -8), 1.6: ((-158, 0, 40), -18), 2.2: lrest})
+    a["stretch"] = anim(2.2, b)
+
+    a["hurt"] = anim(0.35, {"torso": {"rotation": rot({0: (0, 0, 0), 0.09: (-9, 0, 6), 0.2: (3, 0, -2), 0.35: (0, 0, 0)})}, "neck": {"rotation": rot({0: (0, 0, 0), 0.09: (-13, 0, -7), 0.2: (4, 0, 2), 0.35: (0, 0, 0)})},
+                            "core": {"scale": scl({0: (1, 1, 1), 0.09: (1.3, 1.3, 1.3), 0.35: (1, 1, 1)})}})
+    # гибель: разваливается — ноги подламываются, руки падают в стороны, голова скатывается, ядро гаснет
+    b = {"torso": {"position": pos({0: (0, 0, 0), 0.25: (0, 0.6, 0), 0.6: (0, 5.4, 0), 0.72: (0, 4.8, 0), 0.85: (0, 5.4, 0)}, "easeInQuad"), "rotation": rot({0: (0, 0, 0), 0.25: (-7, 0, 4), 0.6: (15, 0, -5), 0.85: (17, 0, -4)}, "easeInQuad")},
+         "neck": {"position": pos({0: (0, 0, 0), 0.4: (0, -0.8, 0), 0.8: (3.2, 8.6, -7.0), 0.9: (3.6, 7.8, -7.6), 1.0: (3.8, 8.6, -8.0)}, "easeInQuad"), "rotation": rot({0: (0, 0, 0), 0.4: (-12, 0, 14), 0.8: (66, 0, 60), 1.0: (78, 0, 78)}, "easeInQuad")},
+         "core": {"scale": scl({0: (1, 1, 1), 0.3: (1.5, 1.5, 1.5), 0.7: (0.25, 0.25, 0.25), 1.0: (0.2, 0.2, 0.2)})},
+         "arm_r": {"position": pos({0: (0, 0, 0), 0.3: (-0.6, 0, 0), 0.75: (-3.4, 6.0, 0), 0.85: (-3.8, 5.3, 0), 1.0: (-4.0, 6.0, 0)}, "easeInQuad"), "rotation": rot({0: A, 0.3: (-14, 0, 16), 0.75: (-20, 0, 74), 1.0: (-16, 0, 78)}, "easeInQuad")},
+         "arm_l": {"position": pos({0: (0, 0, 0), 0.38: (0.6, 0, 0), 0.8: (3.4, 6.0, 0), 0.9: (3.8, 5.3, 0), 1.0: (4.0, 6.0, 0)}, "easeInQuad"), "rotation": rot({0: AL, 0.38: (-14, 0, -16), 0.8: (-20, 0, -72), 1.0: (-16, 0, -76)}, "easeInQuad")},
+         "orbit": {"scale": scl({0: (1, 1, 1), 0.6: (0.1, 0.1, 0.1), 1.0: (0, 0, 0)})}}
+    both({0: (0, 0, 0), 0.25: (-14, 0, 6), 0.6: (-74, 0, 24), 1.0: (-78, 0, 26)}, "leg", b)
+    both({0: (0, 0, 0), 0.25: (22, 0, 0), 0.6: (70, 0, 0), 1.0: (74, 0, 0)}, "shin", b)
+    a["death"] = anim(1.0, b, "hold_on_last_frame")
+    return a
+
+
 ANIMS = {"threshold_guardian": guardian_anims, "threshold_sentinel": sentinel_anims,
          "mother_of_slime": lambda: maiden_anims("mother_of_slime"), "choir_silencer": lambda: voice_anims("silencer"),
          "choir_herald": lambda: voice_anims("herald"), "choir_healer": lambda: voice_anims("healer"),
@@ -2518,6 +2739,10 @@ ANIMS = {"threshold_guardian": guardian_anims, "threshold_sentinel": sentinel_an
          "void_ray": ray_anims, "mossback": mossback_anims, "veil_stalker": stalker_anims, "prism_jelly": prism_anims,
          "ash_revenant": revenant_anims, "mire_lurker": lurker_anims, "honey_bruin": bruin_anims, "sun_scarab": scarab_anims,
          "frost_stag": stag_anims, "mist_heron": heron_anims, "moon_lynx": lynx_anims}
+for _m in GOLEM_MATS:   # п. 4.113: семь тел голема, ключи анимаций общие — «animation.golem.*»
+    ANIM_PREFIX[f"golem_{_m}"] = "golem"
+    ENTITIES[f"golem_{_m}"] = (f"golem_{_m}", True, GOLEM_ACTIONS + ["carry"], GOLEM_FIDGETS)
+    ANIMS[f"golem_{_m}"] = lambda m=_m: golem_anims(m)
 
 
 # ---------- Оружие и броня (п. 4.51) ----------
@@ -2747,6 +2972,64 @@ for _void, _prefix in ((False, "ether_steel"), (True, "void_matter")):
 GEAR["starsilver_sword"] = ("item", star_sword_anims)
 for _kind in ("pickaxe", "axe", "shovel"):
     GEAR[f"starsilver_{_kind}"] = ("item", (lambda k: lambda: tool_anims(k, False))(_kind))
+
+
+def weapon_anims_111(name):
+    """Новое оружие (п. 4.111): кинжал — кристалл навершия дышит, искры поднимаются вдоль клинка; копьё — искры
+    у острия вспыхивают вразнобой, кисть качается; коса — шар скверны дышит, с кромки и острия срываются капли; молот —
+    угольный камень дышит, над бойком поднимаются искры; лук — осколки кружат вокруг рукояти; янтарь — тянется мёд."""
+    L = 4.0
+    if name == "luminite_dagger":
+        bones = {"gem": {"scale": pulse(L, 1.2, 2)}, "guard_gem": {"scale": pulse(L, 1.15, 1)},
+                 "spark_a": rise(L, 0.4, 1.6, 4), "spark_b": rise(L, 2.2, 1.4, 3)}
+    elif name == "storm_quartz_spear":
+        bones = {"spark_a": rise(L, 0.2, 0.7, 1.2), "spark_b": rise(L, 1.5, 0.6, 1.0), "spark_c": rise(L, 2.8, 0.8, 1.4),
+                 "tassel": {"rotation": sway(L, 2, 6.0, phase=0.1)}}
+    elif name == "blightglass_scythe":
+        bones = {"orb": {"scale": pulse(L, 1.18, 2)}, "drip_a": rise(L, 0.6, 1.5, -3.5), "drip_b": rise(L, 2.3, 1.3, -3.0)}
+    elif name == "ash_iron_hammer":
+        bones = {"core": {"scale": pulse(L, 1.2, 2)}, "ember_a": rise(L, 0.2, 1.8, 5), "ember_b": rise(L, 1.6, 1.6, 4),
+                 "ember_c": rise(L, 2.8, 1.1, 3.5)}
+    elif name == "prismatite_bow":
+        bones = {"orbit": {"rotation": spin(L, -1), "position": bob(L, 0.5)}}
+    else:   # янтарные инструменты
+        bones = {"drip_a": rise(L, 0.5, 2.2, -2.6), "drip_b": rise(L, 2.1, 1.8, -2.2)}
+    return {"idle": anim(L, bones, True)}
+
+
+for _name in ("luminite_dagger", "storm_quartz_spear", "blightglass_scythe", "ash_iron_hammer", "prismatite_bow",
+              "amber_pickaxe", "amber_axe", "amber_shovel"):
+    GEAR[_name] = ("item", (lambda n: lambda: weapon_anims_111(n))(_name))
+
+
+def trophy_anims_112(name):
+    """Трофеи боссов (п. 4.112): копьё — руна дышит, три камня кружат вокруг насада, огоньки поднимаются; хлыст —
+    по щупальцу бежит волна (к кончику сильнее), сердце дышит, капли срываются; кистень — колокол на цепи качается,
+    язык бьётся в нём, над раструбом искры; игла — катушка медленно крутится, хвост нити колышется, по клинку искры."""
+    L = 4.0
+    if name == "threshold_spear":   # камни делают круг за 8 с — цикл вдвое длиннее
+        L2 = L * 2
+        return {"idle": anim(L2, {
+            "rune": {"scale": pulse(L2, 1.18, 4)}, "orbit": {"rotation": spin(L2, -1)},
+            "mote_a": rise(L2, 0.3, 1.6, 3.0), "mote_b": rise(L2, 2.3, 1.4, 2.6), "mote_c": rise(L2, 5.0, 1.0, 1.6)}, True)}
+    if name == "jelly_whip":
+        bones = {"heart": {"scale": pulse(L, 1.16, 2)},
+                 "drip_a": rise(L, 0.6, 1.4, -3.5), "drip_b": rise(L, 2.4, 1.2, -3.0)}
+        for i in range(9):
+            bones["lash" if i == 0 else f"lash{i}"] = {"rotation": sway(L, 2, 1.5 + 0.9 * i, phase=0.09 * i)}
+        return {"idle": anim(L, bones, True)}
+    if name == "toll_flail":
+        bones = {"chain": {"rotation": sway(L, 2, 4.0)}, "bell": {"rotation": sway(L, 2, 6.0, phase=0.15)},
+                 "clapper": {"rotation": sway(L, 2, 14.0, phase=0.35)},
+                 "glint_a": rise(L, 0.4, 1.6, 2.6), "glint_b": rise(L, 2.3, 1.4, 2.2)}
+        return {"idle": anim(L, bones, True)}
+    return {"idle": anim(L * 2, {"spool": {"rotation": spin(L * 2, 1)}, "tail": {"rotation": sway(L * 2, 2, 10.0)},
+                                 "glint_a": rise(L * 2, 0.2, 1.2, 2.5), "glint_b": rise(L * 2, 3.0, 1.2, 2.5),
+                                 "glint_c": rise(L * 2, 5.6, 0.9, 2.0)}, True)}
+
+
+for _name in ("threshold_spear", "jelly_whip", "toll_flail", "needle_rapier"):
+    GEAR[_name] = ("item", (lambda n: lambda: trophy_anims_112(n))(_name))
 # Оружие и инструменты (п. 4.56): начало координат — ноль GenArt у рукояти, трансформы вида считает GenArt.
 NO_CENTER = {n for n, (k, _) in GEAR.items() if k == "item"}
 GEAR["ether_steel_armor"] = ("armor", lambda: armor_anims(False))
@@ -2877,15 +3160,40 @@ def _overlap(f, g):
     return 0.5 * abs(sum(poly[i][0] * poly[i - 1][1] - poly[i - 1][0] * poly[i][1] for i in range(len(poly))))
 
 
+def _kits(bones):
+    """Кость → чья это вещь (kit_<ядро>…): вещи разных ядер голема вместе не видны (п. 4.113), их грани не мерцают."""
+    by, out = {b["name"]: b for b in bones}, {}
+    for b in bones:
+        up = b
+        while up is not None and not up["name"].startswith("kit_"):
+            up = by.get(up.get("parent"))
+        if up is not None:
+            out[b["name"]] = up["name"].split("_")[1]
+    return out
+
+
 def coplanar_pairs(bones):
+    """Пары совпадающих граней. Кандидатов отбирает numpy (с запасом по допускам), решает прежняя точная проверка; порядок
+    пар — тот же (i, потом j), от него зависит, какую грань сдвинут. П. 4.113: у голема ~5800 граней, перебор всех пар на
+    чистом Python шёл больше 10 минут."""
     fs = _faces(bones)
+    if not fs:
+        return []
+    N = np.array([f["n"] for f in fs], dtype=float)
+    D = np.einsum("ij,ij->i", N, np.array([f["pts"][0] for f in fs], dtype=float))
+    kits = _kits(bones)
     pairs = []
-    for i in range(len(fs)):
+    for i in range(len(fs) - 1):
         f = fs[i]
+        dots = N[i + 1:] @ N[i]
+        rest = D[i + 1:]
+        near = np.nonzero(((dots > 0.99989) & (np.abs(rest - D[i]) <= 1.1e-4)) | ((dots < -0.99989) & (np.abs(rest + D[i]) <= 1.1e-4)))[0]
+        if not len(near):
+            continue
         d = sum(f["n"][k] * f["pts"][0][k] for k in range(3))
-        for j in range(i + 1, len(fs)):
-            g = fs[j]
-            if g["cube"] is f["cube"]:
+        for j in near:
+            g = fs[i + 1 + int(j)]
+            if g["cube"] is f["cube"] or kits.get(f["bone"], "") != kits.get(g["bone"], "") and f["bone"] in kits and g["bone"] in kits:
                 continue
             dot = sum(f["n"][k] * g["n"][k] for k in range(3))
             dg = sum(g["n"][k] * g["pts"][0][k] for k in range(3))
@@ -2904,7 +3212,7 @@ def separate_coplanar(name, bones):
     """Разводит совпадающие грани; возвращает, сколько граней сдвинуто."""
     moved = 0
     touching = set()  # копится за все проходы
-    for _ in range(6):
+    for _ in range(40):  # до п. 4.113 хватало шести
         pairs = coplanar_pairs(bones)
         if not pairs:
             return moved

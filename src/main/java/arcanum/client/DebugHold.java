@@ -227,6 +227,42 @@ final class DebugHold {
         tick(mc, k, ARMOR110);
     }
 
+    /**
+     * Сцена {@code -PdebugScreen=weapons_tp} (п. 4.111): манекен держит кинжал, копьё, косу, молот, лук и янтарные
+     * инструменты — сбоку и вполоборота; рядом ванильные железный меч, трезубец и лук для сравнения размера и хвата.
+     */
+    private static final Object[][] WEAPONS = plan111();
+
+    private static Object[][] plan111() {
+        java.util.List<Object[]> out = new java.util.ArrayList<>();
+        out.add(new Object[]{0, "setup"});
+        String[] items = {"vanilla_sword", "dagger111", "vanilla_trident", "spear111", "scythe111", "hammer111", "vanilla_bow",
+                "bow111", "amber_pickaxe", "amber_axe", "amber_shovel"};
+        int t = 40;
+        for (String it : items) {
+            out.add(new Object[]{t, "dummy " + it});
+            out.add(new Object[]{t + 1, "mode 0"});
+            out.add(new Object[]{t + 15, "series w_" + it + "_side 1 0"});
+            out.add(new Object[]{t + 17, "mode 1"});
+            out.add(new Object[]{t + 31, "series w_" + it + "_34 1 0"});
+            t += 34;
+        }
+        out.add(new Object[]{t, "radius 1.6"});
+        for (String it : new String[]{"hammer111", "bow111", "dagger111"}) {
+            out.add(new Object[]{t + 1, "dummy " + it});
+            out.add(new Object[]{t + 2, "mode 1"});
+            out.add(new Object[]{t + 16, "series w_" + it + "_close 1 0"});
+            t += 18;
+        }
+        out.add(new Object[]{t + 1, "radius 2.6"});
+        out.add(new Object[]{t + 4, "done"});
+        return out.toArray(new Object[0][]);
+    }
+
+    static void tickWeapons(Minecraft mc, int k) {
+        tick(mc, k, WEAPONS);
+    }
+
     private static void tick(Minecraft mc, int k, Object[][] plan) {
         if (dummy != null) moveDummy();
         if (walkSelf && mc.player != null) mc.options.keyUp.setDown(true);
@@ -260,6 +296,16 @@ final class DebugHold {
             case "vanilla_sword" -> new ItemStack(net.minecraft.world.item.Items.DIAMOND_SWORD);
             case "vanilla_pickaxe" -> new ItemStack(net.minecraft.world.item.Items.IRON_PICKAXE);
             case "vanilla_axe" -> new ItemStack(net.minecraft.world.item.Items.IRON_AXE);
+            case "vanilla_trident" -> new ItemStack(net.minecraft.world.item.Items.TRIDENT);
+            case "vanilla_bow" -> new ItemStack(net.minecraft.world.item.Items.BOW);
+            case "dagger111" -> new ItemStack(Reg.LUMINITE_DAGGER.get());
+            case "spear111" -> new ItemStack(Reg.STORM_QUARTZ_SPEAR.get());
+            case "scythe111" -> new ItemStack(Reg.BLIGHTGLASS_SCYTHE.get());
+            case "hammer111" -> new ItemStack(Reg.ASH_IRON_HAMMER.get());
+            case "bow111" -> new ItemStack(Reg.PRISMATITE_BOW.get());
+            case "amber_pickaxe" -> new ItemStack(Reg.AMBER_PICKAXE.get());
+            case "amber_axe" -> new ItemStack(Reg.AMBER_AXE.get());
+            case "amber_shovel" -> new ItemStack(Reg.AMBER_SHOVEL.get());
             default -> ItemStack.EMPTY;
         };
     }

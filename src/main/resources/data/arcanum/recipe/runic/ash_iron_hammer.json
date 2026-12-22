@@ -1,0 +1,25 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:artifacts/ore_weapons",
+  "ether": 20,
+  "crystals": {
+    "arcanum:ignis": 1,
+    "arcanum:saxum": 1
+  },
+  "pattern": [
+    "III",
+    "IRI",
+    " R "
+  ],
+  "key": {
+    "I": {
+      "item": "arcanum:ash_iron_ingot"
+    },
+    "R": {
+      "tag": "c:rods/wooden"
+    }
+  },
+  "result": {
+    "id": "arcanum:ash_iron_hammer"
+  }
+}

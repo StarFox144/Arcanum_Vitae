@@ -395,6 +395,7 @@
           "h": "Cores"
         },
         "**Harvester** — crops, **Collector** — items on the ground, **Guard** — hostile mobs, **Porter** — by seals, **Lumberjack** — trees, **Shepherd** — the herd, **Alchemist** — feeds the crucible, **Cleaner** — blighted blocks with salt.",
+        "You can read a golem at a glance: the core and eyes glow in the colour of the core, the tool in the right hand shows the trade, the cargo lies on the left palm. Slumped, eyes half shut, core dimmed — the aura has run out of ether.",
         {
           "h": "Seals and upgrades"
         },
@@ -420,6 +421,26 @@
           ]
         },
         "**Starsilver** — second-tier gear between iron and diamond: tools and armor on the runic workbench. At night the silver grows stronger: its tools dig a third faster, each armor piece quickens your step, the helmet grants night vision; the sword hits the undead and the corrupted half again as hard. In the Underside the night never ends.",
+        {
+          "items": [
+            "arcanum:luminite_dagger",
+            "arcanum:storm_quartz_spear",
+            "arcanum:blightglass_scythe",
+            "arcanum:ash_iron_hammer",
+            "arcanum:prismatite_bow",
+            "arcanum:amber_charm"
+          ]
+        },
+        "**Weapons of the new ores** — from the runic workbench, each with its own strike: the luminite dagger hits twice as hard from behind; the storm quartz spear can be thrown (use), and lightning leaps to nearby foes; the blightglass scythe reaps everyone ahead with a full swing and drinks health, but gathers Warp; the ash iron hammer slams the ground in a wave of fire on use; the prismatite bow spends a staff's ether on arrows of fire, frost and storm. Amber tools wear out less often, and the amber charm on your neck slows foes.",
+        {
+          "items": [
+            "arcanum:threshold_spear",
+            "arcanum:jelly_whip",
+            "arcanum:toll_flail",
+            "arcanum:needle_rapier"
+          ]
+        },
+        "**Boss trophies** — every Underside boss drops its weapon (echoes don't): the Threshold Spear (Threshold Guardian) reaches further and on use sends a rift of spikes along the floor; the Jelly Whip (Mother of Slime) strikes 3 blocks away, sticks, and on use pulls a creature to you or you to a block; the Toll Flail (Silent Choir) rings on every hit and on use tolls — a ring of sound throws foes back and turns arrows; the Weaver's Needle (World Weaver) is a quick rapier: every third thrust snares, use — a stitch dash through foes. Repair them with what the same boss drops.",
         {
           "items": [
             "arcanum:arcanist_cap",

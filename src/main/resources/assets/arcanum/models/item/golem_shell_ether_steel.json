@@ -1,1 +1,3 @@
-{ "parent": "arcanum:block/golem_shell_ether_steel" }
+{
+ "parent": "arcanum:block/golem_shell_ether_steel"
+}

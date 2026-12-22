@@ -1,0 +1,58 @@
+{
+  "tab": "arcanum:artifacts",
+  "position": [
+    8,
+    8
+  ],
+  "icon": {
+    "item": "arcanum:storm_quartz_spear"
+  },
+  "parents": [
+    "arcanum:artifacts/starsilver_gear"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "points",
+          "category": "arcanum:artifacts",
+          "kind": "theory",
+          "amount": 4
+        }
+      ],
+      "pages": [
+        "arcanum:artifacts/ore_weapons/1",
+        {
+          "recipe": "arcanum:runic/luminite_dagger"
+        },
+        {
+          "recipe": "arcanum:runic/storm_quartz_spear"
+        },
+        "arcanum:artifacts/ore_weapons/2",
+        {
+          "recipe": "arcanum:runic/blightglass_scythe"
+        },
+        {
+          "recipe": "arcanum:runic/ash_iron_hammer"
+        },
+        "arcanum:artifacts/ore_weapons/3",
+        {
+          "recipe": "arcanum:runic/prismatite_bow"
+        },
+        "arcanum:artifacts/ore_weapons/4",
+        {
+          "recipe": "arcanum:runic/amber_pickaxe"
+        },
+        {
+          "recipe": "arcanum:runic/amber_axe"
+        },
+        {
+          "recipe": "arcanum:runic/amber_shovel"
+        },
+        {
+          "recipe": "arcanum:runic/amber_charm"
+        }
+      ]
+    }
+  ]
+}

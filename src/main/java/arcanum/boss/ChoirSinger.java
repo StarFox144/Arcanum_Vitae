@@ -1206,6 +1206,7 @@ public class ChoirSinger extends Monster implements ArenaBoss, Echo, GeoEntity {
             }
         }
         if (!rest.isEmpty()) return;
+        spawnAtLocation(new ItemStack(Reg.TOLL_FLAIL.get())); // п. 4.112: трофей — с последнего голоса Хора
         for (Player p : level.getEntitiesOfClass(Player.class, new AABB(home()).inflate(48))) {
             if (!(p instanceof ServerPlayer sp)) continue;
             ResearchLogic.grant(sp, RESEARCH);

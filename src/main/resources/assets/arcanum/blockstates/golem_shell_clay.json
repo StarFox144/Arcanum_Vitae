@@ -1,8 +1,78 @@
 {
-  "variants": {
-    "facing=north": { "model": "arcanum:block/golem_shell_clay" },
-    "facing=east": { "model": "arcanum:block/golem_shell_clay", "y": 90 },
-    "facing=south": { "model": "arcanum:block/golem_shell_clay", "y": 180 },
-    "facing=west": { "model": "arcanum:block/golem_shell_clay", "y": 270 }
+ "multipart": [
+  {
+   "when": {
+    "facing": "north"
+   },
+   "apply": {
+    "model": "arcanum:block/golem_shell_clay"
+   }
+  },
+  {
+   "when": {
+    "facing": "north",
+    "core": "1|2|3|4|5|6|7|8"
+   },
+   "apply": {
+    "model": "arcanum:block/golem_shell_core_clay"
+   }
+  },
+  {
+   "when": {
+    "facing": "east"
+   },
+   "apply": {
+    "model": "arcanum:block/golem_shell_clay",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "east",
+    "core": "1|2|3|4|5|6|7|8"
+   },
+   "apply": {
+    "model": "arcanum:block/golem_shell_core_clay",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "south"
+   },
+   "apply": {
+    "model": "arcanum:block/golem_shell_clay",
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "south",
+    "core": "1|2|3|4|5|6|7|8"
+   },
+   "apply": {
+    "model": "arcanum:block/golem_shell_core_clay",
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "west"
+   },
+   "apply": {
+    "model": "arcanum:block/golem_shell_clay",
+    "y": 270
+   }
+  },
+  {
+   "when": {
+    "facing": "west",
+    "core": "1|2|3|4|5|6|7|8"
+   },
+   "apply": {
+    "model": "arcanum:block/golem_shell_core_clay",
+    "y": 270
+   }
   }
+ ]
 }

@@ -914,6 +914,7 @@ public class MotherOfSlime extends SlimeMaiden implements Echo {
         jar.set(Reg.JAR_DATA.get(), new JarData(Optional.of(CORRUPTIO), BossMath.MOTHER_REWARD_ESSENCE, Optional.empty()));
         spawnAtLocation(jar);
         spawnAtLocation(new ItemStack(Reg.CORRUPTION_CORE.get()));
+        spawnAtLocation(new ItemStack(Reg.JELLY_WHIP.get())); // п. 4.112: трофей
         for (Player p : level.getEntitiesOfClass(Player.class, new AABB(home()).inflate(48))) {
             if (!(p instanceof ServerPlayer sp)) continue;
             arcanum.research.ResearchLogic.grant(sp, RESEARCH);

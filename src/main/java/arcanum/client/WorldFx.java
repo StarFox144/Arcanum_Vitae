@@ -8,6 +8,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.particles.ColorParticleOption;
 import net.minecraft.core.particles.ParticleType;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.Vec3;
@@ -170,6 +171,20 @@ public final class WorldFx {
                             0, 0.08 + r.nextDouble() * 0.12, 0, 1.3f);
                 }
                 shake(at, 0.25f, 4, 12);
+            }
+            case EMBERS -> {
+                Vec3 ground = at.add(0, 0.05, 0);
+                for (int i = 0; i < 44; i++) {
+                    double a = r.nextDouble() * Mth.TWO_PI, d = s * (0.6 + r.nextDouble() * 0.55);
+                    double ox = Math.cos(a), oz = Math.sin(a);
+                    Vec3 q = ground.add(ox * d, 0, oz * d);
+                    level.addParticle(i % 2 == 0 ? ParticleTypes.FLAME : ParticleTypes.SMALL_FLAME, true, q.x, q.y, q.z,
+                            ox * 0.03, 0.03 + r.nextDouble() * 0.05, oz * 0.03);
+                    if (i % 3 == 0) MagicLight.glow(level, i % 6 == 0 ? lighter(c) : c, q.x, q.y + 0.15, q.z,
+                            ox * 0.02, 0.04 + r.nextDouble() * 0.07, oz * 0.02, 1.2f);
+                    if (i % 4 == 0) spawn(level, Reg.SPARK_FX.get(), lighter(c), q, new Vec3(ox * 0.06, 0.22 + r.nextDouble() * 0.22, oz * 0.06));
+                }
+                spawn(level, Reg.RING_FX.get(), lighter(c), ground.add(0, 0.03, 0), new Vec3(s * 1.15, 0, 0));
             }
             case UNLOCK -> {
                 for (int i = 0; i < 12; i++) {

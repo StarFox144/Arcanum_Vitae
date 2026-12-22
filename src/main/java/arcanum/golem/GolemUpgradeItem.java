@@ -34,6 +34,7 @@ public class GolemUpgradeItem extends Item {
             player.displayClientMessage(Component.translatable("message.arcanum.golem_upgrade_full", golem.getName(), golem.upgradeSlots()), true);
         } else {
             stack.consume(1, player);
+            golem.motion("cheer");
             golem.playSound(SoundEvents.SMITHING_TABLE_USE, 0.8f, 1.2f);
             player.displayClientMessage(Component.translatable("message.arcanum.golem_upgrade_added", golem.getName(), name), true);
         }

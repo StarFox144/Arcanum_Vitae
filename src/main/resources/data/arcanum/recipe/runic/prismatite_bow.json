@@ -1,0 +1,28 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:artifacts/ore_weapons",
+  "ether": 18,
+  "crystals": {
+    "arcanum:lux": 1,
+    "arcanum:magia": 1
+  },
+  "pattern": [
+    " PS",
+    "G S",
+    " PS"
+  ],
+  "key": {
+    "P": {
+      "item": "arcanum:prismatite"
+    },
+    "G": {
+      "item": "minecraft:gold_ingot"
+    },
+    "S": {
+      "item": "minecraft:string"
+    }
+  },
+  "result": {
+    "id": "arcanum:prismatite_bow"
+  }
+}
