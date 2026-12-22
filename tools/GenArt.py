@@ -2659,77 +2659,6 @@ def armor_icon(name, part, armor):
     ic.render(name, glints=gl)
 
 
-def ingot(name, metal, accent=None):
-    ic = Icon(seed_of(name))
-    rows = ["................",
-            "................",
-            "................",
-            "................",
-            "................",
-            "....5555555555..",
-            "...544444444445.",
-            "..3333333333332.",
-            "..3333333333332.",
-            "..3333333333332.",
-            "..2222222222221.",
-            "................"]
-    ic.ascii(rows, {c: (metal, int(c)) for c in "12345"})
-    if accent:
-        acc = [accent] * 6
-        for x in (6, 7, 8, 9):
-            ic.set(x, 8, acc, 0)
-    ic.render(name)
-
-
-def shard(name, pal):
-    ic = Icon(seed_of(name))
-
-    def fn(x, y):
-        # Гранёный осколок: острые концы, ребро вдоль середины — светлая грань слева сверху, тёмная справа снизу.
-        a, w = along((x, y), (3.2, 12.8), (1, -1))
-        if 0 <= a <= 13:
-            half = 2.3 * (a / 4.5 if a < 4.5 else (13 - a) / 8.5)
-            if abs(w) <= half + 0.15:
-                if abs(w) < 0.5:
-                    return (pal, 5 if 2 < a < 10 else 4)
-                return (pal, 4 if w < 0 else 2)
-        return None
-    ic.shape(fn)
-    ic.render(name)
-
-
-def dust(name, pal, sparkle):
-    ic = Icon(seed_of(name))
-    rows = ["................",
-            "................",
-            "................",
-            "................",
-            "................",
-            "................",
-            "................",
-            ".......dd.......",
-            ".....dddddd.....",
-            "....dddddddd....",
-            "...dddddddddd...",
-            "..dddddddddddd..",
-            ".dddddddddddddd.",
-            "................"]
-    ic.ascii(rows, {"d": (pal, None)})
-    for (x, y), (p, _) in list(ic.cells.items()):
-        if ic.rnd.random() < 0.25:
-            ic.fset(x, y, p, ic.rnd.choice((2, 4)))
-    ic.render(name, glints=[(4, 4, sparkle), (11, 3, sparkle), (8, 5, sparkle), (13, 7, sparkle)])
-
-
-def salt_crystals(name, pal, sparkle=None):
-    ic = Icon(seed_of(name))
-    for (x0, y0, s) in ((3, 8, 4), (8, 6, 5), (6, 11, 3), (11, 11, 3)):
-        for y in range(y0, y0 + s):
-            for x in range(x0, x0 + s):
-                ic.set(x, y, pal, None)
-    ic.render(name, glints=[(9, 7, sparkle), (4, 9, sparkle), (12, 12, sparkle)] if sparkle else ())
-
-
 def items_metal():
     for kind in ("sword", "pickaxe", "axe", "shovel"):
         tool(f"item/ether_steel_{kind}", kind, ETHER_STEEL, 0x7FE0FF)
@@ -2738,17 +2667,6 @@ def items_metal():
         armor_icon(f"item/ether_steel_{part}", part, "ether_steel")
         armor_icon(f"item/void_{part}", part, "void")
         armor_icon(f"item/starsilver_{part}", part, "starsilver")
-    ingot("item/ether_steel_ingot", ETHER_STEEL, 0x7FE0FF)
-    ingot("item/void_matter_ingot", VOID, 0xD070FF)
-    ingot("item/starsilver_ingot", STARSILVER)
-    for e, c in SHARDITE.items():
-        shard(f"item/{e}_shard", ramp_from(c))
-    shard("item/silent_shard", [0x1A1A22, 0x34343E, 0x50505C, 0x70707C, 0x9A9AA6, 0xC8C8D2])
-    dust("item/insight_dust", [0x2A1850, 0x4A2E8A, 0x6E4AC0, 0x9A6CE0, 0xC4A0F4, 0xEADCFF], 0x7FE0FF)
-    dust("item/silent_dust", [0x1A1A20, 0x2E2E38, 0x464652, 0x60606C, 0x80808C, 0xA8A8B4], 0xD8D8E8)
-    dust("item/void_dust", VOID, 0xD070FF)
-    salt_crystals("item/salt", [0x6A5A5E, 0xA89498, 0xCCBCBE, 0xE6DADA, 0xF6EEEE, 0xFFFFFF])
-    salt_crystals("item/purifying_salt", [0x2A5A70, 0x5A9AB0, 0x8AC8D8, 0xB4E4EE, 0xDCF6FA, 0xFFFFFF], 0xFFFFFF)
     icons_110()
 
 
@@ -3197,15 +3115,6 @@ def items_misc():
                     "p": (PARCH, 4), "g": ([0xC8A8FF] * 6, 0)})
     ic.render("item/journal", glints=[(8, 6, 0xF0E6FF)])
 
-    silver = [0x2A2E38, 0x5A6272, 0x8E98AA, 0xBCC6D4, 0xE2E8F0, 0xFFFFFF]
-    ic = Icon(502)
-    for (cx, cy, r) in ((6.5, 10.0, 3.9), (12.5, 5.5, 2.3), (13.0, 12.8, 1.4), (4.0, 3.8, 1.2)):
-        for y in range(16):
-            for x in range(16):
-                if math.hypot(x + 0.5 - cx, y + 0.5 - cy) <= r:
-                    ic.set(x, y, silver, None)
-    ic.render("item/quicksilver", glints=[(4, 8, 0xFFFFFF), (5, 8, 0xFFFFFF), (4, 9, 0xE2E8F0), (11, 4, 0xFFFFFF)])
-
 
 # ---------- Часть 4: посох в 3D (в руке, на земле, на стойке) и плоский значок в инвентаре ----------
 SHAFTS = ["oak", "bone", "silverwood", "starsilver", "ether_steel", "void", "weaver"]  # порядок StaffParts.Shaft
@@ -3226,7 +3135,6 @@ CAP_PAL = {
     "ether_steel": ETHER_STEEL,
     "silent": [0x0C0C10, 0x1C1C22, 0x2E2E36, 0x44444E, 0x5E5E6A, 0x82828E],
 }
-SHAFT_GLOW = {"silverwood": 0xBFF4FF, "ether_steel": 0x7FE0FF, "void": 0xD070FF, "weaver": 0xFFFFFF}
 CORE_GREY = [0x6A6A6A, 0x8E8E8E, 0xB4B4B4, 0xD4D4D4, 0xECECEC, 0xFFFFFF]
 
 # Поворот в руке от третьего лица выбран снимком из четырёх кандидатов (п. 4.36); STAFF_TRY — для таких проверок.
@@ -3237,314 +3145,7 @@ STAFF_TRY = {}
 STAFF_FIRST = {"rotation": [-15, -90, 0], "translation": [1.13, 1.6, 1.13], "scale": [0.4, 0.4, 0.4]}
 
 
-def crystal_icon():
-    """Кристалл эссенции (п. 4.62): гранёная призма с двумя малыми кристаллами у основания; серый — его красит цвет
-    эссенции. Грани заданы тонами (левая светлая, правая в тени, ребро-блик), а не «подушкой» — так он читается камнем."""
-    ic = Icon(seed_of("essence_crystal"))
-    main = [(8, 0.8), (11.2, 4.4), (10.8, 12.2), (8, 15.2), (5.2, 12.2), (4.8, 4.4)]
-    left_small = [(2.2, 8.6), (3.6, 6.8), (5.4, 8.8), (5.4, 13.4), (3.8, 14.6), (2.4, 13.2)]
-    right_small = [(10.8, 10.4), (12.6, 8.6), (14.0, 10.6), (13.8, 13.8), (12.2, 14.8), (10.8, 13.6)]
-
-    def fn(x, y):
-        if poly(x, y, main):
-            if y < 4.4 - (abs(x - 8) * 0.0) and y < 0.8 + (4.4 - 0.8) * (1 - abs(x - 8) / 3.2) + 0.01:
-                return (CORE_GREY, 5 if x < 8 else 4)  # верхушка
-            if abs(x - 8) < 0.45:
-                return (CORE_GREY, 5)  # переднее ребро
-            if x < 8:
-                return (CORE_GREY, 4 if x > 6.4 else 3)
-            return (CORE_GREY, 2 if x > 9.6 else 3)
-        for pts, lit in ((left_small, True), (right_small, False)):
-            if poly(x, y, pts):
-                mid = (min(p[0] for p in pts) + max(p[0] for p in pts)) / 2
-                return (CORE_GREY, (4 if lit else 3) if x < mid else (2 if lit else 1))
-        return None
-    ic.shape(fn)
-    ic.render("item/essence_crystal", glints=[(6, 4, 0xFFFFFF), (7, 9, 0xFFFFFF), (3, 9, 0xFFFFFF)])
-
-
-# детали посоха — общие палитры
-PATINA = [0x10302A, 0x1C4E44, 0x2A6E60, 0x3E8C7C, 0x5CAA98, 0x86C8B8]
-LEAF_GREEN = [0x142A0C, 0x24461A, 0x346626, 0x4A8634, 0x66A648, 0x8AC466]
-RUBY = [0x3A0610, 0x6A0C1C, 0x9A1A2C, 0xC83444, 0xE86A72, 0xFFB0B0]
-SAPPHIRE = [0x081838, 0x103064, 0x1C4E96, 0x3A74C4, 0x6AA0E4, 0xB0D4FF]
-
-
-def _gl(c):
-    return [c] * 6
-
-
-def staff_part_icons():
-    """Детали посоха (п. 4.62) крупно и с приметами материала. Древко — по диагонали, как посох в руке: железный
-    наконечник, кожаная обмотка рукояти с латунными кольцами, а у каждого материала свои детали — сучки и листья дуба,
-    суставы и черепок кости, светящиеся пятна и серебряные листья серебродрева, крестовины звёздного серебра, кольца
-    и эфирная жилка эфирной стали, гранёные звенья пустоты, тройная спираль ткача. Навершие — стоя, на втулке."""
-    S, D, L = (2.0, 14.0), (1, -1), 16.4
-    R2 = math.sqrt(0.5)
-
-    def ellipse_aw(a, w, ac, wc, ra, rw):
-        return ((a - ac) / ra) ** 2 + ((w - wc) / rw) ** 2 <= 1
-
-    def capsule_aw(a, w, a0, w0, a1, w1, r):
-        return capsule(a, w, (a0, w0), (a1, w1), r)
-
-    def common(a, w):
-        """Наконечник и рукоять — у всех древок одинаковые."""
-        if 0 <= a < 1.9 and abs(w) <= 0.22 + 0.5 * a / 1.9:
-            return (IRON, None)
-        if 1.9 <= a < 2.4 and abs(w) <= 0.95:
-            return (IRON, None)
-        if 6.4 <= a <= 9.8:
-            if (a < 6.8 or a > 9.4) and abs(w) <= 1.06:
-                return (BRASS, None)
-            if abs(w) <= 0.92:
-                return (LEATHER, 1 if ((a * 1.6 - w * 1.2) % 1.0) < 0.28 else None)
-        return None
-
-    def shaft_fn(s):
-        pal = SHAFT_PAL[s]
-        glow = _gl(SHAFT_GLOW.get(s, 0xFFFFFF))
-
-        def fn(x, y):
-            a, w = along((x, y), S, D)
-            c = common(a, w)
-            if c:
-                return c
-            if a < 2.4 or 6.4 <= a <= 9.8:
-                return None
-            end = max(0.0, a - (L - 0.6))  # скруглённый верхний торец
-            if s == "oak":
-                wob = 0.12 * math.sin(a * 1.3)
-                hw = 0.8 + 0.1 * math.sin(a * 2.1) - end * 0.8
-                if capsule_aw(a, w, 3.4, -0.5, 4.6, -1.9, 0.42) or capsule_aw(a, w, 11.6, 0.5, 12.9, 2.0, 0.42) \
-                        or capsule_aw(a, w, 14.2, -0.4, 15.2, -1.6, 0.36):
-                    return (pal, None)
-                if ellipse_aw(a, w, 15.9, -2.3, 1.15, 0.62) or ellipse_aw(a, w, 13.6, 2.6, 1.1, 0.58) \
-                        or ellipse_aw(a, w, 16.6, 0.9, 0.9, 0.5):
-                    return (LEAF_GREEN, None)
-                if abs(w - wob) <= hw and a <= L:
-                    if abs((w - wob) - 0.32 * math.sin(a * 1.9)) < 0.12 and (a % 2.6) > 0.7:
-                        return (pal, 2)
-                    if (a - 4.0) ** 2 + (w - 0.3) ** 2 < 0.12 or (a - 11.0) ** 2 + (w + 0.3) ** 2 < 0.12:
-                        return (pal, 1)  # сучки
-                    return (pal, None)
-            elif s == "bone":
-                t = (a - 2.4) % 2.1
-                knob = max(0.0, 1 - min(t, 2.1 - t) / 0.5)
-                hw = 0.62 + 0.42 * knob
-                if a > 14.4:  # черепок на торце
-                    if ellipse_aw(a, w, 15.4, 0, 1.1, 1.15):
-                        if ellipse_aw(a, w, 15.5, -0.48, 0.32, 0.3) or ellipse_aw(a, w, 15.5, 0.48, 0.32, 0.3):
-                            return ([0x1A0C08] * 6, 0)
-                        return (pal, None)
-                    return None
-                if capsule_aw(a, w, 4.3, 0.5, 5.4, 1.9, 0.34) or capsule_aw(a, w, 11.8, -0.5, 12.9, -1.9, 0.34):
-                    return (pal, None)
-                if abs(w) <= hw:
-                    return (pal, 1 if t < 0.14 or t > 2.0 else None)
-            elif s == "silverwood":
-                hw = 0.8 - end * 0.8
-                for (ac, wc) in ((3.4, -0.3), (5.3, 0.35), (10.6, -0.35), (12.6, 0.3), (14.4, -0.2)):
-                    if (a - ac) ** 2 + (w - wc) ** 2 < 0.17:
-                        return (glow, 5)
-                if capsule_aw(a, w, 13.2, 0.5, 14.4, 1.6, 0.32) or capsule_aw(a, w, 12.0, -0.5, 13.0, -1.5, 0.32):
-                    return (pal, None)
-                if ellipse_aw(a, w, 15.0, 2.2, 1.0, 0.55) or ellipse_aw(a, w, 13.6, -2.1, 0.95, 0.5) \
-                        or ellipse_aw(a, w, 16.5, -0.4, 0.85, 0.48):
-                    return (SILVER_LEAF, None)
-                if abs(w) <= hw and a <= L:
-                    if ((a * 2.3 + w * 3.1) % 3.3) < 0.3 and abs(w) < 0.55:
-                        return (pal, 1)  # чечевички коры
-                    return (pal, None)
-            elif s == "starsilver":
-                for ab in (3.6, 11.2, 14.4):
-                    if abs(a - ab) < 0.34:
-                        if abs(abs(w) - 1.5) < 0.26:
-                            return (_gl(0xBFE8FF), 5)
-                        if abs(w) <= 1.42:
-                            return (pal, 4 if a < ab else None)
-                for ad in (5.5, 10.7):
-                    if abs(a - ad) / 0.72 + abs(w) / 1.25 <= 1:
-                        return (pal, 4 if w < 0 else 2)
-                hw = 0.74 - end * 0.8
-                if abs(w) <= hw and a <= L:
-                    return (pal, None)
-            elif s == "ether_steel":
-                for ab in (3.2, 5.6, 10.6, 13.4):
-                    if abs(a - ab) < 0.3 and abs(w) <= 1.06:
-                        return (pal, None)
-                for sg in (-1, 1):
-                    if poly(a, w * sg, [(12.2, 0.6), (14.6, 2.0), (15.0, 1.7), (14.4, 0.6)]):
-                        return (pal, None)
-                hw = 0.8 - end * 0.8
-                if abs(w) <= hw and a <= L:
-                    if abs(w) < 0.17 and (2.6 < a < 6.2 or 10.0 < a < 15.4):
-                        return (glow, 5)
-                    return (pal, None)
-            elif s == "void":
-                t = (a - 2.4) % 2.0
-                k = int((a - 2.4) // 2.0)
-                hw = (1.1 - 0.5 * abs(t - 1.0)) if k % 2 else 0.76
-                hw -= end * 0.8
-                for (a0, sg) in ((4.4, 1), (12.0, -1)):
-                    if capsule_aw(a, w * sg, a0, 0.5, a0 + 1.2, 1.8, 0.36):
-                        return (pal, None)
-                    if (a - a0 - 1.35) ** 2 + (w * sg - 2.0) ** 2 < 0.12:
-                        return (glow, 5)
-                if abs(w) <= hw and a <= L:
-                    if abs(w) < 0.15 and (2.8 < a < 5.8 or 10.6 < a < 15.0):
-                        return (glow, 5)
-                    return (pal, 2 if k % 2 and w > 0 else None)
-            elif s == "weaver":
-                for ab in (4.4, 13.0):
-                    if abs(a - ab) < 0.2 and abs(w) <= 1.0:
-                        return (glow, 5)
-                if a > L + 0.3:
-                    return None
-                best = None
-                for j in range(3):
-                    ph = a * 2.2 + j * 2 * math.pi / 3
-                    if abs(w - 0.7 * math.sin(ph)) < 0.34:
-                        front = math.cos(ph)
-                        if best is None or front > best:
-                            best = front
-                if best is not None:
-                    return (pal, None if best > 0 else 2)
-                if abs(w) <= 0.32 and a <= L:
-                    return (pal, 1)
-            return None
-        return fn
-
-    for s in SHAFTS:
-        ic = Icon(seed_of(s))
-        ic.shape(shaft_fn(s))
-        top = (S[0] + (L - 1.2) * R2, S[1] - (L - 1.2) * R2)
-        ic.render(f"item/staff_shaft_{s}", glints=[(int(top[0] - 1), int(top[1] + 1), 0xFFFFFF)])
-
-    # навершия — стоя; общая втулка внизу
-    def collar(x, y, pal):
-        if rrect(x, y, 6.0, 13.4, 10.0, 15.4, 0.5):
-            return (pal, None)
-        if rrect(x, y, 5.0, 12.4, 11.0, 13.6, 0.5):
-            return (pal, None)
-        return None
-
-    def copper(x, y):
-        pal = CAP_PAL["copper"]
-        c = collar(x, y, pal)
-        if c:
-            return c
-        xx = x if x < 8 else 16 - x
-        pts = [(6.8, 12.6), (4.8, 11.0), (3.3, 8.4), (3.2, 5.6), (4.0, 3.4), (5.4, 2.0)]
-        for i in range(len(pts) - 1):
-            r = 0.85 - 0.45 * i / (len(pts) - 2)
-            if capsule(xx, y, pts[i], pts[i + 1], r):
-                if (xx - 5.4) ** 2 + (y - 2.0) ** 2 < 0.22:
-                    return (_gl(0xFFC27A), 5)
-                for (px_, py_) in ((3.4, 8.2), (5.2, 11.3), (3.5, 5.2)):
-                    if (xx - px_) ** 2 + (y - py_) ** 2 < 0.16 and (x < 8) == (px_ < 4.5):
-                        return (PATINA, None)
-                return (pal, None)
-        if rrect(x, y, 5.4, 10.6, 10.6, 12.4, 0.8):
-            return (pal, None)  # чаша, из которой растут когти
-        if (x - 8) ** 2 + (y - 9.4) ** 2 < 0.5:
-            return (_gl(0xFFC27A), 5)  # тлеющая искра в чаше
-        return None
-
-    def gold(x, y):
-        pal = CAP_PAL["gold"]
-        c = collar(x, y, pal)
-        if c:
-            return c
-        if rrect(x, y, 3.4, 9.6, 12.6, 12.4, 0.6):
-            for (gx, gem) in ((5.4, RUBY), (8.0, SAPPHIRE), (10.6, RUBY)):
-                if (x - gx) ** 2 + (y - 11.0) ** 2 < 0.62:
-                    return (gem, None)
-            return (pal, None)
-        for (sx, top, back) in ((6.0, 5.8, True), (10.0, 5.8, True), (3.9, 5.0, False), (12.1, 5.0, False), (8.0, 6.8, False)):
-            hw = 1.0 if not back else 0.85
-            if top <= y <= 9.7 and abs(x - sx) <= hw * (y - top) / (9.7 - top) + 0.15:
-                return (pal, 2 if back else None)
-        q_out = ((x - 8) / 4.8) ** 2 + ((y - 3.0) / 1.6) ** 2
-        q_in = ((x - 8) / 3.9) ** 2 + ((y - 3.0) / 0.85) ** 2
-        if q_out <= 1 and q_in > 1:
-            return (pal, 5 if y < 3.0 else None)
-        return None
-
-    def starsilver(x, y):
-        pal = CAP_PAL["starsilver"]
-        c = collar(x, y, pal)
-        if c:
-            return c
-        tip = _gl(0xBFE8FF)
-        for (tx, ty) in ((2.0, 8.4), (14.0, 8.4), (8.0, 1.2)):
-            if (x - tx) ** 2 + (y - ty) ** 2 < 0.3:
-                return (tip, 5)
-        dx, dy = x - 8, y - 8.4
-        if abs(dx) / 5.8 + abs(dy) / 0.8 <= 1:
-            return (pal, 4 if dy < 0 else 2)
-        if abs(dx) / 0.85 + abs(y - 6.8) / 5.6 <= 1:
-            return (pal, 4 if dx < 0 else 2)
-        u, v = (dx + dy) * R2, (dx - dy) * R2
-        if abs(u) / 3.8 + abs(v) / 0.55 <= 1 or abs(v) / 3.8 + abs(u) / 0.55 <= 1:
-            return (pal, 3)
-        if abs(dx) / 1.5 + abs(dy) / 1.5 <= 1:
-            return (pal, None)
-        if 9.0 <= y <= 12.6 and abs(dx) <= 0.6:
-            return (pal, None)
-        return None
-
-    def ether_steel(x, y):
-        pal = CAP_PAL["ether_steel"]
-        c = collar(x, y, pal)
-        if c:
-            return c
-        glow = _gl(0x7FE0FF)
-        if (x - 8) ** 2 + (y - 1.4) ** 2 < 0.3:
-            return (glow, 5)
-        if poly(x, y, [(8, 1.4), (8.8, 4.6), (7.2, 4.6)]):
-            return (pal, None)
-        if rrect(x, y, 5.0, 4.6, 11.0, 5.6, 0.4) or rrect(x, y, 4.4, 8.4, 11.6, 9.2, 0.3):
-            return (pal, None)
-        for (x0, x1, back) in ((5.4, 6.5, False), (9.5, 10.6, False), (7.0, 7.6, True), (8.4, 9.0, True)):
-            if x0 <= x <= x1 and 5.4 <= y <= 12.6:
-                if not back and abs(x - (x0 + x1) / 2) < 0.18 and 6.0 < y < 12.0:
-                    return (glow, 5)
-                return (pal, 1 if back else None)
-        for sg in (-1, 1):
-            xx = 8 + (x - 8) * sg
-            if poly(xx, y, [(10.6, 11.8), (13.0, 9.0), (13.2, 7.0), (11.8, 8.8), (10.6, 9.6)]):
-                return (pal, None)
-        return None
-
-    def silent(x, y):
-        pal = CAP_PAL["silent"]
-        c = collar(x, y, pal)
-        if c:
-            return c
-        faint = _gl(0xB4C2E4)
-        if rrect(x, y, 7.2, 2.0, 8.8, 3.6, 0.4) or rrect(x, y, 5.8, 3.6, 10.2, 4.8, 0.4) or rrect(x, y, 4.6, 4.8, 11.4, 5.8, 0.4):
-            return (pal, None)
-        for yb in (7.6, 9.8):
-            if rrect(x, y, 4.9, yb, 11.1, yb + 0.7, 0.3):
-                return (pal, None)
-        if 6.8 <= x <= 9.2 and abs(y - 8.9) < 0.2:
-            return (faint, 5)
-        for (x0, x1, back) in ((5.2, 6.3, False), (9.7, 10.8, False), (7.1, 7.6, True), (8.4, 8.9, True)):
-            if x0 <= x <= x1 and 5.8 <= y <= 12.6:
-                return (pal, 1 if back else None)
-        return None
-
-    for c, fn, gl in (("copper", copper, [(5, 4, 0xFFFFFF)]), ("gold", gold, [(4, 6, 0xFFFFFF), (6, 10, 0xFFFFFF)]),
-                      ("starsilver", starsilver, [(7, 6, 0xFFFFFF)]), ("ether_steel", ether_steel, [(6, 5, 0xFFFFFF)]),
-                      ("silent", silent, [(6, 5, 0xC8D0E8)])):
-        ic = Icon(seed_of(c))
-        ic.shape(fn)
-        ic.render(f"item/staff_cap_{c}", glints=gl)
-
-
 def staff_sprites():
-    staff_part_icons()
     ic = Icon(9)
     ic.ascii([".#.", "###", ".#."], {"#": (CORE_GREY, None)}, x0=11, y0=2)
     ic.render("item/staff_core", outline=False, glints=[(11, 3, 0xFFFFFF)])
@@ -6446,43 +6047,6 @@ def maidens():
 
 # --- Части Сердца Выводка и само Сердце (значки), Колыбель Матери (блок) ---
 
-def brood_icons():
-    acid = ramp_of(0xC8E040)
-    ic = Icon(seed_of("caustic_drop"))
-    ic.shape(lambda x, y: (acid, None) if (circ(x, y, 8, 10, 4.6) or poly(x, y, [(8, 1.6), (4.2, 8.6), (11.8, 8.6)])) else None)
-    for (bx, by, r) in ((6.6, 10.6, 1.1), (9.4, 8.4, 0.8), (8.6, 12.2, 0.6)):
-        ic.shape(lambda x, y, bx=bx, by=by, r=r: (acid, 5) if circ(x, y, bx, by, r) else None)
-    ic.render("item/caustic_drop", glints=((6, 8, 0xFFFFE0),))
-
-    mud, weed = ramp_of(0x7C6A34), ramp_of(0x4A7034)
-    ic = Icon(seed_of("mire_knot"))
-
-    def knot(x, y):
-        if not circ(x, y, 8, 7.6, 5.4):
-            return None
-        band = math.sin((x - 8) * 0.9 + (y - 7.6) * 0.5) * math.cos((y - 7.6) * 0.8 - (x - 8) * 0.3)
-        return (weed, None) if abs(band) < 0.22 else (mud, None)
-    ic.shape(knot)
-    ic.shape(lambda x, y: (weed, None) if 7.2 <= x <= 8.6 and 12.6 <= y <= 15.0 - abs(x - 7.9) and abs(x - 7.9 - (y - 12.6) * 0.25) < 0.8 else None)
-    ic.render("item/mire_knot", glints=((6, 5, 0xE0D8B0),))
-
-    pink, green = ramp_of(0xE070B0), ramp_of(0x5AAA5A)
-    ic = Icon(seed_of("brood_seed"))
-    ic.shape(lambda x, y: (pink, None) if ((x - 8) / 4.6) ** 2 + ((y - 8.6) / 6.0) ** 2 <= 1 else None)
-    ic.shape(lambda x, y: (green, None) if circ(x, y, 8.4, 9.6, 2.2) or circ(x, y, 7.0, 11.2, 1.2) else None)
-    ic.shape(lambda x, y: (CORRUPT, 1) if circ(x, y, 8.9, 9.2, 0.7) else None)
-    ic.render("item/brood_seed", glints=((6, 5, 0xFFF0F8),))
-
-    violet, core = ramp_of(0x7E3CA0), ramp_of(0x9CF070)
-    ic = Icon(seed_of("brood_heart"))
-    ic.shape(lambda x, y: (violet, None) if circ(x, y, 8, 8.6, 5.6) else None)
-    ic.shape(lambda x, y: (core, None) if circ(x, y, 8.3, 8.9, 2.6) else None)
-    ic.shape(lambda x, y: (core, 5) if circ(x, y, 7.8, 8.4, 1.0) else None)
-    for (nx, ny, col) in ((3.4, 5.0, acid), (12.8, 5.4, mud), (8.2, 14.2, pink)):
-        ic.shape(lambda x, y, nx=nx, ny=ny, col=col: (col, None) if circ(x, y, nx, ny, 1.7) else None)
-    ic.render("item/brood_heart", glints=((6, 6, 0xF0E0FF), (9, 9, 0xF0FFE0)))
-
-
 def mother_cradle():
     t = Tex(seed_of("block/mother_cradle_jelly"))
     slime_flesh(MOTHER_JELLY, 118, grad=1.0, streak=0.8, specks=2.0, speck=0xE8C8F8)("north", t, Tex(1), 0, 0, 16, 16, t.rnd)
@@ -6989,25 +6553,6 @@ def voice_skin(voice):
 def choir_voices():
     for voice in ("silencer", "herald", "healer"):
         entity_model(f"choir_{voice}", [p.epart() for p in voice_parts(voice)], {f"choir_{voice}": voice_skin(voice)}, 256, 256)
-
-
-def choir_icons():
-    """Отзвуки (п. 4.85): сфера звука цвета голоса с кольцом вокруг и светлым ядром; Колокольчик — хрустальный колокол."""
-    for name, color in (("hush_echo", 0xB8C4E0), ("whisper_echo", 0xB070E0), ("hymn_echo", 0x8EE0B0)):
-        pal = ramp_of(color)
-        ic = Icon(seed_of(name))
-        ic.shape(lambda x, y, pal=pal: (pal, None) if ring_at(x, y, 8, 8, 5.4, 6.6) else None)
-        ic.shape(lambda x, y, pal=pal: (pal, None) if circ(x, y, 8, 8, 4.0) else None)
-        ic.shape(lambda x, y, pal=pal: (pal, 5) if circ(x, y, 7.4, 7.4, 1.6) else None)
-        ic.render(f"item/{name}", glints=((6, 6, 0xFFFFFF), (12, 4, mix(color, 0xFFFFFF, 0.6))))
-    glass, gold = ramp_of(0xC8B8F0), GOLD
-    ic = Icon(seed_of("choir_bell"))
-    ic.shape(lambda x, y: (gold, None) if 7.2 <= x <= 8.8 and 1.4 <= y <= 4.0 else None)
-    ic.shape(lambda x, y: (gold, None) if ring_at(x, y, 8, 2.2, 1.2, 2.0) and y < 2.6 else None)
-    ic.shape(lambda x, y: (glass, None) if 4.0 <= y <= 12.6 and abs(x - 8) <= 2.2 + (y - 4.0) * 0.36 + (0.9 if y > 11.4 else 0) else None)
-    ic.shape(lambda x, y: (gold, None) if 12.0 <= y <= 13.2 and abs(x - 8) <= 6.1 else None)
-    ic.shape(lambda x, y: (gold, None) if circ(x, y, 8, 14.2, 1.2) else None)
-    ic.render("item/choir_bell", glints=((6, 6, 0xFFFFFF), (9, 9, 0xF0E8FF)))
 
 
 def choir_lectern():
@@ -9340,35 +8885,12 @@ def mire_lurker():
     entity_model("mire_lurker", [p.epart() for p in lurker_parts()], skins, 256, 128)
 
 
-def veil_silk_icon():
-    """Вуалевый шёлок — клубок бледной нити: витки идут параллельными дугами, хвостик нити — вверх-влево."""
-    silk = ramp_of(0xC4BCE6)
-    ic = Icon(seed_of("veil_silk"))
-
-    def ball(x, y):
-        if not circ(x, y, 8.8, 9.4, 5.3):
-            return None
-        d = math.hypot(x - 15.5, y - 16.0)
-        for r in (8.2, 9.7, 11.2, 12.7):
-            if r - 0.45 <= d <= r + 0.15:
-                return silk, 5
-            if r + 0.15 < d <= r + 0.6:
-                return silk, 1
-        return silk, None
-    ic.shape(ball)
-    strand = [(4.6, 6.6), (3.5, 5.6), (3.8, 4.3), (2.9, 3.2), (2.0, 2.9), (1.4, 1.8)]
-    for a, b in zip(strand, strand[1:]):
-        ic.shape(lambda x, y, a=a, b=b: (silk, 4) if capsule(x, y, a, b, 0.4) else None)
-    ic.render("item/veil_silk", glints=((7, 6.6, 0xFFFFFF),))
-
-
 def underside_fauna():
     mossback()
     veil_stalker()
     prism_jelly()
     ash_revenant()
     mire_lurker()
-    veil_silk_icon()
 
 
 # ---------- Звери дальних земель (п. 4.102): медовик, солнечный скарабей, инеевый олень, туманная цапля, лунная рысь ----
@@ -9981,10 +9503,8 @@ def mobs():
     tumor()
     slimes()
     maidens()
-    brood_icons()
     mother_cradle()
     choir_voices()
-    choir_icons()
     choir_lectern()
     weaver()
     fauna()
@@ -11115,121 +10635,11 @@ def blightglass_cluster_tex():
     t.save("block/blightglass_cluster")
 
 
-def new_ores_icons():
-    """Значки (32×32): шесть материалов."""
-    # Люминит — крупный округлый кристалл с меньшим рядом, мятный, светится изнутри
-    ic = Icon(seed_of("luminite"))
-    lum = [0x0C2E30, 0x1E6A64, 0x3AA898, 0x6EDCC4, 0xA8F8E2, 0xF0FFF8]
-    big = [(4.2, 13.4), (2.8, 9.6), (5.2, 4.4), (8.6, 2.2), (11.8, 4.8), (11.0, 10.6), (7.6, 13.8)]
-    small = [(10.4, 14.2), (10.6, 11.4), (12.6, 9.0), (14.4, 10.2), (14.0, 13.4), (12.0, 14.8)]
-    ic.shape(lambda x, y: (lum, None) if poly(x, y, big) else ((lum, None) if poly(x, y, small) else None))
-    ic.shape(lambda x, y: (lum, 5) if circ(x, y, 7.4, 7.6, 1.3) else None)
-    ic.render("item/luminite", glints=[(6, 4, 0xFFFFFF), (12, 10, 0xFFFFFF)])
-    # Призматит — длинная гранёная призма наискось, острие сверху справа; перелив от розового к голубому
-    ic = Icon(seed_of("prismatite"))
-    pr = ramp_of(0xC8A8F0)
-    S, D = (2.6, 13.6), (math.cos(math.radians(-48)), math.sin(math.radians(-48)))
-
-    def prism(x, y):
-        a, w = along((x, y), S, D)
-        ln = 14.6
-        if 0 <= a <= ln:
-            lim = 2.3 * min(1.0, (ln - a) / 3.2 + 0.05)
-            if abs(w) <= lim:
-                return (pr, 4 if w < -lim * 0.35 else (2 if w > lim * 0.4 else 3))
-        return None
-    ic.shape(prism)
-    ic.render("item/prismatite", glints=[(11, 4, 0xFFFFFF), (6, 10, 0xFFFFFF)])
-    recolor_prism("item/prismatite", S, D, 14.6)
-    # Необработанное пепельное железо — бугристый ком, тлеющие искры
-    ic = Icon(seed_of("raw_ash_iron"))
-    ash = list(ASH_IRON)
-    ic.shape(lambda x, y: (ash, None) if (circ(x, y, 6.4, 9.2, 4.2) or circ(x, y, 10.2, 7.0, 3.6) or circ(x, y, 9.6, 11.6, 2.8)
-                                         or circ(x, y, 4.8, 5.4, 2.0)) else None)
-    em = [EMBER[1], EMBER[1], EMBER[2], EMBER[2], EMBER[3], EMBER[3]]
-    ic.shape(lambda x, y: (em, None) if (circ(x, y, 6.0, 10.4, 0.8) or circ(x, y, 10.8, 6.2, 0.6) or circ(x, y, 9.4, 12.2, 0.55)) else None)
-    ic.render("item/raw_ash_iron", glints=[(9, 5, 0xD8CCD0)])
-    # Слиток пепельного железа — тёмный, с тлеющей жилкой
-    ingot_hd("item/ash_iron_ingot", list(ASH_IRON), 0xFF8A3A)
-    # Грозовой кварц — два двуглавых кристалла крест-накрест не ставим (читается «X»): веером из основания
-    ic = Icon(seed_of("storm_quartz"))
-    sq = [0x2A3658, 0x6078B0, 0x9AB4E4, 0xC8DAF8, 0xE8F2FF, 0xFFFFFF]
-
-    def quartz(x, y):
-        for (sx, sy, ang, ln, hw) in ((7.4, 14.6, -84, 12.6, 2.4), (5.4, 14.8, -122, 7.6, 1.6), (9.8, 14.8, -52, 8.4, 1.7)):
-            dx, dy = math.cos(math.radians(ang)), math.sin(math.radians(ang))
-            a, w = along((x, y), (sx, sy), (dx, dy))
-            if 0 <= a <= ln:
-                lim = hw * min(1.0, (ln - a) / (hw * 1.3) + 0.05)
-                if abs(w) <= lim:
-                    return (sq, None)
-        return None
-    ic.shape(quartz)
-    ic.render("item/storm_quartz", glints=[(7, 4, 0xFFFFFF), (4, 9, 0xFFF4A0), (13, 8, 0xFFF4A0)])
-    # Осколок скверностекла — изогнутый коготь с тёмной кромкой и розовой сердцевиной
-    ic = Icon(seed_of("blightglass_shard"))
-    bl = list(BLIGHT)
-    core = ramp_of(0xE070D8)
-
-    def claw(x, y):
-        # дуга: центр (2.5, 2.5), радиус от 8.5 до 12 по углу; к острию сужается
-        ang = math.degrees(math.atan2(y - 2.0, x - 2.0))
-        d = math.hypot(x - 2.0, y - 2.0)
-        if 8 <= ang <= 84:
-            u = (ang - 8) / 76.0  # 0 у острия справа сверху, 1 у основания слева снизу
-            r0, r1 = 9.0 - 2.0 * u, 10.4 + 3.0 * u
-            if r0 <= d <= r1:
-                if abs(d - (r0 + r1) / 2) < (r1 - r0) * 0.22 and u > 0.25:
-                    return (core, None)
-                return (bl, None)
-        return None
-    ic.shape(claw)
-    ic.render("item/blightglass_shard", glints=[(12, 6, 0xF8C8F0)])
-    # Янтарь — капля смолы, острый кончик вверху слева, тёплый блик
-    ic = Icon(seed_of("amber"))
-    am = list(AMBER)
-    # Янтарь — округлая гранёная галька (капля читалась луковицей): светлая верхняя грань, тёплая глубина
-    peb = [(2.6, 9.4), (5.0, 3.6), (10.4, 2.4), (14.0, 6.8), (12.6, 12.8), (6.8, 14.2)]
-    face = [(5.6, 5.0), (10.0, 4.0), (11.4, 7.6), (7.0, 9.4)]
-    low = [(7.0, 9.4), (11.4, 7.6), (13.4, 7.4), (12.2, 12.4), (7.4, 13.4)]
-    ic.shape(lambda x, y: (am, None) if poly(x, y, peb) else None)
-    ic.shape(lambda x, y: (am, 5) if poly(x, y, face) else ((am, 2) if poly(x, y, low) else None))
-    ic.render("item/amber", glints=[(7, 5, 0xFFFFFF), (11, 11, 0xFFE8B0)])
-
-
-def recolor_prism(name, S, D, ln):
-    """Перелив призматита: оттенок поворачивается вдоль оси от розового (основание) к голубому (острие),
-    яркость и насыщенность пикселя сохраняются — полос нет."""
-    import colorsys
-    from PIL import Image as PImage
-    f = RES / "textures" / f"{name}.png"
-    im = PImage.open(f).convert("RGBA")
-    W = im.size[0]
-    k = W / 16
-    px = im.load()
-    for Y in range(W):
-        for X in range(W):
-            r_, g_, b_, a_ = px[X, Y]
-            if a_ == 0:
-                continue
-            h, s, v = colorsys.rgb_to_hsv(r_ / 255, g_ / 255, b_ / 255)
-            if s < 0.08:
-                continue
-            a, _ = along(((X + 0.5) / k, (Y + 0.5) / k), S, D)
-            u = max(0.0, min(1.0, a / ln))
-            h = (0.86 - 0.33 * u) % 1.0
-            rr, gg, bb = colorsys.hsv_to_rgb(h, min(1.0, s * 1.15), v)
-            px[X, Y] = (int(rr * 255), int(gg * 255), int(bb * 255), a_)
-    im.save(f)
-
-
 def new_ores():
     """П. 4.108: все текстуры новых руд и материалов (вызывать после shift_palettes)."""
     old = SCALE
     scale(1)
     blightglass_cluster_tex()
-    scale(2)
-    new_ores_icons()
     scale(1)
     for name in NEW_GLOW:
         tex, hues, smin, vmin, white = GLOW_BLOCKS[name]
@@ -11325,11 +10735,6 @@ def ring_at(x, y, cx, cy, r0, r1):
     return r0 <= d <= r1
 
 
-def rrect(x, y, x0, y0, x1, y1, rad):
-    cx, cy = min(max(x, x0 + rad), x1 - rad), min(max(y, y0 + rad), y1 - rad)
-    return x0 <= x <= x1 and y0 <= y <= y1 and (x - cx) ** 2 + (y - cy) ** 2 <= rad * rad
-
-
 def poly(x, y, pts):
     inside = False
     j = len(pts) - 1
@@ -11403,238 +10808,8 @@ SYMBOLS = {
 }
 
 
-def symbol(ic, name, pal, x0=4.5, y0=4.5, tone=None):
-    """Знак 7×7 из SYMBOLS поверх значка (в единицах дизайна; при 32×32 — 14×14 со скруглёнными углами)."""
-    ic.ascii(SYMBOLS[name], {"#": (pal, tone)}, int(x0), int(y0))
-
-
 GOLD = [0x4A3008, 0x8A5C10, 0xC08A18, 0xE8B828, 0xF8D860, 0xFFF4B0]
 SILVERY = [0x2A2E38, 0x5A6272, 0x8E98AA, 0xBCC6D4, 0xE2E8F0, 0xFFFFFF]
-
-
-def core_icon(name, color, sym):
-    """Ядро: латунное кольцо со стеклянной сферой цвета роли и знаком внутри, блик на стекле."""
-    ic = Icon(seed_of(name))
-    orb = ramp_of(color)
-    ic.shape(lambda x, y: (BRASS, None) if ring_at(x, y, 8, 8, 5.6, 7.4) else (orb, None) if circ(x, y, 8, 8, 5.6) else None)
-    for a in range(0, 360, 90):
-        cx, cy = 8 + 6.5 * math.cos(math.radians(a + 45)), 8 + 6.5 * math.sin(math.radians(a + 45))
-        ic.shape(lambda x, y, cx=cx, cy=cy: (BRASS, 5) if circ(x, y, cx, cy, 0.7) else None)
-    if sym:
-        symbol(ic, sym, [mix(0x000000, color, 0.35)] * 6, 4.5, 4.5, 0)
-    ic.render(f"item/{name}", glints=[(5, 4, 0xFFFFFF), (6, 4, 0xFFFFFF)])
-
-
-def medallion_icon(name, color, sym):
-    """Улучшение голема: латунный медальон с зубчатым краем и эмалевой серединой, знак в эмали."""
-    ic = Icon(seed_of(name))
-    enamel = ramp_of(color)
-
-    def fn(x, y):
-        a = math.atan2(y - 8, x - 8)
-        edge = 7.2 + 0.5 * (1 if math.cos(a * 8) > 0 else -1)
-        d = math.hypot(x - 8, y - 8)
-        if d <= 5.2:
-            return (enamel, None)
-        if d <= edge:
-            return (GOLD, None)
-        return None
-    ic.shape(fn)
-    symbol(ic, sym, [0xFFF4D0] * 6, 4.5, 4.5, 0)
-    ic.render(f"item/{name}")
-
-
-# Сургуч ступени печати (п. 4.68): медь — Ученика, серебро — Адепта, золото — Мастера.
-SIGIL_SEALS = {1: [0x2A1208, 0x5A2A14, 0x8A4424, 0xB86438, 0xD88A58, 0xF0B888], 2: SILVERY, 3: GOLD}
-
-
-def sigil_icon(name, color, sym, tier=1):
-    """Сигил: пергаментная карточка с загнутым уголком и чернильным кругом с рисками. Руна (п. 4.68) — цветная, с тёмной
-    каймой, светлой гранью сверху слева и тёплым ореолом на пергаменте; в нижнем углу — сургучная печать ступени с
-    оттиском: кольцо и столько точек, какова ступень."""
-    ic = Icon(seed_of(name))
-    ink = ramp_of(color)
-    inkpal = [INK] * 6
-
-    def fn(x, y):
-        if poly(x, y, [(2.5, 1.5), (11.5, 1.5), (13.5, 3.5), (13.5, 14.5), (2.5, 14.5)]):
-            if y < 3.5 and x - 11.5 > y - 1.5:
-                return None
-            if ring_at(x, y, 8, 8, 5.0, 5.6):
-                return (inkpal, 0)
-            if (abs(x - 8) < 0.5 and (1.9 < y < 2.4 or 13.6 < y < 14.1)):  # риски сверху и снизу
-                return (inkpal, 0)
-            return (PARCH, None)
-        return None
-    ic.shape(fn)
-    ic.shape(lambda x, y: (PARCH, 2) if poly(x, y, [(11.5, 1.5), (13.5, 3.5), (11.5, 3.5)]) else None)
-    symbol(ic, sym, ink, 4.5, 4.5, 3)
-    K = ic.k
-    glyph = {p for p, (mat, _) in ic.cells.items() if mat is ink}
-    for (X, Y) in glyph:  # объём руны: светлая грань сверху слева, тень снизу справа
-        lit = (X - 1, Y) not in glyph or (X, Y - 1) not in glyph
-        dark = (X + 1, Y) not in glyph or (X, Y + 1) not in glyph
-        ic.fset(X, Y, ink, 4 if lit and not dark else 2 if dark and not lit else 3)
-    tint = [mix(p, color, 0.16) for p in PARCH]
-    near = set()
-    for (X, Y) in glyph:
-        for dy in range(-K - 1, K + 2):
-            for dx in range(-K - 1, K + 2):
-                if dx * dx + dy * dy <= (K + 1) ** 2:
-                    near.add((X + dx, Y + dy))
-    for p in near - glyph:
-        if p in ic.cells and ic.cells[p][0] is PARCH:
-            ic.fset(*p, tint, 4)
-    for (X, Y) in glyph:  # кайма — тёмный тон той же краски
-        for (dx, dy) in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            n = (X + dx, Y + dy)
-            if n not in glyph and n in ic.cells and ic.cells[n][0] is not inkpal:
-                ic.fset(*n, ink, 1)
-    seal = SIGIL_SEALS[tier]
-    cx, cy = 12.6, 13.2
-    ic.shape(lambda x, y: (seal, None) if circ(x, y, cx, cy, 1.9) else None)
-    ic.shape(lambda x, y: (seal, 1) if ring_at(x, y, cx, cy, 1.05, 1.4) else None)
-    for (dx, dy) in {1: ((0, 0),), 2: ((-0.5, 0), (0.5, 0)), 3: ((-0.5, 0.35), (0.5, 0.35), (0, -0.45))}[tier]:
-        ic.fset(int((cx + dx) * K), int((cy + dy) * K), seal, 5)
-    ic.render(f"item/{name}")
-
-
-def seal_icon(name, color, sym):
-    """Печать голема: сургучный диск с выпуклым ободом и знаком канала."""
-    ic = Icon(seed_of(name))
-    wax = ramp_of(color)
-    ic.shape(lambda x, y: (wax, None) if circ(x, y, 8, 8.5, 6.8) and math.hypot((x - 8) * 1.0, (y - 8.5) * 1.15) <= 6.8 else None)
-    symbol(ic, sym, [mix(0x000000, color, 0.4)] * 6, 4.5, 5, 0)
-    ic.render(f"item/{name}")
-
-
-def misc_icons():
-    # Ядра големов и посоха.
-    for name, color, sym in (("collector_core", 0x5AA0E0, "hand"), ("porter_core", 0xC8A060, "box"), ("guard_core", 0xD84A3A, "shield"),
-                             ("harvester_core", 0x9AC840, "wheat"), ("lumberjack_core", 0x8A6438, "axe"),
-                             ("shepherd_core", 0xE8E0C8, "crook"), ("alchemist_core", 0xB060E8, "flask"),
-                             ("cleaner_core", 0x60D0C8, "drop"), ("empty_core", 0x9A9AA8, None), ("node_core", 0xF0E8FF, "star"),
-                             ("corruption_core", 0x8A2A9A, "eye"), ("balanced_core", 0xE8C060, "swirl")):
-        core_icon(name, color, sym)
-    for name, color, sym in (("golem_upgrade_fire_resistance", 0xE8572A, "flame"), ("golem_upgrade_luck", 0x3EA83A, "clover"),
-                             ("golem_upgrade_self_repair", 0x8090A0, "wrench"), ("golem_upgrade_silence", 0x404048, "mute"),
-                             ("golem_upgrade_silk_touch", 0xE0D0C0, "feather"), ("golem_upgrade_speed", 0x3A8FD8, "bolt"),
-                             ("golem_upgrade_strength", 0xC83A3A, "fist"), ("golem_upgrade_swimming", 0x2A6AC8, "wave"),
-                             ("golem_upgrade_vision", 0x60D0B0, "eye")):
-        medallion_icon(name, color, sym)
-    for name, color, sym, tier in (("sigil_chain_lightning", 0x7FB0FF, "bolt", 3), ("sigil_exchange", 0xC8A030, "swap", 2),
-                                   ("sigil_gust", 0x9AC8D8, "swirl", 1), ("sigil_lantern", 0xF0C040, "lantern", 1), ("sigil_raise", 0x8A7A5A, "up", 3),
-                                   ("sigil_rift", 0x6A3AC8, "rift", 1), ("sigil_spark", 0xE8572A, "star", 1), ("sigil_stasis", 0x60B0E8, "hourglass", 2),
-                                   ("sigil_transfer", 0x9A6CE0, "into", 3), ("sigil_ward", 0x4A7AC8, "shield", 2), ("sigil_wind_step", 0xA8E0C8, "step", 2),
-                                   ("sigil_frost_lance", 0x6AC8F0, "frost", 2), ("sigil_mend", 0x4ABF5A, "heart", 2),
-                                   ("sigil_stone_spikes", 0xA07848, "spikes", 2), ("sigil_vortex", 0x8A4AD0, "vortex", 3),
-                                   # п. 4.80
-                                   ("sigil_wind_blades", 0x8AD8C0, "blades", 2), ("sigil_quake", 0xB08850, "quake", 2),
-                                   ("sigil_drain", 0xC02840, "drop", 2), ("sigil_meteor", 0xF07020, "meteor", 3),
-                                   ("sigil_growth", 0x5AC040, "sprout", 1), ("sigil_ore_sense", 0xE0B040, "gem", 2),
-                                   ("sigil_levitate", 0xA8B8F0, "rise", 2), ("sigil_ether_bridge", 0x40C8E8, "bridge", 2)):
-        sigil_icon(name, color, sym, tier)
-    for name, color, sym in (("golem_seal_receive", 0x3A8FD8, "down"), ("golem_seal_request", 0xE8C030, "ask"),
-                             ("golem_seal_send", 0xE8572A, "send"), ("golem_seal_zone", 0x6AC84A, "zone")):
-        seal_icon(name, color, sym)
-
-    accessory_icons()
-
-    # Ключ Изнанки и Сердце Порога.
-    ic = Icon(seed_of("underside_key"))
-    keyp = ramp_of(0x9A6CE0)
-    ic.shape(lambda x, y: (keyp, None) if ring_at(x, y, 5, 5, 1.6, 3.4) or capsule(x, y, (7.2, 7.2), (13.5, 13.5), 0.95)
-             or capsule(x, y, (11, 11), (12.8, 9.2), 0.8) or capsule(x, y, (12.6, 12.6), (14.2, 11), 0.8) else None)
-    ic.shape(lambda x, y: (ramp_of(0x7FE0FF), None) if circ(x, y, 5, 5, 1.2) else None)
-    ic.render("item/underside_key")
-    ic = Icon(seed_of("threshold_heart"))
-    heart = ramp_of(0xC84AE0)
-    ic.shape(lambda x, y: (heart, None) if (circ(x, y, 5.5, 6, 3.3) or circ(x, y, 10.5, 6, 3.3)
-                                            or poly(x, y, [(2.3, 7), (13.7, 7), (8, 14.2)])) else None)
-    ic.render("item/threshold_heart", glints=[(5, 4, 0xFFFFFF), (4, 5, 0xF8E0FF)])
-    ic = Icon(seed_of("star_fragment"))
-    starp = ramp_of(0xF8E070)
-    pts = [(8 + (6.8 if i % 2 == 0 else 2.6) * math.cos(math.radians(-90 + i * 36)),
-            8 + (6.8 if i % 2 == 0 else 2.6) * math.sin(math.radians(-90 + i * 36))) for i in range(10)]
-    ic.shape(lambda x, y: (starp, None) if poly(x, y, pts) else None)
-    ic.render("item/star_fragment", glints=[(8, 5, 0xFFFFFF)])
-
-    # Бумаги: свиток, запретный свиток, звёздная карта, карта видений, обрывки, пергамент.
-    def scroll(name, paper, seal, mark=None):
-        ic = Icon(seed_of(name))
-        ic.shape(lambda x, y: (paper, None) if rrect(x, y, 3, 3.5, 13, 12.5, 0.8) else None)
-        ic.shape(lambda x, y: (paper, 1) if capsule(x, y, (2.5, 3.5), (13.5, 3.5), 1.4) or capsule(x, y, (2.5, 12.5), (13.5, 12.5), 1.4) else None)
-        if mark:
-            mark(ic)
-        if seal:
-            ic.shape(lambda x, y: (ramp_of(seal), None) if circ(x, y, 8, 12.6, 1.9) else None)
-        return ic
-    def lines(ic):
-        for row in (5.5, 7.5, 9.5):
-            ic.shape(lambda x, y, row=row: ([INK_SOFT] * 6, 0) if 4.5 <= x <= 11.5 and abs(y - row) < 0.22 else None)
-    ic = scroll("forbidden_scroll", ramp_of(0x6A5A70), 0x9A2AB0, lambda ic: symbol(ic, "eye", [0xC860F0] * 6, 4.5, 3.5, 0))
-    ic.render("item/forbidden_scroll")
-    ic = scroll("star_chart", ramp_of(0x1A2A5A), None)
-    for (sx, sy) in ((5, 6), (9, 5), (11, 9), (6, 10), (8, 8)):
-        ic.set(sx, sy, [0xF8F0C0] * 6, 0)
-    ic.render("item/star_chart", glints=[(9, 5, 0xFFFFFF)])
-    ic = scroll("vision_map", PARCH, None, lambda ic: symbol(ic, "eye", ramp_of(0x3A8FD8), 4.5, 4.5, 3))
-    ic.render("item/vision_map")
-    ic = Icon(seed_of("journal_scraps"))
-    for (x0, y0, x1, y1) in ((2, 3, 9, 10), (7, 6, 14, 13), (4, 8, 10, 14)):
-        ic.shape(lambda x, y, b=(x0, y0, x1, y1): (PARCH, None) if (b[0] <= x <= b[2] and b[1] <= y <= b[3]
-                                                                    and (x + y * 1.7) % 3.1 > 0.25) else None)
-    ic.render("item/journal_scraps")
-    ic = Icon(seed_of("parchment"))
-    ic.shape(lambda x, y: (PARCH, None) if poly(x, y, [(3, 2), (12, 2), (13.5, 4), (13, 14), (3.5, 14), (2.5, 12)]) else None)
-    lines(ic)
-    ic.render("item/parchment")
-
-    # Перо, посох голема, нить мироздания, мешок, удобрение, шлак, зелье, батарея, кристалл эссенции.
-    ic = Icon(seed_of("quill"))
-    white = [0x8A8A94, 0xB4B4BE, 0xD4D4DC, 0xE8E8EE, 0xF6F6FA, 0xFFFFFF]
-    ic.shape(lambda x, y: ([0x2A2A30] * 6, 0) if capsule(x, y, (2.5, 13.5), (5, 11), 0.5) else None)
-    ic.shape(lambda x, y: (white, None) if poly(x, y, [(4.5, 11.5), (6, 8), (10, 4), (14, 1.5), (12, 6), (8.5, 10)]) else None)
-    ic.render("item/quill")
-    ic = Icon(seed_of("golem_staff"))
-    ic.shape(lambda x, y: (HANDLE, None) if capsule(x, y, (2.5, 13.5), (10, 6), 0.75) else None)
-    ic.shape(lambda x, y: (GOLD, None) if ring_at(x, y, 11.5, 4.5, 1.6, 3.2) else None)
-    ic.shape(lambda x, y: (ramp_of(0x3A8FD8), None) if circ(x, y, 11.5, 4.5, 1.6) else None)
-    ic.render("item/golem_staff")
-    ic = Icon(seed_of("world_thread"))
-    ic.shape(lambda x, y: (GOLD, None) if rrect(x, y, 4, 4, 12, 12, 1.5) else None)
-    for row in range(5, 12, 2):
-        ic.shape(lambda x, y, row=row: (GOLD, 5) if 4.3 <= x <= 11.7 and abs(y - row) < 0.4 else None)
-    ic.shape(lambda x, y: (HANDLE, None) if (rrect(x, y, 3, 2.5, 13, 4, 0.5) or rrect(x, y, 3, 12, 13, 13.5, 0.5)) else None)
-    ic.render("item/world_thread", glints=[(6, 6, 0xFFFFFF)])
-    ic = Icon(seed_of("bottomless_bag"))
-    bag = ramp_of(0x5A2A8A)
-    ic.shape(lambda x, y: (bag, None) if (circ(x, y, 8, 9.5, 5.3) or poly(x, y, [(6, 2.5), (10, 2.5), (11, 6), (5, 6)])) else None)
-    ic.shape(lambda x, y: (GOLD, None) if 5 <= x <= 11 and 4.6 <= y <= 5.6 else None)
-    for (sx, sy) in ((6, 9), (10, 11), (8, 12)):
-        ic.set(sx, sy, [0xF0E0FF] * 6, 0)
-    ic.render("item/bottomless_bag")
-    ic = Icon(seed_of("alchemical_fertilizer"))
-    sack = [0x5A4426, 0x7A5E36, 0x9A7A4A, 0xB8986A, 0xD0B48A, 0xE6CEA8]
-    hue_shift_pal(sack)
-    ic.shape(lambda x, y: (sack, None) if (rrect(x, y, 3.5, 6, 12.5, 14.5, 2.5) or poly(x, y, [(5.5, 4.5), (10.5, 4.5), (11.5, 7), (4.5, 7)])) else None)
-    ic.shape(lambda x, y: (ramp_of(0x3EA83A), None) if (capsule(x, y, (8, 4.5), (8, 1.5), 0.5) or circ(x, y, 6.5, 2, 1.3) or circ(x, y, 9.5, 1.8, 1.3)) else None)
-    ic.render("item/alchemical_fertilizer")
-    ic = Icon(seed_of("corruption_slag"))
-    ic.shape(lambda x, y: (CORRUPT, None) if (circ(x, y, 7, 9, 4.6) or circ(x, y, 10.5, 8, 3.2) or circ(x, y, 6, 6, 2.6)) else None)
-    ic.render("item/corruption_slag", glints=[(6, 7, 0xE080FF), (10, 9, 0xE080FF)])
-    ic = Icon(seed_of("clear_mind_draught"))
-    potion = ramp_of(0x9AD8F0)
-    ic.shape(lambda x, y: ([0x6A4A30] * 6, None) if rrect(x, y, 6.5, 1.5, 9.5, 4, 0.5) else None)
-    ic.shape(lambda x, y: (ramp_of(0xC8E4EE), None) if (rrect(x, y, 6.8, 3.5, 9.2, 6.5, 0.4) or circ(x, y, 8, 10, 4.6)) and not (circ(x, y, 8, 10, 3.6) and y > 8) else None)
-    ic.shape(lambda x, y: (potion, None) if circ(x, y, 8, 10, 3.6) and y > 8 else None)
-    ic.render("item/clear_mind_draught", glints=[(6, 8, 0xFFFFFF)])
-    ic = Icon(seed_of("ether_battery"))
-    ic.shape(lambda x, y: (GOLD, None) if (rrect(x, y, 5, 1.5, 11, 3.5, 0.6) or rrect(x, y, 5, 12.5, 11, 14.5, 0.6)) else None)
-    ic.shape(lambda x, y: (ramp_of(0x7FE0FF), None) if rrect(x, y, 5.5, 3.5, 10.5, 12.5, 1.0) else None)
-    ic.shape(lambda x, y: (ramp_of(0x3A6A9A), None) if 7 <= x <= 9 and 5 <= y <= 11 else None)
-    ic.render("item/ether_battery", glints=[(6, 5, 0xFFFFFF)])
-    crystal_icon()
 
 
 def seal_textures():
@@ -12600,140 +11775,6 @@ def separate_all_models():
 
 
 # ---------- значки подробнее (п. 4.64): осколки, слитки, пергамент, посох голема ----------
-
-def shard_hd(name, pal):
-    """Осколок кристалла: гранёная призма остриём вверх-вправо со сколом у основания и малый осколок рядом. Грани
-    тонами: левая светлая, ребро — блик, правая в тени; остриё светлее, скол — тёмный излом."""
-    ic = Icon(seed_of(name))
-
-    def prism(x, y, s0, d, length, width, broken):
-        a, w = along((x, y), s0, d)
-        if a < 0 or a > length:
-            return None
-        tip = length * 0.72
-        half = width if a < tip else width * (length - a) / (length - tip)
-        if broken:  # неровный скол у основания
-            half *= min(1.0, 0.55 + a / 2.2 + 0.25 * math.sin(w * 5.0))
-        if abs(w) > half:
-            return None
-        if a > tip and abs(w) < half * 0.45:
-            return 5
-        if abs(w) < 0.45:
-            return 5 if a > 1.2 else 4
-        if w < 0:
-            return 4 if abs(w) < half * 0.7 else 3
-        return 2 if abs(w) < half * 0.7 else 1
-
-    def fn(x, y):
-        t = prism(x, y, (2.8, 12.6), (1, -1.0), 13.0, 2.7, True)
-        if t is not None:
-            return (pal, t)
-        # отдельный обломок справа снизу — треугольный, гранями так же
-        if poly(x, y, [(11.0, 14.6), (14.4, 13.8), (12.6, 10.8)]):
-            return (pal, 4 if x < 12.4 and y < 13.6 else 2)
-        return None
-    ic.shape(fn)
-    ic.render(name, glints=[(12, 3, 0xFFFFFF), (6, 9, 0xFFFFFF)])
-
-
-def ingot_hd(name, metal, accent=None, star=False):
-    """Слиток в три четверти, как ванильный: верхняя грань (светлая, с фаской), левый торец и передняя грань
-    (в тени), скошенные края; на верху — клеймо: светящаяся жилка (эфирная сталь, пустота) или звёздочка."""
-    ic = Icon(seed_of(name))
-    top = [(2.6, 7.4), (9.4, 4.2), (13.6, 6.0), (6.8, 9.2)]
-    front = [(6.8, 9.2), (13.6, 6.0), (13.8, 8.8), (7.0, 12.2)]
-    side = [(2.6, 7.4), (6.8, 9.2), (7.0, 12.2), (2.8, 10.2)]
-
-    def fn(x, y):
-        if poly(x, y, top):
-            # фаска по краям верха светлее
-            a, w = along((x, y), (2.6, 7.4), (6.8, 1.8))
-            edge = min(abs(w + 0.0), 99)
-            inner = poly(x, y, [(3.6, 7.4), (9.4, 4.8), (12.4, 6.1), (6.8, 8.6)])
-            return (metal, 4 if inner else 5)
-        if poly(x, y, front):
-            return (metal, 2 if y < 11.2 - (x - 7) * 0.48 else 1)
-        if poly(x, y, side):
-            return (metal, 3 if x < 6.2 else 2)
-        return None
-    ic.shape(fn)
-    if accent is not None:
-        acc = [accent] * 6
-        ic.shape(lambda x, y: (acc, 5) if capsule(x, y, (5.6, 7.1), (10.6, 4.9), 0.32) else None)
-    if star:
-        st = [0xFFFFFF] * 6
-        ic.shape(lambda x, y: (st, 5) if (abs(x - 8.3) < 0.35 and abs(y - 6.4) < 1.3) or (abs(y - 6.4) < 0.35 and abs(x - 8.3) < 1.3) else None)
-    ic.render(name, glints=[(4, 7, 0xFFFFFF), (12, 6, 0xFFFFFF)])
-
-
-def parchment_hd():
-    """Пергамент: лист с загнутыми углами (верх слева и низ справа — оборот темнее), строки, выцветшие края,
-    капля воска с оттиском."""
-    ic = Icon(seed_of("parchment"))
-    sheet = [(3.2, 2.4), (12.6, 1.8), (13.4, 12.6), (3.8, 14.2)]
-    curl_a = [(3.2, 2.4), (6.2, 2.2), (3.4, 5.2)]
-    curl_b = [(13.4, 12.6), (10.4, 13.2), (13.2, 9.8)]
-    wax = ramp_of(0xB02A2A)
-
-    def fn(x, y):
-        if poly(x, y, curl_a) or poly(x, y, curl_b):
-            return (PARCH, 1)
-        if poly(x, y, sheet):
-            if circ(x, y, 10.6, 11.2, 1.5):
-                return (wax, None)
-            row = (y - 4.3) % 1.9
-            if 4.6 < x < 11.8 and 3.8 < y < 10.2 and row < 0.45 and (x * 1.3 + y) % 4.4 > 0.8:
-                return ([0x3A2A1A] * 6, 0)
-            edge = min(x - 3.4, 13.0 - x, y - 2.4, 13.8 - y)
-            return (PARCH, 2 if edge < 0.7 else None)
-        return None
-    ic.shape(fn)
-    ic.render("item/parchment", glints=[(10, 10, 0xFFD0C0)])
-
-
-def golem_staff_hd():
-    """Посох голема: тёмное древко с латунными кольцами и обмоткой, навершие — каменная голова голема в латунной
-    оправе с синим глазом-камнем и двумя рожками."""
-    ic = Icon(seed_of("golem_staff"))
-    S, D = (2.2, 13.8), (1, -1)
-    stone = [0x2A2A30, 0x44444C, 0x5E5E68, 0x7A7A86, 0x9898A4, 0xB8B8C4]
-    eye = ramp_of(0x3A8FD8)
-
-    def fn(x, y):
-        a, w = along((x, y), S, D)
-        if circ(x, y, 11.6, 4.4, 1.3):
-            return (eye, 5 if circ(x, y, 11.2, 4.0, 0.5) else None)
-        if ring_at(x, y, 11.6, 4.4, 1.3, 2.3):
-            return (GOLD, None)
-        if rrect(x, y, 9.0, 1.8, 14.2, 7.0, 1.2):
-            return (stone, None)
-        if capsule(x, y, (9.4, 2.4), (8.6, 0.8), 0.45) or capsule(x, y, (13.8, 2.4), (14.8, 0.9), 0.45):
-            return (GOLD, None)  # рожки
-        if 0 <= a <= 11.2 and abs(w) <= 0.72:
-            for ab in (2.0, 7.4, 10.6):
-                if abs(a - ab) < 0.34:
-                    return (BRASS, None)
-            if 3.4 < a < 6.4:
-                return (LEATHER, 1 if ((a * 1.7 - w) % 1.0) < 0.3 else None)
-            return (HANDLE, None)
-        if -0.8 <= a < 0 and abs(w) <= 0.4:
-            return (BRASS, None)
-        return None
-    ic.shape(fn)
-    ic.render("item/golem_staff", glints=[(10, 3, 0xFFFFFF)])
-
-
-def items_hd():
-    """Переписывает слабые значки после items_metal / misc_icons (значки 32×32)."""
-    for name, metal, acc, star in (("item/ether_steel_ingot", ETHER_STEEL, 0x7FE0FF, False), ("item/void_matter_ingot", VOID, 0xD070FF, False),
-                                   ("item/starsilver_ingot", STARSILVER, None, True)):
-        ingot_hd(name, metal, acc, star)
-    for e, c in SHARDITE.items():
-        shard_hd(f"item/{e}_shard", ramp_from(c))
-    shard_hd("item/silent_shard", [0x1A1A22, 0x34343E, 0x50505C, 0x70707C, 0x9A9AA6, 0xC8C8D2])
-    parchment_hd()
-    golem_staff_hd()
-
 
 def chest_and_emitter():
     """Сундук потерь — корпус, выступающая крышка, железные полосы, лапы и замок; излучатель луча — латунная оправа
@@ -15389,65 +14430,6 @@ def armor_icon_110(name, armor, part):
     ic.render(name, glints=gl)
 
 
-def trophy_material_icons():
-    """Добыча зверей (п. 4.110): рог Инеевого оленя с ледяными кончиками, свёрнутая шкура рыси с пятнами, связка меха
-    Медовика с кожаным ремешком."""
-    def seg_dist(x, y, a, b):
-        ax, ay = a
-        bx, by = b
-        dx, dy = bx - ax, by - ay
-        t = max(0.0, min(1.0, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)))
-        return math.hypot(x - ax - t * dx, y - ay - t * dy), t
-
-    ic = Icon(seed_of("item/frost_antler"))
-    branches = [((3.0, 13.5), (6.5, 9.0), 1.25, 0.95), ((6.5, 9.0), (8.0, 5.0), 0.95, 0.7), ((8.0, 5.0), (8.6, 2.2), 0.7, 0.45),
-                ((6.6, 8.8), (10.6, 7.2), 0.7, 0.45), ((7.9, 5.4), (11.6, 3.6), 0.6, 0.4), ((5.0, 11.0), (3.6, 8.2), 0.6, 0.4)]
-
-    def antler(x, y):
-        for a, b, r0, r1 in branches:
-            d, t = seg_dist(x, y, a, b)
-            if d <= r0 + (r1 - r0) * t:
-                tipped = t > 0.72 and b not in ((6.5, 9.0), (8.0, 5.0))
-                return (glow_pal(ICE), 4) if tipped else (ANTLER, None)
-        return None
-    ic.shape(antler)
-    ic.render("item/frost_antler")
-
-    ic = Icon(seed_of("item/lynx_pelt"))
-    spots = [(5.2, 8.0), (9.4, 7.6), (7.4, 10.2)]
-
-    def pelt(x, y):
-        # шкура ковриком: верх ровный со скруглёнными углами, низ — лохматые пряди, светлое брюхо по середине,
-        # снизу свисает короткий хвостик с чёрным кончиком. Без пятен (точки на шкуре читались лицом, лапы по
-        # углам — крестом, хвост вбок — ручкой чайника)
-        d, t = seg_dist(x, y, (10.6, 11.2), (11.4, 14.8))
-        if d <= 0.95 - 0.2 * t and y > 11.0:
-            return (LYNX_DARK, None) if t > 0.6 else (LYNX_SILVER, None)
-        if not (2.4 <= x <= 13.6 and 4.0 <= y <= 11.6 + 0.6 * math.sin(x * 2.6)):
-            return None
-        for cx, cy in ((3.4, 5.0), (12.6, 5.0)):
-            if (x < 3.4 if cx < 8 else x > 12.6) and y < 5.0 and (x - cx) ** 2 + (y - cy) ** 2 > 1.0:
-                return None
-        if 6.4 <= x <= 9.6 and y > 6.0:
-            return (LYNX_LIGHT, None)
-        return (LYNX_SILVER, None)
-    ic.shape(pelt)
-    ic.render("item/lynx_pelt")
-
-    ic = Icon(seed_of("item/bruin_fur"))
-
-    def bundle(x, y):
-        # свёрток меха: край лохматый (радиус гуляет прядями), посередине — кожаный ремешок
-        a = math.atan2(y - 9.0, x - 8.0)
-        if (x - 8.0) ** 2 / 36.0 + (y - 9.0) ** 2 / 16.0 > 1.0 + 0.09 * math.sin(a * 9):
-            return None
-        if 7.0 <= x <= 8.6:
-            return (BROWN, None)
-        return (HONEY_FUR, None)
-    ic.shape(bundle)
-    ic.render("item/bruin_fur")
-
-
 def icons_110():
     """Значки мантии, пепельных лат, трофеев зверей и их добычи (п. 4.110, формы — п. 4.115)."""
     for armor, parts in (("arcanist", ("cap", "mantle", "trousers", "boots")),
@@ -15456,7 +14438,6 @@ def icons_110():
             armor_icon_110(f"item/{armor}_{part}", armor, slot)
     for name in ("frost_antler_helm", "lynx_hood", "bruin_mantle"):
         armor_icon_110(f"item/{name}", name, None)
-    trophy_material_icons()
 
 
 def gear():
@@ -17132,8 +16113,7 @@ def main():
     devices_more()
     chest_and_emitter()
     items_misc()
-    misc_icons()
-    items_hd()
+    accessory_icons()
     seal_textures()
     staff()
     sigil_sockets()
@@ -17153,6 +16133,8 @@ def main():
     glow_blocks()
     scale(2)
     separate_all_models()
+    import GenItems
+    OWNED.extend(GenItems.write())  # значки предметов без 3D-модели (п. 4.117)
     # Заглушки, которые новым моделям не нужны: удаляются, и GenAssets их больше не пишет.
     for name in RETIRED:
         for ext in (".png", ".png.mcmeta"):

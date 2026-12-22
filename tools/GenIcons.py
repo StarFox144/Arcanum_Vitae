@@ -493,9 +493,13 @@ SHINY = [f"{a}_{p}" for a in ("ether_steel", "void", "starsilver", "ash_iron") f
          "golem_upgrade_vision"]
 
 
-def shiny_icons():
+def shiny_icons(names=None):
+    """Полоса с бликом. Без списка — SHINY и все значки GenItems с пометкой shiny."""
+    if names is None:
+        import GenItems
+        names = list(dict.fromkeys(SHINY + [n for n, d in GenItems.ICONS.items() if d[2]]))
     done = 0
-    for name in SHINY:
+    for name in names:
         path = RES / "textures" / "item" / f"{name}.png"
         if not path.exists():
             print("  нет значка", name)
@@ -538,5 +542,7 @@ def armor_only():
 if __name__ == "__main__":
     if "--weapons" in sys.argv:
         weapon_icons_111()
+    elif "--shiny" in sys.argv:
+        print("анимированных силуэтов:", shiny_icons())
     else:
         armor_only() if "--armor" in sys.argv else main()

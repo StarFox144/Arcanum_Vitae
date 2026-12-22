@@ -1,0 +1,1574 @@
+# -*- coding: utf-8 -*-
+"""Значки предметов без 3D-модели (п. 4.117): материалы, склянки, свитки, ядра, медальоны.
+
+    python tools/GenItems.py [имена ...] [--sheet лист.png]   (из папки mod)
+
+Каждый значок — маленькая объёмная сцена из функций расстояния: луч на каждую точку, один свет сверху слева, тень и
+затенение в щелях. Цвет не смешивается: яркость выбирает тон из палитры материала, поэтому пиксели остаются чёткими.
+Порядок сборки: GenArt (сам вызывает write()) → GenIcons (блик поверх, --shiny). Полоса блика при отдельном запуске
+накладывается здесь же."""
+import math
+import pathlib
+import sys
+
+import numpy as np
+from PIL import Image
+
+sys.path.insert(0, str(pathlib.Path(__file__).parent))
+
+RES = pathlib.Path("src/main/resources/assets/arcanum")
+N, SS = 32, 3
+LIGHT = np.array([-0.5, 0.66, 0.56]) / np.linalg.norm([-0.5, 0.66, 0.56])
+
+
+# ---------- палитры ----------
+
+def rgb(c):
+    return np.array([(c >> 16) & 255, (c >> 8) & 255, c & 255], float)
+
+
+def ramp(*stops):
+    """Девять тонов из любого числа опорных: 0 — обводка, 1..8 — тело от тени к свету."""
+    s = np.array([rgb(c) for c in stops])
+    x = np.linspace(0, len(s) - 1, 9)
+    return np.stack([np.interp(x, range(len(s)), s[:, k]) for k in range(3)], axis=1)
+
+
+class Mat:
+    """Материал. spec/gloss — блик, glow — собственный свет, trans — просвечивает со стороны, дальней от света,
+    metal — отражает условное небо с тёмным горизонтом. fn(q, v, n) -> v или (v, номер палитры) правит яркость по месту."""
+
+    def __init__(self, *pals, spec=0.35, gloss=18, glow=0.0, trans=0.0, metal=False, fn=None, amb=0.2):
+        self.pals = [p if isinstance(p, np.ndarray) else ramp(*p) for p in pals]
+        self.spec, self.gloss, self.glow, self.trans, self.metal, self.fn, self.amb = spec, gloss, glow, trans, metal, fn, amb
+
+
+# ---------- повороты и формы ----------
+
+def rot(rx=0, ry=0, rz=0):
+    a, b, c = (math.radians(v) for v in (rx, ry, rz))
+    X = np.array([[1, 0, 0], [0, math.cos(a), -math.sin(a)], [0, math.sin(a), math.cos(a)]])
+    Y = np.array([[math.cos(b), 0, math.sin(b)], [0, 1, 0], [-math.sin(b), 0, math.cos(b)]])
+    Z = np.array([[math.cos(c), -math.sin(c), 0], [math.sin(c), math.cos(c), 0], [0, 0, 1]])
+    return Z @ X @ Y
+
+
+class O:
+    """Деталь: форма, материал и место в сцене."""
+
+    def __init__(self, f, mat, pos=(0, 0, 0), r=(0, 0, 0), s=1.0):
+        self.f, self.mat, self.pos, self.R, self.s = f, mat, np.array(pos, float), rot(*r), s
+
+    def loc(self, P):
+        return (P - self.pos) @ self.R / self.s
+
+    def d(self, P):
+        return self.f(self.loc(P)) * self.s
+
+
+def ln(v):
+    return np.sqrt((v * v).sum(axis=1))
+
+
+def sphere(r):
+    return lambda p: ln(p) - r
+
+
+def ell(a, b, c):
+    r = np.array([a, b, c], float)
+
+    def f(p):
+        k0, k1 = ln(p / r), ln(p / (r * r))
+        return k0 * (k0 - 1) / np.maximum(k1, 1e-6)
+    return f
+
+
+def rbox(a, b, c, r=0.2):
+    h = np.array([a, b, c], float) - r
+
+    def f(p):
+        q = np.abs(p) - h
+        return ln(np.maximum(q, 0)) + np.minimum(q.max(axis=1), 0) - r
+    return f
+
+
+def cap(a, b, ra, rb=None):
+    a, b, rb = np.array(a, float), np.array(b, float), ra if rb is None else rb
+    ab = b - a
+
+    def f(p):
+        t = np.clip(((p - a) @ ab) / max(1e-9, ab @ ab), 0, 1)
+        return (ln(p - a - t[:, None] * ab) - (ra + (rb - ra) * t)) * 0.9
+    return f
+
+
+def tube(pts, r0, r1=None):
+    r1 = r0 if r1 is None else r1
+    n = len(pts) - 1
+    return union(*[cap(pts[i], pts[i + 1], r0 + (r1 - r0) * i / n, r0 + (r1 - r0) * (i + 1) / n) for i in range(n)])
+
+
+def torus(R, r):
+    """Кольцо в плоскости экрана (ось z)."""
+    return lambda p: np.hypot(np.hypot(p[:, 0], p[:, 1]) - R, p[:, 2]) - r
+
+
+def torus_y(R, r, sy=1.0):
+    return lambda p: np.hypot(np.hypot(p[:, 0], p[:, 2]) - R, p[:, 1] / sy) - r
+
+
+def lathe(prof, k=0.7):
+    """Тело вращения вокруг y: prof — точки (y, радиус) снизу вверх."""
+    ys, rs = np.array([a for a, _ in prof], float), np.array([b for _, b in prof], float)
+    return lambda p: np.maximum((np.hypot(p[:, 0], p[:, 2]) - np.interp(p[:, 1], ys, rs)) * k,
+                                np.maximum(p[:, 1] - ys[-1], ys[0] - p[:, 1]))
+
+
+def cyl(r, h, e=0.2):
+    """Цилиндр вдоль y, полувысота h, скруглённая кромка e."""
+    def f(p):
+        a, b = np.hypot(p[:, 0], p[:, 2]) - r + e, np.abs(p[:, 1]) - h + e
+        return np.minimum(np.maximum(a, b), 0) + np.hypot(np.maximum(a, 0), np.maximum(b, 0)) - e
+    return f
+
+
+def hull(planes):
+    """Выпуклое тело: (нормаль, расстояние)."""
+    ns = np.array([np.array(n, float) / np.linalg.norm(n) for n, _ in planes])
+    ds = np.array([d for _, d in planes], float)
+    return lambda p: (p @ ns.T - ds).max(axis=1)
+
+
+def crystal(n, r, h, tip, turn=0.0, back=None, off=0.0):
+    """Гранёная призма вдоль y от 0 до h с пирамидой высотой tip; back — такая же пирамида снизу."""
+    pl = []
+    for i in range(n):
+        a = math.radians(turn) + 2 * math.pi * i / n
+        c, s = math.cos(a), math.sin(a)
+        pl.append(((c, 0, s), r * (1 + off * math.cos(3 * a))))
+        m = math.hypot(tip, r)
+        pl.append(((c * tip / m, r / m, s * tip / m), (h * r) / m))
+        if back:
+            m = math.hypot(back, r)
+            pl.append(((c * back / m, -r / m, s * back / m), 0.0))
+    if not back:
+        pl.append(((0, -1, 0), 0.0))
+    return hull(pl)
+
+
+def poly2(pts):
+    """Знаковое расстояние до многоугольника на плоскости (x, y)."""
+    v = np.array(pts, float)
+    w = np.roll(v, -1, axis=0)
+
+    def f(p):
+        x = p[:, :2]
+        d = np.full(len(x), 1e9)
+        s = np.ones(len(x))
+        for a, b in zip(v, w):
+            e, q = b - a, x - a
+            t = np.clip((q @ e) / max(1e-9, e @ e), 0, 1)
+            d = np.minimum(d, ln(q - t[:, None] * e))
+            c1, c2 = (a[1] > x[:, 1]) != (b[1] > x[:, 1]), None
+            with np.errstate(divide="ignore", invalid="ignore"):
+                xi = (b[0] - a[0]) * (x[:, 1] - a[1]) / (b[1] - a[1] if b[1] != a[1] else 1e-9) + a[0]
+            s = np.where(c1 & (x[:, 0] < xi), -s, s)
+        return s * d
+    return f
+
+
+def slab(d2, h, e=0.15):
+    """Пластина толщиной 2h по контуру d2 со скруглённой кромкой."""
+    def f(p):
+        a, b = d2(p) + e, np.abs(p[:, 2]) - h + e
+        return np.minimum(np.maximum(a, b), 0) + np.hypot(np.maximum(a, 0), np.maximum(b, 0)) - e
+    return f
+
+
+def puff(d2, h, w):
+    """Выпуклая подушка по контуру: у края тонкая, к глубине w толщиной 2h."""
+    def f(p):
+        a = d2(p)
+        u = 1 - np.clip(-a / w, 0, 1)
+        z = h * np.sqrt(np.maximum(0, 1 - u * u))
+        return np.where(a < 0, np.abs(p[:, 2]) - z, np.hypot(np.maximum(a, 0), p[:, 2])) * 0.55
+    return f
+
+
+def roof(d2, slope, top=9.0):
+    """Двускатная огранка по контуру: рёбра сходятся к середине, грани плоские."""
+    k = 1 / math.sqrt(1 + slope * slope)
+    return lambda p: np.where(d2(p) < 0, np.maximum((np.abs(p[:, 2]) + slope * np.maximum(d2(p), -top)) * k, d2(p)), np.hypot(np.maximum(d2(p), 0), p[:, 2])) * 0.8
+
+
+def union(*fs):
+    return lambda p: np.min([f(p) for f in fs], axis=0)
+
+
+def inter(*fs):
+    return lambda p: np.max([f(p) for f in fs], axis=0)
+
+
+def cut(a, *bs):
+    return lambda p: np.max([a(p)] + [-b(p) for b in bs], axis=0)
+
+
+def melt(k, *fs):
+    """Слияние капель с перемычкой радиусом k."""
+    def f(p):
+        d = fs[0](p)
+        for g in fs[1:]:
+            e = g(p)
+            h = np.clip(0.5 + 0.5 * (e - d) / k, 0, 1)
+            d = e + (d - e) * h - k * h * (1 - h)
+        return d
+    return f
+
+
+def at(f, pos=(0, 0, 0), r=(0, 0, 0), s=1.0):
+    R, o = rot(*r), np.array(pos, float)
+    return lambda p: f((p - o) @ R / s) * s
+
+
+def wave(p, fr, seed=0.0):
+    """Гладкий шум примерно −1..1."""
+    x, y, z = (p[:, i] * fr for i in range(3))
+    return (np.sin(x * 1.9 + seed) * np.cos(y * 1.7 + seed * 1.3) + np.sin(y * 2.3 + z * 1.6 + seed * 2.1) * 0.7
+            + np.cos(z * 2.1 - x * 1.4 + seed * 0.7) * 0.6) / 1.9
+
+
+def lumpy(f, amp, fr, seed=0.0):
+    return lambda p: (f(p) - amp * wave(p, fr, seed)) * 0.75
+
+
+def grain(p, cell, seed=0):
+    """Случайное число 0..1 на ячейку."""
+    q = np.floor(p / cell).astype(np.int64)
+    h = (q[:, 0] * 73856093) ^ (q[:, 1] * 19349663) ^ (q[:, 2] * 83492791) ^ (seed * 2654435761)
+    return ((h % 10007) + 10007) % 10007 / 10007.0
+
+
+# ---------- рендер ----------
+
+def march(objs, org, far=30.0):
+    """Лучи вдоль −z. Возвращает расстояние (inf — мимо) и номер детали."""
+    n = len(org)
+    t, live, idx = np.zeros(n), np.arange(n), np.full(n, -1)
+    for _ in range(110):
+        P = org[live].copy()
+        P[:, 2] -= t[live]
+        ds = np.array([o.d(P) for o in objs])
+        k = ds.argmin(axis=0)
+        d = ds[k, np.arange(len(live))]
+        hit = d < 0.012
+        idx[live[hit]] = k[hit]
+        t[live] += np.where(hit, 0, np.maximum(d, 0.012) * 0.85)
+        live = live[~hit & (t[live] < far)]
+        if not len(live):
+            break
+    t[idx < 0] = np.inf
+    return t, idx
+
+
+def field(objs, P):
+    return np.min([o.d(P) for o in objs], axis=0)
+
+
+def normals(objs, P):
+    e = 0.02
+    g = np.stack([field(objs, P + np.eye(3)[k] * e) - field(objs, P - np.eye(3)[k] * e) for k in range(3)], axis=1)
+    return g / np.maximum(ln(g), 1e-9)[:, None]
+
+
+def frame_of(objs, size, box):
+    """Середина и масштаб, чтобы предмет занял size единиц из 16."""
+    g = np.linspace(-14, 14, 113)
+    xs, ys = np.meshgrid(g, g)
+    org = np.stack([xs.ravel(), ys.ravel(), np.full(xs.size, 15.0)], axis=1)
+    if box:
+        x0, y0, x1, y1 = box
+    else:
+        _, idx = march(objs, org)
+        q = org[idx >= 0]
+        x0, y0, x1, y1 = q[:, 0].min(), q[:, 1].min(), q[:, 0].max(), q[:, 1].max()
+    return (x0 + x1) / 2, (y0 + y1) / 2, max(x1 - x0, y1 - y0) / size
+
+
+def env(r):
+    """Условное небо для металла: свет сверху, тёмный горизонт, тёплый отсвет земли."""
+    u = r @ np.array([-0.34, 0.9, 0.26])
+    return np.where(u > 0.22, 0.62 + 0.42 * np.clip((u - 0.22) / 0.6, 0, 1), np.where(u > -0.06, 0.06 + 0.3 * np.abs(u - 0.02), 0.3 + 0.34 * np.clip(-u, 0, 1)))
+
+
+def render(objs, size=14.6, box=None, dots=(), edge=1.1):
+    """objs — детали. dots — готовые пиксели (X, Y, цвет) поверх. edge — перепад глубины, с которого дальняя деталь
+    получает тёмную линию у границы. Возвращает RGBA 32×32."""
+    cx, cy, k = frame_of(objs, size, box)
+    M = N * SS
+    c = (np.arange(M) + 0.5) / SS / 2 - 8
+    xs, ys = np.meshgrid(c * k + cx, -c * k + cy)
+    org = np.stack([xs.ravel(), ys.ravel(), np.full(xs.size, 15.0)], axis=1)
+    t, idx = march(objs, org)
+    hit = np.where(idx >= 0)[0]
+    P = org[hit].copy()
+    P[:, 2] -= t[hit]
+    nn = normals(objs, P)
+    diff = np.clip(nn @ LIGHT, 0, 1)
+    ao = np.clip(field(objs, P + nn * 0.9 * k) / (0.9 * k), 0, 1) * 0.6 + np.clip(field(objs, P + nn * 2.2 * k) / (2.2 * k), 0, 1) * 0.4
+    sh = np.ones(len(P))
+    for step in (0.5, 0.9, 1.5, 2.3, 3.4):
+        sh = np.minimum(sh, np.clip(field(objs, P + nn * 0.15 + LIGHT * step * k) / (step * k) * 4 + 0.35, 0, 1))
+    refl = 2 * nn[:, 2:3] * nn - np.array([0, 0, 1.0])
+    spec = np.clip(refl @ LIGHT, 0, 1)
+    rgb_, sel, base = np.zeros((M * M, 3)), np.zeros(M * M, int), np.zeros((M * M, 3))
+    for i, o in enumerate(objs):
+        m = idx[hit] == i
+        if not m.any():
+            continue
+        mt = o.mat
+        v = mt.amb + 0.72 * diff[m] * (0.45 + 0.55 * sh[m])
+        if mt.metal:
+            v = 0.3 * v + 0.72 * env(refl[m]) * (0.6 + 0.4 * sh[m])
+        v = v * (0.55 + 0.45 * ao[m])
+        if mt.trans:
+            v = v + mt.trans * np.clip(-(nn[m][:, :2] @ np.array([-0.6, 0.8])), 0, 1) * (0.4 + 0.6 * nn[m][:, 2])
+        if mt.glow:
+            v = np.maximum(v, mt.glow + 0.25 * diff[m] - 0.12 * (1 - nn[m][:, 2]))
+        v = v + mt.spec * spec[m] ** mt.gloss
+        s = np.zeros(m.sum(), int)
+        if mt.fn:
+            r = mt.fn(o.loc(P[m]), v, nn[m] @ o.R)
+            v, s = r if isinstance(r, tuple) else (r, s)
+        tone = np.clip(np.rint(1 + np.clip(v, 0, 1) * 7), 1, 8).astype(int)
+        pal = np.stack(mt.pals)
+        s = np.broadcast_to(np.asarray(s, int), tone.shape)
+        rgb_[hit[m]] = pal[s, tone]
+        base[hit[m]] = pal[s, 0]
+    # пиксель — по большинству точек, цвет — у ближайшей к середине точки главной детали, без смешения
+    out = np.zeros((N, N, 4), np.uint8)
+    dep, own = np.full((N, N), np.inf), np.full((N, N), -1)
+    dark = np.zeros((N, N, 3))
+    I, D = idx.reshape(M, M), t.reshape(M, M)
+    C, B = rgb_.reshape(M, M, 3), base.reshape(M, M, 3)
+    order = sorted(((y, x) for y in range(SS) for x in range(SS)), key=lambda q: (q[0] - SS // 2) ** 2 + (q[1] - SS // 2) ** 2)
+    for Y in range(N):
+        for X in range(N):
+            cell = I[Y * SS:Y * SS + SS, X * SS:X * SS + SS]
+            on = cell[cell >= 0]
+            if len(on) < SS * SS * 0.45:
+                continue
+            best = np.bincount(on).argmax()
+            y, x = next((a, b) for a, b in order if cell[a, b] == best)
+            y, x = Y * SS + y, X * SS + x
+            out[Y, X] = (*np.rint(C[y, x]).astype(int), 255)
+            dep[Y, X], own[Y, X], dark[Y, X] = D[y, x], best, B[y, x]
+    src = out.copy()
+    for Y in range(N):  # линия стыка: у дальней детали возле ближней
+        for X in range(N):
+            if own[Y, X] < 0:
+                continue
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                x, y = X + dx, Y + dy
+                if 0 <= x < N and 0 <= y < N and own[y, x] >= 0 and dep[Y, X] - dep[y, x] > edge * k:
+                    out[Y, X, :3] = np.rint(src[Y, X, :3] * 0.45 + dark[Y, X] * 0.55)
+                    break
+    for Y in range(N):  # обводка
+        for X in range(N):
+            if own[Y, X] >= 0:
+                continue
+            near = [dark[Y + dy, X + dx] for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)) if 0 <= X + dx < N and 0 <= Y + dy < N and own[Y + dy, X + dx] >= 0]
+            if near:
+                out[Y, X] = (*np.rint(min(near, key=lambda q: q.sum())).astype(int), 255)
+    for X, Y, col in dots:
+        out[Y, X] = (*rgb(col).astype(int), 255)
+    return out
+
+
+# ---------- палитры материалов ----------
+
+GOLD = (0x3A2406, 0x7A4E0C, 0xB07C16, 0xE0AE28, 0xF8D860, 0xFFF8C8)
+BRASS = (0x2A1C0A, 0x5A3E18, 0x8A6428, 0xB88A38, 0xE0B656, 0xFCE8A8)
+STEEL = (0x161A26, 0x34405A, 0x56688A, 0x86A0C2, 0xBCD2EC, 0xF4FAFF)
+SILVER = (0x1C222E, 0x465266, 0x7A8AA2, 0xAEBED2, 0xDCE6F2, 0xFFFFFF)
+WOOD = (0x1C0E06, 0x3E2614, 0x5E3E22, 0x7E5832, 0xA07646, 0xC49A66)
+CORK = (0x3A2410, 0x6A4624, 0x926638, 0xB4864E, 0xD0A66C, 0xE8C894)
+PAPER = (0x5A4526, 0x94784C, 0xBCA272, 0xDCC898, 0xF0E2BC, 0xFCF6E0)
+LINEN = (0x3E2E18, 0x7A6038, 0xA0835A, 0xC2A67A, 0xDCC49C, 0xF2E2C2)
+STONE = (0x16141E, 0x2E2A3A, 0x484356, 0x676074, 0x8C8498, 0xB8B0C2)
+LEAF = (0x0E2A12, 0x1E5222, 0x348032, 0x58AE46, 0x8CD868, 0xD0F8A0)
+INK = (0x0C0A12, 0x14121C, 0x1E1A2A, 0x2A2638, 0x3C364E, 0x5A5272)
+VIOLET = (0x1C0C34, 0x3A1C68, 0x5E36A0, 0x8A5CD0, 0xBC94F0, 0xF0E0FF)
+CYAN = (0x0A2C44, 0x166082, 0x2C9AC0, 0x5CCDE8, 0xA8F0FA, 0xF4FFFF)
+
+ICONS = {}
+
+
+def icon(*names, shiny=False):
+    """Регистрирует функцию значка. Одна функция может рисовать несколько имён (получает имя)."""
+    def deco(fn):
+        for n in names:
+            ICONS[n] = (fn, n if len(names) > 1 else None, shiny)
+        return fn
+    return deco
+
+
+# ---------- соли, ртуть, минералы ----------
+
+@icon("salt")
+def salt():
+    m = Mat((0x54404A, 0xA08890, 0xCDB6B6, 0xE8D8D4, 0xF8F0EC, 0xFFFFFF), spec=0.35, gloss=8, amb=0.2)
+    c = lambda s, pos, r: O(rbox(s, s, s, 0.05), m, pos, r)
+    return dict(objs=[c(3.1, (-0.8, 1.6, 0), (30, 40, 0)), c(1.9, (4.2, -1.9, 1.4), (30, 20, 0)), c(1.8, (-4.7, -2.7, 1.8), (30, 62, 0)),
+                      c(1.3, (0.5, -4.1, 4.0), (30, 34, 0)), c(1.0, (4.4, 2.6, 0.4), (30, 55, 0))], edge=0.8)
+
+
+@icon("purifying_salt")
+def purifying_salt():
+    m = Mat((0x0E3448, 0x1E6884, 0x3C9EBC, 0x7CD2E2, 0xC4F4F8, 0xFFFFFF), spec=0.5, gloss=8, trans=0.15, amb=0.1)
+    objs = []
+    for x, z, h, r, tilt, turn in ((-0.4, 0, 9.6, 1.9, 4, 22), (3.0, 0.6, 7.0, 1.5, -30, 40), (-3.4, 0.5, 7.4, 1.55, 32, 20), (1.9, 2.4, 4.8, 1.25, -12, 30), (-1.9, 2.8, 4.0, 1.2, 14, 25)):
+        objs.append(O(crystal(4, r, h, r * 1.5, turn), m, (x, -4.5, z), (12, 0, tilt)))
+    return dict(objs=objs, edge=0.7)
+
+
+@icon("quicksilver", shiny=True)
+def quicksilver():
+    m = Mat((0x20263A, 0x3E4A62, 0x76869E, 0xAAB8CC, 0xDCE6F2, 0xFFFFFF), metal=True, spec=0.7, gloss=26)
+    pool = melt(1.5, at(ell(6.6, 1.9, 4.2), (0, -4.2, 0)), at(ell(3.5, 2.7, 3.0), (-1.2, -2.6, 0)), at(ell(1.2, 1.9, 1.2), (-0.9, 0.6, 0.2)))
+    return dict(objs=[O(pool, m, (0, 0, 0), (10, 0, 0)), O(ell(1.75, 2.0, 1.75), m, (-0.7, 4.4, 0.4)), O(sphere(1.25), m, (4.3, 0.2, 1)), O(sphere(0.75), m, (3.0, 3.0, 1)), O(sphere(0.6), m, (-4.6, 0.6, 1))])
+
+
+@icon("amber", shiny=True)
+def amber():
+    m = Mat((0x4E2202, 0x8E4206, 0xC0680C, 0xE8921A, 0xFFBE46, 0xFFF2B8), spec=0.7, gloss=10, trans=0.5, amb=0.16)
+    f = hull([((0.9, 0.5, 0.5), 4.5), ((-0.8, 0.55, 0.45), 3.9), ((0.1, 1, 0.35), 5.3), ((-0.9, -0.5, 0.35), 4.6), ((0.7, -0.75, 0.4), 4.2), ((-0.15, -1, 0.4), 4.7),
+              ((0.25, 0.3, 1), 3.3), ((-0.5, -0.2, 1), 3.4), ((0.4, -0.5, 1), 3.5), ((0, 0, -1), 3)])
+    fly = ["..a...a..", "..wa.aw..", ".wwwbwww.", "..wwbww..", "...abb...", "..a.b.a.."]
+    return dict(objs=[O(lambda p: f(p) - 0.3, m, (0, 0, 0), (0, 0, -14))], dots=marks(fly, 12, 13, {"a": 0x6A3006, "b": 0x351402, "w": 0xFFE6A0}))
+
+
+@icon("raw_ash_iron")
+def raw_ash_iron():
+    ember = ramp(0x4A1204, 0x8A2408, 0xD0480C, 0xFF7A1E, 0xFFB04A, 0xFFE8A0)
+
+    def fn(q, v, n):
+        w = np.abs(wave(q, 0.62, 4.0))
+        return np.where(w < 0.075, 0.78, v), np.where(w < 0.075, 1, 0)
+    m = Mat((0x14101A, 0x2C2632, 0x463E4A, 0x665C66, 0x8C828A, 0xC0B6BC), ember, spec=0.3, fn=fn)
+    f = inter(lumpy(melt(1.0, at(sphere(3.9), (-1.6, -0.8, 0)), at(sphere(3.2), (2.6, 1.0, 0)), at(sphere(2.3), (-2.4, 2.8, 0)), at(sphere(2.4), (2.4, -2.9, 0.6))), 0.4, 1.1, 1.0),
+              hull([((0.6, 0.8, 0.3), 4.7), ((-0.9, 0.2, 0.4), 4.9), ((0.3, -0.9, 0.5), 4.6), ((0.2, 0.3, 1), 3.6)]))
+    return dict(objs=[O(f, m)])
+
+
+@icon("luminite", shiny=True)
+def luminite():
+    m = Mat((0x0A2A2C, 0x186058, 0x34A08E, 0x66D8BE, 0xAAFAE2, 0xF8FFFA), glow=0.34, spec=0.5, gloss=12, trans=0.4)
+    f = lambda a, b, c, k: inter(ell(a, b, c), hull([((0.9, 0.35, 0.5), a * k), ((-0.8, 0.5, 0.5), a * k), ((0.1, 0.9, 0.5), b * k), ((-0.5, -0.7, 0.5), b * k * 0.95), ((0.6, -0.6, 0.6), b * k * 0.9), ((0, 0.1, 1), c * k)]))
+    return dict(objs=[O(f(4.0, 5.4, 3.6, 0.82), m, (-1.5, 0.8, 0), (0, 0, 14)), O(f(2.5, 3.3, 2.4, 0.82), m, (3.9, -2.9, 1.6), (0, 20, -24)), O(f(1.5, 1.9, 1.5, 0.82), m, (-4.6, -4.2, 2), (0, 40, 40))])
+
+
+@icon("prismatite", shiny=True)
+def prismatite():
+    a, b, c = ramp(0x4A1C5A, 0x90409A, 0xD070C8, 0xF4A0E0, 0xFFD0F4, 0xFFFFFF), ramp(0x2C2468, 0x5A4AB0, 0x8E80E0, 0xBCB2FA, 0xE2DCFF, 0xFFFFFF), ramp(0x123E6A, 0x2C78B4, 0x58B0E4, 0x92DAF8, 0xCCF4FF, 0xFFFFFF)
+
+    def fn(q, v, n):
+        u = q[:, 1] / 11 + 0.16 * n[:, 0]
+        return v, np.where(u < 0.36, 0, np.where(u < 0.66, 1, 2))
+    m = Mat(a, b, c, spec=0.7, gloss=9, trans=0.3, amb=0.3, fn=fn)
+    return dict(objs=[O(crystal(6, 2.3, 11.6, 3.4, 12), m, (-4.0, -4.6, 0), (8, 0, -40)), O(crystal(6, 1.4, 5.8, 2.0, 30), m, (-3.4, -4.4, 1.6), (8, 0, 8)), O(crystal(6, 1.25, 5.2, 1.9, 0), m, (-3.2, -4.8, 1.8), (8, 0, -78))])
+
+
+@icon("storm_quartz", shiny=True)
+def storm_quartz():
+    y = ramp(0x6A5010, 0xB08A1C, 0xE8C83A, 0xFFEE80, 0xFFFBD0, 0xFFFFFF)
+
+    def fn(q, v, n):
+        z = np.abs(q[:, 0] + 0.5 * np.sin(q[:, 1] * 1.5) + 0.25 * np.sign(np.sin(q[:, 1] * 2.2)))
+        k = (z < 0.24) & (q[:, 1] > 1.2) & (q[:, 1] < 6.6)
+        return np.where(k, 0.85, v), np.where(k, 1, 0)
+    pal = (0x222E52, 0x5468A4, 0x8CA6DC, 0xBED2F6, 0xE4EEFF, 0xFFFFFF)
+    m, bolt = Mat(pal, spec=0.6, gloss=9, trans=0.3, amb=0.3), Mat(pal, y, spec=0.6, gloss=9, trans=0.3, amb=0.3, fn=fn)
+    return dict(objs=[O(crystal(6, 2.3, 10.6, 3.0, 0), bolt, (0, -5, 0), (8, 0, 2)), O(crystal(6, 1.6, 6.8, 2.2, 20), m, (-1.7, -5, 1.0), (8, 0, 34)), O(crystal(6, 1.5, 6.2, 2.2, 10), m, (1.7, -5, 1.2), (8, 0, -36)),
+                      O(crystal(6, 1.1, 3.6, 1.5, 0), m, (0.4, -5.2, 2.6), (14, 0, -10))])
+
+
+@icon("essence_crystal", shiny=True)
+def essence_crystal():
+    # Серый: цвет даёт стихия (tintindex), в правом нижнем углу её знак — главный кристалл стоит левее
+    m = Mat((0x34343A, 0x76767C, 0xA6A6AC, 0xD0D0D6, 0xF2F2F6, 0xFFFFFF), spec=0.6, gloss=10, trans=0.25, amb=0.16)
+    return dict(objs=[O(crystal(6, 2.5, 10.4, 3.4, 12), m, (-0.6, -5, 0), (10, 0, 3)), O(crystal(6, 1.7, 6.6, 2.4, 25), m, (-2.6, -5, 1.0), (10, 0, 32)), O(crystal(6, 1.8, 6.8, 2.4, 5), m, (1.4, -5, 0.8), (10, 0, -34)),
+                      O(crystal(6, 1.3, 3.8, 1.8, 0), m, (-0.9, -5.2, 2.8), (16, 0, 10))], edge=0.6)
+
+
+@icon("blightglass_shard", shiny=True)
+def blightglass_shard():
+    m = Mat((0x1E0626, 0x4A1258, 0x86289A, 0xC454CC, 0xF09AF0, 0xFFE6FF), spec=0.8, gloss=12, trans=0.45, amb=0.18)
+    claw = [(-4.6, -5.4), (-1.2, -5.8), (2.6, -3.0), (4.6, 1.2), (4.9, 6.4), (3.0, 3.2), (0.4, 0.6), (-2.6, -0.6), (-5.2, -1.6)]
+    chip = [(2.8, -6.2), (5.4, -5.2), (4.4, -3.2)]
+    return dict(objs=[O(roof(poly2(claw), 0.75), m, (0, 0, 0), (0, -14, 0)), O(roof(poly2(chip), 0.7), m, (0.6, 0, 0.6))])
+
+
+@icon("corruption_slag")
+def corruption_slag():
+    hot = ramp(0x3A0A4A, 0x7A1C92, 0xB83AD0, 0xE870F8, 0xFFB0FF, 0xFFF0FF)
+
+    def fn(q, v, n):
+        w = np.abs(wave(q, 0.55, 1.4))
+        return np.where(w < 0.08, 0.72, v * 0.95), np.where(w < 0.08, 1, 0)
+    m = Mat((0x120818, 0x281230, 0x42204C, 0x5E346A, 0x82528E, 0xB48ABC), hot, spec=0.45, gloss=10, fn=fn)
+    body = lumpy(melt(1.2, at(ell(4.9, 3.6, 3.6), (0, -1.6, 0)), at(sphere(2.9), (-1.9, 1.4, 0)), at(sphere(2.3), (2.4, 0.9, 0.4))), 0.35, 1.2, 3.0)
+    pits = [at(sphere(r), p) for r, p in ((0.95, (-2.2, 2.2, 2.9)), (0.8, (2.9, -1.4, 3.2)), (0.7, (0.4, -3.0, 3.5)))]
+    return dict(objs=[O(cut(body, *pits), m), O(ell(1.5, 1.1, 1.3), m, (4.9, -4.2, 1.2))])
+
+
+# ---------- осколки стихий: у каждой своя форма, как у друз ----------
+
+@icon("ignis_shard", shiny=True)
+def ignis_shard():
+    m = Mat((0x4A0E06, 0x941E0A, 0xD84412, 0xFF7C26, 0xFFBE5A, 0xFFF6C8), spec=0.6, gloss=10, trans=0.45, glow=0.2)
+    f1 = [(-1.8, -6.0), (1.4, -5.6), (3.2, -2.2), (2.2, 0.8), (3.0, 3.2), (1.6, 6.6), (0.6, 3.0), (-1.4, 1.0), (-3.0, -2.4)]
+    f2 = [(2.4, -6.0), (4.6, -4.8), (5.0, -2.0), (4.4, 0.4), (3.2, -2.6)]
+    return dict(objs=[O(roof(poly2(f1), 0.8), m, (0, 0, 0), (0, 0, -14)), O(roof(poly2(f2), 0.8), m, (0.4, 0.2, 0.5), (0, 0, -8))])
+
+
+@icon("aqua_shard", shiny=True)
+def aqua_shard():
+    m = Mat((0x0A2450, 0x164C96, 0x2C82D0, 0x5CB6F0, 0xA6E2FF, 0xF6FFFF), spec=0.9, gloss=16, trans=0.55)
+    f = lambda k: inter(lathe([(-5.2, 0.2), (-4.4, 2.2), (-2.6, 3.4), (-0.6, 3.5), (1.6, 2.5), (3.8, 1.2), (6.4, 0.1)], 0.6), crystal(7, 3.2, 14, 6, 12, off=0.03) if k else sphere(9))
+    return dict(objs=[O(f(0), m, (-0.6, 0, 0), (10, 0, -20)), O(sphere(1.35), m, (3.4, -4.6, 1.4)), O(sphere(0.8), m, (5.2, -2.6, 1))])
+
+
+@icon("terra_shard", shiny=True)
+def terra_shard():
+    m = Mat((0x16240A, 0x33501A, 0x55802A, 0x82AE40, 0xB6DA6E, 0xF0FFC0), spec=0.4, gloss=8, trans=0.15, amb=0.16)
+    chip = lambda a, b, c: inter(rbox(a, b, c, 0.05), hull([((1, 0.8, 1), a * 1.42), ((-1, 1, 0.6), a * 1.36), ((0.3, -1, 1), a * 1.5)]))
+    return dict(objs=[O(chip(3.3, 3.9, 3.0), m, (-0.8, 0.8, 0), (20, 34, -14)), O(chip(1.9, 1.9, 1.9), m, (3.7, -3.4, 2.4), (30, 24, 14)), O(chip(1.2, 1.2, 1.2), m, (-4.4, -4.4, 2.0), (24, 50, 8))], edge=0.8)
+
+
+@icon("ventus_shard", shiny=True)
+def ventus_shard():
+    m = Mat((0x4A4420, 0x8E8648, 0xC2BA78, 0xE6E0A8, 0xFAF8D4, 0xFFFFFF), spec=0.6, gloss=8, trans=0.35, amb=0.3)
+    nd = lambda h, r, pos, a: O(crystal(4, r, h, h * 0.62, 30, back=h * 0.18), m, pos, (6, 0, a))
+    return dict(objs=[nd(13.4, 1.6, (-3.6, -5.2, 0), -34), nd(8.8, 1.15, (-4.2, -3.2, 1.2), -14), nd(7.8, 1.05, (-1.6, -5.6, 1.4), -56)])
+
+
+@icon("ordo_shard", shiny=True)
+def ordo_shard():
+    m = Mat((0x3C3C56, 0x7A7AA0, 0xAEAED0, 0xD6D6EE, 0xF2F2FF, 0xFFFFFF), spec=0.6, gloss=9, trans=0.3, amb=0.3)
+    return dict(objs=[O(crystal(6, 2.7, 12.4, 3.6, 0, back=3.6), m, (0, -6.2, 0), (10, 0, 0)), O(crystal(6, 1.15, 5.6, 1.7, 0, back=1.7), m, (-4.3, -3.6, 0.6), (10, 0, 0)), O(crystal(6, 1.15, 5.6, 1.7, 0, back=1.7), m, (4.3, -3.6, 0.6), (10, 0, 0))])
+
+
+@icon("chaos_shard", shiny=True)
+def chaos_shard():
+    m = Mat((0x0C0818, 0x261A40, 0x443068, 0x6C4E9C, 0xA684D8, 0xECDCFF), spec=0.8, gloss=9, trans=0.3, amb=0.12)
+    f1 = [(-4.4, -5.6), (-1.6, -5.8), (1.4, -3.2), (0.8, -1.2), (4.0, 1.0), (2.8, 2.2), (5.4, 6.4), (0.6, 3.6), (1.2, 2.0), (-2.6, 0.2), (-1.8, -1.6), (-4.8, -3.0)]
+    f2 = [(2.2, -6.0), (5.2, -5.2), (4.4, -2.0), (3.0, -3.8)]
+    return dict(objs=[O(roof(poly2(f1), 0.95), m), O(roof(poly2(f2), 0.9), m, (0.4, 0, 0.4))])
+
+
+@icon("silent_shard", shiny=True)
+def silent_shard():
+    m = Mat((0x08080C, 0x1C1C24, 0x363640, 0x565662, 0x8A8A98, 0xDCDCE8), spec=0.9, gloss=14, amb=0.1)
+    f1 = [(-3.6, -5.8), (0.6, -6.2), (3.8, -2.4), (3.4, 2.6), (0.6, 6.4), (-2.2, 3.4), (-4.0, -1.0)]
+    return dict(objs=[O(cut(roof(poly2(f1), 0.6), at(sphere(3.2), (5.4, -5.6, 1.5)), at(sphere(2.6), (-5.4, 4.4, 1.6))), m, (0, 0, 0), (0, 12, -16)), O(roof(poly2([(2.6, -6.2), (5.2, -5.6), (5.0, -3.4), (3.6, -4.0)]), 0.8), m, (0.3, 0.2, 0.5))])
+
+
+# ---------- порошки и слитки ----------
+
+DUSTS = {"insight_dust": (0x1E1042, 0x432684, 0x6E48C0, 0x9C74E8, 0xCCAEFA, 0xF6ECFF), "silent_dust": (0x121218, 0x26262E, 0x40404A, 0x5E5E6A, 0x868694, 0xBCBCCA),
+         "void_dust": (0x100616, 0x34123E, 0x5E246A, 0x8C429A, 0xC078CC, 0xF6CCFA)}
+
+
+@icon("insight_dust", "silent_dust", "void_dust", shiny=True)
+def dusts(name):
+    def fn(q, v, n):
+        g = grain(q, 0.5, 5)
+        return v + (g - 0.5) * 0.24 + (g > 0.94) * 0.35
+    m = Mat(DUSTS[name], spec=0.1, fn=fn, amb=0.26)
+    heap = {"insight_dust": [(-3, 7.2), (-2.4, 6.4), (-0.6, 4.2), (1.4, 2.0), (2.6, 0.8), (3.0, 0.1)],
+            "silent_dust": [(-3, 7.4), (-2.3, 6.8), (-0.8, 5.2), (0.6, 3.6), (1.2, 2.4), (1.4, 0.1)],
+            "void_dust": [(-3, 6.8), (-2.4, 6.2), (-1.0, 4.4), (0.8, 2.6), (2.0, 1.5), (2.4, 0.1)]}[name]
+    objs = [O(lumpy(lathe(heap, 0.6), 0.22, 0.9, 3.0), m, (0, -2.6, 0), (24, 20, 0))]
+    dots = ()
+    if name == "insight_dust":
+        g = Mat(CYAN, glow=0.75)
+        objs += [O(crystal(4, 0.62, 2.2, 1.1, 0, back=1.1), g, p, (0, 0, a)) for p, a in (((-3.6, 3.0, 2), 14), ((1.2, 4.6, 2), -10), ((4.6, 1.6, 2), 20))]
+    elif name == "void_dust":
+        g = Mat(DUSTS[name], glow=0.4, trans=0.3)
+        objs += [O(inter(rbox(s, s, s, 0.05), hull([((1, 1, 1), s * 1.3)])), g, p, (30, a, a)) for s, p, a in ((0.95, (-2.4, 3.0, 2), 20), (0.7, (2.0, 4.6, 2), 50), (0.5, (4.4, 2.4, 2), 10), (0.45, (-0.2, 5.8, 2), 35))]
+    else:
+        objs[0] = O(cut(objs[0].f, at(ell(2.3, 1.1, 2.0), (0.3, 1.5, 0))), m, (0, -1.6, 0), (30, 20, 0))
+    return dict(objs=objs, dots=dots)
+
+
+INGOTS = {"ether_steel_ingot": (STEEL, 0x7FE0FF), "starsilver_ingot": (SILVER, 0x8CB4F0), "void_matter_ingot": (VIOLET, 0xE890FF), "ash_iron_ingot": ((0x100C14, 0x2A2430, 0x443C48, 0x645A66, 0x8E848C, 0xC8BEC4), 0xFF8A3A)}
+
+
+@icon("ether_steel_ingot", "starsilver_ingot", "void_matter_ingot", "ash_iron_ingot", shiny=True)
+def ingot(name):
+    pal, acc = INGOTS[name]
+    a = rgb(acc)
+    ac = np.stack([a * k for k in (0.25, 0.4, 0.55, 0.75, 0.9, 1.0)] + [a * (1 - k) + 255 * k for k in (0.25, 0.5, 0.75)])
+
+    def fn(q, v, n):
+        top = n[:, 1] > 0.8
+        x, z = q[:, 0], q[:, 2]
+        if name == "starsilver_ingot":
+            k = (np.hypot(x, z) < 1.75) & (np.hypot(x - 0.8, z + 0.3) > 1.5)
+        elif name == "ether_steel_ingot":
+            k = (np.abs(np.abs(x) - 1.6 * np.cos(z * 0.8)) < 0.34) & (np.abs(z) < 1.7)
+        elif name == "void_matter_ingot":
+            r, th = np.hypot(x, z), np.arctan2(z, x)
+            k = (np.abs(((r - 0.32 * th) % 2.0) - 1.0) < 0.3) & (r < 1.9)
+        else:
+            k = np.abs(z - 0.7 * np.sin(x * 1.1) + 0.3 * np.sin(x * 2.7)) < 0.26
+        return np.where(top & k, 0.7, v), np.where(top & k, 1, 0)
+    m = Mat(ramp(*pal), ac, spec=0.45, gloss=10, fn=fn, amb=0.24)
+    f = hull([((0, 1, 0), 1.9), ((0, -1, 0), 1.9), ((1, 0.36, 0), 5.4), ((-1, 0.36, 0), 5.4), ((0, 0.36, 1), 2.75), ((0, 0.36, -1), 2.75)])
+    return dict(objs=[O(lambda p: f(p) - 0.12, m, (0, 0, 0), (38, 34, 0))], size=14.8)
+
+
+# ---------- шкуры, рога, узел ----------
+
+def mirror(half):
+    return half + [(-x, y) for x, y in reversed(half) if abs(x) > 1e-6]
+
+
+def furry(d2, amp, freq, seed=0.0):
+    """Контур с прядями: край волнится зубцами."""
+    def f(p):
+        th = np.arctan2(p[:, 1], p[:, 0]) * freq + 1.3 * np.sin(np.hypot(p[:, 0], p[:, 1]) * 0.9 + seed)
+        return d2(p) + amp * (np.abs(((th / math.pi) % 2) - 1) - 0.5)
+    return f
+
+
+def pelt(half, fur, spots, amp, tail=None, ridge=0.7, claws=None, tilt=-8):
+    """Распластанная шкура: контур с прядями, тёмная полоса по хребту, пятна, хвост и когти."""
+    def fn(q, v, n):
+        x, y = q[:, 0], q[:, 1]
+        k = np.zeros(len(q), bool)
+        for sx, sy, r in spots:
+            k |= np.hypot(np.abs(x) - sx, y - sy) < r
+        k |= (np.abs(x) < ridge + 0.22 * np.sin(y * 2.2)) & (np.abs(y - 0.6) < 4.8)
+        flow = 0.07 * np.sin(np.abs(x) * 2.6 + y * 3.4 + 0.8 * np.sin(y * 1.3))
+        return v + flow, np.where(k, 1, 0)
+    R = (0, 0, tilt)
+    objs = [O(puff(furry(poly2(mirror(half)), amp, 24), 1.7, 2.4), Mat(*fur, spec=0.0, amb=0.3, fn=fn), (0, 0, 0), R)]
+    if tail is not None:
+        objs.append(O(cap((0, -4.0, 0.3), (0.5, -7.6, 0.3), 1.1, 0.95), Mat(fur[0], tail, spec=0.0, amb=0.3, fn=lambda q, v, n: (v, np.where(q[:, 1] < -6.2, 1, 0))), (0, 0, 0), R))
+    if claws:
+        nail = Mat((0x3A2E22, 0x9A8C74, 0xD0C4A8, 0xF0E8D2, 0xFFFFFF, 0xFFFFFF))
+        for x, y, a in claws:
+            for g in (-1, 1):
+                for d in (-0.62, 0.62):
+                    ca, sa = math.cos(math.radians(a)), math.sin(math.radians(a))
+                    bx, by = x - sa * d, y + ca * d
+                    objs.append(O(cap((g * bx, by, 0.5), (g * (bx + ca * 1.3), by + sa * 1.3, 0.4), 0.42, 0.15), nail, (0, 0, 0), R))
+    return dict(objs=objs)
+
+
+@icon("lynx_pelt")
+def lynx_pelt():
+    half = [(0, 6.6), (1.9, 7.0), (2.8, 5.6), (4.6, 6.0), (6.4, 6.6), (7.2, 5.4), (6.0, 3.9), (4.4, 2.6), (3.9, 0.6), (4.2, -1.4), (5.8, -3.0), (7.2, -4.4), (6.6, -5.8), (4.6, -5.4), (2.8, -4.4), (1.2, -4.8), (0, -4.8)]
+    fur = (ramp(0x45424E, 0x7E7A88, 0xACA8B2, 0xD2CED2, 0xF0ECEA, 0xFFFFFF), ramp(0x2C2E3C, 0x444858, 0x606478, 0x7C8094, 0x9A9EB0, 0xBCC0CE))
+    return pelt(half, fur, [(2.3, 3.4, 0.55), (2.6, 0.8, 0.55), (2.6, -2.0, 0.55), (5.0, 4.9, 0.5), (5.2, -4.0, 0.5)], 0.45, ramp(0x0A0A10, 0x16161E, 0x24242E, 0x363642, 0x4E4E5C, 0x6A6A7A))
+
+
+@icon("bruin_fur")
+def bruin_fur():
+    half = [(0, 6.8), (1.6, 6.6), (2.4, 5.4), (4.2, 5.6), (6.0, 6.2), (7.3, 5.2), (7.0, 3.6), (5.4, 2.4), (5.2, 0.4), (5.3, -1.8), (6.6, -3.2), (7.4, -4.8), (6.4, -6.2), (4.4, -6.0), (2.8, -5.0), (1.2, -5.6), (0, -5.4)]
+    fur = (ramp(0x2A1406, 0x6A3A0E, 0xA06A1A, 0xCE942E, 0xF0C258, 0xFFECB0), ramp(0x1E0E04, 0x46240A, 0x6C3C10, 0x90561A, 0xB47A2C, 0xD8A450))
+    return pelt(half, fur, [], 0.8, None, 1.25, [(6.7, 5.0, 28), (6.5, -5.2, -38)], 8)
+
+
+@icon("frost_antler", shiny=True)
+def frost_antler():
+    ice = ramp(0x1C4A78, 0x3A84BC, 0x70BEE8, 0xAEE8FF, 0xE2FBFF, 0xFFFFFF)
+
+    def fn(q, v, n):
+        k = q[:, 1] + 0.35 * q[:, 0] + 0.5 * np.sin(q[:, 0] * 2.4)
+        return v + 0.07 * np.sin(q[:, 1] * 4 + q[:, 0] * 3), np.where(k > 3.3, 1, 0)
+    m = Mat((0x3A3028, 0x70604E, 0x9C8A72, 0xC2B296, 0xE2D6BE, 0xFAF4E4), ice, spec=0.3, fn=fn, amb=0.24)
+    beam = [(-4.6, -6.2, 0), (-3.4, -3.8, 0.4), (-1.6, -1.6, 0.6), (0.8, 0.2, 0.4), (2.6, 2.4, 0), (3.2, 5.2, -0.4), (2.6, 7.4, -0.6)]
+    f = union(tube(beam, 1.15, 0.3), tube([(-2.4, -2.6, 0.5), (-4.0, 0.2, 0.9), (-4.2, 3.0, 0.8)], 0.8, 0.22), tube([(-0.4, -0.8, 0.5), (-1.2, 2.2, 0.8), (-0.9, 5.4, 0.6)], 0.78, 0.22),
+              tube([(1.6, 1.0, 0.3), (4.4, 1.8, 0.6), (6.4, 4.0, 0.4)], 0.75, 0.2), at(ell(1.7, 0.75, 1.7), (-4.7, -6.0, 0), (0, 0, -35)))
+    return dict(objs=[O(f, m)])
+
+
+@icon("mire_knot")
+def mire_knot():
+    def fn(q, v, n):
+        w = wave(q, 0.8, 1.0)
+        return v + 0.12 * np.sin((q[:, 0] - q[:, 1]) * 3.4), np.where(w > 0.42, 1, 0)
+    m = Mat((0x1E1A0C, 0x443C1C, 0x6E6230, 0x988A4A, 0xC2B670, 0xEEE6A8), ramp(0x0E2412, 0x1E4A22, 0x347434, 0x569E48, 0x88C86A, 0xCCF0A0), spec=0.35, fn=fn)
+    T = [2 * math.pi * i / 54 for i in range(55)]
+    pts = [((math.sin(a) + 2 * math.sin(2 * a)) * 1.95, (math.cos(a) - 2 * math.cos(2 * a)) * 1.95, -math.sin(3 * a) * 1.7) for a in T]
+    return dict(objs=[O(tube(pts, 1.32), m, (0, 0, 0), (0, 0, 8)), O(tube([(-4.8, -3.0, 0.5), (-6.4, -5.2, 0.8)], 1.0, 0.35), m), O(tube([(4.8, -3.2, 0.5), (6.6, -4.6, 0.8)], 1.0, 0.35), m)], edge=0.9)
+
+
+# ---------- капли, звезда, сердца ----------
+
+@icon("star_fragment", shiny=True)
+def star_fragment():
+    m = Mat((0x5A3E08, 0xA87C14, 0xE0B42E, 0xFADC62, 0xFFF2A6, 0xFFFFF0), spec=0.7, gloss=8, amb=0.28, glow=0.2)
+    pts = [((7.4 if i % 2 == 0 else 3.1) * math.cos(math.radians(90 - i * 36)), (7.4 if i % 2 == 0 else 3.1) * math.sin(math.radians(90 - i * 36))) for i in range(10)]
+    star = roof(poly2(pts), 1.0)
+    chip = hull([((-1, -0.75, 0), -4.9)])
+    return dict(objs=[O(cut(star, hull([((0.8, 0.6, 0.2), -4.8)])), m, (0, 0, 0), (0, 0, 9)), O(crystal(4, 0.8, 2.4, 1.3, 20, back=1.0), m, (-5.6, -5.2, 1), (0, 0, 30))])
+
+
+@icon("caustic_drop")
+def caustic_drop():
+    m = Mat((0x34400A, 0x6A8412, 0xA4C01E, 0xD2E83E, 0xF2FC8A, 0xFFFFE8), spec=0.9, gloss=18, trans=0.6, amb=0.2)
+    f = lathe([(-5.4, 0.2), (-5.0, 1.9), (-4.0, 3.3), (-2.4, 4.1), (-0.6, 4.0), (1.4, 2.9), (3.4, 1.6), (5.4, 0.7), (7.2, 0.1)], 0.62)
+    return dict(objs=[O(f, m, (-0.6, 0, 0), (0, 0, -8)), O(sphere(1.2), m, (4.8, -4.6, 1)), O(sphere(0.7), m, (5.4, -1.6, 1))], dots=((14, 20, 0xFFFFD0), (17, 23, 0xF2FC8A), (13, 24, 0xD2E83E)))
+
+
+@icon("threshold_heart", shiny=True)
+def threshold_heart():
+    heart = mirror([(0, 3.6), (1.0, 5.0), (2.6, 6.0), (4.6, 5.7), (6.2, 4.2), (6.6, 2.0), (5.8, -0.4), (3.8, -3.0), (1.6, -5.4), (0, -6.8)])
+    glow = ramp(0x4A0C5C, 0x9420AC, 0xD04CE4, 0xF48CFF, 0xFFC8FF, 0xFFFFFF)
+    seeds = [(-3.6, 3.4), (-1.2, 1.8), (3.6, 3.6), (1.4, 3.0), (-3.8, -0.2), (3.9, 0.2), (-1.4, -2.8), (1.6, -2.2), (0.2, -5.2), (0.4, 0.2)]
+
+    def fn(q, v, n):
+        d = np.sort(np.stack([np.hypot(q[:, 0] - a, q[:, 1] - b) for a, b in seeds]), axis=0)
+        k = (d[1] - d[0] < 0.42)
+        core = np.hypot(q[:, 0], q[:, 1] - 0.4) < 1.7
+        return np.where(core, 0.98 - 0.22 * np.hypot(q[:, 0] + 0.4, q[:, 1] - 0.9), np.where(k, 0.62, v)), np.where(k | core, 1, 0)
+    m = Mat((0x18121E, 0x362C42, 0x574A66, 0x7E708C, 0xAA9CB6, 0xE0D6EA), glow, spec=0.3, fn=fn)
+    return dict(objs=[O(puff(poly2(heart), 3.0, 3.6), m, (0, 0, 0), (0, -10, 0))])
+
+
+# ---------- мешки и склянки ----------
+
+@icon("alchemical_fertilizer")
+def alchemical_fertilizer():
+    def fn(q, v, n):
+        w = 0.05 * np.sin(q[:, 1] * 6) + 0.05 * np.sin(np.arctan2(q[:, 0], q[:, 2]) * 22)
+        patch = (np.abs(q[:, 0] - 0.2) < 1.7) & (np.abs(q[:, 1] + 1.9) < 1.6) & (q[:, 2] > 0)
+        leaf = (np.abs(q[:, 0] - 0.2) < 0.95 * np.sqrt(np.maximum(0, 1 - ((q[:, 1] + 1.9) / 1.3) ** 2))) & (q[:, 2] > 0)
+        return v + w, np.where(leaf, 1, 0)
+    m = Mat(LINEN, LEAF, spec=0.05, fn=fn, amb=0.26)
+    sack = lumpy(lathe([(-6, 3.6), (-5.6, 4.7), (-3.6, 5.3), (-1.2, 5.0), (1.0, 3.8), (2.2, 2.2), (2.8, 1.8), (3.4, 2.4), (4.4, 3.2), (4.6, 2.6)], 0.62), 0.16, 1.0, 1.0)
+    rope, leaf = Mat(WOOD, spec=0.2), Mat(LEAF, spec=0.4, trans=0.3)
+    blade = lambda s: puff(poly2([(0, 0), (s * 1.6, 1.3), (s * 3.6, 1.5), (s * 5.0, 0.6), (s * 3.4, -0.3), (s * 1.4, -0.5)]), 0.5, 0.8)
+    return dict(objs=[O(sack, m), O(torus_y(2.0, 0.55), rope, (0, 2.7, 0)), O(cap((0, 4, 0.4), (0.1, 6.6, 0.4), 0.42, 0.3), leaf), O(blade(1), leaf, (0, 6.2, 0.6), (0, 0, 14)), O(blade(-0.9), leaf, (0, 5.7, 0.8), (0, 0, -10))])
+
+
+@icon("bottomless_bag", shiny=True)
+def bottomless_bag():
+    void_ = ramp(0x06040E, 0x0E0A20, 0x1A1238, 0x2C1E58, 0x5A44A0, 0xF0E8FF)
+
+    def fn(q, v, n):
+        inside = (q[:, 1] > 3.2) & (np.hypot(q[:, 0], q[:, 2]) < 2.75)
+        g = grain(q, 0.45, 9)
+        folds = 0.13 * np.sin(np.arctan2(q[:, 0], q[:, 2]) * 9) * np.clip((q[:, 1] + 1) / 4, 0, 1)
+        return np.where(inside, 0.12 + 0.2 * (g > 0.72) + 0.75 * (g > 0.9), v + folds), np.where(inside, 1, 0)
+    m = Mat((0x1A0A30, 0x371A5E, 0x573088, 0x7E50B4, 0xAE80DC, 0xE4CCFF), void_, spec=0.15, fn=fn)
+    bag = lathe([(-5.2, 2.6), (-5.0, 4.0), (-3.6, 5.2), (-1.6, 5.4), (0.4, 4.5), (1.8, 3.1), (2.4, 2.7), (3.2, 3.2), (4.2, 3.9)], 0.62)
+    hole = lathe([(3.0, 1.9), (3.6, 2.5), (4.4, 3.4), (5, 3.6)], 0.62)
+    gold = Mat(GOLD, metal=True, spec=0.5)
+    tilt = (32, 0, 0)
+    return dict(objs=[O(cut(bag, hole), m, (0, 0, 0), tilt), O(torus_y(2.95, 0.42), gold, (0, 1.95, 1.2), tilt), O(tube([(1.6, 1.2, 4.0), (2.6, -0.4, 4.9), (2.4, -2.2, 5.2)], 0.3), gold), O(sphere(0.7), gold, (2.4, -2.7, 5.3)),
+                      O(tube([(0.9, 1.0, 4.2), (0.7, -0.8, 5.2), (0.9, -1.4, 5.3)], 0.3), gold), O(sphere(0.65), gold, (0.9, -1.8, 5.5))])
+
+
+@icon("clear_mind_draught", shiny=True)
+def clear_mind_draught():
+    liquid = ramp(0x103A5E, 0x2470A8, 0x4CA8DC, 0x86D8F8, 0xC8F6FF, 0xFFFFFF)
+
+    def fn(q, v, n):
+        low = q[:, 1] < 0.5
+        line = np.abs(q[:, 1] - 0.5) < 0.28
+        return np.where(line & (np.abs(q[:, 0]) < 4), 0.85, np.where(low, v + 0.04, v * 0.8 + 0.22)), np.where(low | line, 1, 0)
+    glass = Mat((0x3A5A6E, 0x7496A8, 0xA2C2D0, 0xC6DEE8, 0xE4F4F8, 0xFFFFFF), liquid, spec=0.9, gloss=22, trans=0.45, fn=fn, amb=0.26)
+    flask = melt(0.9, at(sphere(4.7), (0, -1.6, 0)), at(cyl(1.35, 2.4, 0.1), (0, 3.6, 0)))
+    gold = Mat(GOLD, metal=True, spec=0.5)
+    return dict(objs=[O(flask, glass), O(torus_y(1.5, 0.42), gold, (0, 5.0, 0)), O(lathe([(5.2, 1.15), (6.0, 1.3), (7.2, 1.5), (7.5, 1.2)], 0.8), Mat(CORK, spec=0.05)), O(torus_y(1.75, 0.3), gold, (0, 2.6, 0))],
+                dots=((13, 23, 0xE8FFFF), (17, 20, 0xE8FFFF), (15, 26, 0xC8F6FF), (19, 24, 0xC8F6FF)))
+
+
+@icon("ether_battery", shiny=True)
+def ether_battery():
+    def fn(q, v, n):
+        r = np.abs(q[:, 0])
+        coil = np.abs(((q[:, 1] + 0.55 * q[:, 0]) % 1.9) - 0.95) < 0.36
+        core = r < 1.5
+        return np.where(core & coil, 0.98, np.where(core, 0.62, v)), np.where(core, 1, 0)
+    glass = Mat((0x0E3650, 0x226A8C, 0x48A0C0, 0x7CCEE4, 0xB8F0FA, 0xFFFFFF), ramp(0x14587A, 0x2A92B8, 0x54C8E8, 0x90ECFC, 0xD0FDFF, 0xFFFFFF), spec=0.9, gloss=14, trans=0.4, fn=fn)
+    br = Mat(BRASS, metal=True, spec=0.5)
+    ring = lambda y, r, h: O(cyl(r, h, 0.2), br, (0, y, 0))
+    rods = [O(cap((x, -4.2, z), (x, 4.2, z), 0.36), br) for x, z in ((-3.0, 1.2), (3.0, 1.2))]
+    return dict(objs=[O(cyl(2.55, 4.4, 0.3), glass), ring(4.9, 3.5, 0.75), ring(6.0, 2.5, 0.5), ring(-4.9, 3.5, 0.75), ring(-6.0, 2.8, 0.5), O(sphere(1.0), Mat(CYAN, glow=0.7), (0, 6.9, 0))] + rods, size=15.0) | {"tilt": (0, 0, -24)}
+
+
+# ---------- перо и бумаги ----------
+
+@icon("quill")
+def quill():
+    spine = [(-5.6, -6.4), (-3.4, -3.6), (-1.0, -0.8), (1.6, 2.0), (4.4, 4.8), (6.4, 7.0)]
+    S = np.array(spine, float)
+
+    def bend(p):
+        """Вдоль оси пера (0..1) и поперёк."""
+        best, t0, w0 = np.full(len(p), 1e9), np.zeros(len(p)), np.zeros(len(p))
+        for i in range(len(S) - 1):
+            e = S[i + 1] - S[i]
+            q = p[:, :2] - S[i]
+            t = np.clip((q @ e) / (e @ e), 0, 1)
+            v = q - t[:, None] * e
+            d = ln(v)
+            m = d < best
+            best = np.where(m, d, best)
+            t0 = np.where(m, (i + t) / (len(S) - 1), t0)
+            w0 = np.where(m, np.sign(e[0] * q[:, 1] - e[1] * q[:, 0]) * d, w0)
+        return t0, w0
+
+    def vane2(p):
+        t, w = bend(p)
+        lim = np.interp(t, [0.27, 0.34, 0.5, 0.72, 0.9, 1.0], [0.0, 1.5, 2.5, 2.6, 1.7, 0.1]) * np.where(w > 0, 0.8, 1.15)
+        notch = 0.8 * ((np.abs(t - 0.52 - 0.03 * np.abs(w)) < 0.016) & (w < 0)) + 0.8 * ((np.abs(t - 0.7 - 0.03 * np.abs(w)) < 0.014) & (w > 0))
+        return np.abs(w) - lim + notch
+
+    def fn(q, v, n):
+        t, w = bend(q)
+        barb = 0.12 * np.sin((t * 13 - np.abs(w) * 0.55) * 6.0)
+        return v + barb - 0.16 * (np.abs(w) < 0.3) + 0.05, np.where(t > 0.84, 1, 0)
+    m = Mat((0x54586E, 0x9096AC, 0xBEC4D4, 0xE0E4EE, 0xF8FAFF, 0xFFFFFF), ramp(0x123E54, 0x1E6E88, 0x3A9EB4, 0x6CC8D6, 0xAEEAF0, 0xFFFFFF), spec=0.05, amb=0.34, fn=fn)
+    nib = Mat(INK, spec=0.6)
+    return dict(objs=[O(slab(vane2, 0.35, 0.1), m), O(tube([(x, y, 0.3) for x, y in spine[:3]], 0.34, 0.3), Mat(PAPER)), O(cap((-6.3, -7.3, 0.4), (-5.0, -5.6, 0.4), 0.18, 0.52), nib)], edge=9)
+
+
+def scrap(pts, mat, pos, r):
+    return O(slab(poly2(pts), 0.22, 0.08), mat, pos, r)
+
+
+@icon("journal_scraps")
+def journal_scraps():
+    ink = ramp(0x2A1C10, 0x3A2818, 0x4A3420, 0x5A422A, 0x6A5034, 0x7A6040)
+
+    def fn(rows, x0, x1, mark=None):
+        def f(q, v, n):
+            k = np.zeros(len(q), bool)
+            for i, y in enumerate(rows):
+                k |= (np.abs(q[:, 1] - y) < 0.25) & (q[:, 0] > x0 + 0.5 * (i % 2)) & (q[:, 0] < x1 - 0.9 * ((i + 1) % 2)) & (np.sin(q[:, 0] * 2.7 + i) > -0.72)
+            if mark:
+                d = np.hypot(q[:, 0] - mark[0], q[:, 1] - mark[1])
+                k |= np.abs(d - mark[2]) < 0.24
+            return np.where(k, 0.45, v + 0.08 * wave(q, 0.9)), np.where(k, 1, 0)
+        return f
+    pm = lambda *a: Mat(PAPER, ink, spec=0.03, amb=0.34, fn=fn(*a))
+    a = [(-4.0, 4.2), (-1.6, 4.6), (-0.6, 4.0), (1.4, 4.5), (3.8, 4.1), (3.4, 1.6), (4.0, 0.2), (3.2, -1.6), (3.7, -3.4), (1.6, -3.0), (0.2, -3.9), (-1.4, -3.1), (-3.6, -3.7), (-3.3, -1.0), (-4.2, 0.8)]
+    b = [(-3.0, 2.6), (-0.6, 3.1), (0.9, 2.3), (3.0, 2.8), (2.5, 0.6), (3.2, -0.8), (2.4, -2.8), (0.6, -2.2), (-1.0, -3.0), (-2.9, -2.4), (-2.4, -0.4), (-3.3, 0.9)]
+    c = [(-2.0, 1.6), (0.2, 2.1), (2.1, 1.5), (1.7, -0.3), (2.2, -1.7), (0.2, -1.4), (-1.9, -1.9), (-1.6, 0)]
+    return dict(objs=[scrap(a, pm((2.8, 1.5, 0.2, -1.1), -2.9, 2.9), (-1.6, 1.5, 0), (0, 0, 12)), scrap(b, pm((-1.6,), -2, 2, (0, 0.6, 1.1)), (3.0, -2.2, 1.2), (0, 0, -16)), scrap(c, pm((0.6, -0.6), -1.4, 1.5), (-3.9, -4.4, 1.6), (0, 0, 24))], edge=0.5)
+
+
+def marks(rows, X, Y, colors):
+    """Рисунок по пикселям значка: X, Y — левый верхний угол."""
+    return tuple((X + i, Y + j, colors[ch]) for j, r in enumerate(rows) for i, ch in enumerate(r) if ch in colors)
+
+
+def roll_scroll(paper, mark, knob, seal=None, extra=()):
+    rod, knobs = Mat(paper, spec=0.1, amb=0.24), Mat(knob, metal=True, spec=0.5)
+    sheet = Mat(ramp(*paper), *extra, spec=0.03, amb=0.36, fn=mark)
+    objs = [O(slab(poly2([(-4.6, -5), (4.6, -5), (4.6, 5), (-4.6, 5)]), 0.2, 0.05), sheet)]
+    for y in (-5.2, 5.2):
+        objs += [O(cyl(1.35, 5.0, 0.2), rod, (0, y, 0.7), (0, 0, 90)), O(cyl(0.8, 6.2, 0.3), knobs, (0, y, 0.7), (0, 0, 90)), O(sphere(1.0), knobs, (-6.2, y, 0.7)), O(sphere(1.0), knobs, (6.2, y, 0.7))]
+    if seal:
+        objs.append(O(lumpy(ell(1.75, 1.75, 0.9), 0.15, 1.3, 1.0), Mat(seal, spec=0.6, gloss=12), (2.6, -3.0, 1.4)))
+    return objs
+
+
+@icon("forbidden_scroll", shiny=True)
+def forbidden_scroll():
+    """Чёрный свиток: лиловый глаз со щелью зрачка, снизу дотлевший край и печать."""
+    eye = ["....pppp....", "..pPPPPPPp..", ".pPwPkkPPPp.", "pPPPPkkPPPPp", ".pPPPkkPPPp.", "..pPPkkPPp..", "....pppp...."]
+    dots = marks(eye, 10, 9, {"p": 0x7A1C9A, "P": 0xD458F0, "w": 0xFFD8FF, "k": 0x1A0424}) + marks(["a.aaa.aa", ".aa.a.a."], 9, 19, {"a": 0x8A5AA0})
+    return dict(objs=roll_scroll((0x100C16, 0x241C2E, 0x3A3048, 0x544864, 0x746684, 0x9A8CAC), None, SILVER, (0x3A0A3E, 0x741A72, 0xAC30A4, 0xD85CCC, 0xF498E8, 0xFFE0FA)), dots=dots)
+
+
+@icon("star_chart", shiny=True)
+def star_chart():
+    chart = ["...........h..", "..S.......hSh.", "...l.....l.h..", "....l..sl.....", ".....Sl..l....", ".....l....l...", "....l......S..", "...S......l...", "....l....l....", ".s...lllS...s.", "........h....."]
+    return dict(objs=roll_scroll((0x080C24, 0x121A44, 0x1C2C66, 0x2C4288, 0x4660AC, 0x7892D4), None, GOLD), dots=marks(chart, 9, 10, {"S": 0xFFFFFF, "l": 0x6C8CE0, "s": 0xFFE08A, "h": 0xB4CCFF}))
+
+
+@icon("vision_map", shiny=True)
+def vision_map():
+    eye = ["....bbbb....", "..bbwwwwbb..", ".bwwBBBBwwb.", "bwwBBkkBBwwb", ".bwwBBBBwwb.", "..bbwwwwbb..", "....bbbb...."]
+    land = ["m........m....", ".m.m....m.m...", "..m.r.r.r..r.r"]
+    return dict(objs=roll_scroll(PAPER, None, WOOD), dots=marks(eye, 10, 8, {"b": 0x1E5A92, "B": 0x4AA8E8, "w": 0xE8F8FF, "k": 0x0C2440}) + marks(land, 9, 17, {"m": 0x8A5A30, "r": 0xB03A2A}))
+
+
+# ---------- знаки: небольшие рельефы радиусом около 4,4 ----------
+
+def bezier(a, b, c, n=8):
+    return [tuple((1 - t) ** 2 * np.array(a) + 2 * t * (1 - t) * np.array(b) + t * t * np.array(c)) for t in np.linspace(0, 1, n)]
+
+
+def flat(pts, h=0.9, w=1.0):
+    return puff(poly2(pts), h, w)
+
+
+def sym_hand():
+    f = [cap((x, -0.6, 0), (x * 1.18, y, 0.2), 0.72, 0.62) for x, y in ((-1.95, 2.6), (-0.65, 3.7), (0.7, 3.6), (1.95, 2.5))]
+    return union(rbox(2.5, 1.9, 0.8, 0.7), at(rbox(2.5, 1.9, 0.8, 0.7), (0, -1.4, 0)), cap((2.0, -2.2, 0.1), (3.9, 0.2, 0.3), 0.85, 0.65), *f)
+
+
+def sym_leafy():
+    """Колос: стебель и зёрна парами."""
+    grains = [at(ell(0.72, 1.25, 0.6), (g * 1.15, y, 0), (0, 0, -g * 32)) for y in (-0.6, 1.0, 2.6) for g in (-1, 1)]
+    return union(cap((0, -4.4, 0), (0, 2, 0), 0.38), at(ell(0.7, 1.3, 0.6), (0, 4.0, 0)), *grains, at(flat([(0, 0), (2.6, 1.4), (2.0, 0.2)], 0.4, 0.5), (0, -3.8, 0)))
+
+
+def sym_shield():
+    return cut(flat(mirror([(0, 4.4), (1.9, 3.9), (3.8, 3.7), (3.7, 0.4), (2.6, -2.2), (0, -4.6)]), 1.3, 1.6), at(rbox(0.28, 9, 1, 0.1), (0, 0, 1.6)))
+
+
+def sym_flame():
+    return cut(flat([(-0.6, -4.4), (1.8, -4.0), (3.2, -2.0), (3.0, 0.4), (1.9, 1.8), (1.8, 0.4), (1.2, 2.4), (-0.6, 4.8), (-0.6, 2.4), (-2.2, 0.8), (-3.2, -1.4), (-2.5, -3.6)], 1.2, 1.4),
+               at(flat([(-0.2, -4.6), (1.2, -3.6), (1.2, -2.2), (0.2, -0.4), (-1.2, -2.2), (-1.2, -3.6)], 1.4, 0.6), (0, 0, 1.2)))
+
+
+def sym_clover():
+    leaf = lambda a: at(melt(0.25, at(ell(1.35, 1.7, 0.8), (-0.85, 2.3, 0), (0, 0, 20)), at(ell(1.35, 1.7, 0.8), (0.85, 2.3, 0), (0, 0, -20))), (0, 0.5, 0), (0, 0, a))
+    return union(*[leaf(a) for a in (45, 135, 225, 315)], tube([(0.2, 0, 0), (0.8, -2.6, 0), (0.2, -4.6, 0)], 0.42))
+
+
+def sym_wrench():
+    head = cut(at(cyl(2.3, 0.75, 0.2), (0, 3.0, 0), (90, 0, 0)), at(rbox(0.85, 1.9, 2, 0.1), (0, 4.6, 0)))
+    tail = cut(at(cyl(1.7, 0.75, 0.2), (0, -3.4, 0), (90, 0, 0)), at(cyl(0.75, 2, 0.1), (0, -3.4, 0), (90, 0, 0)))
+    return at(union(head, tail, rbox(0.95, 3.0, 0.7, 0.3)), (0, 0, 0), (0, 0, -38))
+
+
+def sym_bolt():
+    return at(roof(poly2([(1.6, 4.8), (-2.6, -0.4), (-0.3, -0.5), (-1.8, -4.8), (2.8, 1.0), (0.4, 1.0)]), 0.8), (0, 0, 0))
+
+
+def sym_fist():
+    f = [at(rbox(0.78, 1.15, 1.0, 0.45), (x, 1.5, 0.5)) for x in (-2.25, -0.75, 0.75, 2.25)]
+    return union(*f, at(rbox(3.0, 1.7, 0.9, 0.7), (0, -0.7, 0)), at(rbox(1.9, 1.3, 0.8, 0.4), (0, -3.2, 0)), cap((-2.4, -0.3, 1.1), (1.0, -0.7, 1.3), 0.72))
+
+
+def sym_waves():
+    w = lambda y, z: tube([(x, y + 0.75 * math.sin(x * 1.45), z) for x in np.linspace(-4.0, 4.0, 15)], 0.58)
+    return union(w(2.4, 0), w(0, 0), w(-2.4, 0))
+
+
+def sym_eye():
+    lid = [(-4.3, 0), (-2.6, 1.7), (-0.8, 2.5), (0.8, 2.5), (2.6, 1.7), (4.3, 0), (2.6, -1.7), (0.8, -2.5), (-0.8, -2.5), (-2.6, -1.7)]
+    return union(cut(slab(poly2(lid), 0.8, 0.3), at(slab(poly2([(x * 0.74, y * 0.66) for x, y in lid]), 2, 0.1), (0, 0, 0))), at(sphere(1.25), (0, 0, 0.3)))
+
+
+def sym_feather():
+    return at(union(cut(flat([(0, 4.8), (1.6, 3.0), (2.0, 0.6), (1.3, -1.8), (0, -2.8), (-1.3, -1.8), (-2.0, 0.6), (-1.6, 3.0)], 0.7, 1.4), at(rbox(1.4, 0.16, 3, 0.05), (1.6, 0.6, 0), (0, 0, 40)), at(rbox(1.4, 0.16, 3, 0.05), (-1.6, 1.8, 0), (0, 0, -40))),
+                    cap((0, -4.8, 0.3), (0, 3.6, 0.5), 0.34, 0.2)), (0, 0, 0), (0, 0, -36))
+
+
+def sym_moon():
+    return cut(at(ell(4.0, 4.0, 1.1), (0, 0, 0)), at(sphere(3.5), (1.9, 1.0, 0.6)))
+
+
+def sym_drop():
+    return at(lathe([(-4.0, 0.2), (-3.5, 1.7), (-2.2, 2.8), (-0.6, 2.8), (1.4, 1.7), (3.2, 0.7), (4.8, 0.1)], 0.6), (0, 0, 0), s=0.98)
+
+
+def sym_axe():
+    blade = roof(poly2([(-0.6, 3.6), (-2.6, 4.2), (-4.0, 2.6), (-4.2, 0.4), (-3.2, -1.2), (-2.2, 0.4), (-0.6, 1.0)]), 0.55)
+    return at(union(at(blade, (0.6, 0.2, 0.3)), at(rbox(0.9, 1.5, 0.8, 0.2), (0.6, 2.5, 0.2))), (0.6, 0, 0), (0, 0, -24))
+
+
+def sym_crate():
+    return at(rbox(2.7, 2.5, 2.7, 0.2), (0, 0, 0), (28, 38, 0))
+
+
+# ---------- ядра и медальоны ----------
+
+CORES = {"collector_core": (0x2A6AB8, "hand"), "porter_core": (0x7A5224, "crate"), "guard_core": (0xB8302A, "shield"), "harvester_core": (0x5E8A20, "wheat"), "lumberjack_core": (0x3E6A34, "axe"),
+         "shepherd_core": (0x4C86A8, "sheep"), "alchemist_core": (0x7A34B4, "flask"), "cleaner_core": (0x1E8A86, "drop"), "empty_core": (0x5A5A6A, None),
+         "node_core": (0x8C7CC8, "node"), "corruption_core": (0x5A1670, "blight"), "balanced_core": (0xA8781C, "swirl")}
+
+
+def shade_of(c):
+    a, w, k = rgb(c), np.array([255.0] * 3), np.zeros(3)
+    return np.stack([a * 0.22, a * 0.4, a * 0.56, a * 0.72, a * 0.88, a, a * 0.8 + w * 0.2, a * 0.6 + w * 0.4, a * 0.3 + w * 0.7])
+
+
+def enamel(color):
+    """Вогнутое дно под знаком: сверху тень от ободка, снизу свет."""
+    def fn(q, v, n):
+        r = np.hypot(q[:, 0], q[:, 1])
+        return 0.36 - 0.034 * q[:, 1] + 0.012 * r - 0.16 * (r > 4.9) * (q[:, 1] > 0)
+    return O(lambda p: np.maximum(np.hypot(p[:, 0], p[:, 1]) - 5.9, np.abs(p[:, 2]) - 0.4), Mat(shade_of(color), spec=0, fn=fn), (0, 0, -1.2))
+
+
+@icon(*CORES, shiny=True)
+def core(name):
+    color, kind = CORES[name]
+    staff = name in ("node_core", "corruption_core", "balanced_core")
+    rim = Mat(SILVER if staff else BRASS, metal=True, spec=0.5)
+    objs = [O(torus(6.2, 1.15), rim), enamel(color)]
+    n = 4 if staff else 8
+    for i in range(n):
+        a = math.radians(45 + 360 / n * i if staff else 22.5 + 45 * i)
+        objs.append(O(sphere(1.15 if staff else 0.72), rim, (6.3 * math.cos(a), 6.3 * math.sin(a), 0.75 if staff else 0.95)))
+    pale = Mat((0x3A2A18, 0x8A7658, 0xBCA884, 0xE0D2B0, 0xF8F0DA, 0xFFFFFF), spec=0.35, amb=0.3)
+    steel, wood = Mat(STEEL, metal=True, spec=0.5), Mat(WOOD)
+    if kind == "hand":
+        objs.append(O(sym_hand(), pale, (-0.3, -0.2, 0.3)))
+    elif kind == "crate":
+        def fn(q, v, nn):
+            a, b = np.where(np.abs(nn[:, 0]) > 0.7, q[:, 2], q[:, 0]), np.where(np.abs(nn[:, 1]) > 0.7, q[:, 2], q[:, 1])
+            k = (np.abs(a) > 1.95) | (np.abs(b) > 1.8)
+            return np.where(k, v + 0.12, v - 0.12), np.where(k, 0, 1)
+        objs.append(O(sym_crate(), Mat((0x2E1A0A, 0x6A4420, 0x9A6A34, 0xC8944E, 0xECC07A, 0xFFE8B0), WOOD, fn=fn, amb=0.26), (0, 0, 1.5)))
+    elif kind == "shield":
+        objs.append(O(sym_shield(), steel, (0, 0, 0.2)))
+    elif kind == "wheat":
+        objs.append(O(sym_leafy(), Mat((0x4A3408, 0x9A7414, 0xD0A828, 0xF0D050, 0xFFF0A0, 0xFFFFE8), spec=0.3, amb=0.3), (0, 0, 0.4), (0, 0, -14)))
+    elif kind == "axe":
+        objs += [O(cap((-2.6, -4.2, 0.4), (2.2, 3.8, 0.4), 0.55), wood), O(sym_axe(), steel, (0.4, 0, 0.8))]
+    elif kind == "sheep":
+        wool = Mat((0x5A5648, 0xA49E8C, 0xCEC8B6, 0xECE8DA, 0xFCFAF2, 0xFFFFFF), spec=0, amb=0.34)
+        puffs = [(0, 2.9, 1.7), (-2.0, 2.1, 1.5), (2.0, 2.1, 1.5), (-2.9, 0.2, 1.3), (2.9, 0.2, 1.3)]
+        dark = Mat((0x14100E, 0x2A221E, 0x42362E, 0x5C4C40, 0x7A6858, 0xA09080), spec=0.2, amb=0.3)
+        objs += [O(union(*[at(sphere(r), (x, y, 0)) for x, y, r in puffs], at(ell(3.0, 2.4, 1.4), (0, 0.9, 0))), wool, (0, 0, 0.5))]
+        objs += [O(union(at(ell(1.75, 2.6, 1.5), (0, -1.6, 1.0)), cap((-1.4, -0.3, 1), (-3.6, -1.3, 0.8), 0.75, 0.45), cap((1.4, -0.3, 1), (3.6, -1.3, 0.8), 0.75, 0.45)), dark, (0, 0, 0.8))]
+        return dict(objs=objs, dots=((14, 18, 0xFFF6D8), (17, 18, 0xFFF6D8)))
+    elif kind == "flask":
+        def fn(q, v, nn):
+            low = q[:, 1] < -0.6
+            return np.where(low, v + 0.1, v), np.where(low, 1, 0)
+        objs += [O(lathe([(-3.9, 2.2), (-3.4, 3.2), (-2.4, 3.1), (0.6, 1.1), (3.2, 1.05), (3.5, 1.6), (4.1, 1.6)], 0.6), Mat((0x3A4A5E, 0x8AA0B4, 0xB8CCDA, 0xDCEAF2, 0xF6FCFF, 0xFFFFFF), ramp(0x3A0C1E, 0x9A1E4A, 0xE04880, 0xFF80AC, 0xFFC0D8, 0xFFFFFF), spec=0.7, amb=0.3, fn=fn), (0, 0, 0.6))]
+    elif kind == "drop":
+        objs.append(O(sym_drop(), Mat(CYAN, spec=0.8, trans=0.5), (0, -0.2, 0.6)))
+    elif kind == "node":
+        objs.append(O(roof(poly2([((5.0 if i % 2 == 0 else 2.3) * math.cos(math.radians(90 - 36 * i)), (5.0 if i % 2 == 0 else 2.3) * math.sin(math.radians(90 - 36 * i))) for i in range(10)]), 0.9), Mat((0x4A3C8A, 0x8C7CD8, 0xBCB0F8, 0xE4DEFF, 0xFFFFFF, 0xFFFFFF), glow=0.5, spec=0.5), (0, 0, 0.2)))
+    elif kind == "blight":
+        eye = Mat((0x2A0636, 0x7A1C92, 0xC048DC, 0xF090FF, 0xFFD0FF, 0xFFFFFF), spec=0.8, glow=0.3)
+        arms = [tube([(2.0 * math.cos(a), 2.0 * math.sin(a), 0.2), (3.6 * math.cos(a + 0.35), 3.6 * math.sin(a + 0.35), 0.2), (4.9 * math.cos(a + 0.95), 4.9 * math.sin(a + 0.95), 0)], 0.75, 0.3) for a in [i * 2 * math.pi / 5 + 0.3 for i in range(5)]]
+        objs += [O(union(*arms), Mat((0x1E0A28, 0x401650, 0x68267E, 0x923EAC, 0xC070D8, 0xECB8FA)), (0, 0, 0.2)), O(sphere(2.4), eye, (0, 0, 0.6))]
+        return dict(objs=objs, dots=((15, 14, 0x240430), (16, 14, 0x240430), (15, 15, 0x240430), (16, 15, 0x240430), (15, 16, 0x240430), (16, 16, 0x240430), (15, 17, 0x240430), (16, 17, 0x240430)))
+    elif kind == "swirl":
+        def half(sg):
+            return lambda p: np.minimum(np.maximum(np.maximum(np.hypot(p[:, 0], p[:, 1]) - 4.5, -sg * p[:, 0]), -(np.hypot(p[:, 0], p[:, 1] + sg * 2.25) - 2.25)), np.hypot(p[:, 0], p[:, 1] - sg * 2.25) - 2.25)
+        objs += [O(puff(half(1), 1.1, 1.4), Mat((0x5A4210, 0xB08824, 0xE4BE48, 0xFFE68A, 0xFFF8D0, 0xFFFFFF), spec=0.5), (0, 0, 0.1), (0, 0, -25)), O(puff(half(-1), 1.1, 1.4), Mat((0x14202E, 0x2C4660, 0x4C7094, 0x7AA2C8, 0xB2D2EE, 0xF0FAFF), spec=0.5), (0, 0, 0.1), (0, 0, -25))]
+    else:
+        objs.append(O(cut(torus(3.0, 0.42), at(rbox(1, 1, 2, 0.1), (3, 0, 0))), Mat((0x2A2A34, 0x4A4A58, 0x6E6E7E, 0x9696A6, 0xC0C0CE, 0xF0F0FA)), (0, 0, -0.4), (0, 0, 50)))
+    return dict(objs=objs)
+
+
+UPGRADES = {"fire_resistance": (0x9A2A10, "flame", (0x6A1A04, 0xC84A0C, 0xFF8A20, 0xFFC04A, 0xFFEC9A, 0xFFFFF0)), "luck": (0x14502A, "clover", LEAF), "self_repair": (0x4A3A6A, "wrench", None),
+            "silence": (0x141C3C, "moon", (0x4A5680, 0x8E9CCC, 0xC0CCF0, 0xE4ECFF, 0xFFFFFF, 0xFFFFFF)), "silk_touch": (0x8A3A5E, "feather", (0x6A6070, 0xB4A8B8, 0xDCD2DC, 0xF6F0F4, 0xFFFFFF, 0xFFFFFF)),
+            "speed": (0x1E4A9A, "bolt", (0x7A5A08, 0xD0A018, 0xFFD838, 0xFFF080, 0xFFFFC8, 0xFFFFFF)), "strength": (0x7A1420, "fist", (0x5A3018, 0xA8683C, 0xD89A66, 0xF6C898, 0xFFE8CC, 0xFFFFFF)),
+            "swimming": (0x103A78, "waves", CYAN), "vision": (0x0E5A52, "eye", (0x2A6A50, 0x6ACCA4, 0xA4F0CC, 0xD8FFEC, 0xFFFFFF, 0xFFFFFF))}
+
+
+@icon(*[f"golem_upgrade_{k}" for k in UPGRADES], shiny=True)
+def upgrade(name):
+    color, kind, pal = UPGRADES[name[len("golem_upgrade_"):]]
+    teeth = []
+    for i in range(10):
+        for da, r in ((-11, 6.5), (-7.5, 7.9), (7.5, 7.9), (11, 6.5)):
+            a = math.radians(90 + i * 36 + da)
+            teeth.append((r * math.cos(a), r * math.sin(a)))
+    gold = Mat(GOLD, metal=True, spec=0.45)
+    f = {"flame": sym_flame, "clover": sym_clover, "wrench": sym_wrench, "moon": sym_moon, "feather": sym_feather, "bolt": sym_bolt, "fist": sym_fist, "waves": sym_waves, "eye": sym_eye}[kind]()
+    mat = Mat(STEEL, metal=True, spec=0.5) if pal is None else Mat(pal, spec=0.35, amb=0.32, trans=0.1)
+    objs = [O(cut(slab(poly2(teeth), 0.8, 0.25), at(cyl(5.3, 3, 0.1), (0, 0, 2.4), (90, 0, 0))), gold, (0, 0, -0.6)), O(torus(5.75, 0.62), gold, (0, 0, 0.4)), enamel(color), O(f, mat, (0, 0, 0.6), s=0.98)]
+    return dict(objs=objs)
+
+
+# ---------- сургучные печати големов ----------
+
+SEALS = {"golem_seal_receive": 0x2E7ED0, "golem_seal_request": 0xE0AE20, "golem_seal_send": 0xE04A22, "golem_seal_zone": 0x48A838}
+
+
+@icon(*SEALS, shiny=True)
+def golem_seal(name):
+    c = SEALS[name]
+    m = Mat(shade_of(c), spec=0.55, gloss=12, amb=0.26)
+
+    def blob(p):
+        th = np.arctan2(p[:, 1], p[:, 0])
+        r = 6.9 + 0.38 * np.sin(th * 5 + 1.0) + 0.3 * np.sin(th * 3 + 2.4)
+        d = np.hypot(p[:, 0], p[:, 1])
+        dish = 1.25 - 0.75 * (1 / (1 + np.exp((d - 5.0) * 4)))
+        return np.maximum((d - r) * 0.8, 0) * 1.0 + np.where(d < r, (np.abs(p[:, 2]) - np.minimum(dish, 1.35 * np.sqrt(np.clip((r - d) / 1.1, 0, 1)) + 0.02)) * 0.6, np.abs(p[:, 2]) * 0.6)
+    tray = [cap((-3.1, -0.6, 0), (-3.1, -3.0, 0), 0.62), cap((-3.1, -3.0, 0), (3.1, -3.0, 0), 0.62), cap((3.1, -3.0, 0), (3.1, -0.6, 0), 0.62)]
+    arrow = lambda y0, sg: [cap((0, y0, 0), (0, y0 + sg * 3.2, 0), 0.62), flat([(-2.3, y0 + sg * 2.4), (2.3, y0 + sg * 2.4), (0, y0 + sg * 5.0)], 0.8, 0.8)]
+    f = {"golem_seal_receive": union(*tray, *arrow(3.9, -1)), "golem_seal_send": union(*tray, *arrow(-1.2, 1)),
+         "golem_seal_request": union(tube([(-2.0, 2.0, 0), (-1.5, 3.4, 0), (0, 4.0, 0), (1.6, 3.4, 0), (2.0, 1.9, 0), (1.1, 0.7, 0), (0, -0.3, 0), (0, -1.4, 0)], 0.7), at(sphere(0.85), (0, -3.4, 0))),
+         "golem_seal_zone": union(*[union(cap((sx * 3.4, sy * 3.4, 0), (sx * 3.4, sy * 1.5, 0), 0.62), cap((sx * 3.4, sy * 3.4, 0), (sx * 1.5, sy * 3.4, 0), 0.62)) for sx in (-1, 1) for sy in (-1, 1)], at(ell(1.3, 1.3, 0.8), (0, 0, 0)))}[name]
+    light = shade_of(c) * 0.55 + 255 * 0.45
+    light[0] = shade_of(c)[1]
+    return dict(objs=[O(blob, m), O(f, Mat(light, spec=0.4, amb=0.34), (0, 0, 0.75), s=0.92)], edge=0.5)
+
+
+# ---------- Хор, посох голема, катушки, ключ ----------
+
+@icon("hush_echo", shiny=True)
+def hush_echo():
+    """Тишина: бледная жемчужина в чаше из серебряных лепестков."""
+    pal = (0x222840, 0x4C5678, 0x7E8AB0, 0xB0BEDE, 0xDEE8FC, 0xFFFFFF)
+
+    def petal(x0, tip, w, z):
+        a, b = np.array([x0, -5.6]), np.array(tip, float)
+        mid = (a + b) / 2 + np.array([1.5 * np.sign(tip[0]) if tip[0] else 0, -0.4])
+        d = (b - a) / np.linalg.norm(b - a)
+        nx = np.array([-d[1], d[0]])
+        pts = [a - nx * w * 0.5, mid - nx * w, b, mid + nx * w * 0.8, a + nx * w * 0.5]
+        ring = [q for i in range(5) for q in ([pts[i]] if i in (2,) else [pts[i]])]
+        return O(puff(poly2([tuple(q) for q in ring]), 0.9, 1.3), Mat(pal, spec=0.6, amb=0.2), (0, 0, z))
+    pearl = O(sphere(3.7), Mat((0x4A5488, 0x98A4D8, 0xCCD6F8, 0xF0F4FF, 0xFFFFFF, 0xFFFFFF), glow=0.42, spec=0.9, gloss=20, trans=0.35), (0, 1.4, 0))
+    base = O(lathe([(-7.0, 0.3), (-6.4, 1.1), (-5.6, 1.5), (-4.8, 1.2)], 0.7), Mat(SILVER, metal=True, spec=0.5), (0, 0, 1.5))
+    return dict(objs=[pearl, petal(-1.0, (-6.0, 3.4), 1.7, 0.6), petal(1.0, (6.0, 3.4), 1.7, 0.6), petal(-0.6, (-3.3, 1.6), 1.6, 3.4), petal(0.6, (3.3, 1.6), 1.6, 3.4), petal(0, (0, 0.4), 1.6, 4.2), base], edge=0.5)
+
+
+@icon("whisper_echo", shiny=True)
+def whisper_echo():
+    """Шёпот: раковина-завиток, внутри светится."""
+    pal = (0x240C3C, 0x4E2278, 0x7E42B4, 0xAE70E0, 0xDAAAF8, 0xFAEAFF)
+    pts, n = [], 44
+    for i in range(n + 1):
+        t = i / n
+        a, r = math.radians(-30 + 830 * t), 5.6 * (1 - t) ** 1.05 + 0.3
+        pts.append((r * math.cos(a), r * math.sin(a), 1.8 * t))
+    seg = [cap(pts[i], pts[i + 1], 2.15 * (1 - i / n) ** 0.8 + 0.35, 2.15 * (1 - (i + 1) / n) ** 0.8 + 0.35) for i in range(n)]
+
+    def fn(q, v, n_):
+        a = np.arctan2(q[:, 1], q[:, 0])
+        return v + 0.09 * np.sin(a * 13)
+    mouth = Mat((0x5A1C6E, 0xB45CD8, 0xE8A0FF, 0xFFD8FF, 0xFFFFFF, 0xFFFFFF), glow=0.5)
+    return dict(objs=[O(union(*seg), Mat(pal, spec=0.5, amb=0.2, fn=fn)), O(ell(1.5, 0.9, 1.7), mouth, (5.0, -4.7, 0.6), (0, 0, 28))], edge=0.6)
+
+
+@icon("hymn_echo", shiny=True)
+def hymn_echo():
+    """Гимн: зелёная лира со светящимися струнами."""
+    pal = (0x0E3426, 0x1E6A4C, 0x3CA078, 0x6CD2A4, 0xB0F4D2, 0xF4FFFA)
+    m = Mat(pal, spec=0.6, amb=0.2)
+    horn = bezier((1.0, -5.2, 0), (6.6, -3.6, 0), (4.4, 1.6, 0), 9) + bezier((4.4, 1.6, 0), (3.2, 4.4, 0), (5.4, 6.0, 0), 7)[1:]
+    side = lambda g: tube([(g * x, y, z) for x, y, z in horn], 1.15, 0.6)
+    glow = Mat((0x2A7A5A, 0x8AF0C4, 0xC8FFE6, 0xF4FFFA, 0xFFFFFF, 0xFFFFFF), glow=0.8)
+    objs = [O(union(side(1), side(-1), at(ell(2.6, 1.5, 1.4), (0, -5.2, 0))), m), O(cap((-4.2, 3.4, 0.4), (4.2, 3.4, 0.4), 0.62), Mat(GOLD, metal=True, spec=0.5))]
+    objs += [O(cap((x * 0.7, -4.6, 0.6), (x, 3.4, 0.7), 0.24), glow) for x in (-1.9, 0, 1.9)]
+    objs += [O(sphere(0.75), Mat(GOLD, metal=True, spec=0.5), (g * 5.4, 6.2, 0)) for g in (-1, 1)]
+    return dict(objs=objs)
+
+
+@icon("choir_bell")
+def choir_bell():
+    def fn(q, v, n):
+        return v + 0.07 * np.sin(np.arctan2(q[:, 0], q[:, 2]) * 8)
+    glass = Mat((0x3E3270, 0x7A6CB4, 0xAC9EDC, 0xD2C8F6, 0xF0ECFF, 0xFFFFFF), spec=0.9, gloss=14, trans=0.45, amb=0.24, fn=fn)
+    gold = Mat(GOLD, metal=True, spec=0.5)
+    bell = lathe([(-4.4, 5.0), (-3.8, 4.7), (-2.4, 3.7), (0, 2.9), (2.2, 2.7), (3.6, 2.1), (4.4, 0.9), (4.6, 0.1)], 0.6)
+    return dict(objs=[O(bell, glass), O(torus_y(4.85, 0.55), gold, (0, -4.4, 0)), O(torus_y(2.75, 0.32), gold, (0, 1.8, 0)), O(torus(1.35, 0.42), gold, (0, 5.9, 0)), O(sphere(1.3), gold, (0, -5.6, 0)), O(sphere(0.65), gold, (0, 4.6, 0))])
+
+
+@icon("golem_staff", shiny=True)
+def golem_staff():
+    gold = Mat(GOLD, metal=True, spec=0.5)
+    teeth = []
+    for i in range(8):
+        for da, r in ((-13, 3.3), (-9, 4.4), (9, 4.4), (13, 3.3)):
+            a = math.radians(i * 45 + da)
+            teeth.append((r * math.cos(a), r * math.sin(a)))
+    gear = cut(slab(poly2(teeth), 0.8, 0.2), at(cyl(2.3, 3, 0.1), (0, 0, 0), (90, 0, 0)))
+    wood = Mat(WOOD, spec=0.25, fn=lambda q, v, n: v + 0.08 * np.sin(q[:, 1] * 3 + 2 * q[:, 0]))
+    return dict(objs=[O(cyl(0.85, 5.6, 0.2), wood, (0, -5.4, 0)), O(cyl(1.15, 0.5, 0.15), gold, (0, -0.4, 0)), O(cyl(1.1, 0.45, 0.15), gold, (0, -6.2, 0)), O(lathe([(-1.6, 0.2), (-0.8, 1.0), (0.4, 1.0)], 0.7), gold, (0, -10.6, 0)),
+                      O(gear, gold, (0, 4.0, 0)), O(roof(poly2([(0, 2.5), (1.8, 1.2), (1.8, -1.2), (0, -2.5), (-1.8, -1.2), (-1.8, 1.2)]), 0.7), Mat(CYAN, spec=0.7, glow=0.3), (0, 4.0, 0.2))], tilt=(0, 0, -45), size=15.0)
+
+
+@icon("world_thread", shiny=True)
+def world_thread():
+    def fn(q, v, n):
+        k = (q[:, 1] * 1.0 + 0.32 * np.arctan2(q[:, 0], np.abs(q[:, 2]) + 1e-6)) % 1.1
+        return v + 0.16 * np.cos(k / 1.1 * 2 * math.pi)
+    wood = Mat((0x1E1230, 0x3C2A5C, 0x5E4688, 0x866AB4, 0xB49ADC, 0xE8DAFF), spec=0.4)
+    th = Mat((0x5A3E08, 0xB08418, 0xE8BC30, 0xFFE06A, 0xFFF6B4, 0xFFFFFF), glow=0.25, spec=0.5, gloss=8, fn=fn)
+    objs = [O(lathe([(-3.6, 2.9), (-2.4, 3.6), (0, 3.9), (2.4, 3.6), (3.6, 2.9)], 0.7), th)]
+    for y in (-4.4, 4.4):
+        objs += [O(cyl(4.4, 0.75, 0.3), wood, (0, y, 0)), O(cyl(1.4, 0.5, 0.2), Mat(GOLD, metal=True), (0, y * 1.24, 0))]
+    tail = bezier((3.4, -1.6, 1.4), (6.4, -1.2, 1.4), (5.8, -4.0, 1.4)) + bezier((5.8, -4.0, 1.4), (5.0, -6.6, 1.4), (7.2, -7.0, 1.4))[1:]
+    return dict(objs=objs + [O(tube(tail, 0.38), th)], tilt=(18, 0, -14))
+
+
+@icon("veil_silk")
+def veil_silk():
+    def fn(q, v, n):
+        a, b = (q[:, 0] * 0.8 + q[:, 1] * 0.6), (-q[:, 0] * 0.35 + q[:, 1] * 0.94)
+        k = np.where(b > 0.4 + 0.25 * q[:, 0], np.sin(a * 4.6 + b), np.sin(b * 4.8 - a * 0.8))
+        return v + 0.14 * k
+    m = Mat((0x3C3458, 0x7A70A2, 0xA89ECC, 0xD0C8EA, 0xEEEAFC, 0xFFFFFF), spec=0.4, gloss=6, amb=0.26, trans=0.15, fn=fn)
+    tail = bezier((3.6, -3.2, 2), (7.0, -4.6, 2), (5.4, -6.2, 2)) + bezier((5.4, -6.2, 2), (3.4, -7.6, 2), (0.6, -6.6, 2))[1:]
+    return dict(objs=[O(sphere(5.3), m, (-0.6, 0.6, 0)), O(tube(tail, 0.42), m)])
+
+
+@icon("underside_key", shiny=True)
+def underside_key():
+    """Ключ Изнанки: головка-полумесяц с самоцветом, бородка из двух зубцов."""
+    m = Mat((0x1E1238, 0x46308A, 0x7454C4, 0xA486EC, 0xD4C2FF, 0xFFFFFF), spec=0.8, gloss=10, amb=0.22)
+    gold = Mat(GOLD, metal=True, spec=0.5)
+    bow = cut(torus(3.2, 1.05), at(rbox(1.5, 1.6, 3, 0.1), (0, 3.4, 0)))
+    objs = [O(bow, m, (0, 4.6, 0)), O(sphere(1.7), Mat(CYAN, spec=0.9, glow=0.4), (0, 5.0, 0.4)), O(sphere(0.95), m, (-1.9, 7.9, 0)), O(sphere(0.95), m, (1.9, 7.9, 0)), O(cyl(0.95, 5.2, 0.3), m, (0, -3.8, 0)),
+            O(cyl(1.5, 0.5, 0.2), gold, (0, 0.4, 0)), O(cyl(1.3, 0.4, 0.15), gold, (0, -5.0, 0)), O(rbox(1.7, 0.75, 0.75, 0.2), m, (2.0, -8.0, 0)), O(rbox(1.35, 0.7, 0.75, 0.2), m, (1.7, -5.9, 0))]
+    return dict(objs=objs, tilt=(0, 0, 45), size=15.0, edge=0.8)
+
+
+@icon("parchment")
+def parchment():
+    text = ["aaaa.aaaaa.a", "............", "aa.aaaa.aaa.", "............", "aaaaa.aa.aa.", "............", "aaa.aaaa...."]
+    pts = [(-4.6, 6.0), (-1.4, 6.5), (0.8, 6.0), (4.6, 6.4), (4.9, 3.4), (4.4, 1.4), (5.0, -1.6), (4.6, -5.8), (2.2, -5.4), (-0.4, -6.2), (-4.4, -5.8), (-5.0, -2.8), (-4.3, -0.4), (-5.0, 2.6)]
+    m = Mat(PAPER, spec=0.03, amb=0.34, fn=lambda q, v, n: v + 0.09 * wave(q, 0.8, 2.0))
+    curl = O(cyl(0.95, 4.3, 0.2), Mat(PAPER, amb=0.28), (0.1, 6.2, 0.7), (0, 0, 91))
+    wax = O(lumpy(ell(1.8, 1.8, 0.9), 0.15, 1.3, 1.0), Mat((0x4A0A0A, 0x8E1818, 0xC83428, 0xEE6A50, 0xFFB094, 0xFFF0E8), spec=0.7, gloss=12), (2.6, -3.8, 1.0))
+    return dict(objs=[O(slab(poly2(pts), 0.25, 0.08), m), curl, wax], dots=marks(text, 10, 9, {"a": 0x6A4E34}))
+
+
+@icon("brood_seed")
+def brood_seed():
+    """Зародыш: розовое яйцо-икринка, внутри свернулся детёныш."""
+    m = Mat((0x5A1838, 0xA83C6A, 0xDC6E9A, 0xF8A6C4, 0xFFD8E6, 0xFFFFFF), spec=0.9, gloss=18, trans=0.55, amb=0.24)
+    baby = ["...ggggg....", "..gGLLGGg...", ".gGLGGGGGg..", ".gGGGkGGGGg.", "gGGGGkGGGGg.", ".ggGGGGGGGGg", "...gggGGGGGg", ".gg...gGGGg.", ".gGgggGGGg..", "..gGGGGgg...", "...gggg....."]
+    f = lathe([(-5.4, 0.3), (-4.8, 2.4), (-3.2, 3.9), (-1.0, 4.4), (1.4, 3.9), (3.6, 2.7), (5.0, 1.4), (5.6, 0.2)], 0.62)
+    return dict(objs=[O(f, m, (0, 0, 0), (0, 0, -12))], dots=marks(baby, 10, 12, {"g": 0x3E8A50, "G": 0x86D886, "L": 0xD8FFC8, "k": 0x142A1A}))
+
+
+@icon("brood_heart", shiny=True)
+def brood_heart():
+    """Сердце Выводка: студенистое сердце с тремя узелками дочерей и светящимся ядром."""
+    heart = mirror([(0, 3.2), (1.2, 4.8), (2.9, 5.4), (4.8, 4.8), (6.0, 3.0), (6.0, 0.8), (4.8, -1.8), (2.6, -4.4), (0, -6.4)])
+    jelly = Mat((0x34124A, 0x6A2C8C, 0x9E54C0, 0xCE8AE6, 0xF0C4FC, 0xFFFFFF), spec=0.9, gloss=14, trans=0.5)
+    ball = lambda pal, p, r: O(sphere(r), Mat(pal, spec=0.9, gloss=14, trans=0.5, glow=0.2), p)
+    return dict(objs=[O(puff(poly2(heart), 2.8, 3.4), jelly), ball((0x4A5A0A, 0x8AA818, 0xC0E03A, 0xE8FA80, 0xFFFFD0, 0xFFFFFF), (-4.7, 4.6, 1.6), 1.75), ball((0x2E3A1C, 0x5E7038, 0x90A458, 0xC2D486, 0xEAF6C0, 0xFFFFFF), (4.8, 4.5, 1.6), 1.75),
+                      ball((0x5A1838, 0xB4447A, 0xEC7EAC, 0xFFB6D2, 0xFFE4F0, 0xFFFFFF), (0.2, -5.6, 1.6), 1.7), ball((0x1E5A3A, 0x4AC87A, 0x90F8A8, 0xD0FFD8, 0xFFFFFF, 0xFFFFFF), (0, 0.4, 2.2), 1.9)])
+
+
+# ---------- навершия и древки посохов: формы те же, что у 3D-моделей (п. 4.107) ----------
+
+COPPER = (0x3A1608, 0x7A3414, 0xB05A28, 0xD8824A, 0xF4B484, 0xFFECD8)
+DARK = (0x08080E, 0x1A1A24, 0x30303E, 0x4C4A5E, 0x747088, 0xB4AEC8)
+
+
+def collar(pal, metal=True):
+    return O(lathe([(-7.2, 1.7), (-6.6, 2.2), (-5.9, 2.2), (-5.6, 1.7), (-4.6, 1.8), (-3.9, 2.5), (-3.3, 2.4), (-3.0, 1.6)], 0.7), Mat(pal, metal=metal, spec=0.5))
+
+
+@icon("staff_cap_copper", shiny=True)
+def cap_copper():
+    """Полумесяц: два рога смыкаются кверху, местами патина."""
+    pat = ramp(0x0E3A34, 0x1E6A5C, 0x3A9A86, 0x66C4AC, 0xA4E8D4, 0xF0FFFA)
+
+    def fn(q, v, n):
+        return v, np.where(wave(q, 0.75, 2.2) > 0.62, 1, 0)
+    m = Mat(COPPER, pat, spec=0.6, gloss=10, amb=0.2, fn=fn)
+    horn = bezier((0.8, -3.4, 0), (6.8, -2.6, 0), (5.2, 2.8, 0), 9) + bezier((5.2, 2.8, 0), (4.4, 5.6, 0), (1.5, 7.0, 0), 7)[1:]
+    return dict(objs=[collar(COPPER)] + [O(tube([(g * x, y, 0) for x, y, _ in horn], 1.5, 0.35), m) for g in (-1, 1)] + [O(sphere(0.8), Mat(COPPER, metal=True), (g * 4.9, -1.2, 0.9)) for g in (-1, 1)])
+
+
+@icon("staff_cap_gold", shiny=True)
+def cap_gold():
+    """Солнце: обод и языки пламени."""
+    m = Mat(GOLD, spec=0.7, gloss=10, amb=0.22)
+    objs = [collar(GOLD), O(torus(3.3, 1.05), Mat(GOLD, metal=True, spec=0.6), (0, 1.6, 0.4))]
+    for i in range(9):
+        a = 90 + (i - 4) * 33
+        ray = [(-1.05, 3.4), (1.05, 3.4), (1.2, 4.6), (0.5, 5.6), (0.9, 7.0), (-0.5, 5.9), (-1.0, 4.7)] if i % 2 == 0 else [(-0.9, 3.4), (0.9, 3.4), (0.7, 4.6), (0.1, 5.8), (-0.6, 4.7)]
+        objs.append(O(roof(poly2(ray), 0.8), m, (0, 1.6, 0), (0, 0, a - 90)))
+    return dict(objs=objs)
+
+
+@icon("staff_cap_starsilver", shiny=True)
+def cap_starsilver():
+    """Лунный серп, в развилке звезда на цепочке."""
+    m = Mat(SILVER, spec=0.8, gloss=10, amb=0.22)
+    moon = cut(at(ell(5.4, 5.4, 1.5), (0, 1.8, 0)), at(ell(4.4, 4.4, 9), (-1.7, 2.6, 0)))
+    star = roof(poly2([((2.1 if i % 2 == 0 else 0.95) * math.cos(math.radians(90 - 36 * i)), (2.1 if i % 2 == 0 else 0.95) * math.sin(math.radians(90 - 36 * i))) for i in range(10)]), 1.0)
+    return dict(objs=[collar(SILVER), O(moon, m, (0.4, 0, 0)), O(cap((-1.8, 6.6, 0), (-2.2, 4.4, 0), 0.24), Mat(SILVER)), O(star, Mat((0x2A5A9A, 0x6AB0EC, 0xA8DCFF, 0xDCF6FF, 0xFFFFFF, 0xFFFFFF), glow=0.5, spec=0.5), (-2.2, 2.8, 0.4))])
+
+
+@icon("staff_cap_ether_steel", shiny=True)
+def cap_ether():
+    """Лилия: пять стальных лепестков, жилки светятся."""
+    vein = ramp(*CYAN)
+
+    def fn(q, v, n):
+        k = (np.abs(q[:, 0]) < 0.32) & (q[:, 1] > 1.2) & (q[:, 1] < 8.0) & (n[:, 2] > 0)
+        return np.where(k, 0.85, v), np.where(k, 1, 0)
+    m = Mat(STEEL, vein, spec=0.7, gloss=9, amb=0.22, fn=fn)
+    petal = poly2([(-0.7, 0), (0.7, 0), (1.5, 2.8), (1.45, 5.0), (0.8, 7.4), (0, 9.8), (-0.8, 7.4), (-1.45, 5.0), (-1.5, 2.8)])
+
+    def bent(k):
+        def f(p):
+            q = p.copy()
+            q[:, 0] = q[:, 0] - k * np.clip(q[:, 1], 0, 12) ** 2 * 0.03
+            return roof(petal, 0.7)(q) * 0.85
+        return f
+    objs = [collar(STEEL), O(bent(0), m, (0, -3.0, 0))]
+    for g in (-1, 1):
+        objs += [O(bent(g * 0.8), m, (g * 0.4, -3.0, 0.5), (0, 0, -g * 20), 0.88), O(bent(g * 1.6), m, (g * 0.7, -3.2, 1.0), (0, 0, -g * 42), 0.74)]
+    return dict(objs=objs)
+
+
+@icon("staff_cap_silent", shiny=True)
+def cap_silent():
+    """Безмолвное: тёмная чаша, из неё два тернистых рога; верх открыт."""
+    m = Mat(DARK, spec=0.9, gloss=12, amb=0.14)
+    horn = bezier((1.2, -2.6, 0), (6.0, -2.6, 0), (5.0, 2.2, 0), 9) + bezier((5.0, 2.2, 0), (4.4, 4.4, 0), (5.8, 6.8, 0), 7)[1:]
+    thorn = [((4.6, -1.2), (6.9, -1.8)), ((5.1, 1.2), (7.3, 1.8)), ((4.8, 2.9), (2.9, 4.2)), ((4.4, -0.6), (2.7, 0.8))]
+    objs = [collar(DARK, False), O(lathe([(-3.6, 1.2), (-3.0, 2.4), (-2.2, 3.0), (-1.8, 2.8)], 0.7), m)]
+    for g in (-1, 1):
+        objs.append(O(union(tube([(g * x, y, 0) for x, y, _ in horn], 1.25, 0.25), *[cap((g * a[0], a[1], 0.2), (g * b[0], b[1], 0.3), 0.62, 0.12) for a, b in thorn]), m))
+    return dict(objs=objs)
+
+
+@icon(*[f"staff_shaft_{k}" for k in ("oak", "bone", "silverwood", "starsilver", "ether_steel", "void", "weaver")], shiny=True)
+def shaft(name):
+    """Древко наискось: свой материал сверху и снизу, посередине кожаная обмотка с кольцами."""
+    kind = name[len("staff_shaft_"):]
+    L = 9.6
+    brass = Mat(GOLD if kind == "weaver" else SILVER if kind in ("starsilver", "ether_steel", "void") else BRASS, metal=True, spec=0.5)
+    grip = Mat((0x1E0E06, 0x4A2814, 0x74441F, 0x9C6430, 0xC48C50, 0xECC08A), spec=0.2, fn=lambda q, v, n: v + 0.2 * np.sin((q[:, 1] + 0.32 * np.arctan2(q[:, 0], q[:, 2])) * 6.2))
+    objs = [O(cyl(1.5, 1.9, 0.2), grip, (0, -1.4, 0)), O(cyl(1.85, 0.4, 0.15), brass, (0, 0.8, 0)), O(cyl(1.85, 0.4, 0.15), brass, (0, -3.6, 0)), O(lathe([(-L - 1.2, 0.2), (-L, 1.3), (-L + 1.2, 1.7), (-L + 1.6, 1.4)], 0.7), brass)]
+    spin = lambda q: np.arctan2(q[:, 0], q[:, 2])
+    if kind == "oak":
+        bark = Mat((0x1E1006, 0x46280E, 0x6E441C, 0x94642E, 0xBC8C4C, 0xE6C080), fn=lambda q, v, n: v + 0.12 * np.sin(q[:, 1] * 1.6 + 5 * np.sin(q[:, 0] * 1.4)))
+        f = lumpy(union(tube([(0, -L, 0), (0.25, -4, 0), (-0.2, 1, 0), (0.35, 5, 0), (0, L, 0)], 1.25, 1.55), at(sphere(1.75), (0.5, 4.6, 0)), at(sphere(1.6), (-0.3, -6.0, 0))), 0.16, 1.2, 1.0)
+        leaf = Mat(LEAF, spec=0.4, trans=0.2)
+        blade = lambda: puff(poly2([(0, 0), (1.3, 1.4), (1.2, 3.0), (0, 4.6), (-1.2, 3.0), (-1.3, 1.4)]), 0.5, 0.8)
+        objs += [O(f, bark), O(tube([(1.0, 5.0, 0.6), (2.6, 6.4, 0.9)], 0.5, 0.35), bark), O(blade(), leaf, (2.3, 6.0, 1.2), (0, 0, -26), 0.85), O(blade(), leaf, (2.2, 6.0, 1.3), (0, 0, -96), 0.7)]
+    elif kind == "bone":
+        bone = Mat((0x3E3224, 0x8A7A5E, 0xBAAC8C, 0xDED4B8, 0xF6F0DE, 0xFFFFFF), spec=0.3, amb=0.26)
+        vert = lambda y: union(at(lathe([(-0.95, 1.0), (-0.6, 1.75), (0.6, 1.75), (0.95, 1.0)], 0.7), (0, y, 0)), at(cap((-2.5, 0.3, 0), (2.5, 0.3, 0), 0.5), (0, y, 0)))
+        objs += [O(union(cyl(1.0, L, 0.2), vert(-8.0), vert(-5.6), vert(2.8), vert(5.2)), bone)]
+        skull = cut(union(at(ell(2.7, 2.5, 2.5), (0, 8.6, 0)), at(rbox(1.5, 1.0, 1.6, 0.4), (0, 6.6, 0.5))), at(sphere(0.85), (-1.15, 8.3, 2.3)), at(sphere(0.85), (1.15, 8.3, 2.3)))
+        objs += [O(skull, bone)]
+    elif kind == "silverwood":
+        glow = ramp(0x1E7A74, 0x4ACCC0, 0x90F4E4, 0xD0FFF6, 0xFFFFFF, 0xFFFFFF)
+
+        def fn(q, v, n):
+            k = np.abs(((q[:, 1] * 0.55 + spin(q)) % (2 * math.pi)) - math.pi) < 0.3
+            return np.where(k, 0.8, v), np.where(k, 1, 0)
+        objs += [O(tube([(0, -L, 0), (-0.3, -4, 0), (0.25, 2, 0), (0, L, 0)], 1.2, 1.5), Mat((0x3A444E, 0x76848E, 0xA4B4BA, 0xCCD8DA, 0xEEF6F4, 0xFFFFFF), glow, spec=0.4, fn=fn, amb=0.26))]
+        objs += [O(puff(poly2([(0, 0), (1.3, 1.6), (1.0, 3.4), (0, 5.0), (-1.0, 3.4), (-1.3, 1.6)]), 0.5, 0.8), Mat((0x1E5A50, 0x4A9A88, 0x84CCB8, 0xBCEEDC, 0xECFFF8, 0xFFFFFF), spec=0.4, trans=0.2), (0.9, 6.0, 1.2), (0, 0, a), 0.8) for a in (-50, 55)]
+    elif kind == "starsilver":
+        tw = lambda p: (np.hypot(p[:, 0], p[:, 2]) - 1.45 - 0.35 * np.cos(3 * (np.arctan2(p[:, 0], p[:, 2]) + p[:, 1] * 0.75))) * 0.6
+        objs += [O(lambda p: np.maximum(tw(p), np.abs(p[:, 1]) - L), Mat(SILVER, spec=0.8, gloss=10, amb=0.2)), O(cyl(2.0, 0.5, 0.2), brass, (0, L, 0)), O(sphere(0.9), Mat((0x2A5A9A, 0x6AB0EC, 0xA8DCFF, 0xDCF6FF, 0xFFFFFF, 0xFFFFFF), glow=0.5), (0, 4.8, 1.4))]
+    elif kind == "ether_steel":
+        glow = ramp(*CYAN)
+
+        def fn(q, v, n):
+            k = np.abs(((q[:, 1] * 0.95 - spin(q)) % (2 * math.pi)) - math.pi) < 0.42
+            return np.where(k, 0.82, v), np.where(k, 1, 0)
+        objs += [O(cyl(1.35, L, 0.2), Mat(STEEL, glow, spec=0.7, gloss=10, fn=fn, amb=0.2)), O(lathe([(7.6, 1.4), (8.4, 2.3), (9.6, 2.6), (10.2, 1.8)], 0.7), Mat(STEEL, metal=True, spec=0.5))]
+    elif kind == "void":
+        m = Mat((0x0A0616, 0x2A1848, 0x4A2E7C, 0x7650B4, 0xAC84E8, 0xECD8FF), spec=0.9, gloss=8, amb=0.14)
+        for y, h in ((-7.4, 3.0), (3.4, 3.2), (7.4, 3.4)):
+            objs.append(O(crystal(6, 1.55, h * 1.15, 0.9, 15, back=0.9), m, (0, y - h / 2, 0)))
+        objs.append(O(cyl(0.55, L, 0.1), Mat((0x5A1C8A, 0xA84CE0, 0xD890FF, 0xF6D0FF, 0xFFFFFF, 0xFFFFFF), glow=0.6)))
+        objs += [O(crystal(4, 0.65, 2.4, 1.2, 20, back=1.2), m, (x, y, 1.0), (0, 0, a)) for x, y, a in ((2.6, 4.0, -12), (-2.6, 6.4, 14))]
+    else:
+        th = Mat((0x5A3E08, 0xB08418, 0xE8BC30, 0xFFE06A, 0xFFF6B4, 0xFFFFFF), glow=0.25, spec=0.4, gloss=8, fn=lambda q, v, n: v + 0.2 * np.cos((q[:, 1] + 0.25 * spin(q)) * 3.7))
+        wood = Mat((0x1E1230, 0x3C2A5C, 0x5E4688, 0x866AB4, 0xB49ADC, 0xE8DAFF), spec=0.4)
+        objs += [O(cyl(1.15, L, 0.2), wood), O(lathe([(2.4, 1.3), (3.4, 2.0), (5.2, 2.2), (7.0, 2.0), (8.0, 1.3)], 0.7), th), O(cyl(2.3, 0.4, 0.15), wood, (0, 2.0, 0)), O(cyl(2.3, 0.4, 0.15), wood, (0, 8.4, 0)), O(lathe([(-8.0, 1.2), (-7.2, 1.7), (-5.4, 1.7), (-4.6, 1.2)], 0.7), th)]
+    return dict(objs=objs, tilt=(0, 0, -45), size=15.0)
+
+
+# ---------- печати заклинаний: карточка, чернильный круг, объёмный знак и сургуч ступени ----------
+
+ROCK = (0x1C1614, 0x40342E, 0x665850, 0x8E7E72, 0xBCAC9C, 0xF0E6DA)
+FIRE = (0x6A1404, 0xC03A08, 0xF87418, 0xFFB03C, 0xFFE490, 0xFFFFF0)
+WIND = (0x1E5A52, 0x3E9A8A, 0x74CCB8, 0xACF0DC, 0xE0FFF6, 0xFFFFFF)
+ICE = (0x12406E, 0x2C82BC, 0x5CB8E8, 0x9CE2FC, 0xDCF8FF, 0xFFFFFF)
+SPELLS = {"spark": (1, 0xE8572A), "rift": (1, 0x6A3AC8), "gust": (1, 0x5AA8A0), "lantern": (1, 0xE8A820), "growth": (1, 0x4AA838),
+          "exchange": (2, 0xB08A28), "stasis": (2, 0x4A98D0), "wind_step": (2, 0x5AB098), "ward": (2, 0x4A7AC8), "frost_lance": (2, 0x4AA8DC), "mend": (2, 0x4ABF5A), "stone_spikes": (2, 0x9A7448),
+          "wind_blades": (2, 0x5AB8A0), "quake": (2, 0xA88048), "drain": (2, 0xC02840), "ore_sense": (2, 0xD0A030), "levitate": (2, 0x7888D8), "ether_bridge": (2, 0x30A8CC),
+          "chain_lightning": (3, 0x5A8AF0), "raise": (3, 0x8A7A5A), "transfer": (3, 0x8A5CD0), "vortex": (3, 0x8A4AD0), "meteor": (3, 0xF07020)}
+WAX = {1: (0x3A1608, 0x7A3414, 0xB05A28, 0xD8824A, 0xF4B484, 0xFFECD8), 2: SILVER, 3: GOLD}
+
+
+def curl(cx, cy, r, a0, turns, sg=1, z=0.0, n=16):
+    """Завиток: дуга, которая закручивается к середине."""
+    return [(cx + r * (1 - 0.8 * i / n) * math.cos(math.radians(a0 + sg * turns * 360 * i / n)), cy + r * (1 - 0.8 * i / n) * math.sin(math.radians(a0 + sg * turns * 360 * i / n)), z) for i in range(n + 1)]
+
+
+def spell_sign(k):
+    m = lambda pal, **kw: Mat(pal, **{**dict(spec=0.4, amb=0.3), **kw})
+    if k == "spark":
+        return [O(sym_flame(), m(FIRE, glow=0.25), (-0.2, -0.2, 0)), O(crystal(4, 0.55, 1.8, 0.9, 0, back=0.9), m(FIRE, glow=0.6), (-3.6, 1.6, 0)), O(crystal(4, 0.5, 1.6, 0.8, 0, back=0.8), m(FIRE, glow=0.6), (3.2, 2.2, 0))]
+    if k == "rift":
+        tear = [(0.9, 5.2), (1.4, 3.0), (2.6, 2.2), (1.9, 0.6), (2.9, -0.8), (1.2, -2.4), (0.6, -5.0), (-0.8, -3.0), (-2.4, -2.0), (-1.8, -0.4), (-2.8, 1.0), (-1.0, 2.6)]
+        hole = [(x * 0.52, y * 0.66) for x, y in tear]
+        return [O(flat(tear, 0.9, 0.9), m((0x2A0E5A, 0x6A34C0, 0xA06CF4, 0xD0AAFF, 0xF4E6FF, 0xFFFFFF), glow=0.4)), O(slab(poly2(hole), 0.5, 0.1), m((0x080414, 0x100828, 0x1A0E3C, 0x2A1858, 0x4A2E8A, 0x8A6AD0), spec=0), (0, 0, 0.8))]
+    if k == "gust":
+        lines = [[(-4.4, 1.5, 0), (-1.5, 1.6, 0)] + curl(1.3, 2.9, 1.35, -90, 0.95), [(-4.6, -0.5, 0), (0.5, -0.4, 0)] + curl(3.0, 0.7, 1.15, -90, 0.9), [(-3.8, -2.4, 0), (-0.8, -2.3, 0)] + curl(1.0, -3.4, 1.15, 90, 0.9, -1)]
+        return [O(union(*[tube(q, 0.62, 0.34) for q in lines]), m(WIND))]
+    if k == "lantern":
+        gold = Mat(GOLD, metal=True, spec=0.5)
+        return [O(lathe([(-2.8, 1.8), (-1.6, 2.5), (0.6, 2.4), (1.8, 1.6)], 0.7), Mat((0xA84C04, 0xF09010, 0xFFC038, 0xFFE888, 0xFFFFE0, 0xFFFFFF), glow=0.6)), O(cyl(2.2, 0.5, 0.2), gold, (0, -3.2, 0)), O(lathe([(1.6, 2.4), (2.2, 2.2), (3.4, 0.7), (3.7, 0.6)], 0.7), gold), O(torus(1.0, 0.32), gold, (0, 4.5, 0))]\
+            + [O(cap((x, -3, 1.9), (x, 1.8, 1.8), 0.26), gold) for x in (-1.3, 1.3)]
+    if k == "growth":
+        leaf = m(LEAF, trans=0.2)
+        blade = lambda: flat([(0, 0), (0.9, 1.6), (2.6, 2.6), (4.4, 2.4), (3.9, 0.7), (2.2, -0.4)], 0.7, 1.0)
+        return [O(tube([(0, -3.4, 0), (0.2, -1.0, 0), (0, 1.0, 0)], 0.6, 0.5), leaf), O(blade(), leaf, (0, 0.4, 0.2)), O(blade(), leaf, (0, -0.2, 0.2), (0, 180, 0)), O(at(ell(0.9, 1.5, 0.8), (0, 2.6, 0)), m(LEAF, glow=0.35)), O(ell(3.6, 1.1, 1.5), m(ROCK), (0, -3.9, 0.3))]
+    if k == "exchange":
+        arc = lambda: union(tube([(3.3 * math.cos(math.radians(a)), 3.3 * math.sin(math.radians(a)), 0) for a in range(20, 141, 12)], 0.72), at(flat([(-1.7, -0.6), (1.7, -0.6), (0, 2.5)], 0.9, 0.9), (3.3 * math.cos(math.radians(150)), 3.3 * math.sin(math.radians(150)), 0), (0, 0, 55)))
+        return [O(arc(), m(GOLD)), O(arc(), m((0x0E4A5A, 0x1E88A0, 0x48BCD0, 0x8AE4EE, 0xD0FAFC, 0xFFFFFF)), (0, 0, 0), (0, 0, 180)), O(rbox(1.05, 1.05, 1.05, 0.1), m(ROCK), (0, 0, 0.3), (30, 40, 0))]
+    if k == "stasis":
+        def fn(q, v, n):
+            sand = (q[:, 1] < -1.4) | ((q[:, 1] > 0.3) & (q[:, 1] < 1.5))
+            return v, np.where(sand, 1, 0)
+        gold = Mat(GOLD, metal=True, spec=0.5)
+        return [O(lathe([(-3.6, 2.3), (-2.4, 2.3), (-0.4, 0.55), (0.4, 0.55), (2.4, 2.3), (3.6, 2.3)], 0.6), Mat((0x1E5A8A, 0x54A4D8, 0x90D0F4, 0xC8EEFF, 0xF4FCFF, 0xFFFFFF), ramp(0x8A5A10, 0xD8A028, 0xF8CC50, 0xFFE890, 0xFFF8D0, 0xFFFFFF), spec=0.7, amb=0.3, fn=fn)), O(cyl(2.9, 0.5, 0.2), gold, (0, 3.9, 0)), O(cyl(2.9, 0.5, 0.2), gold, (0, -3.9, 0))]
+    if k == "wind_step":
+        boot = [(-1.0, 3.8), (1.9, 3.8), (1.7, 0.2), (3.0, -0.9), (4.4, -1.4), (4.6, -3.4), (-1.4, -3.4), (-1.2, -0.4)]
+        wing = [flat([(0, 0), (-1.8, 0.9 + i * 0.1), (-3.9 + i * 0.7, 1.4), (-2.6, -0.3)], 0.6, 0.7) for i in range(3)]
+        return [O(flat(boot, 1.2, 1.2), m((0x3A2008, 0x7A4A1C, 0xAE7434, 0xD8A05C, 0xF8D09A, 0xFFF4DC))), O(cap((-1.1, 3.5, 0.6), (2.0, 3.5, 0.6), 0.55), m(GOLD))] + [O(w, m(WIND), (-0.4, 1.8 - 1.5 * i, 1.0), (0, 0, -8 * i)) for i, w in enumerate(wing)]
+    if k == "ward":
+        return [O(sym_shield(), Mat(STEEL, metal=True, spec=0.5)), O(sphere(1.25), Mat(CYAN, glow=0.4, spec=0.8), (0, 0.6, 1.2))]
+    if k == "frost_lance":
+        lance = [(-0.7, -6.2), (0.7, -6.2), (1.1, -2.0), (2.0, 0.6), (0, 6.6), (-2.0, 0.6), (-1.1, -2.0)]
+        flake = lambda x, y, r: O(roof(poly2([((r if i % 2 == 0 else r * 0.45) * math.cos(math.radians(30 * i)), (r if i % 2 == 0 else r * 0.45) * math.sin(math.radians(30 * i))) for i in range(12)]), 0.8), m(ICE, glow=0.5), (x, y, 0.3))
+        return [O(roof(poly2(lance), 0.8), m(ICE, trans=0.2, amb=0.2), (0, 0, 0), (0, 0, -42)), flake(-2.9, 2.6, 1.5), flake(3.0, -2.4, 1.3)]
+    if k == "mend":
+        heart = mirror([(0, 2.6), (1.0, 3.8), (2.4, 4.2), (3.8, 3.5), (4.4, 1.9), (4.0, 0.2), (2.4, -1.9), (0, -4.2)])
+        return [O(flat(heart, 1.9, 2.4), m((0x0E4A1E, 0x258A3A, 0x4CC460, 0x8CEC94, 0xD0FFCC, 0xFFFFFF), spec=0.8))]
+    if k == "stone_spikes":
+        return [O(crystal(5, r, h, h * 0.8, t), m(ROCK, amb=0.2), (x, -4.0, z), (6, 0, a)) for x, h, r, a, z, t in ((0.1, 9.0, 1.75, -2, 0, 10), (-3.0, 5.8, 1.35, 13, 0.6, 40), (3.1, 6.2, 1.4, -14, 0.5, 0))]
+    if k == "vortex":
+        arm = lambda a: tube([(r * math.cos(math.radians(a + 250 * (1 - r / 4.7))), r * math.sin(math.radians(a + 250 * (1 - r / 4.7))), 0) for r in np.linspace(4.7, 0.9, 15)], 0.5, 0.85)
+        return [O(arm(a), m((0x2E0E5A, 0x6A2CB4, 0xA060EC, 0xD0A0FF, 0xF4E2FF, 0xFFFFFF))) for a in (0, 120, 240)] + [O(sphere(1.2), m((0x0A0418, 0x180A34, 0x2A1454, 0x44247C, 0x7A54C0, 0xE0CCFF)), (0, 0, 0.5))]
+    if k == "wind_blades":
+        blade = cut(at(ell(3.9, 4.1, 0.9), (0, 0, 0)), at(ell(3.9, 3.9, 9), (-1.8, 0, 0)))
+        return [O(blade, m(WIND, amb=0.24), (x, y, z), (0, 0, 18), sc) for x, y, z, sc in ((0.6, 0.4, 0.6, 1.02), (-2.1, 0, 0.3, 0.8), (-4.3, -0.3, 0, 0.58))]
+    if k == "quake":
+        # Расколотая глыба: две половины разошлись, в щели светится жар
+        left = [(-4.2, -3.2), (-0.9, -3.2), (-1.7, -1.2), (-0.5, 0.4), (-1.6, 1.9), (-1.0, 3.3), (-3.4, 3.0), (-4.4, 0.6)]
+        right = [(0.7, -3.2), (4.2, -3.2), (4.5, 0.2), (3.2, 2.5), (0.9, 2.9), (0.2, 1.8), (1.3, 0.3), (0.0, -1.3)]
+        hot = m(FIRE, glow=0.3, spec=0.0)
+        return [O(flat(left, 1.6, 0.8), m(ROCK, amb=0.2), (-0.35, 0, 0), (0, 0, 7)), O(flat(right, 1.6, 0.8), m(ROCK, amb=0.2), (0.35, 0, 0), (0, 0, -7)), O(rbox(1.5, 3.0, 0.3, 0.2), hot, (0, -0.3, -0.9))]
+    if k == "drain":
+        red = m((0x4A0414, 0x9A1028, 0xD83048, 0xFF6C7C, 0xFFBCC0, 0xFFFFFF), spec=0.9, trans=0.3)
+        return [O(sym_drop(), red, (0.4, -0.9, 0), (0, 0, 0), 0.92), O(sphere(0.85), red, (-3.0, 2.4, 0)), O(sphere(0.6), red, (-1.7, 4.2, 0)), O(sphere(0.7), red, (3.6, 2.6, 0))]
+    if k == "meteor":
+        w = lambda q: np.abs(wave(q, 0.95, 2.0)) < 0.13
+        hot = Mat(ROCK, ramp(*FIRE), spec=0.2, amb=0.16, fn=lambda q, v, n: (np.where(w(q), 0.7, v), np.where(w(q), 1, 0)))
+        out = flat([(-4.6, -0.6), (-3.4, 1.8), (-1.0, 2.4), (1.4, 5.0), (1.2, 2.8), (4.9, 4.9), (2.8, 1.2), (5.0, 1.4), (2.4, -1.0), (1.8, -3.4), (-0.6, -4.6)], 1.0, 1.4)
+        core_ = flat([(-3.4, 0.4), (-1.2, 1.4), (2.6, 2.8), (1.2, -1.2), (0.2, -3.4)], 0.9, 1.2)
+        return [O(out, Mat((0x6A1404, 0xB43408, 0xE8600E, 0xFF8A24, 0xFFB650, 0xFFE8A0), glow=0.3)), O(core_, Mat(FIRE, glow=0.62), (0, 0, 0.7)), O(lumpy(sphere(2.7), 0.2, 1.1, 1.0), hot, (-1.9, -1.9, 1.3))]
+    if k == "ore_sense":
+        gem = [(-1.7, 2.0), (1.7, 2.0), (3.4, 0.2), (0, -3.6), (-3.4, 0.2)]
+        beam = lambda a: O(at(flat([(-0.5, 0), (0.5, 0), (0.12, 2.0), (-0.12, 2.0)], 0.5, 0.5), (0, 3.6, 0)), m(GOLD, glow=0.5), (0, 0, 0), (0, 0, a))
+        return [O(roof(poly2(gem), 0.8, 1.7), m((0x6A4206, 0xC88812, 0xF8BE30, 0xFFE27C, 0xFFF8D0, 0xFFFFFF), spec=0.8, gloss=8), (0, -0.6, 0)), beam(0), beam(42), beam(-42)]
+    if k == "levitate":
+        sky = m((0x3A48A0, 0x7484E8, 0xA8B4FF, 0xD8DEFF, 0xFFFFFF, 0xFFFFFF))
+        return [O(sym_feather(), m((0x4A58A0, 0x8C9CE0, 0xBCC8FA, 0xE4EAFF, 0xFFFFFF, 0xFFFFFF)), (0.3, 1.0, 0.4), (0, 0, 4), 1.05), O(tube([(-3.4, -3.6, 0), (-1.4, -3.0, 0), (0.8, -3.8, 0), (3.0, -3.2, 0)], 0.42), sky), O(tube([(0.4, -1.9, 0), (2.0, -1.4, 0), (3.8, -2.0, 0)], 0.4), sky)]
+    if k == "ether_bridge":
+        c = m(CYAN, glow=0.3)
+        deck = [(x, 1.6 - 0.12 * x * x, 0) for x in np.linspace(-4.7, 4.7, 13)]
+        return [O(rbox(0.62, 0.5, 1.5, 0.15), c, (x, 1.6 - 0.12 * x * x, 0), (30, 0, -14 * x)) for x in (-4.2, -2.8, -1.4, 0, 1.4, 2.8, 4.2)] + [O(tube([(x * 0.9, y - 1.9, -0.4) for x, y, _ in deck], 0.5), m(CYAN))] + [O(cap((g * 4.1, -0.9, 0), (g * 4.1, -3.6, 0), 0.85), m(CYAN)) for g in (-1, 1)]
+    if k == "chain_lightning":
+        el = Mat((0x1E3A9A, 0x3A6EE8, 0x74AAFF, 0xB8DCFF, 0xF4FBFF, 0xFFFFFF), glow=0.3, spec=0.5)
+        zig = [(0.6, 4.4), (-2.0, -0.2), (-0.3, -0.2), (-1.5, -4.4), (2.0, 0.9), (0.3, 0.9), (2.3, 4.4)]
+        return [O(flat(zig, 0.8, 0.6), el, (-1.9, 0.3, 0), (0, 0, 0), 1.0), O(flat(zig, 0.8, 0.6), el, (2.6, -0.5, 0), (0, 0, 0), 0.68)]
+    if k == "raise":
+        up = m((0x5A4210, 0xB08824, 0xE4BE48, 0xFFE68A, 0xFFF8D0, 0xFFFFFF), glow=0.25)
+        return [O(rbox(1.35, 1.25, 1.35, 0.06), m(ROCK, amb=0.16), (1.3, y, 0), (24, 45, 0)) for y in (-3.4, -0.8, 1.8)] + [O(flat([(-0.6, -4.0), (0.6, -4.0), (0.6, 0.8), (1.9, 0.8), (0, 3.6), (-1.9, 0.8), (-0.6, 0.8)], 0.8, 0.7), up, (-2.9, 0.2, 0.5))]
+    # transfer: якорь в кольце перехода
+    st = m((0x2E1A5A, 0x6A44B4, 0x9C78E4, 0xCCB2FF, 0xF2E8FF, 0xFFFFFF), spec=0.6)
+    hook = [(3.6 * math.cos(math.radians(a)), -0.4 + 3.6 * math.sin(math.radians(a)), 0) for a in range(200, 341, 14)]
+    return [O(union(torus(1.0, 0.45), cap((0, -1, 0), (0, -8, 0), 0.62), cap((-1.7, -2.0, 0), (1.7, -2.0, 0), 0.5)), st, (0, 4.0, 0)), O(union(tube(hook, 0.68), *[at(flat([(-1.2, -0.5), (1.2, -0.5), (0, 1.9)], 0.8, 0.8), (g * 3.5, -1.4, 0), (0, 0, g * 8)) for g in (-1, 1)]), st)]
+
+
+@icon(*[f"sigil_{k}" for k in SPELLS], shiny=True)
+def sigil(name):
+    kind = name[len("sigil_"):]
+    tier, color = SPELLS[kind]
+    c = rgb(color)
+    ink = np.clip(np.stack([c * 0.3 + 10] * 2 + [c * 0.42 + 8] * 3 + [c * 0.55 + 10] * 4), 0, 255)
+
+    def fn(q, v, n):
+        r = np.hypot(q[:, 0], q[:, 1] - 0.3)
+        ring = np.abs(r - 5.15) < 0.27
+        halo = np.clip(1 - r / 5.4, 0, 1)
+        return np.where(ring, 0.5, v + 0.06 * wave(q, 0.9, 1.0) + 0.05 * halo), np.where(ring, 1, np.where(r < 4.9, 2, 0))
+    warm = np.clip(ramp(*PAPER) * 0.86 + c * 0.14, 0, 255)
+    card = [(-6.0, 7.2), (3.6, 7.2), (6.0, 4.8), (6.0, -7.2), (-6.0, -7.2)]
+    paper = Mat(ramp(*PAPER), ink, warm, spec=0.02, amb=0.36, fn=fn)
+    objs = [O(slab(poly2(card), 0.3, 0.12), paper), O(slab(poly2([(3.6, 7.1), (3.7, 4.9), (5.9, 4.8)]), 0.25, 0.1), Mat(PAPER, amb=0.12, spec=0), (0, 0, 0.35))]
+    for o in spell_sign(kind):
+        o.pos = o.pos * 0.86 + np.array([0, 0.3, 1.0])
+        o.s *= 0.86
+        objs.append(o)
+    wax = Mat(WAX[tier], spec=0.6, gloss=10, amb=0.22)
+    objs.append(O(ell(2.35, 2.35, 1.3), wax, (5.0, -5.8, 2.2)))
+    return dict(objs=objs, box=(-6.6, -8.2, 7.4, 7.2), size=14.8, edge=0.6)
+
+
+# ---------- запуск ----------
+
+def draw(name):
+    fn, arg, _ = ICONS[name]
+    d = fn(arg) if arg else fn()
+    objs, tilt = d.pop("objs"), d.pop("tilt", None)
+    if tilt:
+        R = rot(*tilt)
+        for o in objs:
+            o.pos, o.R = R @ o.pos, R @ o.R
+    return render(objs, **d)
+
+
+def draw_all(names):
+    """Значки друг от друга не зависят — считаются в трёх процессах."""
+    if len(names) < 8:
+        return [draw(n) for n in names]
+    from concurrent.futures import ProcessPoolExecutor
+    with ProcessPoolExecutor(3) as pool:
+        return list(pool.map(_draw, names, chunksize=4))
+
+
+def _draw(name):
+    import GenItems
+    return GenItems.draw(name)
+
+
+def write(names=None):
+    """Пишет значки в textures/item. Возвращает имена для манифеста."""
+    names = list(names or ICONS)
+    for n, a in zip(names, draw_all(names)):
+        p = RES / "textures/item" / f"{n}.png"
+        Image.fromarray(a, "RGBA").save(p)
+        meta = p.with_name(p.name + ".mcmeta")
+        if meta.exists() and not ICONS[n][2]:
+            meta.unlink()
+    return [f"item/{n}" for n in names]
+
+
+def sheet(names, path):
+    C, cell = 9, 200
+    im = Image.new("RGB", (C * cell, ((len(names) + C - 1) // C) * cell), (139, 139, 139))
+    for i, (n, a) in enumerate(zip(names, draw_all(names))):
+        a = Image.fromarray(a, "RGBA")
+        b = a.resize((160, 160), Image.NEAREST)
+        x, y = i % C * cell, i // C * cell
+        im.paste(b, (x + 2, y + 2), b)
+        im.paste(a, (x + 164, y + 4), a)
+    im.save(path)
+
+
+if __name__ == "__main__":
+    args = sys.argv[1:]
+    out = args.pop(args.index("--sheet") + 1) if "--sheet" in args else None
+    args = [a for a in args if a != "--sheet"]
+    names = [n for n in ICONS if not args or any(n.startswith(a) for a in args)]
+    if out:
+        sheet(names, out)
+        print(len(names), " ".join(names))
+    else:
+        write(names)
+        import GenIcons
+        GenIcons.shiny_icons([n for n in names if ICONS[n][2]])
+        print("значков:", len(names))
