@@ -286,6 +286,12 @@ public final class Reg {
             "entity.storm_wisp.nova",
             "entity.grove_keeper.root",
             "entity.void_ray.pulse",
+            // появление боссов (п. 4.118)
+            "entity.threshold_guardian.arise",
+            "entity.mother_of_slime.arise",
+            "entity.slime_daughter.arise",
+            "entity.choir_singer.arise",
+            "entity.world_weaver.arise",
             // голоса боссов (п. 4.101)
             "entity.threshold_guardian.ambient",
             "entity.threshold_guardian.hurt",

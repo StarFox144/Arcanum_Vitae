@@ -210,12 +210,12 @@ public final class ClientSetup {
         // п. 4.85: у каждого голоса Хора своя модель и свой окрас; нота — только частицы
         event.registerEntityRenderer(Reg.CHOIR_SINGER.get(), ctx -> new BossGeoRenderer<arcanum.boss.ChoirSinger>(ctx, "choir_silencer",
                 "choir_silencer", 1.35f, 0.5f).textures("choir_silencer", "choir_herald", "choir_healer").skinBy(e -> e.voice().ordinal())
-                .modelBy(e -> e.voice().model()).translucent(e -> 0xF0FFFFFF));
+                .modelBy(e -> e.voice().model()).translucent(e -> 0xF0FFFFFF).lean(16));
         event.registerEntityRenderer(Reg.CHOIR_NOTE.get(), net.minecraft.client.renderer.entity.NoopRenderer::new);
         event.registerEntityRenderer(Reg.THROWN_SPEAR.get(), ThrownSpearRenderer::new); // п. 4.111
         event.registerEntityRenderer(Reg.WEAVER_SHUTTLE.get(), net.minecraft.client.renderer.entity.NoopRenderer::new);
         event.registerEntityRenderer(Reg.WORLD_WEAVER.get(), ctx -> new BossGeoRenderer<arcanum.boss.WorldWeaver>(ctx, "world_weaver",
-                "world_weaver", 1.65f, 1.0f).translucent(e -> 0xE8FFFFFF).hideWhen(arcanum.boss.WorldWeaver::shuttleOut, "shuttle"));
+                "world_weaver", 1.65f, 1.0f).translucent(e -> 0xE8FFFFFF).hideWhen(arcanum.boss.WorldWeaver::shuttleOut, "shuttle").lean(13));
         event.registerBlockEntityRenderer(Reg.AURAL_STAND_BE.get(), AuralStandRenderer::new);
         event.registerBlockEntityRenderer(Reg.PEDESTAL_BE.get(), PedestalRenderer::new);
         event.registerBlockEntityRenderer(Reg.LOCK_PEDESTAL_BE.get(), LockPedestalRenderer::new);

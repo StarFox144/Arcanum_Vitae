@@ -643,7 +643,7 @@ public class SlimeDaughter extends SlimeMaiden {
     @Override
     public void tick() {
         super.tick();
-        if (!(level() instanceof ServerLevel level) || !isAlive()) return;
+        if (!(level() instanceof ServerLevel level) || !isAlive() || arising()) return;
         if (!lanes.isEmpty()) tickLanes(level);
         if (!zones.isEmpty()) tickZones(level);
         if (!rings.isEmpty()) tickRings(level);
@@ -655,6 +655,57 @@ public class SlimeDaughter extends SlimeMaiden {
                 heal(10f);
                 level.sendParticles(ParticleTypes.HEART, getX(), getY() + 1.8, getZ(), 1, 0.2, 0.2, 0.2, 0);
             }
+        }
+    }
+
+    /** Кадры появления (п. 4.118): поднимается из лужи и показывает своё — кислоту, трясину или выводок. */
+    @Override
+    protected void arising(ServerLevel level, int t) {
+        bar.setProgress(Math.min(1f, (t + 1f) / BossStage.ARISE.get("slime_daughter")));
+        if (t == 0) level.playSound(null, blockPosition(), arcanum.core.Reg.sfx("entity.slime_daughter.arise"), SoundSource.HOSTILE, 1.6f, 1f);
+        if (t < 14 && t % 3 == 0) {
+            level.sendParticles(ParticleTypes.ITEM_SLIME, getX(), getY() + 0.15, getZ(), 6, 0.7, 0.05, 0.7, 0.08);
+            Fx.send(level, Fx.Kind.WAVE, position().add(0, 0.1, 0), new Vec3(1.9 - t * 0.1, 0, 0), kind().color, 1f);
+        }
+        if (t == 7) Fx.send(level, Fx.Kind.SPLASH, position().add(0, 0.6, 0), Vec3.ZERO, kind().color, 1.4f);
+        if (t == 23) {
+            Vec3 c = position().add(0, getBbHeight() * 0.6, 0);
+            Fx.send(level, Fx.Kind.SPLASH, c, Vec3.ZERO, kind().color, 1.8f);
+            Fx.send(level, Fx.Kind.WAVE, position().add(0, 0.1, 0), new Vec3(2.4, 0, 0), kind().color, kind() == Kind.MIRE ? 1.3f : 1f);
+            BossStage.motes(level, c, kind().color, 14, 0.7, 0.06);
+        }
+    }
+
+    /** Кадры гибели: Едкая вскипает и лопается, Тинная уходит в трясину, Плодящая отпускает огоньки выводка. */
+    @Override
+    protected void dying(ServerLevel level, int t) {
+        Vec3 c = position().add(0, getBbHeight() * 0.6, 0);
+        int fall = BossStage.at(1.3);
+        if (t == 1) Fx.send(level, Fx.Kind.SPLASH, c, Vec3.ZERO, kind().color, 1.1f);
+        if (t < fall && t % 3 == 0) {
+            BossStage.motes(level, c, kind().color, 3, 0.35, 0.05);
+            level.sendParticles(ParticleTypes.ITEM_SLIME, getX(), getY() + 1.0, getZ(), 4, 0.4, 0.6, 0.4, 0.05);
+        }
+        switch (kind()) {
+            case CAUSTIC -> {
+                if (t == BossStage.at(0.5) || t == BossStage.at(0.8) || t == BossStage.at(1.05)) { // вскипает
+                    Fx.send(level, Fx.Kind.SPLASH, c.add(random.nextGaussian() * 0.3, random.nextGaussian() * 0.3, random.nextGaussian() * 0.3), Vec3.ZERO, kind().color, 0.8f);
+                    level.playSound(null, blockPosition(), SoundEvents.BREWING_STAND_BREW, SoundSource.HOSTILE, 1.2f, 1.5f);
+                }
+            }
+            case MIRE -> {
+                if (t < fall && t % 6 == 2) Fx.send(level, Fx.Kind.WAVE, position().add(0, 0.1, 0), new Vec3(1.2 + t * 0.05, 0, 0), kind().color, 1.3f);
+            }
+            case BROOD -> {
+                if (t >= BossStage.at(0.6) && t < fall + 8 && t % 3 == 0) { // выводок отпущен: огоньки уходят вверх
+                    level.sendParticles(net.minecraft.core.particles.ColorParticleOption.create(arcanum.core.Reg.GLOW_FX.get(), 0xE0FFB8E0), c.x, c.y, c.z, 0, 0.1 * random.nextGaussian(), 0.9, 0.1 * random.nextGaussian(), 0.16);
+                }
+            }
+        }
+        if (t == fall) {
+            BossStage.finale(level, this, kind().color, 0.8f);
+            if (kind() == Kind.CAUSTIC) Fx.send(level, Fx.Kind.GEYSER, position(), Vec3.ZERO, kind().color, 2.6f);
+            Fx.send(level, Fx.Kind.SPLASH, position().add(0, 0.6, 0), Vec3.ZERO, kind().color, 1.8f);
         }
     }
 

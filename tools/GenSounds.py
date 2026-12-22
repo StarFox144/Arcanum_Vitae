@@ -2347,6 +2347,78 @@ def s_weaver_roar(rng):
     return finish(mix(*parts), 0.95, 0.45, room=2.4)
 
 
+# ---------- Появление боссов (п. 4.118): по кадрам сцены «arise» (tools/boss_stages.py), рёв и зов — отдельно, из кода ----------
+
+@sfx("entity.threshold_guardian.arise")
+def s_guardian_arise(rng):
+    """Груда камней гудит, ядро вспыхивает (0.55), девять камней щёлкают в арку, портал раскрывается, встаёт — топот (2.4)."""
+    n = int(0.75 * SR)
+    hum = (tone_sweep(0.75, 38, 110) + 0.4 * tone_sweep(0.75, 76, 221)) * curve(n, [(0, 0), (0.7, 1), (0.8, 1), (1, 0)])
+    parts = [(hum, 0, 0.6), (fm_bell(110, 2.4, 2.2, 1.5, 0.9), 0.55, 0.45), (thud(0.6, 90, 34), 0.55, 0.8),
+             (stone_grind(1.5, rng, 80, 900) * curve(int(1.5 * SR), [(0, 0), (0.2, 1), (0.8, 0.8), (1, 0)]), 0.55, 0.25)]
+    for k in range(9):  # камень встал на место: стук и чуть выше тоном, замковый — звоном
+        t = 0.98 + 0.125 * k
+        parts += [(thud(0.35, 120 + 9 * k, 55), t, 0.55), (crackle(0.2, rng, 5, 900, 4500, 0.1), t, 0.35)]
+    parts += [(glass(330, 1.6, rng, 0.7), 1.98, 0.3), (whoosh(0.9, rng, 180, 2600), 1.5, 0.3),
+              (stone_grind(0.8, rng, 50, 500) * curve(int(0.8 * SR), [(0, 0), (0.4, 1), (1, 0)]), 1.7, 0.6), (thud(0.9, 62, 24), 2.4, 1.3),
+              (crackle(0.6, rng, 16, 700, 4000, 0.3), 2.41, 0.5)]
+    return finish(mix(*parts), 0.95, 0.35, room=2.0)
+
+
+@sfx("entity.mother_of_slime.arise")
+def s_mother_arise(rng):
+    """Лужа закипает, бьёт столбом (0.5), столб оседает в тело и юбку (1.2) — и тихая колыбельная, пока открываются глаза."""
+    boil = bubbles(0.7, rng, 16, 140, 480, (0.04, 0.12))
+    boil = boil * curve(len(boil), [(0, 0.2), (0.8, 1), (1, 0.6)])
+    hum = jelly_voice(1.3, rng, melody((60, 64, 67, 69), [0.25, 0.25, 0.25, 0.25]), [(0, "u"), (0.6, "o"), (1, "a")],
+                      env=[(0, 0), (0.2, 0.7), (0.8, 1), (1, 0)])
+    return finish(mix((boil, 0, 0.6), (whoosh(0.9, rng, 160, 1800, env=((0, 0), (0.25, 1), (1, 0))), 0.42, 0.55), (thud(0.6, 110, 42), 0.5, 0.7),
+                      (squelch(0.6, rng, 160, 1500, 1.0), 0.5, 0.5), (squelch(0.7, rng, 110, 1000, 1.0), 1.12, 0.7), (thud(0.5, 80, 36), 1.2, 0.8),
+                      (bubbles(1.2, rng, 14, 220, 700), 1.3, 0.35), (hum, 1.25, 0.6)), 0.9, 0.42, room=2.2)
+
+
+@sfx("entity.slime_daughter.arise")
+def s_daughter_arise(rng):
+    """Выныривает из лужи: бульк, хлопок, капли — и озорной смешок."""
+    parts = [(bubbles(0.4, rng, 9, 260, 700), 0, 0.5), (bubble(210, 0.22, 1.6), 0.3, 0.9), (squelch(0.4, rng, 220, 1900, 1.0), 0.33, 0.7),
+             (bubbles(0.6, rng, 8, 500, 1200, (0.02, 0.05)), 0.5, 0.35)]
+    for k, f in enumerate((700, 780, 700)):
+        parts.append((jelly_voice(0.15, rng, [(0, f), (0.4, f * 1.15), (1, f * 0.92)], [(0, "e"), (1, "a")], size=0.72, breath=0.3,
+                                  env=[(0, 0), (0.2, 1), (1, 0)]), 1.08 + 0.16 * k, 0.6))
+    return finish(mix(*parts), 0.8, 0.32, room=1.4)
+
+
+@sfx("entity.choir_singer.arise")
+def s_choir_arise(rng):
+    """Свет сходит с высоты тонкой нотой, вырастающей в аккорд; крылья распахиваются (1.1), предмет вспыхивает звоном (1.65)."""
+    thin = chorus(1.25, rng, (81, 88), [(0, "u"), (1, "o")], size=0.85, env=[(0, 0), (0.6, 0.5), (0.95, 1), (1, 0)])
+    full = chorus(1.7, rng, (57, 64, 69, 73, 76), [(0, "o"), (0.2, "a"), (1, "o")], size=0.92, env=[(0, 0), (0.12, 1), (0.6, 0.7), (1, 0)])
+    flap = mix((whoosh(0.35, rng, 300, 1400), 0, 1.0), (whoosh(0.5, rng, 900, 260), 0.16, 0.7))
+    return finish(mix((thin, 0, 0.5), (flap, 0.95, 0.5), (full, 1.05, 0.8), (glass(1320, 1.2, rng, 0.5), 1.65, 0.3)), 0.8, 0.6, room=3.0)
+
+
+@sfx("entity.world_weaver.arise")
+def s_weaver_arise(rng):
+    """Нить падает с неба и свивается: щипки всё чаще и ниже — удар (1.3); станок раскатывается трещоткой, струны встают
+    арпеджио, веретёна нимба звенят (2.8)."""
+    parts = [(whoosh(1.4, rng, 4000, 300, env=((0, 0), (0.85, 1), (1, 0))), 0, 0.45)]
+    t, k = 0.0, 0
+    while t < 1.25:
+        parts.append((pluck(midi(93 - 2 * k), 0.5, rng, 0.9, 0.2), t, 0.22 + 0.012 * k))
+        t += max(0.045, 0.16 * 0.9 ** k)
+        k += 1
+    parts += [(thud(0.9, 70, 26), 1.3, 1.1), (fm_bell(midi(38), 2.4, 2.0, 1.41, 1.0), 1.3, 0.45)]
+    for i in range(9):  # трещотка станка
+        parts.append((clank(520 + 25 * i, rng, 0.12, 0.05), 1.58 + 0.05 * i, 0.22))
+    for i, m in enumerate((50, 57, 62, 65, 69, 74, 77, 81)):  # струны основы
+        parts.append((pluck(midi(m), 1.5, rng, 0.8, 0.6), 2.0 + 0.055 * i, 0.32))
+    for i in range(5):
+        parts.append((glass(midi(86 + (0, 3, 7, 3, 0)[i]), 1.0, rng, 0.5), 2.62 + 0.06 * i, 0.16))
+    drone = voice(1.6, rng, [(0, 48), (1, 66)], [(0, "u"), (1, "o")], size=2.5, oq=0.62, breath=0.3, nasal=0.5, env=[(0, 0), (0.7, 1), (1, 0)])
+    parts.append((drone, 1.35, 0.4))
+    return finish(mix(*parts), 0.92, 0.48, room=2.4)
+
+
 # ---------- Голоса прежних существ (п. 4.101): те же события, но живое горло вместо пилы с фильтром ----------
 
 def flutter(dur, rng, rate=28, lo=900, hi=3200):
@@ -2789,6 +2861,11 @@ SUBTITLES = {
     "entity.slime_daughter.ambient": ("Дочь хихикает", "Daughter giggles"),
     "entity.slime_daughter.hurt": ("Дочь взвизгивает", "Daughter yelps"),
     "entity.slime_daughter.death": ("Дочь растекается", "Daughter dissolves"),
+    "entity.threshold_guardian.arise": ("Камни складываются в Стража", "Stones assemble into the Guardian"),
+    "entity.mother_of_slime.arise": ("Матерь поднимается из лужи", "The Mother rises from the pool"),
+    "entity.slime_daughter.arise": ("Дочь выныривает", "A daughter surfaces"),
+    "entity.choir_singer.arise": ("Голос сходит со светом", "A voice descends in light"),
+    "entity.world_weaver.arise": ("Ткач сплетается из нити", "The Weaver spins out of a thread"),
     "entity.choir_singer.ambient": ("Хор поёт", "Choir sings"),
     "entity.choir_singer.hurt": ("Голос срывается", "Voice breaks"),
     "entity.choir_singer.death": ("Голос гаснет", "Voice fades"),

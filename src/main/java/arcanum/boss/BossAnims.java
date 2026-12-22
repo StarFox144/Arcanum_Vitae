@@ -22,7 +22,8 @@ import java.util.Map;
  *       дирижирование хором (запускает клиент, пока существо стоит без дела);</li>
  *   <li>{@code react} — вздрагивание при ударе (клиент, по hurtTime).</li>
  * </ul>
- * В ярости (здоровье ниже {@link #RAGE_HEALTH}) всё на треть быстрее; смерть — быстрее, чтобы уложиться в 20 тиков.
+ * В ярости (здоровье ниже {@link #RAGE_HEALTH}) всё на треть быстрее; смерть — быстрее, чтобы уложиться в 20 тиков; у
+ * боссов смерть и появление — своей длины и по ступеням ({@link BossStage}, п. 4.118).
  */
 public final class BossAnims {
     private BossAnims() {}
@@ -79,7 +80,7 @@ public final class BossAnims {
                     "bubble", "tendril", "lure", "geyser", "phase"), List.of("preen", "cradle", "twirl"))),
             Map.entry("slime_bubble", new Spec(false, List.of(), List.of())),
             Map.entry("slime_tendril", new Spec(false, List.of("rise", "slam", "sink"), List.of())),
-            // п. 4.83: у каждой дочери своя модель; ключи анимаций у них общие — см. ANIM_PREFIX
+            // п. 4.83: у каждой дочери своя модель; ключи анимаций у них общие — см. BossMotion.ANIM_PREFIX
             Map.entry("slime_daughter_caustic", new Spec(true, List.of("lash", "cast", "leap", "slam", "rain", "twirl"), List.of("preen"))),
             Map.entry("slime_daughter_mire", new Spec(true, List.of("lash", "cast", "leap", "slam", "rain", "twirl"), List.of("preen"))),
             Map.entry("slime_daughter_brood", new Spec(true, List.of("lash", "cast", "leap", "slam", "rain", "twirl"), List.of("preen"))),
@@ -89,7 +90,7 @@ public final class BossAnims {
             Map.entry("choir_herald", new Spec(false, List.of("cast", "note", "call", "chorus", "rise", "volley", "song", "toll"), List.of("hymn"))),
             Map.entry("choir_healer", new Spec(false, List.of("cast", "note", "call", "chorus", "rise", "volley", "song", "toll"), List.of("hymn"))),
             // п. 4.87: челнок, петля, полосы Основы, разрыв, рёв на смене фазы
-            Map.entry("world_weaver", new Spec(false, List.of("whip", "weave", "throw", "snare", "warp", "rend", "roar", "reel", "canopy", "needles"), List.of("spin"))),
+            Map.entry("world_weaver", new Spec(false, List.of("whip", "weave", "throw", "snare", "warp", "rend", "roar", "reel", "canopy", "needles", "stagger"), List.of("spin"))),
             Map.entry("corrupted_beast", new Spec(true, List.of("attack", "pounce", "claw"), List.of("howl", "sniff", "snarl", "scratch"))),
             Map.entry("whisperer", new Spec(true, List.of("attack", "rake", "curse", "appear"), List.of("whisper", "beckon", "twitch"))),
             Map.entry("tumor", new Spec(false, List.of("spawn", "quiver", "lash"), List.of("gulp", "peer", "burp"), List.of("grow"))),
@@ -199,19 +200,9 @@ public final class BossAnims {
         }
     }
 
-    /**
-     * Модели с общими ключами анимаций (GenGeo ANIM_PREFIX): у трёх дочерей Матери — «animation.slime_daughter.*», каждая
-     * в файле своей модели. Контроллеры тогда не зависят от вида дочери (вид приходит с данными сущности позже).
-     */
-    public static final Map<String, String> ANIM_PREFIX = Map.ofEntries(Map.entry("slime_daughter_caustic", "slime_daughter"),
-            Map.entry("slime_daughter_mire", "slime_daughter"), Map.entry("slime_daughter_brood", "slime_daughter"),
-            Map.entry("choir_silencer", "choir_singer"), Map.entry("choir_herald", "choir_singer"), Map.entry("choir_healer", "choir_singer"),
-            Map.entry("golem_straw", "golem"), Map.entry("golem_clay", "golem"), Map.entry("golem_wood", "golem"), Map.entry("golem_stone", "golem"),
-            Map.entry("golem_iron", "golem"), Map.entry("golem_starsilver", "golem"), Map.entry("golem_ether_steel", "golem"));
-
     /** Имя в ключах анимаций модели: «animation.<имя>.<анимация>». */
     public static String animName(String model) {
-        return ANIM_PREFIX.getOrDefault(model, model);
+        return arcanum.boss.logic.BossMotion.animName(model);
     }
 
     /** Вариант существа по UUID (окрас, рога, размер): одинаково на сервере и клиенте, в мире не хранится. */
@@ -237,12 +228,19 @@ public final class BossAnims {
         for (String p : spec.poses()) poses.put(p, RawAnimation.begin().thenPlay(prefix + p + "_in").thenLoop(prefix + p));
         boolean flyer = FLYERS.contains(name);
         RawAnimation run = GAITS.containsKey(name) && GAITS.get(name).runAt() > 0 ? RawAnimation.begin().thenLoop(prefix + "run") : walk;
+        // п. 4.118: боссы гибнут и появляются по ступеням (BossStage)
+        boolean staged = boss instanceof BossStage.Staged;
+        RawAnimation arise = BossStage.ARISE.containsKey(animName(name)) ? RawAnimation.begin().thenPlayAndHold(prefix + "arise") : idle;
         Motion motion = new Motion();
         AnimationController<T> main = new Paced<>(boss, "main", 5, state -> {
             Gait gait = GAITS.get(boss instanceof Posed p ? p.gait(name) : name);
             motion.update(boss, gait);
             motion.moving = false;
             if (boss.isDeadOrDying()) return state.setAndContinue(death);
+            if (boss instanceof BossStage.Staged s) {
+                state.getController().transitionLength(s.arising() ? 0 : arcanum.boss.logic.BossMotion.BLEND); // первый кадр появления — сразу, без перехода из покоя
+                if (s.arising()) return state.setAndContinue(s.arrival() == 1 ? arise : idle);
+            }
             if (boss instanceof Posed posed && posed.pose() != null && poses.containsKey(posed.pose()))
                 return state.setAndContinue(poses.get(posed.pose()));
             motion.moving = state.isMoving();
@@ -256,10 +254,13 @@ public final class BossAnims {
             return state.setAndContinue(!motion.moving ? idle : motion.running ? run : walk);
         });
         AnimationController<T> amb = new AnimationController<>(boss, "ambient", 0, state -> state.setAndContinue(ambient));
-        AnimationController<T> action = new AnimationController<>(boss, ACTION, 3, state -> PlayState.STOP);
+        // гибель и появление обрывают начатый удар и вздрагивание: иначе они держали бы свои кости до конца
+        AnimationController.AnimationStateHandler<T> cut = state -> !staged || !boss.isDeadOrDying() && !((BossStage.Staged) boss).arising()
+                ? state.getController().isPlayingTriggeredAnimation() ? PlayState.CONTINUE : PlayState.STOP : PlayState.STOP;
+        AnimationController<T> action = new AnimationController<>(boss, ACTION, 3, cut).receiveTriggeredAnimations();
         for (String a : spec.actions()) action.triggerableAnim(a, RawAnimation.begin().thenPlay(prefix + a));
         for (String a : spec.fidgets()) action.triggerableAnim(a, RawAnimation.begin().thenPlay(prefix + a));
-        AnimationController<T> react = new AnimationController<>(boss, REACT, 1, state -> PlayState.STOP);
+        AnimationController<T> react = new AnimationController<>(boss, REACT, 1, cut).receiveTriggeredAnimations();
         react.triggerableAnim("hurt", RawAnimation.begin().thenPlay(prefix + "hurt"));
         main.setAnimationSpeedHandler(e -> {
             if (e.isDeadOrDying()) return speed(e);
@@ -268,13 +269,17 @@ public final class BossAnims {
             return motion.moving && gait != null ? pace(gait, motion.v, motion.running, e.getScale() * (e.isBaby() ? 0.55 : 1)) : speed(e);
         });
         action.setAnimationSpeedHandler(BossAnims::speed);
-        controllers.add(main, amb);
+        // у боссов ambient — первым: общих костей с покоем и ходьбой у них нет (сверяет DataTest), а сцены гибели и появления
+        // ведут и то, чем обычно занят ambient, — подол, арку, станок, нимб
+        if (staged) controllers.add(amb, main);
+        else controllers.add(main, amb);
         if (extra != null) controllers.add(extra);
         controllers.add(action, react);
     }
 
     static double speed(LivingEntity boss) {
-        if (boss.isDeadOrDying()) return 1.4;
+        if (boss.isDeadOrDying()) return boss instanceof BossStage.Staged ? 1.0 : 1.4;
+        if (boss instanceof BossStage.Staged s && s.arising()) return 1.0;
         if (boss instanceof Posed p && p.pace() > 0) return p.pace();
         return boss.getHealth() < boss.getMaxHealth() * RAGE_HEALTH ? 1.35 : 1.0;
     }

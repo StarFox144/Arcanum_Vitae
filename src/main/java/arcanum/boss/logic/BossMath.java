@@ -624,4 +624,16 @@ public final class BossMath {
         double a = 2 * Math.PI * i / RUNE_COUNT;
         return new int[]{(int) Math.round(Math.cos(a) * RUNE_RING), (int) Math.round(Math.sin(a) * RUNE_RING)};
     }
+
+    /**
+     * Углы (x, y, z) поворота, заданного кватернионом, в порядке ZYX, как у костей GeckoLib (п. 4.118). Своё разложение: у JOML
+     * ошибка в углах, когда поворот вокруг вертикали больше прямого, а ровно на 90° (лепестки по бокам юбки) x и z
+     * неразличимы — тогда z остаётся прежним ({@code keep}).
+     */
+    public static double[] angles(double x, double y, double z, double w, double keep) {
+        double r00 = 1 - 2 * (y * y + z * z), r10 = 2 * (x * y + w * z), r20 = 2 * (x * z - w * y), r21 = 2 * (y * z + w * x), r22 = 1 - 2 * (x * x + y * y);
+        if (Math.hypot(r21, r22) > 2e-3) return new double[]{Math.atan2(r21, r22), Math.asin(Math.max(-1, Math.min(1, -r20))), Math.atan2(r10, r00)};
+        double r01 = 2 * (x * y - w * z), r11 = 1 - 2 * (x * x + z * z);
+        return r20 < 0 ? new double[]{keep + Math.atan2(r01, r11), Math.PI / 2, keep} : new double[]{-keep + Math.atan2(-r01, r11), -Math.PI / 2, keep};
+    }
 }

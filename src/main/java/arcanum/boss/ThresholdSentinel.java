@@ -25,7 +25,7 @@ import net.minecraft.world.level.Level;
  * двое. Пока привратник жив и рядом со Стражем, связь забирает часть урона по Стражу. Ударенный спереди иногда
  * поднимает щит — полторы секунды урон спереди вдвое меньше.
  */
-public class ThresholdSentinel extends Monster implements Construct, GeoEntity {
+public class ThresholdSentinel extends Monster implements Construct, BossStage.Staged, GeoEntity {
     // ---------- GeckoLib (п. 4.50): анимации — BossAnims, ключевые кадры — tools/GenGeo.py ----------
     private final AnimatableInstanceCache geoCache = GeckoLibUtil.createInstanceCache(this);
 
@@ -120,6 +120,26 @@ public class ThresholdSentinel extends Monster implements Construct, GeoEntity {
     @Override
     public int attackAnimationTick() {
         return attackAnim;
+    }
+
+    /** Гибель по ступеням (п. 4.118): колено, копьё в пол — и рассыпается. */
+    @Override
+    protected void tickDeath() {
+        BossStage.tickDeath(this, "threshold_sentinel", (level, t) -> {
+            var stone = new net.minecraft.core.particles.BlockParticleOption(net.minecraft.core.particles.ParticleTypes.BLOCK,
+                    net.minecraft.world.level.block.Blocks.DEEPSLATE_TILES.defaultBlockState());
+            if (t == BossStage.at(0.25)) level.sendParticles(stone, getX(), getY() + 0.1, getZ(), 14, 0.4, 0.05, 0.4, 0.05);
+            if (t == BossStage.at(0.8)) {
+                arcanum.core.Fx.send(level, arcanum.core.Fx.Kind.SHATTER, position(), net.minecraft.world.phys.Vec3.ZERO, ThresholdGuardian.VIOLET, 1.3f);
+                level.sendParticles(stone, getX(), getY() + 0.7, getZ(), 30, 0.45, 0.5, 0.45, 0.12);
+            }
+            if (t > BossStage.at(0.8) && t % 2 == 0) BossStage.motes(level, position().add(0, 0.4, 0), 0xC090FF, 3, 0.4, 0.04);
+        });
+    }
+
+    @Override
+    public boolean isPickable() {
+        return super.isPickable() && !isDeadOrDying();
     }
 
     @Override

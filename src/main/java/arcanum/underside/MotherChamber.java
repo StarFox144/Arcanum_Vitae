@@ -296,8 +296,7 @@ public final class MotherChamber {
         m.moveTo(cradle.getX() + 0.5, cradle.getY() - 1, cradle.getZ() + 3.5, 0f, 0f); // на нижней ступени трона
         m.scaleHealth(level);
         level.addFreshEntity(m);
-        BossAnims.play(m, "rise");
-        level.playSound(null, cradle, SoundEvents.WARDEN_EMERGE, SoundSource.HOSTILE, 1.2f, 1.4f);
+        m.arise(); // п. 4.118: из лужи — столб, из столба — Матерь
         level.playSound(null, cradle, SoundEvents.SLIME_BLOCK_FALL, SoundSource.HOSTILE, 2f, 0.4f);
         level.sendParticles(net.minecraft.core.particles.ParticleTypes.ITEM_SLIME, cradle.getX() + 0.5, cradle.getY() + 1, cradle.getZ() + 0.5, 80, 1, 1, 1, 0.2);
         for (Player p : level.getEntitiesOfClass(Player.class, new AABB(hall).inflate(32))) {

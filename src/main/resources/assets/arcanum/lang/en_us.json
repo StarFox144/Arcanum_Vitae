@@ -1771,5 +1771,11 @@
   "research.arcanum.basics.far_beasts.desc": "Every corner of the world raises its own beasts.",
   "journal.arcanum.basics.far_beasts.1": "In the honey forests, where the crowns are golden and amber runs down the trunks, lives the Honey Bruin, a big peaceful beast. Leave its cubs alone: an adult rears up, roars and hurls a lump of sticky honey at the offender, and its paw strikes hard enough to throw you back. Bruins raid bee nests; offer one a honey bottle and it softens and shares its honeycomb.",
   "journal.arcanum.basics.far_beasts.2": "In deserts and badlands the Sun Scarab rolls its glowing ball. It sleeps at night; by day it charges and strikes with its horn, and whoever looks at the ball when it flares goes blind. Frost Stags graze in the snows: their breath chills to the bone, water freezes under their hooves and their antlers strike at a run. Both can be lured with treats: the scarab with glowstone dust, the stag with sweet berries.",
-  "journal.arcanum.basics.far_beasts.3": "Mist Herons wander by rivers and swamps. They are shy and take off unless you sneak up. Whoever offers a heron a fish receives its blessing: water breathing and a swimmer's grace. In night forests the Moon Lynx hunts: in the dark it is nearly invisible and strikes twice as hard from ambush. It cannot stand light: carry a torch and it shows itself and slinks back into shadow."
+  "journal.arcanum.basics.far_beasts.3": "Mist Herons wander by rivers and swamps. They are shy and take off unless you sneak up. Whoever offers a heron a fish receives its blessing: water breathing and a swimmer's grace. In night forests the Moon Lynx hunts: in the dark it is nearly invisible and strikes twice as hard from ambush. It cannot stand light: carry a torch and it shows itself and slinks back into shadow.",
+
+  "subtitles.arcanum.entity.threshold_guardian.arise": "Stones assemble into the Guardian",
+  "subtitles.arcanum.entity.mother_of_slime.arise": "The Mother rises from the pool",
+  "subtitles.arcanum.entity.slime_daughter.arise": "A daughter surfaces",
+  "subtitles.arcanum.entity.choir_singer.arise": "A voice descends in light",
+  "subtitles.arcanum.entity.world_weaver.arise": "The Weaver spins out of a thread"
 }

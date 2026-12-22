@@ -44,7 +44,8 @@ public final class RitualEffects {
         }
         if (GREAT_RITUAL.equals(effect)) {
             if (refuse(level, center) != null) return refuse(level, center);
-            arcanum.underside.WorldHeart.summonWeaver(level, center.below());
+            var weaver = arcanum.underside.WorldHeart.summonWeaver(level, center.below());
+            if (weaver != null) weaver.arise(); // п. 4.118: сплетается из нити, упавшей с неба
             return Component.translatable("message.arcanum.ritual.weaver_summoned");
         }
         return Component.literal(effect.toString());

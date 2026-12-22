@@ -719,7 +719,7 @@
           ]
         },
         "9×9 rooms of **Steadfast Masonry**. Traps with runes in the floor, treasuries in dead ends and puzzles: **\"Silence\"**, **\"Essence Lock\"** (crystals of two essences and a link between them) and **\"Hall of Mirrors\"** (prisms guide a beam to the Receiver).",
-        "The farthest room is an arena with the **Labyrinth Heart**, which wakes a boss. The Key remembers its labyrinth; an hour after it is cleared, it finds a new one.",
+        "The farthest room is an arena with the **Labyrinth Heart**, which wakes a boss. While the boss is still taking shape it cannot be hurt and does not attack, so you have time to step back. The Key remembers its labyrinth; an hour after it is cleared, it finds a new one.",
         {
           "tip": "Died in the Underside? Your things wait in a Chest of Losses by the entrance, and the Key stays with you."
         }

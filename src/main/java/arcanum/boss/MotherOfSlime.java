@@ -282,7 +282,7 @@ public class MotherOfSlime extends SlimeMaiden implements Echo {
     @Override
     public void tick() {
         super.tick();
-        if (!(level() instanceof ServerLevel level) || !isAlive()) return;
+        if (!(level() instanceof ServerLevel level) || !isAlive() || arising()) return;
         tickPhase(level);
         tickHold(level);
         tickMelt(level);
@@ -896,6 +896,49 @@ public class MotherOfSlime extends SlimeMaiden implements Echo {
         boolean hurt = super.hurt(source, amount);
         if (hurt && held != null) heldDamage += Math.max(0, before - getHealth());
         return hurt;
+    }
+
+    /** Кадры появления (п. 4.118): лужа закипает, из неё встаёт столб, из столба — она; руки раскрываются — всплеск. */
+    @Override
+    protected void arising(ServerLevel level, int t) {
+        bar.setProgress(Math.min(1f, (t + 1f) / BossStage.ARISE.get("mother_of_slime")));
+        if (t == 0) level.playSound(null, blockPosition(), arcanum.core.Reg.sfx("entity.mother_of_slime.arise"), SoundSource.HOSTILE, 2f, 1f);
+        if (t < 24 && t % 3 == 0) {
+            level.sendParticles(ParticleTypes.ITEM_SLIME, getX(), getY() + 0.2, getZ(), 8, 1.0, 0.1, 1.0, 0.1);
+            Fx.send(level, Fx.Kind.WAVE, position().add(0, 0.1, 0), new Vec3(2.8 - t * 0.09, 0, 0), JELLY, 1f); // студень стягивается к середине
+        }
+        if (t == 10) Fx.send(level, Fx.Kind.GEYSER, position(), Vec3.ZERO, JELLY, 3f);
+        if (t == 24) Fx.send(level, Fx.Kind.SPLASH, position().add(0, 1.6, 0), Vec3.ZERO, JELLY, 1.8f);
+        if (t > 24 && t % 3 == 0) BossStage.motes(level, position().add(0, 1.8, 0), t % 2 == 0 ? PINK : JELLY, 4, 0.8, 0.03);
+        if (t == 42) {
+            Fx.send(level, Fx.Kind.SPLASH, position().add(0, 2.4, 0), Vec3.ZERO, PINK, 2.2f);
+            for (double r : new double[]{1.8, 3.0, 4.2}) Fx.send(level, Fx.Kind.WAVE, position().add(0, 0.1, 0), new Vec3(r, 0, 0), PINK, 1.2f);
+            level.playSound(null, blockPosition(), arcanum.core.Reg.sfx("entity.mother_of_slime.call"), SoundSource.HOSTILE, 1.6f, 1f);
+        }
+    }
+
+    /** Кадры гибели: вскрик, сердце гаснет огоньками, подол расползается кругами — и она стекает в лужу. */
+    @Override
+    protected void dying(ServerLevel level, int t) {
+        int fall = BossStage.at(2.35);
+        Vec3 chest = position().add(0, getBbHeight() * 0.62, 0);
+        if (t == 1) Fx.send(level, Fx.Kind.SPLASH, chest, Vec3.ZERO, PINK, 1.6f);
+        if (t < fall && t % 3 == 0) {
+            BossStage.motes(level, chest, PINK, 3, 0.3, 0.05);
+            level.sendParticles(ParticleTypes.ITEM_SLIME, getX(), getY() + 1.4, getZ(), 5, 0.6, 0.9, 0.6, 0.05);
+        }
+        if (t == BossStage.at(1.2)) {
+            Fx.send(level, Fx.Kind.WAVE, position().add(0, 0.1, 0), new Vec3(1.8, 0, 0), JELLY, 1f);
+            level.playSound(null, blockPosition(), SoundEvents.SLIME_SQUISH, SoundSource.HOSTILE, 2f, 0.4f);
+        }
+        if (t == BossStage.at(1.7)) Fx.send(level, Fx.Kind.WAVE, position().add(0, 0.1, 0), new Vec3(2.6, 0, 0), JELLY, 1f);
+        if (t == BossStage.at(2.05)) Fx.send(level, Fx.Kind.WAVE, position().add(0, 0.1, 0), new Vec3(3.4, 0, 0), PINK, 1f);
+        if (t == fall) {
+            BossStage.finale(level, this, 0xB0FF80, 1.4f);
+            Fx.send(level, Fx.Kind.GEYSER, position(), Vec3.ZERO, JELLY, 4f);
+            Fx.send(level, Fx.Kind.SPLASH, position().add(0, 0.8, 0), Vec3.ZERO, PINK, 2.4f);
+        }
+        if (t > fall && t % 2 == 0) BossStage.motes(level, position().add(0, 0.3, 0), t % 4 == 0 ? PINK : JELLY, 4, 1.2, 0.04);
     }
 
     @Override

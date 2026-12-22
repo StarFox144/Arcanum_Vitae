@@ -78,7 +78,7 @@ import java.util.UUID;
  * полосы и разрывы тикают в {@link #tick()} — идут и у Ткача без ИИ (тесты, отладка).
  * Дроп — Нить Мироздания, достижение и финальная запись журнала.
  */
-public class WorldWeaver extends Monster implements ArenaBoss, GeoEntity {
+public class WorldWeaver extends Monster implements ArenaBoss, BossStage.Staged, GeoEntity {
     // ---------- GeckoLib (п. 4.50): анимации — BossAnims, ключевые кадры — tools/GenGeo.py ----------
     private final AnimatableInstanceCache geoCache = GeckoLibUtil.createInstanceCache(this);
 
@@ -201,6 +201,7 @@ public class WorldWeaver extends Monster implements ArenaBoss, GeoEntity {
     protected void defineSynchedData(net.minecraft.network.syncher.SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
         builder.define(SHUTTLE_OUT, false);
+        builder.define(ARRIVAL, 0);
     }
 
     public boolean shuttleOut() {
@@ -309,6 +310,7 @@ public class WorldWeaver extends Monster implements ArenaBoss, GeoEntity {
         noPhysics = true;
         setNoGravity(true);
         if (level() instanceof ServerLevel level && isAlive()) {
+            stage.tick(level, this::arising);
             tickHazards(level);
             if (tickCount % 10 == 0 && shuttleOut() && level.getEntitiesOfClass(WeaverShuttle.class, getBoundingBox().inflate(48), s -> s.thrownBy(this)).isEmpty()) {
                 setShuttleOut(false);
@@ -568,6 +570,7 @@ public class WorldWeaver extends Monster implements ArenaBoss, GeoEntity {
     /** Отбитый челнок вернулся в Ткача: урон мимо щита и 3 сек без плетения. */
     public void struckByShuttle(ServerLevel level, WeaverShuttle shuttle, @Nullable net.minecraft.world.entity.Entity by) {
         stagger = WeaverMath.STAGGER;
+        BossAnims.play(this, "stagger"); // п. 4.118: руки повисли, станок перекосился
         invulnerableTime = 0;
         piercing = true;
         hurt(damageSources().indirectMagic(shuttle, by), WeaverMath.SHUTTLE_REFLECT_DAMAGE);
@@ -1093,10 +1096,100 @@ public class WorldWeaver extends Monster implements ArenaBoss, GeoEntity {
         return hurt;
     }
 
+    // ---------- появление и гибель по ступеням (п. 4.118) ----------
+
+    private static final net.minecraft.network.syncher.EntityDataAccessor<Integer> ARRIVAL =
+            net.minecraft.network.syncher.SynchedEntityData.defineId(WorldWeaver.class, net.minecraft.network.syncher.EntityDataSerializers.INT);
+    private final BossStage.Arrival stage = new BossStage.Arrival(this, ARRIVAL, () -> "world_weaver");
+
+    /** Появиться на глазах у игроков: пока босс собирается, он неуязвим и не нападает. */
+    public void arise() {
+        arise(0);
+    }
+
+    /** То же, но сначала {@code wait} тиков босса ещё не видно. */
+    public void arise(int wait) {
+        stage.begin(wait);
+    }
+
+    @Override
+    public int arrival() {
+        return entityData.get(ARRIVAL);
+    }
+
+    @Override
+    protected boolean isImmobile() {
+        return super.isImmobile() || arising();
+    }
+
+    @Override
+    public boolean isInvulnerableTo(DamageSource source) {
+        return super.isInvulnerableTo(source) || arising() && !source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY);
+    }
+
+    @Override
+    public boolean isPickable() {
+        return super.isPickable() && !isDeadOrDying() && arrival() != 2;
+    }
+
+    @Override
+    protected void tickDeath() {
+        BossStage.tickDeath(this, "world_weaver", this::dying);
+    }
+
+    /** Кадры появления: с неба падает нить, вокруг неё свивается Ткач, раскатывается станок, руки выходят парами, вспыхивает нимб. */
+    private void arising(ServerLevel level, int t) {
+        Vec3 mid = position().add(0, getBbHeight() * 0.55, 0);
+        bar.setProgress(Math.min(1f, (t + 1f) / BossStage.ARISE.get("world_weaver")));
+        if (t == 0) level.playSound(null, blockPosition(), arcanum.core.Reg.sfx("entity.world_weaver.arise"), SoundSource.HOSTILE, 2.4f, 1f);
+        if (t < 28 && t % 4 == 0) Fx.send(level, Fx.Kind.RAY, position().add(0, 16, 0), new Vec3(0, -16, 0), GOLD, 1.0f);
+        if (t < 40) {
+            double a = t * 0.55, r = 2.6 * (1 - t / 48.0); // виток стягивается к середине
+            for (int k = 0; k < 2; k++) {
+                double b = a + Math.PI * k;
+                BossStage.motes(level, mid.add(Math.cos(b) * r, (t / 40.0 - 0.5) * 2.4, Math.sin(b) * r), GOLD, 2, 0.06, 0.005);
+            }
+        }
+        if (t == 26) Fx.send(level, Fx.Kind.HIT, mid, Vec3.directionFromRotation(0, yBodyRot).scale(-1), GOLD, 1.8f);
+        if (t == 36 || t == 44) level.playSound(null, blockPosition(), SoundEvents.CROSSBOW_QUICK_CHARGE_3.value(), SoundSource.HOSTILE, 1.8f, t == 36 ? 0.7f : 0.9f);
+        if (t == 56) {
+            Fx.send(level, Fx.Kind.CHORD, position(), GOLD, 2f);
+            for (double r : new double[]{2, 3.5, 5}) Fx.send(level, Fx.Kind.WAVE, position().add(0, 0.2, 0), new Vec3(r, 0, 0), GOLD, 1f);
+            level.playSound(null, blockPosition(), arcanum.core.Reg.sfx("entity.world_weaver.roar"), SoundSource.HOSTILE, 2f, 1f);
+        }
+    }
+
+    /** Кадры гибели: нити рвутся одна за другой, Ткач расплетается вихрем — и остаётся одна нить, уходящая в небо. */
+    private void dying(ServerLevel level, int t) {
+        Vec3 mid = position().add(0, getBbHeight() * 0.55, 0);
+        int end = BossStage.at(3.25);
+        if (t >= 2 && t <= 48 && t * 10 % 34 < 10) { // струна лопнула (в звуке гибели — каждые 0,17 с)
+            double a = random.nextDouble() * Math.PI * 2, up = random.nextDouble() * 0.9 - 0.2;
+            Vec3 dir = new Vec3(Math.cos(a), up, Math.sin(a)).scale(3 + random.nextDouble() * 3);
+            Fx.send(level, Fx.Kind.RAY, mid, dir, t % 3 == 0 ? 0xC090FF : GOLD, 0.35f);
+            level.sendParticles(ParticleTypes.ELECTRIC_SPARK, mid.x + dir.x * 0.6, mid.y + dir.y * 0.6, mid.z + dir.z * 0.6, 5, 0.15, 0.15, 0.15, 0.1);
+        }
+        if (t == 1 || t == BossStage.at(0.55) || t == BossStage.at(1.1)) Fx.send(level, Fx.Kind.HIT, mid, Vec3.directionFromRotation(0, yBodyRot).scale(-1), GOLD, 1.8f);
+        if (t >= BossStage.at(1.4) && t < end) { // расплетается: витки расходятся и поднимаются
+            double k = (t - BossStage.at(1.4)) / (double) (end - BossStage.at(1.4)), a = t * 0.7, r = 0.6 + 2.2 * k;
+            for (int i = 0; i < 3; i++) {
+                double b = a + Math.PI * 2 / 3 * i;
+                BossStage.motes(level, mid.add(Math.cos(b) * r, -1.2 + 3.4 * k, Math.sin(b) * r), i == 1 ? 0xC090FF : GOLD, 2, 0.08, 0.01);
+            }
+        }
+        if (t == end) {
+            BossStage.finale(level, this, 0xF8D860, 1.3f);
+            for (int i = 0; i < 3; i++) Fx.send(level, Fx.Kind.RAY, position().add(0, -1, 0), new Vec3(0, 24, 0), GOLD, 1.6f - 0.3f * i);
+            Fx.send(level, Fx.Kind.CHORD, mid, GOLD, 2.4f);
+        }
+        if (t > end) BossStage.motes(level, mid.add(0, (t - end) * 0.35, 0), GOLD, 8, 0.25, 0.03);
+    }
+
     @Override
     public void die(DamageSource source) {
         boolean wasAlive = !isRemoved() && !dead;
         super.die(source);
+        BossStage.still(this);
         bar.removeAllPlayers();
         if (!wasAlive || !(level() instanceof ServerLevel level)) return;
         spawnAtLocation(new ItemStack(Reg.WORLD_THREAD.get()));

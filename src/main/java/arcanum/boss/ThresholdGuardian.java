@@ -82,7 +82,7 @@ import java.util.function.Consumer;
  * </ul>
  * Дроп — Сердце Порога, +20 Теории и запись «Порог пройден».
  */
-public class ThresholdGuardian extends Monster implements Construct, Echo, GeoEntity {
+public class ThresholdGuardian extends Monster implements Construct, Echo, BossStage.Staged, GeoEntity {
     // ---------- GeckoLib (п. 4.50): анимации — BossAnims, ключевые кадры — tools/GenGeo.py ----------
     private final AnimatableInstanceCache geoCache = GeckoLibUtil.createInstanceCache(this);
 
@@ -192,6 +192,7 @@ public class ThresholdGuardian extends Monster implements Construct, Echo, GeoEn
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
         builder.define(PHASE, 1);
+        builder.define(ARRIVAL, 0);
         builder.define(HOLD, false);
     }
 
@@ -272,6 +273,7 @@ public class ThresholdGuardian extends Monster implements Construct, Echo, GeoEn
     public void tick() {
         super.tick();
         if (level() instanceof ServerLevel level && isAlive()) {
+            stage.tick(level, this::arising);
             tickPending(level);
             tickRings(level);
             tickSweep(level);
@@ -1065,17 +1067,117 @@ public class ThresholdGuardian extends Monster implements Construct, Echo, GeoEn
         return super.hurt(source, amount);
     }
 
+    // ---------- появление и гибель по ступеням (п. 4.118) ----------
+
+    private static final net.minecraft.network.syncher.EntityDataAccessor<Integer> ARRIVAL =
+            net.minecraft.network.syncher.SynchedEntityData.defineId(ThresholdGuardian.class, net.minecraft.network.syncher.EntityDataSerializers.INT);
+    private final BossStage.Arrival stage = new BossStage.Arrival(this, ARRIVAL, () -> "threshold_guardian");
+
+    /** Появиться на глазах у игроков: пока босс собирается, он неуязвим и не нападает. */
+    public void arise() {
+        arise(0);
+    }
+
+    /** То же, но сначала {@code wait} тиков босса ещё не видно. */
+    public void arise(int wait) {
+        stage.begin(wait);
+    }
+
+    @Override
+    public int arrival() {
+        return entityData.get(ARRIVAL);
+    }
+
+    @Override
+    protected boolean isImmobile() {
+        return super.isImmobile() || arising();
+    }
+
+    @Override
+    public boolean isInvulnerableTo(DamageSource source) {
+        return super.isInvulnerableTo(source) || arising() && !source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY);
+    }
+
+    @Override
+    public boolean isPickable() {
+        return super.isPickable() && !isDeadOrDying() && arrival() != 2;
+    }
+
+    @Override
+    protected void tickDeath() {
+        BossStage.tickDeath(this, "threshold_guardian", this::dying);
+    }
+
+    /** Середина груди — ядро. */
+    private Vec3 corePos() {
+        return position().add(0, getBbHeight() * 0.55, 0).add(Vec3.directionFromRotation(0, yBodyRot).scale(0.6));
+    }
+
+    /** Кадры появления: ядро загорается, камни встают в арку, встаёт — топнул и взревел. */
+    private void arising(ServerLevel level, int t) {
+        bar.setProgress(Math.min(1f, (t + 1f) / BossStage.ARISE.get("threshold_guardian")));
+        if (t == 0) level.playSound(null, blockPosition(), Reg.sfx("entity.threshold_guardian.arise"), SoundSource.HOSTILE, 2.2f, 1f);
+        if (t == 11) {
+            Fx.send(level, Fx.Kind.HIT, corePos(), Vec3.directionFromRotation(0, yBodyRot).scale(-1), VIOLET, 1.6f);
+            BossStage.motes(level, corePos(), 0xD8A8FF, 24, 0.3, 0.05);
+        }
+        if (t >= 15 && t <= 35 && (t - 15) % 5 == 0) { // камень встал на место
+            Vec3 back = position().add(0, getBbHeight() * 1.1, 0).subtract(Vec3.directionFromRotation(0, yBodyRot).scale(0.7));
+            BossStage.motes(level, back, VIOLET, 10, 0.9, 0.03);
+            level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.DEEPSLATE_TILES.defaultBlockState()), back.x, back.y, back.z, 10, 0.8, 0.4, 0.8, 0.05);
+            level.playSound(null, blockPosition(), SoundEvents.DEEPSLATE_BRICKS_PLACE, SoundSource.HOSTILE, 1.6f, 0.55f + t * 0.008f);
+        }
+        if (t == 48) {
+            Fx.send(level, Fx.Kind.SHATTER, position(), Vec3.ZERO, VIOLET, 2f);
+            level.playSound(null, blockPosition(), Reg.sfx("fx.slam"), SoundSource.HOSTILE, 1.2f, 0.9f);
+        }
+        if (t == 54) {
+            level.playSound(null, blockPosition(), Reg.sfx("entity.threshold_guardian.roar"), SoundSource.HOSTILE, 2f, 1f);
+            Fx.send(level, Fx.Kind.SLAM, position(), VIOLET, 1.1f);
+        }
+    }
+
+    /** Кадры гибели: колено и кулак в пол, арка осыпается по камню, второе колено — и Страж рушится грудой камней. */
+    private void dying(ServerLevel level, int t) {
+        Vec3 f = Vec3.directionFromRotation(0, yBodyRot);
+        int fall = BossStage.at(2.35);
+        if (t == 1) Fx.send(level, Fx.Kind.HIT, corePos(), f.scale(-1), VIOLET, 2f);
+        if (t < fall && t % 4 == 0) {
+            level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.DEEPSLATE_TILES.defaultBlockState()), getX(), getY() + 2.4, getZ(), 6, 0.9, 1.0, 0.9, 0.02);
+            BossStage.motes(level, corePos(), VIOLET, 3, 0.35, 0.04);
+        }
+        if (t == BossStage.at(0.6)) {
+            Fx.send(level, Fx.Kind.SHATTER, position().add(f.scale(1.3)), Vec3.ZERO, VIOLET, 1.6f);
+            level.playSound(null, blockPosition(), Reg.sfx("fx.slam"), SoundSource.HOSTILE, 1f, 0.8f);
+        }
+        int first = BossStage.at(0.9);
+        if (t >= first && t <= BossStage.at(2.0) && (t - first) % 4 == 0) { // камень арки упал
+            double side = ((t - first) / 4 % 2 == 0 ? 1 : -1) * (0.6 + random.nextDouble() * 0.9);
+            Vec3 at = position().subtract(f.scale(1.0)).add(-f.z * side, 0.15, f.x * side);
+            level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.DEEPSLATE_TILES.defaultBlockState()), at.x, at.y, at.z, 14, 0.25, 0.1, 0.25, 0.1);
+            BossStage.motes(level, at, VIOLET, 5, 0.25, 0.03);
+            level.playSound(null, blockPosition(), SoundEvents.DEEPSLATE_BRICKS_BREAK, SoundSource.HOSTILE, 1.5f, 0.5f + random.nextFloat() * 0.2f);
+        }
+        if (t == BossStage.at(1.5)) {
+            Fx.send(level, Fx.Kind.SHATTER, position(), Vec3.ZERO, VIOLET, 1.4f);
+            level.playSound(null, blockPosition(), Reg.sfx("fx.slam"), SoundSource.HOSTILE, 0.9f, 0.7f);
+        }
+        if (t == fall) {
+            // п. 4.94: Врата гаснут — вспышка, обломки доспеха и арки разлетаются, пол вздрагивает
+            BossStage.finale(level, this, 0xC860F0, 1.4f);
+            Fx.send(level, Fx.Kind.SHATTER, position().add(f.scale(0.8)), Vec3.ZERO, VIOLET, 4f);
+            level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.OBSIDIAN.defaultBlockState()), getX(), getY() + 1.2, getZ(), 60, 1.3, 0.8, 1.3, 0.25);
+            level.playSound(null, blockPosition(), SoundEvents.RESPAWN_ANCHOR_DEPLETE.value(), SoundSource.HOSTILE, 2f, 0.5f);
+        }
+        if (t > fall && t % 2 == 0) BossStage.motes(level, position().add(0, 0.6, 0), 0xC090FF, 6, 1.1, 0.05);
+    }
+
     @Override
     public void die(DamageSource source) {
         boolean wasAlive = !isRemoved() && !dead;
         super.die(source);
         if (!wasAlive || !(level() instanceof ServerLevel level)) return;
-        // п. 4.94: Врата гаснут — вспышка, обломки доспеха и арки разлетаются, пол вздрагивает
-        Fx.send(level, Fx.Kind.BOSS_DEATH, position(), Vec3.ZERO, VIOLET, 1.4f);
-        Fx.send(level, Fx.Kind.SHATTER, position(), Vec3.ZERO, VIOLET, 4f);
-        level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.OBSIDIAN.defaultBlockState()), getX(), getY() + 2.5, getZ(),
-                60, 1.2, 1.6, 1.2, 0.25);
-        level.playSound(null, blockPosition(), SoundEvents.RESPAWN_ANCHOR_DEPLETE.value(), SoundSource.HOSTILE, 2f, 0.5f);
+        BossStage.still(this);
         if (echo) return;
         spawnAtLocation(new ItemStack(Reg.THRESHOLD_HEART.get()));
         spawnAtLocation(new ItemStack(Reg.THRESHOLD_SPEAR.get())); // п. 4.112: трофей

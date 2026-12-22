@@ -385,6 +385,7 @@ public final class Commands {
         g.moveTo(player.getX(), player.getY(), player.getZ(), player.getYRot() + 180f, 0f);
         g.setHome(player.blockPosition(), null);
         level.addFreshEntity(g);
+        g.arise();
         ctx.getSource().sendSuccess(() -> Component.translatable("entity.arcanum.threshold_guardian"), true);
         return 1;
     }
@@ -400,6 +401,7 @@ public final class Commands {
         m.setArena(player.blockPosition(), null, arcanum.boss.logic.BossMath.CHAMBER_LEASH);
         m.scaleHealth(level);
         level.addFreshEntity(m);
+        m.arise();
         ctx.getSource().sendSuccess(() -> Component.translatable("entity.arcanum.mother_of_slime"), true);
         return 1;
     }
@@ -417,6 +419,7 @@ public final class Commands {
         d.setArena(player.blockPosition(), null);
         d.scaleHealth(level);
         level.addFreshEntity(d);
+        d.arise();
         ctx.getSource().sendSuccess(d::getDisplayName, true);
         return 1;
     }
@@ -425,7 +428,9 @@ public final class Commands {
     private static int spawnWeaver(com.mojang.brigadier.context.CommandContext<CommandSourceStack> ctx)
             throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         var player = ctx.getSource().getPlayerOrException();
-        arcanum.underside.WorldHeart.summonWeaver(player.serverLevel(), player.blockPosition().below());
+        var w = arcanum.underside.WorldHeart.summonWeaver(player.serverLevel(), player.blockPosition().below());
+        if (w == null) return 0;
+        w.arise();
         ctx.getSource().sendSuccess(() -> Component.translatable("entity.arcanum.world_weaver"), true);
         return 1;
     }
@@ -438,6 +443,7 @@ public final class Commands {
         var s = arcanum.boss.ChoirSinger.summonSolo(player.serverLevel(), player.blockPosition(), null,
                 voices[voice < 0 ? player.getRandom().nextInt(voices.length) : voice]);
         if (s == null) return 0;
+        s.arise();
         ctx.getSource().sendSuccess(s::getDisplayName, true);
         return 1;
     }
@@ -446,7 +452,7 @@ public final class Commands {
     private static int spawnChoir(com.mojang.brigadier.context.CommandContext<CommandSourceStack> ctx)
             throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         var player = ctx.getSource().getPlayerOrException();
-        arcanum.boss.ChoirSinger.summon(player.serverLevel(), player.blockPosition(), null);
+        for (var s : arcanum.boss.ChoirSinger.summon(player.serverLevel(), player.blockPosition(), null)) s.arise(s.voice().ordinal() * 10);
         ctx.getSource().sendSuccess(() -> Component.translatable("entity.arcanum.choir_singer"), true);
         return 1;
     }

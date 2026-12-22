@@ -75,7 +75,7 @@ import java.util.UUID;
  * Глушитель → Вестник → Целитель, сражённый не в очередь встаёт снова; раз в 20 сек хорал — три кольца звука от
  * середины, их надо перепрыгнуть. Каждая фигура роняет Безмолвный осколок.
  */
-public class ChoirSinger extends Monster implements ArenaBoss, Echo, GeoEntity {
+public class ChoirSinger extends Monster implements ArenaBoss, Echo, BossStage.Staged, GeoEntity {
     // ---------- GeckoLib (п. 4.50; у каждого голоса своя модель — п. 4.85, ключи анимаций общие) ----------
     private final AnimatableInstanceCache geoCache = GeckoLibUtil.createInstanceCache(this);
 
@@ -184,6 +184,7 @@ public class ChoirSinger extends Monster implements ArenaBoss, Echo, GeoEntity {
         builder.define(VOICE, 0);
         builder.define(SHIELD, 0);
         builder.define(SOLO, false);
+        builder.define(ARRIVAL, 0);
     }
 
     public Voice voice() {
@@ -370,9 +371,10 @@ public class ChoirSinger extends Monster implements ArenaBoss, Echo, GeoEntity {
         super.tick();
         noPhysics = true;
         setNoGravity(true);
-        if (level().isClientSide && isAlive()) clientFx();
+        if (level().isClientSide && isAlive() && arrival() != 2) clientFx();
         // кольца и покров идут и у неподвижной (без ИИ) фигуры — песня уже спета
         if (level() instanceof ServerLevel level && isAlive()) {
+            stage.tick(level, this::arising);
             if (entityData.get(SHIELD) > 0) entityData.set(SHIELD, entityData.get(SHIELD) - 1);
             tickRings(level);
             tickPillars(level);
@@ -1167,6 +1169,82 @@ public class ChoirSinger extends Monster implements ArenaBoss, Echo, GeoEntity {
         return super.hurt(source, amount);
     }
 
+    // ---------- появление и гибель по ступеням (п. 4.118) ----------
+
+    private static final net.minecraft.network.syncher.EntityDataAccessor<Integer> ARRIVAL =
+            net.minecraft.network.syncher.SynchedEntityData.defineId(ChoirSinger.class, net.minecraft.network.syncher.EntityDataSerializers.INT);
+    private final BossStage.Arrival stage = new BossStage.Arrival(this, ARRIVAL, () -> "choir_silencer");
+
+    /** Появиться на глазах у игроков: пока босс собирается, он неуязвим и не нападает. */
+    public void arise() {
+        arise(0);
+    }
+
+    /** То же, но сначала {@code wait} тиков босса ещё не видно. */
+    public void arise(int wait) {
+        stage.begin(wait);
+    }
+
+    @Override
+    public int arrival() {
+        return entityData.get(ARRIVAL);
+    }
+
+    @Override
+    protected boolean isImmobile() {
+        return super.isImmobile() || arising();
+    }
+
+    @Override
+    public boolean isInvulnerableTo(DamageSource source) {
+        return super.isInvulnerableTo(source) || arising() && !source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY);
+    }
+
+    @Override
+    public boolean isPickable() {
+        return super.isPickable() && !isDeadOrDying() && arrival() != 2;
+    }
+
+    @Override
+    protected void tickDeath() {
+        BossStage.tickDeath(this, "choir_silencer", this::dying);
+    }
+
+    /** Кадры появления: свет сходит столбом, крылья раскрываются, в руке загорается предмет. */
+    private void arising(ServerLevel level, int t) {
+        int c = voice().tint & 0xFFFFFF;
+        Vec3 mid = position().add(0, getBbHeight() * 0.55, 0);
+        bar.setProgress(Math.min(1f, (t + 1f) / BossStage.ARISE.get("choir_singer")));
+        if (t == 0) {
+            level.playSound(null, blockPosition(), Reg.sfx("entity.choir_singer.arise"), SoundSource.HOSTILE, 1.8f, 1f + (voice().ordinal() - 1) * 0.06f);
+            Fx.send(level, Fx.Kind.RAY, position().add(0, 9, 0), new Vec3(0, -9, 0), c, 1.2f);
+        }
+        if (t < 24 && t % 2 == 0) level.sendParticles(ColorParticleOption.create(Reg.GLOW_FX.get(), 0xD0000000 | c), mid.x, mid.y + 2.6 - t * 0.09, mid.z, 5, 0.5, 0.15, 0.5, 0.01);
+        if (t == 22) {
+            Fx.send(level, Fx.Kind.CHORD, mid, c, 1.3f);
+            BossStage.motes(level, mid, 0xFFFFFF, 14, 0.9, 0.05);
+        }
+        if (t == 33) BossStage.motes(level, mid.add(0, 0.4, 0), c, 12, 0.6, 0.06);
+    }
+
+    /** Кадры гибели: последняя нота, предмет гаснет — и фигура рассыпается столбом света и перьев. */
+    private void dying(ServerLevel level, int t) {
+        int c = voice().tint & 0xFFFFFF, fall = BossStage.at(1.55);
+        Vec3 mid = position().add(0, getBbHeight() * 0.55, 0);
+        if (t == 1) Fx.send(level, Fx.Kind.CHORD, mid, c, 1.2f);
+        if (t < fall && t % 3 == 0) BossStage.motes(level, mid, t % 2 == 0 ? 0xFFFFFF : c, 4, 0.6, 0.04);
+        if (t == BossStage.at(0.6)) {
+            Fx.send(level, Fx.Kind.TOLL, position().add(0, getBbHeight() + 0.4, 0), Vec3.ZERO, c, -1f);
+            level.playSound(null, blockPosition(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.HOSTILE, 1.6f, 0.6f);
+        }
+        if (t == fall) {
+            BossStage.finale(level, this, c, 1f);
+            Fx.send(level, Fx.Kind.RAY, position(), new Vec3(0, 12, 0), c, 1.8f);
+            Fx.send(level, Fx.Kind.CHORD, mid, c, 1.8f);
+        }
+        if (t >= fall) level.sendParticles(ColorParticleOption.create(Reg.GLOW_FX.get(), 0xE0000000 | c), mid.x, mid.y, mid.z, 5, 0.5, 0.9, 0.5, 0.06);
+    }
+
     /** Сражён раньше своей очереди — Хор подхватывает голос: полное здоровье. /kill и пустота — по-настоящему. */
     @Override
     public void die(DamageSource source) {
@@ -1185,6 +1263,7 @@ public class ChoirSinger extends Monster implements ArenaBoss, Echo, GeoEntity {
         }
         boolean wasAlive = !isRemoved() && !dead;
         super.die(source);
+        BossStage.still(this);
         bar.removeAllPlayers();
         if (!wasAlive || echo || !(level() instanceof ServerLevel level)) return;
         if (solo()) {

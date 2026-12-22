@@ -57,6 +57,13 @@ public class BossGeoRenderer<T extends Mob & GeoEntity> extends GeoEntityRendere
     /** Крен летуна: прошлый и нынешний тик, градусы. */
     private final Map<T, float[]> banks = new WeakHashMap<>();
     private int minLight;
+    private float lean;
+    /** Наклон по ходу: прошлый и нынешний тик — вперёд, вбок (градусы). */
+    private final Map<T, float[]> leans = new WeakHashMap<>();
+    /** Последний удар: когда и в какую сторону качнуло. */
+    private final Map<T, float[]> flinches = new WeakHashMap<>();
+    /** Когда босс начал появляться. */
+    private final Map<T, Float> risen = new WeakHashMap<>();
     private java.util.function.Function<T, String> modelBy;
     private final List<java.util.Map.Entry<Predicate<T>, String[]>> hiddenWhen = new ArrayList<>();
     private final Map<T, long[]> ticks = new WeakHashMap<>();
@@ -175,6 +182,59 @@ public class BossGeoRenderer<T extends Mob & GeoEntity> extends GeoEntityRendere
         return this;
     }
 
+    /** Парящий босс ложится на ход (п. 4.118): вперёд — носом вниз, вбок — плечом, не круче {@code degrees}. */
+    public BossGeoRenderer<T> lean(float degrees) {
+        this.lean = degrees;
+        return this;
+    }
+
+    /** Размер модели в мире: блоков на 16 пикселей. */
+    float modelScale(T e) {
+        return scaleWidth * e.getScale();
+    }
+
+    /**
+     * Удар по боссу (п. 4.118) — толчок поверх того, что он делает: корпус и голова отшатываются и возвращаются пружиной,
+     * а замах или песня не обрываются, как от отдельной анимации «hurt».
+     */
+    private void flinch(T e, java.util.function.Function<String, java.util.Optional<software.bernie.geckolib.cache.object.GeoBone>> bones, float partial) {
+        float[] f = flinches.get(e);
+        if (f == null || e.isDeadOrDying()) return;
+        float t = (e.tickCount + partial - f[0]) / 20f;
+        if (t < 0f || t > 1.2f) return;
+        float k = (float) (Math.exp(-5.5 * t) * Math.sin(13 * t)) * 1.7f, side = f[1];
+        push(bones, "torso", -0.13f * k, 0.05f * side * k, 0.05f * side * k);
+        push(bones, "neck", -0.17f * k, 0.12f * side * k, 0.09f * side * k);
+        push(bones, "arm_r", -0.14f * k, 0f, 0.1f * k);
+        push(bones, "arm_l", -0.14f * k, 0f, -0.1f * k);
+    }
+
+    /** Довернуть кость (Java-знаки: x > 0 — вперёд) поверх анимации. */
+    private static void push(java.util.function.Function<String, java.util.Optional<software.bernie.geckolib.cache.object.GeoBone>> bones, String name, float x, float y, float z) {
+        bones.apply(name).ifPresent(b -> {
+            b.setRotX(b.getRotX() - x);
+            b.setRotY(b.getRotY() - y);
+            b.setRotZ(b.getRotZ() + z);
+            b.resetStateChanges();
+        });
+    }
+
+    /** Глаза гибнущего босса: широко открыты — и закрываются к середине сцены. */
+    private float fading(T e, float partial) {
+        float all = arcanum.boss.BossStage.deathTicks(modelName(e));
+        return Mth.clamp((e.deathTime + partial - all * 0.45f) / (all * 0.15f), 0f, 1f);
+    }
+
+    /** Появляется: глаза закрыты, пока не собрался, и открываются за треть секунды. */
+    private float asleep(T e, float partial) {
+        if (!((arcanum.boss.BossStage.Staged) e).arising()) {
+            risen.remove(e);
+            return 0f;
+        }
+        float now = e.tickCount + partial, since = now - risen.computeIfAbsent(e, k -> now);
+        return 1f - Mth.clamp((since - 0.52f * arcanum.boss.BossStage.ariseTicks(modelName(e))) / 6f, 0f, 1f);
+    }
+
     /** Ещё одно движение поверх анимаций: кости уже стоят по кадру, правка — абсолютная (п. 4.114: глаза Опухоли). */
     public BossGeoRenderer<T> custom(java.util.function.BiConsumer<T, java.util.function.Function<String, java.util.Optional<software.bernie.geckolib.cache.object.GeoBone>>> custom) {
         this.custom = custom;
@@ -223,11 +283,19 @@ public class BossGeoRenderer<T extends Mob & GeoEntity> extends GeoEntityRendere
         }
         float[] roll = bank > 0 ? banks.get(entity) : null;
         if (roll != null && !entity.isDeadOrDying()) pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(net.minecraft.util.Mth.lerp(partialTick, roll[0], roll[1])));
+        float[] l = lean > 0 ? leans.get(entity) : null;
+        if (l != null) { // вокруг середины тела: парящий ложится на ход весь, а не от пола
+            float half = entity.getBbHeight() * 0.5f / Math.max(0.01f, nativeScale);
+            pose.translate(0, half, 0);
+            pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(-net.minecraft.util.Mth.lerp(partialTick, l[0], l[1])));
+            pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(-net.minecraft.util.Mth.lerp(partialTick, l[2], l[3])));
+            pose.translate(0, -half, 0);
+        }
     }
 
     @Override
     public void render(T entity, float yaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int light) {
-        if (!visible.test(entity)) return;
+        if (!visible.test(entity) || entity instanceof arcanum.boss.BossStage.Staged s && s.arrival() == 2) return;
         reactions(entity);
         super.render(entity, yaw, partialTick, pose, buffers, light);
     }
@@ -239,7 +307,19 @@ public class BossGeoRenderer<T extends Mob & GeoEntity> extends GeoEntityRendere
         long[] t = ticks.computeIfAbsent(e, k -> new long[]{-1, -100});
         if (t[0] == now) return;
         t[0] = now;
-        if (e.isDeadOrDying()) return;
+        boolean idle = e.isDeadOrDying() || e instanceof arcanum.boss.BossStage.Staged s && s.arising();
+        if (lean > 0) {
+            float[] l = leans.computeIfAbsent(e, k -> new float[4]);
+            l[0] = l[1];
+            l[2] = l[3];
+            double vx = e.getX() - e.xo, vz = e.getZ() - e.zo;
+            boolean leap = idle || vx * vx + vz * vz > 4; // телепорт — не ход
+            float yaw = e.yBodyRot * Mth.DEG_TO_RAD;
+            float ahead = leap ? 0f : (float) (vz * Mth.cos(yaw) - vx * Mth.sin(yaw)), right = leap ? 0f : (float) (-vx * Mth.cos(yaw) - vz * Mth.sin(yaw));
+            l[1] += (lean * (float) Math.tanh(ahead * 2.6f) - l[1]) * 0.16f;
+            l[3] += (lean * (float) Math.tanh(right * 2.6f) - l[3]) * 0.16f;
+        }
+        if (idle) return;
         if (bank > 0) {
             float[] r = banks.computeIfAbsent(e, k -> new float[2]);
             r[0] = r[1];
@@ -249,7 +329,8 @@ public class BossGeoRenderer<T extends Mob & GeoEntity> extends GeoEntityRendere
         }
         if (e.hurtTime > 0 && e.hurtTime >= e.hurtDuration - 2 && now - t[1] > 6) {
             t[1] = now;
-            e.triggerAnim(BossAnims.REACT, "hurt");
+            if (e instanceof arcanum.boss.BossStage.Staged) flinches.put(e, new float[]{e.tickCount, e.getRandom().nextBoolean() ? 1f : -1f});
+            else e.triggerAnim(BossAnims.REACT, "hurt");
             return;
         }
         var spec = BossAnims.SPECS.get(modelName(e));
@@ -286,6 +367,13 @@ public class BossGeoRenderer<T extends Mob & GeoEntity> extends GeoEntityRendere
     @Override
     public Color getRenderColor(T entity, float partialTick, int light) {
         return new Color(colour.applyAsInt(entity));
+    }
+
+    /** Долгая гибель босса (п. 4.118) — в своих цветах: красным вспыхивает только сам удар, а не все три секунды. */
+    @Override
+    public int getPackedOverlay(T entity, float u, float partialTick) {
+        return entity instanceof arcanum.boss.BossStage.Staged ? OverlayTexture.pack(OverlayTexture.u(u), OverlayTexture.v(entity.hurtTime > 0))
+                : super.getPackedOverlay(entity, u, partialTick);
     }
 
     /** Смерть — своей анимацией (падение, растекание, нить света), без ванильного заваливания набок. */
@@ -337,6 +425,8 @@ public class BossGeoRenderer<T extends Mob & GeoEntity> extends GeoEntityRendere
             }
             face(entity, state);
             if (owner.custom != null) owner.custom.accept(entity, this::getBone);
+            if (entity instanceof arcanum.boss.BossStage.Staged) owner.flinch(entity, this::getBone, state.getPartialTick());
+            Sway.apply(entity, owner.modelName(entity), this::getBone, state.getPartialTick(), owner.modelScale(entity));
         }
 
         /**
@@ -353,8 +443,10 @@ public class BossGeoRenderer<T extends Mob & GeoEntity> extends GeoEntityRendere
             if (getBone("blink_r").isEmpty() && getBone("brow_r").isEmpty()) return;
             float t = (entity.tickCount + state.getPartialTick()) / 20f;
             int id = entity.getId();
-            float shut = debugShut >= 0 ? debugShut : entity.isDeadOrDying() || entity.isSleeping() ? 1f
-                    : Math.max(blink(id, t), (float) owner.drowsy.applyAsDouble(entity));
+            boolean staged = entity instanceof arcanum.boss.BossStage.Staged;
+            float shut = debugShut >= 0 ? debugShut : staged && entity.isDeadOrDying() ? owner.fading(entity, state.getPartialTick())
+                    : entity.isDeadOrDying() || entity.isSleeping() ? 1f
+                    : Math.max(Math.max(blink(id, t), (float) owner.drowsy.applyAsDouble(entity)), staged ? owner.asleep(entity, state.getPartialTick()) : 0f);
             float sy = 1f - 0.94f * shut;
             float period = 1.4f + 0.9f * hash01(id, 3);
             int k = Mth.floor(t / period);
@@ -367,7 +459,8 @@ public class BossGeoRenderer<T extends Mob & GeoEntity> extends GeoEntityRendere
             float[] f = owner.faces.computeIfAbsent(entity, e -> new float[]{0f, t});
             float dt = Mth.clamp(t - f[1], 0f, 0.5f);
             f[1] = t;
-            float target = entity.isAggressive() || entity.hurtTime > 0 ? 1f : 0f;
+            // гибнущий босс: брови домиком — боль, а не злость (п. 4.118)
+            float target = staged && entity.isDeadOrDying() ? -0.8f : entity.isAggressive() || entity.hurtTime > 0 ? 1f : 0f;
             f[0] += (target - f[0]) * (1f - (float) Math.exp(-dt * 7f));
             float anger = debugAnger >= 0 ? debugAnger : f[0];
             for (int side = 0; side < 2; side++) {

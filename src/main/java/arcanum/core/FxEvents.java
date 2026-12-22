@@ -1,10 +1,6 @@
 package arcanum.core;
 
 import arcanum.ArcanumMod;
-import arcanum.boss.ChoirSinger;
-import arcanum.boss.MotherOfSlime;
-import arcanum.boss.ThresholdGuardian;
-import arcanum.boss.WorldWeaver;
 import arcanum.gear.EtherTools;
 import arcanum.gear.VoidGear;
 import net.minecraft.server.level.ServerLevel;
@@ -16,34 +12,11 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
-import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 
-/** Отклик мира на события (п. 4.55): гибель боссов, удары оружием Эфирной стали и Пустоты. */
+/** Отклик мира на события (п. 4.55): удары оружием Эфирной стали и Пустоты. */
 @EventBusSubscriber(modid = ArcanumMod.ID)
 public final class FxEvents {
     private FxEvents() {}
-
-    @SubscribeEvent
-    static void onDeath(LivingDeathEvent event) {
-        LivingEntity e = event.getEntity();
-        if (!(e.level() instanceof ServerLevel level)) return;
-        int color;
-        float strength = 1f;
-        if (e instanceof ThresholdGuardian) color = 0xC860F0;
-        else if (e instanceof WorldWeaver) {
-            color = 0xF8D860;
-            strength = 1.3f;
-        } else if (e instanceof ChoirSinger c) color = c.voice().tint;
-        else if (e instanceof MotherOfSlime) {
-            color = 0xB0FF80;
-            strength = 1.4f;
-        } else if (e instanceof arcanum.boss.SlimeDaughter d) {
-            color = d.kind().color;
-            strength = 1.0f;
-        } else return;
-        Fx.send(level, Fx.Kind.BOSS_DEATH, e.position(), color, strength);
-        level.playSound(null, e.blockPosition(), Reg.sfx("fx.boss_death"), SoundSource.HOSTILE, 1.5f * strength, 1f);
-    }
 
     @SubscribeEvent
     static void onHit(LivingDamageEvent.Post event) {

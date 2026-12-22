@@ -51,7 +51,7 @@ import java.util.Map;
  * (огонь и Искра — урон ×2) и Света (огонёк Фонаря рядом жжёт), не уходят со своей арены. Действие — по очереди:
  * анимация, в её кадр — удар, затем короткая пауза; что умеет каждая, решает {@link #chooseAction}.
  */
-public abstract class SlimeMaiden extends Monster implements ArenaBoss, GeoEntity {
+public abstract class SlimeMaiden extends Monster implements ArenaBoss, BossStage.Staged, GeoEntity {
     /**
      * Действия дев: удар хлыстом, сгустки, объятие, роды выводка, растворение в полу, слизистый дождь, тина; п. 4.88 —
      * пузыри, щупальца, зов, гейзеры и смена фазы (Матерь).
@@ -236,6 +236,7 @@ public abstract class SlimeMaiden extends Monster implements ArenaBoss, GeoEntit
         double dx = getX() - c.x, dz = getZ() - c.z;
         if (dx * dx + dz * dz > leash * leash && !leashExempt()) teleportTo(c.x, c.y + 0.5, c.z);
         if (tickCount % 20 == 0) burnInLight(level);
+        if (stage.tick(level, this::arising)) return;
         if (tickCount % 10 == 0) updateBar(level);
         if (tickCount % 40 == 0 && getDeltaMovement().horizontalDistanceSqr() > 1e-4) layOoze(level, blockPosition());
         tickActions(level);
@@ -438,9 +439,63 @@ public abstract class SlimeMaiden extends Monster implements ArenaBoss, GeoEntit
         bar.removePlayer(player);
     }
 
+    // ---------- появление и гибель по ступеням (п. 4.118) ----------
+
+    private static final net.minecraft.network.syncher.EntityDataAccessor<Integer> ARRIVAL =
+            net.minecraft.network.syncher.SynchedEntityData.defineId(SlimeMaiden.class, net.minecraft.network.syncher.EntityDataSerializers.INT);
+    private final BossStage.Arrival stage = new BossStage.Arrival(this, ARRIVAL, this::modelName);
+
+    /** Появиться на глазах у игроков: пока босс собирается, он неуязвим и не нападает. */
+    public void arise() {
+        arise(0);
+    }
+
+    /** То же, но сначала {@code wait} тиков босса ещё не видно. */
+    public void arise(int wait) {
+        stage.begin(wait);
+    }
+
+    @Override
+    public int arrival() {
+        return entityData.get(ARRIVAL);
+    }
+
+    @Override
+    protected boolean isImmobile() {
+        return super.isImmobile() || arising();
+    }
+
+    @Override
+    public boolean isInvulnerableTo(DamageSource source) {
+        return super.isInvulnerableTo(source) || arising() && !source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY);
+    }
+
+    @Override
+    public boolean isPickable() {
+        return super.isPickable() && !isDeadOrDying() && arrival() != 2;
+    }
+
+    @Override
+    protected void tickDeath() {
+        BossStage.tickDeath(this, modelName(), this::dying);
+    }
+
+    @Override
+    protected void defineSynchedData(net.minecraft.network.syncher.SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(ARRIVAL, 0);
+    }
+
+    /** Кадр появления (тик от начала). */
+    protected abstract void arising(ServerLevel level, int t);
+
+    /** Кадр гибели (тик от удара). */
+    protected abstract void dying(ServerLevel level, int t);
+
     @Override
     public void die(DamageSource source) {
         super.die(source);
+        BossStage.still(this);
         bar.removeAllPlayers();
     }
 

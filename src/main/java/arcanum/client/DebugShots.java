@@ -73,6 +73,10 @@ public final class DebugShots {
             if (ticks >= 60) DebugMotion.tick(mc, ticks - 60);
             return;
         }
+        if (SCREEN.equals("bossmotion")) {
+            if (ticks >= 60) DebugBossMotion.tick(mc, ticks - 60);
+            return;
+        }
         if (SCREEN.equals("golems")) {
             if (ticks >= 60) DebugGolems.tick(mc, ticks - 60);
             return;

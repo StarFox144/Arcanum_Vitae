@@ -1302,5 +1302,35 @@
       "arcanum:sfx/entity/moon_lynx_swipe1",
       "arcanum:sfx/entity/moon_lynx_swipe2"
     ]
+  },
+  "entity.threshold_guardian.arise": {
+    "subtitle": "subtitles.arcanum.entity.threshold_guardian.arise",
+    "sounds": [
+      "arcanum:sfx/entity/threshold_guardian_arise1"
+    ]
+  },
+  "entity.mother_of_slime.arise": {
+    "subtitle": "subtitles.arcanum.entity.mother_of_slime.arise",
+    "sounds": [
+      "arcanum:sfx/entity/mother_of_slime_arise1"
+    ]
+  },
+  "entity.slime_daughter.arise": {
+    "subtitle": "subtitles.arcanum.entity.slime_daughter.arise",
+    "sounds": [
+      "arcanum:sfx/entity/slime_daughter_arise1"
+    ]
+  },
+  "entity.choir_singer.arise": {
+    "subtitle": "subtitles.arcanum.entity.choir_singer.arise",
+    "sounds": [
+      "arcanum:sfx/entity/choir_singer_arise1"
+    ]
+  },
+  "entity.world_weaver.arise": {
+    "subtitle": "subtitles.arcanum.entity.world_weaver.arise",
+    "sounds": [
+      "arcanum:sfx/entity/world_weaver_arise1"
+    ]
   }
 }

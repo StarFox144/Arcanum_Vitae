@@ -134,7 +134,9 @@ public final class WorldFx {
                     double a = Mth.TWO_PI * i / 18;
                     spawn(level, Reg.GLYPH_FX.get(), c, mid.add(Math.cos(a) * 1.5, r.nextDouble() * 1.5 - 0.5, Math.sin(a) * 1.5), new Vec3(0, 0.05, 0));
                 }
-                for (int i = 0; i < 20; i++) spawn(level, Reg.PUFF_FX.get(), 0x6E6478, ground.add(jitter(r, 2.0)), jitter(r, 0.06).add(0, 0.04, 0));
+                // дым — в тон босса и по его размеру: у малых не заволакивает всю сцену (п. 4.118)
+                int smoke = ((c >> 16 & 255) + 2 * 0x6E) / 3 << 16 | ((c >> 8 & 255) + 2 * 0x64) / 3 << 8 | ((c & 255) + 2 * 0x78) / 3;
+                for (int i = 0; i < (int) (18 * s * s); i++) spawn(level, Reg.PUFF_FX.get(), smoke, ground.add(jitter(r, 1.5 * s)), jitter(r, 0.06).add(0, 0.04, 0));
                 shake(at, 1f, 10, 40);
             }
             case HIT -> {
@@ -187,11 +189,14 @@ public final class WorldFx {
                 spawn(level, Reg.RING_FX.get(), lighter(c), ground.add(0, 0.03, 0), new Vec3(s * 1.15, 0, 0));
             }
             case UNLOCK -> {
+                boolean own = mc.options.getCameraType().isFirstPerson() && mc.gameRenderer.getMainCamera().getPosition().distanceToSqr(at.add(0, 1.6, 0)) < 1.5;
+                double wide = own ? 2.8 : 0.9;
                 for (int i = 0; i < 12; i++) {
                     double a = Mth.TWO_PI * i / 12;
-                    spawn(level, Reg.GLYPH_FX.get(), c, at.add(Math.cos(a) * 0.9, 0.2 + i * 0.12, Math.sin(a) * 0.9), new Vec3(0, 0.03, 0));
+                    // от первого лица — кругом пошире и у ног: вплотную к глазам знаки закрывали бы весь экран (п. 4.118)
+                    spawn(level, Reg.GLYPH_FX.get(), c, at.add(Math.cos(a) * wide, 0.2 + i * (own ? 0.05 : 0.12), Math.sin(a) * wide), new Vec3(0, 0.03, 0));
                 }
-                for (int i = 0; i < 10; i++) spawn(level, Reg.SPARK_FX.get(), lighter(c), at.add(0, 1, 0), jitter(r, 0.15).add(0, 0.15, 0));
+                for (int i = 0; i < 10; i++) spawn(level, Reg.SPARK_FX.get(), lighter(c), at.add(0, own ? 0.2 : 1, 0), jitter(r, 0.15).add(0, 0.15, 0));
             }
             default -> SpellFx.play(level, Fx.Kind.values()[p.kind()], at, dir, c, s, r);
         }

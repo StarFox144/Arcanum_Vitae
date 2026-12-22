@@ -44,4 +44,22 @@ class BossTest {
         assertEquals(8, cells.size());
         assertTrue(BossMath.ANCHOR_OFFSET * Math.sqrt(2) < 11.4, "якоря — внутри арены радиуса 11");
     }
+
+    /** Разложение поворота кости на углы (п. 4.118): и за прямым углом, и ровно на нём (лепестки по бокам юбки) — тот же поворот. */
+    @Test
+    void boneAnglesKeepTheTurn() {
+        for (int y = -180; y <= 360; y += 15) for (int x = -170; x <= 170; x += 17) for (int z = -170; z <= 170; z += 34) {
+            double[] q = turn(Math.toRadians(x), Math.toRadians(y), Math.toRadians(z));
+            double[] a = BossMath.angles(q[0], q[1], q[2], q[3], Math.toRadians(z));
+            double[] b = turn(a[0], a[1], a[2]);
+            double dot = Math.abs(q[0] * b[0] + q[1] * b[1] + q[2] * b[2] + q[3] * b[3]);
+            assertTrue(Math.toDegrees(2 * Math.acos(Math.min(1, dot))) < 0.3, "x " + x + ", y " + y + ", z " + z);
+        }
+    }
+
+    /** Кватернион (x, y, z, w) поворота Rz · Ry · Rx. */
+    private static double[] turn(double x, double y, double z) {
+        double sx = Math.sin(x / 2), cx = Math.cos(x / 2), sy = Math.sin(y / 2), cy = Math.cos(y / 2), sz = Math.sin(z / 2), cz = Math.cos(z / 2);
+        return new double[]{sx * cy * cz - cx * sy * sz, cx * sy * cz + sx * cy * sz, cx * cy * sz - sx * sy * cz, cx * cy * cz + sx * sy * sz};
+    }
 }

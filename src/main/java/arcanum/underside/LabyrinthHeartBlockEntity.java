@@ -76,7 +76,12 @@ public class LabyrinthHeartBlockEntity extends BlockEntity {
         if (phase == Phase.DORMANT) {
             Player near = level.getNearestPlayer(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, WAKE_RADIUS,
                     e -> e instanceof Player p && !p.isSpectator() && !p.getAbilities().invulnerable);
-            if (near != null) be.wake(server);
+            if (near == null) return;
+            be.wake(server);
+            for (LivingEntity e : be.bosses(server)) { // п. 4.118: появляется на глазах
+                if (e instanceof SlimeDaughter d) d.arise();
+                if (e instanceof ChoirSinger s) s.arise();
+            }
         } else if (phase == Phase.AWAKE) {
             be.tickFight(server);
         }

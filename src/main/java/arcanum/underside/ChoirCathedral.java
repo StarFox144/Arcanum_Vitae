@@ -313,7 +313,7 @@ public final class ChoirCathedral {
         List<ChoirSinger> choir = ChoirSinger.summon(level, hall, lectern);
         for (ChoirSinger s : choir) {
             s.setCathedral(true);
-            BossAnims.play(s, "rise");
+            s.arise(s.voice().ordinal() * 10); // п. 4.118: голоса нисходят один за другим
         }
         level.playSound(null, lectern, SoundEvents.BELL_RESONATE, SoundSource.HOSTILE, 2f, 0.6f);
         level.playSound(null, hall, SoundEvents.BEACON_ACTIVATE, SoundSource.HOSTILE, 2f, 0.5f);

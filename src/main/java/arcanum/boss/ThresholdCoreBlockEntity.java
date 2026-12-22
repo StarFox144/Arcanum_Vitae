@@ -35,7 +35,9 @@ public class ThresholdCoreBlockEntity extends BlockEntity {
         if (be.guardianAlive(server)) return;
         Player near = level.getNearestPlayer(pos.getX() + 0.5, pos.getY() + 1, pos.getZ() + 0.5, WAKE_RADIUS,
                 p -> !p.isSpectator() && !((Player) p).isCreative());
-        if (near != null) be.summon(server);
+        if (near == null) return;
+        ThresholdGuardian g = be.summon(server);
+        if (g != null) g.arise(); // п. 4.118: собирается из камней у них на глазах
     }
 
     public boolean guardianAlive(ServerLevel level) {
@@ -52,7 +54,7 @@ public class ThresholdCoreBlockEntity extends BlockEntity {
         level.addFreshEntity(g);
         guardian = g.getUUID();
         setChanged();
-        level.playSound(null, worldPosition, SoundEvents.WITHER_SPAWN, SoundSource.HOSTILE, 0.8f, 0.7f);
+        level.playSound(null, worldPosition, SoundEvents.RESPAWN_ANCHOR_CHARGE, SoundSource.HOSTILE, 1.4f, 0.6f);
         for (Player p : level.players()) {
             if (p.distanceToSqr(at.getCenter()) < 48 * 48) p.displayClientMessage(Component.translatable("message.arcanum.guardian_wakes"), true);
         }

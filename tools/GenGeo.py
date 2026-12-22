@@ -19,6 +19,8 @@ import re
 import numpy as np
 import pathlib
 
+import boss_stages
+
 RES = pathlib.Path("src/main/resources/assets/arcanum")
 
 # Студень и ядро слизей, части с точкой у земли — уже так в GenArt; переопределения не нужны (п. 4.54).
@@ -186,7 +188,7 @@ ENTITIES = {
     "choir_silencer": ("choir_silencer", False, ["cast", "note", "call", "chorus", "rise", "volley", "song", "toll"], ["hymn"]),
     "choir_herald": ("choir_herald", False, ["cast", "note", "call", "chorus", "rise", "volley", "song", "toll"], ["hymn"]),
     "choir_healer": ("choir_healer", False, ["cast", "note", "call", "chorus", "rise", "volley", "song", "toll"], ["hymn"]),
-    "world_weaver": ("world_weaver", False, ["whip", "weave", "throw", "snare", "warp", "rend", "roar", "reel", "canopy", "needles"], ["spin"]),
+    "world_weaver": ("world_weaver", False, ["whip", "weave", "throw", "snare", "warp", "rend", "roar", "reel", "canopy", "needles", "stagger"], ["spin"]),
     "corrupted_beast": ("corrupted_beast", True, ["attack", "pounce", "claw", "run"], ["howl", "sniff", "snarl", "scratch"]),
     "whisperer": ("whisperer", True, ["attack", "rake", "curse", "appear"], ["whisper", "beckon", "twitch"]),
     "tumor": ("tumor", False, ["spawn", "quiver", "lash", "grow_in", "grow"], ["gulp", "peer", "burp"]),
@@ -531,13 +533,16 @@ def guardian_anims():
     return a
 
 
+SENTINEL_REST = {"arm_r": (6, 0, 3), "forearm_r": (-80, 0, -3), "spear": (-22, 0, 0), "arm_l": (-24, 0, -4), "forearm_l": (-40, 0, 0)}
+
+
 def sentinel_anims():
     """Привратник: щит слева перед собой, копьё справа; выпад копьём, щит вверх; кристалл на спине мерцает."""
     a = {"ambient": anim(4.0, {"crown": {"position": pos(osc(4.0, (0, 0.4, 0), cycles=2), "linear")}}, True)}
     # п. 4.90: копьё — своя кость с осью в кулаке, в привязке древко вдоль z сквозь кулак. Сумма поворотов по x
     # (торс 10 + плечо + предплечье + копьё) задаёт его наклон: −90 — стоймя остриём вверх, 0 — остриём вперёд.
     # В покое локоть согнут, копьё стоит у бока пяткой к земле (−86 — чуть вперёд)
-    rest = {"arm_r": (6, 0, 3), "forearm_r": (-80, 0, -3), "spear": (-22, 0, 0), "arm_l": (-24, 0, -4), "forearm_l": (-40, 0, 0)}
+    rest = SENTINEL_REST
     b = {"torso": {"rotation": rot({0: (0, 0, 0), 1.5: (3, 0, 0), 3: (0, 0, 0)})},
          "neck": {"rotation": rot({0: (0, 0, 0), 0.75: (-2, 10, 0), 2.25: (-2, -10, 0), 3: (0, 0, 0)})}}
     for n, v in rest.items():
@@ -1376,7 +1381,7 @@ def voice_anims(voice):
                 "neck": {0: (0, 0, 0), 0.3: (10, 18, 0), 0.8: (8, 16, 0), 1.2: (0, 0, 0)},
                 "torso": {0: (0, 0, 0), 0.3: (8, 10, 0), 1.2: (0, 0, 0)}}
     elif voice == "healer":
-        call = {"arm_r": {0.3: (-80, 0, 70), 0.8: (-80, 0, 65)}, "forearm_r": {0.3: (-5, 0, 0)},
+        call = {"arm_r": {0.3: (-78, 0, 30), 0.8: (-76, 0, 27)}, "forearm_r": {0.3: (-14, 0, 0)},
                 "neck": {0: (0, 0, 0), 0.3: (6, 0, 0), 1.2: (0, 0, 0)}}
     else:
         call = {"arm_l": {0.3: (-60, -10, -10), 0.8: (-60, -10, -10)}, "forearm_l": {0.3: (-110, 0, 0)},
@@ -3391,12 +3396,22 @@ def golem_anims(mat):
     return a
 
 
-ANIMS = {"threshold_guardian": guardian_anims, "threshold_sentinel": lambda: plus_sentinel(sentinel_anims()),
-         "mother_of_slime": lambda: maiden_anims("mother_of_slime"), "choir_silencer": lambda: voice_anims("silencer"),
-         "choir_herald": lambda: voice_anims("herald"), "choir_healer": lambda: voice_anims("healer"),
-         "slime_daughter_caustic": lambda: maiden_anims("slime_daughter_caustic"),
-         "slime_daughter_mire": lambda: maiden_anims("slime_daughter_mire"),
-         "slime_daughter_brood": lambda: maiden_anims("slime_daughter_brood"), "world_weaver": weaver_anims,
+def staged_daughter(kind):
+    n = f"slime_daughter_{kind}"
+    return boss_stages.daughter(maiden_anims(n), kind, MAIDEN_SCALE[n], source_bones(n).__contains__, ARM, FORE, HAND)
+
+
+def staged_voice(v):
+    return boss_stages.voice(boss_stages.voice_moves(voice_anims(v), v, source_bones(f"choir_{v}").__contains__), v, VOICE_POSE[v], VOICE_ITEM[v], source_bones(f"choir_{v}").__contains__)
+
+
+# п. 4.118: гибель, появление и оглушение боссов — большие сцены в tools/boss_stages.py (длины — arcanum.boss.BossStage)
+ANIMS = {"threshold_guardian": lambda: boss_stages.guardian(boss_stages.guardian_moves(guardian_anims())),
+         "threshold_sentinel": lambda: boss_stages.sentinel(plus_sentinel(sentinel_anims()), SENTINEL_REST),
+         "mother_of_slime": lambda: boss_stages.mother(boss_stages.mother_moves(maiden_anims("mother_of_slime")), ARM, FORE, HAND), "choir_silencer": lambda: staged_voice("silencer"),
+         "choir_herald": lambda: staged_voice("herald"), "choir_healer": lambda: staged_voice("healer"),
+         "slime_daughter_caustic": lambda: staged_daughter("caustic"), "slime_daughter_mire": lambda: staged_daughter("mire"),
+         "slime_daughter_brood": lambda: staged_daughter("brood"), "world_weaver": lambda: boss_stages.weaver(boss_stages.weaver_moves(weaver_anims(), WEAVER_REST), WEAVER_REST),
          "corrupted_beast": lambda: plus_beast(beast_anims()), "whisperer": lambda: plus_whisperer(whisperer_anims()), "tumor": lambda: plus_tumor(tumor_anims()),
          "creeping_slime": slime_anims_114, "slime_bubble": bubble_anims, "slime_tendril": tendril_anims,
          "ether_moth": moth_anims_114, "shardback": lambda: plus_shardback(shardback_anims()), "storm_wisp": lambda: plus_storm_wisp(storm_wisp_anims()),
@@ -3953,6 +3968,8 @@ def main():
         bones = geo(entity, source, None)
         anims = ANIMS[entity]()
         need = {"ambient", "idle", "death", "hurt"} | set(actions) | set(fidgets) | ({"walk"} if walks else set())
+        if entity in boss_stages.ARISE:
+            need |= {"arise"}
         assert need <= set(anims), f"{entity}: нет анимаций {need - set(anims)}"
         for a in anims.values():
             missing = set(a["bones"]) - bones

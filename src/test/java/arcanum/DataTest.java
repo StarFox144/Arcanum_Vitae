@@ -1153,6 +1153,85 @@ class DataTest {
     }
 
     /**
+     * Появление и гибель боссов (п. 4.118): длины сцен из tools/boss_stages.py и тики из BossMotion — одно и то же; появление
+     * кончается в позе покоя (иначе босс дёрнется), а «ambient» не ведёт те же кости, что «idle» и «walk»: у боссов он
+     * играет первым, и сцена обязана его перекрыть.
+     */
+    @Test
+    void bossStagesMatchTicks() throws IOException {
+        for (String boss : List.of("threshold_guardian", "threshold_sentinel", "mother_of_slime", "slime_daughter_caustic", "slime_daughter_mire",
+                "slime_daughter_brood", "choir_silencer", "choir_herald", "choir_healer", "world_weaver")) {
+            JsonObject anims = json(ASSETS.resolve("animations/entity/" + boss + ".animation.json")).getAsJsonObject("animations");
+            String prefix = "animation." + arcanum.boss.BossAnims.animName(boss) + ".";
+            double death = anims.getAsJsonObject(prefix + "death").get("animation_length").getAsDouble();
+            int ticks = arcanum.boss.logic.BossMotion.deathTicks(boss), need = arcanum.boss.logic.BossMotion.at(death);
+            assertTrue(ticks >= need && ticks <= need + 8, boss + ": гибель " + ticks + " тиков, сцена — " + need);
+            Set<String> amb = channels(anims.getAsJsonObject(prefix + "ambient"));
+            for (String a : List.of("idle", "walk")) {
+                if (!anims.has(prefix + a)) continue;
+                Set<String> both = channels(anims.getAsJsonObject(prefix + a));
+                both.retainAll(amb);
+                assertTrue(both.isEmpty(), boss + ": «ambient» и «" + a + "» ведут одно и то же: " + both);
+            }
+            if (!anims.has(prefix + "arise")) {
+                assertEquals(0, arcanum.boss.logic.BossMotion.ariseTicks(boss), boss + ": нет сцены появления");
+                continue;
+            }
+            JsonObject arise = anims.getAsJsonObject(prefix + "arise"), idle = anims.getAsJsonObject(prefix + "idle").getAsJsonObject("bones");
+            assertEquals(Math.round(arise.get("animation_length").getAsDouble() * 20), arcanum.boss.logic.BossMotion.ariseTicks(boss), boss + ": длина появления");
+            for (var bone : arise.getAsJsonObject("bones").entrySet()) for (var ch : bone.getValue().getAsJsonObject().entrySet()) {
+                double[] end = vector(ch.getValue().getAsJsonObject(), true), rest = ch.getKey().equals("scale") ? new double[]{1, 1, 1} : new double[3];
+                if (idle.has(bone.getKey()) && idle.getAsJsonObject(bone.getKey()).has(ch.getKey()))
+                    rest = vector(idle.getAsJsonObject(bone.getKey()).getAsJsonObject(ch.getKey()), false);
+                double far = 0;
+                for (int i = 0; i < 3; i++) far = Math.max(far, Math.abs(end[i] - rest[i]));
+                assertTrue(far <= (ch.getKey().equals("scale") ? 0.06 : 3.5), boss + ": появление кончается не в покое — " + bone.getKey() + "." + ch.getKey()
+                        + " " + java.util.Arrays.toString(end) + " вместо " + java.util.Arrays.toString(rest));
+            }
+        }
+    }
+
+    private static Set<String> channels(JsonObject anim) {
+        Set<String> out = new HashSet<>();
+        for (var b : anim.getAsJsonObject("bones").entrySet()) for (String ch : b.getValue().getAsJsonObject().keySet()) out.add(b.getKey() + "." + ch);
+        return out;
+    }
+
+    /** Первый или последний ключ дорожки. */
+    private static double[] vector(JsonObject frames, boolean last) {
+        double at = last ? -1 : 1e9;
+        com.google.gson.JsonArray v = null;
+        for (var f : frames.entrySet()) {
+            double t = Double.parseDouble(f.getKey());
+            if (last ? t > at : t < at) {
+                at = t;
+                v = f.getValue().getAsJsonObject().getAsJsonArray("vector");
+            }
+        }
+        return new double[]{v.get(0).getAsDouble(), v.get(1).getAsDouble(), v.get(2).getAsDouble()};
+    }
+
+    /** Инерция мягких частей (п. 4.118): у каждой модели из Sway находятся её кости, а каждое правило кому-то нужно. */
+    @Test
+    void swayPartsExist() throws IOException {
+        Set<String> used = new HashSet<>(), all = new HashSet<>();
+        for (var e : arcanum.boss.logic.BossMotion.PARTS.entrySet()) {
+            int found = 0;
+            for (var p : e.getValue()) all.add(p.bones().pattern());
+            for (JsonElement b : json(ASSETS.resolve("geo/entity/" + e.getKey() + ".geo.json")).getAsJsonArray("minecraft:geometry").get(0).getAsJsonObject().getAsJsonArray("bones")) {
+                var p = arcanum.boss.logic.BossMotion.part(e.getKey(), b.getAsJsonObject().get("name").getAsString());
+                if (p == null) continue;
+                found++;
+                used.add(p.bones().pattern());
+                assertTrue(p.stiff() > 0 && p.stiff() <= 1.2f && p.damp() > 0.1f && p.damp() < 1 && p.max() < 60 && p.hang() >= 0 && p.hang() < 1, e.getKey() + ": " + p);
+            }
+            assertTrue(found >= 2, e.getKey() + ": качается только " + found);
+        }
+        all.removeAll(used);
+        assertTrue(all.isEmpty(), "нет таких костей: " + all);
+    }
+
+    /**
      * Походка (п. 4.114): скорости из BossAnims.GAITS — те, на которых ступни не скользят: 4 · высота бедра · sin(размах) /
      * длина цикла. Поменяли размах или модель в GenGeo — таблица обязана поменяться следом.
      */
