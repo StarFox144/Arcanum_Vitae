@@ -1,10 +1,38 @@
 {
   "variants": {
-    "lit=false": {
-      "model": "arcanum:block/night_bloom"
-    },
-    "lit=true": {
-      "model": "arcanum:block/night_bloom_lit"
-    }
+    "lit=false": [
+      {
+        "model": "arcanum:block/night_bloom"
+      },
+      {
+        "model": "arcanum:block/night_bloom",
+        "y": 90
+      },
+      {
+        "model": "arcanum:block/night_bloom",
+        "y": 180
+      },
+      {
+        "model": "arcanum:block/night_bloom",
+        "y": 270
+      }
+    ],
+    "lit=true": [
+      {
+        "model": "arcanum:block/night_bloom_lit"
+      },
+      {
+        "model": "arcanum:block/night_bloom_lit",
+        "y": 90
+      },
+      {
+        "model": "arcanum:block/night_bloom_lit",
+        "y": 180
+      },
+      {
+        "model": "arcanum:block/night_bloom_lit",
+        "y": 270
+      }
+    ]
   }
 }

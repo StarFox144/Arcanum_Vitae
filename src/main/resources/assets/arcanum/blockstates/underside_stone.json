@@ -1,7 +1,34 @@
 {
   "variants": {
-    "": {
-      "model": "arcanum:block/underside_stone"
-    }
+    "": [
+      {
+        "model": "arcanum:block/underside_stone"
+      },
+      {
+        "model": "arcanum:block/underside_stone",
+        "y": 180
+      },
+      {
+        "model": "arcanum:block/underside_stone_mirrored"
+      },
+      {
+        "model": "arcanum:block/underside_stone_mirrored",
+        "y": 180
+      },
+      {
+        "model": "arcanum:block/underside_stone_b"
+      },
+      {
+        "model": "arcanum:block/underside_stone_b",
+        "y": 180
+      },
+      {
+        "model": "arcanum:block/underside_stone_b_mirrored"
+      },
+      {
+        "model": "arcanum:block/underside_stone_b_mirrored",
+        "y": 180
+      }
+    ]
   }
 }

@@ -25,6 +25,13 @@ RES = pathlib.Path("src/main/resources/assets/arcanum")
 OWNED = []
 RETIRED = ["block/filter_column_side", "block/filter_column_side_clogged", "block/ether_lamp",
            "entity/choir_singer", "entity/choir_singer_glow"]  # Хор с п. 4.85 — три модели голосов
+# плоские кресты растений: с п. 4.116 растения объёмные, их пишет tools/GenPlants.py
+RETIRED += [f"block/{n}" for n in ("glowcap", "jelly_bulb", "corpse_flower", "purity_flower", "night_bloom", "night_bloom_lit", "honey_bell",
+                                   "ash_thistle", "glimmer_grass", "silverwood_sapling", "honeywood_sapling", "veilwood_sapling", "veil_roots",
+                                   "veil_roots_tip")]
+RETIRED += [f"block/{n}_glow" for n in ("glowcap", "jelly_bulb", "honey_bell", "ash_thistle", "glimmer_grass", "veil_roots", "veil_roots_tip")]
+# друзы Шардита — там же: у каждой стихии своя форма
+RETIRED += [f"block/{e}_shardite{k}" for e in ("ignis", "aqua", "terra", "ventus", "ordo", "chaos") for k in ("", "_crystal")]
 
 # ---------- Палитры (тёмное → светлое) ----------
 BRASS = [0x2E1E0C, 0x5A3E18, 0x8A6428, 0xB88A38, 0xDDB050, 0xF4D88A]
@@ -332,24 +339,30 @@ def iron(seed, lo=2, hi=3):
 
 
 def crystal(seed, pal, name):
-    """Кристалл: в каждой полосе — ребро посередине и две грани (свет и тень), перелом граней наискосок,
-    светлее к вершине, сильные блики."""
+    """Огранка кристалла: в каждой полосе ребро и две чистые грани (свет и тень), наискось перелом граней, к вершине
+    светлее; внутри — косой отсвет и редкие искры. Без зерна: прежний шум читался полосатой тканью."""
     t = Tex(seed)
     r, N, K = t.rnd, t.W, t.k
     S = 4 * K
-    hm = np.zeros((N, N))
-    albedo = rnd_field(r, N, N, 0.15)
-    for x in range(N):
-        s = x // S
-        for y in range(N):
-            hm[y, x] = -abs(x - (s * S + (S - 1) / 2)) * 0.9 / K + (0.45 if (y // K + s * 5) % 8 < 4 else 0)
-            albedo[y, x] += (N - 1 - y) / (N - 1) * 1.2 - 0.6
-    paint_lit(t, 0, 0, hm, albedo, pal, 2, 3, metal=1.4, strength=1.3)
+    for s in range(N // S):
+        edge = S * r.uniform(0.36, 0.6)
+        cut1, cut2 = r.uniform(0.1, 0.4) * N, r.uniform(0.55, 0.9) * N   # переломы граней
+        for x in range(S):
+            for y in range(N):
+                left = x < edge
+                k = 2.5 + (0.75 if left else -0.75) + 0.9 - 1.7 * y / (N - 1)
+                slope = (x - edge) * (0.9 if left else -1.1)
+                if y < cut1 + slope:
+                    k += 0.75 if left else 0.45
+                elif y > cut2 + slope:
+                    k -= 0.55 if left else 0.35
+                if abs((y - 0.6 * x) % N - (cut1 + cut2) / 2) < 1.6:
+                    k += 0.5                                              # косой отсвет в толще
+                if abs(x + 0.5 - edge) < 0.5:
+                    k += 0.7                                              # ребро ловит свет
+                t.fput(s * S + x, y, pal[int(max(0, min(5, round(k))))])
     for (x, y) in ((1, 2), (5, 6), (9, 1), (13, 9)):
         t.fput(x * K, y * K, pal[5])
-        if K > 1:
-            t.fput(x * K + 1, y * K, pal[4])
-            t.fput(x * K, y * K + 1, pal[4])
     t.save(name)
     return t
 
@@ -1500,24 +1513,6 @@ SHARDITE = {"ignis": 0xE8572A, "aqua": 0x3A8FD8, "terra": 0x6B8E3A, "ventus": 0x
             "chaos": 0x4A3A5A}
 
 
-def shardite():
-    m = Model({"particle": "#crystal"}, parent="minecraft:block/block", render_type="minecraft:cutout")
-    crystals = [((6.5, 0, 6.5), (9.5, 9, 9.5), (7.25, 9, 7.25), (8.75, 10.5, 8.75), ("y", 45, (8, 0, 8))),
-                ((3.5, 0, 7), (5.5, 5.5, 9), (4, 5.5, 7.5), (5, 6.5, 8.5), ("z", 22.5, (4.5, 0, 8))),
-                ((10.5, 0, 7), (12.5, 5, 9), (11, 5, 7.5), (12, 6, 8.5), ("z", -22.5, (11.5, 0, 8))),
-                ((7, 0, 3.5), (9, 4.5, 5.5), (7.5, 4.5, 4), (8.5, 5.5, 5), ("x", -22.5, (8, 0, 4.5))),
-                ((7, 0, 10.5), (9, 6.5, 12.5), (7.5, 6.5, 11), (8.5, 7.5, 12), ("x", 22.5, (8, 0, 11.5)))]
-    for a, b, ta, tb, rot in crystals:
-        m.box(a, b, "crystal", faces=SIDES + ("up",), rot=rot)
-        m.box(ta, tb, "crystal", faces=SIDES + ("up",), rot=rot)
-    m.data["textures"] = {"particle": "#crystal"}
-    m.write("shardite_cluster")
-    for e, c in SHARDITE.items():
-        crystal(120 + len(e), ramp_from(c), f"block/{e}_shardite_crystal")
-        out = model_out("block", f"{e}_shardite")
-        out.write_text(json.dumps({"parent": "arcanum:block/shardite_cluster",
-                                   "textures": {"crystal": f"arcanum:block/{e}_shardite_crystal"}}, indent=2) + "\n",
-                       encoding="utf-8", newline="\n")
 
 
 # ---------- Партия 3: Фокус-кузня, Эфирная лампа, Оберег чистоты, Тотем-поглотитель ----------
@@ -1832,272 +1827,306 @@ LILAC = [0x4A4458, 0x625C72, 0x7C7690, 0x9690A8, 0xB0AAC0, 0xCAC4D8]
 MOSS = [0x123A36, 0x1E524A, 0x2C6C60, 0x3E8878, 0x56A490, 0x7EC4AE]
 
 
-def blotches(t, pal, n, sizes=(1, 2, 2, 3), idx=(2, 4)):
-    """Пятна на камне: горизонтально вытянутые, у каждого свет сверху и тень снизу — камень выглядит бугристым."""
-    for _ in range(n):
-        x, y = t.rnd.randrange(16), t.rnd.randrange(16)
-        w = t.rnd.choice(sizes)
-        k = t.rnd.choice(idx)
-        for dx in range(w):
-            xx = (x + dx) % 16
-            t.put(xx, y, pal[k])
-            if k >= 3:
-                t.put(xx, (y - 1) % 16, pal[min(5, k + 1)] if dx < w - 1 else pal[k])
-                t.put(xx, (y + 1) % 16, pal[max(0, k - 2)])
-            if w == 3 and dx == 1:
-                t.put(xx, (y + 1) % 16, pal[max(0, k - 1)])
-
-
-def stone_base(seed, pal):
-    t = Tex(seed)
-    r, N, K = t.rnd, t.W, t.k
-    hm = bumps(r, N, N, 16 * K * K, 1.0 * K, 2.4 * K, 0.9) + bumps(r, N, N, 20 * K * K, 0.5 * K, 0.9 * K, 0.3)
-    paint_lit(t, 0, 0, hm, rnd_field(r, N, N, 0.3), pal, 2, 3, strength=1.3)
-    return t
-
-
-def deepslate_base(seed):
-    t = Tex(seed)
-    r, N, K = t.rnd, t.W, t.k
-    ys, xs = np.mgrid[0:N, 0:N]
-    hm = np.sin(ys * (2 * math.pi / (4 * K)) + xs * (2 * math.pi / N)) * 0.5 + bumps(r, N, N, 10 * K * K, 0.8 * K, 1.6 * K, 0.5)
-    paint_lit(t, 0, 0, hm, rnd_field(r, N, N, 0.25), DEEP, 2, 3, strength=1.3)
-    return t
-
-
-def ore_spot(t, x, y, pal, shape=("##.", "###", ".#.")):
-    """Вкрапление: светлый край сверху слева, тень снизу справа, тёмная кайма."""
-    cells = [(x + dx, y + dy) for dy, row in enumerate(shape) for dx, ch in enumerate(row) if ch == "#"]
-    on = set(cells)
-    for (cx, cy) in cells:
-        for (nx, ny) in ((cx + 1, cy), (cx, cy + 1), (cx + 1, cy + 1)):
-            if (nx, ny) not in on:
-                t.put(nx % 16, ny % 16, pal[0])
-    for (cx, cy) in cells:
-        top = (cx, cy - 1) not in on
-        left = (cx - 1, cy) not in on
-        bottom = (cx, cy + 1) not in on
-        c = pal[4] if top and left else pal[3] if top or left else pal[1] if bottom else pal[2]
-        t.put(cx % 16, cy % 16, c)
-
-
-def leaves(seed, pal, name, holes=0.16, sparkle=None, n=26, rmin=0.9, rmax=1.6):
-    t = Tex(seed)
-    r, N, K = t.rnd, t.W, t.k
-    hm = bumps(r, N, N, n * K * K, rmin * K, rmax * K, 1.0, sign=1)
-    hm2 = hm + rnd_field(r, N, N, 0.6)
-    mask = (hm2 > np.quantile(hm2, holes)).astype(float)
-    paint_lit(t, 0, 0, hm, rnd_field(r, N, N, 0.3), pal, 2, 3, strength=1.7, alpha=mask)
-    if sparkle:
-        for _ in range(4 * K):
-            x, y = r.randrange(N), r.randrange(N)
-            if mask[y, x]:
-                t.fput(x, y, sparkle)
-    t.save(name)
-    return t
-
-
-def bark(seed, pal, name, glow=None, glints=None):
-    t = Tex(seed)
-    r, N, K = t.rnd, t.W, t.k
-    phase = [r.random() * 6 for _ in range(16)]
-    hm = np.zeros((N, N))
-    for x in range(N):
-        for y in range(N):
-            hm[y, x] = math.sin(x * 2.2 / K + math.sin(y * 0.4 / K + phase[x // (4 * K)]) * 0.8) * 0.6
-    fissures = []
-    for _ in range(6 * K):
-        x, y, n = r.randrange(N), r.randrange(N), r.randint(3 * K, 6 * K)
-        for k in range(n):
-            hm[(y + k) % N, x] -= 1.2
-            fissures.append((x, (y + k) % N))
-    paint_lit(t, 0, 0, hm, rnd_field(r, N, N, 0.3), pal, 2, 3, strength=1.4, relief=0.9)
-    if glow:
-        for (x, y) in fissures[: len(fissures) // 2]:
-            t.fput(x, y, glow)
-    if glints:
-        for _ in range(3 * K):
-            t.fput(r.randrange(N), r.randrange(N), glints)
-    t.save(name)
-    return t
-
-
-def world_blocks():
-    # --- Серебрянник ---
-    bark(201, SILVER_BARK, "block/silverwood_log", glints=0xBFF4FF)
-    t = Tex(202)
-    for x in range(16):
-        col = 3 if x % 3 else 2
-        for y in range(16):
-            t.put(x, y, SILVER_WOOD[col + (1 if t.rnd.random() < 0.1 else 0)])
-    t.save("block/stripped_silverwood_log")
-    for name, barked in (("block/silverwood_log_top", True), ("block/stripped_silverwood_log_top", False)):
-        t = Tex(203 if barked else 204)
-        for y in range(16):
-            for x in range(16):
-                d = math.hypot(x - 7.5, y - 7.5) * (0.92 + 0.16 * t.rnd.random())
-                ringc = SILVER_PLANK[4] if int(d * 0.8) % 2 == 0 else SILVER_PLANK[3]
-                if d < 1.6:
-                    ringc = SILVER_PLANK[2]
-                t.put(x, y, ringc)
-        if barked:
-            t.frame(0, 0, 16, 16, SILVER_BARK[3], SILVER_BARK[1])
-            for i in range(0, 16, 3):
-                t.put(i, 0, SILVER_BARK[4])
-                t.put(15, i, SILVER_BARK[2])
-        else:
-            t.frame(0, 0, 16, 16, SILVER_WOOD[5], SILVER_WOOD[2])
-        t.save(name)
-    t = Tex(205)
-    for board in range(4):
-        seam = (board * 7 + 3) % 16
-        base = 3 if board % 2 == 0 else 2
-        for y in range(board * 4, board * 4 + 4):
-            for x in range(16):
-                v = base + (1 if t.rnd.random() < 0.1 else 0)
-                if y == board * 4 + 3:
-                    v = 1
-                if x == seam and y != board * 4 + 3:
-                    v = 1
-                t.put(x, y, SILVER_PLANK[v])
-        for _ in range(3):  # волокно: тёмные штрихи вдоль доски
-            x, y = t.rnd.randrange(16), board * 4 + t.rnd.randrange(0, 3)
-            for dx in range(t.rnd.randint(3, 6)):
-                if (x + dx) % 16 != seam:
-                    t.put((x + dx) % 16, y, SILVER_PLANK[base - 1])
-    t.save("block/silverwood_planks")
-    leaves(206, SILVER_LEAF, "block/silverwood_leaves", sparkle=SILVER_LEAF[5])
-    t = Tex(207)
-    t.pattern(3, 1, ["...##.##..",
-                     "..#LL#LL#.",
-                     ".#LLlLLlL#",
-                     ".#LlLLLlL#",
-                     "..#LLlLL#.",
-                     "...##S##..",
-                     ".....S....",
-                     "....sS....",
-                     ".....Ss...",
-                     ".....S....",
-                     "....sS....",
-                     ".....S....",
-                     "...s.S.s..",
-                     "....sss...",
-                     ], {"#": SILVER_LEAF[1], "L": SILVER_LEAF[3], "l": SILVER_LEAF[4], "S": SILVER_BARK[4], "s": SILVER_BARK[2]})
-    t.put(6, 3, 0xE8FFFF)
-    t.save("block/silverwood_sapling")
-
-    # --- Скверна ---
-    t = Tex(211)
-    t.noise(CORRUPT_GRASS, 2, 3)
-    for _ in range(4):  # прожилки Скверны
-        x, y = t.rnd.randrange(16), t.rnd.randrange(16)
-        for i in range(5):
-            t.put((x + i) % 16, (y + (i // 2) * t.rnd.choice((1, -1))) % 16, CORRUPT[4] if i % 2 else CORRUPT[3])
-    t.save("block/corrupted_grass_top")
-    t = Tex(212)
-    t.noise(DIRT, 2, 3)
-    for _ in range(6):
-        t.put(t.rnd.randrange(16), t.rnd.randrange(5, 16), CORRUPT[3])
-    for x in range(16):
-        depth = 3 + (1 if t.rnd.random() < 0.45 else 0) + (1 if t.rnd.random() < 0.15 else 0)
-        for y in range(depth):
-            t.put(x, y, CORRUPT_GRASS[t.rnd.choice((2, 3, 4))])
-        t.put(x, depth, CORRUPT_GRASS[1])
-    t.save("block/corrupted_grass_side")
-    leaves(213, CORRUPT, "block/corrupted_leaves", holes=0.2, sparkle=CORRUPT[5])
-    bark(214, [mix(0x1A1418, c, 0.55) for c in CORRUPT], "block/corrupted_log", glow=CORRUPT[5])
-    t = Tex(215)
-    for y in range(16):
-        for x in range(16):
-            d = max(abs(x - 7.5), abs(y - 7.5))
-            t.put(x, y, mix(0x1A1418, CORRUPT[2 if int(d) % 2 else 1], 0.6))
-    t.rect(6, 6, 10, 10, CORRUPT[4])
-    t.rect(7, 7, 9, 9, CORRUPT[5])
-    t.frame(0, 0, 16, 16, mix(0x1A1418, CORRUPT[1], 0.4), 0x100C10)
-    t.save("block/corrupted_log_top")
-    t = Tex(216)
-    t.noise(CORRUPT, 2, 2)
-    for _ in range(7):  # пузыри
-        x, y = t.rnd.randrange(1, 14), t.rnd.randrange(1, 14)
-        t.put(x, y, CORRUPT[5])
-        t.put(x + 1, y, CORRUPT[4])
-        t.put(x, y + 1, CORRUPT[4])
-        t.put(x + 1, y + 1, CORRUPT[1])
-    t.save("block/corrupted_ooze")
-
-    # --- Руды ---
-    salt = [0x6A5A5E, 0xB8A4A8, 0xDCCCCE, 0xF0E4E4, 0xFFFFFF]
-    spots = [(2, 2), (9, 3), (5, 8), (11, 10), (2, 12)]
-    for name, deep in (("block/salt_ore", False), ("block/deepslate_salt_ore", True)):
-        t = deepslate_base(221) if deep else stone_base(221, GREY)
-        for (x, y) in spots:
-            ore_spot(t, x, y, salt, ("##", "##"))
-        t.save(name)
-    t = deepslate_base(222)
-    star = [0x2A2A3A, 0x8A7A40, 0xD8C060, 0xFFF2A0, 0xFFFFFF]
-    for (x, y) in ((3, 3), (10, 5), (6, 10), (12, 12)):
-        ore_spot(t, x, y, star, (".#.", "###", ".#."))
-    t.put(1, 9, star[3])
-    t.put(14, 1, star[3])
-    t.save("block/star_ore")
-    t = stone_base(223, GREY)
-    cinnabar = [0x3A1010, 0x8A2418, 0xC83A28, 0xE86048, 0xF89880]
-    for (x, y) in ((2, 3), (10, 2), (6, 9), (12, 11)):
-        ore_spot(t, x, y, cinnabar)
-    for (x, y) in ((8, 6), (3, 13), (14, 7)):  # капли ртути
-        t.put(x, y, 0xE8ECF4)
-        t.put(x + 1, y, 0xA0A8B8)
-        t.put(x, y + 1, 0x707888)
-    t.save("block/mercury_stone")
-
-    # --- Камни Изнанки ---
-    t = stone_base(231, LILAC)
-    for _ in range(4):
-        x, y = t.rnd.randrange(16), t.rnd.randrange(16)
-        for i in range(4):
-            t.put((x + i) % 16, (y + i // 2) % 16, LILAC[0])
-    t.save("block/underside_stone")
-    t = Tex(232)
-    t.noise(MOSS, 2, 3)
-    for _ in range(6):
-        t.put(t.rnd.randrange(16), t.rnd.randrange(16), MOSS[5])
-    for _ in range(3):
-        t.put(t.rnd.randrange(16), t.rnd.randrange(16), 0xBFF4FF)
-    t.save("block/underside_moss_top")
-    t = stone_base(233, LILAC)
-    for x in range(16):
-        depth = 2 + (1 if t.rnd.random() < 0.5 else 0) + (2 if t.rnd.random() < 0.15 else 0)
-        for y in range(depth):
-            t.put(x, y, MOSS[t.rnd.choice((2, 3, 4))])
-        t.put(x, depth, MOSS[1])
-    t.save("block/underside_moss_side")
-    t = Tex(234)
-    t.noise(STONE, 1, 2)
-    blotches(t, STONE, 20, idx=(0, 3))
-    for _ in range(3):  # эфирные жилы
-        x, y = t.rnd.randrange(16), t.rnd.randrange(16)
-        for i in range(7):
-            x += t.rnd.choice((-1, 0, 1))
-            y += 1
-            t.put(x % 16, y % 16, RUNE[2] if i % 3 else RUNE[3])
-    t.save("block/ether_stone")
-    t = stone_base(235, GREY)
-    t.frame(1, 1, 15, 15, GREY[5], GREY[1])
-    for y in range(16):
-        for x in range(16):
-            d = math.hypot(x - 7.5, y - 7.5)
-            if 3.2 < d < 4.6:
-                t.put(x, y, RUNE[2] if (x + y) % 3 else RUNE[3])
-    t.put(7, 7, RUNE[4])
-    t.put(8, 8, RUNE[3])
-    t.save("block/node_stone")
-
-
 # ---------- блоки мира подробнее (п. 4.64) ----------
 # Руды раньше — квадратики 2×2 в заданных точках («горошек» сеткой); теперь — неровные самородки разной величины,
 # разбросанные без сетки, с бликом сверху слева, тенью снизу справа и тёмной каймой, утопленной в камень. Камень
 # и мох Изнанки — с рельефом, трещинами и пятнами; торцы брёвен — кольца с волнистостью, трещины и кора; слизь —
 # круглые пузыри; цветы — со стеблем, листьями и тенями лепестков.
+
+# ---------- Блоки мира заново (п. 4.116) ----------
+# Прежние породы, листва и кора были случайными пятнами: руда складывалась в «+», доски — в полосы, листва — в камуфляж.
+# Теперь у каждого материала свой способ рисования: порода — плавный бесшовный шум по ступеням палитры, листва и мох —
+# слои отдельных листьев со своей тенью, кора — гряды с расщелинами, самоцветы — грани с переходом тона внутри грани.
+ROCK = [0x5C5C5E, 0x6A6A6B, 0x757575, 0x7F7F7F, 0x8A8A89, 0x979796]
+DEEPROCK = [0x2C2C31, 0x3A3A40, 0x46464B, 0x525256, 0x5E5E62, 0x6E6E72]
+SOIL = [0x593D29, 0x6C4A31, 0x79553A, 0x866043, 0x916849, 0xA5784F]
+SILVER_SKIN = [0x59606C, 0x7E8591, 0xA6ACB6, 0xBBC0C9, 0xCBD0D7, 0xE2E6EB]      # кора серебрянника: холодная, без желтизны
+SILVER_HEART = [0x8A8698, 0xA6A2B2, 0xBAB6C4, 0xC8C5D1, 0xD4D2DC, 0xE6E4EC]     # окорённое бревно
+SILVER_BOARD = [0x5E5866, 0x807A88, 0xA29CA8, 0xB4AEB9, 0xC4BFC8, 0xD8D4DB]     # доски и торец
+
+
+def tile_noise(r, N, cx, cy):
+    """Плавный бесшовный шум 0…1: решётка cx×cy случайных чисел с гладкой интерполяцией."""
+    g = np.array([[r.random() for _ in range(cx)] for _ in range(cy)])
+    ys, xs = np.mgrid[0:N, 0:N]
+    u, v = (xs + 0.5) * cx / N, (ys + 0.5) * cy / N
+    i, j = np.floor(u).astype(int), np.floor(v).astype(int)
+    a, b = u - i, v - j
+    a, b = a * a * (3 - 2 * a), b * b * (3 - 2 * b)
+    top = g[j % cy, i % cx] * (1 - a) + g[j % cy, (i + 1) % cx] * a
+    low = g[(j + 1) % cy, i % cx] * (1 - a) + g[(j + 1) % cy, (i + 1) % cx] * a
+    return top * (1 - b) + low * b
+
+
+def by_share(f, shares):
+    """Поле f → номера тонов: доля пикселей каждого тона задана (сумма 1), пятна тонов плавные, без «снега»."""
+    order = np.argsort(np.argsort(f, axis=None)).reshape(f.shape) / f.size
+    out, edge = np.zeros(f.shape, int), 0.0
+    for i, s in enumerate(shares):
+        out[order >= edge - 1e-9] = i
+        edge += s
+    return out
+
+
+def rock_tex(seed, pal, shares, cells=((4, 9, 0.6), (7, 15, 0.35)), grain=0.12, warp=None):
+    """Порода: слои шума разной крупности (cells — ячеек по x, по y, вес), чуть зерна; warp — добавка к полю."""
+    t = Tex(seed, k=1)
+    r, N = t.rnd, t.W
+    f = sum(tile_noise(r, N, cx, cy) * w for cx, cy, w in cells)
+    f = f + np.array([[r.random() for _ in range(N)] for _ in range(N)]) * grain
+    if warp is not None:
+        f = f + warp(r, N)
+    tone = by_share(f, shares)
+    for y in range(N):
+        for x in range(N):
+            t.fput(x, y, pal[tone[y, x]])
+    return t
+
+
+def stone_base(seed, pal=None):
+    """Камень обычного мира — под ванильный: средне-серый, вытянутые по горизонтали пятна."""
+    return rock_tex(seed, ROCK, (0.03, 0.15, 0.27, 0.35, 0.17, 0.03), cells=((4, 10, 0.6), (8, 16, 0.35)))
+
+
+def deepslate_base(seed):
+    """Глубинный сланец — под ванильный: тонкие горизонтальные пласты."""
+    return rock_tex(seed, DEEPROCK, (0.05, 0.17, 0.28, 0.3, 0.16, 0.04), cells=((2, 11, 0.8), (6, 16, 0.3)))
+
+
+def underside_rock(seed):
+    """Камень Изнанки: сиреневый, косые пласты, изогнутые медленной волной."""
+    def strata(r, N):
+        ys, xs = np.mgrid[0:N, 0:N]
+        bend = tile_noise(r, N, 2, 3) * 5.0
+        return np.sin((ys * 3 + xs + bend * 3) * 2 * math.pi / N) * 0.16
+    return rock_tex(seed, LILAC, (0.0, 0.05, 0.25, 0.48, 0.2, 0.02), cells=((4, 7, 0.55), (8, 13, 0.3)), warp=strata)
+
+
+def stamp(t, x0, y0, rows, colors, rim=None, rim_k=0.55):
+    """Рисунок из символов с заворотом краёв; rim — тень-кайма снизу и справа: деталь утоплена в породу."""
+    N = t.W
+    on = {((x0 + x) % N, (y0 + y) % N): colors[ch] for y, row in enumerate(rows) for x, ch in enumerate(row) if ch in colors}
+    if rim is not None:
+        for (x, y) in on:
+            for dx, dy, k in ((1, 0, 1.0), (0, 1, 1.0), (1, 1, 0.7), (-1, 0, 0.4), (0, -1, 0.4)):
+                p = ((x + dx) % N, (y + dy) % N)
+                if p not in on:
+                    t.fput(*p, mix(t.fget(*p), rim, rim_k * k))
+    for (x, y), c in on.items():
+        t.fput(x, y, c)
+    return set(on)
+
+
+def foliage(seed, pal, shapes, n, min_d=1.9, holes=5, back=(0, 1), tones=(1, 2, 3), shadow=True):
+    """Листва и мох: сзади — тёмная глубина, поверх — слои отдельных листьев (shapes: цифра — добавка тона), дальние
+    темнее, ближние светлее, под каждым — тень. holes — одиночные просветы насквозь (связные складывались в буквы)."""
+    t = Tex(seed, k=1)
+    r, N = t.rnd, t.W
+    depth = by_share(tile_noise(r, N, 6, 6), (0.45, 0.55))
+    tone = np.array([[back[depth[y, x]] for x in range(N)] for y in range(N)])
+    seen = np.zeros((N, N), int)
+    pts = _spread_points(r, n, min_d, N, tries=4000)
+    r.shuffle(pts)
+    for i, (px_, py_) in enumerate(pts):
+        base = tones[min(len(tones) - 1, int(len(tones) * i / len(pts)))]
+        rows = r.choice(shapes)
+        if r.random() < 0.5:
+            rows = [row[::-1] for row in rows]
+        cells = {((int(px_) + x) % N, (int(py_) + y) % N): int(ch) for y, row in enumerate(rows) for x, ch in enumerate(row) if ch != "."}
+        if shadow:
+            for (x, y) in cells:
+                p = (x, (y + 1) % N)
+                if p not in cells:
+                    tone[p[1], p[0]] = max(0, tone[p[1], p[0]] - 1)
+        for (x, y), k in cells.items():
+            tone[y, x] = max(0, min(len(pal) - 1, base + k - 1))
+            seen[y, x] = 1
+    for y in range(N):
+        for x in range(N):
+            t.fput(x, y, pal[tone[y, x]])
+    free = [(x, y) for y in range(N) for x in range(N) if not seen[y, x]]
+    r.shuffle(free)
+    cut = []
+    for (x, y) in free:
+        if len(cut) >= holes:
+            break
+        if all(max(min(abs(x - a), N - abs(x - a)), min(abs(y - b), N - abs(y - b))) >= 3 for a, b in cut):
+            cut.append((x, y))
+            t.fput(x, y, 0, a=0)
+    return t
+
+
+def ridge_bark(seed, pal, n=4, wander=1.3, wave=0.0, breaks=2, crack=None, crack_share=0.0):
+    """Кора: n вертикальных гряд с расщелинами между ними; каждая гряда выпуклая (свет слева, тень справа), местами
+    переломана поперёк. wave — общий изгиб всех гряд (текучая кора вуальника); crack — светящаяся смола в расщелинах."""
+    t = Tex(seed, k=1)
+    r, N = t.rnd, t.W
+    ys = np.arange(N)
+    base, edges = r.uniform(0, 4), []
+    common = np.sin(ys * 2 * math.pi / N + r.uniform(0, 6)) * wave
+    for i in range(n):
+        ph, ph2 = r.uniform(0, 6.28), r.uniform(0, 6.28)
+        edges.append(base + i * N / n + r.uniform(-0.6, 0.6) + common
+                     + (np.sin(ys * 2 * math.pi / N + ph) * 0.6 + np.sin(ys * 4 * math.pi / N + ph2) * 0.4) * wander * 0.6)
+    cuts = [[(int(N * (i * 0.61 + b / max(1, breaks)) + r.uniform(-1.5, 1.5)) % N, 1) for b in range(breaks)] for i in range(n)]
+    noise = tile_noise(r, N, 8, 5)
+    for y in range(N):
+        for x in range(N):
+            best = None
+            for i in range(n):
+                a, b = edges[i][y], edges[(i + 1) % n][y] + (N if i == n - 1 else 0)
+                for s in (-N, 0, N):
+                    if a <= x + 0.5 + s < b:
+                        best = (i, x + 0.5 + s - a, b - (x + 0.5 + s), b - a)
+            i, left, right, w = best
+            if left < 1.0:
+                c = pal[0]
+                if crack is not None and noise[y, x] > 1 - crack_share:
+                    c = crack
+                t.fput(x, y, c)
+                continue
+            k = 3.4 if left < 2.0 else (1.6 if right < 1.0 else 2.6)
+            k += (noise[y, x] - 0.5) * 1.5
+            for cy, d in cuts[i]:
+                if (y - cy) % N == 0:
+                    k -= 1.6
+                elif (y - cy) % N == 1:
+                    k += 0.8
+            t.fput(x, y, pal[int(max(1, min(len(pal) - 1, round(k))))])
+    return t
+
+
+def smooth_bark(seed, pal, glint):
+    """Гладкая светлая кора серебрянника: мягкая округлость ствола, поперечные чечевички с тенью, редкий серебряный блик."""
+    t = Tex(seed, k=1)
+    r, N = t.rnd, t.W
+    f = tile_noise(r, N, 6, 2) * 0.7 + tile_noise(r, N, 11, 4) * 0.3
+    tone = by_share(f, (0.0, 0.0, 0.1, 0.42, 0.42, 0.06))
+    for y in range(N):
+        for x in range(N):
+            t.fput(x, y, pal[tone[y, x]])
+    for (px_, py_) in _spread_points(r, 7, 4.2, N, tries=2000):
+        x, y, w = int(px_), int(py_), r.choice((2, 2, 3, 4))
+        for i in range(w):
+            t.fput((x + i) % N, y, pal[0] if 0 < i < w - 1 or w == 2 else pal[1])
+            t.fput((x + i) % N, (y + 1) % N, pal[5])
+    for (px_, py_) in _spread_points(r, 2, 6.0, N):
+        t.fput(int(px_), int(py_), glint)
+    return t
+
+
+def rings_top(seed, wood, bark_pal=None, core=None, glow=None, crack=1):
+    """Торец бревна: кольца по скруглённому квадрату, как у ванильных брёвен, мягкая волна, одна тонкая трещина, кора."""
+    t = Tex(seed, k=1)
+    r, N = t.rnd, t.W
+    ph = [r.uniform(0, 6.28) for _ in range(3)]
+    lines = (1.75, 3.7, 5.65)
+    gap = tile_noise(r, N, 6, 6)
+    for y in range(N):
+        for x in range(N):
+            dx, dy = x - 7.5, y - 7.5
+            a = math.atan2(dy, dx)
+            d = (abs(dx) ** 2.5 + abs(dy) ** 2.5) ** (1 / 2.5) + 0.16 * math.sin(2 * a + ph[0])
+            k = 4
+            if any(abs(d - ln) < 0.5 for ln in lines) and gap[y, x] < 0.72:
+                k = 2
+            elif d < lines[0] or lines[1] < d < lines[2]:
+                k = 3
+            t.fput(x, y, wood[k])
+    a = r.uniform(0, 6.28)
+    for _ in range(crack):
+        for i in range(2, 6):
+            t.fput(int(round(7.5 + math.cos(a) * i)), int(round(7.5 + math.sin(a) * i)), wood[1])
+            a += r.uniform(-0.12, 0.12)
+    for (x, y) in ((7, 7), (8, 7), (7, 8), (8, 8)):
+        t.fput(x, y, core if core is not None else wood[1])
+    if glow is not None:
+        t.fput(7, 7, glow)
+    if bark_pal is not None:
+        for i in range(N):
+            for (x, y) in ((i, 0), (i, N - 1), (0, i), (N - 1, i)):
+                t.fput(x, y, bark_pal[(3, 2, 2, 1)[(i * 7 + x + 3 * y) % 4]])
+    else:
+        t.frame(0, 0, 16, 16, wood[5], wood[2])
+    return t
+
+
+def boards(seed, pal, knots=1, grain=3):
+    """Доски: четыре доски по 4 пикселя, тон соседних почти одинаков (прежде доски через одну были темнее — полосы),
+    длинные штрихи волокна, сучок, швы вразбежку, как у ванильных досок."""
+    t = Tex(seed, k=1)
+    r, N = t.rnd, t.W
+    seams = [3, 11, 6, 14]
+    for b in range(4):
+        y0, seam = b * 4, seams[b]
+        f = tile_noise(r, N, 5, 16)
+        for y in range(4):
+            for x in range(N):
+                k = 3 + (1 if f[y0 + y, x] > 0.66 else -1 if f[y0 + y, x] < 0.24 else 0)
+                if y == 0:
+                    k = max(k, 3)
+                if y == 3:
+                    k = 1
+                t.fput(x, y0 + y, pal[k])
+        for _ in range(grain):  # длинный штрих волокна
+            x, y, w = r.randrange(N), y0 + r.randrange(3), r.randint(3, 6)
+            for i in range(w):
+                t.fput((x + i) % N, y, pal[2])
+        for y in range(3):
+            t.fput(seam, y0 + y, pal[1])
+            t.fput((seam + 1) % N, y0 + y, pal[4])
+    for i in range(knots):  # сучок: тёмное ядро и светлая дужка волокна над ним
+        b = (i * 2 + 1) % 4
+        x, y = (seams[b] + 6) % N, b * 4 + 1
+        t.fput(x, y, pal[1])
+        t.fput((x + 1) % N, y, pal[2])
+        t.fput((x - 1) % N, y, pal[2])
+        t.fput(x, y - 1, pal[4])
+    return t
+
+
+def facet_block_tex(seed, name, pal, n=9, pal_b=None, alpha=255, glints=3, stretch=1.0, ang=-0.6):
+    """Кристаллический блок: крупные грани (ячейки Вороного с заворотом, вытянутые вдоль ang в stretch раз), внутри
+    грани тон плавно идёт от светлого верхнего края к тёмному нижнему, ребро к свету — блик, ребро от света — тень.
+    pal_b — второй оттенок: у каждой грани своя доля. Без пиксельного шума: прежний вариант рябил."""
+    t = Tex(seed, k=1)
+    r, N = t.rnd, t.W
+    pts = _spread_points(r, n, 15.0 / math.sqrt(n), N, tries=4000)
+    tilt = [r.uniform(-0.9, 0.9) for _ in pts]
+    share = [r.random() for _ in pts]
+    ca, sa = math.cos(ang), math.sin(ang)
+
+    def cell(X, Y):
+        best = []
+        for i, (px_, py_) in enumerate(pts):
+            dx, dy = (X + 0.5 - px_ + N / 2) % N - N / 2, (Y + 0.5 - py_ + N / 2) % N - N / 2
+            u, v = (dx * ca + dy * sa) / stretch, -dx * sa + dy * ca
+            best.append((math.hypot(u, v), i, dx, dy))
+        return min(best)
+    own = [[cell(X, Y) for X in range(N)] for Y in range(N)]
+    for Y in range(N):
+        for X in range(N):
+            d, i, dx, dy = own[Y][X]
+            k = 2.5 + tilt[i] - (dx * 0.55 + dy * 0.75) * 0.32
+            up = own[(Y - 1) % N][X][1] != i or own[Y][(X - 1) % N][1] != i
+            low = own[(Y + 1) % N][X][1] != i or own[Y][(X + 1) % N][1] != i
+            if low:
+                k -= 1.1
+            elif up:
+                k += 0.9
+            tone = int(max(0, min(len(pal) - 1, round(k))))
+            c = pal[tone]
+            if pal_b is not None:
+                c = mix(c, pal_b[min(tone, len(pal_b) - 1)], max(0.0, min(1.0, share[i] * 1.6 - 0.3)))
+            t.fput(X, Y, c, alpha)
+    order = sorted(range(len(pts)), key=lambda i: -tilt[i])[:glints]
+    for i in order:  # блик — на самых светлых гранях, а не где попало
+        x, y = int(pts[i][0] - 1) % N, int(pts[i][1] - 1) % N
+        t.fput(x, y, pal[-1], 255)
+        t.fput((x + 1) % N, y, mix(pal[-1], pal[-2], 0.4), 255)
+    t.save(name)
+    return t
+
 
 def _spread_points(rnd, n, min_d, N=16, tries=400, margin=0):
     pts = []
@@ -2115,172 +2144,6 @@ def _spread_points(rnd, n, min_d, N=16, tries=400, margin=0):
         if ok:
             pts.append((x, y))
     return pts
-
-
-def _ore_blob(rnd, cx, cy, size, N=16, taken=None):
-    """Округлое пятно примерно из size пикселей: овал случайной вытянутости и наклона с неровным краем
-    (с заворотом краёв текстуры); клетки, уже занятые другими пятнами, пропускаются."""
-    ang = rnd.uniform(0, math.pi)
-    stretch = rnd.uniform(1.0, 1.6)
-    r0 = math.sqrt(size / math.pi)
-    ca, sa = math.cos(ang), math.sin(ang)
-    cand = []
-    for dy in range(-4, 5):
-        for dx in range(-4, 5):
-            x, y = math.floor(cx) + dx, math.floor(cy) + dy
-            ux, uy = x + 0.5 - cx, y + 0.5 - cy
-            u, v = ux * ca + uy * sa, -ux * sa + uy * ca
-            d = math.hypot(u / stretch, v * stretch ** 0.5) + rnd.uniform(-0.25, 0.25)
-            cand.append((d, (x % N, y % N)))
-    cand.sort()
-    cells = set()
-    for d, p in cand:
-        if len(cells) >= size:
-            break
-        if taken is None or p not in taken:
-            cells.add(p)
-    return cells
-
-
-def ore_nuggets(t, pal, count, sizes, seed, min_d=4.2, glint=None, rim_k=0.6):
-    """Самородки руды на готовом камне: pal — 5 тонов (кайма, тень, середина, свет, блик)."""
-    rnd = random.Random(seed)
-    N = t.W
-    taken = set()
-    for (cx, cy) in _spread_points(rnd, count, min_d, N):
-        cells = _ore_blob(rnd, cx, cy, rnd.randint(*sizes), N, taken)
-        taken |= cells
-        # кайма: камень вокруг темнее, сильнее снизу справа (самородок утоплен)
-        for (x, y) in cells:
-            for dx, dy, k in ((1, 0, 1.0), (0, 1, 1.0), (1, 1, 0.8), (-1, 0, 0.45), (0, -1, 0.45)):
-                p = ((x + dx) % N, (y + dy) % N)
-                if p not in cells and p not in taken:
-                    t.fput(p[0], p[1], mix(t.fget(*p), pal[0], rim_k * k))
-        for (x, y) in cells:
-            top = ((x, (y - 1) % N) not in cells)
-            left = (((x - 1) % N, y) not in cells)
-            bottom = ((x, (y + 1) % N) not in cells)
-            right = (((x + 1) % N, y) not in cells)
-            # самородок светлый целиком: блик в верхнем левом углу, свет по верхней и левой кромке, середина,
-            # чуть темнее — нижняя и правая кромка; от камня его отделяет тень-кайма снаружи
-            if top and left:
-                c = pal[4]
-            elif top or left:
-                c = pal[3]
-            elif bottom and right:
-                c = pal[1]
-            elif bottom or right:
-                c = mix(pal[2], pal[1], 0.5)
-            else:
-                c = pal[2]
-            t.fput(x, y, c)
-        if glint is not None and len(cells) >= 4:
-            x, y = min(cells, key=lambda p: p[0] + p[1])
-            t.fput(x, y, glint)
-    return taken
-
-
-def underside_stone_tex(seed, name, moss_rows=0):
-    """Камень Изнанки: сиреневый, слоистый (наклонные пласты), с трещинами, тёмными порами и редкими бледными
-    искрами кристаллов. moss_rows > 0 — бок с моховой шапкой и свисающими нитями."""
-    t = Tex(seed)
-    r, N, K = t.rnd, t.W, t.k
-    ys, xs = np.mgrid[0:N, 0:N]
-    hm = np.sin((ys + xs * 0.35) * (2 * math.pi / (5.3 * K))) * 0.35
-    hm += bumps(r, N, N, 14 * K * K, 1.0 * K, 2.2 * K, 0.8) + bumps(r, N, N, 18 * K * K, 0.4 * K, 0.8 * K, 0.25)
-    for _ in range(3):  # трещины
-        x, y = r.randrange(N), r.randrange(N)
-        for i in range(r.randint(4, 7) * K):
-            hm[y % N, x % N] -= 1.0
-            x += r.choice((1, 1, 0))
-            y += r.choice((0, 1, -1, 0))
-    paint_lit(t, 0, 0, hm, rnd_field(r, N, N, 0.35), LILAC, 2, 3, strength=1.5, relief=0.9)
-    for _ in range(4 * K):  # поры
-        x, y = r.randrange(N), r.randrange(N)
-        t.fput(x, y, mix(t.fget(x, y), LILAC[0], 0.6))
-    for _ in range(2 * K):  # искры кристалла
-        x, y = r.randrange(N), r.randrange(N)
-        t.fput(x, y, 0xD8F4FF)
-        t.fput((x + 1) % N, y, mix(t.fget((x + 1) % N, y), 0xA8D8F0, 0.5))
-    if moss_rows:
-        for x in range(N):
-            depth = moss_rows + (1 if r.random() < 0.5 else 0) + (1 if r.random() < 0.2 else 0)
-            for y in range(depth):
-                tone = 4 if y == 0 else (3 if y < depth - 1 else 2)
-                if r.random() < 0.18:
-                    tone = max(1, tone - 1)
-                t.fput(x, y, MOSS[tone])
-            t.fput(x, depth, MOSS[1])
-            if r.random() < 0.22:  # свисающие нити мха
-                for y in range(depth + 1, min(N, depth + r.randint(2, 4))):
-                    t.fput(x, y, MOSS[2] if y < depth + 2 else MOSS[1])
-        for _ in range(2):
-            t.fput(r.randrange(N), r.randrange(2), 0xBFF4FF)
-    t.save(name)
-    return t
-
-
-def moss_top_tex(seed, name):
-    """Мох Изнанки сверху: кочки (рельеф бугров), тени между ними, светлые кончики и редкие светящиеся споры."""
-    t = Tex(seed)
-    r, N, K = t.rnd, t.W, t.k
-    hm = bumps(r, N, N, 30 * K * K, 0.8 * K, 1.6 * K, 1.0, sign=1) + bumps(r, N, N, 20 * K * K, 0.4 * K, 0.7 * K, 0.3)
-    paint_lit(t, 0, 0, hm, rnd_field(r, N, N, 0.35), MOSS, 2, 3, strength=1.7, relief=1.0)
-    for _ in range(3 * K):
-        x, y = r.randrange(N), r.randrange(N)
-        t.fput(x, y, MOSS[5])
-    for _ in range(2):
-        x, y = r.randrange(N), r.randrange(N)
-        t.fput(x, y, 0xBFF4FF)
-        t.fput((x + 1) % N, y, mix(t.fget((x + 1) % N, y), 0x8FE0E8, 0.5))
-    t.save(name)
-
-
-def log_top_tex(seed, name, rings, bark_pal=None, core=None, glow=None, cracks=2):
-    """Торец бревна: годичные кольца (круги с волнистостью, светлое/тёмное чередование), трещины от сердцевины,
-    сердцевина; bark_pal — кора по краю (неровная, с бороздками), иначе — светлая строганая кромка."""
-    t = Tex(seed)
-    r, N = t.rnd, t.W
-    c = (N - 1) / 2
-    wob = [r.uniform(-0.35, 0.35) for _ in range(8)]
-    for y in range(N):
-        for x in range(N):
-            a = math.atan2(y - c, x - c)
-            d = math.hypot(x - c, y - c) * 16 / N + sum(w * math.sin(a * (i + 2) + i) for i, w in enumerate(wob)) * 0.4
-            band = d * 0.95
-            tone = 4 if int(band) % 2 == 0 else 3
-            if band % 1 < 0.22:
-                tone = 2  # тонкая тёмная граница кольца
-            t.fput(x, y, rings[tone])
-    for _ in range(cracks):  # трещины от сердцевины
-        a = r.uniform(0, 2 * math.pi)
-        for k in range(int(2 * N / 16), int(6.5 * N / 16)):
-            x, y = int(round(c + math.cos(a) * k)), int(round(c + math.sin(a) * k))
-            t.fput(x, y, rings[1])
-            a += r.uniform(-0.15, 0.15)
-    core_c = core if core is not None else rings[2]
-    for (dx, dy) in ((0, 0), (1, 0), (0, 1), (1, 1)):
-        t.fput(int(c) + dx, int(c) + dy, core_c)
-    if glow is not None:
-        t.fput(int(c), int(c), glow)
-    if bark_pal:
-        for i in range(N):
-            for (x, y) in ((i, 0), (i, N - 1), (0, i), (N - 1, i)):
-                t.fput(x, y, bark_pal[r.choice((2, 3, 3, 4))])
-            if r.random() < 0.3:  # кора местами толще — на два пикселя
-                for (x, y) in ((i, 1), (i, N - 2), (1, i), (N - 2, i)):
-                    if r.random() < 0.5:
-                        t.fput(x, y, bark_pal[1])
-        for i in range(0, N, 3):
-            t.fput(i, 0, bark_pal[1])
-            t.fput(N - 1, i, bark_pal[1])
-    else:
-        for i in range(N):
-            for (x, y) in ((i, 0), (0, i)):
-                t.fput(x, y, rings[5])
-            for (x, y) in ((i, N - 1), (N - 1, i)):
-                t.fput(x, y, rings[2])
-    t.save(name)
 
 
 def ooze_tex(seed, name):
@@ -2303,49 +2166,6 @@ def ooze_tex(seed, name):
                 elif d <= rad + 0.8:
                     t.fput(x, y, mix(t.fget(x, y), CORRUPT[0], 0.55))
         t.fput(int(bx - rad * 0.4) % N, int(by - rad * 0.4) % N, 0xF0C8FF)
-    t.save(name)
-
-
-def flower_tex(name, petals, centre, stem=None, leaf=None, glow=None, kind="daisy"):
-    """Цветок крестом 16×16: стебель с двумя листьями, лепестки с тенью внизу и светом сверху, сердцевина."""
-    t = Tex(seed_of(name))
-    stem = stem or [0x163A14, 0x24561E, 0x347A2A, 0x4C9A3A]
-    leaf = leaf or [0x14361A, 0x225A26, 0x348034, 0x52A04A]
-    # стебель
-    for y in range(8, 16):
-        x = 7 + (1 if y in (11, 12) else 0)
-        t.put(x, y, stem[2])
-        t.put(x + 1, y, stem[1] if y > 9 else stem[2])
-    # листья: левый ниже, правый выше
-    for (x, y, c) in ((5, 12, 2), (4, 11, 3), (3, 11, 2), (6, 12, 1), (4, 12, 1),
-                      (10, 10, 2), (11, 9, 3), (12, 9, 2), (9, 10, 1), (11, 10, 1)):
-        t.put(x, y, leaf[c])
-    cx, cy = 7.5, 5.5
-    if kind == "daisy":
-        for a in range(8):
-            ang = a * math.pi / 4 + 0.2
-            for k in (1.6, 2.6, 3.4):
-                x, y = int(round(cx + math.cos(ang) * k)), int(round(cy + math.sin(ang) * k))
-                shade = petals[3] if math.sin(ang) < -0.2 else petals[1] if math.sin(ang) > 0.5 else petals[2]
-                t.put(x, y, shade if k < 3.3 else petals[1])
-    elif kind == "bell":  # поникший колокольчик
-        for (x, y, c) in ((6, 3, 2), (7, 3, 3), (8, 3, 3), (9, 3, 2), (5, 4, 2), (6, 4, 3), (7, 4, 3), (8, 4, 2), (9, 4, 2),
-                          (10, 4, 1), (5, 5, 1), (6, 5, 2), (7, 5, 2), (8, 5, 2), (9, 5, 1), (10, 5, 1), (5, 6, 1), (7, 6, 1),
-                          (9, 6, 1), (8, 2, 2), (7, 2, 2)):
-            t.put(x, y, petals[c])
-    elif kind == "corpse":  # мясистые лепестки с пятнами
-        for (x, y, c) in ((5, 3, 2), (6, 2, 3), (7, 2, 3), (8, 2, 3), (9, 2, 2), (10, 3, 2), (4, 4, 2), (5, 4, 3), (10, 4, 2),
-                          (11, 4, 1), (4, 5, 1), (5, 5, 2), (10, 5, 1), (11, 5, 1), (4, 6, 1), (5, 7, 1), (6, 7, 1), (9, 7, 1),
-                          (10, 7, 1), (11, 6, 1), (6, 3, 2), (9, 3, 2)):
-            t.put(x, y, petals[c])
-        for (x, y) in ((6, 2), (10, 4), (5, 6)):
-            t.put(x, y, petals[0])
-    for (x, y, c) in ((7, 5, 1), (8, 5, 1), (7, 6, 0), (8, 6, 0), (7, 4, 2), (8, 4, 1)):
-        if kind != "bell":
-            t.put(x, y, centre[c])
-    if glow is not None:
-        for (x, y) in ((7, 4), (8, 5), (6, 6), (9, 3)):
-            t.put(x, y, glow)
     t.save(name)
 
 
@@ -2374,60 +2194,6 @@ def ether_bridge_tex():
         for (x, y) in ((3, 3), (12, 3), (3, 12), (12, 12)):
             t.put(x, y, 0xFFFFFF, 140 if fade else 240)
         t.save(name)
-
-
-def world_blocks_hd():
-    """Переписывает слабые текстуры блоков мира (после world_blocks; разрешение 16×16)."""
-    # руды
-    salt = [0x241C20, 0xA89498, 0xD2C2C4, 0xEADEDE, 0xFFFFFF]
-    for name, deep in (("block/salt_ore", False), ("block/deepslate_salt_ore", True)):
-        t = deepslate_base(221) if deep else stone_base(221, GREY)
-        ore_nuggets(t, salt, 5, (5, 8), 2211 + deep, min_d=5.0, glint=0xFFFFFF)
-        t.save(name)
-    t = deepslate_base(222)
-    star = [0x14141E, 0x8A7A40, 0xD0B85A, 0xF4E08C, 0xFFF8D0]
-    cells = ore_nuggets(t, star, 4, (5, 7), 2221, min_d=5.4, glint=0xFFFFFF, rim_k=0.5)
-    rnd = random.Random(2222)
-    for _ in range(4):  # мерцающие крупинки звёздного серебра между самородками
-        x, y = rnd.randrange(16), rnd.randrange(16)
-        if (x, y) not in cells:
-            t.put(x, y, star[3])
-    t.save("block/star_ore")
-    t = stone_base(223, GREY)
-    cinnabar = [0x2A0A0A, 0x8A2418, 0xC83A28, 0xE86048, 0xF8A890]
-    cells = ore_nuggets(t, cinnabar, 4, (5, 8), 2231, min_d=5.2, glint=0xFFD0C0)
-    rnd = random.Random(2232)
-    drops = 0
-    for _ in range(40):  # капли ртути — круглые, с бликом, рядом с киноварью
-        if drops >= 3:
-            break
-        x, y = rnd.randrange(15), rnd.randrange(15)
-        if {(x, y), (x + 1, y), (x, y + 1), (x + 1, y + 1)} & cells:
-            continue
-        t.put(x, y, 0xF4F6FA)
-        t.put(x + 1, y, 0xB8C0CC)
-        t.put(x, y + 1, 0x9098A8)
-        t.put(x + 1, y + 1, 0x5A6070)
-        drops += 1
-    t.save("block/mercury_stone")
-    # Изнанка
-    underside_stone_tex(231, "block/underside_stone")
-    underside_stone_tex(233, "block/underside_moss_side", moss_rows=2)
-    moss_top_tex(232, "block/underside_moss_top")
-    # торцы брёвен
-    log_top_tex(203, "block/silverwood_log_top", SILVER_PLANK, bark_pal=SILVER_BARK, core=SILVER_PLANK[1], glow=0xBFF4FF)
-    log_top_tex(204, "block/stripped_silverwood_log_top", SILVER_PLANK, core=SILVER_PLANK[1])
-    dark_rings = [mix(0x1A1418, c, 0.6) for c in CORRUPT]
-    log_top_tex(215, "block/corrupted_log_top", dark_rings, bark_pal=[mix(0x1A1418, c, 0.45) for c in CORRUPT],
-                core=CORRUPT[4], glow=CORRUPT[5], cracks=3)
-    ooze_tex(216, "block/corrupted_ooze")
-    # цветы
-    flower_tex("block/purity_flower", [0x9AA0B0, 0xC8CCD8, 0xEEF0F6, 0xFFFFFF], [0x8A6A10, 0xD8A830, 0xF0D060])
-    flower_tex("block/corpse_flower", [0x3A0A12, 0x7A1A28, 0xA83040, 0xD05868], [0x1A0A0A, 0x3A1A10, 0x6A3A20],
-               stem=[0x1E2A14, 0x2E3E1E, 0x46562C, 0x5E7038], leaf=[0x1A2414, 0x2A3A1E, 0x3E522A, 0x566C38], kind="corpse")
-    flower_tex("block/night_bloom", [0x141C46, 0x243278, 0x3A52A8, 0x5A78D0], [0x1A2030, 0x2A3450, 0x405078], kind="bell")
-    flower_tex("block/night_bloom_lit", [0x3A4A8A, 0x6A82D0, 0xA8C0F4, 0xE0ECFF], [0x8A8A40, 0xD8D070, 0xFFF8B0],
-               glow=0xFFFFFF, kind="bell")
 
 
 # ---------- Часть 3, партия B: значки предметов — инструменты, броня, слитки, осколки, пыль ----------
@@ -3081,30 +2847,35 @@ def rune(t, x0, y0, glyph, core, halo):
         t.put(x, y, core)
 
 
-def masonry(seed, pal=STONE):
-    """Незыблемая кладка: кирпичи со скруглёнными краями над тёмным швом, свой тон у каждого, сколы, трещины."""
+def masonry(seed, pal=STONE, slab=False):
+    """Незыблемая кладка: крупные тёсаные камни в полблока высотой, каждый выпуклый — свет по верхней и левой кромке,
+    тень по нижней и правой, сколотые углы, редкая трещина. slab — один камень во весь блок (под знак)."""
     t = Tex(seed)
     r, N, K = t.rnd, t.W, t.k
-    hm = np.full((N, N), -0.9)
-    albedo = rnd_field(r, N, N, 0.25)
-    for row in range(4):
-        off = 4 * K if row % 2 else 0
-        for b in range(3):
-            x0 = b * 8 * K - off
-            tone = r.choice((-0.5, 0.0, 0.0, 0.5))
-            for y in range(row * 4 * K, row * 4 * K + 3 * K):
-                for x in range(x0, x0 + 7 * K):
-                    d = min(y - row * 4 * K, row * 4 * K + 3 * K - 1 - y, x - x0, x0 + 7 * K - 1 - x)
-                    hm[y, x % N] = 0.25 + min(1.0, d * 0.6 / K)
-                    albedo[y, x % N] += tone
-            if r.random() < 0.45:
-                hm[row * 4 * K, (x0 + K) % N] -= 0.8
-            if r.random() < 0.3:
-                cx = (x0 + r.randrange(2 * K, 5 * K)) % N
-                for i in range(2 * K):
-                    albedo[row * 4 * K + K // 2 + i // 2, (cx + i // 2) % N] -= 1.5
-    hm += bumps(r, N, N, 6 * K * K, 0.6 * K, 1.0 * K, 0.15)
-    paint_lit(t, 0, 0, hm, albedo, pal, 2, 3, strength=1.5, relief=1.2)
+    noise = tile_noise(r, N, 5, 6) * 0.65 + tile_noise(r, N, 11, 12) * 0.35
+    rows = [(0, 16, [0])] if slab else [(0, 8, [0, 9]), (8, 8, [5, 12])]
+    for (y0, h, cuts) in rows:
+        for a, b in zip(cuts, cuts[1:] + [cuts[0] + 16]):
+            w, H = (b - a) * K, h * K
+            tone = r.choice((-0.35, 0.0, 0.25))
+            chips = {(cx, cy) for cx, cy in ((0, 0), (w - 2, 0), (0, H - 2), (w - 2, H - 2)) if r.random() < 0.7}
+            for yy in range(H):
+                for xx in range(w):
+                    X, Y = (a * K + xx) % N, y0 * K + yy
+                    if yy == H - 1 or xx == w - 1 or (xx, yy) in chips:
+                        t.fput(X, Y, mix(pal[0], pal[1], 0.45))
+                        continue
+                    k = 2.45 + tone + (noise[Y, X] - 0.5) * 2.2
+                    if yy == 0 or xx == 0:
+                        k = 3.6 + tone + (noise[Y, X] - 0.5)
+                    elif yy == H - 2 or xx == w - 2:
+                        k -= 0.9
+                    t.fput(X, Y, pal[int(max(1, min(4, round(k))))])
+            if not slab and r.random() < 0.6 and w > 6 * K:  # трещина от верхней кромки
+                x, y = (a * K + r.randrange(2 * K, w - 3 * K)), y0 * K
+                for i in range(r.randint(3, 5) * K):
+                    t.fput(x % N, y + i, pal[0] if i % 3 else pal[1])
+                    x += r.choice((0, 1, 1, 0, -1))
     return t
 
 
@@ -3186,47 +2957,155 @@ def carved_plate(t, x0, y0, x1, y1, pal=STONE):
     t.frame(x0, y0, x1, y1, pal[0], pal[4])
 
 
-def labyrinth_blocks():
-    t = masonry(401)
-    t.save("block/steadfast_masonry")
-    t = masonry(401)
-    carved_plate(t, 3, 3, 13, 13)
-    rune(t, 4, 4, "gate", RUNE[3], RUNE[1])
+# знаки на камне: # — ядро, + — слабее, прочее пусто
+INLAYS = {
+    "moon": ["....+#....", "..+##.....", ".+##......", ".##......+", ".##.......", ".###....+#", ".+###..+#+", "..+#####+.", "....++...."],
+    "claws": ["......+#..", "..+#..##..", "..##..##.+", ".+#..+#..#", ".##..##.+#", ".#+..#+.##", "##..##..#+", "#+..#+.+#.", "....#..##.", ".......#.."],
+    "tree": ["..#....#..", "+..#..#..+", ".#.+#.#.#.", "..#.##.#..", "...#.##...", "....##....", "....#+....", "....##....", "..+#++#+..", ".#+....+#."],
+    "bobbin": ["##########", "+########+", "...++++...", "..+####+..", "..######..", "..+####+..", "..######..", "...++++...", "+########+", "##########"],
+    "arch": ["...####...", "..##++##..", ".##++++##.", ".#++##++#.", ".#+####+#.", ".#+####+#.", ".#+####+#.", ".#+####+#.", ".#+####+#.", ".########."],
+}
+
+
+def stone_inlay(t, x0, y0, rows, core, soft, dark, halo=0.0):
+    """Инкрустация: канавка с тёмной кромкой сверху слева и светлой снизу справа (врезана в камень), сверху — цвет."""
+    on = {(x0 + x, y0 + y): ch for y, row in enumerate(rows) for x, ch in enumerate(row) if ch in "#+"}
+    for (x, y) in on:
+        for dx, dy in ((-1, 0), (0, -1), (1, 0), (0, 1), (-1, -1), (1, 1)):
+            p = (x + dx, y + dy)
+            if p not in on and 0 <= p[0] < 16 and 0 <= p[1] < 16:
+                t.put(*p, mix(t.get(*p), soft if halo else dark, halo or 0.5))
+    for (x, y), ch in on.items():
+        t.put(x, y, core if ch == "#" else soft)
+
+
+def swirl(t, cx, cy, rad, pal, turns=1.35, arms=2, dark=None):
+    """Водоворот: рукава света закручиваются к яркой середине (знак перехода), край тает в камне."""
+    N, K = t.W, t.k
+    for Y in range(N):
+        for X in range(N):
+            dx, dy = (X + 0.5) / K - cx, (Y + 0.5) / K - cy
+            d = math.hypot(dx, dy)
+            if d > rad:
+                continue
+            a = math.atan2(dy, dx) / (2 * math.pi)
+            w = math.cos(2 * math.pi * arms * (a + turns * d / rad / arms))
+            k = (len(pal) - 1) * (1 - d / rad) * 0.75 + w * 1.15 + 0.6
+            t.fput(X, Y, pal[int(max(0, min(len(pal) - 1, round(k))))])
+
+
+def clew(t, cx, cy, rad, pal):
+    """Клубок нити: шар с витками в двух направлениях и хвостиком."""
+    for y in range(16):
+        for x in range(16):
+            dx, dy = x + 0.5 - cx, y + 0.5 - cy
+            d = math.hypot(dx, dy)
+            if d > rad + 0.9:
+                continue
+            if d > rad:
+                t.put(x, y, mix(t.get(x, y), pal[0], 0.6))
+                continue
+            u = dx * 0.8 + dy * 0.6 if dx - dy * 0.4 < 0.6 else dx * 0.5 - dy * 0.87
+            k = 2.2 - (dx + dy) * 0.22 + (0.9 if int(math.floor(u * 0.72 + 20)) % 2 else -0.6)
+            t.put(x, y, pal[int(max(1, min(len(pal) - 1, round(k))))])
+    for (x, y, c) in ((int(cx + rad * 0.55), int(cy + rad * 0.85), 3), (int(cx + rad * 0.55) + 1, int(cy + rad * 0.85) + 1, 3), (int(cx + rad * 0.55) + 2, int(cy + rad * 0.85) + 1, 2)):
+        t.put(x, y, pal[c])
+
+
+def keyhole(t, cx, cy, s, dark, edge, glow=None):
+    """Замочная скважина: круг и расширяющаяся книзу прорезь; кромка снизу справа — свет на фаске."""
+    N, K = t.W, t.k
+
+    def hit(X, Y):
+        dx, dy = (X + 0.5) / K - cx, (Y + 0.5) / K - cy
+        return math.hypot(dx, dy + 1.4 * s) < 1.6 * s or (-0.6 * s <= dy <= 3.0 * s and abs(dx) < (0.75 + (dy + 0.6 * s) * 0.24 / s) * s)
+    for Y in range(N):
+        for X in range(N):
+            if hit(X, Y):
+                t.fput(X, Y, glow if glow is not None and hit(X, Y - 1) and hit(X - 1, Y) else dark)
+            elif hit(X - 1, Y) or hit(X, Y - 1):
+                t.fput(X, Y, edge)
+
+
+THREAD_DIM = [0x1E1A26, 0x3A3444, 0x585064, 0x776E84, 0x968CA2]
+THREAD_LIT = [0x4A3210, 0x9A6C20, 0xD8A03A, 0xFFD676, 0xFFF4C8]
+
+
+def labyrinth_walls():
+    """Стены Лабиринта (16×16): кладка и камни со знаками. Прежние знаки — «X» в квадрате, снежинка в круге —
+    заменены понятными: луна, следы когтей у ловушки, клубок и катушка нити, водоворот перехода, замочная скважина."""
+    masonry(401).save("block/steadfast_masonry")
+    t = masonry(411, slab=True)
+    stone_inlay(t, 3, 3, INLAYS["moon"], RUNE[3], RUNE[2], STONE[0])
     t.save("block/steadfast_masonry_rune")
-    for name, core, halo in (("block/trap_rune", 0x5A4A6A, STONE[2]), ("block/trap_rune_lit", 0xF0E0FF, RUNE[2])):
-        t = masonry(402)
-        carved_plate(t, 3, 3, 13, 13)
-        rune(t, 4, 4, "eye", core, halo)
+    for name, core, soft, halo in (("block/trap_rune", 0x55496A, 0x3C3450, 0.0), ("block/trap_rune_lit", 0xF0E0FF, RUNE[2], 0.4)):
+        t = masonry(412, slab=True)
+        stone_inlay(t, 3, 3, INLAYS["claws"], core, soft, STONE[0], halo)
         t.save(name)
-    t = Tex(403)
-    t.noise(STONE, 1, 2)
-    t.frame(0, 0, 16, 16, STONE[4], STONE[0])
+    t = masonry(413, slab=True)
     for y in range(16):
         for x in range(16):
             d = math.hypot(x - 7.5, y - 7.5)
-            if 5.2 < d < 6.4:
-                t.put(x, y, BRASS[4] if (x < 8) == (y < 8) else BRASS[2])
-    rune(t, 4, 4, "star", 0xBFF4FF, 0x3A8FD8)
+            if 5.5 < d < 6.9:
+                t.put(x, y, BRASS[4] if x + y < 12 else BRASS[3] if x + y < 18 else BRASS[2])
+    swirl(t, 8, 8, 5.7, [0x123A5A, 0x1E6A9C, 0x3AA0D8, 0x86DAFF, 0xE8FCFF])
     t.save("block/travel_anchor")
-    t = masonry(404)
+    t = masonry(414, slab=True)
     for y in range(16):
         for x in range(16):
-            d = math.hypot(x - 7.5, y - 7.5)
-            if d < 6:
-                t.put(x, y, BRASS[3] if d < 5 else BRASS[1])
-                if d < 5 and (x + y) % 5 == 0:
-                    t.put(x, y, BRASS[4])
-    rune(t, 4, 4, "key", 0x1A1008, BRASS[2])
+            dx, dy = x - 7.5, y - 7.5
+            d = math.hypot(dx, dy)
+            if d < 6.2:
+                k = 3.0 - (dx + dy) * 0.22 if d < 5.2 else (1.4 if dx + dy > 0 else 4.4)
+                t.put(x, y, BRASS[int(max(1, min(5, round(k))))])
+            elif d < 7.0:
+                t.put(x, y, STONE[0])
+    keyhole(t, 8, 7.8, 1.25, 0x140C08, BRASS[5])
     t.save("block/vault_seal")
     for name, lit in (("block/weave_anchor", False), ("block/weave_anchor_lit", True)):
-        t = masonry(405)
-        carved_plate(t, 2, 2, 14, 14)
-        rune(t, 4, 4, "seal", 0xFFE89A if lit else 0x8A7A9A, 0xC8983C if lit else STONE[2])
+        t = masonry(415, slab=True)
+        p = THREAD_LIT if lit else THREAD_DIM
+        stone_inlay(t, 3, 3, INLAYS["bobbin"], p[3], p[2], STONE[0], 0.0)
+        for y in range(6, 10):  # витки нити на катушке
+            for x in range(5, 11):
+                t.put(x, y, p[4 if (y * 2 + x) % 4 == 0 else 3 if x < 9 else 2])
         t.save(name)
     for name, lit in (("block/weave_node", False), ("block/weave_node_lit", True)):
-        t = masonry(406)
-        rune(t, 4, 4, "flow", 0xFFE89A if lit else 0x8A7A9A, 0xC8983C if lit else STONE[2])
+        t = masonry(416, slab=True)
+        clew(t, 7.6, 7.6, 4.9, THREAD_LIT if lit else THREAD_DIM)
         t.save(name)
+    t = masonry(417, pal=[0x4A4A4C, 0x646466, 0x747475, 0x828282, 0x929291, 0xA2A2A0], slab=True)
+    stone_inlay(t, 3, 3, INLAYS["tree"], RUNE[3], RUNE[2], 0x3C3A44)
+    t.save("block/node_stone")
+
+
+def lock_pedestal_top_tex():
+    t = masonry(418, slab=True)
+    for Y in range(t.H):
+        for X in range(t.W):
+            d = math.hypot((X + 0.5) / t.k - 8, (Y + 0.5) / t.k - 8)
+            if d < 5.8:
+                t.fput(X, Y, STONE[1] if d < 5.2 else STONE[0] if X + Y < t.W else STONE[4])
+    keyhole(t, 8, 7.9, 1.2, RUNE[1], RUNE[4], glow=RUNE[3])
+    t.save("block/lock_pedestal_top")
+
+
+def threshold_core_tex():
+    """Ядро Порога: тёмная плита со светящимся проёмом-аркой (бок) и водоворотом (верх); спящее — тусклое."""
+    for state, pal in (("", [RUNE[0], RUNE[1], RUNE[2], RUNE[3], RUNE[4]]), ("_dormant", [STONE[0], STONE[1], STONE[2], STONE[3], STONE[4]])):
+        t = masonry(420, pal=DEEP, slab=True)
+        stone_inlay(t, 3, 3, INLAYS["arch"], pal[3], pal[2], DEEP[0])
+        for y in range(7, 12):
+            for x in (7, 8):
+                t.put(x, y, pal[4])
+        t.save("block/threshold_core_side" + state)
+        t = masonry(421, pal=DEEP, slab=True)
+        swirl(t, 8, 8, 5.4, pal)
+        t.save("block/threshold_core_top" + state)
+
+
+def labyrinth_blocks():
+    labyrinth_walls()
     scale(2)  # устройства Изнанки — 32×32; кладка, руны и якоря выше — 16×16, это стены и пол
     hearts = {"dormant": [0x141018, 0x241C2C, 0x342840, 0x463656, 0x5C4870, 0x786090],
               "awake": [0x3A0A40, 0x6A1A78, 0x9A2AB0, 0xC84AE0, 0xE88AF4, 0xFCD8FF],
@@ -3240,13 +3119,7 @@ def labyrinth_blocks():
             t.put(x, y, (0xE8F4FA if band < 2 else 0xC0D8E8 if band < 5 else 0xA0BCD0))
     t.frame(0, 0, 16, 16, BRASS[4], BRASS[1])
     t.save("block/labyrinth_mirror")
-    t = masonry(416)
-    carved_plate(t, 2, 2, 14, 14)
-    for (x, y) in ((4, 4), (10, 4), (4, 10), (10, 10)):
-        t.rect(x, y, x + 2, y + 2, 0x0E0A14)
-        t.put(x, y, RUNE[2])
-    rune(t, 4, 4, "key", RUNE[3], RUNE[1])
-    t.save("block/lock_pedestal_top")
+    lock_pedestal_top_tex()
     # Сундук потерь: тёмное дерево, железные полосы с лиловым отливом, замок.
     for name, top in (("block/loss_chest_side", False), ("block/loss_chest_top", True)):
         t = dark_planks(417, vertical=not top)
@@ -3280,20 +3153,7 @@ def labyrinth_blocks():
                 if abs(x - 7.5) + abs(y - 7.5) < 4.5:
                     t.put(x, y, (0xFFF0A0 if abs(x - 7.5) + abs(y - 7.5) < 2 else 0xE8B840) if lit else STONE[3])
         t.save(name)
-    # Ядро Порога: тёмный камень с рунными швами; спящее — швы тусклые.
-    for state, glow in (("", RUNE[3]), ("_dormant", STONE[3])):
-        t = Tex(420)
-        t.noise(DEEP, 1, 3)
-        t.frame(0, 0, 16, 16, DEEP[5], DEEP[0])
-        for y in range(16):
-            t.put(7, y, glow if y % 4 else DEEP[0])
-        rune(t, 4, 4, "gate", glow, mix(glow, DEEP[1], 0.5))
-        t.save("block/threshold_core_side" + state)
-        t = Tex(421)
-        t.noise(DEEP, 1, 3)
-        t.frame(0, 0, 16, 16, DEEP[5], DEEP[0])
-        rune(t, 4, 4, "seal", glow, mix(glow, DEEP[1], 0.5))
-        t.save("block/threshold_core_top" + state)
+    threshold_core_tex()
     # Оболочки големов: пластины с заклёпками.
     for name, pal in (("block/golem_shell_ether_steel", ETHER_STEEL), ("block/golem_shell_starsilver", STARSILVER)):
         t = Tex(422)
@@ -6558,7 +6418,7 @@ def maidens():
     algae = [0x0A1408, 0x142410, 0x1E3418, 0x2A4620, 0x385A2A, 0x4A7034, 0x608A44]
     mire = maiden_skin([0x14100A, 0x261E12, 0x3A2E1C, 0x504028, 0x685434, 0x846C44, 0xA48A5A], algae,
                        0x80F0C8, 0x6A3A1E, 0x8AD060, surface(mud, 1, 3), alpha=182, face_light=0.22, extra={
-                           "moss": fur(MOSS), "weed": maiden_hair(algae, 225, tips=True), "mud": surface(mud, 2, 4),
+                           "moss": fur(MOSS_GREEN), "weed": maiden_hair(algae, 225, tips=True), "mud": surface(mud, 2, 4),
                            # пряди мха на юбке: сплошные (рваный низ у каждого звена складывался в ряды), рваные — языки
                            "weed_drape": maiden_hair(algae, 225),
                            "reed": surface([0x1A2A0E, 0x284016, 0x38561E, 0x4A6E28, 0x5E8834, 0x78A444], 2, 3),
@@ -8486,7 +8346,7 @@ def storm_wisp():
 
 # --- Хранитель рощи: ходячее дерево — ноги-корни, ветви-руки с пальцами-сучьями, лицо с дуплами-глазами, крона ---
 
-MOSS = [0x1E2A14, 0x2E3E1E, 0x40562A, 0x546E38, 0x6A884A, 0x84A460]
+MOSS_GREEN = [0x1E2A14, 0x2E3E1E, 0x40562A, 0x546E38, 0x6A884A, 0x84A460]
 
 
 def keeper_parts():
@@ -8561,7 +8421,7 @@ def keeper_skin(bark_pal, leaf_pal, eye, blossom, veins=None):
         **eye_skin(eye, pupil=mix(eye, 0x000000, 0.75), glow=True),
         "leaves": leaf_brush(leaf_pal, blossom), "blossom": glow_fill(blossom, 0xFFFFFF),
         "vine": leaf_brush([mix(c, 0x000000, 0.2) for c in leaf_pal], None, holes=0.0),
-        "moss": fur(MOSS), "beard": fur(MOSS),
+        "moss": fur(MOSS_GREEN), "beard": fur(MOSS_GREEN),
         "mushroom": layered(surface([0x4A3A2A, 0x6A5440, 0x8A7058, 0xAA8E72, 0xC8AE90, 0xE4D0B4], 3, 4),
                             on_faces(("up",), lambda t, g, x, y, w, h, r: [t.put(x + r.randrange(w), y + r.randrange(h), 0xF4EAD8) for _ in range(3)])),
         "sap": glow_fill(mix(eye, 0x000000, 0.2), eye),
@@ -8849,7 +8709,7 @@ def mossback():
     rust_hide = [0x2A1610, 0x42241A, 0x5C3424, 0x784632, 0x945A40, 0xB07454]
     lichen = [0x1E3A3C, 0x2E5456, 0x447072, 0x5E8E8C, 0x80AEA8, 0xA8CEC6]
     rust_moss = [0x3A1E0C, 0x5A3212, 0x7C4A1A, 0x9E6624, 0xBE8634, 0xDAA84E]
-    skins = {"mossback": mossback_skin(hide, MOSS, 0x9CF0C8, glowcap, 0xFFB8E0),
+    skins = {"mossback": mossback_skin(hide, MOSS_GREEN, 0x9CF0C8, glowcap, 0xFFB8E0),
              "mossback_lichen": mossback_skin(lichen_hide, lichen, 0xBFE8FF, glowcap, 0xE8F0FF),
              "mossback_rust": mossback_skin(rust_hide, rust_moss, 0xFFD890, glowcap, 0xFFE070)}
     entity_model("mossback", [p.epart() for p in mossback_parts()], skins, 256, 256)
@@ -10872,193 +10732,6 @@ def _blob(t, cx, cy, rx, ry, pal, lo=1, hi=None, rim=0, light=(-0.6, -0.7)):
             t.put(x, y, pal[int(round(k))])
 
 
-def veil_planks(seed, pal, name):
-    """Доски: четыре доски по 4 пикселя, волокно волнами, фаска сверху светлая, снизу шов, стыки досок вразбежку."""
-    t = Tex(seed)
-    r = t.rnd
-    for b in range(4):
-        y0 = b * 4
-        seam = (b * 7 + 3) % 16
-        phase = r.uniform(0, 6)
-        for y in range(y0, y0 + 4):
-            for x in range(16):
-                grain = math.sin(x * 0.55 + phase + (y - y0) * 1.3) * 0.5 + math.sin(x * 1.7 + phase * 2) * 0.2
-                k = 2.6 + grain * 0.7 + (r.random() - 0.5) * 0.4
-                if y == y0:
-                    k += 0.9  # фаска к свету
-                if y == y0 + 3:
-                    k = 0.6  # шов между досками
-                if x == seam and y != y0 + 3:
-                    k = 1.0  # стык торцов
-                if x == (seam + 1) % 16 and y != y0 + 3:
-                    k += 0.6
-                t.put(x, y, pal[int(max(0, min(len(pal) - 1, round(k))))])
-        for _ in range(2):  # тёмные сучки
-            x = r.randrange(16)
-            if abs(x - seam) > 1:
-                t.put(x, y0 + 1, pal[1])
-                t.put((x + 1) % 16, y0 + 1, pal[2])
-    t.save(name)
-
-
-def veil_sapling():
-    t = Tex(seed_of("veilwood_sapling"))
-    t.pattern(3, 1, ["...LL.LL..",
-                     "..LlLLLlL.",
-                     ".LlgLLLglL",
-                     ".LLLLlLLL.",
-                     "..dL.S.Ld.",
-                     "....dSd...",
-                     ".....S....",
-                     "....sS....",
-                     ".....Ss...",
-                     ".....S....",
-                     "...r.S.r..",
-                     "....rSr...",
-                     "...r.r.r..",
-                     ], {"L": VEIL_LEAF[3], "l": VEIL_LEAF[4], "d": VEIL_LEAF[1], "g": VEIL_GLOW[1],
-                         "S": VEIL_BARK[4], "s": VEIL_BARK[2], "r": VEIL_BARK[3]})
-    t.put(8, 1, VEIL_GLOW[2])
-    t.save("block/veilwood_sapling")
-
-
-def veil_roots_tex():
-    """Вуаль-корни: один живой корень (свет слева, тень справа, без насечек — иначе читается цепью) с короткими
-    отростками и тонкая нить рядом; у кончика корень сужается в светящуюся каплю."""
-    root = [0x221F3C, 0x3A3866, 0x5A5A96, 0x8486C2, 0xB4B8E4]
-    for name, tip in (("block/veil_roots", False), ("block/veil_roots_tip", True)):
-        t = Tex(seed_of(name))
-        r = t.rnd
-        ph = r.random() * 6
-        end = 12 if tip else 16
-        xs = []
-        for y in range(0, end):
-            x = 7.0 + math.sin(y * 2 * math.pi / 16 + ph) * 1.1  # период 16: корни из блоков стыкуются без ступенек
-            xs.append(x)
-            xi = int(round(x))
-            thin = tip and y >= end - 3
-            t.put(xi, y, root[3] if (y + int(ph)) % 7 else root[4])  # редкий блик, не тёмная насечка
-            if not thin:
-                t.put(xi + 1, y, root[1])
-                if y < 4:
-                    t.put(xi - 1, y, root[2])  # у основания корень толще
-        for y0, side in ((r.randrange(3, 6), -1), (r.randrange(8, 11), 1)):  # отростки вниз-вбок
-            if y0 >= end - 2:
-                continue
-            x0 = int(round(xs[y0])) + (2 if side > 0 else -1)
-            for k in range(3):
-                t.put(x0 + side * k, y0 + 1 + k, root[2] if k < 2 else root[1])
-        ph2 = ph + 2.1
-        for y in range(0, 9 if tip else 16):  # тонкая нить, тоже без шва
-            t.put(int(round(12.0 + math.sin(y * 2 * math.pi / 16 + ph2) * 0.8)), y, root[2] if (tip and y >= 7) is False else root[1])
-        if tip:
-            cx = xs[-1] + 0.5
-            _blob(t, cx, 13.2, 2.0, 2.3, [root[2], VEIL_GLOW[0], VEIL_GLOW[1], VEIL_GLOW[2]], lo=0, hi=3)
-            t.put(int(cx) - 1, 12, VEIL_GLOW[2])
-        else:
-            for y in (r.randrange(5, 8), r.randrange(11, 15)):  # бусинки света на корне
-                t.put(int(round(xs[y])), y, VEIL_GLOW[1])
-        t.save(name)
-    glow_layer("veil_roots_tip", "block/veil_roots_tip", [(180, 215)], 0.25, 0.8, True)
-    glow_layer("veil_roots", "block/veil_roots", [(180, 215)], 0.25, 0.9, True)
-
-
-def glimmer_grass_tex():
-    """Мерцающая трава: изогнутые бирюзовые стебли разной высоты, кончики светятся."""
-    pal = [0x0C2A2C, 0x15403E, 0x1F5C56, 0x2C7A70, 0x42988A]
-    t = Tex(seed_of("glimmer_grass"))
-    r = t.rnd
-    blades = [(1.5, 8), (3.5, 12), (5.0, 7), (6.5, 14), (8.5, 10), (10.0, 13), (11.5, 8), (13.0, 11), (14.5, 7)]
-    for (bx, h) in blades:
-        lean = r.uniform(-0.25, 0.25)
-        for i in range(h):
-            y = 15 - i
-            x = int(round(bx + lean * i * i / h))
-            k = 1 + int(3 * i / h)
-            t.put(x, y, pal[min(4, k)])
-            if i < h * 0.35:
-                t.put(x + 1, y, pal[max(0, k - 1)])
-        tx = int(round(bx + lean * h))
-        t.put(tx, 15 - h, VEIL_GLOW[1])
-        t.put(tx, 16 - h, 0x5AD8C8)
-        if h > 10:
-            t.put(tx, 14 - h, VEIL_GLOW[2])
-    t.save("block/glimmer_grass")
-    glow_layer("glimmer_grass", "block/glimmer_grass", [(165, 205)], 0.2, 0.82, True)
-
-
-def glowcap_tex():
-    """Светоносы: три гриба-купола на бледных ножках, на шляпках светлые крапинки, снизу светящиеся пластинки."""
-    cap = [0x0E2440, 0x173A62, 0x22558A, 0x3274AE, 0x4E98CC, 0x80C4E8]
-    stem = [0x4E4870, 0x6E6890, 0x928CB2, 0xB8B4D2]
-    t = Tex(seed_of("glowcap"))
-    for (cx, top, w, h, base) in ((6.0, 3.0, 4.2, 2.6, 15), (11.5, 7.5, 2.8, 1.9, 15), (3.0, 10.5, 1.8, 1.3, 15)):
-        sx = int(round(cx - 0.5))
-        for y in range(int(top + h), base + 1):  # ножка
-            t.put(sx, y, stem[2])
-            t.put(sx + 1, y, stem[1])
-            if y == base:
-                t.put(sx - 1, y, stem[0])
-                t.put(sx + 2, y, stem[0])
-        _blob(t, cx, top + h, w, h, cap, lo=1, hi=5)
-        gy = int(top + h)
-        for x in range(int(cx - w + 0.6), int(cx + w)):  # пластинки снизу
-            t.put(x, gy, VEIL_GLOW[1] if (x % 2 == 0) else VEIL_GLOW[0])
-        for (dx, dy) in ((-0.5, -0.4), (0.4, -0.7), (-0.2, -0.1)):  # крапинки
-            if w > 2:
-                t.put(int(cx + dx * w), int(top + h + dy * h * 1.6), VEIL_GLOW[2])
-    t.save("block/glowcap")
-    glow_layer("glowcap", "block/glowcap", [(185, 215)], 0.25, 0.85, True)
-
-
-def ash_thistle_tex():
-    """Пепельный чертополох: тёмный стебель с колючими листьями, две колючие головки с бледным светящимся пухом."""
-    stem = [0x17151C, 0x26232D, 0x3A3644, 0x544E60]
-    bract = [0x2A2236, 0x443656, 0x62507A]
-    fluff = [0x9C8CC0, 0xD4C8EE, 0xF6F2FF]
-    t = Tex(seed_of("ash_thistle"))
-    for y in range(5, 16):
-        t.put(7, y, stem[2])
-        t.put(8, y, stem[1])
-    for y in range(8, 12):  # боковой стебель
-        t.put(8 + (y - 8), 15 - y + 4, stem[2])
-    for (x, y, k) in ((6, 13, 2), (5, 12, 3), (4, 12, 2), (3, 11, 2), (2, 11, 1), (4, 13, 1), (2, 12, 0),
-                      (9, 13, 2), (10, 12, 3), (11, 12, 2), (12, 11, 2), (13, 11, 1), (11, 13, 1), (13, 12, 0),
-                      (6, 9, 2), (5, 8, 3), (4, 8, 1), (5, 9, 1)):  # листья лодочкой, зубцы по нижнему краю
-        t.put(x, y, stem[k])
-    for (cx, cy, s) in ((7.5, 4.0, 1.0), (12.0, 6.0, 0.75)):
-        _blob(t, cx, cy + 1.2, 2.0 * s, 1.6 * s, bract, lo=0, hi=2)
-        for dx in range(-int(2 * s), int(2 * s) + 1):  # пух над головкой
-            h = 2 if abs(dx) < 1.5 * s else 1
-            for dy in range(h + 1):
-                t.put(int(cx + dx), int(cy - dy), fluff[min(2, 2 - dy + (1 if abs(dx) < 1 else 0))] if dy < h else fluff[0])
-        t.put(int(cx - 2 * s - 1), int(cy + 1), stem[3])  # колючки по бокам
-        t.put(int(cx + 2 * s + 1), int(cy + 1), stem[3])
-    t.save("block/ash_thistle")
-    glow_layer("ash_thistle", "block/ash_thistle", [(250, 280)], 0.1, 0.9, True)
-
-
-def jelly_bulb_tex():
-    """Студенистая луковица: прозрачные зелёные шары на коротких ножках, внутри светится ядро, у корня — листья."""
-    jelly = [0x0E2E1C, 0x1A4C2E, 0x2A6E42, 0x40965A, 0x68C07A, 0xA8E6A0]
-    leaf = [0x10261A, 0x1C3E26, 0x2C5A34]
-    core = [0x9CF07A, 0xD8FFB0, 0xF8FFE8]
-    t = Tex(seed_of("jelly_bulb"))
-    for (x, y, k) in ((4, 15, 1), (5, 14, 2), (6, 14, 2), (3, 14, 0), (10, 15, 1), (11, 14, 2), (12, 14, 1), (13, 13, 0),
-                      (7, 15, 2), (8, 15, 1)):
-        t.put(x, y, leaf[k])
-    for y in range(11, 15):
-        t.put(7, y, leaf[2])
-    for y in range(12, 15):
-        t.put(11, y, leaf[1])
-    for (cx, cy, rr, cr) in ((7.5, 7.2, 3.6, 1.3), (11.6, 10.4, 2.1, 0.7)):
-        _blob(t, cx, cy, rr, rr * 0.95, jelly, lo=1, hi=5, rim=1)
-        _blob(t, cx + 0.2, cy + 0.3, max(1.0, cr + 0.6), max(1.0, cr + 0.6), core, lo=0, hi=2)
-        t.put(int(cx - rr * 0.5), int(cy - rr * 0.55), 0xF0FFF0)  # блик
-    t.save("block/jelly_bulb")
-    glow_layer("jelly_bulb", "block/jelly_bulb", [(75, 140)], 0.2, 0.88, True)
-
-
 def underside_masonry():
     """Камень Изнанки для построек: шлифованный (гладкая плита с фаской), кирпичи (крупные, неровные, с фасками),
     резной (утопленная панель со спиралью, по жёлобу — светящаяся сиреневая инкрустация)."""
@@ -11142,94 +10815,11 @@ def underside_masonry():
     t.save("block/chiseled_underside_stone")
 
 
-def underside_flora():
-    bark(251, VEIL_BARK, "block/veilwood_log", glow=0x5AAEDC, glints=VEIL_GLOW[1])
-    log_top_tex(252, "block/veilwood_log_top", VEIL_WOOD, bark_pal=VEIL_BARK, core=VEIL_WOOD[1], glow=VEIL_GLOW[2])
-    veil_planks(253, VEIL_WOOD, "block/veilwood_planks")
-    # крупные грозди листьев (не мелкая рябь) и окна насквозь — крона не стена; три завязи-огонька, не россыпь
-    # окна — одиночные просветы в тени между гроздьями (связные прорези складывались в буквы «Г» и «L»)
-    t = leaves(254, VEIL_LEAF, "block/veil_leaves", holes=0.0, n=17, rmin=1.2, rmax=2.0)
-    r = t.rnd
-    lum = lambda c: (c >> 16) + ((c >> 8) & 255) + (c & 255)
-    for (px_, py_) in _spread_points(r, 11, 4.0):  # просветы вразброс: самый тёмный пиксель возле каждой точки
-        near = [((int(px_) + dx) % 16, (int(py_) + dy) % 16) for dx in (-1, 0, 1) for dy in (-1, 0, 1)]
-        t.fput(*min(near, key=lambda p: lum(t.fget(*p))), 0, a=0)
-    for (x, y) in _spread_points(r, 3, 6.0):
-        x, y = int(x), int(y)
-        t.fput(x, y, VEIL_GLOW[2])
-        t.fput((x + 1) % 16, y, VEIL_GLOW[0])
-        t.fput(x, (y + 1) % 16, VEIL_GLOW[0])
-    t.save("block/veil_leaves")
-    veil_sapling()
-    veil_roots_tex()
-    glimmer_grass_tex()
-    glowcap_tex()
-    ash_thistle_tex()
-    jelly_bulb_tex()
-    underside_masonry()
-
-
 # ---------- Медовый лес обычного мира (п. 4.102) ----------
 HONEY_BARK = [0x24160A, 0x3A240E, 0x523414, 0x6E481C, 0x8C6028, 0xAE7E3A]
 HONEY_WOOD = [0x6A4216, 0x8A5A20, 0xA8742C, 0xC48E3A, 0xDCAA50, 0xF0C872]
 HONEY_LEAF = [0x4E3006, 0x74480C, 0x9C6614, 0xC48A1C, 0xE4AC2C, 0xF8D058]
 AMBER = [0x5A2A04, 0x8A4408, 0xB8620E, 0xDC8618, 0xF4AA32, 0xFFD27A]
-
-
-def honey_flora():
-    """Медовый лес (п. 4.102): кора с янтарными каплями смолы, золотые доски, золотая листва гроздьями с медовыми
-    каплями, саженец, натёк янтаря, блок янтаря с застывшей мушкой, медовый колокольчик со светящимся нектаром."""
-    bark(261, HONEY_BARK, "block/honeywood_log", glints=AMBER[4])
-    log_top_tex(262, "block/honeywood_log_top", HONEY_WOOD, bark_pal=HONEY_BARK, core=HONEY_WOOD[1])
-    veil_planks(263, HONEY_WOOD, "block/honeywood_planks")
-    # крона — грозди мелких листьев, а не стена: тени между гроздьями глубже, просветов немного, разного размера и
-    # вразброс (ровная сетка одиночных дырок читалась сыром/губкой, связные прорези — буквами), две капли мёда
-    t = leaves(264, HONEY_LEAF, "block/honey_leaves", holes=0.0, n=26, rmin=0.9, rmax=1.5)
-    r = t.rnd
-    lum = lambda c: (c >> 16) + ((c >> 8) & 255) + (c & 255)
-    # п. 4.102: в игре 5 просветов на блок рябили тёмными точками по всей кроне — три одиночных
-    for i, (px_, py_) in enumerate(_spread_points(r, 3, 6.5)):
-        near = [((int(px_) + dx) % 16, (int(py_) + dy) % 16) for dx in (-1, 0, 1) for dy in (-1, 0, 1)]
-        near.sort(key=lambda p: lum(t.fget(*p)))
-        for p in near[:1]:
-            t.fput(*p, 0, a=0)
-    for (x, y) in _spread_points(r, 2, 7.0):
-        x, y = int(x), int(y)
-        t.fput(x, y, AMBER[3])
-        t.fput(x, (y + 1) % 16, AMBER[4])
-    t.save("block/honey_leaves")
-    honey_sapling()
-    amber_cluster_tex()
-    amber_resin_tex()
-    amber_block_tex()
-    flower_tex("block/honey_bell", [0x5A3A08, 0x9C6614, 0xD8A020, 0xF8D050], [0x6A4210, 0xA06A18, 0xE0B040],
-               leaf=[0x3A4A10, 0x56661A, 0x748424, 0x94A436], kind="bell")
-    from PIL import Image as PImage
-    img = PImage.open(RES / "textures" / "block" / "honey_bell.png").convert("RGBA")
-    for (x, y) in ((6, 7), (8, 7), (10, 6), (7, 8)):  # капли нектара под колокольцами
-        img.putpixel((x, y), (0xFF, 0xF2, 0xC0, 255))
-    img.save(RES / "textures" / "block" / "honey_bell.png")
-    glow_layer("honey_bell", "block/honey_bell", [(0, 0)], 1.1, 0.95, True)
-
-
-def honey_sapling():
-    t = Tex(seed_of("honeywood_sapling"))
-    t.pattern(3, 1, ["...LL.LL..",
-                     "..LlLLLlL.",
-                     ".LlaLLLalL",
-                     ".LLLLlLLL.",
-                     "..dL.S.Ld.",
-                     "....dSd...",
-                     ".....S....",
-                     "....sS....",
-                     ".....Ss...",
-                     ".....S....",
-                     "...r.S.r..",
-                     "....rSr...",
-                     "...r.r.r..",
-                     ], {"L": HONEY_LEAF[3], "l": HONEY_LEAF[4], "d": HONEY_LEAF[1], "a": AMBER[4],
-                         "S": HONEY_BARK[4], "s": HONEY_BARK[2], "r": HONEY_BARK[3]})
-    t.save("block/honeywood_sapling")
 
 
 def amber_cluster_tex():
@@ -11265,28 +10855,6 @@ def amber_resin_tex():
         x, y = r.randrange(N), r.randrange(N)
         t.fput(x, y, mix(AMBER[5], 0xFFFFFF, 0.4), a=200)
     t.save("block/amber_resin")
-
-
-def amber_block_tex():
-    """Блок янтаря: полупрозрачный, с медленными разводами и пузырьками; в глубине — застывшая мушка."""
-    t = Tex(seed_of("amber_block"))
-    r = t.rnd
-    for y in range(16):
-        for x in range(16):
-            w = math.sin(x * 0.45 + y * 0.25) * 0.6 + math.sin(y * 0.6 - x * 0.2 + 1.3) * 0.5
-            k = 3.0 + w + (r.random() - 0.5) * 0.3
-            t.put(x, y, AMBER[int(max(1, min(5, round(k))))], 205)
-    for (x, y) in ((3, 4), (12, 11), (10, 3)):  # пузырьки
-        t.put(x, y, 0xFFF0C8, 220)
-    # мушка: тельце и крылышки
-    for (x, y, c) in ((7, 8, 0x2A1404), (8, 8, 0x2A1404), (7, 9, 0x3A1E06), (6, 7, 0x8A5A20), (9, 7, 0x8A5A20)):
-        t.put(x, y, c, 235)
-    for x in range(16):  # кромка чуть плотнее
-        t.put(x, 0, AMBER[2], 225)
-        t.put(x, 15, AMBER[2], 225)
-        t.put(0, x, AMBER[2], 225)
-        t.put(15, x, AMBER[2], 225)
-    t.save("block/amber_block")
 
 
 # ---------- Новые руды и материалы (п. 4.108) ----------
@@ -11330,96 +10898,206 @@ def prism_crystals(t, pal_a, pal_b, specs):
         t.fput(int(tipx), int(tipy), pal_b[4])
 
 
-def facet_block_tex(seed, name, pal, n=9, pal_b=None, alpha=255, glints=3):
-    """Кристаллический блок гранями (как ванильный аметист): ячейки Вороного с заворотом краёв, у каждой — свой
-    наклон грани к свету; стыки темнее, верхние-левые кромки ячеек светлее; pal_b — второй оттенок по диагонали."""
-    t = Tex(seed)
-    r, N = t.rnd, t.W
-    pts = _spread_points(r, n, 3.6 * t.k, N)
-    norms = [(r.uniform(-1, 1), r.uniform(-1, 1)) for _ in pts]
-    for Y in range(N):
-        for X in range(N):
-            ds = []
-            for i, (px_, py_) in enumerate(pts):
-                ddx = min(abs(X + 0.5 - px_), N - abs(X + 0.5 - px_))
-                ddy = min(abs(Y + 0.5 - py_), N - abs(Y + 0.5 - py_))
-                ds.append((math.hypot(ddx, ddy), i))
-            ds.sort()
-            (d0, i0), (d1, _) = ds[0], ds[1]
-            nx, ny = norms[i0]
-            k = 2.6 - nx * 0.9 - ny * 0.9 + (r.random() - 0.5) * 0.35
-            if d1 - d0 < 0.9 * t.k:
-                k -= 1.3
-            elif d1 - d0 < 1.8 * t.k:
-                k += 0.5
-            tone = int(max(0, min(len(pal) - 1, round(k))))
-            c = pal[tone]
-            if pal_b is not None:
-                px_, py_ = pts[i0]
-                c = mix(c, pal_b[min(tone, len(pal_b) - 1)], max(0.0, min(1.0, (px_ + py_) / (2 * N))))
-            t.fput(X, Y, c, alpha)
-    for _ in range(glints * t.k):
-        x, y = r.randrange(N), r.randrange(N)
-        t.fput(x, y, pal[-1], 255)
-    t.save(name)
-    return t
+# листья: цифра — добавка тона (0 — тень, 1 — ровно, 2 — свет), точка — пусто
+OVAL_LEAF = [[".22", "221", "10."], ["12.", "221", ".10"], [".2.", "221", ".1."]]
+ROUND_LEAF = [["22.", "221", ".10"], [".22", "221", "110"], ["221", "211", ".1."]]
+LONG_LEAF = [[".2", "22", "21", "11", "1."], ["2.", "21", "21", ".1"], [".2", "21", "11", "0."]]
+TORN_LEAF = [["2.2", "121", ".10"], ["22", "10", "1."], [".2", "21", "0."]]
+MOSS_TUFT = [["2.2", "121", "010"], [".2.", "221", "011"], ["2.", "12", "01"]]
 
 
-def new_ores_blocks():
-    """Блоки (16×16): четыре руды, блоки хранения, друза скверностекла и её материал."""
-    # Люминит — мятные светящиеся самородки в сиреневом камне Изнанки
-    t = underside_stone_tex(2401, "block/luminite_ore")
-    ore_nuggets(t, LUMINITE, 5, (4, 7), 24011, min_d=5.0, glint=0xFFFFFF, rim_k=0.55)
+def wood_blocks():
+    """Дерево: серебрянник (гладкая кора с чечевичками), медовое (гряды с янтарной смолой), вуальник (текучая кора)."""
+    smooth_bark(201, SILVER_SKIN, 0xBFF4FF).save("block/silverwood_log")
+    t = Tex(202, k=1)
+    f = tile_noise(t.rnd, 16, 8, 2)
+    tone = by_share(f, (0, 0, 0.14, 0.44, 0.36, 0.06))
+    for y in range(16):
+        for x in range(16):
+            t.fput(x, y, SILVER_HEART[tone[y, x]])
+    t.save("block/stripped_silverwood_log")
+    rings_top(203, SILVER_BOARD, SILVER_SKIN, crack=0).save("block/silverwood_log_top")
+    rings_top(204, SILVER_BOARD).save("block/stripped_silverwood_log_top")
+    boards(205, SILVER_BOARD).save("block/silverwood_planks")
+    t = foliage(206, [mix(SILVER_LEAF[0], SILVER_LEAF[1], 0.7), mix(SILVER_LEAF[1], SILVER_LEAF[2], 0.35)] + SILVER_LEAF[2:], OVAL_LEAF, 34, 1.9, holes=5, back=(1, 1), tones=(2, 3, 3))
+    for (x, y) in ((4, 3), (11, 9), (7, 14)):  # серебристый блеск на отдельных листьях
+        t.fput(x, y, 0xE8FFFF)
+    t.save("block/silverwood_leaves")
+
+    ridge_bark(261, HONEY_BARK, 4, 1.4, breaks=1, crack=AMBER[3], crack_share=0.2).save("block/honeywood_log")
+    rings_top(262, HONEY_WOOD, HONEY_BARK).save("block/honeywood_log_top")
+    boards(263, HONEY_WOOD, knots=2).save("block/honeywood_planks")
+    t = foliage(264, HONEY_LEAF, ROUND_LEAF, 36, 1.8, holes=3)
+    for (x, y) in ((5, 6), (12, 13)):  # капля мёда под листом
+        t.fput(x, y, AMBER[5])
+        t.fput(x, (y + 1) % 16, AMBER[3])
+    t.save("block/honey_leaves")
+
+    ridge_bark(251, VEIL_BARK, 3, 0.9, wave=1.5, breaks=1, crack=0x5AAEDC, crack_share=0.2).save("block/veilwood_log")
+    rings_top(252, VEIL_WOOD, VEIL_BARK, crack=0).save("block/veilwood_log_top")
+    boards(253, VEIL_WOOD).save("block/veilwood_planks")
+    t = foliage(254, VEIL_LEAF, LONG_LEAF, 34, 1.9, holes=5)
+    for (x, y) in ((3, 4), (10, 7), (6, 13)):  # завязи-огоньки
+        t.fput(x, y, VEIL_GLOW[2])
+        t.fput(x, (y + 1) % 16, VEIL_GLOW[0])
+    t.save("block/veil_leaves")
+
+
+def corruption_blocks():
+    """Порченая земля и дерево: трава с кочками, корни-жилы, рваная листва, кора с тлеющими трещинами."""
+    foliage(211, CORRUPT_GRASS, MOSS_TUFT, 44, 1.6, holes=0, back=(1, 2), tones=(2, 2, 3)).save("block/corrupted_grass_top")
+    t = rock_tex(212, SOIL, (0.05, 0.17, 0.26, 0.3, 0.17, 0.05), cells=((8, 8, 0.5), (16, 16, 0.5)))
+    grass_edge(t, CORRUPT_GRASS, 3, 212)
+    for (x, y) in ((3, 9), (4, 10), (4, 11), (11, 8), (11, 9), (12, 10), (8, 13), (9, 14)):  # жилы Скверны в земле
+        t.fput(x, y, CORRUPT[4] if y % 2 else CORRUPT[3])
+    t.save("block/corrupted_grass_side")
+    foliage(213, CORRUPT, TORN_LEAF, 40, 1.7, holes=9).save("block/corrupted_leaves")
+    dark = [mix(0x1A1418, c, 0.55) for c in CORRUPT]
+    ridge_bark(214, dark, 4, 2.0, breaks=1, crack=CORRUPT[5], crack_share=0.22).save("block/corrupted_log")
+    rings_top(215, [mix(0x1A1418, c, 0.6) for c in CORRUPT], dark, core=CORRUPT[3], crack=0).save("block/corrupted_log_top")
+    ooze_tex(216, "block/corrupted_ooze")
+
+
+def grass_edge(t, pal, deep, seed):
+    """Дёрн на боку блока: бахрома разной длины, верх светлее, под кромкой тень."""
+    r = random.Random(seed)
+    f = tile_noise(r, 16, 7, 1)[0]
+    for x in range(16):
+        d = deep + int(round((f[x] - 0.5) * 4)) + (1 if r.random() < 0.25 else 0)
+        d = max(2, d)
+        for y in range(d):
+            t.fput(x, y, pal[4 if y == 0 and r.random() < 0.6 else 3 if y < d - 1 else 2])
+        t.fput(x, d, mix(t.fget(x, d), pal[0], 0.6))
+
+
+def stone_blocks():
+    """Камень и мох Изнанки (по две картинки — рисунок не повторяется сеткой), эфирный камень, узловой камень."""
+    for suffix, seed in (("", 231), ("_b", 236)):
+        t = underside_rock(seed)
+        for (px_, py_) in _spread_points(t.rnd, 2, 7.0, 16):  # редкая искра кристалла
+            t.fput(int(px_), int(py_), 0xD8F4FF)
+        t.save("block/underside_stone" + suffix)
+    for suffix, seed in (("", 232), ("_b", 237)):
+        t = foliage(seed, MOSS, MOSS_TUFT, 40, 1.75, holes=0, back=(1, 2), tones=(2, 2, 3))
+        for (px_, py_) in _spread_points(t.rnd, 1, 7.0, 16):
+            t.fput(int(px_), int(py_), 0xBFF4FF)
+        t.save("block/underside_moss_top" + suffix)
+    t = underside_rock(233)
+    grass_edge(t, MOSS, 3, 2331)
+    r = random.Random(2332)
+    for x in (2, 6, 7, 12):  # свисающие пряди мха
+        top = next(y for y in range(16) if t.fget(x, y) not in MOSS)
+        for y in range(top, top + r.randint(2, 4)):
+            t.fput(x, y, MOSS[2] if y < top + 1 else MOSS[1])
+    t.save("block/underside_moss_side")
+    # эфирный камень: тёмная порода с вросшими осколками эфира и мягким лиловым отсветом вокруг (жилы складывались в буквы)
+    t = rock_tex(234, STONE, (0.12, 0.33, 0.33, 0.17, 0.05, 0.0), cells=((4, 6, 0.6), (8, 9, 0.3)))
+    shards = [(3.0, 8.4, -62, 6.4, 1.15), (6.4, 9.2, -40, 3.4, 0.8), (10.6, 15.0, -76, 6.0, 1.1), (13.2, 5.6, -50, 4.2, 0.9), (13.4, 14.6, -44, 2.8, 0.7)]
+    for y in range(16):
+        for x in range(16):
+            near = min(math.hypot(x + 0.5 - (px_ + math.cos(math.radians(an)) * ln / 2), y + 0.5 - (py_ + math.sin(math.radians(an)) * ln / 2)) for px_, py_, an, ln, _ in shards)
+            t.fput(x, y, mix(t.fget(x, y), RUNE[0], max(0.0, 0.6 - near * 0.13)))
+    prism_crystals(t, [RUNE[0], RUNE[1], RUNE[2], RUNE[3], RUNE[4]], [RUNE[0], RUNE[2], RUNE[3], RUNE[4], 0xFFFFFF], shards)
+    t.save("block/ether_stone")
+
+
+def ore_blocks():
+    """Руды: у каждой свой рисунок — кубики соли, кометы звёздной руды, киноварь с каплями ртути, жемчуг люминита."""
+    # соль: кубики галита гроздьями (раньше комки складывались в «+»)
+    salt = {"w": 0xFFFFFF, "l": 0xE9DEDF, "m": 0xCFC0C3, "d": 0xA6959B}
+    big, small = [".www", "lllm", "lllm", "mmmd"], [".ww", "llm", "lld"]
+    for name, base in (("block/salt_ore", stone_base(221)), ("block/deepslate_salt_ore", deepslate_base(221))):
+        for x, y, rows in ((1, 1, big), (5, 3, small), (10, 6, big), (3, 10, big), (12, 13, small)):
+            stamp(base, x, y, rows, salt, rim=0x241C20)
+        base.save(name)
+    # звёздная руда: яркие головы комет с тающим хвостом
+    star = {"w": 0xFFFFF0, "l": 0xFFE89A, "m": 0xD8B455, "d": 0x94783A, "e": 0x6A5A3C}
+    t = deepslate_base(222)
+    comet = ["..e...", "...dm.", "...mlm", "....ww", "....wl"]
+    grain = [".m", "mw"]
+    for x, y, rows in ((0, 0, comet), (8, 5, comet), (2, 9, comet), (12, 0, grain), (7, 14, grain), (13, 12, grain), (6, 5, grain)):
+        stamp(t, x, y, rows, star, rim=0x14141E, rim_k=0.4)
+    t.save("block/star_ore")
+    # ртутный камень: гранёная киноварь и круглые капли ртути с бликом
+    cin = {"w": 0xFFC2AE, "l": 0xE8604A, "m": 0xC83A28, "d": 0x8A2418, "k": 0x571410}
+    hg = {"w": 0xFFFFFF, "l": 0xD4DAE4, "m": 0x9CA6B6, "d": 0x5E6676}
+    t = stone_base(223)
+    for x, y, rows in ((1, 1, ["..wl", ".wlm", "wlmd", "lmdk", ".dk."]), (9, 0, ["wl.", "lmm", ".mdk", "..k."]), (5, 8, ["..w.", ".wlm", "wlmdk", ".mdk"]),
+                       (12, 9, [".wl", "llm", "mdk", "dk."])):
+        stamp(t, x, y, rows, cin, rim=0x2A0A0A)
+    for x, y, rows in ((7, 5, ["wl", "md"]), (1, 11, [".ll.", "lwlm", "llmd", ".md."]), (12, 6, ["wl", "md"]), (10, 14, ["wl", "md"])):
+        stamp(t, x, y, rows, hg, rim=0x2A2C34)
+    t.save("block/mercury_stone")
+    # люминит: светящийся жемчуг гроздьями
+    lum = {"w": 0xFFFFFF, "l": 0xB4FCE6, "m": 0x6EDCC4, "d": 0x349C8C}
+    t = underside_rock(2401)
+    p4, p3, p2 = [".lm.", "lwlm", "mlmd", ".md."], ["wl.", "llm", ".md"], ["lm", "md"]
+    for x, y, rows in ((2, 2, p4), (6, 5, p3), (11, 1, p2), (10, 8, p4), (8, 12, p2), (3, 10, p3), (1, 14, p2), (14, 13, p3)):
+        stamp(t, x, y, rows, lum, rim=0x123A3C, rim_k=0.6)
     t.save("block/luminite_ore")
-    # Призматит — короткие призмы, переливаются от розового к голубому
-    t = underside_stone_tex(2402, "block/prismatite_ore")
-    prism_crystals(t, PRISM_PINK, PRISM_CYAN, [(2.5, 13.0, -58, 7.5, 1.35), (9.0, 7.2, -24, 6.0, 1.15), (7.5, 15.5, -100, 4.2, 1.0),
-                                               (12.6, 15.2, -70, 5.0, 1.05)])
+    t = underside_rock(2402)
+    prism_crystals(t, PRISM_PINK, PRISM_CYAN, [(4.6, 9.4, -126, 5.2, 1.0), (6.4, 9.6, -52, 5.6, 1.1), (5.4, 10.0, -92, 8.2, 1.4),   # пучки от одного корня
+                                               (13.2, 15.0, -60, 3.6, 0.9), (11.2, 15.2, -112, 4.6, 1.1)])
     t.save("block/prismatite_ore")
-    # Пепельное железо — тёмные комья с тлеющими искрами в пеплом присыпанном камне
-    t = underside_stone_tex(2403, "block/ash_iron_ore")
-    for Y in range(t.W):
-        for X in range(t.W):
-            t.fput(X, Y, mix(t.fget(X, Y), 0x2A2628, 0.45))
-    cells = ore_nuggets(t, ASH_NUG, 4, (6, 9), 24031, min_d=5.2, glint=0xD8CCD0, rim_k=0.6)
-    rnd = random.Random(24032)
-    em = rnd.sample(sorted(cells), 4)
-    for i, (x, y) in enumerate(em):
-        t.fput(x, y, EMBER[2] if i % 2 else EMBER[1])
+    # пепельное железо: комья в камне, присыпанном пеплом, внутри тлеет уголь
+    t = underside_rock(2403)
+    for y in range(16):
+        for x in range(16):
+            t.fput(x, y, mix(t.fget(x, y), 0x2A2628, 0.45))
+    ash = {"w": 0xC4B8C0, "l": 0x8C808A, "m": 0x605460, "d": 0x3A3038, "e": EMBER[2], "f": EMBER[1]}
+    for x, y, rows in ((1, 1, ["..wlm.", "wllmmd", "lmmdef", ".dd..."]), (10, 4, ["wl..", "llmm", ".mmmd", "..dd."]), (2, 8, ["wlm", "lmmd", "mmd.", "dd.."]),
+                       (8, 11, ["..wl.", ".llmm", "lmmdd", "fed.."]), (11, 0, ["wlm", ".md"])):
+        stamp(t, x, y, rows, ash, rim=0x0C080C, rim_k=0.65)
     t.save("block/ash_iron_ore")
-    # Грозовой кварц — бело-голубые кристаллы в сером камне гор
-    t = stone_base(2404, GREY)
+    t = stone_base(2404)
     prism_crystals(t, STORM_Q, [0xFFF4C0, 0xC8D8F8, 0xE8F0FF, 0xF8FCFF, 0xFFFFFF],
                    [(3.0, 12.5, -72, 7.0, 1.3), (10.5, 14.5, -110, 6.4, 1.2), (12.0, 6.5, -40, 4.2, 1.0)])
     t.save("block/storm_quartz_ore")
 
-    # блоки хранения
-    facet_block_tex(2411, "block/luminite_block", [0x0C2E30, 0x1E6A64, 0x3AA898, 0x6EDCC4, 0xA8F8E2, 0xF0FFF8], n=8)
-    facet_block_tex(2412, "block/prismatite_block", [0x3A1A48, 0x6E3A98, 0x9A5AC0, 0xC690EC, 0xEAC8FF, 0xFFF4FF], n=10,
-                    pal_b=[0x0E2C3E, 0x22668A, 0x3A90B8, 0x84D4F4, 0xCCF4FF, 0xFFFFFF])
-    facet_block_tex(2415, "block/blightglass_block", BLIGHT, n=9, glints=2)
-    # материал друзы — светлее блока и крупными гранями: тёмные мелкие грани на тонких призмах читались прутьями
-    facet_block_tex(2416, "block/blightglass", [0x2A0E34, 0x56206A, 0x8A3494, 0xB850B8, 0xE07ADA, 0xFFC0F4], n=4, glints=1)
-    # грозовой кварц — крупные бледные грани с жёлтыми искрами (прожилки при укладке давали полосы)
-    facet_block_tex(2414, "block/storm_quartz_block", [0x4A5A80, 0x7A8EB8, 0xA4B8DC, 0xC6D6F0, 0xE4EEFC, 0xFFFFFF], n=6, glints=0)
-    t = Tex(2418)
-    from PIL import Image as PImage
-    t.img = PImage.open(RES / "textures" / "block" / "storm_quartz_block.png").convert("RGBA")
-    for (x, y) in ((3, 11), (12, 4), (9, 13)):
-        t.put(x, y, 0xFFF4A0)
-    t.save("block/storm_quartz_block")
-    # пепельное железо — кованый металл без рамки (рамки при укладке давали сетку): вмятины молота, бесшовно,
-    # две тонкие тлеющие трещинки
-    t = Tex(2413)
-    r, N = t.rnd, t.W
-    hm = bumps(r, N, N, 9, 1.4, 2.8, -0.9) + bumps(r, N, N, 14, 0.5, 1.0, 0.25) + rnd_field(r, N, N, 0.08)
-    paint_lit(t, 0, 0, hm, rnd_field(r, N, N, 0.1), ASH_IRON, 2, 3, metal=0.5, strength=1.2)
-    for (x, y, steps) in ((4, 5, ((1, 0), (1, 1), (1, 0))), (11, 11, ((1, 0), (0, 1), (1, 0)))):
-        for i, (ddx, ddy) in enumerate(steps):
-            t.fput(x % N, y % N, EMBER[1] if i % 2 else EMBER[2])
-            x, y = x + ddx, y + ddy
-    t.save("block/ash_iron_block")
 
+def storage_blocks():
+    """Блоки хранения: крупные чистые грани; пепельное железо — кованый узор волнами; янтарь без рамки."""
+    facet_block_tex(2411, "block/luminite_block", [0x12504E, 0x237A72, 0x3FAE9C, 0x6EDCC4, 0xA8F8E2, 0xF0FFF8], n=7, stretch=1.3)
+    facet_block_tex(2412, "block/prismatite_block", [0x4E2470, 0x7C46A8, 0xA66CCC, 0xC996EE, 0xEAC8FF, 0xFFF4FF], n=7,
+                    pal_b=[0x164A68, 0x2A7CA2, 0x4CA6CC, 0x84D4F4, 0xCCF4FF, 0xFFFFFF], stretch=1.5)
+    facet_block_tex(2415, "block/blightglass_block", BLIGHT, n=7, glints=2, stretch=1.4)
+    facet_block_tex(2416, "block/blightglass", [0x2A0E34, 0x56206A, 0x8A3494, 0xB850B8, 0xE07ADA, 0xFFC0F4], n=4, glints=1)
+    t = facet_block_tex(2414, "block/storm_quartz_block", [0x5E6E98, 0x8496C0, 0xA8BADE, 0xC8D8F2, 0xE6F0FE, 0xFFFFFF], n=6, glints=2, stretch=1.3)
+    # пепельное железо: слоёная ковка — волны чуть разного тона по изолиниям шума, в двух местах тлеет шов
+    t = Tex(2413, k=1)
+    r = t.rnd
+    v = tile_noise(r, 16, 3, 4) + 0.06 * tile_noise(r, 16, 8, 8)
+    v = (v - v.min()) / np.ptp(v)
+    for y in range(16):
+        for x in range(16):
+            band = (v[y, x] * 4.0) % 1
+            t.fput(x, y, ASH_IRON[2 if band < 0.34 else 4 if band > 0.8 else 3])
+    for (x, y) in ((4, 5), (5, 5), (6, 6), (12, 12), (13, 12)):
+        t.fput(x, y, EMBER[2] if (x + y) % 2 else EMBER[1])
+    t.save("block/ash_iron_block")
+    # янтарь: тёплые разводы в глубине, пузырьки; вторая картинка — с застывшей мушкой (реже, см. состояния блока)
+    for suffix, fly in (("", False), ("_fly", True)):
+        t = Tex(2431, k=1)
+        r = t.rnd
+        f = tile_noise(r, 16, 3, 4) * 0.7 + tile_noise(r, 16, 5, 7) * 0.3
+        f = f - 0.75 * f.mean(axis=1, keepdims=True)  # без сплошных полос: стена не в линейку
+        f = (f - f.min()) / np.ptp(f)
+        for y in range(16):
+            for x in range(16):
+                k = 2.3 + round(f[y, x] * 6) / 6 * 1.9     # полутона: смола светится изнутри, а не пятнами
+                t.fput(x, y, mix(AMBER[int(k)], AMBER[int(k) + 1], k % 1), 214)
+        for (x, y) in ((3, 4), (12, 10), (9, 2)):
+            t.fput(x, y, 0xFFF4D0, 235)
+            t.fput(x, y + 1, AMBER[2], 220)
+        if fly:
+            for y, row in enumerate(["w..w", ".ww.", ".bb.", ".bb."]):
+                for x, ch in enumerate(row):
+                    if ch != ".":
+                        t.fput(6 + x, 6 + y, {"b": 0x2A1404, "w": 0xC89048, "l": 0x4A2408}[ch], 240)
+        t.save("block/amber_block" + suffix)
+
+
+def blightglass_cluster_tex():
     # Друза скверностекла (плоский значок предмета-блока)
     t = Tex(2417)
     for (x0, y0, ang, ln, hw) in ((8.0, 15.6, -90, 12.5, 2.0), (5.0, 15.6, -118, 8.0, 1.4), (11.2, 15.6, -64, 9.0, 1.5),
@@ -11549,7 +11227,7 @@ def new_ores():
     """П. 4.108: все текстуры новых руд и материалов (вызывать после shift_palettes)."""
     old = SCALE
     scale(1)
-    new_ores_blocks()
+    blightglass_cluster_tex()
     scale(2)
     new_ores_icons()
     scale(1)
@@ -11628,7 +11306,7 @@ def shift_palettes():
     """Сдвиг оттенка у всех палитр материалов (п. 4.41), у каждого списка — ровно один раз."""
     done = set()
     pals = [BRASS, IRON, WOOD, STONE, PALE, PARCH, SILVER_BARK, SILVER_WOOD, SILVER_PLANK, SILVER_LEAF, CORRUPT, CORRUPT_GRASS,
-            DIRT, GREY, DEEP, LILAC, MOSS, ETHER_STEEL, VOID, STARSILVER, HANDLE, LEATHER]
+            DIRT, GREY, DEEP, LILAC, MOSS, MOSS_GREEN, ETHER_STEEL, VOID, STARSILVER, HANDLE, LEATHER]
     pals += [p for p, _ in GOLEM_MATERIALS.values()] + list(SHAFT_PAL.values()) + list(CAP_PAL.values())
     for p in pals:
         if id(p) not in done:
@@ -12821,45 +12499,81 @@ def _poly_overlap(n, P3, Q3):
 
 
 def coplanar_element_pairs(elements):
+    """Пары граней разных брусков, смотрящих в одну сторону, лежащих в одной плоскости и перекрывающихся."""
     fs = _elem_faces(elements)
+    planes = {}
+    for i, f in enumerate(fs):  # сравниваются только грани одной плоскости — на приборах из сотен плит это в сотни раз быстрее
+        f["d"] = f["n"] @ f["pts"][0]
+        planes.setdefault(tuple(int(round(v * 1000)) for v in f["n"]) + (int(round(f["d"] * 100)),), []).append(i)
     pairs = []
-    for i in range(len(fs)):
-        f = fs[i]
-        d = f["n"] @ f["pts"][0]
-        for j in range(i + 1, len(fs)):
-            g = fs[j]
-            if g["ei"] == f["ei"] or f["n"] @ g["n"] < 0.9999 or abs(g["n"] @ g["pts"][0] - d) > 1e-4:
-                continue
-            if _poly_overlap(f["n"], f["pts"], g["pts"]) > 0.01:
-                pairs.append((f, g))
+    for key, ids in planes.items():
+        near = ids + planes.get(key[:3] + (key[3] + 1,), [])
+        for a, i in enumerate(ids):
+            f = fs[i]
+            for j in near[a + 1:]:
+                g = fs[j]
+                if g["ei"] == f["ei"] or abs(g["d"] - f["d"]) > 1e-4:
+                    continue
+                if _poly_overlap(f["n"], f["pts"], g["pts"]) > 0.01:
+                    pairs.append((f, g))
     return pairs
 
 
+def freeze_auto_uv(el):
+    """Грань без uv берёт раскладку из размеров куба. Перед сдвигом она записывается явно, иначе рисунок поедет вместе с
+    гранью, а у куба на краю блока выйдет за спрайт (низ -0,02 → v 16,02)."""
+    (x0, y0, z0), (x1, y1, z1) = el["from"], el["to"]
+    auto = {"down": (x0, 16 - z1, x1, 16 - z0), "up": (x0, z0, x1, z1), "north": (16 - x1, 16 - y1, 16 - x0, 16 - y0),
+            "south": (x0, 16 - y1, x1, 16 - y0), "west": (z0, 16 - y1, z1, 16 - y0), "east": (16 - z1, 16 - y1, 16 - z0, 16 - y0)}
+    for side, face in el.get("faces", {}).items():
+        if "uv" not in face:
+            face["uv"] = [round(min(16.0, max(0.0, v)), 4) for v in auto[side]]
+
+
 def separate_coplanar_elements(name, elements):
+    """Разводит совпадающие грани. Крупная остаётся на месте, каждая следующая ищет ближайший свободный уровень (шаг
+    ELEM_EPS) среди всех граней, с которыми перекрывается, — и тех, что рядом: у точёного яруса восемь плит сходятся
+    к оси, а соседний ярус лежит на пару сотых выше. Вложенная грань уходит внутрь, остальные — наружу."""
     moved = 0
-    for _ in range(6):
-        pairs = coplanar_element_pairs(elements)
-        if not pairs:
+    for _ in range(4):
+        clash = {id_ for pair in coplanar_element_pairs(elements) for id_ in ((h["ei"], h["axis"], h["side"]) for h in pair)}
+        if not clash:
             return moved
-        done = set()
-        for f, g in pairs:
-            small, big = (f, g) if f["area"] <= g["area"] else (g, f)
-            key = (small["ei"], small["axis"], small["side"])
-            if key in done:
+        fs = _elem_faces(elements)
+        by_n = {}
+        for f in fs:
+            f["d"], f["key"] = f["n"] @ f["pts"][0], (f["ei"], f["axis"], f["side"])
+            by_n.setdefault(tuple(int(round(v * 1000)) for v in f["n"]), []).append(f)
+        reach = 14 * ELEM_EPS
+        for f in sorted((f for f in fs if f["key"] in clash), key=lambda h: (-round(h["area"], 3), h["key"])):
+            near = [g for g in by_n[tuple(int(round(v * 1000)) for v in f["n"])]
+                    if g["ei"] != f["ei"] and abs(g["d"] - f["d"]) < reach and _poly_overlap(f["n"], f["pts"], g["pts"]) > 0.01]
+            same = [g for g in near if abs(g["d"] - f["d"]) < 1e-4 and g.get("fixed")]
+            f["fixed"] = True
+            if not same:
                 continue
-            done.add(key)
-            el, k, side = elements[small["ei"]], small["axis"], small["side"]
-            mid = small["R"] @ ((small["lo"] + small["hi"]) / 2 - small["o"]) + small["o"]
+            big = max(same, key=lambda h: h["area"])
+            el, k, side = elements[f["ei"]], f["axis"], f["side"]
+            mid = f["R"] @ ((f["lo"] + f["hi"]) / 2 - f["o"]) + f["o"]
             loc = big["R"].T @ (mid - big["o"]) + big["o"]
-            thick = small["hi"][k] - small["lo"][k]
-            inner = bool(np.all(loc >= big["lo"] - 1e-6) and np.all(loc <= big["hi"] + 1e-6)) and thick > 4 * ELEM_EPS
-            step = -ELEM_EPS if inner else ELEM_EPS
+            thick = f["hi"][k] - f["lo"][k]
+            inner = bool(np.all(loc >= big["lo"] - 1e-6) and np.all(loc <= big["hi"] + 1e-6))
+            for lv in range(1, 14):
+                for sign in ((-1, 1) if inner and thick > (2 * lv + 2) * ELEM_EPS else (1,)):
+                    step = sign * lv * ELEM_EPS
+                    if all(abs(g["d"] - f["d"] - step) > ELEM_EPS * 0.4 for g in near):
+                        break
+                else:
+                    continue
+                break
+            freeze_auto_uv(el)
             frm, to = list(el["from"]), list(el["to"])
             if side > 0:
                 to[k] = round(to[k] + step, 4)
             else:
                 frm[k] = round(frm[k] - step, 4)
             el["from"], el["to"] = frm, to
+            f["d"] += step
             moved += 1
     left = coplanar_element_pairs(elements)
     assert not left, f"{name}: остались совпадающие грани: {len(left)}"
@@ -17383,17 +17097,15 @@ def main():
     jars()
     tubes()
     pump_and_siphon()
-    scale(1)  # блоки мира и GUI — 16×16, чтобы вписывались в ванильный мир
-    shardite()
-    scale(2)
     focus_forge()
     sigil_table()
     ether_lamp()
     purity_ward()
     absorber_totem()
     scale(1)  # блоки мира и GUI — 16×16, чтобы вписывались в ванильный мир
-    world_blocks()
-    world_blocks_hd()
+    stone_blocks()
+    corruption_blocks()
+    ore_blocks()
     ether_bridge_tex()
     scale(2)
     items_metal()
@@ -17408,8 +17120,12 @@ def main():
     scale(1)  # блоки мира и GUI — 16×16, чтобы вписывались в ванильный мир
     labyrinth_blocks()
     choir_glass()
-    underside_flora()
-    honey_flora()
+    scale(1)
+    wood_blocks()
+    underside_masonry()
+    amber_cluster_tex()
+    amber_resin_tex()
+    storage_blocks()
     new_ores()
     scale(2)
     underside_models()
@@ -17439,7 +17155,8 @@ def main():
     separate_all_models()
     # Заглушки, которые новым моделям не нужны: удаляются, и GenAssets их больше не пишет.
     for name in RETIRED:
-        (RES / "textures" / (name + ".png")).unlink(missing_ok=True)
+        for ext in (".png", ".png.mcmeta"):
+            (RES / "textures" / (name + ext)).unlink(missing_ok=True)
     manifest = pathlib.Path("tools/art_manifest.txt")
     manifest.write_text("# Текстуры, которые пишет tools/GenArt.py или которые он упразднил (GenAssets.java их не трогает)\n"
                         + "\n".join(sorted(set(OWNED) | set(RETIRED))) + "\n", encoding="utf-8", newline="\n")

@@ -1,7 +1,40 @@
 {
   "variants": {
-    "": {
-      "model": "arcanum:block/amber_block"
-    }
+    "": [
+      {
+        "model": "arcanum:block/amber_block",
+        "weight": 11
+      },
+      {
+        "model": "arcanum:block/amber_block",
+        "y": 90,
+        "weight": 11
+      },
+      {
+        "model": "arcanum:block/amber_block",
+        "y": 180,
+        "weight": 11
+      },
+      {
+        "model": "arcanum:block/amber_block",
+        "y": 270,
+        "weight": 11
+      },
+      {
+        "model": "arcanum:block/amber_block_fly"
+      },
+      {
+        "model": "arcanum:block/amber_block_fly",
+        "y": 90
+      },
+      {
+        "model": "arcanum:block/amber_block_fly",
+        "y": 180
+      },
+      {
+        "model": "arcanum:block/amber_block_fly",
+        "y": 270
+      }
+    ]
   }
 }

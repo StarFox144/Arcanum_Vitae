@@ -1035,6 +1035,26 @@ class DataTest {
                         break;
                     }
                 assertNotNull(layer, p.getFileName() + ": нет светящегося слоя");
+                if (tex.startsWith("block/flora/")) {
+                    // объёмные растения и друзы (п. 4.116) светятся сами, а не слоем поверх основы: яркость у каждой модели
+                    // своя, но заметная ночью, и светящийся брусок не повторяет обычный (иначе грани замерцают)
+                    java.util.Set<String> plain = new java.util.HashSet<>();
+                    for (boolean lit : new boolean[]{false, true})
+                        for (JsonElement el : m.getAsJsonArray("elements")) {
+                            JsonObject o = el.getAsJsonObject();
+                            if (o.has("neoforge_data") != lit) continue;
+                            String box = o.get("from") + "|" + o.get("to") + "|" + o.get("rotation");
+                            if (!lit) {
+                                plain.add(box);
+                                continue;
+                            }
+                            int light = o.getAsJsonObject("neoforge_data").get("block_light").getAsInt();
+                            assertTrue(light >= 10 && light <= 15, p.getFileName() + ": яркость " + light);
+                            assertFalse(plain.contains(box), p.getFileName() + ": светящийся брусок совпал с обычным " + box);
+                        }
+                    glowing++;
+                    continue;
+                }
                 assertEquals(15, layer.getAsJsonObject("neoforge_data").get("block_light").getAsInt(), p.getFileName() + ": слой не светится");
                 // куб — слой чуть больше блока; крест (п. 4.99) — тонкая пластина по обе стороны плоскости растения
                 var from = layer.getAsJsonArray("from");

@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "arcanum:block/veil_roots_tip"
+    "layer0": "arcanum:item/veil_roots"
   }
 }

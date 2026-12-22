@@ -1,7 +1,21 @@
 {
   "variants": {
-    "": {
-      "model": "arcanum:block/honey_bell"
-    }
+    "": [
+      {
+        "model": "arcanum:block/honey_bell"
+      },
+      {
+        "model": "arcanum:block/honey_bell",
+        "y": 90
+      },
+      {
+        "model": "arcanum:block/honey_bell",
+        "y": 180
+      },
+      {
+        "model": "arcanum:block/honey_bell",
+        "y": 270
+      }
+    ]
   }
 }

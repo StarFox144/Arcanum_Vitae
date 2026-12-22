@@ -1,13 +1,13 @@
 """Медовый лес (п. 4.102): данные и ресурсы новых блоков, деревья, медовые лужи, цветы и сам биом обычного мира.
 
 Пишет JSON в src/main/resources (состояния, модели, добыча, рецепты, теги, worldgen) и вставляет строки в языковые
-файлы. Текстуры рисует GenArt.py (honey_flora). В генератор обычного мира биом встраивает миксин
+файлы. Текстуры рисуют GenArt.py (wood_blocks, storage_blocks) и GenPlants.py (саженец, колокольчик). В генератор обычного мира биом встраивает миксин
 OverworldBiomeBuilderMixin. Помощники — из GenUnderside. Запуск из корня мода: python tools/GenHoney.py
 """
 import json
 
 import GenUnderside as U
-from GenUnderside import ASSETS, DATA, NS, write, rl, model, blockstate, item_block, item_flat, cube_all, log, plant, potted, \
+from GenUnderside import ASSETS, DATA, NS, write, rl, model, blockstate, item_block, item_flat, cube_all, log, turned, \
     stairs, slab, loot, drop_self, drop_slab, recipe, shaped, tag, configured, SHEARS_OR_SILK
 
 
@@ -74,12 +74,12 @@ def blocks():
     stairs("honeywood_stairs", "honeywood_planks")
     slab("honeywood_slab", "honeywood_planks", "honeywood_planks")
     cube_all("honey_leaves", render="minecraft:cutout_mipped")
-    plant("honeywood_sapling")
-    potted("potted_honeywood_sapling", "honeywood_sapling")
     amber_cluster()
     cube_all("amber_block", render="minecraft:translucent")
-    plant("honey_bell", glow=True)
-    potted("potted_honey_bell", "honey_bell")
+    # в одном блоке янтаря из дюжины застыла мошка
+    model("amber_block_fly", {"parent": "minecraft:block/cube_all", "render_type": "minecraft:translucent",
+                              "textures": {"all": f"{NS}:block/amber_block_fly"}})
+    turned("amber_block", [("amber_block", 11), "amber_block_fly"])
 
 
 def loots():

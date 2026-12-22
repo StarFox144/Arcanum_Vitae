@@ -1,7 +1,21 @@
 {
   "variants": {
-    "": {
-      "model": "arcanum:block/honeywood_sapling"
-    }
+    "": [
+      {
+        "model": "arcanum:block/honeywood_sapling"
+      },
+      {
+        "model": "arcanum:block/honeywood_sapling",
+        "y": 90
+      },
+      {
+        "model": "arcanum:block/honeywood_sapling",
+        "y": 180
+      },
+      {
+        "model": "arcanum:block/honeywood_sapling",
+        "y": 270
+      }
+    ]
   }
 }

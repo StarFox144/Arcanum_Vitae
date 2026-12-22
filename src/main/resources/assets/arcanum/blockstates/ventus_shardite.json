@@ -1,10 +1,61 @@
 {
   "variants": {
-    "facing=down": { "model": "arcanum:block/ventus_shardite", "x": 180 },
-    "facing=east": { "model": "arcanum:block/ventus_shardite", "x": 90, "y": 90 },
-    "facing=north": { "model": "arcanum:block/ventus_shardite", "x": 90 },
-    "facing=south": { "model": "arcanum:block/ventus_shardite", "x": 90, "y": 180 },
-    "facing=up": { "model": "arcanum:block/ventus_shardite" },
-    "facing=west": { "model": "arcanum:block/ventus_shardite", "x": 90, "y": 270 }
+    "facing=up": [
+      {
+        "model": "arcanum:block/ventus_shardite"
+      },
+      {
+        "model": "arcanum:block/ventus_shardite",
+        "y": 90
+      },
+      {
+        "model": "arcanum:block/ventus_shardite",
+        "y": 180
+      },
+      {
+        "model": "arcanum:block/ventus_shardite",
+        "y": 270
+      }
+    ],
+    "facing=down": [
+      {
+        "model": "arcanum:block/ventus_shardite",
+        "x": 180
+      },
+      {
+        "model": "arcanum:block/ventus_shardite",
+        "x": 180,
+        "y": 90
+      },
+      {
+        "model": "arcanum:block/ventus_shardite",
+        "x": 180,
+        "y": 180
+      },
+      {
+        "model": "arcanum:block/ventus_shardite",
+        "x": 180,
+        "y": 270
+      }
+    ],
+    "facing=north": {
+      "model": "arcanum:block/ventus_shardite",
+      "x": 90
+    },
+    "facing=east": {
+      "model": "arcanum:block/ventus_shardite",
+      "x": 90,
+      "y": 90
+    },
+    "facing=south": {
+      "model": "arcanum:block/ventus_shardite",
+      "x": 90,
+      "y": 180
+    },
+    "facing=west": {
+      "model": "arcanum:block/ventus_shardite",
+      "x": 90,
+      "y": 270
+    }
   }
 }

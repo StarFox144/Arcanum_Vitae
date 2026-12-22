@@ -1,5 +1,6 @@
 {
   "parent": "minecraft:item/generated",
-  "textures": { "layer0": "arcanum:block/terra_shardite" },
-  "display": { "head": { "translation": [0, 14, -5] } }
+  "textures": {
+    "layer0": "arcanum:item/terra_shardite"
+  }
 }

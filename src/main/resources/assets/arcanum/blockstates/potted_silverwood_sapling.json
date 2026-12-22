@@ -1,1 +1,7 @@
-{ "variants": { "": { "model": "arcanum:block/potted_silverwood_sapling" } } }
+{
+  "variants": {
+    "": {
+      "model": "arcanum:block/potted_silverwood_sapling"
+    }
+  }
+}

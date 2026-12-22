@@ -1,7 +1,7 @@
 """Изнанка (п. 4.99): данные и ресурсы новых блоков, пять биомов, их фичи, правила поверхности и источник биомов.
 
 Пишет JSON в src/main/resources (состояния, модели, добыча, рецепты, теги, worldgen) и вставляет строки в языковые
-файлы. Текстуры рисует GenArt.py (underside_flora). Запуск из корня мода: python tools/GenUnderside.py
+файлы. Текстуры блоков рисует GenArt.py (stone_blocks, wood_blocks, underside_masonry), растения — GenPlants.py (п. 4.116). Запуск из корня мода: python tools/GenUnderside.py
 """
 import json
 import pathlib
@@ -50,6 +50,37 @@ def cube_all(name, tex=None, render=None):
     item_block(name)
 
 
+def turned(name, models, turns=(0, 90, 180, 270)):
+    """Состояние с равноправными вариантами: повороты и вторые рисунки — ровная стена не читается обоями.
+    models: имя модели или (имя, вес)."""
+    out = []
+    for m in models:
+        m, w = m if isinstance(m, tuple) else (m, 1)
+        for y in turns:
+            v = {"model": f"{NS}:block/{m}"}
+            if y:
+                v["y"] = y
+            if w > 1:
+                v["weight"] = w
+            out.append(v)
+    blockstate(name, {"": out})
+
+
+def ground():
+    """Земля и камень: у камня Изнанки два рисунка и их зеркала (как у ванильного камня), у мха — два рисунка верха."""
+    stone = []
+    for s in ("", "_b"):
+        t = {"textures": {"all": f"{NS}:block/underside_stone{s}"}}
+        model(f"underside_stone{s}", {"parent": "minecraft:block/cube_all", **t})
+        model(f"underside_stone{s}_mirrored", {"parent": "minecraft:block/cube_mirrored_all", **t})
+        stone += [f"underside_stone{s}", f"underside_stone{s}_mirrored"]
+        model(f"underside_moss{s}", {"parent": "minecraft:block/cube_bottom_top", "textures": {
+            "top": f"{NS}:block/underside_moss_top{s}", "side": f"{NS}:block/underside_moss_side", "bottom": f"{NS}:block/underside_stone"}})
+    turned("underside_stone", stone, (0, 180))
+    turned("underside_moss", ["underside_moss", "underside_moss_b"])
+    turned("corrupted_grass_block", ["corrupted_grass_block"])
+
+
 def log(name):
     t = {"end": f"{NS}:block/{name}_top", "side": f"{NS}:block/{name}"}
     model(name, {"parent": "minecraft:block/cube_column", "textures": t})
@@ -58,50 +89,6 @@ def log(name):
                       "axis=y": {"model": f"{NS}:block/{name}"},
                       "axis=z": {"model": f"{NS}:block/{name}_horizontal", "x": 90}})
     item_block(name)
-
-
-def cross(name, tex=None, item=True):
-    model(name, {"parent": "minecraft:block/cross", "render_type": "minecraft:cutout",
-                 "textures": {"cross": f"{NS}:block/{tex or name}"}})
-    if item:
-        item_flat(name, tex or name)
-
-
-def glow_cross(name, tex=None):
-    """Крест с собственным светом: поверх растения — второй крест из светящихся пикселей (GenArt пишет {tex}_glow)
-    в полную яркость, чуть отодвинутый от основы, чтобы не мерцал."""
-    tex = tex or name
-    glow = {"block_light": 15, "sky_light": 15, "ambient_occlusion": False}
-    rot = {"origin": [8, 8, 8], "axis": "y", "angle": 45, "rescale": True}
-    o = 0.04
-    elements = []
-    for key, lift in (("#cross", 0.0), ("#glow", o)):
-        e1 = {"from": [0.8, 0, 8 - lift], "to": [15.2, 16, 8 + lift], "rotation": rot, "shade": False,
-              "faces": {"north": {"uv": [0, 0, 16, 16], "texture": key}, "south": {"uv": [0, 0, 16, 16], "texture": key}}}
-        e2 = {"from": [8 - lift, 0, 0.8], "to": [8 + lift, 16, 15.2], "rotation": rot, "shade": False,
-              "faces": {"west": {"uv": [0, 0, 16, 16], "texture": key}, "east": {"uv": [0, 0, 16, 16], "texture": key}}}
-        if key == "#glow":
-            e1["neoforge_data"] = glow
-            e2["neoforge_data"] = glow
-        elements += [e1, e2]
-    model(name, {"parent": "minecraft:block/block", "render_type": "minecraft:cutout", "ambient_occlusion": False,
-                 "textures": {"particle": f"{NS}:block/{tex}", "cross": f"{NS}:block/{tex}", "glow": f"{NS}:block/{tex}_glow"},
-                 "elements": elements})
-
-
-def plant(name, glow=False):
-    if glow:
-        glow_cross(name)
-    else:
-        cross(name, item=False)
-    blockstate(name, {"": {"model": f"{NS}:block/{name}"}})
-    item_flat(name, name)
-
-
-def potted(name, plant_name):
-    model(name, {"parent": "minecraft:block/flower_pot_cross", "render_type": "minecraft:cutout",
-                 "textures": {"plant": f"{NS}:block/{plant_name}"}})
-    blockstate(name, {"": {"model": f"{NS}:block/{name}"}})
 
 
 def stairs(name, tex):
@@ -158,28 +145,13 @@ def wall(name, tex):
     item_block(name, f"{NS}:block/{name}_inventory")
 
 
-def roots():
-    glow_cross("veil_roots")  # бусинки света на корне
-    glow_cross("veil_roots_tip")
-    blockstate("veil_roots", {"tip=false": {"model": f"{NS}:block/veil_roots"}, "tip=true": {"model": f"{NS}:block/veil_roots_tip"}})
-    item_flat("veil_roots", "veil_roots_tip")
-
-
 def blocks():
+    ground()
     log("veilwood_log")
     cube_all("veilwood_planks")
     stairs("veilwood_stairs", "veilwood_planks")
     slab("veilwood_slab", "veilwood_planks", "veilwood_planks")
     cube_all("veil_leaves", render="minecraft:cutout_mipped")  # модель перепишет GenArt.glow_blocks (светлые прожилки)
-    cross("veilwood_sapling")
-    blockstate("veilwood_sapling", {"": {"model": f"{NS}:block/veilwood_sapling"}})
-    potted("potted_veilwood_sapling", "veilwood_sapling")
-    roots()
-    plant("glimmer_grass", glow=True)
-    plant("glowcap", glow=True)
-    potted("potted_glowcap", "glowcap")
-    plant("ash_thistle", glow=True)
-    plant("jelly_bulb", glow=True)
     cube_all("polished_underside_stone")
     cube_all("underside_stone_bricks")
     stairs("underside_stone_brick_stairs", "underside_stone_bricks")

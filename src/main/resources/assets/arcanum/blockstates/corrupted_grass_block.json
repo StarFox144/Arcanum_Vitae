@@ -1,1 +1,21 @@
-{ "variants": { "": { "model": "arcanum:block/corrupted_grass_block" } } }
+{
+  "variants": {
+    "": [
+      {
+        "model": "arcanum:block/corrupted_grass_block"
+      },
+      {
+        "model": "arcanum:block/corrupted_grass_block",
+        "y": 90
+      },
+      {
+        "model": "arcanum:block/corrupted_grass_block",
+        "y": 180
+      },
+      {
+        "model": "arcanum:block/corrupted_grass_block",
+        "y": 270
+      }
+    ]
+  }
+}

@@ -1,7 +1,36 @@
 {
   "variants": {
-    "": {
-      "model": "arcanum:block/underside_moss"
-    }
+    "": [
+      {
+        "model": "arcanum:block/underside_moss"
+      },
+      {
+        "model": "arcanum:block/underside_moss",
+        "y": 90
+      },
+      {
+        "model": "arcanum:block/underside_moss",
+        "y": 180
+      },
+      {
+        "model": "arcanum:block/underside_moss",
+        "y": 270
+      },
+      {
+        "model": "arcanum:block/underside_moss_b"
+      },
+      {
+        "model": "arcanum:block/underside_moss_b",
+        "y": 90
+      },
+      {
+        "model": "arcanum:block/underside_moss_b",
+        "y": 180
+      },
+      {
+        "model": "arcanum:block/underside_moss_b",
+        "y": 270
+      }
+    ]
   }
 }

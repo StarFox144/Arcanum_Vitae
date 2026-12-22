@@ -28,13 +28,6 @@ sigil_table
 absorber_totem
 absorber_totem_full
 purity_ward
-shardite_cluster
-aqua_shardite
-ignis_shardite
-terra_shardite
-ventus_shardite
-ordo_shardite
-chaos_shardite
 ritual_matrix
 lock_pedestal
 labyrinth_heart_dormant

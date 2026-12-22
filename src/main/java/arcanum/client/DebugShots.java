@@ -294,6 +294,23 @@ public final class DebugShots {
             }
             return;
         }
+        if (SCREEN.equals("blocks2")) {
+            // п. 4.116: стены из всех блоков мира, объёмные растения днём и ночью, горшки, друзы Шардита, свисающие корни
+            if (ticks == 60) {
+                mc.options.hideGui = true;
+                blocks2Step(mc, -1);
+            }
+            for (int i = 0; i < BLOCKS2_VIEWS.length; i++) {
+                int t0 = 300 + i * 50;
+                if (ticks == t0) blocks2Step(mc, i);
+                if (ticks == t0 + 40) shot(mc, BLOCKS2_NAMES[i]);
+            }
+            if (ticks == 310 + BLOCKS2_VIEWS.length * 50) {
+                ArcanumMod.LOG.info("Arcanum debug: blocks2 done");
+                done = true;
+            }
+            return;
+        }
         if (SCREEN.equals("ores2")) {
             // п. 4.108: новые руды, блоки хранения и друзы — ночью общим планом и вплотную, в грозу (искры кварца), днём
             if (ticks == 60) {
@@ -2601,6 +2618,105 @@ public final class DebugShots {
             level.setBlockAndUpdate(ores2Base.offset(13, 1, 1), arcanum.core.Reg.BLIGHTGLASS_CLUSTER.get().defaultBlockState());
             level.setBlockAndUpdate(ores2Base.offset(14, 1, 1), arcanum.core.Reg.AMBER_CLUSTER.get().defaultBlockState());
             sp.teleportTo(level, ores2Base.getX() + 7, ores2Base.getY() + 3, ores2Base.getZ() - 6.5, 0f, 16f);
+        });
+    }
+
+    // п. 4.116: вид — x, y, z от основания, поворот, наклон, время суток
+    private static final double[][] BLOCKS2_VIEWS = {{6, 2.6, -1.6, 0, 10, 6000}, {18, 2.6, -1.6, 0, 10, 6000}, {30, 2.6, -1.6, 0, 10, 6000},
+            {6, 2.6, 12.4, 0, 10, 6000}, {18, 2.6, 12.4, 0, 10, 6000}, {30, 2.6, 12.4, 0, 10, 6000},
+            {5, 2.7, 26.6, 0, 26, 6000}, {12, 2.7, 26.6, 0, 26, 6000}, {19.5, 2.4, 26.8, 0, 20, 6000}, {27, 3.0, 26.0, 0, 4, 6000},
+            {5, 2.7, 26.6, 0, 26, 18000}, {12, 2.7, 26.6, 0, 26, 18000}, {19.5, 2.4, 26.8, 0, 20, 18000}, {27, 3.0, 26.0, 0, 4, 18000},
+            {18, 2.6, 12.4, 0, 10, 18000}, {30, 2.6, 12.4, 0, 10, 18000}};
+    private static final String[] BLOCKS2_NAMES = {"wall_ground", "wall_wood", "wall_veil", "wall_ores", "wall_storage", "wall_labyrinth",
+            "plants_a", "plants_b", "shardite", "roots", "night_plants_a", "night_plants_b", "night_shardite", "night_roots",
+            "night_storage", "night_labyrinth"};
+    private static net.minecraft.core.BlockPos blocks2Base = net.minecraft.core.BlockPos.ZERO;
+
+    private static void blocks2Step(Minecraft mc, int step) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) return;
+        var uuid = mc.player.getUUID();
+        server.execute(() -> {
+            var sp = server.getPlayerList().getPlayer(uuid);
+            if (sp == null) return;
+            var level = sp.serverLevel();
+            if (step >= 0) {
+                double[] v = BLOCKS2_VIEWS[step];
+                level.setDayTime((long) v[5]);
+                sp.teleportTo(level, blocks2Base.getX() + v[0], blocks2Base.getY() + v[1] - 1.62, blocks2Base.getZ() + v[2], (float) v[3], (float) v[4]);
+                return;
+            }
+            level.setWeatherParameters(6000, 0, false, false);
+            level.setRainLevel(0);
+            level.setThunderLevel(0);
+            sp.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+            blocks2Base = net.minecraft.core.BlockPos.containing(sp.getX() + 60, 200, sp.getZ() + 60);
+            var b = blocks2Base;
+            java.util.function.BiConsumer<net.minecraft.core.BlockPos, net.minecraft.world.level.block.state.BlockState> put =
+                    (at, state) -> level.setBlock(at, state, 2 | 16); // без проверки опоры: порядок постройки не важен
+            var air = net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
+            var deep = net.minecraft.world.level.block.Blocks.POLISHED_DEEPSLATE.defaultBlockState();
+            for (int dx = -2; dx <= 38; dx++) for (int dz = -4; dz <= 36; dz++) {
+                for (int dy = 7; dy >= 1; dy--) put.accept(b.offset(dx, dy, dz), air);
+                put.accept(b.offset(dx, 0, dz), deep);
+            }
+            var lit = arcanum.underside.TrapRuneBlock.LIT;
+            net.minecraft.world.level.block.state.BlockState[][] walls = {
+                    {arcanum.core.Reg.UNDERSIDE_STONE.get().defaultBlockState(), arcanum.core.Reg.UNDERSIDE_MOSS.get().defaultBlockState(),
+                            arcanum.core.Reg.CORRUPTED_GRASS.get().defaultBlockState(), arcanum.core.Reg.CORRUPTED_LEAVES.get().defaultBlockState(),
+                            arcanum.core.Reg.SILVERWOOD_LOG.get().defaultBlockState(), arcanum.core.Reg.SILVERWOOD_PLANKS.get().defaultBlockState(),
+                            arcanum.core.Reg.SILVERWOOD_LEAVES.get().defaultBlockState(), arcanum.core.Reg.HONEYWOOD_LOG.get().defaultBlockState(),
+                            arcanum.core.Reg.HONEYWOOD_PLANKS.get().defaultBlockState(), arcanum.core.Reg.HONEY_LEAVES.get().defaultBlockState(),
+                            arcanum.core.Reg.VEILWOOD_LOG.get().defaultBlockState(), arcanum.core.Reg.VEIL_LEAVES.get().defaultBlockState()},
+                    {arcanum.core.Reg.SALT_ORE.get().defaultBlockState(), arcanum.core.Reg.STAR_ORE.get().defaultBlockState(),
+                            arcanum.core.Reg.LUMINITE_ORE.get().defaultBlockState(), arcanum.core.Reg.PRISMATITE_ORE.get().defaultBlockState(),
+                            arcanum.core.Reg.LUMINITE_BLOCK.get().defaultBlockState(), arcanum.core.Reg.PRISMATITE_BLOCK.get().defaultBlockState(),
+                            arcanum.core.Reg.AMBER_BLOCK.get().defaultBlockState(), arcanum.core.Reg.BLIGHTGLASS_BLOCK.get().defaultBlockState(),
+                            arcanum.core.Reg.STEADFAST_MASONRY.get().defaultBlockState(), arcanum.core.Reg.TRAP_RUNE.get().defaultBlockState().setValue(lit, true),
+                            arcanum.core.Reg.ETHER_STONE.get().defaultBlockState(), arcanum.core.Reg.UNDERSIDE_STONE_BRICKS.get().defaultBlockState()}};
+            for (int w = 0; w < walls.length; w++) for (int i = 0; i < 12; i++) for (int dx = 0; dx < 3; dx++) {
+                var s = walls[w][i];
+                for (int dy = 1; dy <= 3; dy++) put.accept(b.offset(i * 3 + dx, dy, 4 + w * 14), s);
+                for (int dz = 1; dz <= 2; dz++) put.accept(b.offset(i * 3 + dx, 0, 4 + w * 14 - dz), s);
+            }
+            // в стену Лабиринта — по одному камню со знаком
+            net.minecraft.world.level.block.state.BlockState[] signs = {arcanum.core.Reg.STEADFAST_RUNE.get().defaultBlockState(),
+                    arcanum.core.Reg.TRAP_RUNE.get().defaultBlockState(), arcanum.core.Reg.TRAVEL_ANCHOR.get().defaultBlockState(),
+                    arcanum.core.Reg.VAULT_SEAL.get().defaultBlockState(), arcanum.core.Reg.WEAVE_ANCHOR.get().defaultBlockState(),
+                    arcanum.core.Reg.WEAVE_NODE.get().defaultBlockState(), arcanum.core.Reg.NODE_STONE.get().defaultBlockState(),
+                    arcanum.core.Reg.CHISELED_UNDERSIDE_STONE.get().defaultBlockState(), arcanum.core.Reg.THRESHOLD_CORE.get().defaultBlockState()};
+            for (int i = 0; i < signs.length; i++) put.accept(b.offset(25 + i, 2, 18), signs[i]);
+            // растения: грядка на своей почве, за ней — горшки
+            var moss = arcanum.core.Reg.UNDERSIDE_MOSS.get().defaultBlockState();
+            for (int dx = -2; dx <= 15; dx++) for (int dz = 28; dz <= 33; dz++) put.accept(b.offset(dx, 0, dz), dx < 9 ? moss : net.minecraft.world.level.block.Blocks.GRASS_BLOCK.defaultBlockState());
+            net.minecraft.world.level.block.Block[] row = {arcanum.core.Reg.GLIMMER_GRASS.get(), arcanum.core.Reg.GLOWCAP.get(), arcanum.core.Reg.JELLY_BULB.get(),
+                    arcanum.core.Reg.ASH_THISTLE.get(), arcanum.core.Reg.VEILWOOD_SAPLING.get(), null, null, arcanum.core.Reg.CORPSE_FLOWER.get(), arcanum.core.Reg.PURITY_FLOWER.get(),
+                    arcanum.core.Reg.NIGHT_BLOOM.get(), arcanum.core.Reg.HONEY_BELL.get(), arcanum.core.Reg.SILVERWOOD_SAPLING.get(), arcanum.core.Reg.HONEYWOOD_SAPLING.get()};
+            for (int i = 0; i < row.length; i++) if (row[i] != null) for (int k = 0; k < 3; k++) put.accept(b.offset(2 + i + (k == 1 ? 1 : 0) - (k == 2 ? 1 : 0), 1, 29 + k), row[i].defaultBlockState());
+            put.accept(b.offset(10, 1, 28), arcanum.core.Reg.NIGHT_BLOOM.get().defaultBlockState().setValue(arcanum.world.WorldFinds.NightBloom.LIT, true));
+            net.minecraft.world.level.block.Block[] pots = {arcanum.core.Reg.POTTED_GLOWCAP.get(), arcanum.core.Reg.POTTED_VEILWOOD_SAPLING.get(),
+                    arcanum.core.Reg.POTTED_HONEY_BELL.get(), arcanum.core.Reg.POTTED_SILVERWOOD_SAPLING.get(), arcanum.core.Reg.POTTED_HONEYWOOD_SAPLING.get()};
+            for (int i = 0; i < pots.length; i++) {
+                int x = i < 2 ? 4 + i * 2 : 7 + i * 2;
+                put.accept(b.offset(x, 1, 33), deep);
+                put.accept(b.offset(x, 2, 33), pots[i].defaultBlockState());
+            }
+            // друзы: на полу и на стене
+            int x = 17;
+            for (var e : arcanum.core.Reg.SHARDITE.values()) {
+                put.accept(b.offset(x, 1, 30), e.get().defaultBlockState());
+                for (int dy = 1; dy <= 3; dy++) put.accept(b.offset(x, dy, 32), net.minecraft.world.level.block.Blocks.DEEPSLATE.defaultBlockState());
+                put.accept(b.offset(x, 2, 31), e.get().defaultBlockState().setValue(net.minecraft.world.level.block.AmethystClusterBlock.FACING, net.minecraft.core.Direction.NORTH));
+                x++;
+            }
+            // корни: плети разной длины под каменным сводом
+            for (int dx = 24; dx <= 30; dx++) for (int dz = 29; dz <= 32; dz++) {
+                put.accept(b.offset(dx, 6, dz), arcanum.core.Reg.UNDERSIDE_STONE.get().defaultBlockState());
+                int len = (dx * 7 + dz * 5) % 5;
+                for (int k = 0; k < len; k++) put.accept(b.offset(dx, 5 - k, dz), arcanum.core.Reg.VEIL_ROOTS.get().defaultBlockState()
+                        .setValue(arcanum.underside.flora.VeilRootsBlock.TIP, k == len - 1));
+            }
+            sp.teleportTo(level, b.getX() + 18, b.getY() + 3, b.getZ() + 10, 0f, 16f);
         });
     }
 

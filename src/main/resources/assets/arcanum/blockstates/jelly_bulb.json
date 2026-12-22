@@ -1,7 +1,21 @@
 {
   "variants": {
-    "": {
-      "model": "arcanum:block/jelly_bulb"
-    }
+    "": [
+      {
+        "model": "arcanum:block/jelly_bulb"
+      },
+      {
+        "model": "arcanum:block/jelly_bulb",
+        "y": 90
+      },
+      {
+        "model": "arcanum:block/jelly_bulb",
+        "y": 180
+      },
+      {
+        "model": "arcanum:block/jelly_bulb",
+        "y": 270
+      }
+    ]
   }
 }

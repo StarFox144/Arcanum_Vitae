@@ -1,6 +1,0 @@
-{
-  "parent": "arcanum:block/shardite_cluster",
-  "textures": {
-    "crystal": "arcanum:block/ignis_shardite_crystal"
-  }
-}

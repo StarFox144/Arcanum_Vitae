@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "arcanum:block/jelly_bulb"
+    "layer0": "arcanum:item/jelly_bulb"
   }
 }

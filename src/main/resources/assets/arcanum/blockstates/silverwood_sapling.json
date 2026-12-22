@@ -1,1 +1,21 @@
-{ "variants": { "": { "model": "arcanum:block/silverwood_sapling" } } }
+{
+  "variants": {
+    "": [
+      {
+        "model": "arcanum:block/silverwood_sapling"
+      },
+      {
+        "model": "arcanum:block/silverwood_sapling",
+        "y": 90
+      },
+      {
+        "model": "arcanum:block/silverwood_sapling",
+        "y": 180
+      },
+      {
+        "model": "arcanum:block/silverwood_sapling",
+        "y": 270
+      }
+    ]
+  }
+}

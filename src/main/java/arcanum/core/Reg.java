@@ -877,16 +877,16 @@ public final class Reg {
                     .pushReaction(net.minecraft.world.level.material.PushReaction.DESTROY)
                     .lightLevel(s -> s.getValue(arcanum.underside.flora.VeilRootsBlock.TIP) ? 7 : 2)));
     public static final DeferredBlock<arcanum.underside.flora.UndersidePlantBlock> GLIMMER_GRASS = BLOCKS.register("glimmer_grass",
-            () -> new arcanum.underside.flora.UndersidePlantBlock(arcanum.underside.flora.UndersideTags.SOIL, 11, "none",
+            () -> new arcanum.underside.flora.UndersidePlantBlock(arcanum.underside.flora.UndersideTags.SOIL, 14, "none",
                     BlockBehaviour.Properties.ofFullCopy(Blocks.SHORT_GRASS).mapColor(MapColor.COLOR_CYAN).lightLevel(s -> 3)));
     public static final DeferredBlock<arcanum.underside.flora.UndersidePlantBlock> GLOWCAP = BLOCKS.register("glowcap",
-            () -> new arcanum.underside.flora.UndersidePlantBlock(arcanum.underside.flora.UndersideTags.SOIL, 10, "spores",
+            () -> new arcanum.underside.flora.UndersidePlantBlock(arcanum.underside.flora.UndersideTags.SOIL, 12, "spores",
                     plant(MapColor.COLOR_CYAN, net.minecraft.world.level.block.SoundType.FUNGUS, 9)));
     public static final DeferredBlock<FlowerPotBlock> POTTED_GLOWCAP = BLOCKS.register("potted_glowcap",
             () -> new FlowerPotBlock(() -> (FlowerPotBlock) Blocks.FLOWER_POT, GLOWCAP,
                     BlockBehaviour.Properties.ofFullCopy(Blocks.POTTED_RED_MUSHROOM).lightLevel(s -> 9)));
     public static final DeferredBlock<arcanum.underside.flora.UndersidePlantBlock> ASH_THISTLE = BLOCKS.register("ash_thistle",
-            () -> new arcanum.underside.flora.UndersidePlantBlock(arcanum.underside.flora.UndersideTags.ASH_SOIL, 13, "ash",
+            () -> new arcanum.underside.flora.UndersidePlantBlock(arcanum.underside.flora.UndersideTags.ASH_SOIL, 14, "ash",
                     plant(MapColor.COLOR_GRAY, net.minecraft.world.level.block.SoundType.ROOTS, 4)));
     public static final DeferredBlock<arcanum.underside.flora.UndersidePlantBlock> JELLY_BULB = BLOCKS.register("jelly_bulb",
             () -> new arcanum.underside.flora.UndersidePlantBlock(arcanum.underside.flora.UndersideTags.MIRE_SOIL, 9, "bubbles",

@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "arcanum:block/night_bloom"
+    "layer0": "arcanum:item/night_bloom"
   }
 }

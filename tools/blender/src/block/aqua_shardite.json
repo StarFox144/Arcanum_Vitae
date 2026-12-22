@@ -1,6 +1,0 @@
-{
-  "parent": "arcanum:block/shardite_cluster",
-  "textures": {
-    "crystal": "arcanum:block/aqua_shardite_crystal"
-  }
-}

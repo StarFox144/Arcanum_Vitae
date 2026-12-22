@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "arcanum:block/glimmer_grass"
+    "layer0": "arcanum:item/glimmer_grass"
   }
 }

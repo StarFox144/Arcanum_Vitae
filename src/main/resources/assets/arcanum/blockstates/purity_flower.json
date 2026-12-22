@@ -1,1 +1,21 @@
-{ "variants": { "": { "model": "arcanum:block/purity_flower" } } }
+{
+  "variants": {
+    "": [
+      {
+        "model": "arcanum:block/purity_flower"
+      },
+      {
+        "model": "arcanum:block/purity_flower",
+        "y": 90
+      },
+      {
+        "model": "arcanum:block/purity_flower",
+        "y": 180
+      },
+      {
+        "model": "arcanum:block/purity_flower",
+        "y": 270
+      }
+    ]
+  }
+}

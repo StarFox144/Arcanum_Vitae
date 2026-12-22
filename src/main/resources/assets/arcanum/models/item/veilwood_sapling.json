@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "arcanum:block/veilwood_sapling"
+    "layer0": "arcanum:item/veilwood_sapling"
   }
 }
