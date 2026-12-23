@@ -336,6 +336,10 @@ public final class Net {
         r.playToServer(ArcanistAction.TYPE, ArcanistAction.CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
             if (ctx.player() instanceof ServerPlayer sp) arcanum.tower.errand.Errands.onAction(sp, p.entity(), p.action(), p.errand());
         }));
+        r.playToClient(arcanum.gate.Gates.View.TYPE, arcanum.gate.Gates.View.CODEC, (p, ctx) -> ctx.enqueueWork(() -> arcanum.client.GateScreen.onView(p)));
+        r.playToServer(arcanum.gate.Gates.Action.TYPE, arcanum.gate.Gates.Action.CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
+            if (ctx.player() instanceof ServerPlayer sp) arcanum.gate.Gates.onAction(sp, p);
+        }));
         r.playToServer(FamiliarOrder.TYPE, FamiliarOrder.CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
             if (ctx.player() instanceof ServerPlayer sp) arcanum.familiar.Familiars.onCard(sp, p.entity(), p.action());
         }));

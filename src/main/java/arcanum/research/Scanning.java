@@ -83,6 +83,7 @@ public final class Scanning {
         if (player.getEyePosition().distanceToSqr(pos.getCenter()) > MAX_DISTANCE * MAX_DISTANCE) return;
         BlockState state = player.level().getBlockState(pos);
         if (state.isAir()) return;
+        if (state.is(Reg.GATE_PART.get())) state = Reg.GATE.get().defaultBlockState(); // столб и свод — те же врата
         ResourceLocation id = BuiltInRegistries.BLOCK.getKey(state.getBlock());
         PlayerKnowledge k = PlayerKnowledge.of(player);
         if (!k.scannedBlocks.add(id)) return;

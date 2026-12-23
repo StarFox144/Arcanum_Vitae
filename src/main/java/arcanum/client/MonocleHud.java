@@ -159,6 +159,7 @@ public final class MonocleHud {
         if (hit == null || hit.getLocation().distanceToSqr(mc.player.getEyePosition()) > Scanning.MAX_DISTANCE * Scanning.MAX_DISTANCE) return null;
         if (hit instanceof BlockHitResult bhr && hit.getType() == HitResult.Type.BLOCK) {
             BlockState state = mc.level.getBlockState(bhr.getBlockPos());
+            if (state.is(arcanum.core.Reg.GATE_PART.get())) state = arcanum.core.Reg.GATE.get().defaultBlockState();
             if (state.isAir() || k.scannedBlocks.contains(BuiltInRegistries.BLOCK.getKey(state.getBlock()))) return null;
             return bhr.getBlockPos();
         }
@@ -308,8 +309,11 @@ public final class MonocleHud {
             return info;
         }
         if (!(mc.hitResult instanceof BlockHitResult bhr) || mc.hitResult.getType() != HitResult.Type.BLOCK) return null;
-        var target = mc.level.getBlockEntity(bhr.getBlockPos());
-        Info info = new Info(bhr.getBlockPos());
+        var at = bhr.getBlockPos();
+        var state = mc.level.getBlockState(at);
+        if (state.is(arcanum.core.Reg.GATE_PART.get())) at = arcanum.gate.GatePartBlock.master(state, at); // любая клетка арки — это её порог
+        var target = mc.level.getBlockEntity(at);
+        Info info = new Info(at);
         if (target instanceof CrucibleBlockEntity be) {
             boolean boiling = be.water() > 0 && be.temperature() >= CrucibleBlockEntity.BOIL_TEMP;
             info.line(Component.translatable("hud.arcanum.crucible", be.water(), Math.round(be.temperature()))
@@ -358,6 +362,12 @@ public final class MonocleHud {
             info.line(Component.translatable(idle ? "hud.arcanum.ritual.stability_base" : "hud.arcanum.ritual.stability", String.format("%.1f", s),
                     Math.round(arcanum.ritual.logic.AltarMath.failChance(s) * 100)).withStyle(color));
             info.essences(mc, m.need(), 12);
+        } else if (target instanceof arcanum.gate.GateBlockEntity gate) { // врата (п. 4.124): имя, запас эфира, тропы
+            if (gate.whole()) {
+                info.line(arcanum.gate.Gates.title(gate.gateName(), gate.getBlockPos()).copy().withStyle(s -> s.withColor(gate.color())));
+                info.gauge(gate.ether(), arcanum.gate.logic.GateMath.CAPACITY, 0xFF000000 | gate.color());
+                info.line(Component.translatable("hud.arcanum.gate.paths", gate.links().length, arcanum.gate.logic.GateMath.LINKS).withStyle(ChatFormatting.GRAY));
+            } else info.line(Component.translatable("message.arcanum.gate.broken", arcanum.gate.logic.GateMath.REPAIR - gate.repair()).withStyle(ChatFormatting.GOLD));
         } else if (target instanceof arcanum.logistics.FilterColumnBlockEntity f) {
             info.line(Component.translatable("hud.arcanum.filter", Math.round(f.fill()), Math.round(arcanum.logistics.logic.DistillMath.FILTER_CAPACITY))
                     .withStyle(f.filters() ? ChatFormatting.GRAY : ChatFormatting.RED));

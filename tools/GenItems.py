@@ -1599,6 +1599,68 @@ def sigil(name):
     return dict(objs=objs, box=(-6.6, -8.2, 7.4, 7.2), size=14.8, edge=0.6)
 
 
+# ---------- врата (п. 4.124) ----------
+
+MOONSTONE = (0x24223A, 0x4A4866, 0x6E6C8E, 0x9492B2, 0xBAB8D2, 0xE8E6F6)
+
+
+@icon("path_gate", shiny=True)
+def path_gate():
+    """Врата: арка из клиньев с золотыми поясами, в проёме закручен светящийся туман."""
+    st = lambda tone: Mat(MOONSTONE, spec=0.25, gloss=8, amb=0.2 + tone, fn=lambda q, v, n: v + 0.07 * wave(q, 1.6, 2.0))
+    gold = Mat(GOLD, metal=True, spec=0.6)
+    objs = []
+    for s in (-1, 1):
+        objs += [O(rbox(1.75, 0.85, 1.7, 0.2), st(0.02), (s * 5.3, -6.4, 0)), O(cyl(1.35, 1.55, 0.2), st(0.0), (s * 5.3, -4.0, 0)), O(cyl(1.55, 0.42, 0.15), gold, (s * 5.3, -2.25, 0)),
+                 O(cyl(1.3, 1.1, 0.2), st(0.04), (s * 5.3, -0.75, 0)), O(rbox(1.75, 0.55, 1.6, 0.2), st(0.08), (s * 5.3, 0.75, 0))]
+    for k in range(7):
+        th = math.radians(180 / 14 + 180 / 7 * k)
+        w = poly2([(-0.95, -1.35), (0.95, -1.35), (1.42, 1.35), (-1.42, 1.35)])
+        key = k == 3
+        objs.append(O(slab(w, 1.75 if key else 1.4, 0.2), st(0.12 if key else 0.03 + 0.05 * (k % 2)), (5.0 * math.cos(th), 1.4 + 5.0 * math.sin(th) + (0.35 if key else 0), 0), (0, 0, math.degrees(th) - 90), 1.12 if key else 1.0))
+    objs.append(O(ell(0.85, 1.05, 0.7), Mat((0x1A3A4A, 0x2E8A9A, 0x5CD0D0, 0xA0F4E8, 0xE8FFFA, 0xFFFFFF), glow=0.55, spec=0.6), (0, 6.9, 1.7)))
+    hole = poly2([(-3.75, -7), (3.75, -7), (3.75, 1.4)] + [(3.75 * math.cos(math.radians(a)), 1.4 + 3.75 * math.sin(math.radians(a))) for a in range(15, 180, 15)] + [(-3.75, 1.4)])
+
+    def swirl(q, v, n):
+        # одна ветвь: две складывались в «S», три — в крючковатый крест
+        x, y = q[:, 0], q[:, 1] + 1.4
+        r, a = np.hypot(x, y * 0.8) + 0.3, np.arctan2(y * 0.8, x)
+        k = 0.5 + 0.5 * np.sin(a + 5.2 * np.log(r) + 2.2)
+        return 0.16 + 0.5 * k ** 1.5 + 0.55 * np.exp(-(r / 1.2) ** 2) + 0.18 * np.clip((np.abs(x) - 2.6) / 1.2, 0, 1)
+    objs.append(O(slab(hole, 0.3, 0.1), Mat((0x1C0C34, 0x34206A, 0x5E3CB0, 0x8E66E0, 0xC4A4FA, 0xF8F0FF), glow=0.0, spec=0, fn=swirl), (0, 0, -0.5)))
+    objs.append(O(rbox(5.0, 0.5, 1.5, 0.15), st(0.05), (0, -6.9, 0.3)))
+    return dict(objs=objs, size=15.2)
+
+
+def path_rune_scene():
+    """Путевая руна: гладкий речной камень в золотой оправе-скобе, на лице вырезан завиток."""
+    stone = lumpy(ell(5.0, 6.0, 2.4), 0.12, 0.5, 3.0)
+    m = Mat(MOONSTONE, spec=0.45, gloss=10, amb=0.22, fn=lambda q, v, n: v + 0.06 * wave(q, 1.2, 5.0))
+    pts = []
+    for i in range(27):   # завиток от середины наружу
+        a = math.radians(200 + i * 22)
+        r = 0.35 + 0.125 * i
+        x, y = r * math.cos(a), r * math.sin(a) * 1.12
+        pts.append((x, y, 2.4 * math.sqrt(max(0.05, 1 - (x / 5.0) ** 2 - (y / 6.0) ** 2)) + 0.05))
+    sign = O(tube(pts, 0.5, 0.42), Mat((0x3C3C3C, 0x6A6A6A, 0x9A9A9A, 0xCACACA, 0xF0F0F0, 0xFFFFFF), glow=0.62, spec=0.2))
+    return [O(stone, m), sign], (0, 0, -16)
+
+
+@icon("path_rune")
+def path_rune():
+    objs, _ = path_rune_scene()
+    return dict(objs=objs)
+
+
+def path_rune_sign():
+    """Слой знака (серый — игра красит в цвет запомненных врат): только пиксели завитка."""
+    objs, _ = path_rune_scene()
+    im = render(objs)
+    r, g, b = (im[..., i].astype(int) for i in range(3))
+    im[~((abs(r - g) < 4) & (abs(g - b) < 4))] = 0
+    return im
+
+
 # ---------- запуск ----------
 
 def draw(name):
@@ -1634,6 +1696,8 @@ def write(names=None):
         Image.fromarray(a, "RGBA").save(p)
         if n == "bond_charm":
             Image.fromarray(charm_gem(), "RGBA").save(p.with_name("bond_charm_gem.png"))
+        if n == "path_rune":
+            Image.fromarray(path_rune_sign(), "RGBA").save(p.with_name("path_rune_sign.png"))
         meta = p.with_name(p.name + ".mcmeta")
         if meta.exists() and not ICONS[n][2]:
             meta.unlink()

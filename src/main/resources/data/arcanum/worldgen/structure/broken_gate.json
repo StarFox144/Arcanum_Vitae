@@ -1,0 +1,8 @@
+{
+  "type": "arcanum:place_of_power",
+  "kind": "broken_gate",
+  "biomes": "#arcanum:has_broken_gate",
+  "step": "surface_structures",
+  "terrain_adaptation": "beard_thin",
+  "spawn_overrides": {}
+}

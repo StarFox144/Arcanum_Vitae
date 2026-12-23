@@ -1,0 +1,28 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:basics/gates",
+  "ether": 30,
+  "crystals": {
+    "arcanum:iter": 1,
+    "arcanum:ordo": 1
+  },
+  "pattern": [
+    "SES",
+    "C C",
+    "CEC"
+  ],
+  "key": {
+    "S": {
+      "item": "arcanum:starsilver_ingot"
+    },
+    "E": {
+      "item": "minecraft:amethyst_block"
+    },
+    "C": {
+      "item": "minecraft:calcite"
+    }
+  },
+  "result": {
+    "id": "arcanum:path_gate"
+  }
+}

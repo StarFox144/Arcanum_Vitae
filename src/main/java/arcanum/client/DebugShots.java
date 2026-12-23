@@ -73,6 +73,10 @@ public final class DebugShots {
             if (ticks >= 60) DebugMotion.tick(mc, ticks - 60);
             return;
         }
+        if (SCREEN.equals("gates")) {
+            if (ticks >= 60) DebugGates.tick(mc, ticks - 60);
+            return;
+        }
         if (SCREEN.equals("tower")) {
             if (ticks >= 60) DebugTower.tick(mc, ticks - 60);
             return;
@@ -1933,6 +1937,7 @@ public final class DebugShots {
                 case CIRCLE -> arcanum.core.Reg.NODE_STONE.get();
                 case OBSERVATORY -> net.minecraft.world.level.block.Blocks.LIGHTNING_ROD;
                 case CRYPT -> net.minecraft.world.level.block.Blocks.SPAWNER;
+                case GATE -> arcanum.core.Reg.GATE.get();
             };
             net.minecraft.core.BlockPos hit = null;
             for (var p : net.minecraft.core.BlockPos.betweenClosed(placeAt.getX() - 8, level.getMinBuildHeight(), placeAt.getZ() - 8,

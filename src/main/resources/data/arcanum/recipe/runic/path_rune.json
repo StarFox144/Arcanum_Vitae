@@ -1,0 +1,25 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:basics/gates",
+  "ether": 8,
+  "crystals": {
+    "arcanum:iter": 1
+  },
+  "pattern": [
+    " C ",
+    "CSC",
+    " C "
+  ],
+  "key": {
+    "C": {
+      "item": "minecraft:calcite"
+    },
+    "S": {
+      "tag": "arcanum:shardite_shards"
+    }
+  },
+  "result": {
+    "id": "arcanum:path_rune",
+    "count": 2
+  }
+}

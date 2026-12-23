@@ -84,6 +84,11 @@ public final class ClientSetup {
             if (tintIndex != 0 || essence == null || mc.level == null) return 0xFFFFFFFF;
             return 0xFF000000 | Essences.color(mc.level.registryAccess(), essence);
         }, Reg.ESSENCE_CRYSTAL.get());
+        // Путевая руна (п. 4.124): знак — в цвет запомненных врат, у пустой — бледный.
+        event.register((stack, tintIndex) -> {
+            var mark = stack.get(Reg.GATE_MARK.get());
+            return tintIndex != 1 ? 0xFFFFFFFF : mark == null ? 0xFF8E88A8 : 0xFF000000 | mark.color();
+        }, Reg.PATH_RUNE.get());
         // Посох: сердечник в цвет его эссенции — слой 1 значка (п. 4.56) и материал t0 3D-модели (tintindex 2).
         event.register((stack, tintIndex) -> {
             Minecraft mc = Minecraft.getInstance();
@@ -232,6 +237,7 @@ public final class ClientSetup {
         event.registerEntityRenderer(Reg.WORLD_WEAVER.get(), ctx -> new BossGeoRenderer<arcanum.boss.WorldWeaver>(ctx, "world_weaver",
                 "world_weaver", 1.65f, 1.0f).translucent(e -> 0xE8FFFFFF).hideWhen(arcanum.boss.WorldWeaver::shuttleOut, "shuttle").lean(13));
         event.registerBlockEntityRenderer(Reg.AURAL_STAND_BE.get(), AuralStandRenderer::new);
+        event.registerBlockEntityRenderer(Reg.GATE_BE.get(), ctx -> new GateRenderer());
         event.registerBlockEntityRenderer(Reg.PEDESTAL_BE.get(), PedestalRenderer::new);
         event.registerBlockEntityRenderer(Reg.LOCK_PEDESTAL_BE.get(), LockPedestalRenderer::new);
     }

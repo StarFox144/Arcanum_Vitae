@@ -1460,5 +1460,61 @@
     "sounds": [
       "arcanum:sfx/entity/living_tome_death1"
     ]
+  },
+  "block.gate.raise": {
+    "subtitle": "subtitles.arcanum.block.gate.raise",
+    "sounds": [
+      "arcanum:sfx/block/gate_raise1"
+    ]
+  },
+  "block.gate.stone": {
+    "subtitle": "subtitles.arcanum.block.gate.stone",
+    "sounds": [
+      "arcanum:sfx/block/gate_stone1",
+      "arcanum:sfx/block/gate_stone2",
+      "arcanum:sfx/block/gate_stone3",
+      "arcanum:sfx/block/gate_stone4"
+    ]
+  },
+  "block.gate.rune": {
+    "subtitle": "subtitles.arcanum.block.gate.rune",
+    "sounds": [
+      "arcanum:sfx/block/gate_rune1",
+      "arcanum:sfx/block/gate_rune2"
+    ]
+  },
+  "block.gate.open": {
+    "subtitle": "subtitles.arcanum.block.gate.open",
+    "sounds": [
+      "arcanum:sfx/block/gate_open1"
+    ]
+  },
+  "block.gate.close": {
+    "subtitle": "subtitles.arcanum.block.gate.close",
+    "sounds": [
+      "arcanum:sfx/block/gate_close1"
+    ]
+  },
+  "block.gate.link": {
+    "subtitle": "subtitles.arcanum.block.gate.link",
+    "sounds": [
+      "arcanum:sfx/block/gate_link1"
+    ]
+  },
+  "block.gate.travel": {
+    "subtitle": "subtitles.arcanum.block.gate.travel",
+    "sounds": [
+      "arcanum:sfx/block/gate_travel1",
+      "arcanum:sfx/block/gate_travel2",
+      "arcanum:sfx/block/gate_travel3"
+    ]
+  },
+  "block.gate.hum": {
+    "subtitle": "subtitles.arcanum.block.gate.hum",
+    "sounds": [
+      "arcanum:sfx/block/gate_hum1",
+      "arcanum:sfx/block/gate_hum2",
+      "arcanum:sfx/block/gate_hum3"
+    ]
   }
 }

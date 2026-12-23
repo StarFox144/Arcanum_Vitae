@@ -336,7 +336,9 @@ public final class Reg {
             "block.tower_heart.wake", "block.tower_heart.hum",
             "entity.wandering_arcanist.ambient", "entity.wandering_arcanist.yes", "entity.wandering_arcanist.no", "entity.wandering_arcanist.hurt",
             "entity.wandering_arcanist.blink",
-            "entity.living_tome.ambient", "entity.living_tome.hurt", "entity.living_tome.death", "entity.living_tome.bite", "entity.living_tome.page"))
+            "entity.living_tome.ambient", "entity.living_tome.hurt", "entity.living_tome.death", "entity.living_tome.bite", "entity.living_tome.page",
+            // врата (п. 4.124)
+            "block.gate.raise", "block.gate.stone", "block.gate.rune", "block.gate.open", "block.gate.close", "block.gate.link", "block.gate.travel", "block.gate.hum"))
             SFX.put(name, SOUNDS.register(name, () -> net.minecraft.sounds.SoundEvent.createVariableRangeEvent(ArcanumMod.rl(name))));
     }
 
@@ -1522,6 +1524,25 @@ public final class Reg {
             STRUCTURE_PIECES.register("mage_tower",
                     () -> (net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType.ContextlessType) arcanum.tower.MageTower.TowerPiece::new);
 
+    // ---------- Врата (п. 4.124) ----------
+    public static final DeferredBlock<arcanum.gate.GateBlock> GATE = BLOCKS.register("path_gate",
+            () -> new arcanum.gate.GateBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.STONE_BRICKS).mapColor(MapColor.TERRACOTTA_LIGHT_BLUE).strength(6f, 1200f)
+                    .noOcclusion().pushReaction(net.minecraft.world.level.material.PushReaction.BLOCK)
+                    .lightLevel(s -> s.getValue(arcanum.gate.GateBlock.LIT) ? 13 : 0)));
+    /** Невидимые клетки арки: добыча и касания — у порога. */
+    public static final DeferredBlock<arcanum.gate.GatePartBlock> GATE_PART = BLOCKS.register("path_gate_part",
+            () -> new arcanum.gate.GatePartBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.STONE_BRICKS).mapColor(MapColor.TERRACOTTA_LIGHT_BLUE).strength(6f, 1200f)
+                    .noOcclusion().dynamicShape().noLootTable().pushReaction(net.minecraft.world.level.material.PushReaction.BLOCK)));
+    public static final DeferredItem<BlockItem> GATE_ITEM = ITEMS.registerSimpleBlockItem(GATE, new Item.Properties().stacksTo(16).rarity(net.minecraft.world.item.Rarity.RARE));
+    public static final Supplier<BlockEntityType<arcanum.gate.GateBlockEntity>> GATE_BE = BLOCK_ENTITIES.register("path_gate",
+            () -> BlockEntityType.Builder.of(arcanum.gate.GateBlockEntity::new, GATE.get()).build(null));
+    /** Врата, которые запомнила путевая руна. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<arcanum.gate.GateMark>> GATE_MARK =
+            COMPONENTS.register("gate_mark", () -> DataComponentType.<arcanum.gate.GateMark>builder()
+                    .persistent(arcanum.gate.GateMark.CODEC).networkSynchronized(arcanum.gate.GateMark.STREAM).build());
+    public static final DeferredItem<arcanum.gate.PathRuneItem> PATH_RUNE = ITEMS.register("path_rune",
+            () -> new arcanum.gate.PathRuneItem(new Item.Properties().stacksTo(16)));
+
     // ---------- Защита от Скверны и «Связывание» (веха 1.0, разделы 15 и 2.3) ----------
     /** Сколько Скверны держит Тотем-поглотитель; переносится вместе с предметом. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Float>> ABSORBED =
@@ -1813,6 +1834,8 @@ public final class Reg {
                 out.accept(BOTTOMLESS_BAG.get());
                 out.accept(ETHER_LAMP_ITEM.get());
                 out.accept(TOWER_HEART_ITEM.get());
+                out.accept(GATE_ITEM.get());
+                out.accept(PATH_RUNE.get());
                 out.accept(MAGE_LAMP_ITEM.get());
                 out.accept(ARCANE_SHINGLES_ITEM.get());
                 out.accept(ARCANE_SHINGLE_STAIRS_ITEM.get());

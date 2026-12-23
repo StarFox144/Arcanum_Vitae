@@ -299,6 +299,10 @@ entity/mossback_rust
 entity/mossback_rust_glow
 entity/mother_of_slime
 entity/mother_of_slime_glow
+entity/path_gate
+entity/path_gate_glow
+entity/path_gate_old
+entity/path_gate_old_glow
 entity/prism_jelly
 entity/prism_jelly_glow
 entity/prism_jelly_rose
@@ -357,6 +361,8 @@ entity/whisperer_violet_glow
 entity/world_weaver
 entity/world_weaver_glow
 font/essences
+fx/gate_film
+fx/gate_film_hi
 fx/halo
 fx/ripple
 fx/rune_circle
@@ -604,6 +610,9 @@ item/needle_rapier
 item/node_core
 item/ordo_shard
 item/parchment
+item/path_gate
+item/path_rune
+item/path_rune_sign
 item/porter_core
 item/prismatite
 item/prismatite_bow

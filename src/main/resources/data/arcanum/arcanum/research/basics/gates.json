@@ -1,0 +1,34 @@
+{
+  "tab": "arcanum:basics",
+  "position": [
+    -4,
+    2
+  ],
+  "icon": {
+    "item": "arcanum:path_gate"
+  },
+  "parents": [
+    "arcanum:basics/shardite"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "scan",
+          "target": "arcanum:path_gate"
+        }
+      ],
+      "pages": [
+        "arcanum:basics/gates/1",
+        {
+          "recipe": "arcanum:runic/path_gate"
+        },
+        "arcanum:basics/gates/2",
+        {
+          "recipe": "arcanum:runic/path_rune"
+        },
+        "arcanum:basics/gates/3"
+      ]
+    }
+  ]
+}

@@ -8,6 +8,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
@@ -44,7 +45,8 @@ import java.util.Optional;
 import java.util.Random;
 
 /**
- * Места силы обычного мира (17.3): Хижина отшельника, Каменный круг, Затонувшая обсерватория, Склеп безумного мага.
+ * Места силы обычного мира (17.3): Хижина отшельника, Каменный круг, Затонувшая обсерватория, Склеп безумного мага,
+ * а с п. 4.124 — и разрушенные Врата.
  * Один тип структуры с видом в JSON ({@code "kind"}); комнату строит код — как комнаты лабиринта (п. 4.27), без
  * NBT-шаблонов. Где и как часто — data-pack ({@code worldgen/structure}, {@code structure_set}, теги биомов).
  */
@@ -52,7 +54,8 @@ public final class PlacesOfPower {
     private PlacesOfPower() {}
 
     public enum Kind {
-        HUT("hermit_hut", 4, 7, 4), CIRCLE("stone_circle", 6, 5, 6), OBSERVATORY("sunken_observatory", 5, 11, 5), CRYPT("mad_mage_crypt", 6, 6, 6);
+        HUT("hermit_hut", 4, 7, 4), CIRCLE("stone_circle", 6, 5, 6), OBSERVATORY("sunken_observatory", 5, 11, 5), CRYPT("mad_mage_crypt", 6, 6, 6),
+        GATE("broken_gate", 6, 7, 5);
 
         public final String id;
         /** Полуширина по x/z, высота над полом и глубина фундамента. */
@@ -135,7 +138,7 @@ public final class PlacesOfPower {
 
     // ---------- Деталь: всё место целиком ----------
 
-    public static final class MagicPiece extends StructurePiece {
+    public static final class MagicPiece extends StructurePiece implements net.neoforged.neoforge.common.world.PieceBeardifierModifier {
         private final Kind kind;
         private final BlockPos center;
         private final long seed;
@@ -163,6 +166,22 @@ public final class PlacesOfPower {
             return center;
         }
 
+        // п. 4.124: рельеф подводится к полу. Без этого игра равняла его на низ фундамента — место стояло на земляном пеньке
+        @Override
+        public BoundingBox getBeardifierBox() {
+            return getBoundingBox();
+        }
+
+        @Override
+        public net.minecraft.world.level.levelgen.structure.TerrainAdjustment getTerrainAdjustment() {
+            return net.minecraft.world.level.levelgen.structure.TerrainAdjustment.BEARD_THIN; // у мест без подгонки (склеп, обсерватория) сюда не доходит
+        }
+
+        @Override
+        public int getGroundLevelDelta() {
+            return kind.below + 1;
+        }
+
         @Override
         protected void addAdditionalSaveData(StructurePieceSerializationContext context, CompoundTag tag) {
             tag.putString("Kind", kind.id);
@@ -186,6 +205,7 @@ public final class PlacesOfPower {
                 case CIRCLE -> circle(level, box, rnd);
                 case OBSERVATORY -> observatory(level, box, random);
                 case CRYPT -> crypt(level, box, random, rnd);
+                case GATE -> gate(level, box, random, rnd);
             }
         }
 
@@ -211,6 +231,61 @@ public final class PlacesOfPower {
                 BlockState s = get(level, dx, dy, dz);
                 if (!s.isAir() && s.getFluidState().isEmpty() && !s.canBeReplaced()) break;
                 set(level, box, dx, dy, dz, fill);
+            }
+        }
+
+        /**
+         * Разрушенные врата (п. 4.124): круглая площадка, истёртая к краям, тропа к обоим лицам арки, четыре столба — от целого
+         * с погасшей лампой до поваленного. Камни свода лежат рядом (их рисует GateRenderer), поэтому середина свободна.
+         */
+        private void gate(WorldGenLevel level, BoundingBox box, RandomSource random, Random rnd) {
+            Direction facing = Direction.from2DDataValue(rnd.nextInt(4)), right = arcanum.gate.GateShape.right(facing);
+            for (int dx = -6; dx <= 6; dx++) for (int dz = -6; dz <= 6; dz++) {
+                double d = Math.sqrt(dx * dx + dz * dz), worn = d + rnd.nextDouble() * 1.5;
+                int pick = rnd.nextInt(20), grow = rnd.nextInt(30);
+                if (d > 6.2) continue;
+                int side = Math.abs(dx * right.getStepX() + dz * right.getStepZ());
+                foundation(level, box, dx, dz, Blocks.DIRT.defaultBlockState());
+                boolean ring = d > 4.1 && d < 5.1, paved = worn < 5.3 || side <= 1 && worn < 6.6;
+                net.minecraft.world.level.block.Block floor = !paved ? Blocks.GRASS_BLOCK : ring && pick < 11 ? Blocks.CALCITE : pick < 7 ? Blocks.STONE_BRICKS : pick < 12 ? Blocks.MOSSY_STONE_BRICKS
+                        : pick < 15 ? Blocks.CRACKED_STONE_BRICKS : pick < 17 ? Blocks.MOSSY_COBBLESTONE : pick < 19 ? Blocks.MOSS_BLOCK : Blocks.GRASS_BLOCK;
+                set(level, box, dx, 0, dz, floor.defaultBlockState());
+                for (int dy = 1; dy <= 6; dy++) set(level, box, dx, dy, dz, Blocks.AIR.defaultBlockState());
+                if (d < 2.9) continue;
+                if (floor == Blocks.GRASS_BLOCK && grow < 11) set(level, box, dx, 1, dz, (grow < 8 ? Blocks.SHORT_GRASS : Blocks.FERN).defaultBlockState());
+                else if (floor != Blocks.GRASS_BLOCK && grow < 4) set(level, box, dx, 1, dz, Blocks.MOSS_CARPET.defaultBlockState());
+            }
+            int[][] posts = {{4, 3}, {-4, 3}, {4, -3}, {-4, -3}};
+            int whole = rnd.nextInt(4), down = (whole + 1 + rnd.nextInt(3)) % 4;
+            for (int i = 0; i < 4; i++) {
+                int x = right.getStepX() * posts[i][0] + facing.getStepX() * posts[i][1], z = right.getStepZ() * posts[i][0] + facing.getStepZ() * posts[i][1];
+                int tall = 1 + rnd.nextInt(2);
+                set(level, box, x, 1, z, (i == down ? Blocks.MOSSY_STONE_BRICKS : Blocks.CHISELED_STONE_BRICKS).defaultBlockState());
+                if (i == down) { // ствол лежит наружу, к краю площадки
+                    int s = Integer.signum(posts[i][1]);
+                    for (int k = 1; k <= 2; k++) set(level, box, x + facing.getStepX() * s * k - right.getStepX() * Integer.signum(posts[i][0]) * k, 1,
+                            z + facing.getStepZ() * s * k - right.getStepZ() * Integer.signum(posts[i][0]) * k,
+                            (k == 1 ? Blocks.CALCITE : Blocks.MOSSY_STONE_BRICK_SLAB).defaultBlockState());
+                    continue;
+                }
+                for (int dy = 2; dy <= (i == whole ? 3 : 1 + tall); dy++) set(level, box, x, dy, z, Blocks.CALCITE.defaultBlockState());
+                if (i == whole) {
+                    set(level, box, x, 4, z, Blocks.CHISELED_STONE_BRICKS.defaultBlockState());
+                    set(level, box, x, 5, z, Reg.MAGE_LAMP.get().defaultBlockState());
+                } else set(level, box, x, 2 + tall, z, Blocks.MOSSY_STONE_BRICK_SLAB.defaultBlockState());
+            }
+            // кристаллы, что выросли на пролитом эфире, и сундук путника сбоку от арки
+            for (int[] b : new int[][]{{3, 0}, {-3, 1}, {4, -1}}) {
+                int x = right.getStepX() * b[0] + facing.getStepX() * b[1], z = right.getStepZ() * b[0] + facing.getStepZ() * b[1];
+                set(level, box, x, 0, z, Blocks.CALCITE.defaultBlockState());
+                set(level, box, x, 1, z, (rnd.nextInt(3) == 0 ? Blocks.MEDIUM_AMETHYST_BUD : Blocks.SMALL_AMETHYST_BUD).defaultBlockState());
+            }
+            chest(level, box, random, right.getStepX() * -4 - facing.getStepX(), 1, right.getStepZ() * -4 - facing.getStepZ(), false);
+            BlockPos sill = center.above();
+            if (box.isInside(sill)) level.setBlock(sill, Reg.GATE.get().defaultBlockState().setValue(arcanum.gate.GateBlock.FACING, facing).setValue(arcanum.gate.GateBlock.BROKEN, true), 2);
+            for (int[] c : arcanum.gate.GateShape.PARTS) {
+                BlockPos p = arcanum.gate.GateShape.cell(sill, facing, c[0], c[1]);
+                if (box.isInside(p)) level.setBlock(p, arcanum.gate.GatePartBlock.state(c[0], c[1], facing), 2);
             }
         }
 

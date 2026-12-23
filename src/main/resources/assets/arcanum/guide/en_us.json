@@ -705,6 +705,34 @@
       ]
     },
     {
+      "id": "gates",
+      "icon": "arcanum:path_gate",
+      "title": "Gates",
+      "content": [
+        "Stone arches that let you step across thousands of blocks and even into another world.",
+        {
+          "items": [
+            "arcanum:path_gate",
+            "arcanum:path_rune"
+          ]
+        },
+        "**Where to find one.** Broken gates stand on level ground in the Overworld. Raise the stones with four **starsilver** ingots and the arch works again. Look at it through the Monocle and the journal reveals the recipe for your own gate.",
+        "**Placing.** It needs 5 by 5 blocks of free space. The stones put themselves together.",
+        {
+          "h": "Paths"
+        },
+        "**Linking.** Touch the first gate with a blank **path rune**, then touch the second with the same rune. One gate can hold up to six paths.",
+        "**Opening.** Click the gate and choose a path. The passage lasts 12 seconds and works both ways. Everyone goes through: players, beasts, riders, dropped items.",
+        "**Ether.** The gate itself pays and holds 120. A passage costs from 6 in the same world and from 30 to another world, but never more than 80. Charge gates with a staff; they also charge slowly on their own, and faster near an awakened Tower Heart.",
+        {
+          "tip": "Name a gate in its window and change the colour of the veil with any dye. The colour also shows on the runes of the gates a path leads to."
+        },
+        {
+          "tip": "Gates do not open near a living boss."
+        }
+      ]
+    },
+    {
       "id": "threshold",
       "icon": "arcanum:threshold_heart",
       "title": "Gates and the Guardian of the Threshold",

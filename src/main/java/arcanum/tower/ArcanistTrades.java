@@ -86,6 +86,7 @@ public final class ArcanistTrades {
         return List.of(
                 List.of(shard(), shard(), sell(mod("insight_dust"), 2, 5, 6), sell(mod("journal_scraps"), 1, 7, 3), sell(mod("purifying_salt"), 2, 5, 6),
                         sell(mod("essence_jar"), 1, 4, 4), sell(mod("mage_lamp"), 2, 3, 8), sell(mod("parchment"), 6, 2, 8), sell(mod("bond_charm"), 1, 12, 2),
+                        sell(mod("path_rune"), 2, 6, 4),
                         buy(mod("amber"), 3, 1, 12), buy(mod("quicksilver"), 2, 1, 12), buy(mod("salt"), 8, 1, 12)),
                 List.of(sell(mod("prismatite"), 2, 9, 4), sell(mod("storm_quartz"), 2, 8, 4), sell(mod("starsilver_ingot"), 1, 7, 5), sell(mod("ether_battery"), 1, 12, 2),
                         sell(mod("arcane_shingles"), 16, 4, 8), sell(mod("night_bloom"), 2, 4, 4), sigil(1, 1), sigil(1, 2), buy(mod("living_page"), 4, 2, 8)),

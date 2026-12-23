@@ -9762,6 +9762,7 @@ def mobs():
     fauna()
     wanderer()
     living_tome()
+    path_gate()
 
 
 # ---------- Детали к моделям устройств (веха «Арт», п. 4.38: объёмнее и детальнее) ----------
@@ -14433,7 +14434,7 @@ def strands3d(pal, seed=5, tone=3, period=0.75, along=0.1, fn=None, axis="y", am
         i = v.astype(int)
         k = (v - i)[..., None]
         return (p[i] * (1 - k) + p[i + 1] * k) * lit(X, Y, Z)[..., None]
-    return layered(lambda face, t, g, x, y, w, h, rnd: [t.fput(X, Y, pal[tone]) for X, Y, fx, fy in px_loop(t, x, y, w, h)], body_brush(paint))
+    return layered(lambda face, t, g, x, y, w, h, rnd: [t.fput(X, Y, pal[int(tone)]) for X, Y, fx, fy in px_loop(t, x, y, w, h)], body_brush(paint))
 
 
 def blotch3d(pal, seed=3, tone=3, period=2.6, amp=0.55, grain=0.22, fn=None):
@@ -14447,7 +14448,7 @@ def blotch3d(pal, seed=3, tone=3, period=2.6, amp=0.55, grain=0.22, fn=None):
         i = v.astype(int)
         k = (v - i)[..., None]
         return (p[i] * (1 - k) + p[i + 1] * k) * lit(X, Y, Z)[..., None]
-    return layered(lambda face, t, g, x, y, w, h, rnd: [t.fput(X, Y, pal[tone]) for X, Y, fx, fy in px_loop(t, x, y, w, h)], body_brush(paint))
+    return layered(lambda face, t, g, x, y, w, h, rnd: [t.fput(X, Y, pal[int(tone)]) for X, Y, fx, fy in px_loop(t, x, y, w, h)], body_brush(paint))
 
 
 def rings3d(pal, axis="y", c=(0.0, 0.0), period=0.8, seed=2):
@@ -14869,6 +14870,225 @@ def living_tome():
     skins = {"living_tome": tome_skin(WINE, [0x3A0610, 0x5E0C1A, 0x86142A, 0xAE2038, 0xD03850, 0xF06C80], 0x9AF0FF),
              "living_tome_teal": tome_skin(TEAL, [0x3A2404, 0x60400A, 0x8A6014, 0xB48422, 0xDCA838, 0xF8D070], 0xFFB0F0)}
     entity_model("living_tome", [p.epart() for p in tome_parts()], skins, 256, 128)
+
+
+# ---------- п. 4.124: Врата — каменная арка, которая собирается сама ----------
+GATE_STONE = [0x35334A, 0x4F4D68, 0x6C6A8A, 0x8C8AAA, 0xACAAC6, 0xCDCBE0]
+GATE_GOLD = [0x4A3210, 0x7A561C, 0xA97C2C, 0xD2A344, 0xEFC868, 0xFBE6A6]
+GATE_MOSS = [0x2A3A1C, 0x3E5426, 0x567032, 0x708C40, 0x8EA852, 0xB0C46C]
+
+
+def gate_rune(i, u, v):
+    """Знаки троп на камнях свода: серп, капля, завиток, лист, комета, звезда. u, v — от −1 до 1, v вверх."""
+    r = np.hypot(u, v)
+    if i == 0:
+        return (r < 0.92) & (np.hypot(u - 0.46, v - 0.12) > 0.74)
+    if i == 1:
+        return (np.hypot(u, v + 0.3) < 0.56) | ((v > -0.3) & (v < 0.95) & (np.abs(u) < 0.5 * (0.95 - v) / 1.25))
+    if i == 2:
+        th = np.linspace(0, 2.55 * math.pi, 60)
+        rr = 0.05 + 0.108 * th
+        return np.min([np.hypot(u - q * math.cos(t + 0.9), v - q * math.sin(t + 0.9)) - 0.15 * (1 - 0.35 * (i / 59) ** 3) for i, (t, q) in enumerate(zip(th, rr))], axis=0) < 0
+    if i == 3:
+        p, q = (u + v) * 0.7071, (u - v) * 0.7071
+        return (np.hypot(p, q - 0.72) < 1.14) & (np.hypot(p, q + 0.72) < 1.14) & ~((np.abs(q - 0.12 * p) < 0.09) & (p < 0.45))
+    if i == 4:
+        p, q = (u - v) * 0.7071 + 0.5, (u + v) * 0.7071 - 0.16 * np.sin(np.clip((u - v) * 0.7071 + 0.5, 0, 2) * 2.0)
+        return (np.hypot(p, q) < 0.43) | ((p > 0) & (p < 1.62) & (np.abs(q) < 0.43 * (1 - p / 1.62)))
+    a = np.abs((np.arctan2(u, v) + math.pi / 5) % (2 * math.pi / 5) - math.pi / 5)   # угол от ближайшего луча
+    x, y = r * np.cos(a), r * np.sin(a)
+    ix, iy = 0.5 * math.cos(math.pi / 5), 0.5 * math.sin(math.pi / 5)
+    return (x - 1.0) * iy - (ix - 1.0) * y < 0   # внутри грани «кончик луча — впадина»
+
+
+def gate_wedge(cx, cy, r0, r1, deep, role, half=10.0, n=6, gap=0.22):
+    """Клиновидный камень свода: слои от внутреннего радиуса к внешнему — каждый шире прежнего; у каждого грань-фаска."""
+    out = []
+    mid = (r0 + r1) / 2
+    for i in range(n):
+        a, b = r0 + (r1 - r0) * i / n, r0 + (r1 - r0) * (i + 1) / n
+        w = (a + b) / 2 * math.tan(math.radians(half)) - gap
+        edge = 0.55 if i in (0, n - 1) else 0.0
+        y0, y1 = cy + a - mid - 0.02 * (i % 2), cy + b - mid + 0.02 * (i % 2)
+        out.append(gbox((cx - w + 0.9, y0, -deep + edge), (cx + w - 0.9, y1, deep - edge), role))
+        out.append(gbox((cx - w, y0 + 0.012, -deep + 0.95 + edge * 0.6), (cx + w, y1 - 0.012, deep - 0.95 - edge * 0.6), role))
+    return out
+
+
+def path_gate_parts():
+    """Врата (п. 4.124): порог из трёх плит, столбы — цоколь с валиком, три круглых барабана, золотой пояс, капитель;
+    свод — девять клиньев, на шести — знаки троп, в замковом — самоцвет в оправе. Каждый камень — своя кость: арка
+    собирается и чинится по камню. Кости без своего поворота (st_*), наклон клина — у вложенной."""
+    root = []
+    n = [0]
+
+    def stone(x, y, boxes, children=(), z=0.0):
+        root.append(GP(f"st_{n[0]}", (x, y, z), boxes, children=list(children)))
+        n[0] += 1
+    # порог: средняя плита и две боковых, верх утоплен ступенью, по кромке — золотая жила
+    for x0, x1 in ((-8.3, 8.3), (-24.0, -8.5), (8.5, 24.0)):
+        stone((x0 + x1) / 2, 1.5, [gbox((x0, 0.02, -8.0), (x1, 1.55, 8.0), "slab"), gbox((x0 + 0.12, 1.4, -7.2), (x1 - 0.12, 2.5, 7.2), "slab"),
+                                 gbox((x0 + 0.2, 2.3, -6.5), (x1 - 0.2, 3.0, 6.5), "slab_top"),
+                                 gbox((x0 + 0.16, 2.42, -6.72), (x1 - 0.16, 2.78, 6.72), "vein")])
+    # столбы: ярусы снизу вверх, левый и правый по очереди
+    tiers = [
+        [(0.0, 3.0, 8.3), (2.9, 4.4, 7.7), (4.3, 5.5, 6.9)],
+        [(5.45, 6.1, 6.1), (6.0, 13.3, 6.55), (13.2, 13.9, 6.1)],
+        [(13.85, 14.5, 6.0), (14.4, 21.7, 6.4), (21.6, 22.3, 5.95)],
+        [(22.25, 23.0, 5.9), (22.9, 30.0, 6.25), (29.9, 30.6, 5.8)],
+        [(30.5, 32.3, 6.3), (32.2, 34.6, 6.9), (34.5, 37.2, 7.6), (37.1, 40.0, 8.2)],
+    ]
+    for t, rows in enumerate(tiers):
+        for s in (-1, 1):
+            cx = 32 * s
+            boxes = []
+            for i, (y0, y1, r) in enumerate(rows):
+                boxes += round4((cx - r, y0 + 0.013 * i, -r * 0.94), (cx + r, y1, r * 0.94), "drum_a" if (t + (s > 0)) % 2 else "drum_b", st=0.03)
+            if t == 0:
+                boxes += round4((cx - 7.95, 2.72, -7.45), (cx + 7.95, 3.28, 7.45), "trim", st=0.02)
+            if t == 2:   # золотой пояс с самоцветом на лице и с тыла
+                boxes += round4((cx - 6.75, 17.0, -6.35), (cx + 6.75, 18.9, 6.35), "trim", st=0.03)
+            if t == 4:
+                boxes += round4((cx - 7.95, 36.75, -7.5), (cx + 7.95, 37.4, 7.5), "trim", st=0.02)
+            kids = []
+            if t == 2:
+                gem = []
+                for z in (-1, 1):
+                    za, zb = sorted((z * 6.2, z * 7.05))
+                    gem += round_xy(cx, 17.95, za, zb, 1.25, 1.25, "gem", st=0.04)
+                kids = [GP(f"belt_{'r' if s < 0 else 'l'}", (cx, 17.95, 0), gem, floating=True)]
+            stone(cx, (rows[0][0] + rows[-1][1]) / 2, boxes, kids)   # ось — середина камня: вокруг неё он вертится в полёте
+    # свод: от пят к замку, с двух сторон по очереди
+    runes = {1: 0, 2: 1, 3: 2, 5: 3, 6: 4, 7: 5}
+    for k in (8, 0, 7, 1, 6, 2, 5, 3, 4):
+        th = 10 + 20 * k
+        key = k == 4
+        r0, r1 = (23.4, 40.0) if key else (24.2, 38.0)
+        rm = (r0 + r1) / 2
+        cx, cy = rm * math.cos(math.radians(th)), 40 + rm * math.sin(math.radians(th))
+        boxes = gate_wedge(cx, cy, r0, r1, 7.7 if key else 7.0, "key" if key else ("vous_a" if k % 2 else "vous_b"))
+        # внутренняя кромка свода — золотой валик
+        w = r0 * math.tan(math.radians(10)) - 0.05
+        boxes.append(gbox((cx - w, cy + r0 - rm - 0.42, -2.2), (cx + w, cy + r0 - rm + 0.5, 2.2), "trim"))
+        kids = []
+        if key:
+            gem, rim = [], []
+            for z in (-1, 1):
+                za, zb = sorted((z * 7.6, z * 8.25))
+                rim += oval_xy(cx, cy + 0.6, za, zb, 3.1, 4.3, "trim", st=0.04)
+                za, zb = sorted((z * 7.9, z * 8.75))
+                gem += oval_xy(cx, cy + 0.6, za, zb, 2.35, 3.5, "gem", st=0.05)
+                za, zb = sorted((z * 8.5, z * 9.2))
+                gem += oval_xy(cx, cy + 0.6, za, zb, 1.5, 2.4, "gem", st=0.05)
+            boxes += rim
+            kids = [GP("crystal", (cx, cy, 0), gem, floating=True)]
+        elif k in runes:
+            i = runes[k]
+            kids = [GP(f"rune_{i}", (cx, cy, 0), [gbox((cx - 3.5, cy - 3.2, -7.09), (cx + 3.5, cy + 3.8, -7.03), f"rune_{i}"),
+                                                  gbox((cx - 3.5, cy - 3.2, 7.03), (cx + 3.5, cy + 3.8, 7.09), f"rune_{i}")], floating=True)]
+        root.append(GP(f"st_{n[0]}", (cx, cy, 0), children=[GP(f"vous_{k}", (cx, cy, 0), boxes, children=kids, rot=(0, 0, 90 - th))]))
+        n[0] += 1
+    # мох и плети — только у старых врат из руин
+    moss = {"moss": [], "moss_l": [], "moss_r": []}   # что растёт на капителях, лежит и летает вместе с ними
+    at = lambda x, y: "moss" if y < 30 else "moss_l" if x < 0 else "moss_r"
+    for x, y, z, r, h in ((-33, 39.6, -2.5, 5.2, 1.5), (-29.5, 39.7, 3.0, 4.0, 1.1), (34, 39.6, 2.0, 5.0, 1.4), (30.5, 39.6, -3.6, 3.4, 1.0),
+                          (-37.2, 2.6, -4.8, 3.2, 1.7), (36.6, 2.6, 4.6, 3.6, 1.9), (-27.5, 2.6, 5.2, 2.8, 1.4), (13, 2.7, 5.2, 2.8, 1.0), (16.4, 2.7, 4.4, 1.7, 0.6), (10.2, 2.7, 4.2, 1.5, 0.5),
+                          (-16, 2.7, -5.0, 2.4, 0.9), (-18.9, 2.7, -4.2, 1.5, 0.5), (-13.2, 2.7, -5.4, 1.3, 0.6)):
+        moss[at(x, y)] += dome(x, y, z, r, h, "moss")
+    for x, z, y1, ln in ((-38.2, -4.2, 39.4, 11), (-36.0, -6.6, 39.4, 7.5), (38.6, 3.0, 39.4, 13), (35.6, -7.0, 39.4, 6), (-39.4, 1.6, 39.4, 6.5)):
+        for j in range(int(ln / 1.5)):   # плеть: листочки по изогнутой нити
+            dx, dz = 0.55 * math.sin(j * 0.9 + x), 0.45 * math.cos(j * 0.8 + z)
+            s = 0.95 - 0.035 * j
+            moss[at(x, y1)] += ball(x + dx, y1 - j * 1.5, z + dz, s, "leaf" if j % 2 else "moss")
+    root.append(GP("moss", (0, 0, 0), moss["moss"]))
+    for part, name in (("moss_l", "st_11"), ("moss_r", "st_12")):
+        next(b for b in root if b.name == name).children.append(GP(part, (0, 0, 0), moss[part]))
+    return [GP("root", (0, 0, 0), children=root)]
+
+
+def gate_skin(old=False):
+    """Камень врат: сиреневый лунный камень, каждый клин своего тона, фаски светлее, жилы тоньше волоса; у старых —
+    потемнел, оброс мхом снизу и сверху."""
+    f, f2 = _waves(71, 5.0), _waves(83, 1.3)
+
+    def age(X, Y, Z, rgb):
+        m = np.clip((7 - Y) / 9, 0, 1) + np.clip(1 - np.abs(Y - 38.5) / 4.5, 0, 1) * 0.55 + 0.45 * f(X, Y, Z) + 0.18 * f2(X, Y, Z)
+        k = np.clip((m - 0.42) / 0.35, 0, 1)[..., None]
+        g = np.array(rgba(GATE_MOSS[2])[:3], float) * (1 + 0.16 * f2(X, Y, Z))[..., None]
+        return (rgb * np.array([0.86, 0.87, 0.84])) * (1 - 0.8 * k) + g * 0.8 * k
+
+    lit = lambda X, Y, Z: 0.93 + 0.0022 * Y + 0.03 * f(X * 0.5, Y * 0.5, Z * 0.5)
+
+    def st(tone, sd):
+        b = blotch3d(GATE_STONE, sd, tone, 2.3, 0.24, 0.2, lit)
+        return layered(b, body_brush(age)) if old else b
+    d = {"*": st(3, 1), "slab": st(2.7, 2), "slab_top": st(3.3, 3), "drum_a": st(3.25, 5), "drum_b": st(3.0, 9),
+         "vous_a": st(3.45, 12), "vous_b": st(3.05, 17), "key": st(3.8, 21), "trim": flat_metal(GATE_GOLD, 2 if old else 3),
+         "vein": flat_metal(GATE_GOLD, 2 if old else 3), "gem": gem_brush(0xE4E4EE),
+         "moss": blotch3d(GATE_MOSS, 31, 2.3, 1.6, 0.6, 0.35), "leaf": blotch3d(GATE_MOSS, 37, 3.2, 1.4, 0.5, 0.3)}
+
+    def rune(i):
+        def brush(face, t, g, x, y, w, h, rnd):
+            if face not in ("front", "back"):
+                return
+            W, H = w * t.k, h * t.k
+            uu, vv = np.meshgrid((np.arange(W) + 0.5) / W * 2 - 1, 1 - (np.arange(H) + 0.5) / H * 2)
+            m = gate_rune(i, uu if face == "front" else -uu, vv)
+            for yy, xx in zip(*np.nonzero(m)):
+                c = mix(0xFFFFFF, 0xC4C4D4, 0.5 * (yy / H))
+                t.fput(x * t.k + int(xx), y * t.k + int(yy), c)
+        return brush
+    for i in range(6):
+        d[f"rune_{i}"] = rune(i)
+    return Skin(d)
+
+
+def gate_film(frames=32, w=96, h=128, cols=8):
+    """Завеса врат: медленный водоворот тумана с искрами в глубине — серый, цвет даёт код. gate_film — сама завеса
+    (край плотнее), gate_film_hi — блики для слоя сложением. 32 кадра сеткой 8×4 идут по кругу без шва."""
+    X, Y = np.meshgrid((np.arange(w) + 0.5) / 2 - 24, 64 - (np.arange(h) + 0.5) / 2)
+    u, v = X / 24, (Y - 33.5) / 30.5
+    r, a = np.hypot(u, v) + 0.04, np.arctan2(v, u)
+    n1, n2, n3 = _waves(5, 0.95), _waves(9, 0.45), _waves(14, 0.55)
+    rnd = random.Random(12)
+    stars = [(rnd.uniform(0, 2 * math.pi), rnd.uniform(0.12, 0.85), rnd.randrange(frames), rnd.random()) for _ in range(40)]
+    size = (w * cols, h * (frames // cols))
+    base, high = Image.new("RGBA", size), Image.new("RGBA", size)
+    edge = np.clip((np.maximum(np.abs(u), np.where(Y > 40, np.hypot(X, Y - 40) / 24, 0)) - 0.8) / 0.2, 0, 1)
+    edge = np.maximum(edge, np.clip((7 - Y) / 4, 0, 1))
+    for t in range(frames):
+        p = 2 * math.pi * t / frames
+        zx, zy = 0.5 * math.cos(p), 0.5 * math.sin(p)
+        warp = 0.6 * n1(u + zx * 0.22, v, zy * 0.22 + 0 * u) + 0.22 * n2(u, v + zy * 0.1, zx * 0.1 + 0 * u)
+        arm = 0.5 + 0.5 * np.sin(2 * a + 4.2 * np.log(r) + p + 1.3 * warp)
+        arm2 = 0.5 + 0.5 * np.sin(3 * a + 6.0 * np.log(r) + p - 1.6 * warp + 1.1)
+        val = 0.05 + 0.62 * arm ** 2.0 + 0.24 * arm2 ** 2.5 + 0.05 * n3(u, v, 0 * u + 0.4 * zx) + 0.42 * edge ** 2
+        val = val * (0.62 + 0.42 * np.clip(r, 0, 1)) + 0.32 * np.exp(-(r / 0.2) ** 2)
+        q = np.clip(np.round(val * 9) / 9, 0, 1)
+        shade = 40 + 215 * q ** 0.95
+        px = np.stack([shade, shade, shade, np.full_like(shade, 255)], axis=-1)   # непрозрачна: рисуется с глубиной
+        cell = (t % cols * w, t // cols * h)
+        base.paste(Image.fromarray(px.astype(np.uint8), "RGBA"), cell)
+        hi = np.clip((val - 0.5) / 0.5, 0, 1) ** 1.3
+        hi = np.round(hi * 6) / 6 * 170
+        for sa, sr, ph, big in stars:
+            life = math.sin(math.pi * (((t - ph) % frames) / frames)) ** 2
+            ang = sa - 2 * math.pi / 3 * 0.35 * ((t - ph) % frames) / frames
+            sx, sy = int((sr * math.cos(ang) * 24 + 24) * 2), int((64 - (sr * math.sin(ang) * 30.5 + 33.5)) * 2)
+            if 0 <= sx < w - 1 and 0 <= sy < h - 1:
+                hi[sy, sx] = max(hi[sy, sx], 255 * life)
+                if big > 0.7:
+                    hi[sy:sy + 2, sx:sx + 2] = np.maximum(hi[sy:sy + 2, sx:sx + 2], 200 * life)
+        px = np.stack([hi, hi, hi, np.full_like(hi, 255)], axis=-1)
+        high.paste(Image.fromarray(px.astype(np.uint8), "RGBA"), cell)
+    for im, name in ((base, "gate_film"), (high, "gate_film_hi")):
+        out = RES / "textures" / "fx" / f"{name}.png"
+        im.save(out)
+
+
+def path_gate():
+    gate_film()
+    entity_model("path_gate", [p.epart() for p in path_gate_parts()], {"path_gate": gate_skin(), "path_gate_old": gate_skin(True)}, 512, 512)
 
 
 def scale(k):

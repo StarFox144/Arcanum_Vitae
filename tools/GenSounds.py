@@ -2801,6 +2801,93 @@ def s_ray_pulse(rng):
     return finish(echo_tube(mix((song, 0, 0.8), (sub, 0.3, 0.5)), 140.0, 0.35, 3), 0.8, 0.6, room=2.4)
 
 
+# --- Врата (п. 4.124) ---
+
+def stone_grind(d, rng, lo=70, hi=620, grains=26):
+    """Камень трётся о камень: низкий шорох рваными толчками."""
+    x = breath_noise(d, rng, lo, hi, [(0, 0), (0.08, 1), (0.9, 0.8), (1, 0)])
+    t = tl(d)
+    jerk = 0.55 + 0.45 * np.abs(np.sin(2 * np.pi * rng.uniform(5, 7) * t + 1.7 * np.sin(2 * np.pi * 1.3 * t)))
+    return mix((x * jerk[:len(x)], 0, 1.0), (crackle(d, rng, grains, 500, 2600, d * 0.7), 0, 0.35))
+
+
+@sfx("block.gate.raise")
+def s_gate_raise(rng):
+    """Арка собирается: земля гудит, камни срываются с места, гул поднимается на октаву."""
+    d = 3.6
+    drone = tone_sweep(d, 41, 82) * curve(int(d * SR), [(0, 0), (0.2, 0.7), (0.8, 1), (1, 0)])
+    air = tone_sweep(d, 220, 330) * curve(int(d * SR), [(0, 0), (0.6, 0.7), (1, 0)])
+    return finish(mix((drone, 0, 0.75), (air, 0, 0.1), (stone_grind(3.0, rng), 0.1, 0.75), (whoosh(2.4, rng, 180, 1500, 0.9), 0.5, 0.3),
+                      (thud(0.8, 70, 32), 0.0, 0.7), (glass(659.3, 1.6, rng, 1.0), 2.5, 0.14), (glass(987.8, 1.4, rng, 0.9), 2.7, 0.1)), 0.85, 0.4, room=1.8)
+
+
+@sfx("block.gate.stone", 4)
+def s_gate_stone(rng):
+    """Камень встал на место: глухой удар, щелчок грани, крошка."""
+    f = rng.uniform(105, 150)
+    return finish(mix((thud(0.32, f, f * 0.42), 0, 1.0), (breath_noise(0.09, rng, 700, 3200, [(0, 0), (0.05, 1), (1, 0)]), 0, 0.5),
+                      (crackle(0.35, rng, 7, 900, 3800, 0.25), 0.03, 0.35)), 0.8, 0.22, room=0.9)
+
+
+@sfx("block.gate.rune", 2)
+def s_gate_rune(rng):
+    """Руна загорелась: чистый камертон с тёплым низом."""
+    f = 523.3
+    return finish(mix((glass(f, 1.5, rng, 0.9, 1.1), 0, 0.8), (glass(f * 1.498, 1.2, rng, 0.7), 0.015, 0.35), (thud(0.25, 180, 90), 0, 0.4),
+                      (tone_sweep(0.8, f / 2, f / 2) * curve(int(0.8 * SR), [(0, 0), (0.1, 1), (1, 0)]), 0, 0.22)), 0.7, 0.4, room=1.6)
+
+
+@sfx("block.gate.open")
+def s_gate_open(rng):
+    """Завеса раскрылась: вдох, мягкий гулкий удар, расходящаяся волна и аккорд."""
+    parts = [(whoosh(0.7, rng, 260, 2400, 0.9, ((0, 0), (0.85, 1), (1, 0))), 0, 0.5), (thud(1.1, 96, 34), 0.62, 1.0),
+             (whoosh(1.9, rng, 2600, 240, 0.8, ((0, 0), (0.06, 1), (1, 0))), 0.62, 0.5)]
+    for i, f in enumerate((293.7, 440.0, 587.3, 740.0, 1174.7)):
+        parts.append((glass(f, 2.6 - 0.2 * i, rng, 1.4), 0.64 + 0.05 * i, 0.34 - 0.045 * i))
+    pad = tone_sweep(2.6, 146.8, 146.8) + 0.6 * tone_sweep(2.6, 220.4, 219.6)
+    parts.append((pad * curve(len(pad), [(0, 0), (0.15, 1), (1, 0)]), 0.62, 0.2))
+    return finish(mix(*parts), 0.85, 0.5, room=2.2)
+
+
+@sfx("block.gate.close")
+def s_gate_close(rng):
+    """Завеса схлопнулась: волна втягивается в точку, хлопок, гаснущий звон."""
+    return finish(mix((whoosh(0.75, rng, 240, 3000, 0.8, ((0, 0), (0.9, 1), (1, 0))), 0, 0.55), (tone_sweep(0.7, 440, 110) * curve(int(0.7 * SR), [(0, 0), (0.4, 1), (1, 0.2)]), 0, 0.22),
+                      (thud(0.5, 120, 44), 0.7, 0.9), (glass(587.3, 1.2, rng, 0.6), 0.72, 0.2), (glass(440.0, 1.4, rng, 0.8), 0.78, 0.2)), 0.8, 0.4, room=1.7)
+
+
+@sfx("block.gate.link")
+def s_gate_link(rng):
+    """Две арки нашли друг друга: голос, ответ издалека и общий аккорд."""
+    far = reverb(glass(784.0, 1.6, rng, 0.9), 1.8, 0.75, 5)
+    parts = [(glass(523.3, 1.4, rng, 0.8), 0, 0.7), (far, 0.45, 0.5)]
+    for i, f in enumerate((523.3, 784.0, 1046.5)):
+        parts.append((glass(f, 2.2, rng, 1.3), 1.05, 0.4 - 0.08 * i))
+    parts.append((thud(0.5, 110, 55), 1.05, 0.5))
+    return finish(mix(*parts), 0.8, 0.45, room=1.9)
+
+
+@sfx("block.gate.travel", 3)
+def s_gate_travel(rng):
+    """Шаг сквозь завесу: плёнка чмокнула, ветер мимо ушей, искры."""
+    f = rng.uniform(300, 380)
+    return finish(mix((bubble(f, 0.16, 0.9, rng), 0, 0.5), (whoosh(0.85, rng, 500, 3600, 0.8, ((0, 0), (0.25, 1), (1, 0))), 0.02, 0.8),
+                      (tone_sweep(0.6, 180, 420) * curve(int(0.6 * SR), [(0, 0), (0.3, 1), (1, 0)]), 0.04, 0.25),
+                      *[(glass(float(rng.uniform(1300, 2600)), 0.6, rng, 0.3), 0.12 + 0.09 * i, 0.13) for i in range(4)]), 0.75, 0.35, room=1.4)
+
+
+@sfx("block.gate.hum", 3)
+def s_gate_hum(rng):
+    """Открытая завеса дышит: низкий переливчатый гул и далёкий ветер."""
+    d = 2.6
+    t = tl(d)
+    b = rng.uniform(0.5, 0.9)
+    hum = np.sin(2 * np.pi * 73.4 * t + 0.9 * np.sin(2 * np.pi * b * t)) + 0.55 * np.sin(2 * np.pi * 110.3 * t + 1.2 * np.sin(2 * np.pi * b * 1.5 * t)) + 0.25 * np.sin(2 * np.pi * 220.7 * t)
+    hum = hum * curve(int(d * SR), [(0, 0), (0.3, 1), (0.7, 1), (1, 0)])[:len(hum)]
+    return finish(mix((hum, 0, 0.5), (breath_noise(d, rng, 350, 1500, [(0, 0), (0.5, 1), (1, 0)]), 0, 0.16),
+                      (glass(float(rng.choice((587.3, 740.0, 880.0))), 1.6, rng, 0.9), rng.uniform(0.4, 1.0), 0.07)), 0.5, 0.3, room=1.6)
+
+
 # --- Башня мага, странствующий арканист, живой том (п. 4.123) ---
 
 @sfx("block.tower_heart.wake")
@@ -3121,6 +3208,14 @@ SUBTITLES = {
     "familiar.order": ("Приказ фамильяру", "Familiar ordered"),
     "familiar.store": ("Фамильяр уходит в кулон", "Familiar enters the charm"),
     "familiar.release": ("Фамильяр выходит из кулона", "Familiar leaves the charm"),
+    "block.gate.raise": ("Арка собирается по камню", "Gate stones rise"),
+    "block.gate.stone": ("Камень встаёт на место", "Stone settles"),
+    "block.gate.rune": ("Руна загорается", "Rune lights up"),
+    "block.gate.open": ("Врата открываются", "Gate opens"),
+    "block.gate.close": ("Врата закрываются", "Gate closes"),
+    "block.gate.link": ("Врата связаны", "Gates are linked"),
+    "block.gate.travel": ("Шаг сквозь врата", "Someone steps through a gate"),
+    "block.gate.hum": ("Врата гудят", "Gate hums"),
     "block.tower_heart.wake": ("Сердце башни просыпается", "Tower heart awakens"),
     "block.tower_heart.hum": ("Сердце башни бьётся", "Tower heart beats"),
     "entity.wandering_arcanist.ambient": ("Арканист бормочет", "Wandering Arcanist mutters"),

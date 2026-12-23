@@ -202,6 +202,7 @@ ENTITIES = {
     "wandering_arcanist": ("wandering_arcanist", True, ["greet", "talk", "yes", "no", "present", "vanish", "arrive"],
                            ["beard", "stargaze", "shrug_pack", "tap"]),
     "living_tome": ("living_tome", True, ["bite", "ink", "wake", "shut_in", "shut"], ["riffle", "shake"]),
+    "path_gate": ("path_gate", False, [], []),
 }
 
 
@@ -1199,6 +1200,12 @@ def mother_extra_anims(a):
     for k in range(7):  # п. 4.89: семь прядей
         b[f"hair_{k}"] = {"rotation": rot({0: (0, 0, 0), 0.6: (18, 0, 0), 1.7: (18, 0, 0), L: (0, 0, 0)})}
     a["twirl"] = anim(L, b)
+
+
+def gate_anims():
+    """Врата (п. 4.124): кости двигает GateRenderer — сборка арки, починка, руны; здесь только покой."""
+    still = lambda t, loop=False: anim(t, {"root": {"position": pos({0: (0, 0, 0)})}}, loop)
+    return {"idle": still(2.0, True), "ambient": still(2.0, True), "hurt": still(0.3), "death": still(1.0)}
 
 
 def bubble_anims():
@@ -3634,7 +3641,7 @@ ANIMS = {"threshold_guardian": lambda: boss_stages.guardian(boss_stages.guardian
          "void_ray": ray_anims_114, "mossback": lambda: plus_mossback(mossback_anims()), "veil_stalker": lambda: plus_stalker(stalker_anims()), "prism_jelly": prism_anims,
          "ash_revenant": revenant_anims, "mire_lurker": lambda: stride(lurker_anims(), 1.5), "honey_bruin": lambda: plus_bruin(bruin_anims()), "sun_scarab": scarab_anims,
          "frost_stag": lambda: plus_stag(stag_anims()), "mist_heron": lambda: plus_heron(heron_anims()), "moon_lynx": lambda: plus_lynx(lynx_anims()),
-         "wandering_arcanist": wanderer_anims, "living_tome": tome_anims}
+         "wandering_arcanist": wanderer_anims, "living_tome": tome_anims, "path_gate": gate_anims}
 for _m in GOLEM_MATS:   # п. 4.113: семь тел голема, ключи анимаций общие — «animation.golem.*»
     ANIM_PREFIX[f"golem_{_m}"] = "golem"
     ENTITIES[f"golem_{_m}"] = (f"golem_{_m}", True, GOLEM_ACTIONS + ["carry"], GOLEM_FIDGETS)

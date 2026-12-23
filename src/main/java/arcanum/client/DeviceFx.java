@@ -212,6 +212,19 @@ public final class DeviceFx {
             pose.popPose();
         }
 
+        /**
+         * Ореол в плоскости стены xy (п. 4.124), лицом к стороне side (−1 — к −z): повёрнутый к камере резался бы о завесу
+         * врат, что пишет глубину, — поперёк неё шла видимая граница.
+         */
+        void wall(int rgb, float k, float x, float y, float z, float size, float side) {
+            if (k <= 0.01f || size <= 0.01f) return;
+            pose.pushPose();
+            pose.translate(x, y, z);
+            if (side < 0) pose.mulPose(Axis.YP.rotationDegrees(180));
+            flat(pose.last(), buffers.getBuffer(RenderType.eyes(HALO)), size, scaled(rgb, k));
+            pose.popPose();
+        }
+
         /** Рунный круг на полу (п. 4.76): плоскость xz на высоте y, повёрнут на deg; r — радиус в пикселях. */
         void circle(int rgb, float k, float cx, float y, float cz, float r, float deg) {
             if (k <= 0.01f) return;

@@ -5687,6 +5687,7 @@ public final class ArcanumGameTests {
             BlockPos c = helper.absolutePos(BlockPos.ZERO).offset(9000 + 40 * i++, 0, -9000).atY(-61);
             var piece = new arcanum.world.PlacesOfPower.MagicPiece(kind, c, 1717L + i);
             piece.build(level, piece.getBoundingBox(), level.random);
+            helper.assertTrue(piece.getBeardifierBox().minY() + piece.getGroundLevelDelta() == c.getY() + 1, "рельеф подводится к полу, а не к низу фундамента");
             switch (kind) {
                 case HUT -> {
                     helper.assertTrue(level.getBlockState(c.offset(-2, 1, -2)).is(Reg.CRUCIBLE.get()), "в хижине — тигель");
@@ -5717,10 +5718,23 @@ public final class ArcanumGameTests {
                     helper.assertTrue(level.getBlockEntity(c.offset(-4, 1, 4)) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity
                             && level.getBlockEntity(c.offset(4, 1, -4)) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity, "два сундука");
                 }
+                case GATE -> {
+                    var gate = level.getBlockState(c.above());
+                    helper.assertTrue(gate.is(Reg.GATE.get()) && gate.getValue(arcanum.gate.GateBlock.BROKEN), "в центре — разрушенные врата");
+                    var facing = gate.getValue(arcanum.gate.GateBlock.FACING);
+                    for (int[] p : arcanum.gate.GateShape.PARTS) helper.assertTrue(level.getBlockState(arcanum.gate.GateShape.cell(c.above(), facing, p[0], p[1])).is(Reg.GATE_PART.get()), "арка занимает все клетки");
+                    helper.assertTrue(level.getBlockEntity(c.above()) instanceof arcanum.gate.GateBlockEntity be && be.old() && !be.whole(), "камни свода лежат");
+                    int chests = 0, lamps = 0;
+                    for (BlockPos p : BlockPos.betweenClosed(c.offset(-6, 1, -6), c.offset(6, 5, 6))) {
+                        if (level.getBlockEntity(p) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity ch && kind.loot().equals(ch.getLootTable())) chests++;
+                        if (level.getBlockState(p).is(Reg.MAGE_LAMP.get())) lamps++;
+                    }
+                    helper.assertTrue(chests == 1 && lamps == 1, "сундук путника и лампа на целом столбе: " + chests + ", " + lamps);
+                }
             }
         }
         var vision = level.registryAccess().registryOrThrow(Registries.STRUCTURE).getTag(arcanum.gear.Utilities.VISION_STRUCTURES);
-        helper.assertTrue(vision.isPresent() && vision.get().size() >= 6, "Карта Видений знает все места силы");
+        helper.assertTrue(vision.isPresent() && vision.get().size() >= 7, "Карта Видений знает все места силы");
         helper.succeed();
     }
 
