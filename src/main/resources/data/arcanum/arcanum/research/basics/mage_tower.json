@@ -15,7 +15,7 @@
       "requirements": [
         {
           "type": "scan",
-          "target": "block:arcanum:tower_heart"
+          "target": "arcanum:tower_heart"
         }
       ],
       "pages": [

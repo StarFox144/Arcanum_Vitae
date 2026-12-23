@@ -168,6 +168,16 @@ class DataTest {
                     if (req.get("type").getAsString().equals("essence")) {
                         assertTrue(essences.containsKey(req.get("essence").getAsString()), id);
                     }
+                    if (req.get("type").getAsString().equals("scan")) {
+                        // «entity:», «#» или просто id: любая другая приставка роняет журнал при разборе (п. 4.124)
+                        String target = req.get("target").getAsString();
+                        boolean entity = target.startsWith("entity:");
+                        String bare = (entity ? target.substring(7) : target).replaceFirst("^#", "");
+                        assertTrue(bare.matches("[a-z0-9_.-]+:[a-z0-9_./-]+"), id + ": цель изучения " + target);
+                        String name = bare.substring(bare.indexOf(':') + 1);
+                        if (bare.startsWith("arcanum:") && !target.contains("#")) assertTrue(entity ? RU.has("entity.arcanum." + name)
+                                : RU.has("item.arcanum." + name) || RU.has("block.arcanum." + name), id + ": нет такой цели изучения " + target);
+                    }
                     if (req.get("type").getAsString().equals("weave")) {
                         // Плетение (6.4): 2–5 якорей из известных эссенций, напрямую не родственных (иначе задача в одну пару), радиус 3–5.
                         List<String> anchors = new ArrayList<>();
