@@ -135,6 +135,8 @@ public final class Reg {
             () -> net.minecraft.sounds.SoundEvent.createVariableRangeEvent(ArcanumMod.rl("music.silent_choir")));
     public static final DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> MUSIC_WEAVER = SOUNDS.register("music.world_weaver",
             () -> net.minecraft.sounds.SoundEvent.createVariableRangeEvent(ArcanumMod.rl("music.world_weaver")));
+    public static final DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> MUSIC_HIVE = SOUNDS.register("music.hive_queen",
+            () -> net.minecraft.sounds.SoundEvent.createVariableRangeEvent(ArcanumMod.rl("music.hive_queen")));
     /** Свои звуки (веха «Арт», п. 4.39): синтез — tools/GenSounds.py, файлы и субтитры — sounds.json. */
     public static final java.util.Map<String, DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent>> SFX =
             new java.util.LinkedHashMap<>();
@@ -338,7 +340,12 @@ public final class Reg {
             "entity.wandering_arcanist.blink",
             "entity.living_tome.ambient", "entity.living_tome.hurt", "entity.living_tome.death", "entity.living_tome.bite", "entity.living_tome.page",
             // врата (п. 4.124)
-            "block.gate.raise", "block.gate.stone", "block.gate.rune", "block.gate.open", "block.gate.close", "block.gate.link", "block.gate.travel", "block.gate.hum"))
+            "block.gate.raise", "block.gate.stone", "block.gate.rune", "block.gate.open", "block.gate.close", "block.gate.link", "block.gate.travel", "block.gate.hum",
+            // Королева Улья (п. 4.125)
+            "entity.hive_queen.ambient", "entity.hive_queen.hurt", "entity.hive_queen.death", "entity.hive_queen.arise", "entity.hive_queen.roar", "entity.hive_queen.wings", "entity.hive_queen.sting", "entity.hive_queen.sting_hit", "entity.hive_queen.shoot", "entity.hive_queen.spit",
+            "entity.hive_queen.dive", "entity.hive_queen.mark", "entity.hive_queen.call", "entity.hive_queen.gale", "entity.hive_queen.comb", "entity.hive_queen.burst", "entity.hive_queen.storm", "entity.hive_queen.wax", "entity.hive_queen.melt", "entity.hive_queen.crack",
+            "entity.hive_guard.ambient", "entity.hive_guard.hurt", "entity.hive_guard.death", "entity.hive_guard.sting", "entity.hive_guard.doze",
+            "block.royal_cell.hum", "block.royal_cell.seal", "block.hive_censer.light", "block.hive_censer.smoke", "item.swarm_scepter.call"))
             SFX.put(name, SOUNDS.register(name, () -> net.minecraft.sounds.SoundEvent.createVariableRangeEvent(ArcanumMod.rl(name))));
     }
 
@@ -1536,6 +1543,67 @@ public final class Reg {
     public static final DeferredItem<BlockItem> GATE_ITEM = ITEMS.registerSimpleBlockItem(GATE, new Item.Properties().stacksTo(16).rarity(net.minecraft.world.item.Rarity.RARE));
     public static final Supplier<BlockEntityType<arcanum.gate.GateBlockEntity>> GATE_BE = BLOCK_ENTITIES.register("path_gate",
             () -> BlockEntityType.Builder.of(arcanum.gate.GateBlockEntity::new, GATE.get()).build(null));
+    // ---------- Великий улей (п. 4.125) ----------
+    public static final Supplier<EntityType<arcanum.boss.HiveQueen>> HIVE_QUEEN = ENTITIES.register("hive_queen",
+            () -> EntityType.Builder.<arcanum.boss.HiveQueen>of(arcanum.boss.HiveQueen::new, MobCategory.MONSTER)
+                    .sized(1.9f, 4.2f).eyeHeight(3.6f).clientTrackingRange(12).fireImmune().build(ArcanumMod.ID + ":hive_queen"));
+    public static final Supplier<EntityType<arcanum.boss.HiveGuard>> HIVE_GUARD = ENTITIES.register("hive_guard",
+            () -> EntityType.Builder.<arcanum.boss.HiveGuard>of(arcanum.boss.HiveGuard::new, MobCategory.MONSTER)
+                    .sized(0.8f, 0.8f).eyeHeight(0.5f).clientTrackingRange(10).build(ArcanumMod.ID + ":hive_guard"));
+    public static final Supplier<EntityType<arcanum.boss.HiveSting>> HIVE_STING = ENTITIES.register("hive_sting",
+            () -> EntityType.Builder.<arcanum.boss.HiveSting>of(arcanum.boss.HiveSting::new, MobCategory.MISC)
+                    .sized(0.4f, 0.4f).eyeHeight(0.13f).clientTrackingRange(6).updateInterval(20).build(ArcanumMod.ID + ":hive_sting"));
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> HIVE_QUEEN_EGG = ITEMS.register("hive_queen_spawn_egg",
+            () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(HIVE_QUEEN, 0x4A2A0C, 0xFFB62E, new Item.Properties()));
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> HIVE_GUARD_EGG = ITEMS.register("hive_guard_spawn_egg",
+            () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(HIVE_GUARD, 0xE0A842, 0x341C14, new Item.Properties()));
+
+    private static BlockBehaviour.Properties wax(MapColor color) {
+        return BlockBehaviour.Properties.of().mapColor(color).strength(1.0f, 4f).sound(net.minecraft.world.level.block.SoundType.CORAL_BLOCK);
+    }
+
+    public static final DeferredBlock<Block> HIVE_WAX = BLOCKS.register("hive_wax", () -> new Block(wax(MapColor.SAND)));
+    public static final DeferredBlock<net.minecraft.world.level.block.StairBlock> HIVE_WAX_STAIRS = BLOCKS.register("hive_wax_stairs",
+            () -> new net.minecraft.world.level.block.StairBlock(HIVE_WAX.get().defaultBlockState(), wax(MapColor.SAND)));
+    public static final DeferredBlock<net.minecraft.world.level.block.SlabBlock> HIVE_WAX_SLAB = BLOCKS.register("hive_wax_slab",
+            () -> new net.minecraft.world.level.block.SlabBlock(wax(MapColor.SAND)));
+    public static final DeferredBlock<Block> HONEYCOMB_TILES = BLOCKS.register("honeycomb_tiles", () -> new Block(wax(MapColor.COLOR_ORANGE)));
+    public static final DeferredBlock<Block> HONEYCOMB_LAMP = BLOCKS.register("honeycomb_lamp", () -> new Block(wax(MapColor.GOLD).lightLevel(s -> 15)));
+    public static final DeferredBlock<arcanum.hive.HoneyFilmBlock> HONEY_FILM = BLOCKS.register("honey_film",
+            () -> new arcanum.hive.HoneyFilmBlock(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_ORANGE).instabreak().noLootTable().noOcclusion()
+                    .speedFactor(0.45f).jumpFactor(0.6f).replaceable().sound(net.minecraft.world.level.block.SoundType.HONEY_BLOCK)
+                    .pushReaction(net.minecraft.world.level.material.PushReaction.DESTROY)));
+    public static final DeferredBlock<arcanum.hive.HiveCenserBlock> HIVE_CENSER = BLOCKS.register("hive_censer",
+            () -> new arcanum.hive.HiveCenserBlock(BlockBehaviour.Properties.of().mapColor(MapColor.TERRACOTTA_ORANGE).strength(2.5f, 1200f).noOcclusion()
+                    .sound(net.minecraft.world.level.block.SoundType.DECORATED_POT)
+                    .lightLevel(s -> s.getValue(arcanum.hive.HiveCenserBlock.PHASE) == arcanum.hive.HiveCenserBlock.Phase.ASH ? 2 : 9)));
+    public static final DeferredBlock<arcanum.hive.RoyalCellBlock> ROYAL_CELL = BLOCKS.register("royal_cell",
+            () -> new arcanum.hive.RoyalCellBlock(BlockBehaviour.Properties.of().mapColor(MapColor.GOLD).strength(-1f, 3600000f).noLootTable()
+                    .sound(net.minecraft.world.level.block.SoundType.CORAL_BLOCK).lightLevel(s -> s.getValue(arcanum.hive.RoyalCellBlock.SEALED) ? 12 : 5)));
+    public static final Supplier<BlockEntityType<arcanum.hive.HiveCenserBlockEntity>> HIVE_CENSER_BE = BLOCK_ENTITIES.register("hive_censer",
+            () -> BlockEntityType.Builder.of(arcanum.hive.HiveCenserBlockEntity::new, HIVE_CENSER.get()).build(null));
+    public static final Supplier<BlockEntityType<arcanum.hive.RoyalCellBlockEntity>> ROYAL_CELL_BE = BLOCK_ENTITIES.register("royal_cell",
+            () -> BlockEntityType.Builder.of(arcanum.hive.RoyalCellBlockEntity::new, ROYAL_CELL.get()).build(null));
+    public static final DeferredItem<BlockItem> HIVE_WAX_ITEM = ITEMS.registerSimpleBlockItem(HIVE_WAX);
+    public static final DeferredItem<BlockItem> HIVE_WAX_STAIRS_ITEM = ITEMS.registerSimpleBlockItem(HIVE_WAX_STAIRS);
+    public static final DeferredItem<BlockItem> HIVE_WAX_SLAB_ITEM = ITEMS.registerSimpleBlockItem(HIVE_WAX_SLAB);
+    public static final DeferredItem<BlockItem> HONEYCOMB_TILES_ITEM = ITEMS.registerSimpleBlockItem(HONEYCOMB_TILES);
+    public static final DeferredItem<BlockItem> HONEYCOMB_LAMP_ITEM = ITEMS.registerSimpleBlockItem(HONEYCOMB_LAMP);
+    public static final DeferredItem<BlockItem> HIVE_CENSER_ITEM = ITEMS.registerSimpleBlockItem(HIVE_CENSER);
+    public static final DeferredItem<BlockItem> ROYAL_CELL_ITEM = ITEMS.registerSimpleBlockItem(ROYAL_CELL);
+    /** Царское молочко: сытное лакомство с долгим Поглощением; запечатывает опустевшую соту. */
+    public static final DeferredItem<Item> ROYAL_JELLY = ITEMS.register("royal_jelly", () -> new Item(new Item.Properties().rarity(net.minecraft.world.item.Rarity.RARE)
+            .food(new net.minecraft.world.food.FoodProperties.Builder().nutrition(6).saturationModifier(1.2f).alwaysEdible()
+                    .effect(() -> new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.REGENERATION, 200, 1), 1f)
+                    .effect(() -> new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.ABSORPTION, 2400, 1), 1f).build())));
+    public static final DeferredItem<arcanum.gear.BossTrophies.SwarmScepter> SWARM_SCEPTER = ITEMS.register("swarm_scepter",
+            () -> new arcanum.gear.BossTrophies.SwarmScepter(new Item.Properties().rarity(net.minecraft.world.item.Rarity.EPIC)));
+    public static final Supplier<net.minecraft.world.level.levelgen.structure.StructureType<arcanum.hive.GreatHive.HiveStructure>> GREAT_HIVE_STRUCTURE =
+            STRUCTURE_TYPES.register("great_hive", () -> () -> arcanum.hive.GreatHive.HiveStructure.CODEC);
+    public static final Supplier<net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType> GREAT_HIVE_PIECE =
+            STRUCTURE_PIECES.register("great_hive",
+                    () -> (net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType.ContextlessType) arcanum.hive.GreatHive.HivePiece::new);
+
     /** Врата, которые запомнила путевая руна. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<arcanum.gate.GateMark>> GATE_MARK =
             COMPONENTS.register("gate_mark", () -> DataComponentType.<arcanum.gate.GateMark>builder()
@@ -1836,6 +1904,8 @@ public final class Reg {
                 out.accept(TOWER_HEART_ITEM.get());
                 out.accept(GATE_ITEM.get());
                 out.accept(PATH_RUNE.get());
+                for (var i : java.util.List.of(HIVE_WAX_ITEM, HIVE_WAX_STAIRS_ITEM, HIVE_WAX_SLAB_ITEM, HONEYCOMB_TILES_ITEM, HONEYCOMB_LAMP_ITEM, HIVE_CENSER_ITEM, ROYAL_CELL_ITEM,
+                        ROYAL_JELLY)) out.accept(i.get());
                 out.accept(MAGE_LAMP_ITEM.get());
                 out.accept(ARCANE_SHINGLES_ITEM.get());
                 out.accept(ARCANE_SHINGLE_STAIRS_ITEM.get());
@@ -1862,6 +1932,8 @@ public final class Reg {
                 out.accept(StaffItem.assemble(StaffParts.Shaft.WEAVER, StaffParts.Cap.SILENT, StaffParts.BALANCED, 1000f));
                 out.accept(THRESHOLD_GUARDIAN_EGG.get());
                 out.accept(THRESHOLD_SENTINEL_EGG.get());
+                out.accept(HIVE_QUEEN_EGG.get());
+                out.accept(HIVE_GUARD_EGG.get());
                 out.accept(PURITY_FLOWER_ITEM.get());
                 out.accept(PURIFYING_SALT.get());
                 out.accept(CORRUPTED_GRASS_ITEM.get());
@@ -1908,7 +1980,7 @@ public final class Reg {
                 out.accept(BRUIN_FUR.get());
                 out.accept(BRUIN_MANTLE.get());
                 for (var i : java.util.List.of(LUMINITE_DAGGER, STORM_QUARTZ_SPEAR, BLIGHTGLASS_SCYTHE, ASH_IRON_HAMMER, PRISMATITE_BOW,
-                        AMBER_PICKAXE, AMBER_AXE, AMBER_SHOVEL, AMBER_CHARM, THRESHOLD_SPEAR, JELLY_WHIP, TOLL_FLAIL, NEEDLE_RAPIER))
+                        AMBER_PICKAXE, AMBER_AXE, AMBER_SHOVEL, AMBER_CHARM, THRESHOLD_SPEAR, JELLY_WHIP, TOLL_FLAIL, NEEDLE_RAPIER, SWARM_SCEPTER))
                     out.accept(i.get());
                 out.accept(ETHER_STEEL_INGOT.get());
                 out.accept(FOCUS_FORGE_ITEM.get());

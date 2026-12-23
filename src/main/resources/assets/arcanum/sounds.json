@@ -54,6 +54,14 @@
       }
     ]
   },
+  "music.hive_queen": {
+    "sounds": [
+      {
+        "name": "arcanum:music/hive_queen",
+        "stream": true
+      }
+    ]
+  },
   "block.crucible.bubble": {
     "subtitle": "subtitles.arcanum.block.crucible.bubble",
     "sounds": [
@@ -1515,6 +1523,214 @@
       "arcanum:sfx/block/gate_hum1",
       "arcanum:sfx/block/gate_hum2",
       "arcanum:sfx/block/gate_hum3"
+    ]
+  },
+  "entity.hive_queen.ambient": {
+    "subtitle": "subtitles.arcanum.entity.hive_queen.ambient",
+    "sounds": [
+      "arcanum:sfx/entity/hive_queen_ambient1",
+      "arcanum:sfx/entity/hive_queen_ambient2",
+      "arcanum:sfx/entity/hive_queen_ambient3",
+      "arcanum:sfx/entity/hive_queen_ambient4"
+    ]
+  },
+  "entity.hive_queen.hurt": {
+    "subtitle": "subtitles.arcanum.entity.hive_queen.hurt",
+    "sounds": [
+      "arcanum:sfx/entity/hive_queen_hurt1",
+      "arcanum:sfx/entity/hive_queen_hurt2",
+      "arcanum:sfx/entity/hive_queen_hurt3"
+    ]
+  },
+  "entity.hive_queen.death": {
+    "subtitle": "subtitles.arcanum.entity.hive_queen.death",
+    "sounds": [
+      "arcanum:sfx/entity/hive_queen_death1"
+    ]
+  },
+  "entity.hive_queen.arise": {
+    "subtitle": "subtitles.arcanum.entity.hive_queen.arise",
+    "sounds": [
+      "arcanum:sfx/entity/hive_queen_arise1"
+    ]
+  },
+  "entity.hive_queen.roar": {
+    "subtitle": "subtitles.arcanum.entity.hive_queen.roar",
+    "sounds": [
+      "arcanum:sfx/entity/hive_queen_roar1",
+      "arcanum:sfx/entity/hive_queen_roar2"
+    ]
+  },
+  "entity.hive_queen.wings": {
+    "subtitle": "subtitles.arcanum.entity.hive_queen.wings",
+    "sounds": [
+      "arcanum:sfx/entity/hive_queen_wings1",
+      "arcanum:sfx/entity/hive_queen_wings2"
+    ]
+  },
+  "entity.hive_queen.sting": {
+    "subtitle": "subtitles.arcanum.entity.hive_queen.sting",
+    "sounds": [
+      "arcanum:sfx/entity/hive_queen_sting1",
+      "arcanum:sfx/entity/hive_queen_sting2"
+    ]
+  },
+  "entity.hive_queen.sting_hit": {
+    "subtitle": "subtitles.arcanum.entity.hive_queen.sting_hit",
+    "sounds": [
+      "arcanum:sfx/entity/hive_queen_sting_hit1",
+      "arcanum:sfx/entity/hive_queen_sting_hit2",
+      "arcanum:sfx/entity/hive_queen_sting_hit3"
+    ]
+  },
+  "entity.hive_queen.shoot": {
+    "subtitle": "subtitles.arcanum.entity.hive_queen.shoot",
+    "sounds": [
+      "arcanum:sfx/entity/hive_queen_shoot1",
+      "arcanum:sfx/entity/hive_queen_shoot2",
+      "arcanum:sfx/entity/hive_queen_shoot3"
+    ]
+  },
+  "entity.hive_queen.spit": {
+    "subtitle": "subtitles.arcanum.entity.hive_queen.spit",
+    "sounds": [
+      "arcanum:sfx/entity/hive_queen_spit1",
+      "arcanum:sfx/entity/hive_queen_spit2"
+    ]
+  },
+  "entity.hive_queen.dive": {
+    "subtitle": "subtitles.arcanum.entity.hive_queen.dive",
+    "sounds": [
+      "arcanum:sfx/entity/hive_queen_dive1",
+      "arcanum:sfx/entity/hive_queen_dive2"
+    ]
+  },
+  "entity.hive_queen.mark": {
+    "subtitle": "subtitles.arcanum.entity.hive_queen.mark",
+    "sounds": [
+      "arcanum:sfx/entity/hive_queen_mark1"
+    ]
+  },
+  "entity.hive_queen.call": {
+    "subtitle": "subtitles.arcanum.entity.hive_queen.call",
+    "sounds": [
+      "arcanum:sfx/entity/hive_queen_call1",
+      "arcanum:sfx/entity/hive_queen_call2"
+    ]
+  },
+  "entity.hive_queen.gale": {
+    "subtitle": "subtitles.arcanum.entity.hive_queen.gale",
+    "sounds": [
+      "arcanum:sfx/entity/hive_queen_gale1"
+    ]
+  },
+  "entity.hive_queen.comb": {
+    "subtitle": "subtitles.arcanum.entity.hive_queen.comb",
+    "sounds": [
+      "arcanum:sfx/entity/hive_queen_comb1"
+    ]
+  },
+  "entity.hive_queen.burst": {
+    "subtitle": "subtitles.arcanum.entity.hive_queen.burst",
+    "sounds": [
+      "arcanum:sfx/entity/hive_queen_burst1",
+      "arcanum:sfx/entity/hive_queen_burst2"
+    ]
+  },
+  "entity.hive_queen.storm": {
+    "subtitle": "subtitles.arcanum.entity.hive_queen.storm",
+    "sounds": [
+      "arcanum:sfx/entity/hive_queen_storm1"
+    ]
+  },
+  "entity.hive_queen.wax": {
+    "subtitle": "subtitles.arcanum.entity.hive_queen.wax",
+    "sounds": [
+      "arcanum:sfx/entity/hive_queen_wax1"
+    ]
+  },
+  "entity.hive_queen.melt": {
+    "subtitle": "subtitles.arcanum.entity.hive_queen.melt",
+    "sounds": [
+      "arcanum:sfx/entity/hive_queen_melt1",
+      "arcanum:sfx/entity/hive_queen_melt2"
+    ]
+  },
+  "entity.hive_queen.crack": {
+    "subtitle": "subtitles.arcanum.entity.hive_queen.crack",
+    "sounds": [
+      "arcanum:sfx/entity/hive_queen_crack1"
+    ]
+  },
+  "entity.hive_guard.ambient": {
+    "subtitle": "subtitles.arcanum.entity.hive_guard.ambient",
+    "sounds": [
+      "arcanum:sfx/entity/hive_guard_ambient1",
+      "arcanum:sfx/entity/hive_guard_ambient2",
+      "arcanum:sfx/entity/hive_guard_ambient3"
+    ]
+  },
+  "entity.hive_guard.hurt": {
+    "subtitle": "subtitles.arcanum.entity.hive_guard.hurt",
+    "sounds": [
+      "arcanum:sfx/entity/hive_guard_hurt1",
+      "arcanum:sfx/entity/hive_guard_hurt2",
+      "arcanum:sfx/entity/hive_guard_hurt3"
+    ]
+  },
+  "entity.hive_guard.death": {
+    "subtitle": "subtitles.arcanum.entity.hive_guard.death",
+    "sounds": [
+      "arcanum:sfx/entity/hive_guard_death1"
+    ]
+  },
+  "entity.hive_guard.sting": {
+    "subtitle": "subtitles.arcanum.entity.hive_guard.sting",
+    "sounds": [
+      "arcanum:sfx/entity/hive_guard_sting1",
+      "arcanum:sfx/entity/hive_guard_sting2"
+    ]
+  },
+  "entity.hive_guard.doze": {
+    "subtitle": "subtitles.arcanum.entity.hive_guard.doze",
+    "sounds": [
+      "arcanum:sfx/entity/hive_guard_doze1",
+      "arcanum:sfx/entity/hive_guard_doze2"
+    ]
+  },
+  "block.royal_cell.hum": {
+    "subtitle": "subtitles.arcanum.block.royal_cell.hum",
+    "sounds": [
+      "arcanum:sfx/block/royal_cell_hum1",
+      "arcanum:sfx/block/royal_cell_hum2",
+      "arcanum:sfx/block/royal_cell_hum3"
+    ]
+  },
+  "block.royal_cell.seal": {
+    "subtitle": "subtitles.arcanum.block.royal_cell.seal",
+    "sounds": [
+      "arcanum:sfx/block/royal_cell_seal1"
+    ]
+  },
+  "block.hive_censer.light": {
+    "subtitle": "subtitles.arcanum.block.hive_censer.light",
+    "sounds": [
+      "arcanum:sfx/block/hive_censer_light1",
+      "arcanum:sfx/block/hive_censer_light2"
+    ]
+  },
+  "block.hive_censer.smoke": {
+    "subtitle": "subtitles.arcanum.block.hive_censer.smoke",
+    "sounds": [
+      "arcanum:sfx/block/hive_censer_smoke1",
+      "arcanum:sfx/block/hive_censer_smoke2"
+    ]
+  },
+  "item.swarm_scepter.call": {
+    "subtitle": "subtitles.arcanum.item.swarm_scepter.call",
+    "sounds": [
+      "arcanum:sfx/item/swarm_scepter_call1",
+      "arcanum:sfx/item/swarm_scepter_call2"
     ]
   }
 }

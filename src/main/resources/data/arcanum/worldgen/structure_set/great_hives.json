@@ -1,0 +1,14 @@
+{
+  "structures": [
+    {
+      "structure": "arcanum:great_hive",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "spacing": 14,
+    "separation": 6,
+    "salt": 41250001
+  }
+}

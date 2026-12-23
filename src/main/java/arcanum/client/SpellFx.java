@@ -68,6 +68,10 @@ final class SpellFx {
                     (int) dir.z / 256, (int) dir.z % 256, c));
             case CANOPY -> canopy(level, at, dir, c, s, r);
             case NEEDLE -> needle(level, at, dir, c, s, r);
+            case COMB -> net.minecraft.client.Minecraft.getInstance().particleEngine.add(dir.y < 0 ? new FxParticles.Comb(level, at, (int) Math.round(dir.z), s, c)
+                    : new FxParticles.Comb(level, at, (int) Math.round(dir.x), (int) Math.round(dir.y), (int) Math.round(dir.z), s, c));
+            case SWARM -> swarm(level, at, dir, c, r);
+            case WINGBEAT -> wingbeat(level, at, dir.x, c, s, r);
             default -> {
             }
         }
@@ -550,12 +554,25 @@ final class SpellFx {
         }
     }
 
+    /** Цвет пыли от удара: в улье — восковая, в остальных местах — {@code stone}. */
+    static int dust(int c, int stone) {
+        return c == arcanum.boss.HiveQueen.WAX || c == arcanum.boss.HiveQueen.HONEY ? 0xE8CE94 : stone;
+    }
+
+    private static final net.minecraft.core.particles.ParticleOptions HONEY_CRUMB = new net.minecraft.core.particles.ItemParticleOption(ParticleTypes.ITEM,
+            new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.HONEYCOMB));
+
+    /** Брызги всплеска: у мёда — янтарные крошки, у студня — слизь. */
+    static net.minecraft.core.particles.ParticleOptions goo(int c) {
+        return dust(c, 0) != 0 ? HONEY_CRUMB : ParticleTypes.ITEM_SLIME;
+    }
+
     /** п. 4.88: всплеск студня — капли врассыпную, блёстки трёх цветов (опал), вспышка и кольцо. */
     static void splash(ClientLevel level, Vec3 at, int c, float s, RandomSource r) {
-        int[] opal = {0xFFFFFF, lighter(c), c, 0xB8FFE8, 0xFFC8E8};
+        int[] opal = dust(c, 0) != 0 ? new int[]{0xFFFFFF, lighter(c), c, 0xFFE0A0, c} : new int[]{0xFFFFFF, lighter(c), c, 0xB8FFE8, 0xFFC8E8};
         for (int i = 0; i < 18 * s; i++) spawn(level, Reg.GLOW_FX.get(), opal[i % opal.length], at.add(jitter(r, 0.3 * s)),
                 jitter(r, 0.1 * s).add(0, 0.03, 0));
-        for (int i = 0; i < 12 * s; i++) level.addParticle(ParticleTypes.ITEM_SLIME, at.x, at.y, at.z,
+        for (int i = 0; i < 12 * s; i++) level.addParticle(goo(c), at.x, at.y, at.z,
                 (r.nextDouble() - 0.5) * 0.5 * s, 0.1 + r.nextDouble() * 0.3 * s, (r.nextDouble() - 0.5) * 0.5 * s);
         spawn(level, Reg.SPARK_FX.get(), 0xFFFFFF, at, Vec3.ZERO, 1.8f);
         spawn(level, Reg.RING_FX.get(), c, at, new Vec3(0.55 * s, 0, 0));
@@ -608,7 +625,9 @@ final class SpellFx {
      * радиус, светлое кольцо, искры цвета удара вверх, тряска по силе.
      */
     static void shatter(ClientLevel level, Vec3 at, int c, float s, RandomSource r) {
-        var slate = new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK, net.minecraft.world.level.block.Blocks.DEEPSLATE_TILES.defaultBlockState());
+        boolean wax = dust(c, 0) != 0; // в улье летят соты и восковая пыль, а не сланец
+        var slate = new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK,
+                (wax ? net.minecraft.world.level.block.Blocks.HONEYCOMB_BLOCK : net.minecraft.world.level.block.Blocks.DEEPSLATE_TILES).defaultBlockState());
         var ground = level.getBlockState(net.minecraft.core.BlockPos.containing(at.x, at.y - 0.5, at.z));
         var crumbs = ground.isAir() ? slate : new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK, ground);
         for (int i = 0; i < 24 + 12 * s; i++) {
@@ -619,13 +638,14 @@ final class SpellFx {
         for (int i = 0; i < n; i++) {
             double a = Mth.TWO_PI * i / n + r.nextDouble() * 0.3;
             Vec3 out = new Vec3(Math.cos(a), 0, Math.sin(a));
-            spawn(level, Reg.PUFF_FX.get(), 0x6E6672, at.add(out.scale(0.4 * s)).add(0, 0.15, 0), out.scale(0.06 + 0.03 * s).add(0, 0.02, 0), 0.8f + 0.25f * s);
+            spawn(level, Reg.PUFF_FX.get(), dust(c, 0x6E6672), at.add(out.scale(0.4 * s)).add(0, 0.15, 0), out.scale(0.06 + 0.03 * s).add(0, 0.02, 0), 0.8f + 0.25f * s);
         }
         spawn(level, Reg.RING_FX.get(), c, at.add(0, 0.05, 0), new Vec3(s, 0, 0));
         spawn(level, Reg.RING_FX.get(), lighter(c), at.add(0, 0.07, 0), new Vec3(s * 0.55, 0, 0));
         for (int i = 0; i < 10 + 4 * s; i++) spawn(level, Reg.SPARK_FX.get(), i % 3 == 0 ? 0xFFFFFF : i % 2 == 0 ? lighter(c) : c, at.add(0, 0.3, 0),
                 jitter(r, 0.3).multiply(1, 0.5, 1).add(0, 0.3, 0), 1.3f);
-        if (s >= 2.5f) level.addParticle(ParticleTypes.EXPLOSION, at.x, at.y + 0.5, at.z, 0, 0, 0);
+        if (s >= 2.5f) for (int i = 0; i < 7; i++) // большой удар: столб пыли (ванильный взрыв вблизи — плоское серое пятно)
+            spawn(level, Reg.PUFF_FX.get(), dust(c, 0x6E6672), at.add(jitter(r, 0.5)).add(0, 0.3 + i * 0.12, 0), jitter(r, 0.05).add(0, 0.07 + r.nextDouble() * 0.06, 0), 1.7f);
         WorldFx.shake(at, Math.min(1f, 0.25f + 0.15f * s), s + 4, s + 18);
     }
 
@@ -657,13 +677,13 @@ final class SpellFx {
             spawn(level, Reg.GLOW_FX.get(), i % 3 == 0 ? 0xFFFFFF : i % 2 == 0 ? lighter(c) : c, p,
                     new Vec3((r.nextDouble() - 0.5) * 0.05, v * (0.6 + r.nextDouble() * 0.7), (r.nextDouble() - 0.5) * 0.05), 1.3f);
         }
-        for (int i = 0; i < 26; i++) level.addParticle(ParticleTypes.ITEM_SLIME, at.x + (r.nextDouble() - 0.5) * 0.6, at.y + 0.3,
+        for (int i = 0; i < 26; i++) level.addParticle(goo(c), at.x + (r.nextDouble() - 0.5) * 0.6, at.y + 0.3,
                 at.z + (r.nextDouble() - 0.5) * 0.6, (r.nextDouble() - 0.5) * 0.25, 0.45 + r.nextDouble() * 0.12 * s, (r.nextDouble() - 0.5) * 0.25);
         for (int i = 0; i < 8; i++) {
             double a = Mth.TWO_PI * i / 8 + r.nextDouble() * 0.4;
             Vec3 out = new Vec3(Math.cos(a), 0, Math.sin(a));
-            spawn(level, Reg.PUFF_FX.get(), 0x6A3A8A, at.add(out.scale(0.5)).add(0, 0.1, 0), out.scale(0.08).add(0, 0.02, 0), 0.9f);
-            level.addParticle(ParticleTypes.FALLING_OBSIDIAN_TEAR, at.x + out.x * 1.2, at.y + s * 0.8, at.z + out.z * 1.2, 0, 0, 0);
+            spawn(level, Reg.PUFF_FX.get(), dust(c, 0x6A3A8A), at.add(out.scale(0.5)).add(0, 0.1, 0), out.scale(0.08).add(0, 0.02, 0), 0.9f);
+            level.addParticle(dust(c, 0) != 0 ? ParticleTypes.FALLING_HONEY : ParticleTypes.FALLING_OBSIDIAN_TEAR, at.x + out.x * 1.2, at.y + s * 0.8, at.z + out.z * 1.2, 0, 0, 0);
         }
         WorldFx.shake(at, 0.18f, 3, 9);
     }
@@ -1002,6 +1022,45 @@ final class SpellFx {
         MagicLight.glow(level, lighter(c), at.x, at.y + 0.5, at.z, 0, 0, 0, 2.4f);
         level.addParticle(ParticleTypes.FLASH, at.x, at.y + 0.4, at.z, 0, 0, 0);
         WorldFx.shake(at, 0.35f, 3, 10);
+    }
+
+    /**
+     * Ветер от крыльев Королевы: длинные тёплые струи летят от неё чуть по спирали и обрываются у столба или стены,
+     * по полу стелется светлая восковая позёмка, над ней искры.
+     */
+    static void wingbeat(ClientLevel level, Vec3 at, double turn, int c, float s, RandomSource r) {
+        for (int i = 0; i < 20; i++) {
+            double a = turn + Mth.TWO_PI * (i + r.nextDouble()) / 20, d = 1.6 + r.nextDouble() * s * 0.5;
+            Vec3 out = new Vec3(Math.cos(a), 0, Math.sin(a)), eye = at.add(0, 0.35 + r.nextDouble() * r.nextDouble() * 3, 0), p = eye.add(out.scale(d));
+            Vec3 to = p.add(out.add(new Vec3(-out.z, 0, out.x).scale(0.3)).scale(2.4 + r.nextDouble() * 2.6));
+            var hit = level.clip(new net.minecraft.world.level.ClipContext(eye, to, net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                    net.minecraft.world.level.ClipContext.Fluid.NONE, net.minecraft.world.phys.shapes.CollisionContext.empty()));
+            if (hit.getLocation().distanceTo(eye) <= d + 0.4) continue; // за столбом тихо
+            spawn(level, Reg.BEAM_FX.get(), i % 4 == 0 ? 0xFFD070 : 0xFFF0CC, p, hit.getLocation().subtract(p), 0.2f + r.nextFloat() * 0.16f);
+        }
+        for (int i = 0; i < 26; i++) {
+            double a = r.nextDouble() * Mth.TWO_PI;
+            Vec3 out = new Vec3(Math.cos(a), 0, Math.sin(a));
+            spawn(level, Reg.PUFF_FX.get(), i % 2 == 0 ? 0xFFF6E0 : c, at.add(out.scale(1.4 + r.nextDouble() * s * 0.4)).add(0, 0.02 + r.nextDouble() * 0.1, 0), out.scale(0.55 + r.nextDouble() * 0.35), 0.7f + r.nextFloat() * 0.5f);
+        }
+        for (int i = 0; i < 22; i++) {
+            double a = r.nextDouble() * Mth.TWO_PI;
+            Vec3 out = new Vec3(Math.cos(a), 0, Math.sin(a));
+            spawn(level, Reg.SPARK_FX.get(), 0xFFD070, at.add(out.scale(1.5)).add(0, 0.4 + r.nextDouble() * 2.4, 0), out.scale(0.7 + r.nextDouble() * 0.4), 0.8f);
+        }
+    }
+
+    /** п. 4.125: рой — тёмные и золотые точки несутся по кольцу на разной высоте; у пола — тонкий обод, чтобы видеть границу. */
+    static void swarm(ClientLevel level, Vec3 at, Vec3 dir, int c, RandomSource r) {
+        double rad = dir.x;
+        int n = (int) Math.round(rad * 5.5 * dir.y);
+        for (int i = 0; i < n; i++) {
+            double a = r.nextDouble() * Mth.TWO_PI, d = rad + (r.nextDouble() - 0.35) * 1.6, h = 0.15 + r.nextDouble() * r.nextDouble() * 4.2, v = 0.34 + r.nextDouble() * 0.16;
+            Vec3 p = at.add(Math.cos(a) * d, h, Math.sin(a) * d), run = new Vec3(-Math.sin(a) * v, (r.nextDouble() - 0.5) * 0.05, Math.cos(a) * v);
+            if (i % 3 == 0) spawn(level, Reg.PUFF_FX.get(), 0x3A2208, p, run, 0.45f);
+            else spawn(level, Reg.SPARK_FX.get(), i % 3 == 1 ? c : 0xFFE9A0, p, run, 0.8f);
+        }
+        if (level.getGameTime() % 4 < 2) spawn(level, Reg.RING_FX.get(), c, at.add(0, 0.07, 0), new Vec3(rad, 0, 0), (float) dir.y);
     }
 
     static void growth(ClientLevel level, Vec3 at, int c, float s, RandomSource r) {

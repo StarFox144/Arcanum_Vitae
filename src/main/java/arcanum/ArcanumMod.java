@@ -58,6 +58,8 @@ public final class ArcanumMod {
             e.put(arcanum.core.Reg.SLIME_TENDRIL.get(), arcanum.boss.SlimeTendril.attributes().build());
             e.put(arcanum.core.Reg.CHOIR_SINGER.get(), arcanum.boss.ChoirSinger.attributes().build());
             e.put(arcanum.core.Reg.WORLD_WEAVER.get(), arcanum.boss.WorldWeaver.attributes().build());
+            e.put(arcanum.core.Reg.HIVE_QUEEN.get(), arcanum.boss.HiveQueen.attributes().build());
+            e.put(arcanum.core.Reg.HIVE_GUARD.get(), arcanum.boss.HiveGuard.attributes().build());
         });
         // Естественный спавн в «Пустоши Скверны» (13.2): правила места и конфиг corruption.mobs.
         modBus.addListener((net.neoforged.neoforge.event.entity.RegisterSpawnPlacementsEvent e) -> {

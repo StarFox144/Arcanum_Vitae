@@ -51,12 +51,13 @@ MATS = {
     "bell": (0x3C2004, 0x6C3E08, 0xA06610, 0xCC9020, 0xECB83C, 0xFFDC70, 0xFFF8CC),
     "chain": (0x20283C, 0x3C4660, 0x606C8A, 0x8894B2, 0xB2BCD4, 0xD8DEEE, 0xFFFFFF),
     "thread": (0x44208C, 0x6A3CC4, 0x9060EC, 0xB488FF, 0xD0B0FF, 0xE8D4FF, 0xFFFFFF),
+    "honey": (0x8A4404, 0xBC6C0A, 0xE49418, 0xFFB62E, 0xFFD05C, 0xFFE696, 0xFFFBE0),
     "needle": (0x5C4A1C, 0x92782C, 0xC8A848, 0xECD078, 0xFFECB0, 0xFFF8DC, 0xFFFFFF),
 }
 # тон контура: (со стороны света, с теневой стороны); у тонких гард и наверший сплошной тёмный контур съедал бы цвет
 RIM = {"gold": (3, 1), "copper": (3, 1), "teal": (3, 1), "bone": (3, 1), "stone": (3, 1), "bell": (3, 1), "prism": (2, 0), "ivory": (3, 1), "ash": (1, 0),
        "moon": (2, 0), "mintglow": (2, 0), "gate": (1, 0), "star": (2, 1), "quartz": (1, 0), "needle": (2, 1), "pink": (2, 0), "aqua": (2, 0)}
-GLOWING = {"core", "voidglow", "moon", "mintglow", "volt", "blightglow", "lava", "pink", "aqua", "gate", "thread"}
+GLOWING = {"core", "voidglow", "moon", "mintglow", "volt", "blightglow", "lava", "pink", "aqua", "gate", "thread", "honey"}
 
 
 def ax(t, off=0.0):
@@ -511,6 +512,31 @@ def rapier():
              lambda a, L: lerp([(0, 0.5), (L * 0.25, 1.5), (L * 0.55, 2.6), (L * 0.8, 2.0), (L, 1.2)], a), "gold", round_(6, 1))
     s.blob(*ax(9), 1.7, 1.7, "thread", 6, 2, line=False)
     return s.art(kind="rapier", thick={"gold": 2.8, "thread": 2.4, "void": 2.4}, size=1.45, grip=ax(5.2))
+
+
+@weapon("swarm_scepter")
+def scepter():
+    """Скипетр Королевы Улья: булава — сотовая голова с мёдом в венце из восковых лепестков, у ворота янтарная капля."""
+    s = Sprite()
+    s.stroke([ax(1.4), ax(17)], 1.5, "husk", wrap(2.7, 1.2, 5, 3), curve=False)
+    s.blob(*ax(1.8), 2.5, 2.5, "bell", 6, 1)
+    s.stroke([ax(8.6), ax(9.8)], 2.0, "bell", round_(6, 2), curve=False)
+    for off, t1 in ((0, 31.0), (-4.6, 28.8), (4.6, 28.8)):  # венец из трёх широких лепестков
+        s.stroke([ax(23.0, off * 0.7), ax(t1, off * 1.3)], lambda a, L: lerp([(0, 2.6), (L * 0.5, 2.5), (L, 0.4)], a), "needle", round_(6, 3), curve=False)
+    hx, hy = 21, 11
+    s.blob(hx, hy, 7.6, 7.6, "bell", 3, 1)
+    cells = {}                                              # семь ячеек цветком: светлый мёд между тёмными стенками
+    for dx, dy in ((0, 0), (-5, 0), (5, 0), (-2, -5), (3, -5), (-3, 5), (2, 5)):
+        for r in range(4):
+            for c in range(4):
+                if (c in (0, 3)) + (r in (0, 3)) < 2:
+                    cells[hx + dx - 2 + c, hy + dy - 2 + r] = 4.5 - 0.13 * (dx + dy) - 0.75 * (c + r - 3)
+    s.put(cells, "honey", line=False)
+    for k in (-1, 1):                                       # чашелистики обнимают голову снизу
+        s.stroke([ax(14.2, 0.6 * k), ax(14.2, 4.4 * k), ax(16.4, 7.4 * k), ax(20.6, 8.6 * k)], lambda a, L: lerp([(0, 2.0), (5, 2.3), (L, 0.5)], a), "needle",
+                 round_(6, 3) if k < 0 else round_(5, 2))
+    s.stroke([ax(12.6), ax(15.0)], lambda a, L: 1.5 + 0.4 * a, "bell", round_(6, 2), curve=False)
+    return s.art(kind="hammer", thick={"ivory": 3.0, "husk": 2.5}, puff=(("bell", "honey"), 3.2, 2.0, 9.0), size=1.35, grip=ax(5.4))
 
 
 def sheet(path, names=None, s=14, cols=4, bg=(139, 139, 139)):

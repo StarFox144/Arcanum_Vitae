@@ -274,7 +274,7 @@ public final class GearRenderers {
             Reg.STARSILVER_SWORD, Reg.STARSILVER_PICKAXE, Reg.STARSILVER_AXE, Reg.STARSILVER_SHOVEL,
             Reg.LUMINITE_DAGGER, Reg.STORM_QUARTZ_SPEAR, Reg.BLIGHTGLASS_SCYTHE, Reg.ASH_IRON_HAMMER,
             Reg.AMBER_PICKAXE, Reg.AMBER_AXE, Reg.AMBER_SHOVEL,
-            Reg.THRESHOLD_SPEAR, Reg.JELLY_WHIP, Reg.TOLL_FLAIL, Reg.NEEDLE_RAPIER);
+            Reg.THRESHOLD_SPEAR, Reg.JELLY_WHIP, Reg.TOLL_FLAIL, Reg.NEEDLE_RAPIER, Reg.SWARM_SCEPTER);
 
     @SubscribeEvent
     static void onAdditionalModels(ModelEvent.RegisterAdditional event) {

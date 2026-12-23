@@ -893,9 +893,9 @@ class DataTest {
 
     /** Трофеи боссов (п. 4.112), босс (файл кода) и длина в руке относительно ванильного спрайта. */
     private static final Map<String, String> BOSS_TROPHIES = Map.of("threshold_spear", "ThresholdGuardian", "jelly_whip", "MotherOfSlime",
-            "toll_flail", "ChoirSinger", "needle_rapier", "WorldWeaver");
+            "toll_flail", "ChoirSinger", "needle_rapier", "WorldWeaver", "swarm_scepter", "HiveQueen");
     private static final Map<String, double[]> TROPHY_LENGTH = Map.of("threshold_spear", new double[]{1.9, 2.3},
-            "jelly_whip", new double[]{1.3, 1.6}, "toll_flail", new double[]{1.1, 1.5}, "needle_rapier", new double[]{1.5, 1.8});
+            "jelly_whip", new double[]{1.3, 1.6}, "toll_flail", new double[]{1.1, 1.5}, "needle_rapier", new double[]{1.5, 1.8}, "swarm_scepter", new double[]{1.1, 1.7});
 
     /**
      * Трофеи боссов (п. 4.112): падают только с босса (рецептов нет), у каждого — анимированный значок из модели,
@@ -927,7 +927,7 @@ class DataTest {
         assertTrue(Files.readString(Path.of("src/main/resources/data/minecraft/tags/item/swords.json")).contains("arcanum:needle_rapier"),
                 "игла — меч (Острота, Разящий клинок)");
         String sharp = Files.readString(Path.of("src/main/resources/data/minecraft/tags/item/enchantable/sharp_weapon.json"));
-        for (String n : new String[]{"threshold_spear", "jelly_whip", "toll_flail"})
+        for (String n : new String[]{"threshold_spear", "jelly_whip", "toll_flail", "swarm_scepter"})
             assertTrue(sharp.contains("arcanum:" + n), n + ": зачаровывается Остротой");
     }
 
@@ -982,7 +982,7 @@ class DataTest {
         all.addAll(BOSS_TROPHIES.keySet());
         for (String prefix : List.of("ether_steel", "void_matter", "starsilver"))
             for (String kind : List.of("sword", "pickaxe", "axe", "shovel")) all.add(prefix + "_" + kind);
-        assertEquals(24, all.size());
+        assertEquals(25, all.size());
         for (String name : all) {
             var icon = javax.imageio.ImageIO.read(ASSETS.resolve("textures/item/" + name + ".png").toFile());
             boolean tool = name.endsWith("_pickaxe") || name.endsWith("_axe") || name.endsWith("_shovel");
@@ -1146,7 +1146,7 @@ class DataTest {
                 models++;
             }
         }
-        assertEquals(41, models, "исходников существ на GeckoLib (врата — п. 4.124, арканист и живой том — п. 4.123, семь тел голема — п. 4.113, боссы, порченые мобы — п. 4.54, существа мира — п. 4.75, три дочери Матери — п. 4.83, три голоса Хора — п. 4.85, привратник — п. 4.86, пузырь и щупальце Матери — п. 4.88, пять обитателей Изнанки — п. 4.101, пять зверей дальних земель — п. 4.102)");
+        assertEquals(43, models, "исходников существ на GeckoLib (Королева Улья и страж улья — п. 4.125, врата — п. 4.124, арканист и живой том — п. 4.123, семь тел голема — п. 4.113, боссы, порченые мобы — п. 4.54, существа мира — п. 4.75, три дочери Матери — п. 4.83, три голоса Хора — п. 4.85, привратник — п. 4.86, пузырь и щупальце Матери — п. 4.88, пять обитателей Изнанки — п. 4.101, пять зверей дальних земель — п. 4.102)");
     }
 
     /**
@@ -1232,6 +1232,7 @@ class DataTest {
                 "slime_daughter_caustic", new String[]{"slime_daughter_caustic"}, "slime_daughter_mire", new String[]{"slime_daughter_mire"},
                 "slime_daughter_brood", new String[]{"slime_daughter_brood"},
                 "world_weaver", new String[]{"world_weaver"},
+                "hive_queen", new String[]{"hive_queen"}, "hive_guard", new String[]{"hive_guard"}, // п. 4.125
                 "corrupted_beast", new String[]{"corrupted_beast", "corrupted_beast_ash", "corrupted_beast_blight"},
                 "whisperer", new String[]{"whisperer", "whisperer_violet"}, "tumor", new String[]{"tumor"},
                 "creeping_slime", new String[]{"creeping_slime"},
@@ -1304,7 +1305,7 @@ class DataTest {
     @Test
     void bossStagesMatchTicks() throws IOException {
         for (String boss : List.of("threshold_guardian", "threshold_sentinel", "mother_of_slime", "slime_daughter_caustic", "slime_daughter_mire",
-                "slime_daughter_brood", "choir_silencer", "choir_herald", "choir_healer", "world_weaver")) {
+                "slime_daughter_brood", "choir_silencer", "choir_herald", "choir_healer", "world_weaver", "hive_queen")) {
             JsonObject anims = json(ASSETS.resolve("animations/entity/" + boss + ".animation.json")).getAsJsonObject("animations");
             String prefix = "animation." + arcanum.boss.BossAnims.animName(boss) + ".";
             double death = anims.getAsJsonObject(prefix + "death").get("animation_length").getAsDouble();
@@ -1494,6 +1495,16 @@ class DataTest {
      */
     @Test
     void gearGeoModelsMatchAnimations() throws IOException {
+        // предмет с объёмной моделью, которого нет в списке, в руке просто не рисуется (так пропал Скипетр Роя, п. 4.125)
+        String drawn = Files.readString(Path.of("src/main/java/arcanum/client/GearRenderers.java"));
+        drawn = drawn.substring(drawn.indexOf("TOOLS = List.of("));
+        drawn = drawn.substring(0, drawn.indexOf(";")).replace("Reg.VOID_", "Reg.VOID_MATTER_") + " Reg.PRISMATITE_BOW,";
+        try (Stream<Path> models = Files.list(Path.of("src/main/resources/assets/arcanum/geo/item"))) {
+            for (Path m : (Iterable<Path>) models::iterator) {
+                String id = m.getFileName().toString().replace(".geo.json", "").toUpperCase(java.util.Locale.ROOT);
+                assertTrue(drawn.matches("(?s).*Reg\\." + id + "[,)].*"), id + " нет в GearRenderers.TOOLS — в руке его не видно");
+            }
+        }
         List<String> tools = new ArrayList<>();
         for (String set : new String[]{"ether_steel", "void_matter", "starsilver"})
             for (String kind : new String[]{"sword", "pickaxe", "axe", "shovel"}) tools.add(set + "_" + kind);

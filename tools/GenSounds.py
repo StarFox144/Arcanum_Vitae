@@ -415,6 +415,65 @@ def weaver_music():
     return normalize(mix, 0.6)
 
 
+def hive_music():
+    """Тема Королевы Улья (п. 4.125): 6/8, 100 уд/мин по четверти с точкой, ре дорийский. Гудящий бас-рой, щипковый
+    наигрыш по шести долям, бубен; вторая часть реже, третья — плотнее, с пением матки поверх."""
+    e = 0.2                                      # восьмая
+    bar, bars = e * 6, 72
+    dur = bar * bars
+    n = int(dur * SR)
+    out = np.zeros((n, 2))
+    rng = np.random.default_rng(4125)
+    k = kick(int(0.4 * SR), 0.85)
+
+    def put(x, at, amp, pan=0.5):
+        s = int(at * SR)
+        end = min(n, s + len(x))
+        if end > s:
+            out[s:end, 0] += x[:end - s] * amp * (1 - pan) * 2
+            out[s:end, 1] += x[:end - s] * amp * pan * 2
+    prog = [(38, (62, 65, 69, 72)), (36, (60, 64, 67, 72)), (43, (59, 62, 67, 71)), (34, (58, 62, 65, 70))]      # ре минор, до, соль, си-бемоль
+    riffs = ((0, 1, 2, 3, 2, 1), (0, 2, 1, 3, 1, 2), (3, 2, 1, 2, 0, 1), (0, 1, 3, 2, 3, 1))
+    shake = normalize(band(noise(int(0.07 * SR), rng), 5000, 11000), 1) * decay(int(0.07 * SR), 0.02)
+    strings = {}
+    for b in range(bars):
+        sect, t0 = b // 24, b * bar
+        root, notes = prog[b // 2 % 4]
+        for i in range(6):                                                   # ударные
+            t = t0 + i * e
+            if i == 0 or i == 3 and sect != 1 or sect == 2 and i == 5 and b % 2:
+                put(k, t, 1.0)
+            if sect != 1 and i == 3 or sect == 2 and i in (2, 5) and b % 4 == 3:
+                put(snare(int(0.25 * SR), 0.36, rng), t, 1.0)
+            put(shake, t, 0.10 if i in (0, 3) else 0.055, 0.65)
+        ln = int(bar * SR)                                                   # бас: рой гудит на основном тоне, дрожит шестнадцатыми
+        tt = np.arange(ln) / SR
+        f = midi(root)
+        saw = sum(np.sin(2 * np.pi * f * h * tt + 0.3 * h) / h for h in range(1, 9)) + 0.6 * sum(np.sin(2 * np.pi * f * 1.006 * h * tt) / h for h in range(1, 7))
+        trem = 0.45 + 0.55 * np.abs(np.sin(np.pi * tt / (e / 2)))
+        put(lowpass(saw, 750) * trem * smooth_env(ln, int(0.01 * SR), int(0.03 * SR)), t0, 0.085 if sect != 1 else 0.05)
+        riff = riffs[(b + b // 8) % 4]
+        for i in range(6):                                                   # наигрыш
+            m = notes[riff[i]] + (12 if sect == 2 or b % 8 >= 6 else 0)
+            if sect == 1 and i in (1, 4):
+                continue
+            if m not in strings:
+                strings[m] = pluck(midi(m), 1.0, rng, 0.75, 0.4)
+            put(strings[m], t0 + i * e, 0.17 if i in (0, 3) else 0.12, 0.32 + 0.07 * i)
+        if b % 2 == 0:
+            chord(out, [x - 12 for x in notes[:3]], t0, bar * 2 + 0.3, 0.12 if sect != 1 else 0.17, 4200 + b)
+        if sect >= 1 and b % 4 == 0:                                         # пение матки: длинная нота и четыре коротких
+            lead = notes[2 if b % 8 else 3]
+            for d, at in ((bar * 0.95, 0), (e * 0.8, bar), (e * 0.8, bar + e), (e * 0.8, bar + 2 * e), (e * 1.9, bar + 3 * e)):
+                m = int(d * SR)
+                v = pad_voice(midi(lead), m, np.full(m, 0.55), rng) * smooth_env(m, int(0.03 * SR), int(0.05 * SR)) * (0.75 + 0.25 * np.sin(2 * np.pi * 6 * np.arange(m) / SR))
+                put(v, t0 + at, 0.055 if sect == 1 else 0.075, 0.45)
+    for side in (0, 1):
+        out[:, side] = reverb(out[:, side], 1.8, 0.2, 4130 + side)
+    out *= smooth_env(n, int(0.02 * SR), int(0.8 * SR))[:, None]
+    return normalize(out, 0.6)
+
+
 # ---------- Звуки мобов (моно: позиционные звуки Minecraft должны быть моно) ----------
 
 def whisper(seed):
@@ -3021,7 +3080,267 @@ def s_tome_death(rng):
     return finish(mix(*parts), 0.75, 0.25, room=1.0)
 
 
+# ---------- Королева Улья (п. 4.125): гул крыльев, «пение» матки (протяжная нота и короткие вслед) и властный голос ----------
+
+def queen_voice(dur, rng, f0, vowels, env=None, breath=0.2, growl=0.25, buzz=0.35):
+    """Женский голос, сквозь который дрожат крылья."""
+    v = voice(dur, rng, f0, vowels, size=0.95, oq=0.55, jitter=0.012, shimmer=0.07, sub=0.15, growl=growl, breath=breath, vib=(6.0, 0.014), env=env, nasal=0.5)
+    n = len(v)
+    am = 1 - buzz * (0.5 + 0.5 * np.sign(np.sin(2 * np.pi * 47 * np.arange(n) / SR)))
+    return normalize(lowpass(v * am, 6500), 1)
+
+
+def piping(rng, notes, base):
+    """Пение матки: ноты в нос, у каждой короткий подъезд."""
+    parts, t = [], 0.0
+    for d in notes:
+        f = midi(base) * rng.uniform(0.99, 1.01)
+        parts.append((queen_voice(d, rng, [(0, f * 0.88), (0.18, f), (1, f * 0.985)], [(0, "u"), (0.3, "e"), (1, "u")], env=[(0, 0), (0.15, 1), (0.8, 0.8), (1, 0)], growl=0.1), t, 0.8))
+        t += d * 1.18
+    return mix(*parts)
+
+
+@sfx("entity.hive_queen.ambient", 4)
+def s_queen_ambient(rng):
+    d = 2.6
+    hum = wing_buzz(d, rng, [(0, 118), (0.5, rng.uniform(124, 134)), (1, 120)], [(0, 0), (0.2, 1), (0.8, 0.9), (1, 0)], rough=0.2)
+    return finish(mix((hum, 0, 0.32), (piping(rng, (0.75, 0.26, 0.24, 0.22), int(rng.choice((67, 69, 70)))), 0.3, 0.7)), 0.5, 0.45, room=2.0)
+
+
+@sfx("entity.hive_queen.hurt", 3)
+def s_queen_hurt(rng):
+    d = 0.5
+    cry = queen_voice(d, rng, [(0, 480), (0.2, rng.uniform(620, 700)), (1, 330)], [(0, "e"), (0.4, "a"), (1, "o")], env=[(0, 0), (0.05, 1), (0.5, 0.5), (1, 0)], breath=0.5)
+    return finish(mix((cry, 0, 0.9), (chitin(rng.uniform(900, 1300), rng, 0.14), 0, 0.7), (wing_buzz(0.4, rng, [(0, 240), (1, 150)], [(0, 1), (1, 0)]), 0.02, 0.4)), 0.75, 0.3, room=1.4)
+
+
+@sfx("entity.hive_queen.death")
+def s_queen_death(rng):
+    """Крик, крылья сбиваются и глохнут, падение, последняя нота пения."""
+    cry = queen_voice(1.6, rng, [(0, 520), (0.12, 760), (0.5, 560), (1, 220)], [(0, "a"), (0.3, "e"), (1, "o")], env=[(0, 0), (0.05, 1), (0.6, 0.7), (1, 0)], breath=0.4, growl=0.5)
+    wings = wing_buzz(1.5, rng, [(0, 200), (0.4, 150), (1, 48)], [(0, 0.6), (0.6, 0.9), (1, 0)], rough=0.8)
+    last = piping(rng, (1.0,), 60)
+    return finish(mix((cry, 0, 0.9), (wings, 0.05, 0.5), (thud(0.7, 110, 38), 1.4, 1.0), (squelch(0.8, rng, 180, 1100, 0.9), 1.42, 0.5), (last, 2.2, 0.4)), 0.92, 0.45, room=2.2)
+
+
+@sfx("entity.hive_queen.arise")
+def s_queen_arise(rng):
+    """Куколка бьётся под крышечкой, воск лопается, мёд стекает, крылья расправляются и набирают тон."""
+    parts = [(thud(0.25, 130, 70), t, 0.7) for t in (0.1, 0.35, 0.62)] + [(chitin(700, rng, 0.12), t + 0.02, 0.4) for t in (0.1, 0.35, 0.62)]
+    parts += [(shatter(0.8, rng, 16, 500, 2600), 0.9, 0.7), (splash(0.9, rng, 250, 2600, 10), 0.92, 0.7), (bubbles(1.2, rng, 16, 160, 520, (0.05, 0.12)), 1.1, 0.4)]
+    parts.append((wing_buzz(1.9, rng, [(0, 40), (0.4, 96), (1, 142)], [(0, 0), (0.3, 0.8), (0.8, 1), (1, 0)], rough=0.4), 1.6, 0.6))
+    return finish(mix(*parts), 0.9, 0.45, room=2.2)
+
+
+@sfx("entity.hive_queen.roar", 2)
+def s_queen_roar(rng):
+    """Боевой клич: голос в кварту, весь улей гудит в ответ."""
+    d = 2.0
+    env = [(0, 0), (0.1, 1), (0.7, 0.85), (1, 0)]
+    a = queen_voice(d, rng, [(0, 300), (0.12, 520), (0.6, 494), (1, 330)], [(0, "o"), (0.15, "a"), (0.7, "a"), (1, "o")], env=env, growl=0.6, breath=0.4)
+    b = queen_voice(d, rng, [(0, 220), (0.12, 392), (0.6, 370), (1, 247)], [(0, "o"), (0.15, "a"), (1, "o")], env=env, growl=0.5)
+    hive = mix(*((wing_buzz(d, rng, [(0, f * 0.8), (0.3, f), (1, f * 0.9)], [(0, 0), (0.35, 1), (0.8, 0.8), (1, 0)], 0.5), 0, 0.3) for f in (98, 131, 196)))
+    return finish(mix((a, 0, 0.9), (b, 0.03, 0.6), (hive, 0.1, 0.8)), 0.94, 0.45, room=2.4)
+
+
+@sfx("entity.hive_queen.wings", 2)
+def s_queen_wings(rng):
+    return finish(wing_buzz(1.2, rng, [(0, 70), (0.4, 140), (1, 128)], [(0, 0), (0.35, 1), (1, 0)], 0.3), 0.65, 0.3, room=1.4)
+
+
+@sfx("entity.hive_queen.sting", 2)
+def s_queen_sting(rng):
+    """Выпад жалом: рывок крыльев и свист."""
+    return finish(mix((wing_buzz(0.5, rng, [(0, 150), (0.5, 300), (1, 190)], [(0, 0), (0.4, 1), (1, 0)]), 0, 0.6), (whoosh(0.35, rng, 500, 4500), 0.16, 0.8), (metal(2100, 0.3, rng, 0.1), 0.3, 0.2)), 0.75, 0.2)
+
+
+@sfx("entity.hive_queen.sting_hit", 3)
+def s_queen_sting_hit(rng):
+    return finish(mix((chitin(rng.uniform(1700, 2300), rng, 0.1), 0, 0.9), (thud(0.12, 260, 120), 0, 0.5), (metal(rng.uniform(2400, 3000), 0.25, rng, 0.07), 0, 0.3)), 0.6, 0.15)
+
+
+@sfx("entity.hive_queen.shoot", 3)
+def s_queen_shoot(rng):
+    """Веер жал: короткий плевок воздуха и несколько свистов."""
+    parts = [(breath_noise(0.14, rng, 500, 3800, [(0, 0), (0.1, 1), (1, 0)]), 0, 0.8), (thud(0.14, 210, 90), 0, 0.6)]
+    parts += [(whoosh(0.3, rng, 1500 + 300 * i, 6000), 0.03 * i, 0.4) for i in range(3)]
+    return finish(mix(*parts), 0.7, 0.2)
+
+
+@sfx("entity.hive_queen.spit", 2)
+def s_queen_spit(rng):
+    return finish(mix((queen_voice(0.4, rng, [(0, 260), (0.6, 340), (1, 220)], [(0, "u"), (1, "o")], env=[(0, 0), (0.5, 1), (1, 0)], growl=0.6), 0, 0.6),
+                      (squelch(0.5, rng, 220, 1500, 1.0), 0.22, 0.8), (bubbles(0.4, rng, 6, 200, 500), 0.28, 0.4)), 0.72, 0.25)
+
+
+@sfx("entity.hive_queen.dive", 2)
+def s_queen_dive(rng):
+    """Взлёт: крылья воют всё выше, потом свист падения."""
+    up = wing_buzz(1.5, rng, [(0, 120), (0.6, 260), (1, 330)], [(0, 0), (0.3, 0.8), (0.95, 1), (1, 0)], 0.3)
+    return finish(mix((up, 0, 0.7), (whoosh(0.5, rng, 4500, 400), 1.4, 0.9)), 0.85, 0.35, room=1.8)
+
+
+@sfx("entity.hive_queen.mark")
+def s_queen_mark(rng):
+    return finish(mix(*((pluck(midi(m), 0.4, rng, 0.9, 0.2), t, 0.6) for m, t in ((79, 0), (79, 0.13), (83, 0.26)))), 0.6, 0.3)
+
+
+@sfx("entity.hive_queen.call", 2)
+def s_queen_call(rng):
+    """Зов роя: пение матки в полный голос, издали отвечают стражи."""
+    song = piping(rng, (0.7, 0.24, 0.24, 0.24, 0.24), 74)
+    swarm = mix(*((wing_buzz(1.4, rng, [(0, f), (1, f * 1.25)], [(0, 0), (0.6, 1), (1, 0)], 0.5), 0.05 * i, 0.3) for i, f in enumerate((190, 228, 252, 285))))
+    return finish(mix((song, 0, 0.9), (swarm, 0.6, 0.8)), 0.85, 0.5, room=2.2)
+
+
+@sfx("entity.hive_queen.gale")
+def s_queen_gale(rng):
+    """Вихрь: крылья гонят воздух почти три секунды."""
+    d = 3.2
+    wind = normalize(band(noise(int(d * SR), rng), 150, 1800), 1) * curve(int(d * SR), [(0, 0), (0.2, 1), (0.85, 0.9), (1, 0)])
+    gust = wind * (0.65 + 0.35 * np.sin(2 * np.pi * 4.2 * np.arange(len(wind)) / SR))
+    return finish(mix((gust, 0, 0.9), (wing_buzz(d, rng, [(0, 100), (0.25, 215), (0.85, 205), (1, 110)], [(0, 0), (0.2, 1), (0.85, 1), (1, 0)], 0.25), 0, 0.6)), 0.88, 0.35, room=1.8)
+
+
+@sfx("entity.hive_queen.comb")
+def s_queen_comb(rng):
+    """Танец сот: мёд в ячейках поднимается — гамма вверх поверх бурлящего гула."""
+    notes = (62, 65, 69, 72, 74, 77, 81, 84)
+    parts = [(pluck(midi(m), 0.7, rng, 0.85, 0.35), 0.1 + 0.22 * i, 0.4 + 0.04 * i) for i, m in enumerate(notes)]
+    rise = bubbles(2.0, rng, 34, 140, 620, (0.04, 0.12))
+    parts += [(rise * curve(len(rise), [(0, 0.1), (1, 1)]), 0, 0.5),
+              (wing_buzz(2.0, rng, [(0, 90), (1, 180)], [(0, 0), (0.9, 1), (1, 0)], 0.5), 0, 0.35)]
+    return finish(mix(*parts), 0.75, 0.4, room=1.8)
+
+
+@sfx("entity.hive_queen.burst", 2)
+def s_queen_burst(rng):
+    """Ячейки выстреливают: хлопок, осколки воска, брызги мёда."""
+    return finish(mix((thud(0.6, 150, 42), 0, 1.0), (splash(0.8, rng, 250, 3200, 12), 0, 0.7), (shatter(0.8, rng, 14, 500, 2200), 0.02, 0.6)), 0.92, 0.35, room=1.8)
+
+
+@sfx("entity.hive_queen.storm")
+def s_queen_storm(rng):
+    """Буря роя: сотни крыльев заходят по кругу, гул плотнеет."""
+    d = 4.0
+    parts = []
+    for i in range(7):
+        f = rng.uniform(150, 290)
+        ph = rng.random() * 6
+        b = wing_buzz(d, rng, [(0, f * 0.8), (0.5, f), (1, f * 1.15)], [(0, 0), (0.25, 0.7), (0.9, 1), (1, 0)], 0.6)
+        parts.append((b * (0.55 + 0.45 * np.sin(2 * np.pi * (0.7 + 0.12 * i) * np.arange(len(b)) / SR + ph)), 0, 0.3))
+    parts.append((queen_voice(1.4, rng, [(0, 330), (0.2, 587), (1, 440)], [(0, "o"), (0.2, "a"), (1, "o")], env=[(0, 0), (0.1, 1), (1, 0)], growl=0.5), 0, 0.5))
+    return finish(mix(*parts), 0.88, 0.4, room=2.0)
+
+
+@sfx("entity.hive_queen.wax")
+def s_queen_wax(rng):
+    """Воск наплывает и застывает щитами."""
+    parts = [(squelch(1.0, rng, 160, 1000, 0.9), 0, 0.6)] + [(chitin(rng.uniform(500, 900), rng, 0.14), 0.5 + 0.1 * i, 0.5) for i in range(6)]
+    parts.append((fm_bell(midi(67), 1.2, 1.6, 1.41, 0.5), 1.05, 0.3))
+    return finish(mix(*parts), 0.75, 0.35, room=1.4)
+
+
+@sfx("entity.hive_queen.melt", 2)
+def s_queen_melt(rng):
+    """Покров шипит и течёт в дыму."""
+    return finish(mix((hiss_noise(0.9, rng), 0, 0.4), (bubbles(0.9, rng, 14, 140, 480, (0.05, 0.12)), 0, 0.7), (squelch(0.6, rng, 160, 900, 0.8), 0.3, 0.4)), 0.6, 0.25)
+
+
+@sfx("entity.hive_queen.crack")
+def s_queen_crack(rng):
+    """Покров лопнул: звонкий хруст, осколки сыплются, Королева вскрикивает."""
+    cry = queen_voice(0.9, rng, [(0, 420), (0.15, 740), (1, 300)], [(0, "a"), (1, "o")], env=[(0, 0), (0.06, 1), (1, 0)], breath=0.5)
+    return finish(mix((shatter(1.2, rng, 30, 600, 3600), 0, 1.0), (thud(0.4, 180, 60), 0, 0.8), (chitin(600, rng, 0.2), 0, 0.7), (cry, 0.12, 0.6)), 0.92, 0.4, room=1.8)
+
+
+@sfx("entity.hive_guard.ambient", 3)
+def s_guard_ambient(rng):
+    f = rng.uniform(205, 240)
+    return finish(wing_buzz(1.3, rng, [(0, f * 0.92), (0.3, f), (0.7, f * 1.08), (1, f * 0.95)], [(0, 0), (0.15, 1), (0.8, 0.8), (1, 0)], 0.35), 0.42, 0.15)
+
+
+@sfx("entity.hive_guard.hurt", 3)
+def s_guard_hurt(rng):
+    return finish(mix((chitin(rng.uniform(1300, 1900), rng, 0.09), 0, 0.8), (wing_buzz(0.28, rng, [(0, 340), (1, 210)], [(0, 1), (1, 0)], 0.6), 0, 0.7)), 0.6, 0.12)
+
+
+@sfx("entity.hive_guard.death")
+def s_guard_death(rng):
+    return finish(mix((wing_buzz(0.9, rng, [(0, 260), (0.4, 170), (1, 60)], [(0, 1), (0.6, 0.7), (1, 0)], 0.9), 0, 0.8), (chitin(900, rng, 0.12), 0.75, 0.6), (thud(0.2, 170, 80), 0.78, 0.6)), 0.62, 0.2)
+
+
+@sfx("entity.hive_guard.sting", 2)
+def s_guard_sting(rng):
+    return finish(mix((wing_buzz(0.4, rng, [(0, 230), (0.6, 420), (1, 300)], [(0, 0), (0.5, 1), (1, 0)], 0.3), 0, 0.8), (whoosh(0.2, rng, 1200, 5000), 0.16, 0.5)), 0.6, 0.12)
+
+
+@sfx("entity.hive_guard.doze", 2)
+def s_guard_doze(rng):
+    """Засыпает в дыму: жужжание сползает вниз и глохнет."""
+    return finish(mix((wing_buzz(1.1, rng, [(0, 215), (0.5, 140), (1, 46)], [(0, 0.8), (0.6, 0.7), (1, 0)], 0.5), 0, 0.8), (thud(0.15, 180, 90), 1.0, 0.4)), 0.5, 0.15)
+
+
+@sfx("block.royal_cell.hum", 3)
+def s_cell_hum(rng):
+    """Сон под воском: далёкое пение матки и медленный гул."""
+    return finish(mix((wing_buzz(2.2, rng, [(0, 70), (0.5, 76), (1, 70)], [(0, 0), (0.4, 1), (1, 0)], 0.15), 0, 0.5), (lowpass(piping(rng, (0.9, 0.3), 57), 900), 0.5, 0.5)), 0.42, 0.5, room=2.2)
+
+
+@sfx("block.royal_cell.seal")
+def s_cell_seal(rng):
+    return finish(mix((squelch(0.9, rng, 180, 1200, 0.8), 0, 0.7), (fm_bell(midi(69), 1.4, 1.5, 1.41, 0.6), 0.5, 0.4), (fm_bell(midi(74), 1.4, 1.5, 1.41, 0.6), 0.68, 0.35)), 0.7, 0.4, room=1.6)
+
+
+@sfx("block.hive_censer.light", 2)
+def s_censer_light(rng):
+    """Угли раздули: выдох, вспышка, дым повалил."""
+    return finish(mix((breath_noise(0.5, rng, 400, 3000, [(0, 0), (0.5, 1), (1, 0)]), 0, 0.5), (fire(1.0, rng, 0.8, 16), 0.35, 0.8), (whoosh(1.0, rng, 300, 1500), 0.4, 0.5)), 0.7, 0.25)
+
+
+@sfx("block.hive_censer.smoke", 2)
+def s_censer_smoke(rng):
+    return finish(mix((breath_noise(1.4, rng, 250, 1600, [(0, 0), (0.3, 1), (1, 0)]), 0, 0.7), (crackle(1.3, rng, 10, 900, 5000, 1.0), 0, 0.4)), 0.42, 0.2)
+
+
+@sfx("item.swarm_scepter.call", 2)
+def s_scepter_call(rng):
+    """Короткое пение матки — и три пчелы сорвались с места."""
+    bees = mix(*((wing_buzz(0.8, rng, [(0, f * 0.7), (0.4, f), (1, f * 1.1)], [(0, 0), (0.3, 1), (1, 0)], 0.4), 0.06 * i, 0.4) for i, f in enumerate((220, 262, 305))))
+    return finish(mix((piping(rng, (0.3, 0.14, 0.14), 74), 0, 0.7), (bees, 0.35, 0.8)), 0.72, 0.3)
+
+
 SUBTITLES = {
+    "entity.hive_queen.ambient": ("Королева Улья поёт", "Queen of the Hive pipes"),
+    "entity.hive_queen.hurt": ("Королеве больно", "Queen of the Hive hurts"),
+    "entity.hive_queen.death": ("Королева падает", "Queen of the Hive falls"),
+    "entity.hive_queen.arise": ("Воск трескается", "Wax cracks open"),
+    "entity.hive_queen.roar": ("Королева кричит", "Queen of the Hive cries out"),
+    "entity.hive_queen.wings": ("Крылья расправляются", "Wings unfold"),
+    "entity.hive_queen.sting": ("Выпад жалом", "A sting strikes"),
+    "entity.hive_queen.sting_hit": ("Жало вонзается", "A sting lands"),
+    "entity.hive_queen.shoot": ("Летят жала", "Stings fly"),
+    "entity.hive_queen.spit": ("Королева плюёт мёдом", "Queen spits honey"),
+    "entity.hive_queen.dive": ("Королева взмывает", "Queen soars"),
+    "entity.hive_queen.mark": ("Метка на полу", "A mark on the floor"),
+    "entity.hive_queen.call": ("Королева зовёт рой", "Queen calls the swarm"),
+    "entity.hive_queen.gale": ("Крылья гонят вихрь", "Wings raise a gale"),
+    "entity.hive_queen.comb": ("Мёд поднимается в сотах", "Honey rises in the combs"),
+    "entity.hive_queen.burst": ("Соты взрываются", "Combs burst"),
+    "entity.hive_queen.storm": ("Рой смыкается", "The swarm closes in"),
+    "entity.hive_queen.wax": ("Воск застывает", "Wax hardens"),
+    "entity.hive_queen.melt": ("Воск плавится", "Wax melts"),
+    "entity.hive_queen.crack": ("Покров лопается", "The shell breaks"),
+    "entity.hive_guard.ambient": ("Страж улья жужжит", "Hive Guard buzzes"),
+    "entity.hive_guard.hurt": ("Стражу улья больно", "Hive Guard hurts"),
+    "entity.hive_guard.death": ("Страж улья гибнет", "Hive Guard dies"),
+    "entity.hive_guard.sting": ("Страж улья жалит", "Hive Guard stings"),
+    "entity.hive_guard.doze": ("Страж улья засыпает", "Hive Guard dozes off"),
+    "block.royal_cell.hum": ("Кто-то дышит под воском", "Someone breathes under the wax"),
+    "block.royal_cell.seal": ("Сота запечатана", "Cell is sealed"),
+    "block.hive_censer.light": ("Дымарь разгорается", "Smoker lights up"),
+    "block.hive_censer.smoke": ("Дымарь дымит", "Smoker smokes"),
+    "item.swarm_scepter.call": ("Рой вылетает", "The swarm flies out"),
     "block.crucible.bubble": ("Тигель булькает", "Crucible bubbles"),
     "block.crucible.craft": ("Тигель создаёт предмет", "Crucible crafts"),
     "block.crucible.flux": ("Тигель выплёскивает Скверну", "Crucible spills blight"),
@@ -3285,6 +3604,7 @@ def main():
     encode(ffmpeg, mother_music(), OUT / "music" / "mother_of_slime.ogg", 4)
     encode(ffmpeg, choir_music(), OUT / "music" / "silent_choir.ogg", 4)
     encode(ffmpeg, weaver_music(), OUT / "music" / "world_weaver.ogg", 4)
+    encode(ffmpeg, hive_music(), OUT / "music" / "hive_queen.ogg", 4)
     for i in range(3):
         encode(ffmpeg, whisper(1740 + i * 7), OUT / "entity" / "whisperer" / f"whisper{i + 1}.ogg", 5)
     for i, pitch in enumerate((1.0, 0.85)):

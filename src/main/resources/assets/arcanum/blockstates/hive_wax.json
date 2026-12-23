@@ -1,0 +1,21 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "arcanum:block/hive_wax"
+      },
+      {
+        "model": "arcanum:block/hive_wax",
+        "y": 90
+      },
+      {
+        "model": "arcanum:block/hive_wax",
+        "y": 180
+      },
+      {
+        "model": "arcanum:block/hive_wax",
+        "y": 270
+      }
+    ]
+  }
+}

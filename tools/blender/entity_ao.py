@@ -48,7 +48,9 @@ SKINS = {  # одна модель — несколько окрасов (п. 4.
          # башня мага (п. 4.123)
          "wandering_arcanist": ["wandering_arcanist", "wandering_arcanist_ochre"],
          "living_tome": ["living_tome", "living_tome_teal"],
-         "path_gate": ["path_gate", "path_gate_old"]}
+         "path_gate": ["path_gate", "path_gate_old"],
+         # Великий улей (п. 4.125)
+         "hive_queen": ["hive_queen"], "hive_guard": ["hive_guard"]}
 SKIP = {"creeping_slime", "slime_bubble", "slime_tendril", "mother_of_slime", "slime_daughter_caustic", "slime_daughter_mire", "slime_daughter_brood",
         "choir_silencer", "choir_herald", "choir_healer",
         "prism_jelly", "mire_lurker"}  # п. 4.101: стеклянная медуза и студенистый тинник — полупрозрачные  # голоса Хора (п. 4.85) — полупрозрачные, светятся  # девы из студня (п. 4.82) — тоже полупрозрачные
@@ -58,7 +60,7 @@ FURRY = {"frost_antler_helm", "lynx_hood", "bruin_mantle"}  # п. 4.115: мех 
 
 
 # у кого тень слабее: на ярусах сукна полная читалась кладкой и темнила лицо, на бумаге — грязью (п. 4.123)
-SOFT = {"wandering_arcanist": 0.4, "living_tome": 0.45, "path_gate": 0.7}
+SOFT = {"wandering_arcanist": 0.4, "living_tome": 0.45, "path_gate": 0.7, "hive_queen": 0.7, "hive_guard": 0.7}
 
 
 def geckolib(name):

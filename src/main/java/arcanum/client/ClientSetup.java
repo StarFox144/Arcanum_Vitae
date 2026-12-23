@@ -236,6 +236,12 @@ public final class ClientSetup {
         event.registerEntityRenderer(Reg.WEAVER_SHUTTLE.get(), net.minecraft.client.renderer.entity.NoopRenderer::new);
         event.registerEntityRenderer(Reg.WORLD_WEAVER.get(), ctx -> new BossGeoRenderer<arcanum.boss.WorldWeaver>(ctx, "world_weaver",
                 "world_weaver", 1.65f, 1.0f).translucent(e -> 0xE8FFFFFF).hideWhen(arcanum.boss.WorldWeaver::shuttleOut, "shuttle").lean(13));
+        // п. 4.125: Королева Улья (восковые щиты видны, только пока цел покров) и её стражи
+        event.registerEntityRenderer(Reg.HIVE_QUEEN.get(), ctx -> new BossGeoRenderer<arcanum.boss.HiveQueen>(ctx, "hive_queen", "hive_queen", 1.8f, 1.15f)
+                .hideWhen(e -> !e.shell(), "mantle").translucent(e -> -1).lean(10));
+        event.registerEntityRenderer(Reg.HIVE_GUARD.get(), ctx -> new BossGeoRenderer<arcanum.boss.HiveGuard>(ctx, "hive_guard", "hive_guard", 1.05f, 0.35f)
+                .translucent(e -> -1).bank(18f).jitter(0.1f));
+        event.registerEntityRenderer(Reg.HIVE_STING.get(), HiveStingRenderer::new);
         event.registerBlockEntityRenderer(Reg.AURAL_STAND_BE.get(), AuralStandRenderer::new);
         event.registerBlockEntityRenderer(Reg.GATE_BE.get(), ctx -> new GateRenderer());
         event.registerBlockEntityRenderer(Reg.PEDESTAL_BE.get(), PedestalRenderer::new);

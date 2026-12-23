@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": {
+    "item": "arcanum:hive_wax"
+  },
+  "result": {
+    "count": 1,
+    "id": "arcanum:hive_wax_stairs"
+  }
+}

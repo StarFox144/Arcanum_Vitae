@@ -13,10 +13,10 @@ public final class BossMotion {
 
     /** Сколько тиков длится гибель; ключ — имя в анимациях (у трёх дочерей и трёх голосов оно общее). */
     public static final Map<String, Integer> DEATH = Map.of("threshold_guardian", 74, "threshold_sentinel", 32, "mother_of_slime", 68,
-            "slime_daughter", 42, "choir_singer", 48, "world_weaver", 86);
+            "slime_daughter", 42, "choir_singer", 48, "world_weaver", 86, "hive_queen", 80);
     /** Сколько тиков длится появление. Привратники появляются сразу. */
     public static final Map<String, Integer> ARISE = Map.of("threshold_guardian", 66, "mother_of_slime", 60, "slime_daughter", 36,
-            "choir_singer", 44, "world_weaver", 70);
+            "choir_singer", 44, "world_weaver", 70, "hive_queen", 66);
     /** Переход контроллера к первому кадру гибели (см. BossAnims.register). */
     public static final int BLEND = 5;
 
@@ -82,7 +82,9 @@ public final class BossMotion {
             "choir_silencer", VOICE, "choir_herald", VOICE, "choir_healer", VOICE,
             "world_weaver", List.of(new Part("skirt", 0.5, 0.45, 8, 0), new Part("hem_\\d+", 0.4, 0.34, 18, 0.1), new Part("strand_\\d+", 0.36, 0.36, 17, 0.4, 0.92),
                     new Part("strandtip_\\d+", 0.34, 0.34, 22, 0.3, 0.92), new Part("sash_tail", 0.42, 0.32, 34, 0.7), new Part("loom", 0.6, 0.35, 5, 0)),
-            "threshold_guardian", List.of(new Part("chain_[rl]", 0.42, 0.2, 50, 0.92), new Part("pcrys_[abc]_[rl]", 1.0, 0.25, 4, 0)));
+            "threshold_guardian", List.of(new Part("chain_[rl]", 0.42, 0.2, 50, 0.92), new Part("pcrys_[abc]_[rl]", 1.0, 0.25, 4, 0)),
+            "hive_queen", List.of(new Part("abd1", 0.5, 0.42, 9, 0), new Part("abd2", 0.42, 0.38, 13, 0), new Part("abd3", 0.38, 0.34, 17, 0),
+                    new Part("antenna2_[rl]", 0.55, 0.24, 20, 0), new Part("collar", 0.7, 0.4, 6, 0)));
 
     public static Part part(String model, String bone) {
         for (Part p : PARTS.getOrDefault(model, List.of())) if (p.bones().matcher(bone).matches()) return p;

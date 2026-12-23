@@ -91,6 +91,10 @@ public final class BossAnims {
             Map.entry("choir_healer", new Spec(false, List.of("cast", "note", "call", "chorus", "rise", "volley", "song", "toll"), List.of("hymn"))),
             // п. 4.87: челнок, петля, полосы Основы, разрыв, рёв на смене фазы
             Map.entry("world_weaver", new Spec(false, List.of("whip", "weave", "throw", "snare", "warp", "rend", "roar", "reel", "canopy", "needles", "stagger"), List.of("spin"))),
+            // п. 4.125: Королева Улья и её стражи; страж в дыму спит
+            Map.entry("hive_queen", new Spec(true, List.of("attack", "volley", "spit", "dive", "call", "gale", "wax", "stagger", "comb", "storm", "roar"),
+                    List.of("preen", "hum"))),
+            Map.entry("hive_guard", new Spec(true, List.of("attack"), List.of("hum"), List.of("sleep"))),
             Map.entry("corrupted_beast", new Spec(true, List.of("attack", "pounce", "claw"), List.of("howl", "sniff", "snarl", "scratch"))),
             Map.entry("whisperer", new Spec(true, List.of("attack", "rake", "curse", "appear"), List.of("whisper", "beckon", "twitch"))),
             Map.entry("tumor", new Spec(false, List.of("spawn", "quiver", "lash"), List.of("gulp", "peer", "burp"), List.of("grow"))),
@@ -145,7 +149,7 @@ public final class BossAnims {
             Map.entry("golem_ether_steel", new Gait(0.68)));
 
     /** Летуны: причуды и на лету, взмахи чаще на подъёме и реже на снижении. */
-    public static final java.util.Set<String> FLYERS = java.util.Set.of("ether_moth", "void_ray", "storm_wisp", "prism_jelly", "mist_heron", "living_tome");
+    public static final java.util.Set<String> FLYERS = java.util.Set.of("ether_moth", "void_ray", "storm_wisp", "prism_jelly", "mist_heron", "living_tome", "hive_queen", "hive_guard");
     /** Отладочная сцена motion: у всех существ вместо покоя — «walk» или «run» на месте; null — как обычно. */
     @org.jetbrains.annotations.Nullable
     public static String debugMain;

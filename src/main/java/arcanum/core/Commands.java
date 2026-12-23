@@ -90,6 +90,7 @@ public final class Commands {
                                 .executes(Commands::setEther))))
                 .then(literal("boss").then(literal("threshold").executes(Commands::spawnGuardian))
                         .then(literal("mother").executes(Commands::spawnMother))
+                        .then(literal("hive").executes(Commands::spawnHiveQueen))
                         .then(literal("daughter").executes(c -> spawnDaughter(c, -1))
                                 .then(literal("caustic").executes(c -> spawnDaughter(c, 0)))
                                 .then(literal("mire").executes(c -> spawnDaughter(c, 1)))
@@ -387,6 +388,21 @@ public final class Commands {
         level.addFreshEntity(g);
         g.arise();
         ctx.getSource().sendSuccess(() -> Component.translatable("entity.arcanum.threshold_guardian"), true);
+        return 1;
+    }
+
+    /** Королева Улья на месте игрока (п. 4.125; без соты и дымарей — покров спадёт только в дыму). */
+    private static int spawnHiveQueen(com.mojang.brigadier.context.CommandContext<CommandSourceStack> ctx)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        var player = ctx.getSource().getPlayerOrException();
+        var level = player.serverLevel();
+        var q = Reg.HIVE_QUEEN.get().create(level);
+        if (q == null) return 0;
+        q.moveTo(player.getX(), player.getY(), player.getZ(), player.getYRot() + 180f, 0f);
+        q.setArena(player.blockPosition(), null);
+        level.addFreshEntity(q);
+        q.arise();
+        ctx.getSource().sendSuccess(() -> Component.translatable("entity.arcanum.hive_queen"), true);
         return 1;
     }
 

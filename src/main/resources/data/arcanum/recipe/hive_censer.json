@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "T": {
+      "item": "minecraft:terracotta"
+    },
+    "F": {
+      "item": "minecraft:campfire"
+    }
+  },
+  "pattern": [
+    "T T",
+    "TFT",
+    " T "
+  ],
+  "result": {
+    "count": 1,
+    "id": "arcanum:hive_censer"
+  }
+}

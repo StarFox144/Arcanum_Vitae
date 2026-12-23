@@ -1,0 +1,31 @@
+{
+  "tab": "arcanum:basics",
+  "position": [
+    -4,
+    8
+  ],
+  "icon": {
+    "item": "arcanum:swarm_scepter"
+  },
+  "parents": [
+    "arcanum:basics/great_hive"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "item",
+          "item": "arcanum:royal_jelly",
+          "amount": 1
+        }
+      ],
+      "pages": [
+        "arcanum:basics/hive_queen/1",
+        {
+          "entity": "arcanum:hive_queen"
+        },
+        "arcanum:basics/hive_queen/2"
+      ]
+    }
+  ]
+}

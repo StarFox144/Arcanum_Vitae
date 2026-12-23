@@ -9763,6 +9763,11 @@ def mobs():
     wanderer()
     living_tome()
     path_gate()
+    scale(1)
+    hive_blocks()
+    scale(2)
+    hive_queen()
+    hive_guard()
 
 
 # ---------- Детали к моделям устройств (веха «Арт», п. 4.38: объёмнее и детальнее) ----------
@@ -15182,6 +15187,490 @@ def main():
     manifest.write_text("# Текстуры, которые пишет tools/GenArt.py или которые он упразднил (GenAssets.java их не трогает)\n"
                         + "\n".join(sorted(set(OWNED) | set(RETIRED))) + "\n", encoding="utf-8", newline="\n")
     print(f"моделей и текстур готово; текстур: {len(set(OWNED))}")
+
+
+# ---------- п. 4.125: Королева Улья и её стража ----------
+# Не дева, а насекомое: мохнатая грудь, большое янтарное брюшко (мёд светится сквозь панцирь), жало, четыре стеклянных
+# крыла, шесть лап, фасеточные глаза под золотыми веками, усики, венец из восковых лепестков, ворот из сот, скипетр.
+
+QUEEN_FUR = [0x5A3210, 0x7C4A16, 0xA0661E, 0xC4862C, 0xE0A842, 0xF2C868, 0xFFE4A0]
+QUEEN_DARK = [0x140A08, 0x22120E, 0x341C14, 0x48281A, 0x603824, 0x7C4C30]
+QUEEN_HONEY = [0x7A3606, 0xA8520A, 0xD07412, 0xEE9A22, 0xFFBE48, 0xFFDC84, 0xFFF2C4]
+QUEEN_WAX = [0x8A6428, 0xA88038, 0xC69C4C, 0xDEB868, 0xF0D08A, 0xFAE4B0, 0xFFF4D8]
+
+
+def bug_leg(name, x, y, z, segs, role, joint, tip=None, extra=None):
+    """Лапа насекомого вниз от (x, y, z): segs — (длина, радиус сверху, радиус снизу, поворот) по звеньям; каждое звено —
+    своя кость (name_r, name2_r, name3_r) с шариком-суставом; extra(i, y0, y1) — добавки к звену, tip(y) — коготки."""
+    ys = [y]
+    for s in segs:
+        ys.append(ys[-1] - s[0])
+    child = None
+    for i in range(len(segs) - 1, -1, -1):
+        ln, r0, r1, rot = segs[i]
+        y0, y1 = ys[i], ys[i + 1]
+        boxes = loft_y([(y0, x, z, r0 * 0.85, r0 * 0.85), (y0 - ln * 0.3, x, z, r0 * 1.12, r0 * 1.12), (y0 - ln * 0.7, x, z, (r0 + r1) * 0.5, (r0 + r1) * 0.5),
+                        (y1, x, z, r1 * 0.9, r1 * 0.9)], role, k=0.021 + 0.004 * i) + sphere(x, y0, z, r0 * 1.16, joint)
+        if extra:
+            boxes += extra(i, y0, y1)
+        if tip and i == len(segs) - 1:
+            boxes += tip(y1)
+        child = GP(f"{name}{'' if i == 0 else i + 1}_r", (x, y0, z), boxes, rot=rot, children=[child] if child else [])
+    return child
+
+
+def hexplate(cx, cy, z0, z1, r, role, rim=None):
+    """Шестиугольная сотовая плитка лицом к зрителю: пять рядов, верх и низ плоские; rim — кайма за ней."""
+    out = []
+    rows = ((0.0, 1.0, 0.18), (0.18, 0.9, 0.2), (0.38, 0.79, 0.2), (0.58, 0.67, 0.2), (0.78, 0.56, 0.09))
+    for i, (a, w, h) in enumerate(rows):
+        d = 0.017 * i
+        out += [gbox((cx - r * w, cy + r * a - 0.02, z0 + d), (cx + r * w, cy + r * (a + h), z1 - d), role),
+                gbox((cx - r * w, cy - r * (a + h), z0 + d + 0.007), (cx + r * w, cy - r * a + 0.02, z1 - d - 0.007), role)] if a else \
+               [gbox((cx - r * w, cy - r * h, z0), (cx + r * w, cy + r * h, z1), role)]
+    if rim:
+        out += hexplate(cx, cy, (z0 + z1) / 2 + 0.05, z1 + 0.12, r * 1.16, rim)
+    return out
+
+
+def drop_up(x, y, z, r, h, role, k=0.7):
+    """Капля остриём вверх: круглое донце, плавно сходится — восковой лепесток венца."""
+    return loft_y([(y - r * 0.9, x, z, r * 0.55, r * 0.55 * k), (y - r * 0.35, x, z, r * 0.98, r * 0.98 * k), (y + h * 0.3, x, z, r * 0.9, r * 0.9 * k),
+                   (y + h * 0.62, x, z, r * 0.56, r * 0.56 * k), (y + h, x, z, r * 0.16, r * 0.16 * k)], role, k=0.023)
+
+
+def scepter_parts(x, y, z):
+    """Скипетр Роя: витое древко, сотовая голова-бочонок с мёдом внутри, крылышки и капля-навершие; хват — в (x, y, z)."""
+    head = (loft_y([(y + 8.2, x, z, 0.62, 0.62), (y + 9.0, x, z, 1.25, 1.25), (y + 9.5, x, z, 1.5, 1.5)], "gold", k=0.027)
+            + loft_y([(y + 9.4, x, z, 1.3, 1.3), (y + 10.3, x, z, 1.85, 1.85), (y + 12.1, x, z, 1.95, 1.95), (y + 13.2, x, z, 1.45, 1.45)], "comb", k=0.031)
+            + loft_y([(y + 13.1, x, z, 1.62, 1.62), (y + 13.7, x, z, 1.25, 1.25)], "gold", k=0.029) + drop_up(x, y + 14.5, z, 0.85, 2.4, "drop", k=1.0))
+    wing = GP("swing_r", (x - 1.2, y + 9.4, z), [gbox((x - 4.4, y + 9.4, z), (x - 1.2, y + 12.6, z), "swing")], rot=(0, 18, 0))
+    shaft = (loft_y([(y - 7.4, x, z, 0.34, 0.34), (y + 8.4, x, z, 0.42, 0.42)], "shaft", k=0.02, sub=3) + sphere(x, y - 7.6, z, 0.62, "gold")
+             + sphere(x, y - 1.4, z, 0.56, "gold") + sphere(x, y + 2.4, z, 0.56, "gold"))
+    return shaft, head, wing
+
+
+def queen_parts():
+    """Королева Улья: парит стоймя. torso (грудь) → neck → head с усиками, жвалами и венцом; collar — ворот из сотовых
+    лепестков; arm/forearm/hand — передние лапы (в правой — скипетр), mid — сложены у груди, hind — висят; wing и
+    hindwing — крылья; abd0…abd3, sting — брюшко дугой вперёд; mantle — восковые щиты фазы 2."""
+    # ---------- голова: вытянутая капля, глаза-фасетки по бокам, лобные глазки, щёки в пуху, жвалы ----------
+    eye = sphere(-2.35, 33.7, -2.75, 1.62, "facet", ry=2.25)
+    lid = GP("brow_r", (-2.3, 35.5, -4.0), loft_z([(-4.55, 35.45, 1.25, 0.3), (-3.3, 35.75, 1.55, 0.34), (-1.8, 35.7, 1.3, 0.3)], "gold", cx=-2.45, k=0.02), rot=(0, 0, 10), floating=True)
+    blink = GP("blink_r", (-2.35, 33.7, -2.75), eye, floating=True)
+    mand = GP("mand_r", (-0.95, 30.9, -3.7), sphere(-0.95, 30.7, -3.8, 0.62, "gold") + loft_y([(30.6, -1.0, -3.95, 0.42, 0.42), (29.7, -0.95, -4.2, 0.36, 0.36), (28.9, -0.62, -4.4, 0.2, 0.2)], "dark", k=0.02), rot=(0, 0, 8))
+    club = GP("antenna2_r", (-1.0, 39.6, -3.3), loft_y([(39.5, -1.0, -3.3, 0.22, 0.22), (43.0, -1.0, -3.3, 0.28, 0.28)], "dark", k=0.015, sub=2)
+              + loft_y([(42.8, -1.0, -3.3, 0.28, 0.28), (43.8, -1.0, -3.3, 0.5, 0.5), (44.6, -1.0, -3.3, 0.24, 0.24)], "gold", k=0.017), rot=(62, 0, 0))
+    ant = GP("antenna_r", (-1.0, 35.6, -3.3), sphere(-1.0, 35.7, -3.3, 0.42, "gold") + loft_y([(35.6, -1.0, -3.3, 0.26, 0.26), (39.7, -1.0, -3.3, 0.2, 0.2)], "dark", k=0.015, sub=2)
+             + sphere(-1.0, 39.65, -3.3, 0.3, "gold"), rot=(-14, 0, -26), children=[club])
+    cheek = sphere(-1.75, 31.1, -2.7, 0.95, "ruff") + sphere(-2.55, 31.9, -1.2, 1.15, "fur")
+    # венец: обруч и пять восковых лепестков с янтарём, средний выше; не зубцы и не свечи — широкие капли внахлёст
+    band = loft_y([(35.3, 0, -1.5, 2.82, 2.7), (36.1, 0, -1.5, 2.62, 2.5)], "gold", k=0.033)
+    petals = []
+    for i, (a, r, h) in enumerate(((0, 1.05, 3.1), (-42, 0.92, 2.3), (42, 0.92, 2.3), (-84, 0.78, 1.6), (84, 0.78, 1.6))):
+        px, pz = 2.45 * math.sin(math.radians(a)), -1.5 - 2.35 * math.cos(math.radians(a))
+        petals.append(GP(f"crown_{i}", (0, 36.0, -1.5), drop_up(0, 36.7, -3.85, r, h, "wax", k=0.5) + sphere(0, 36.75, -4.32, r * 0.46, "drop"), rot=(-12, -a, 0)))
+    crown = GP("crown", (0, 35.6, -1.5), band, children=petals)
+    skull = (loft_y([(36.4, 0, -1.5, 1.7, 1.6), (35.4, 0, -1.6, 2.6, 2.5), (33.8, 0, -1.7, 2.75, 2.75), (32.2, 0, -1.9, 2.35, 2.45), (30.9, 0, -2.2, 1.7, 1.9), (30.1, 0, -2.4, 1.05, 1.3)], "face", k=0.035, sub=2)
+             + sphere(0, 31.4, -3.925, 0.95, "mask") + sphere(0, 33.2, -4.15, 0.8, "mask", ry=1.5)
+             + sphere(0, 35.0, -4.05, 0.3, "drop") + sphere(-0.62, 35.35, -3.8, 0.24, "drop") + sphere(0.62, 35.35, -3.8, 0.24, "drop"))
+    head = GP("head", (0, 30.6, -0.8), skull + cheek + mirror_x(cheek), children=[blink, mirror_gp(blink, "blink_l"), lid, mirror_gp(lid, "brow_l"), crown] + side(mand) + side(ant))
+    neck = GP("neck", (0, 29.6, -0.4), loft_y([(31.4, 0, -0.9, 1.5, 1.5), (28.6, 0, -0.2, 1.8, 1.8)], "dark", k=0.03), children=[head])
+    # ---------- ворот: семь сотовых лепестков веером за головой, внахлёст ----------
+    fan = []
+    for i, a in enumerate((-78, -52, -26, 0, 26, 52, 78)):
+        r = 2.5 - 0.0035 * abs(a)
+        cy = 35.4 - 0.012 * abs(a)
+        fan.append(GP(f"collar_{i}", (0, 29.4, 2.2), hexplate(0, cy, 2.3 + 0.11 * (i % 2), 2.75 + 0.11 * (i % 2), r, "cells", rim="wax")
+                      + [gbox((-0.55, 29.6, 2.42 + 0.11 * (i % 2)), (0.55, 33.4, 2.7 + 0.11 * (i % 2)), "wax")], rot=(0, 0, a)))
+    collar = GP("collar", (0, 29.4, 2.0), rot=(-20, 0, 0), children=fan)
+    # ---------- грудь: пушистый шар, светлая опушка, спинка, перетяжка ----------
+    chest = (sphere(0, 26.0, 0.2, 4.5, "fur", ry=4.7) + sphere(0, 25.4, -1.6, 3.4, "fur") + sphere(0, 27.6, 2.2, 3.1, "fur")
+             + loft_y([(22.6, 0, 0.3, 2.9, 2.8), (21.2, 0, 0.5, 1.75, 1.7), (19.8, 0, 0.7, 1.9, 1.85)], "dark", k=0.034))
+    for i in range(9):   # опушка вокруг шеи
+        a = math.radians(-160 + 40 * i)
+        chest += sphere(3.3 * math.sin(a), 29.0 - 0.7 * math.cos(a) * 0.6, -0.1 - 2.9 * math.cos(a), 1.32 + 0.13 * (i % 2), "ruff")
+    chest += sphere(-4.3, 27.7, 0.0, 1.75, "ruff") + sphere(4.3, 27.7, 0.0, 1.75, "ruff")
+    # подвеска-сота на груди
+    chest += hexplate(0, 25.4, -5.42, -4.85, 1.15, "drop", rim="gold")
+    # ---------- лапы ----------
+    claws = lambda x, z: (lambda y: loft_y([(y + 0.1, x - 0.28, z - 0.1, 0.2, 0.24), (y - 1.1, x - 0.5, z - 0.35, 0.12, 0.15)], "dark", k=0.012)
+                          + loft_y([(y + 0.1, x + 0.28, z - 0.1, 0.2, 0.24), (y - 1.1, x + 0.5, z - 0.35, 0.12, 0.15)], "dark", k=0.012) + sphere(x, y + 0.1, z, 0.42, "gold"))
+    cuff = lambda x, z, at: (lambda i, y0, y1: sphere(x, y1 + 0.9, z, 1.12, "ruff") if i == at else [])
+    arm_segs = [(5.2, 0.78, 0.6, (-22, 0, 30)), (5.6, 0.68, 0.46, (-62, 0, -22)), (1.8, 0.5, 0.36, (-12, 0, 0))]
+    hx, hz = -4.7, -1.5
+    shaft, shead, swing = scepter_parts(hx, 27.0 - 5.2 - 5.6 - 1.5, hz - 0.2)
+    scepter = GP("scepter", (hx, 14.7, hz - 0.2), shaft, rot=(96, 0, 0), children=[GP("scepter_head", (hx, 23.2, hz - 0.2), shead, children=[swing, mirror_x_gp(swing, hx, "swing_l")])])
+    arm = bug_leg("arm", hx, 27.0, hz, arm_segs, "dark", "gold", claws(hx, hz), cuff(hx, hz, 1))
+    arm_r, arm_l = arm, mirror_gp(arm, "arm_l")
+    arm_r.children[0].children[0].children.append(scepter)
+    mid = bug_leg("mid", -3.7, 23.9, -1.9, [(4.4, 0.62, 0.48, (-46, 0, 40)), (4.6, 0.5, 0.34, (-78, 0, -58)), (1.3, 0.34, 0.26, (-20, 0, 0))], "dark", "gold", claws(-3.7, -1.9))
+    basket = lambda i, y0, y1: (sphere(-2.7, (y0 + y1) / 2 + 0.3, 0.9, 1.0, "pollen", ry=1.7) if i == 1 else [])
+    hind = bug_leg("hind", -2.7, 22.4, 0.7, [(5.4, 0.78, 0.58, (-40, 0, 44)), (6.2, 0.6, 0.42, (52, 0, -34)), (2.6, 0.42, 0.28, (24, 0, 6))], "dark", "gold", claws(-2.7, 0.7), basket)
+    # ---------- крылья: плоскости с рисунком в текстуре; передние длинные вверх-наружу, задние — вниз ----------
+    fore = GP("wing_r", (-1.9, 28.4, 3.6), [gbox((-21.9, 25.4, 3.6), (-1.9, 34.4, 3.6), "wing")], rot=(0, 22, 22))
+    back = GP("hindwing_r", (-1.9, 26.6, 3.9), [gbox((-15.9, 21.2, 3.9), (-1.9, 28.2, 3.9), "wing2")], rot=(0, 26, -10))
+    # ---------- брюшко: четыре звена дугой, снизу жало; полосы-фестоны и мёд — кистью по телу ----------
+    sting = GP("sting", (0, -0.4, 0.7), loft_y([(0.2, 0, 0.7, 0.62, 0.62), (-1.6, 0, 0.7, 0.4, 0.4), (-3.4, 0, 0.7, 0.24, 0.24), (-5.2, 0, 0.7, 0.09, 0.09)], "sting", k=0.018), rot=(-16, 0, 0))
+    abd3 = GP("abd3", (0, 4.2, 0.7), loft_y([(4.6, 0, 0.7, 3.95, 3.8), (2.6, 0, 0.7, 2.9, 2.8), (0.8, 0, 0.7, 1.6, 1.55), (-0.2, 0, 0.7, 0.8, 0.8)], "abdomen", k=0.037, sub=2), rot=(-24, 0, 0), children=[sting])
+    abd2 = GP("abd2", (0, 9.0, 0.7), loft_y([(9.4, 0, 0.7, 5.7, 5.4), (7.0, 0, 0.7, 5.2, 4.95), (4.4, 0, 0.7, 4.1, 3.95)], "abdomen", k=0.039, sub=2) + sphere(0, 9.0, 0.7, 5.3, "abdomen", ry=3.0), rot=(-22, 0, 0), children=[abd3])
+    abd1 = GP("abd1", (0, 14.0, 0.7), loft_y([(14.4, 0, 0.7, 5.75, 5.45), (12.0, 0, 0.7, 6.15, 5.85), (9.2, 0, 0.7, 5.8, 5.5)], "abdomen", k=0.041, sub=2) + sphere(0, 14.0, 0.7, 5.5, "abdomen", ry=3.0), rot=(-16, 0, 0), children=[abd2])
+    fringe = []
+    for i in range(10):
+        a = math.radians(36 * i + 18)
+        fringe += sphere(2.9 * math.sin(a), 18.9, 0.7 - 2.75 * math.cos(a), 1.15 + 0.12 * (i % 2), "fur")
+    abd0 = GP("abd0", (0, 20.2, 0.7), loft_y([(20.2, 0, 0.7, 1.9, 1.85), (18.8, 0, 0.7, 3.7, 3.5), (16.6, 0, 0.7, 5.2, 4.95), (14.2, 0, 0.7, 5.8, 5.5)], "abdomen", k=0.043, sub=2) + fringe, rot=(34, 0, 0), children=[abd1])
+    # ---------- восковой покров фазы 2: шесть больших сотовых щитов кругом ----------
+    plates = []
+    for i in range(6):
+        y = 25.5 if i % 2 else 17.5
+        plates.append(GP(f"shield_{i}", (0, y, 0.5), hexplate(0, y, -9.6, -8.9, 4.7, "shell", rim="wax"), rot=(0, 60 * i, 0), floating=True))
+    mantle = GP("mantle", (0, 22, 0.5), children=plates, floating=True)
+    torso = GP("torso", (0, 24.5, 0), chest, children=[neck, collar, arm_r, arm_l, abd0] + side(mid) + side(hind) + side(fore) + side(back))
+    return [GP("root", (0, 0, 0), children=[torso, mantle])]
+
+
+def mirror_x_gp(gp, cx, name):
+    """Зеркало части относительно плоскости x = cx (крылышки скипетра: он сам не на оси тела)."""
+    boxes = [gbox((2 * cx - hi[0], lo[1], lo[2]), (2 * cx - lo[0], hi[1], hi[2]), role, inf, not mir) for lo, hi, role, inf, mir in gp.boxes]
+    return GP(name, (2 * cx - gp.pivot[0], gp.pivot[1], gp.pivot[2]), boxes, rot=(gp.rot[0], -gp.rot[1], -gp.rot[2]))
+
+
+def hex_cells(a, b, step, ids=False):
+    """Расстояние до середины ближайшей ячейки сот (в долях шага) на плоскости (a, b); ids — ещё и случайное число ячейки."""
+    h = step * math.sqrt(3) / 2
+    row = np.round(b / h)
+    best = np.full_like(np.asarray(a, dtype=float), 9.0)
+    cid = np.zeros_like(best)
+    for dr in (-1, 0, 1):
+        r = row + dr
+        off = (np.mod(r, 2)) * step / 2
+        c = np.round((a - off) / step) * step + off
+        d = np.hypot(a - c, b - r * h) / step
+        cid = np.where(d < best, (np.sin(np.round(c / step * 2) * 12.9898 + r * 78.233) * 43758.5453) % 1, cid)
+        best = np.minimum(best, d)
+    return (best, cid) if ids else best
+
+
+def _lerp3(pal, k):
+    """Цвет из палитры по дробному номеру k (массив) — плавно."""
+    cols = np.array([rgba(c)[:3] for c in pal], dtype=float)
+    k = np.clip(k, 0, len(pal) - 1.001)
+    i = k.astype(int)
+    f = (k - i)[..., None]
+    return cols[i] * (1 - f) + cols[i + 1] * f
+
+
+def comb_paint(plane, step, wax, honey, glow=0.6, hole=0.36, alpha=255):
+    """Соты по телу: ячейки с мёдом (светятся), между ними — воск; plane(X, Y, Z) → координаты на поверхности."""
+    def brush(face, t, g, x, y, w, h, rnd):
+        if "cube" not in _CUR or _CUR["cube"].box is None:
+            return
+        K = t.k
+        X0, Y0, W, H = x * K, y * K, w * K, h * K
+        if W <= 0 or H <= 0:
+            return
+        X, Y, Z = face_xyz(face, x, y, w, h, K)
+        a, b = plane(X, Y, Z)
+        d, who = hex_cells(a, b, step, ids=True)
+        n = (np.sin(X * 12.9 + Y * 78.2 + Z * 37.7) * 43758.5) % 1
+        cell = d < hole
+        full = 0.3 + 0.7 * who                              # ячейки налиты по-разному: ровная сетка читалась решёткой
+        rgb = np.where(cell[..., None], _lerp3(honey, 1.0 + 3.4 * full - d / hole * 1.7), _lerp3(wax, 2.6 + 1.6 * np.clip((d - hole) / 0.2, 0, 1) + 0.5 * n))
+        rgb = np.where((np.abs(d - hole - 0.03) < 0.045)[..., None], _lerp3(wax, np.full_like(d, 0.6)), rgb)
+        px = np.concatenate([rgb, np.where(cell, 255.0, float(alpha))[..., None]], axis=-1)
+        t.img.paste(Image.fromarray(np.round(px).astype(np.uint8), "RGBA"), (X0, Y0))
+        if glow and np.any(cell):
+            ga = np.concatenate([rgb * (glow * full * full * np.clip(1.25 - d / hole, 0, 1))[..., None], np.where(cell, 255.0, 0.0)[..., None]], axis=-1)
+            g.img.paste(Image.fromarray(np.round(ga).astype(np.uint8), "RGBA"), (X0, Y0))
+    return brush
+
+
+def honey_abdomen(axis, bands, centre, lobes=8, drop=1.0, wide=1.5):
+    """Брюшко: янтарный панцирь, сквозь который светится мёд, и тёмные бархатные пояса с фестонами по нижнему краю —
+    лепестки внахлёст, а не полосы. axis: "y" — вдоль y (Королева), "z" — вдоль z назад (страж); bands — верх поясов."""
+    waves = _waves(77, 5.0)
+
+    def brush(face, t, g, x, y, w, h, rnd):
+        if "cube" not in _CUR or _CUR["cube"].box is None:
+            return
+        K = t.k
+        X0, Y0, W, H = x * K, y * K, w * K, h * K
+        if W <= 0 or H <= 0:
+            return
+        X, Y, Z = face_xyz(face, x, y, w, h, K)
+        s = Y if axis == "y" else -Z                       # вдоль брюшка: к концу убывает
+        th = np.arctan2(X - centre[0], -(Z - centre[1])) if axis == "y" else np.arctan2(X - centre[0], Y - centre[1])
+        lobe = np.abs(np.cos(th * lobes / 2)) ** 0.8
+        n = (np.sin(X * 12.9 + Y * 78.2 + Z * 37.7) * 43758.5) % 1
+        front = 0.5 + 0.5 * np.cos(th)                      # к зрителю мёд светлее
+        up = np.clip((bands[0] - s) / max(1.0, bands[0] - bands[-1]), 0, 1)
+        k = 2.0 + 1.1 * front + 0.9 * waves(X, Y, Z) - 0.5 * up + 0.35 * n
+        k = k + 1.1 * np.exp(-((th + 0.62) / 0.16) ** 2)     # блик по лаку слева
+        rgb, honey = _lerp3(QUEEN_HONEY, k), np.ones_like(s, dtype=bool)
+        for b in bands:
+            low = b - wide - drop * lobe
+            dark = (s <= b) & (s > low)
+            rim = (s <= low) & (s > low - 0.34)
+            v = np.clip((b - s) / (wide + drop), 0, 1)
+            rgb = np.where(dark[..., None], _lerp3(QUEEN_DARK, 2.9 - 1.5 * v + 0.7 * n + 0.8 * np.exp(-((th + 0.62) / 0.2) ** 2)), rgb)
+            rgb = np.where(rim[..., None], _lerp3(QUEEN_FUR, 4.6 + 0.8 * n), rgb)
+            honey &= ~(dark | rim)
+        px = np.concatenate([np.clip(rgb, 0, 255), np.full(rgb.shape[:2] + (1,), 255.0)], axis=-1)
+        t.img.paste(Image.fromarray(np.round(px).astype(np.uint8), "RGBA"), (X0, Y0))
+        if np.any(honey):
+            gk = (0.16 + 0.14 * front) * honey             # сильнее — перёд брюшка в зале белеет
+            ga = np.concatenate([np.clip(rgb * gk[..., None], 0, 255), np.where(honey, 255.0, 0.0)[..., None]], axis=-1)
+            g.img.paste(Image.fromarray(np.round(ga).astype(np.uint8), "RGBA"), (X0, Y0))
+    return brush
+
+
+def glass_wing(x0, x1, y0, y1, veins, plane="xy", tint=0xFFE6AE, alpha=92, dots=()):
+    """Стеклянное крыло: контур — вытянутая капля, перепонка полупрозрачная с переливом, жилки золотые, тонкие, от корня
+    веером; dots — янтарные капли у края (светятся). u — от корня к кончику, v — поперёк."""
+    waves = _waves(31, 7.0)
+
+    def brush(face, t, g, x, y, w, h, rnd):
+        if "cube" not in _CUR or _CUR["cube"].box is None:
+            return
+        K = t.k
+        X0, Y0, W, H = x * K, y * K, w * K, h * K
+        if W <= 0 or H <= 0:
+            return
+        X, Y, Z = face_xyz(face, x, y, w, h, K)
+        B = Y if plane == "xy" else Z
+        u, v = (np.abs(X) - x0) / (x1 - x0), (B - y0) / (y1 - y0)
+        if plane != "xy":
+            v = 1 - v                                       # у горизонтального крыла передний край — к −z
+        cu = np.clip(u, 0, 1)
+        close = np.sqrt(np.clip(1 - cu ** 5, 0, 1)) * np.clip(cu / 0.05, 0.35, 1)
+        top = 0.66 + 0.34 * np.sin(np.pi * np.clip(cu * 0.6 + 0.1, 0, 1)) ** 0.8 * close
+        bot = 0.66 - 0.66 * np.sin(np.pi * cu ** 0.85) ** 0.75 * close
+        inside = (u >= 0) & (u <= 1) & (v <= top) & (v >= bot)
+        L, D = x1 - x0, y1 - y0
+        px_u, px_v = u * L, v * D
+        d = np.full_like(px_u, 9.0)
+        for (ax, ay), (bx, by) in veins:
+            ax, ay, bx, by = ax * L, ay * D, bx * L, by * D
+            q = np.clip(((px_u - ax) * (bx - ax) + (px_v - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2), 0, 1)
+            d = np.minimum(d, np.hypot(px_u - ax - q * (bx - ax), px_v - ay - q * (by - ay)))
+        edge = np.minimum(top - v, v - bot) * D
+        lead = (top - v) * D < 0.75
+        vein = (d < 0.3) | lead | (edge < 0.4)
+        f = waves(X, Y, Z * 0)
+        c0, c1, c2 = (np.array(rgba(c)[:3], dtype=float) for c in (tint, 0xBFF0E0, 0xFFC0A0))
+        rgb = c0 + (c1 - c0) * np.clip(f, 0, 1)[..., None] * 0.6 + (c2 - c0) * np.clip(-f, 0, 1)[..., None] * 0.6
+        rgb = np.where(vein[..., None], _lerp3(QUEEN_WAX, np.where(lead, 4.2, 2.8 + 1.2 * (1 - cu))), rgb)
+        al = np.where(vein, 235.0, alpha + 40 * (1 - cu))
+        glow = np.zeros_like(u)
+        for (dx, dy, r) in dots:
+            m = np.hypot(px_u - dx * L, px_v - dy * D) < r
+            rgb = np.where(m[..., None], _lerp3(QUEEN_HONEY, np.full_like(u, 4.4)), rgb)
+            al, glow = np.where(m, 240.0, al), np.where(m, 0.6, glow)
+        a = np.where(inside, al, 0.0)
+        t.img.paste(Image.fromarray(np.round(np.concatenate([np.clip(rgb, 0, 255), a[..., None]], -1)).astype(np.uint8), "RGBA"), (X0, Y0))
+        glow = np.where(inside, np.maximum(glow, np.where(vein, 0.16, 0.0)), 0)
+        if np.any(glow > 0):
+            ga = np.concatenate([np.clip(rgb * glow[..., None], 0, 255), np.where(glow > 0, 255.0, 0.0)[..., None]], -1)
+            g.img.paste(Image.fromarray(np.round(ga).astype(np.uint8), "RGBA"), (X0, Y0))
+    return brush
+
+
+FORE_VEINS = [((0, 0.66), (0.52, 0.93)), ((0, 0.66), (0.98, 0.72)), ((0.1, 0.66), (0.86, 0.42)), ((0.08, 0.62), (0.58, 0.12)), ((0.05, 0.6), (0.3, 0.1)),
+              ((0.46, 0.89), (0.52, 0.68)), ((0.72, 0.9), (0.68, 0.7)), ((0.42, 0.55), (0.46, 0.27)), ((0.66, 0.68), (0.7, 0.44))]
+HIND_VEINS = [((0, 0.66), (0.95, 0.66)), ((0.05, 0.62), (0.7, 0.24)), ((0.05, 0.6), (0.36, 0.08)), ((0.5, 0.66), (0.46, 0.4))]
+
+
+def facet_eye(deep=0x2A0806, warm=0xB4380C, hi=0xFFD890):
+    """Фасеточный глаз: тёмный гранат, к низу теплее, мелкие грани чуть заметны, сверху-снаружи мягкий блик."""
+    a, b, c = (np.array(rgba(v)[:3], dtype=float) for v in (deep, warm, hi))
+
+    def fn(X, Y, Z, rgb):
+        box = _CUR["cube"].box
+        cx = -2.35 if X.mean() < 0 else 2.35
+        q = np.clip((35.4 - Y) / 4.2, 0, 1)[..., None]
+        out = a * (1 - q) + b * q
+        out = out * (1 + 0.16 * (hex_cells(Z * 1.0 + X * 0.6, Y, 0.62) < 0.32))[..., None]
+        s = np.exp(-(((Y - 34.75) / 0.62) ** 2 + ((Z + 3.95) / 0.5) ** 2))[..., None]
+        return out * (1 - s) + c * s
+    return layered(solid(deep), body_brush(fn))
+
+
+def soft_fur(pal, lo=2, hi=4, seed=5, top=None):
+    """Пух: ровная шёрстка с мягкими прядями по телу — без граней по каждому бруску; top — (y0, y1): кверху светлее."""
+    f, f2 = _waves(seed, 2.4), _waves(seed + 1, 1.1)
+
+    def fn(X, Y, Z, rgb):
+        k = lo + (hi - lo) * (0.5 + 0.34 * f(X, Y * 0.55, Z) + 0.22 * f2(X, Y * 0.4, Z))
+        if top:
+            k = k + 1.3 * (np.clip((Y - top[0]) / (top[1] - top[0]), 0, 1) - 0.5)
+        return _lerp3(pal, k)
+    return layered(solid(pal[3]), body_brush(fn))
+
+
+def queen_skin():
+    dark = layered(surface(QUEEN_DARK, 2, 4, edge=False), shade3d(lambda X, Y, Z: 1.0 + 0.16 * np.sin(Y * 1.1)))
+    gold = surface(TACK_GOLD, 2, 5, edge=False)
+    wax = layered(surface(QUEEN_WAX, 3, 5, edge=False), shade3d(lambda X, Y, Z: 0.92 + 0.012 * (Y - 28)))
+    fur = soft_fur(QUEEN_FUR, 1.6, 4.6, top=(20, 31))
+    around = lambda r, cx, cz: (lambda X, Y, Z: (np.arctan2(X - cx, -(Z - cz)) * r, Y))
+    return Skin({
+        "*": fur, "fur": fur, "ruff": soft_fur(QUEEN_FUR, 4.2, 6.0, 9), "face": soft_fur([mix(c, 0x3A1C0C, 0.28) for c in QUEEN_FUR], 2.0, 4.4, 13, top=(29.5, 36)),
+        "mask": soft_fur(QUEEN_FUR, 4.0, 5.8, 21), "dark": dark, "gold": gold, "wax": wax,
+        "facet": facet_eye(), "drop": amber_brush(QUEEN_HONEY, 0.3), "pollen": soft_fur([0xA87808, 0xC89410, 0xE4B01C, 0xF6CC38, 0xFFE264, 0xFFF29C], 1.8, 4.6, 3),
+        "cells": comb_paint(lambda X, Y, Z: (X, Y - 35.2), 2.5, QUEEN_WAX, QUEEN_HONEY, 0.45, hole=0.39),
+        "shell": comb_paint(lambda X, Y, Z: (X, Y - np.where(Y > 21.5, 25.5, 17.5)), 4.1, QUEEN_WAX, QUEEN_HONEY, 0.4, hole=0.42, alpha=225),
+        "comb": comb_paint(around(1.9, -4.7, -1.7), 1.95, QUEEN_WAX, QUEEN_HONEY, 0.7, hole=0.39),
+        "abdomen": honey_abdomen("y", (17.6, 12.9, 8.2, 3.9), (0, 0.7)),
+        "sting": layered(surface(QUEEN_DARK, 2, 4, edge=False), mark3d(lambda X, Y, Z: [(Y < -3.6, 0xFFC860, 200)])),
+        "wing": glass_wing(1.9, 21.9, 25.4, 34.4, FORE_VEINS, dots=((0.86, 0.86, 0.75), (0.8, 0.3, 0.6), (0.64, 0.2, 0.5))),
+        "wing2": glass_wing(1.9, 15.9, 21.2, 28.2, HIND_VEINS, dots=((0.86, 0.5, 0.6),)),
+        "shaft": layered(gold, mark3d(lambda X, Y, Z: [(np.sin(Y * 1.5 + np.arctan2(X + 4.7, -(Z + 1.7))) > 0.72, 0x7E541A, 0)])),
+        "swing": glass_wing(5.9, 9.1, 23.6, 27.0, [((0, 0.66), (0.95, 0.7)), ((0, 0.6), (0.6, 0.2))], alpha=150),
+    })
+
+
+HIVE_WAX_TONES = [0xB98A42, 0xD2A65A, 0xE2BC74, 0xEECF8E, 0xF7E0AC, 0xFFF2CE]
+
+
+def _comb_cells(n=16, p=8.0):
+    """Бесшовные соты: для пикселя — номер ячейки, расстояние до стенки и место внутри ячейки (−1…1)."""
+    c = [(p * i + (p / 2 if j % 2 else 0) + 2.0, p * j + 3.0) for j in range(2) for i in range(2)]
+    out = {}
+    for y in range(n):
+        for x in range(n):
+            d = sorted((math.hypot(x + 0.5 - cx - dx, y + 0.5 - cy - dy), i, x + 0.5 - cx - dx, y + 0.5 - cy - dy)
+                       for i, (cx, cy) in enumerate(c) for dx in (-n, 0, n) for dy in (-n, 0, n))
+            out[x, y] = (d[0][1], (d[1][0] - d[0][0]) / 2, d[0][2] / (p / 2), d[0][3] / (p / 2))
+    return out
+
+
+def save_raw(img, name):
+    """Готовый массив RGBA — в текстуру."""
+    out = RES / "textures" / (name + ".png")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    Image.fromarray(img, "RGBA").save(out)
+    OWNED.append(name)
+
+
+def hive_blocks():
+    """Великий улей (п. 4.125): воск, соты, сотовый светоч, пятно мёда, жало."""
+    def flow(r, N):                                  # осиная бумага: косые наплывы, изогнутые волной
+        ys, xs = np.mgrid[0:N, 0:N]
+        bend = tile_noise(r, N, 2, 2) * 6.0
+        return np.sin((ys * 2 + xs + bend * 2.6) * 2 * math.pi / N) * 0.2
+    rock_tex(5251, HIVE_WAX_TONES, (0.0, 0.1, 0.3, 0.36, 0.2, 0.04), cells=((3, 6, 0.6), (7, 12, 0.3)), grain=0.08, warp=flow).save("block/hive_wax")
+    cells = _comb_cells()
+    honey, lit = [0x6E3606, 0x92500A, 0xB86E12, 0xD88E1E, 0xF0B036, 0xFFD878], [0xE08A1C, 0xF6AE34, 0xFFCC58, 0xFFE48A, 0xFFF4BE, 0xFFFFF0]
+    for name, lamp in (("honeycomb_tiles", False), ("honeycomb_lamp", True)):
+        t = Tex(5252, k=1)
+        r = t.rnd
+        for (x, y), (i, wall, u, v) in cells.items():
+            j = (r.random() - 0.5) * 0.5
+            if wall < 0.8:                           # стенка: ровный восковой гребень
+                c = HIVE_WAX_TONES[int(max(0, min(5, round((2.6 - 0.9 * (u + v) if lamp else 3.6) + j))))]
+                c = mix(c, 0xB86A10, 0.35) if lamp else c
+            elif lamp:
+                c = lit[int(max(0, min(5, round(4.6 - 2.6 * (u * u + v * v) + j))))]
+            elif i == 2:                             # запечатанная ячейка: восковая крышечка
+                c = [0xB07A2A, 0xC48E38, 0xD6A24A, 0xE4B660, 0xF0CA7C][int(max(0, min(4, round(1.8 - 1.5 * v - 0.5 * u + j))))]
+            else:
+                c = honey[int(max(0, min(5, round((0.3 if wall < 1.5 and v < 0 else 1.9) + 1.5 * v + 0.5 * u + j))))]   # углубление: тень под верхним краем
+            t.fput(x, y, c)
+        if not lamp:
+            for i, (dx, dy) in ((0, (1, 1)), (3, (1, 1)), (1, (0, 1))):
+                cx, cy = [(2, 3), (10, 3), (6, 11), (14, 11)][i]
+                t.fput((cx + dx) % 16, (cy + dy) % 16, 0xFFF0B8)
+        t.save("block/" + name)
+    # пятно мёда: круглая лужица с неровным краем, 20×20 на листе 32×32
+    img = np.zeros((32, 32, 4), np.uint8)
+    pal = [0x9C5206, 0xC4740E, 0xE4961C, 0xF8B63A, 0xFFD676, 0xFFF6D0]
+    rr = random.Random(5253)
+    ph = [rr.uniform(0, 6.28) for _ in range(3)]
+    for y in range(20):
+        for x in range(20):
+            u, v = x + 0.5 - 10, y + 0.5 - 10
+            a, d = math.atan2(v, u), (abs(u) ** 2.2 + abs(v) ** 2.2) ** (1 / 2.2)
+            R = 9.2 + 0.4 * math.sin(3 * a + ph[0]) + 0.35 * math.sin(5 * a + ph[1]) + 0.2 * math.sin(8 * a + ph[2])
+            if d > R:
+                continue
+            e = R - d
+            k = 0.6 if e < 1.0 else (3.9 if e < 2.0 and u + v < 0 else 2.6 - 0.09 * (u + v))
+            c = pal[int(max(0, min(5, round(k))))]
+            img[y, x] = ((c >> 16) & 255, (c >> 8) & 255, c & 255, 236 if e < 1.0 else 205)
+    for x, y in ((6, 5), (7, 5), (5, 6), (13, 12), (14, 12)):
+        img[y, x] = (255, 246, 208, 240)
+    save_raw(img, "block/honey_film")
+    # жало: лист ванильной стрелы 32×32 — бок 16×5 (остриё справа), торец 5×5
+    img = np.zeros((32, 32, 4), np.uint8)
+    horn = [0x2A1206, 0x56280C, 0x8E4A14, 0xC87A24, 0xF2B04A, 0xFFE6A4]
+    for x in range(16):
+        h = 2.45 if x < 3 else 2.45 - (x - 3) * 0.15
+        for y in range(5):
+            q = y - 2
+            if abs(q) > h or (x == 0 and abs(q) > 1):
+                continue
+            k = (4.6 if x < 4 else 3.2 - 0.12 * (x - 4)) - 1.1 * q * 0.7
+            c = horn[int(max(0, min(5, round(k))))]
+            img[y, x] = ((c >> 16) & 255, (c >> 8) & 255, c & 255, 255)
+            if math.hypot(x - 2, q) <= 2.3:
+                c = horn[int(max(1, min(5, round(4.2 - 0.8 * q))))]
+                img[5 + y, x] = ((c >> 16) & 255, (c >> 8) & 255, c & 255, 255)
+    save_raw(img, "entity/hive_sting")
+
+
+def hive_queen():
+    entity_model("hive_queen", [p.epart() for p in queen_parts()], {"hive_queen": queen_skin()}, 512, 256)
+
+
+def hive_guard_parts():
+    """Страж улья: летит лёжа. body (пушистая грудь) → neck → head в восковом шлеме с гребешком; abd → sting; крылья
+    над спиной; три пары лапок поджаты."""
+    eye = sphere(-1.45, 8.5, -5.1, 1.0, "facet", ry=1.35)
+    blink = GP("blink_r", (-1.45, 8.5, -5.1), eye, floating=True)
+    ant = GP("antenna_r", (-0.7, 10.3, -5.4), loft_y([(12.9, -0.7, -5.4, 0.3, 0.3), (10.2, -0.7, -5.4, 0.18, 0.18)], "dark", k=0.015, sub=2) + sphere(-0.7, 13.0, -5.4, 0.42, "gold"), rot=(42, 0, -24))
+    mand = GP("mand_r", (-0.5, 6.7, -5.7), loft_y([(6.9, -0.55, -5.8, 0.34, 0.34), (5.9, -0.3, -6.1, 0.18, 0.18)], "dark", k=0.02), rot=(-20, 0, 10))
+    helm = (loft_y([(11.35, 0, -3.7, 0.7, 0.8), (10.95, 0, -3.8, 1.5, 1.6), (10.2, 0, -3.9, 2.05, 2.15), (9.5, 0, -3.9, 2.25, 2.35)], "wax", k=0.031, sub=2)
+            + loft_y([(9.62, 0, -3.9, 2.42, 2.5), (9.12, 0, -3.9, 2.42, 2.5)], "gold", k=0.027)
+            + loft_z([(-6.2, 10.2, 0.2, 0.3), (-5.4, 11.1, 0.34, 0.62), (-3.8, 11.75, 0.42, 0.78), (-2.2, 11.1, 0.34, 0.62), (-1.4, 10.2, 0.2, 0.3)], "drop", k=0.019))
+    head = GP("head", (0, 8.2, -2.4), sphere(0, 8.1, -4.0, 2.15, "face") + sphere(0, 7.5, -5.5, 1.0, "mask") + helm, children=[blink, mirror_gp(blink, "blink_l")] + side(ant) + side(mand))
+    neck = GP("neck", (0, 8.0, -2.0), children=[head])
+    chest = sphere(0, 8.0, 0.0, 2.95, "fur")
+    for i in range(8):                                       # опушка вокруг шеи
+        t = math.radians(45 * i + 22.5)
+        chest += sphere(1.75 * math.sin(t), 8.0 + 1.7 * math.cos(t), -2.0, 0.98 + 0.11 * (i % 2), "ruff")
+    legs = []
+    for i, (z, sx) in enumerate(((-1.5, 26), (0.1, 6), (1.6, -20))):
+        g = bug_leg(f"leg{i}", -1.5, 6.1, z, [(2.0, 0.42, 0.32, (sx, 0, 26)), (2.1, 0.32, 0.2, (38, 0, -30))], "dark", "gold")
+        g.children[0].name = f"leg{i}b_r"
+        legs += side(g)
+    wing = GP("wing_r", (-1.0, 10.6, 0.2), [gbox((-10.6, 10.6, -2.2), (-1.0, 10.6, 3.2), "wing")], rot=(0, 24, 14))
+    hind = GP("hindwing_r", (-1.0, 10.4, 1.4), [gbox((-7.8, 10.4, 0.4), (-1.0, 10.4, 4.4), "wing2")], rot=(0, 40, 6))
+    sting = GP("sting", (0, 7.4, 9.6), loft_z([(9.3, 7.4, 0.42, 0.42), (10.6, 7.4, 0.26, 0.26), (12.4, 7.4, 0.1, 0.1)], "sting", k=0.018))
+    abd = GP("abd", (0, 8.0, 2.4), loft_z([(2.0, 8.0, 1.3, 1.3), (3.0, 8.0, 2.35, 2.3), (4.8, 7.9, 3.05, 2.95), (6.6, 7.75, 2.8, 2.7), (8.4, 7.55, 1.7, 1.65), (9.6, 7.4, 0.7, 0.7)], "abdomen", k=0.029), rot=(-10, 0, 0), children=[sting])
+    body = GP("body", (0, 8.0, 0), chest, children=[neck, abd] + legs + side(wing) + side(hind))
+    return [GP("root", (0, 0, 0), children=[body])]
+
+
+def guard_eye():
+    def fn(X, Y, Z, rgb):
+        a, b, c = (np.array(rgba(v)[:3], dtype=float) for v in (0x2A0806, 0xB4380C, 0xFFD890))
+        q = np.clip((9.6 - Y) / 2.4, 0, 1)[..., None]
+        out = a * (1 - q) + b * q
+        s = np.exp(-(((Y - 9.1) / 0.42) ** 2 + ((Z + 5.75) / 0.36) ** 2))[..., None]
+        return out * (1 - s) + c * s
+    return layered(solid(0x2A0806), body_brush(fn))
+
+
+def hive_guard():
+    skin = Skin({
+        "*": soft_fur(QUEEN_FUR, 1.6, 4.4, top=(5, 11)), "fur": soft_fur(QUEEN_FUR, 1.6, 4.4, top=(5, 11)), "ruff": soft_fur(QUEEN_FUR, 4.2, 6.0, 9),
+        "face": soft_fur([mix(c, 0x3A1C0C, 0.28) for c in QUEEN_FUR], 1.6, 3.8, 13), "mask": soft_fur(QUEEN_FUR, 4.0, 5.8, 21),
+        "dark": surface(QUEEN_DARK, 2, 4, edge=False), "gold": surface(TACK_GOLD, 2, 5, edge=False), "wax": surface(QUEEN_WAX, 3, 5, edge=False),
+        "facet": guard_eye(), "drop": amber_brush(QUEEN_HONEY, 0.3), "abdomen": honey_abdomen("z", (-3.2, -5.4, -7.6), (0, 7.8), lobes=6, drop=0.6, wide=0.9),
+        "sting": surface(QUEEN_DARK, 2, 4, edge=False), "wing": glass_wing(1.0, 10.6, -2.2, 3.2, FORE_VEINS[:6], plane="xz", alpha=110),
+        "wing2": glass_wing(1.0, 7.8, 0.4, 4.4, HIND_VEINS[:3], plane="xz", alpha=110)})
+    entity_model("hive_guard", [p.epart() for p in hive_guard_parts()], {"hive_guard": skin}, 128, 128)
 
 
 if __name__ == "__main__":

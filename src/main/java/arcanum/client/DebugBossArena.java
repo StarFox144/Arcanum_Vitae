@@ -198,6 +198,7 @@ final class DebugBossArena {
             case "mother" -> "mother_of_slime";
             case "choir", "voice" -> "choir_herald";
             case "weaver" -> "world_weaver";
+            case "hive" -> "hive_queen";
             default -> "slime_daughter_mire";
         };
     }
@@ -223,7 +224,7 @@ final class DebugBossArena {
 
     private static boolean isBoss(LivingEntity e) {
         return e instanceof ThresholdGuardian g && !g.echo() || e instanceof MotherOfSlime m && !m.echo() || e instanceof SlimeDaughter
-                || e instanceof ChoirSinger s && !s.echo() || e instanceof WorldWeaver;
+                || e instanceof ChoirSinger s && !s.echo() || e instanceof WorldWeaver || e instanceof arcanum.boss.HiveQueen;
     }
 
     private static List<Mob> bosses(Minecraft mc) {
@@ -254,9 +255,14 @@ final class DebugBossArena {
         stands.clear();
         before.clear();
         sp.setGameMode(GameType.CREATIVE); // до пробуждения ядро не должно его заметить
-        ServerLevel at = name.equals("guardian") ? over : under;
+        ServerLevel at = name.equals("guardian") || name.equals("hive") ? over : under;
         switch (name) {
             case "guardian" -> threshold(over);
+            case "hive" -> { // Королева Улья (п. 4.125): улей в небе
+                center = DebugHive.raise(over, new BlockPos(6480, 232, 6400)).below();
+                lookAt = center.above();
+                stand(center, 1, new double[][]{{0, -9}, {-8, 4}, {8, 3}, {0, 9}});
+            }
             case "mother" -> {
                 center = MotherChamber.CENTER;
                 MotherChamber.ensure(under, center);
@@ -354,6 +360,7 @@ final class DebugBossArena {
         switch (name) {
             case "mother" -> use(sp, level, MotherChamber.cradle(center), Reg.BROOD_HEART.get());
             case "choir" -> use(sp, level, ChoirCathedral.lectern(center), Reg.CHOIR_BELL.get());
+            case "hive" -> use(sp, level, center, Reg.HONEY_BELL_ITEM.get());
             case "weaver" -> {
                 var told = RitualEffects.apply(RitualEffects.GREAT_RITUAL, level, WorldHeart.altarCenter(center));
                 log("great ritual: {}", told.getString());

@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "arcanum:block/hive_wax_slab"
+    },
+    "type=top": {
+      "model": "arcanum:block/hive_wax_slab_top"
+    },
+    "type=double": {
+      "model": "arcanum:block/hive_wax"
+    }
+  }
+}

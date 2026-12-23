@@ -1,0 +1,42 @@
+{
+  "tab": "arcanum:basics",
+  "position": [
+    -2,
+    8
+  ],
+  "icon": {
+    "item": "arcanum:honeycomb_lamp"
+  },
+  "parents": [
+    "arcanum:basics/far_beasts"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "scan",
+          "target": "arcanum:royal_cell"
+        }
+      ],
+      "pages": [
+        "arcanum:basics/great_hive/1",
+        "arcanum:basics/great_hive/2",
+        {
+          "entity": "arcanum:hive_guard"
+        },
+        {
+          "recipe": "arcanum:hive_wax"
+        },
+        {
+          "recipe": "arcanum:honeycomb_tiles"
+        },
+        {
+          "recipe": "arcanum:honeycomb_lamp"
+        },
+        {
+          "recipe": "arcanum:hive_censer"
+        }
+      ]
+    }
+  ]
+}

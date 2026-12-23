@@ -1150,6 +1150,130 @@ public final class FxParticles {
         }
     }
 
+    /**
+     * «Танец сот» (п. 4.125): большие шестиугольники пола наливаются мёдом от середины к краю и, налившись, выстреливают
+     * воском. Какие ячейки горят — {@link arcanum.boss.logic.HiveMath#burns}, по тем же числам, что у сервера.
+     */
+    public static final class Comb extends TextureSheetParticle {
+        private final java.util.List<double[]> cells = new java.util.ArrayList<>();
+        private final int warn;
+        /** Радиус ячейки до вершины; {@code single} — одна ячейка-метка (куда упадёт Королева), выстрел рисует сам удар. */
+        private final double full;
+        private final boolean single;
+
+        /** Метка пике: одна большая ячейка наливается за {@code warn} тиков. */
+        public Comb(ClientLevel level, net.minecraft.world.phys.Vec3 c, int warn, double radius, int rgb) {
+            this(level, c, new double[]{0, 0}, warn, radius, rgb);
+        }
+
+        private Comb(ClientLevel level, net.minecraft.world.phys.Vec3 c, double[] only, int warn, double radius, int rgb) {
+            super(level, c.x, c.y, c.z);
+            cells.add(only);
+            full = radius;
+            single = true;
+            this.warn = Math.max(1, warn);
+            start(c, radius, rgb);
+        }
+
+        public Comb(ClientLevel level, net.minecraft.world.phys.Vec3 c, int safe, int wave, int warn, double radius, int rgb) {
+            super(level, c.x, c.y, c.z);
+            full = arcanum.boss.logic.HiveMath.COMB_CELL * 0.94;
+            single = false;
+            for (int[] q : arcanum.boss.logic.HiveMath.cells(radius))
+                if (arcanum.boss.logic.HiveMath.burns(q[0], q[1], safe, wave)) cells.add(arcanum.boss.logic.HiveMath.centre(q[0], q[1]));
+            this.warn = Math.max(1, warn);
+            start(c, radius, rgb);
+        }
+
+        private void start(net.minecraft.world.phys.Vec3 c, double radius, int rgb) {
+            lifetime = warn + 8;
+            gravity = 0f;
+            hasPhysics = false;
+            xd = yd = zd = 0;
+            setColor(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f);
+            setSprite(Slash.sprite());
+            setBoundingBox(new net.minecraft.world.phys.AABB(c, c).inflate(radius + 3, 2, radius + 3));
+        }
+
+        @Override
+        public void tick() {
+            xo = x;
+            yo = y;
+            zo = z;
+            if (age++ >= lifetime) {
+                remove();
+                return;
+            }
+            double size = full * 0.85;
+            int glow = Mth.floor(rCol * 255) << 16 | Mth.floor(gCol * 255) << 8 | Mth.floor(bCol * 255);
+            if (age < warn) { // мёд пузырится — тем гуще, чем ближе удар
+                for (double[] q : cells) {
+                    if (random.nextFloat() > 0.12f + 0.4f * age / warn) continue;
+                    double a = random.nextDouble() * Mth.TWO_PI, d = Math.sqrt(random.nextDouble()) * size * age / warn;
+                    MagicLight.glow(level, glow, x + q[0] + Math.cos(a) * d, y + 0.12, z + q[1] + Math.sin(a) * d, 0, 0.03 + random.nextDouble() * 0.05, 0, 0.8f);
+                }
+            } else if (age == warn && !single) {
+                for (double[] q : cells) {
+                    net.minecraft.world.phys.Vec3 m = new net.minecraft.world.phys.Vec3(x + q[0], y + 0.1, z + q[1]);
+                    for (int i = 0; i < 9; i++) {
+                        double a = random.nextDouble() * Mth.TWO_PI, d = Math.sqrt(random.nextDouble()) * size;
+                        net.minecraft.world.phys.Vec3 p = m.add(Math.cos(a) * d, 0, Math.sin(a) * d);
+                        if (i % 3 == 0) WorldFx.spawn(level, arcanum.core.Reg.PUFF_FX.get(), 0xF6E2AC, p, new net.minecraft.world.phys.Vec3(0, 0.12 + random.nextDouble() * 0.1, 0), 1.1f);
+                        else WorldFx.spawn(level, arcanum.core.Reg.SPARK_FX.get(), i % 3 == 1 ? glow : 0xFFF0C0, p, new net.minecraft.world.phys.Vec3(0, 0.3 + random.nextDouble() * 0.45, 0), 1f);
+                    }
+                    MagicLight.glow(level, glow, m.x, m.y + 0.5, m.z, 0, 0.1, 0, 2.4f);
+                }
+                WorldFx.shake(new net.minecraft.world.phys.Vec3(x, y, z), 0.55f, 10, 26);
+            }
+        }
+
+        /** Шестиугольник остриём к северу: две трапеции. */
+        private void hex(VertexConsumer buf, double cx, double cy, double cz, double r, float uu, float vv, float cr, float cg, float cb, float al) {
+            net.minecraft.world.phys.Vec3[] p = new net.minecraft.world.phys.Vec3[6];
+            for (int i = 0; i < 6; i++) {
+                double a = Math.PI / 3 * i;
+                p[i] = new net.minecraft.world.phys.Vec3(cx + Math.sin(a) * r, cy, cz - Math.cos(a) * r);
+            }
+            strip(buf, p[0], p[1], p[2], p[3], uu, uu, vv, vv, cr, cg, cb, al);
+            strip(buf, p[3], p[4], p[5], p[0], uu, uu, vv, vv, cr, cg, cb, al);
+        }
+
+        @Override
+        public void render(VertexConsumer buf, Camera camera, float partial) {
+            float t = age + partial, k = Mth.clamp(t / warn, 0f, 1f), out = Mth.clamp((warn + 8 - t) / 8f, 0f, 1f);
+            net.minecraft.world.phys.Vec3 cam = camera.getPosition();
+            double ox = x - cam.x, oy = y - cam.y + 0.075, oz = z - cam.z;
+            float uu = (getU0() + getU1()) * 0.5f, vv = (getV0() + getV1()) * 0.5f, beat = 0.85f + 0.15f * Mth.sin(t * (0.5f + 0.6f * k));
+            boolean hot = t >= warn;
+            for (double[] q : cells) {
+                double cx = ox + q[0], cz = oz + q[1];
+                // пол улья сам медовый: сначала ячейка темнеет, и мёд в ней виден
+                hex(buf, cx, oy, cz, full, uu, vv, 0.17f, 0.05f, 0.01f, (hot ? 0.3f : Math.min(1f, t / 5f) * (0.5f + 0.12f * k)) * out);
+                hex(buf, cx, oy + 0.012, cz, full * Math.max(0.08, k * k * 0.98), uu, vv, hot ? 1f : rCol, hot ? 0.95f : gCol, hot ? 0.72f : bCol, (hot ? 0.8f : 0.5f * beat) * out);
+                for (int i = 0; i < 6; i++) {
+                    double a = Math.PI / 3 * i, b = Math.PI / 3 * (i + 1);
+                    band(buf, new net.minecraft.world.phys.Vec3(cx + Math.sin(a) * full, oy + 0.02, cz - Math.cos(a) * full),
+                            new net.minecraft.world.phys.Vec3(cx + Math.sin(b) * full, oy + 0.02, cz - Math.cos(b) * full), 0.05, uu, vv, 1f, 0.88f, 0.5f, (0.45f + 0.4f * k) * out);
+                }
+            }
+        }
+
+        @Override
+        public ParticleRenderType getRenderType() {
+            return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
+        }
+
+        @Override
+        public int getLightColor(float partialTick) {
+            return 0xF000F0;
+        }
+
+        @Override
+        public net.minecraft.world.phys.AABB getRenderBoundingBox(float partialTicks) {
+            return getBoundingBox();
+        }
+    }
+
     @FunctionalInterface
     public interface Factory {
         Particle create(ClientLevel level, double x, double y, double z, double dx, double dy, double dz, SpriteSet sprites, ColorParticleOption c);

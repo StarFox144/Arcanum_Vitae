@@ -1,1 +1,13 @@
-{ "values": ["arcanum:corrupted_leaves", "arcanum:underside_moss", "arcanum:veil_leaves", "arcanum:honey_leaves"] }
+{
+  "values": [
+    "arcanum:corrupted_leaves",
+    "arcanum:underside_moss",
+    "arcanum:veil_leaves",
+    "arcanum:honey_leaves",
+    "arcanum:hive_wax",
+    "arcanum:hive_wax_stairs",
+    "arcanum:hive_wax_slab",
+    "arcanum:honeycomb_tiles",
+    "arcanum:honeycomb_lamp"
+  ]
+}

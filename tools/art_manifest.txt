@@ -100,9 +100,13 @@ block/golem_seal_rune_send
 block/golem_seal_rune_zone
 block/golem_shell_ether_steel
 block/golem_shell_starsilver
+block/hive_wax
 block/honey_bell
 block/honey_bell_glow
+block/honey_film
 block/honey_leaves
+block/honeycomb_lamp
+block/honeycomb_tiles
 block/honeywood_log
 block/honeywood_log_top
 block/honeywood_planks
@@ -269,6 +273,11 @@ entity/grove_keeper_autumn_glow
 entity/grove_keeper_glow
 entity/grove_keeper_oak
 entity/grove_keeper_oak_glow
+entity/hive_guard
+entity/hive_guard_glow
+entity/hive_queen
+entity/hive_queen_glow
+entity/hive_sting
 entity/honey_bruin
 entity/honey_bruin_dark
 entity/honey_bruin_dark_glow
@@ -415,6 +424,8 @@ geo/starsilver_sword
 geo/starsilver_sword_glow
 geo/storm_quartz_spear
 geo/storm_quartz_spear_glow
+geo/swarm_scepter
+geo/swarm_scepter_glow
 geo/threshold_spear
 geo/threshold_spear_glow
 geo/toll_flail
@@ -622,6 +633,7 @@ item/quill
 item/raw_ash_iron
 item/ray_harness
 item/reserve_amulet
+item/royal_jelly
 item/salt
 item/shepherd_core
 item/sigil_chain_lightning
@@ -705,6 +717,7 @@ item/starsilver_sword
 item/step_ring
 item/storm_quartz
 item/storm_quartz_spear
+item/swarm_scepter
 item/terra_shard
 item/threshold_heart
 item/threshold_spear

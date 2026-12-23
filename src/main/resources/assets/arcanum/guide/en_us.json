@@ -733,6 +733,41 @@
       ]
     },
     {
+      "id": "great_hive",
+      "icon": "arcanum:honeycomb_lamp",
+      "title": "The Great Hive",
+      "content": [
+        "A wax dome in the **honey forest**. The **Queen of the Hive** sleeps inside: the first boss you can beat, even before the Threshold Guardian.",
+        {
+          "items": [
+            "arcanum:royal_cell",
+            "arcanum:hive_censer",
+            "arcanum:honey_bell",
+            "arcanum:royal_jelly",
+            "arcanum:swarm_scepter"
+          ]
+        },
+        "**Starting the fight.** Use a **honey bell** on the Royal Cell in the middle of the hall. Honey bells grow in the forest nearby and lie in the storerooms of the hive. Bring some milk: her stings are poisonous.",
+        {
+          "h": "Attacks"
+        },
+        "**Stings** fly in a fan, **honey globs** leave sticky patches on the floor. A large cell darkens on the floor before a **dive**: step out of it and jump over the wave. The **gale** of her wings pins you to the walls, so hide behind an amber pillar.",
+        "**Comb dance.** Floor cells darken, fill with honey and burst when full. A neighbouring cell is always safe: step where the floor still looks normal. Below a quarter of her health the safe cells fill up next, so step again.",
+        "**Swarm storm** (below a quarter). A ring of bees closes in on the middle. Stay inside it, and when the Queen takes off, run away from the middle.",
+        {
+          "h": "Smokers"
+        },
+        "Below 60% health the Queen wraps herself in a **wax shell** and takes four times less damage. Touch a smoker by the wall and lure her into the smoke. The shell melts, she falls, and for four seconds your hits are half again as strong. Hive guards fall asleep in the smoke.",
+        {
+          "h": "Reward"
+        },
+        "The **Scepter of the Swarm** and two or three portions of **royal jelly**: Regeneration and Absorption. A portion poured into the empty cell seals it, and the Queen can be woken again.",
+        {
+          "tip": "The Map of Visions shows hives too. More players make the Queen tougher."
+        }
+      ]
+    },
+    {
       "id": "threshold",
       "icon": "arcanum:threshold_heart",
       "title": "Gates and the Guardian of the Threshold",

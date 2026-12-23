@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "phase=ready": {
+      "model": "arcanum:block/hive_censer"
+    },
+    "phase=smoking": {
+      "model": "arcanum:block/hive_censer_smoking"
+    },
+    "phase=ash": {
+      "model": "arcanum:block/hive_censer_ash"
+    }
+  }
+}

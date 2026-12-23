@@ -85,13 +85,13 @@ public final class WorldFx {
                 for (int i = 0; i < 28 * s; i++) {
                     double a = r.nextDouble() * Mth.TWO_PI, d0 = 0.6 + r.nextDouble() * 2.4;
                     Vec3 out = new Vec3(Math.cos(a), 0, Math.sin(a));
-                    spawn(level, Reg.PUFF_FX.get(), 0x5E5866, ground.add(out.scale(d0)), out.scale(0.08 + r.nextDouble() * 0.1).add(0, 0.03, 0));
+                    spawn(level, Reg.PUFF_FX.get(), SpellFx.dust(c, 0x5E5866), ground.add(out.scale(d0)), out.scale(0.08 + r.nextDouble() * 0.1).add(0, 0.03, 0));
                 }
                 for (int i = 0; i < 16 * s; i++) spawn(level, Reg.SPARK_FX.get(), c, ground.add(jitter(r, 1.2)), new Vec3(0, 0.3 + r.nextDouble() * 0.3, 0).add(jitter(r, 0.12)));
                 shake(at, 0.85f * s, 7, 26);
             }
             case DUST -> {
-                for (int i = 0; i < 12; i++) spawn(level, Reg.PUFF_FX.get(), 0x5E5866, at.add(jitter(r, 0.6)).add(0, 0.1, 0), jitter(r, 0.08).add(0, 0.02, 0));
+                for (int i = 0; i < 12; i++) spawn(level, Reg.PUFF_FX.get(), SpellFx.dust(c, 0x5E5866), at.add(jitter(r, 0.6)).add(0, 0.1, 0), jitter(r, 0.08).add(0, 0.02, 0));
                 shake(at, 0.3f * s, 4, 14);
             }
             case BEAM -> {

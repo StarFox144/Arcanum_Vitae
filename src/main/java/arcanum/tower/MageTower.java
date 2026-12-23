@@ -49,7 +49,7 @@ public final class MageTower {
                 // биом дешевле рельефа: чужие места отпадают сразу (карта арканиста ищет башню по сотням чанков)
                 if (!ctx.validBiome().test(ctx.biomeSource().getNoiseBiome(QuartPos.fromBlock(x), QuartPos.fromBlock(ctx.chunkGenerator().getSeaLevel() + 12),
                         QuartPos.fromBlock(z), ctx.randomState().sampler()))) continue;
-                int floor = ground(ctx, x, z);
+                int floor = ground(ctx, x, z, 6, SPREAD);
                 if (floor == BuildMath.NO_GROUND || floor + TowerPlan.ABOVE >= ctx.heightAccessor().getMaxBuildHeight()) continue;
                 BlockPos center = new BlockPos(x, floor, z);
                 Holder<Biome> biome = ctx.biomeSource().getNoiseBiome(QuartPos.fromBlock(x), QuartPos.fromBlock(floor + 2), QuartPos.fromBlock(z), ctx.randomState().sampler());
@@ -61,34 +61,34 @@ public final class MageTower {
             return Optional.empty();
         }
 
-        /** 25 точек участка (шаг 6): сперва середина и углы — на склоне и в воде они отказывают первыми. */
-        private static final int[][] SAMPLES = samples();
-
-        private static int[][] samples() {
-            int[][] out = new int[25][];
-            for (int i = 0; i < 25; i++) out[i] = new int[]{i / 5 - 2, i % 5 - 2};
-            java.util.Arrays.sort(out, java.util.Comparator.comparingInt(c -> c[0] == 0 && c[1] == 0 ? 0 : Math.abs(c[0] * c[1]) == 4 ? 1 : 2));
-            return out;
-        }
-
-        /** Пол по точкам участка: суша выше моря (вода стоит ровно на его уровне), без обрывов. */
-        private static int ground(GenerationContext ctx, int x, int z) {
-            int[] h = new int[SAMPLES.length];
-            int lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE, sea = ctx.chunkGenerator().getSeaLevel() - 1;
-            for (int i = 0; i < h.length; i++) {
-                h[i] = ctx.chunkGenerator().getFirstOccupiedHeight(x + SAMPLES[i][0] * 6, z + SAMPLES[i][1] * 6, Heightmap.Types.WORLD_SURFACE_WG,
-                        ctx.heightAccessor(), ctx.randomState());
-                lo = Math.min(lo, h[i]);
-                hi = Math.max(hi, h[i]);
-                if (lo <= sea || hi - lo > SPREAD) return BuildMath.NO_GROUND;
-            }
-            return BuildMath.floor(h, SPREAD, sea);
-        }
-
         @Override
         public StructureType<?> type() {
             return Reg.MAGE_TOWER_STRUCTURE.get();
         }
+    }
+
+    /** 25 точек участка (в шагах): сперва середина и углы — на склоне и в воде они отказывают первыми. */
+    private static final int[][] SAMPLES = samples();
+
+    private static int[][] samples() {
+        int[][] out = new int[25][];
+        for (int i = 0; i < 25; i++) out[i] = new int[]{i / 5 - 2, i % 5 - 2};
+        java.util.Arrays.sort(out, java.util.Comparator.comparingInt(c -> c[0] == 0 && c[1] == 0 ? 0 : Math.abs(c[0] * c[1]) == 4 ? 1 : 2));
+        return out;
+    }
+
+    /** Пол по 25 точкам участка с шагом {@code step}: суша выше моря (вода стоит ровно на его уровне), без обрывов. Для башни и улья (п. 4.125). */
+    public static int ground(Structure.GenerationContext ctx, int x, int z, int step, int spread) {
+        int[] h = new int[SAMPLES.length];
+        int lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE, sea = ctx.chunkGenerator().getSeaLevel() - 1;
+        for (int i = 0; i < h.length; i++) {
+            h[i] = ctx.chunkGenerator().getFirstOccupiedHeight(x + SAMPLES[i][0] * step, z + SAMPLES[i][1] * step, Heightmap.Types.WORLD_SURFACE_WG,
+                    ctx.heightAccessor(), ctx.randomState());
+            lo = Math.min(lo, h[i]);
+            hi = Math.max(hi, h[i]);
+            if (lo <= sea || hi - lo > spread) return BuildMath.NO_GROUND;
+        }
+        return BuildMath.floor(h, spread, sea);
     }
 
     /** Материалы башни по биому: пески, снега, остальное — каменный кирпич со мхом. */

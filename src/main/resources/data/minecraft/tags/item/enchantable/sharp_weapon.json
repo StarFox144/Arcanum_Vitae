@@ -1,1 +1,11 @@
-{ "replace": false, "values": ["arcanum:storm_quartz_spear", "arcanum:ash_iron_hammer", "arcanum:threshold_spear", "arcanum:jelly_whip", "arcanum:toll_flail"] }
+{
+  "replace": false,
+  "values": [
+    "arcanum:storm_quartz_spear",
+    "arcanum:ash_iron_hammer",
+    "arcanum:threshold_spear",
+    "arcanum:jelly_whip",
+    "arcanum:toll_flail",
+    "arcanum:swarm_scepter"
+  ]
+}

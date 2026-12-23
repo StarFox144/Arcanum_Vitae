@@ -1,0 +1,72 @@
+{
+  "variants": {
+    "layer=0": [
+      {
+        "model": "arcanum:block/honey_film_0"
+      },
+      {
+        "model": "arcanum:block/honey_film_0",
+        "y": 90
+      },
+      {
+        "model": "arcanum:block/honey_film_0",
+        "y": 180
+      },
+      {
+        "model": "arcanum:block/honey_film_0",
+        "y": 270
+      }
+    ],
+    "layer=1": [
+      {
+        "model": "arcanum:block/honey_film_1"
+      },
+      {
+        "model": "arcanum:block/honey_film_1",
+        "y": 90
+      },
+      {
+        "model": "arcanum:block/honey_film_1",
+        "y": 180
+      },
+      {
+        "model": "arcanum:block/honey_film_1",
+        "y": 270
+      }
+    ],
+    "layer=2": [
+      {
+        "model": "arcanum:block/honey_film_2"
+      },
+      {
+        "model": "arcanum:block/honey_film_2",
+        "y": 90
+      },
+      {
+        "model": "arcanum:block/honey_film_2",
+        "y": 180
+      },
+      {
+        "model": "arcanum:block/honey_film_2",
+        "y": 270
+      }
+    ],
+    "layer=3": [
+      {
+        "model": "arcanum:block/honey_film_3"
+      },
+      {
+        "model": "arcanum:block/honey_film_3",
+        "y": 90
+      },
+      {
+        "model": "arcanum:block/honey_film_3",
+        "y": 180
+      },
+      {
+        "model": "arcanum:block/honey_film_3",
+        "y": 270
+      }
+    ]
+  }
+}

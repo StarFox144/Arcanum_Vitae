@@ -1,0 +1,12 @@
+{
+  "type": "arcanum:great_hive",
+  "biomes": "#arcanum:has_great_hive",
+  "step": "surface_structures",
+  "terrain_adaptation": "beard_thin",
+  "spawn_overrides": {
+    "monster": {
+      "bounding_box": "full",
+      "spawns": []
+    }
+  }
+}

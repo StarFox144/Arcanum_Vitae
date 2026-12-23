@@ -72,7 +72,8 @@ import software.bernie.geckolib.util.GeckoLibUtil;
  *   <li>Набатный кистень (Безмолвный Хор) — колокол на цепи, тяжёлый; удар звенит и глушит (Слабость); зажать
  *       и отпустить — набат: звуковое кольцо на 7 блоков бьёт и отбрасывает врагов, отбивает летящие снаряды;</li>
  *   <li>Игла Ткача (Ткач Миров) — быстрая рапира; третий укол подряд по одной цели затягивает петлю (держит 2 с);
- *       ПКМ — стежок: рывок по нити на 8 блоков, все на пути ранены и связаны.</li>
+ *       ПКМ — стежок: рывок по нити на 8 блоков, все на пути ранены и связаны;</li>
+ *   <li>Скипетр Роя (Королева Улья, п. 4.125) — булава, удар вязнет в меду; ПКМ — три пчелы летят к цели, жалят и исчезают.</li>
  * </ul>
  */
 @EventBusSubscriber(modid = ArcanumMod.ID)
@@ -87,6 +88,9 @@ public final class BossTrophies {
             () -> Ingredient.of(Reg.SILENT_SHARD.get()));
     public static final Tier WEAVER = new SimpleTier(BlockTags.INCORRECT_FOR_NETHERITE_TOOL, 1800, 8f, 3f, 20,
             () -> Ingredient.of(Reg.WORLD_THREAD.get()));
+
+    /** Скипетр Королевы Улья слабее трофеев Изнанки: её можно победить раньше Стража Порога. */
+    public static final Tier HIVE = new SimpleTier(BlockTags.INCORRECT_FOR_DIAMOND_TOOL, 1200, 7f, 3f, 18, () -> Ingredient.of(Reg.ROYAL_JELLY.get()));
 
     /** Цвета хозяев: фиолет Врат, розовый студень Матери, бледное золото колокола, золотая нить Ткача. */
     public static final int VIOLET = 0xB070F0, PINK = 0xFF8CD0, BELL = 0xF4DC9A, GOLD = 0xF8D860;
@@ -106,6 +110,12 @@ public final class BossTrophies {
     public static final int STITCH_COOLDOWN = 120, STITCH_HITS = 3, STITCH_WINDOW = 60, SNARE_TICKS = 40;
     public static final double STITCH_RANGE = 8;
     public static final float STITCH_DAMAGE = 8f;
+
+    public static final int BEES = 3, BEE_LIFE = 160, SWARM_COOLDOWN = 200;
+    public static final double SWARM_RANGE = 16;
+    public static final float BEE_STING = 4f;
+    /** Метка пчёл скипетра: живут {@link #BEE_LIFE} тиков и не переживают выгрузку мира. */
+    public static final String SWARM_TAG = "arcanum_swarm";
 
     private static void tooltip(List<Component> tooltip, String key) {
         tooltip.add(Component.translatable("tooltip.arcanum." + key).withStyle(ChatFormatting.GRAY));
@@ -533,6 +543,128 @@ public final class BossTrophies {
         public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
             tooltip(tooltip, "needle_rapier");
         }
+    }
+
+    // ---------------------------------------------------------------- Скипетр Роя (п. 4.125)
+
+    public static class SwarmScepter extends TieredItem implements Weapons.Geo {
+        private final AnimatableInstanceCache geoCache = GeckoLibUtil.createInstanceCache(this);
+
+        /** Урон 8, скорость 1,1, досягаемость +0,5. */
+        public SwarmScepter(Properties properties) {
+            super(HIVE, properties.attributes(attributes(8.0, 1.1, 0.5, 0)));
+        }
+
+        @Override
+        public AnimatableInstanceCache getAnimatableInstanceCache() {
+            return geoCache;
+        }
+
+        @Override
+        public boolean canAttackBlock(BlockState state, Level level, BlockPos pos, Player player) {
+            return !player.isCreative();
+        }
+
+        @Override
+        public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+            ItemStack stack = player.getItemInHand(hand);
+            if (player.getCooldowns().isOnCooldown(this)) return InteractionResultHolder.fail(stack);
+            if (level instanceof ServerLevel server) {
+                if (swarm(server, player).isEmpty()) { // некого жалить — заряд цел
+                    player.displayClientMessage(Component.translatable("message.arcanum.scepter_idle"), true);
+                    return InteractionResultHolder.fail(stack);
+                }
+                player.getCooldowns().addCooldown(this, SWARM_COOLDOWN);
+                stack.hurtAndBreak(2, player, LivingEntity.getSlotForHand(hand));
+                player.awardStat(Stats.ITEM_USED.get(this));
+                player.swing(hand, true);
+            }
+            return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
+        }
+
+        @Override
+        public boolean hurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {
+            return true;
+        }
+
+        @Override
+        public void postHurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {
+            stack.hurtAndBreak(1, attacker, EquipmentSlot.MAINHAND);
+            target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, STICKY_TICKS, 1), attacker);
+            if (target.level() instanceof ServerLevel level) {
+                Fx.send(level, Fx.Kind.SPLASH, target.position().add(0, target.getBbHeight() * 0.6, 0), arcanum.boss.HiveQueen.HONEY, 0.45f);
+                level.playSound(null, target.blockPosition(), SoundEvents.HONEY_BLOCK_HIT, SoundSource.PLAYERS, 1f, 1.1f);
+            }
+        }
+
+        @Override
+        public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+            tooltip(tooltip, "swarm_scepter");
+        }
+    }
+
+    /** Кого пошлёт рой: первый враг на линии взгляда, иначе ближайший к ней в {@link #SWARM_RANGE} блоках. */
+    @org.jetbrains.annotations.Nullable
+    private static LivingEntity prey(ServerLevel level, Player p) {
+        Vec3 eye = p.getEyePosition(), look = p.getLookAngle();
+        LivingEntity best = null;
+        double score = Double.MAX_VALUE;
+        for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(SWARM_RANGE),
+                e -> Weapons.fair(p, e) && !(e instanceof net.minecraft.world.entity.animal.Bee) && p.hasLineOfSight(e))) {
+            Vec3 d = e.position().add(0, e.getBbHeight() * 0.5, 0).subtract(eye);
+            double len = d.length(), cos = len < 1e-3 ? 1 : d.dot(look) / len;
+            if (len > SWARM_RANGE || cos < 0.7) continue;
+            double s = len * (1.3 - cos) + (e instanceof net.minecraft.world.entity.monster.Enemy ? 0 : 4);
+            if (s < score) {
+                score = s;
+                best = e;
+            }
+        }
+        return best;
+    }
+
+    /** Три пчелы вылетают из скипетра к цели; каждая жалит раз и пропадает, самое позднее через {@link #BEE_LIFE} тиков. */
+    public static List<net.minecraft.world.entity.animal.Bee> swarm(ServerLevel level, Player p) {
+        List<net.minecraft.world.entity.animal.Bee> out = new ArrayList<>();
+        LivingEntity target = prey(level, p);
+        if (target == null) return out;
+        Vec3 from = p.getEyePosition().add(p.getLookAngle().scale(1.1));
+        for (int i = 0; i < BEES; i++) {
+            net.minecraft.world.entity.animal.Bee bee = net.minecraft.world.entity.EntityType.BEE.create(level);
+            if (bee == null) break;
+            double a = Mth.TWO_PI * i / BEES;
+            bee.moveTo(from.x + Math.cos(a) * 0.5, from.y + 0.2 * i, from.z + Math.sin(a) * 0.5, p.getYRot(), 0);
+            bee.addTag(SWARM_TAG);
+            bee.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(BEE_STING);
+            bee.getAttribute(Attributes.FLYING_SPEED).setBaseValue(1.0);
+            bee.setPersistentAngerTarget(target.getUUID());
+            bee.setRemainingPersistentAngerTime(BEE_LIFE);
+            bee.setTarget(target);
+            level.addFreshEntity(bee);
+            out.add(bee);
+            later(level, BEE_LIFE, () -> vanish(level, bee));
+        }
+        Fx.send(level, Fx.Kind.CHORD, from, arcanum.boss.HiveQueen.HONEY, 0.8f);
+        level.playSound(null, p.blockPosition(), Reg.sfx("item.swarm_scepter.call"), SoundSource.PLAYERS, 1.2f, 1f);
+        return out;
+    }
+
+    private static void vanish(ServerLevel level, Entity bee) {
+        if (bee.isRemoved()) return;
+        for (int i = 0; i < 4; i++) level.sendParticles(Fx.mote(arcanum.boss.HiveQueen.HONEY, 0.8f), bee.getX(), bee.getY() + 0.3, bee.getZ(), 1, 0.2, 0.2, 0.2, 0.02);
+        bee.discard();
+    }
+
+    /** Ужалила — и пропала (умирающие потом пчёлы не нужны); из сохранения пчёлы скипетра не возвращаются. */
+    @SubscribeEvent
+    static void onBeeTick(net.neoforged.neoforge.event.tick.EntityTickEvent.Post event) {
+        if (event.getEntity() instanceof net.minecraft.world.entity.animal.Bee bee && bee.level() instanceof ServerLevel level && bee.getTags().contains(SWARM_TAG)
+                && (bee.hasStung() || bee.getTarget() == null && bee.tickCount > 10 || bee.tickCount > BEE_LIFE)) vanish(level, bee);
+    }
+
+    @SubscribeEvent
+    static void onBeeLoad(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent event) {
+        if (event.loadedFromDisk() && event.getEntity().getTags().contains(SWARM_TAG)) event.setCanceled(true);
     }
 
     /** Ещё один укол по цели: третий подряд (без пауз дольше {@link #STITCH_WINDOW}) — true, счёт начинается заново. */

@@ -438,6 +438,19 @@ def quicksilver():
     return dict(objs=[O(pool, m, (0, 0, 0), (10, 0, 0)), O(ell(1.75, 2.0, 1.75), m, (-0.7, 4.4, 0.4)), O(sphere(1.25), m, (4.3, 0.2, 1)), O(sphere(0.75), m, (3.0, 3.0, 1)), O(sphere(0.6), m, (-4.6, 0.6, 1))])
 
 
+@icon("royal_jelly", shiny=True)
+def royal_jelly():
+    """Царское молочко: восковая чаша-маточник с наплывами, внутри перламутровый студень, капля через край."""
+    wax = Mat((0x5E2E04, 0xA05C0C, 0xD0881C, 0xF0B038, 0xFFD46A, 0xFFF4C0), spec=0.35, gloss=10, trans=0.25, amb=0.2)
+    jelly = Mat((0xB88A5C, 0xE8C69C, 0xF8E4C4, 0xFFF4E0, 0xFFFCF4, 0xFFFFFF), spec=0.8, gloss=16, trans=0.3, amb=0.34)
+    six = lambda r: hull([((math.cos(math.radians(a)), -0.16, math.sin(math.radians(a))), r) for a in range(0, 360, 60)] + [((0, 1, 0), 3.0), ((0, -1, 0), 4.6)])
+    cup = cut(six(5.3), at(six(4.35), (0, 2.2, 0)))
+    top = inter(melt(1.2, at(ell(5.0, 1.5, 5.0), (0, 1.5, 0)), at(ell(2.0, 1.0, 1.7), (-1.2, 2.7, 0.4))), six(4.6))
+    drip = melt(0.9, at(ell(1.2, 1.1, 1.2), (1.6, 2.7, 4.6)), at(ell(1.0, 1.9, 0.8), (1.7, 0.8, 5.6)), at(sphere(1.15), (1.75, -1.3, 5.2)))
+    pose = (38, 16, -6)
+    return dict(objs=[O(cup, wax, (0, 0, 0), pose), O(top, jelly, (0, 0, 0), pose), O(drip, jelly, (0, 0, 0), pose)], edge=0.9)
+
+
 @icon("amber", shiny=True)
 def amber():
     m = Mat((0x4E2202, 0x8E4206, 0xC0680C, 0xE8921A, 0xFFBE46, 0xFFF2B8), spec=0.7, gloss=10, trans=0.5, amb=0.16)

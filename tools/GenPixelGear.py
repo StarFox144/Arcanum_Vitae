@@ -351,6 +351,7 @@ BLADE_MAGIC = {
     "threshold_spear": ((0xE0B8FF, 0xCEC8DA), {}, both(ring(23, 7.4, 3, 1.2, -1, 0.9), sparks([(30, 3), (35, -3)], 1.0, 4)), 6.0),
     "jelly_whip": ((0xFF9CD8, 0xB4FFE8), {}, sparks([(16, 3), (22, -2)], 1.1, -4), 4.0),
     "toll_flail": ((0xFFF6C8, 0xFFE27A), {}, sparks([(17, -9), (21, -5)], 0.9, 4), 4.0),
+    "swarm_scepter": ((0xFFE08A, 0x5A340C), {}, both(ring(21, 9.4, 4, 1.0, 2, 1.0), sparks([(26, 4), (18, -6)], 0.9, -4)), 3.0),
     "needle_rapier": ((0xD8B0FF, 0xFFF0B0), {}, both(lambda g, b, L: thread(g, b, L), sparks([(16, 2), (22, -1.6), (27, 1.4)], 0.8, 4)), 6.0),
 }
 
@@ -505,7 +506,13 @@ def build_bow(name, a):
     item_json(name, {view: {"rotation": r, "translation": t, "scale": [s] * 3} for view, (r, t, s) in A.VANILLA_BOW.items()})
 
 
+# широкие навершия у самой камеры закрывают обзор: от первого лица такие — меньше (рукоять остаётся в кулаке)
+FIRST_PERSON = {"swarm_scepter": 0.7}
+
+
 def item_json(name, display):
+    if name in FIRST_PERSON:
+        display = {k: {**v, "scale": [round(a * FIRST_PERSON[name], 4) for a in v["scale"]]} if k.startswith("firstperson") else v for k, v in display.items()}
     (RES / "models" / "item" / f"{name}.json").write_text(json.dumps({
         "loader": "neoforge:separate_transforms", "gui_light": "front",
         "base": {"parent": "minecraft:builtin/entity", "textures": {"particle": f"arcanum:item/{name}"}, "display": display},

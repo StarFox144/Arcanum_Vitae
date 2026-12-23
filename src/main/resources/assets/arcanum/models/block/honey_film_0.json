@@ -1,0 +1,34 @@
+{
+  "render_type": "minecraft:translucent",
+  "ambientocclusion": false,
+  "textures": {
+    "film": "arcanum:block/honey_film",
+    "particle": "arcanum:block/honey_film"
+  },
+  "elements": [
+    {
+      "from": [
+        -2,
+        0,
+        -2
+      ],
+      "to": [
+        18,
+        0.3,
+        18
+      ],
+      "shade": false,
+      "faces": {
+        "up": {
+          "uv": [
+            0,
+            0,
+            10,
+            10
+          ],
+          "texture": "#film"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "sealed=true": {
+      "model": "arcanum:block/royal_cell"
+    },
+    "sealed=false": {
+      "model": "arcanum:block/royal_cell_open"
+    }
+  }
+}
