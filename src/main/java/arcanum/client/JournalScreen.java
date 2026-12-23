@@ -105,15 +105,14 @@ public class JournalScreen extends Screen {
             for (ResourceLocation t : tabs) {
                 Component label = Component.translatable("research.tab." + t.getNamespace() + "." + t.getPath());
                 int w = font.width(label) + 14;
-                Button b = Button.builder(label, btn -> {
+                PaperButton b = new PaperButton(Button.builder(label, btn -> {
                     tab = t;
                     lastTab = t;
                     panX = 0;
                     panY = 0;
                     turn(1);
                     rebuildWidgets();
-                }).bounds(x, top - 22, w, 20).build(PaperButton::new);
-                b.active = !t.equals(tab);
+                }).bounds(x, top - 22, w, 20)).selected(t.equals(tab));
                 addRenderableWidget(b);
                 x += w + 2;
             }
@@ -189,6 +188,7 @@ public class JournalScreen extends Screen {
         else renderEntry(g, pages = new RecipePages(mouseX, mouseY, inPanel(mouseX, mouseY)));
         g.pose().popPose();
         g.disableScissor();
+        if (openEntry != null) PaperUi.edges(g, left, top, panelW, panelH, 5, scroll > 0, contentHeight - scroll > panelH);
         if (pages != null && pages.tooltip != null) g.renderComponentTooltip(font, pages.tooltip, mouseX, mouseY);
         if (openEntry == null) renderFooter(g);
     }
@@ -212,15 +212,13 @@ public class JournalScreen extends Screen {
     private void renderCanvas(GuiGraphics g, int mouseX, int mouseY) {
         List<ResearchEntry> list = visibleEntries();
         Map<ResourceLocation, ResearchEntry> all = entries();
-        // Связи «родитель → потомок» ломаной из двух отрезков.
+        // Связи «родитель → потомок»: путь пером со скруглённым углом; изученные — золотом, доступные — с бегущей искрой.
         for (ResearchEntry e : list) {
+            State state = ResearchLogic.state(e, knowledge(), minecraft.player);
             for (ResourceLocation parentId : e.parents()) {
                 ResearchEntry p = all.get(parentId);
-                if (p == null || !p.tab().equals(tab)) continue;
-                int x1 = nodeX(p) + NODE / 2, y1 = nodeY(p) + NODE / 2;
-                int x2 = nodeX(e) + NODE / 2, y2 = nodeY(e) + NODE / 2;
-                g.hLine(Math.min(x1, x2), Math.max(x1, x2), y1, COL_INK_SOFT);
-                g.vLine(x2, Math.min(y1, y2), Math.max(y1, y2), COL_INK_SOFT);
+                if (p == null || !list.contains(p)) continue; // скрытый родитель: линия шла бы из пустоты
+                link(g, nodeX(p) + NODE / 2f, nodeY(p) + NODE / 2f, nodeX(e) + NODE / 2f, nodeY(e) + NODE / 2f, state, e.x() * 0.31f + e.y() * 0.17f);
             }
         }
         ResearchEntry hovered = null;
@@ -268,6 +266,24 @@ public class JournalScreen extends Screen {
         }
     }
 
+    /** Связь двух записей. shift — сдвиг искры, чтобы соседние связи мигали не в такт. */
+    private static void link(GuiGraphics g, float x0, float y0, float x1, float y1, State state, float shift) {
+        float[] path = UiShapes.elbow(x0, y0, x1, y1, 18f);
+        if (state == State.DONE) {
+            UiShapes.line(g, path, 2.6f, 0xFF4A3216);
+            UiShapes.line(g, path, 1.3f, 0xFFD8A83C);
+        } else if (state == State.AVAILABLE) {
+            UiShapes.line(g, path, 1.8f, COL_INK);
+            float t = net.minecraft.util.Mth.frac((net.minecraft.Util.getMillis() % 600_000L) / 2400f + shift);
+            float a = net.minecraft.util.Mth.sin(t * net.minecraft.util.Mth.PI);
+            float[] at = UiShapes.along(path, t);
+            UiShapes.dot(g, at[0], at[1], 4.2f, UiShapes.alpha(0xE8A82C, 0.35f * a));
+            UiShapes.dot(g, at[0], at[1], 1.7f, UiShapes.alpha(0xFFF0B0, a));
+        } else {
+            UiShapes.line(g, path, 1.2f, 0x90806A4C);
+        }
+    }
+
     private void renderFooter(GuiGraphics g) {
         PlayerKnowledge k = knowledge();
         Component text = Component.translatable("gui.arcanum.points",
@@ -279,7 +295,7 @@ public class JournalScreen extends Screen {
             Component warp = Component.translatable("gui.arcanum.warp", w.total(), w.temporary, w.sticky, w.permanent);
             int wx = left + panelW - font.width(warp);
             g.drawString(font, warp, wx, top + panelH + 7, 0xFFC090F0, true);
-            g.blitSprite(PaperUi.WARP_EYE, wx - 11, top + panelH + 6, 9, 9);
+            g.blitSprite(PaperUi.WARP_EYE, wx - 13, top + panelH + 5, 11, 11);
         }
     }
 

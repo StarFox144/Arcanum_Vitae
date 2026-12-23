@@ -41,7 +41,7 @@
         {
           "h": "Studying"
         },
-        "Hover over an item and hold **Shift** for about a second — the Monocle shows its essences and studies it. For a block or a creature, look at it for a second and a half.",
+        "Hover over an item and hold **Shift** for about a second — the Monocle shows its essences and studies it. For a block or a creature, look at it for a second and a half, until the ring around the crosshair closes.",
         "Every new thing gives **Observation** points to the tab closest to its main essence. **Theory** points are given for understanding: new essences, nodes, finished entries.",
         "In the journal, pick an entry and press \"Research\" once its conditions are met. Neighbouring entries appear next.",
         {
@@ -166,6 +166,8 @@
           "h": "Charging"
         },
         "**Aural Stand**: RMB with the staff — 2 ether per second from the chunk's aura. The **Ether Battery** holds 500 and tops up the staff in hand.",
+        {"h": "On the screen"},
+        "At the top left is an **orb** with the staff's ether. The pale trail in it is what the last sigil cost; a red flicker means there is not enough for the active sigil. Below are the sockets: the active one is gold, the shade on it is the cooldown.",
         {
           "tip": "RMB — cast the sigil, R or Shift + wheel — switch. From tier 2, a staff draws missing ether from the aura (each unit leaves 0.2 Blight); if the aura is empty too — backlash and Warp."
         }

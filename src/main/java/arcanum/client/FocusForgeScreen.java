@@ -75,9 +75,10 @@ public class FocusForgeScreen extends AbstractContainerScreen<FocusForgeMenu> {
     protected void renderBg(GuiGraphics g, float partialTick, int mouseX, int mouseY) {
         int x = leftPos, y = topPos;
         PaperUi.panel(g, x + 4, y + 4, imageWidth - 8, imageHeight - 8);
-        PaperUi.sketch(g, "anvil_sketch", x + 34, y + 48, 60, 40);
-        PaperUi.inset(g, x + 4, y + FocusForgeMenu.INV_Y - 12, imageWidth - 8, 88);
-        PaperUi.divider(g, x + 6, y + FocusForgeMenu.INV_Y - 14, imageWidth - 12);
+        g.setColor(1f, 1f, 1f, 0.6f); // рисунок бледнее гнёзд и подписей, которые лежат поверх
+        PaperUi.sketch(g, "anvil_sketch", x + 33, y + 48, 60, 40);
+        g.setColor(1f, 1f, 1f, 1f);
+        PaperUi.inventory(g, x + 4, y + FocusForgeMenu.INV_Y, imageWidth - 8);
         for (Slot slot : menu.slots) {
             int sx = x + slot.x, sy = y + slot.y;
             PaperUi.slot(g, sx, sy);
@@ -87,8 +88,8 @@ public class FocusForgeScreen extends AbstractContainerScreen<FocusForgeMenu> {
     @Override
     protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
         PaperUi.ribbon(g, font, title, 2, 2);
-        g.drawString(font, Component.translatable("gui.arcanum.forge.sigil"), 46, FocusForgeMenu.SIGIL_Y + 4, COL_FADED, false);
-        g.drawString(font, Component.translatable("gui.arcanum.forge.crystal_slot"), 46, FocusForgeMenu.CRYSTAL_Y + 4, COL_FADED, false);
+        g.drawString(font, Component.translatable("gui.arcanum.forge.sigil"), 48, FocusForgeMenu.SIGIL_Y + 4, COL_INK, false);
+        g.drawString(font, Component.translatable("gui.arcanum.forge.crystal_slot"), 48, FocusForgeMenu.CRYSTAL_Y + 4, COL_INK, false);
         var mods = SigilItem.mods(menu.sigil());
         Component now = mods.isEmpty() ? Component.translatable("gui.arcanum.forge.none") : SigilItem.modsLine(mods, SigilMath.MAX_MODS);
         g.drawWordWrap(font, now, 8, 74, 82, COL_INK);
@@ -97,6 +98,11 @@ public class FocusForgeScreen extends AbstractContainerScreen<FocusForgeMenu> {
         if (!menu.crystal().isEmpty() && EssenceCrystalItem.essenceOf(menu.crystal()) == null) {
             g.drawString(font, "?", 46, FocusForgeMenu.CRYSTAL_Y + 14, COL_FADED, false);
         }
+    }
+
+    @Override
+    protected void renderSlotHighlight(GuiGraphics g, Slot slot, int mouseX, int mouseY, float partialTick) {
+        PaperUi.slotHover(g, slot);
     }
 
     /** Появление окна (п. 4.55). */

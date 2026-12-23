@@ -350,7 +350,7 @@ public class WeaveScreen extends Screen {
         for (int c = 0; c < field.grid.size(); c++) {
             int x = (int) Math.round(px(c) - w / 2.0), y = (int) Math.round(py(c) - h / 2.0);
             int e = WeaveMath.at(field, placed, c);
-            int color = field.voids[c] ? COL_VOID : e >= 0 ? 0xFF000000 | Essences.color(known, ResourceLocation.parse(graph.ids.get(e))) : 0xFFFBF9F3;
+            int color = field.voids[c] ? COL_VOID : e >= 0 ? 0xFF000000 | Essences.color(known, ResourceLocation.parse(graph.ids.get(e))) : 0xFFF8EFD6;
             tinted(g, HEX, x, y, w, h, color);
             if (field.anchorEss[c] >= 0) tinted(g, RING, x, y, w, h, comp.contains(c) ? COL_GOLD : COL_INK);
             else if (field.distorted[c]) tinted(g, RING, x, y, w, h, 0xFF3A5795);
@@ -365,9 +365,14 @@ public class WeaveScreen extends Screen {
                 if (n < c) continue;
                 int f = WeaveMath.at(field, placed, n);
                 if (f < 0) continue;
-                int mx = (int) Math.round((px(c) + px(n)) / 2), my = (int) Math.round((py(c) + py(n)) / 2);
-                int col = graph.related(e, f) ? (comp.contains(c) && comp.contains(n) ? COL_GOLD : COL_GOLD_DIM) : COL_BAD;
-                g.fill(mx - 1, my - 1, mx + 2, my + 2, col);
+                float mx = (float) (px(c) + px(n)) / 2f, my = (float) (py(c) + py(n)) / 2f;
+                boolean kin = graph.related(e, f), linked = kin && comp.contains(c) && comp.contains(n);
+                int col = kin ? (linked ? COL_GOLD : COL_GOLD_DIM) : COL_BAD;
+                // бусина на стыке: в сети от первого якоря — дышит золотым светом
+                if (linked) UiShapes.dot(g, mx, my, 4.4f, UiShapes.alpha(0xF4C24A, 0.3f + 0.15f * net.minecraft.util.Mth.sin((net.minecraft.Util.getMillis() % 600_000L) / 420f + c)));
+                UiShapes.dot(g, mx, my, 2.7f, 0xFF2C2014);
+                UiShapes.dot(g, mx, my, 2f, col);
+                UiShapes.dot(g, mx - 0.5f, my - 0.6f, 0.6f, 0xC0FFFFFF);
             }
         }
         // Знаки эссенций (подсказка — полупрозрачным знаком на пустой клетке).
@@ -397,7 +402,12 @@ public class WeaveScreen extends Screen {
             if (i > 0) goal.append(", ");
             goal.append(Essences.name(ResourceLocation.parse(graph.ids.get(field.anchorEss[field.anchorCells[i]]))));
         }
-        g.drawString(font, Component.translatable("gui.arcanum.weave.goal", goal), left + 4, top + 2, COL_INK, false);
+        // цель — в углу слева от поля: переносится, чтобы не лечь на верхние клетки
+        int room = (int) (cx - cellSize * Math.sqrt(3) * (field.grid.radius / 2.0 + 1.1)) - left - 8, line = top + 2;
+        for (var part : font.split(Component.translatable("gui.arcanum.weave.goal", goal), Math.max(58, room))) {
+            g.drawString(font, part, left + 4, line, COL_INK, false);
+            line += 9;
+        }
         // «Завершить» доступно, когда сеть уже замкнута: сервер проверит то же самое.
         if (finishButton != null) finishButton.active = comp.containsAll(java.util.Arrays.stream(field.anchorCells).boxed().toList());
     }
@@ -466,8 +476,8 @@ public class WeaveScreen extends Screen {
         for (int i = 0; i < paletteOrder.size(); i++) {
             int e = paletteOrder.get(i), x = chipX(i), y = chipY(i);
             int color = 0xFF000000 | Essences.color(access, ResourceLocation.parse(graph.ids.get(e)));
-            if (e == selected) g.fill(x - 1, y - 1, x + CHIP, y + CHIP, COL_INK);
-            g.fill(x, y, x + CHIP - 1, y + CHIP - 1, color);
+            if (e == selected) UiShapes.image(g, "chip_ring", x - 2, y - 2, CHIP + 3, CHIP + 3, 0xFFFFFFFF);
+            UiShapes.image(g, "chip", x, y, CHIP - 1, CHIP - 1, color);
             EssenceIcons.draw(g, ResourceLocation.parse(graph.ids.get(e)), x + (CHIP - 1 - EssenceIcons.SIZE) / 2, y + (CHIP - 1 - EssenceIcons.SIZE) / 2);
             if (mouseX >= x && mouseX < x + CHIP - 1 && mouseY >= y && mouseY < y + CHIP - 1) hovered = e;
         }

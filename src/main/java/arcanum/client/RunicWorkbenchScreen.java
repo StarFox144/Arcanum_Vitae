@@ -46,12 +46,8 @@ public class RunicWorkbenchScreen extends AbstractContainerScreen<RunicWorkbench
         int x = leftPos, y = topPos;
         PaperUi.panel(g, x + 4, y + 4, imageWidth - 8, imageHeight - 8);
         PaperUi.sketch(g, "rune_circle", x + RunicWorkbenchMenu.GRID_X + 26, y + RunicWorkbenchMenu.GRID_Y + 26, 74, 74);
-        g.fill(x + RunicWorkbenchMenu.CRYSTAL_X - 3, y + RunicWorkbenchMenu.CRYSTAL_Y + 17, x + RunicWorkbenchMenu.CRYSTAL_X + 6 * 18 + 1,
-                y + RunicWorkbenchMenu.CRYSTAL_Y + 19, 0xFFB88A38);
-        g.fill(x + RunicWorkbenchMenu.CRYSTAL_X - 3, y + RunicWorkbenchMenu.CRYSTAL_Y + 19, x + RunicWorkbenchMenu.CRYSTAL_X + 6 * 18 + 1,
-                y + RunicWorkbenchMenu.CRYSTAL_Y + 20, 0xFF5A3E18);
-        PaperUi.inset(g, x + 4, y + RunicWorkbenchMenu.INV_Y - 12, imageWidth - 8, 88);
-        PaperUi.divider(g, x + 6, y + RunicWorkbenchMenu.INV_Y - 14, imageWidth - 12);
+        g.blitSprite(arcanum.ArcanumMod.rl("shelf"), x + RunicWorkbenchMenu.CRYSTAL_X - 6, y + RunicWorkbenchMenu.CRYSTAL_Y + 16, 6 * 18 + 10, 6);
+        PaperUi.inventory(g, x + 4, y + RunicWorkbenchMenu.INV_Y, imageWidth - 8);
 
         for (Slot slot : menu.slots) {
             int sx = x + slot.x, sy = y + slot.y;
@@ -89,6 +85,11 @@ public class RunicWorkbenchScreen extends AbstractContainerScreen<RunicWorkbench
             g.drawString(font, line, RunicWorkbenchMenu.RESULT_X + 8 - font.width(line) / 2, RunicWorkbenchMenu.RESULT_Y - 16,
                     ok ? COL_OK : COL_BAD, false);
         }
+    }
+
+    @Override
+    protected void renderSlotHighlight(GuiGraphics g, Slot slot, int mouseX, int mouseY, float partialTick) {
+        PaperUi.slotHover(g, slot);
     }
 
     /** Появление окна (п. 4.55). */

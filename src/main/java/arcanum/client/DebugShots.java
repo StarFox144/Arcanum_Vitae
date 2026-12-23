@@ -73,6 +73,10 @@ public final class DebugShots {
             if (ticks >= 60) DebugMotion.tick(mc, ticks - 60);
             return;
         }
+        if (SCREEN.equals("hud")) {
+            if (ticks >= 60) DebugHud.tick(mc, ticks - 60);
+            return;
+        }
         if (SCREEN.equals("bossmotion")) {
             if (ticks >= 60) DebugBossMotion.tick(mc, ticks - 60);
             return;
@@ -182,6 +186,24 @@ public final class DebugShots {
             return;
         }
         // Интерфейсы «старая бумага + чернила», узел силы и частицы (веха «Арт», часть 6).
+        // Только страницы рецептов журнала (п. 4.119): -PdebugArg=recipes, запись и сколько щелчков прокрутить.
+        if (SCREEN.equals("gui") && System.getProperty("arcanum.debugArg", "").equals("recipes")) {
+            String[] entries = RECIPE_ENTRIES;
+            if (ticks == 60) iconsKnowledge(mc);
+            int k = ticks - 100, i = k / 60;
+            if (k >= 0 && i < entries.length) {
+                if (k % 60 == 0) mc.setScreen(JournalScreen.demo(ArcanumMod.rl(entries[i].split("/")[0]), ArcanumMod.rl(entries[i])));
+                if (k % 60 == 10 && mc.screen != null) mc.screen.mouseScrolled(0, 0, 0, -6);
+                if (k % 60 == 25) shot(mc, "recipe" + i + "_a");
+                if (k % 60 == 35 && mc.screen != null) mc.screen.mouseScrolled(0, 0, 0, -100);
+                if (k % 60 == 50) shot(mc, "recipe" + i + "_b");
+            }
+            if (i == entries.length) {
+                ArcanumMod.LOG.info("Arcanum debug: gui done");
+                done = true;
+            }
+            return;
+        }
         if (SCREEN.equals("gui")) {
             if (ticks == 60) iconsKnowledge(mc);
             if (ticks == 100) mc.setScreen(JournalScreen.demo(ArcanumMod.rl("alchemy"), null));
@@ -1912,6 +1934,8 @@ public final class DebugShots {
     private static final String[] BESTIARY_ENTRIES = {"underside/threshold", "underside/mother_of_slime", "underside/silent_choir",
             "underside/world_weaver", "golems/golemancy"};
 
+    private static final String[] RECIPE_ENTRIES = {"artifacts/staff", "basics/weaving", "forbidden/void_matter", "underside/underside_key"};
+
     private static void iconsKnowledge(Minecraft mc) {
         var server = mc.getSingleplayerServer();
         if (server == null || mc.player == null) return;
@@ -1929,6 +1953,7 @@ public final class DebugShots {
             arcanum.research.ResearchLogic.grant(sp, ArcanumMod.rl("alchemy/transmutation"));
             arcanum.research.ResearchLogic.grant(sp, ArcanumMod.rl("basics/corrupted_mobs"));
             for (String id : BESTIARY_ENTRIES) arcanum.research.ResearchLogic.grant(sp, ArcanumMod.rl(id));
+            for (String id : RECIPE_ENTRIES) arcanum.research.ResearchLogic.grant(sp, ArcanumMod.rl(id));
             arcanum.core.Net.syncKnowledge(sp);
         });
     }

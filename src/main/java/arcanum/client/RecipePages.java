@@ -31,8 +31,6 @@ import java.util.Map;
  */
 final class RecipePages {
     private static final int SLOT = 18;
-    private static final int COL_SLOT = 0xFFCDBE96;
-    private static final int COL_SLOT_IN = 0xFFE4D8B8;
     private static final int COL_INK = 0xFF3B2F20;
     private static final int COL_INK_SOFT = 0xFF6B5B45;
     private static final int COL_UNKNOWN = 0xFF8C8272;
@@ -211,8 +209,7 @@ final class RecipePages {
     }
 
     private void slot(GuiGraphics g, ItemStack stack, int x, int y) {
-        g.fill(x, y, x + SLOT, y + SLOT, COL_SLOT);
-        g.fill(x + 1, y + 1, x + SLOT - 1, y + SLOT - 1, COL_SLOT_IN);
+        PaperUi.slot(g, x + 1, y + 1);
         if (stack.isEmpty()) return;
         g.renderItem(stack, x + 1, y + 1);
         g.renderItemDecorations(font, stack, x + 1, y + 1);
@@ -220,7 +217,7 @@ final class RecipePages {
     }
 
     private void arrow(GuiGraphics g, int x, int y) {
-        g.drawString(font, "→", x + 2, y + 5, COL_INK_SOFT, false);
+        UiShapes.image(g, "book_arrow", x + 0.5f, y + 5f, 18f, 18f * 9 / 21, 0xFFFFFFFF); // росчерк пера вместо знака шрифта
     }
 
     private int text(GuiGraphics g, Component c, int x, int y, int color) {

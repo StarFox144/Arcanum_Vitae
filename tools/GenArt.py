@@ -9798,110 +9798,8 @@ INK = 0x3B2F20
 INK_SOFT = 0x6B5B45
 
 
-def gui_sprite(name, t, border=None, w=None, h=None):
-    """Спрайт GUI-атласа (textures/gui/sprites); border — растягивание nine-slice."""
-    t.save(f"gui/sprites/{name}")
-    if border:
-        meta = {"gui": {"scaling": {"type": "nine_slice", "width": w or t.w, "height": h or t.h, "border": border}}}
-        (RES / "textures" / "gui" / "sprites" / f"{name}.png.mcmeta").write_text(json.dumps(meta, indent=2) + "\n",
-                                                                                  encoding="utf-8", newline="\n")
-
-
-def paper(seed, w, h, frame=True):
-    """Состаренный пергамент в полном разрешении (п. 4.42): волокна-бугорки, темнее к краям, рваная кромка; frame —
-    тонкая двойная чернильная рамка с уголками-ромбами (координаты рамки — в единицах дизайна)."""
-    t = Tex(seed, w, h)
-    r, W, H, K = t.rnd, t.W, t.H, t.k
-    hm = bumps(r, W, H, max(4, W * H // 14), 0.6 * K, 1.6 * K, 0.35, wrap=False)
-    ys, xs = np.mgrid[0:H, 0:W]
-    edge = np.minimum(np.minimum(xs, W - 1 - xs), np.minimum(ys, H - 1 - ys)) / K
-    albedo = rnd_field(r, W, H, 0.35) - np.clip(3 - edge, 0, 3) * 0.32
-    for _ in range(max(1, W * H // 900)):  # пятна старости
-        cx, cy, rad = r.randrange(W), r.randrange(H), r.uniform(1.5, 3.5) * K
-        albedo -= np.exp(-((xs - cx) ** 2 + (ys - cy) ** 2) / (2 * rad * rad)) * 0.6
-    paint_lit(t, 0, 0, hm, albedo, PARCH, 3, 4, strength=0.8, wrap=False, relief=0.2)
-    for X in range(W):  # рваная кромка
-        for Y in (0, H - 1):
-            t.fput(X, Y, PARCH[1] if r.random() > 0.25 else PARCH[2])
-    for Y in range(H):
-        for X in (0, W - 1):
-            t.fput(X, Y, PARCH[1] if r.random() > 0.25 else PARCH[2])
-    if frame:
-        o, i2 = 3 * K, 5 * K
-        for X in range(o, W - o):
-            t.fput(X, o, INK)
-            t.fput(X, H - 1 - o, INK)
-            if i2 <= X < W - i2:
-                t.fput(X, i2, INK_SOFT)
-                t.fput(X, H - 1 - i2, INK_SOFT)
-        for Y in range(o, H - o):
-            t.fput(o, Y, INK)
-            t.fput(W - 1 - o, Y, INK)
-            if i2 <= Y < H - i2:
-                t.fput(i2, Y, INK_SOFT)
-                t.fput(W - 1 - i2, Y, INK_SOFT)
-        for (cx, cy) in ((o, o), (W - 1 - o, o), (o, H - 1 - o), (W - 1 - o, H - 1 - o)):
-            for dy in range(-K - 1, K + 2):
-                for dx in range(-K - 1, K + 2):
-                    if abs(dx) + abs(dy) <= K + 1:
-                        t.fput(cx + dx, cy + dy, INK if abs(dx) + abs(dy) <= K else INK_SOFT)
-    return t
-
-
 def gui_art():
-    gui_sprite("paper", paper(801, 64, 64), border=8)
-    gui_sprite("paper_plain", paper(802, 32, 32, frame=False), border=4)
-    # Слоты: углублённый тёмный пергамент в чернильной рамке.
-    for name, size in (("slot", 18), ("slot_result", 26)):
-        t = Tex(seed_of(name), size, size)
-        t.noise([PARCH[0], PARCH[1], PARCH[1], PARCH[2], PARCH[3], PARCH[4]], 1, 2)
-        t.frame(0, 0, size, size, INK, PARCH[4])
-        if size > 18:
-            t.frame(2, 2, size - 2, size - 2, INK_SOFT, PARCH[3])
-        gui_sprite(name, t)
-    # Узлы журнала: набросок (видна), чернила (доступна), золото с сургучом (изучена).
-    for name, border, fill, seal in (("node_visible", 0xA89878, PARCH[2], None), ("node_available", INK, PARCH[3], None),
-                                     ("node_done", BRASS[4], PARCH[4], 0xA82A22)):
-        t = Tex(seed_of(name), 26, 26)
-        t.noise([mix(fill, INK, 0.3), mix(fill, INK, 0.18), mix(fill, INK, 0.08), fill, mix(fill, 0xFFFFFF, 0.12), mix(fill, 0xFFFFFF, 0.25)], 2, 3)
-        t.frame(0, 0, 26, 26, border, border if name != "node_done" else BRASS[2])
-        t.frame(1, 1, 25, 25, mix(border, fill, 0.5), mix(border, fill, 0.5))
-        if name == "node_visible":  # пунктир карандаша
-            for i in range(0, 26, 2):
-                for (x, y) in ((i, 0), (i, 25), (0, i), (25, i)):
-                    t.put(x, y, fill)
-        if seal:
-            for (dx, dy) in ((0, 0), (1, 0), (0, 1), (1, 1), (-1, 0), (0, -1), (2, 1), (1, 2)):
-                t.put(21 + dx, 21 + dy, seal)
-            t.put(21, 21, 0xD85040)
-        for (cx, cy) in ((0, 0), (25, 0), (0, 25), (25, 25)):
-            t.put(cx, cy, border)
-        gui_sprite(name, t)
-    # Ореол доступной записи (п. 4.55): мягкое золотое свечение вокруг узла 26×26, журнал «дышит» его прозрачностью.
-    t = Tex(804, 44, 44)
-    W, H, K = t.W, t.H, t.k
-    for Y in range(H):
-        for X in range(W):
-            x, y = (X + 0.5) / K - 22, (Y + 0.5) / K - 22
-            d = max(abs(x), abs(y)) * 0.55 + math.hypot(x, y) * 0.45  # скруглённый квадрат — по форме узла
-            a = math.exp(-((d - 13.5) / 3.2) ** 2) if d > 13.5 else math.exp(-((d - 13.5) / 1.6) ** 2)
-            if a > 0.02:
-                t.fput(X, Y, mix(0xC8801A, 0xF4C24A, min(1.0, a)), int(235 * min(1.0, a)))
-    gui_sprite("node_halo", t)
-    # Помутнение: глаз с трещинами (journal, п. 4.11).
-    t = Tex(803, 9, 9)
-    t.pattern(0, 0, ["..#####..",
-                     ".#.....#.",
-                     "#..###..#",
-                     "#.#WW##.#",
-                     "#..###..#",
-                     ".#.....#.",
-                     "..#####.."], {"#": 0x2A1A30, "W": 0xE8E0F0})
-    for (x, y) in ((4, 3), (5, 4), (6, 5), (2, 6), (7, 1)):
-        t.put(x, y, 0xC83AE0)
-    t.put(4, 3, 0x8A2AA8)
-    gui_sprite("warp_eye", t)
-
+    """Узел силы и частицы, у которых картинка — чистый свет. Окна, HUD, знаки и остальные частицы рисует GenUi (п. 4.119)."""
     # Узел силы: яркое ядро, три спиральных рукава, искры, тонкое кольцо — слои вращаются с разной скоростью.
     t = Tex(804, 32, 32, k=1)
     for y in range(32):
@@ -9920,56 +9818,11 @@ def gui_art():
     t.img.save(RES / "textures" / "entity" / "aura_node.png")
     OWNED.append("entity/aura_node")
 
-    # Частицы: искра эссенции (4 кадра), спора Скверны (4), руна (6 знаков).
-    def particle(name, frames):
-        for i, img in enumerate(frames):
-            img.save(f"particle/{name}_{i}")
-        (RES / "particles").mkdir(exist_ok=True)
-        (RES / "particles" / f"{name}.json").write_text(json.dumps({"textures": [f"arcanum:{name}_{i}" for i in range(len(frames))]},
-                                                                   indent=2) + "\n", encoding="utf-8", newline="\n")
-    # п. 4.106: искра — круглая капля света, тает к краю и уменьшается (прежние «+» и «x» читались крестиками)
-    sparks = []
-    for i, rad in enumerate((2.6, 1.6, 0.8, 0.0)):
-        t = Tex(810 + i, 8, 8, k=1)
-        for y in range(8):
-            for x in range(8):
-                d = math.hypot(x - 3.5, y - 3.5)
-                if d <= rad:
-                    t.fput(x, y, 0xFFFFFF, 255 if d <= rad - 0.9 else 150)
-        if rad == 0.0:
-            t.fput(3, 3, 0xFFFFFF, 255)
-        sparks.append(t)
-    particle("essence", sparks)
-    spores = []
-    for i in range(4):
-        t = Tex(820 + i, 8, 8, k=1)
-        rad = (3.2, 2.8, 2.3, 1.6)[i]
-        for y in range(8):
-            for x in range(8):
-                d = math.hypot(x - 3.5, y - 3.5)
-                if d <= rad:
-                    t.put(x, y, CORRUPT[4] if d < rad - 1 else CORRUPT[2])
-        t.put(3, 3, 0xF0C8FF)
-        t.put(4, 3, 0x1A0820)
-        spores.append(t)
-    particle("corruption", spores)
-    runes = []
-    for i, glyph in enumerate(RUNE_GLYPHS):
-        t = Tex(830 + i, 8, 8, k=1)
-        for y, row in enumerate(RUNE_GLYPHS[glyph]):
-            for x, ch in enumerate(row):
-                if ch == "#":
-                    t.put(x, y, 0xFFFFFF)
-        runes.append(t)
-    particle("rune", runes)
     fx_particles()
 
 
 def fx_particles():
-    """Частицы отклика мира (п. 4.55): белые/серые спрайты, цвет даёт игра (ColorParticleOption).
-    spark — 8 кадров мерцающей звезды (крест и диагональ сменяются, лучи укорачиваются к концу жизни);
-    glyph — 8 знаков с мягким ореолом; ring — 4 кадра ударной волны (кольцо тоньше к концу);
-    puff — 8 кадров клубка дыма/пыли (расползается и редеет)."""
+    """Лента разряда (bolt, beam) и мягкий огонёк (glow): белые спрайты, цвет даёт игра (ColorParticleOption)."""
     def save(name, frames):
         for i, t in enumerate(frames):
             t.save(f"particle/{name}_{i}")
@@ -9982,123 +9835,6 @@ def fx_particles():
             old = t.img.getpixel((x, y))
             if old[3] < a:
                 t.img.putpixel((x, y), (c, c, c, int(a)))
-
-    frames = []
-    for i in range(8):
-        t = Tex(840 + i, 16, 16, k=1)
-        arm = 7.0 - i * 0.55
-        diag = i % 2 == 1
-        for y in range(16):
-            for x in range(16):
-                dx, dy = x - 7.5, y - 7.5
-                if diag:
-                    dx, dy = (dx + dy) * 0.7071, (dx - dy) * 0.7071
-                core = max(0.0, 1 - math.hypot(dx, dy) / 2.6)
-                ray = max(0.0, 1 - abs(dy) / 0.9) * max(0.0, 1 - abs(dx) / arm) + max(0.0, 1 - abs(dx) / 0.9) * max(0.0, 1 - abs(dy) / arm)
-                v = min(1.0, core * 1.2 + ray * 0.85)
-                if v > 0.05:
-                    px(t, x, y, 160 + 95 * v, 255 * min(1.0, v * 1.3))
-        frames.append(t)
-    save("spark", frames)
-
-    frames = []
-    for i, glyph in enumerate(list(RUNE_GLYPHS)[:8] * (1 if len(RUNE_GLYPHS) >= 8 else 2)):
-        if len(frames) == 8:
-            break
-        t = Tex(850 + i, 16, 16, k=1)
-        rows = RUNE_GLYPHS[glyph]
-        gh, gw = len(rows), len(rows[0])
-        ox, oy = (16 - gw * 2) // 2, (16 - gh * 2) // 2
-        pts = [(ox + gx * 2 + dx, oy + gy * 2 + dy) for gy, row in enumerate(rows) for gx, ch in enumerate(row) if ch == "#"
-               for dx in (0, 1) for dy in (0, 1)]
-        for (x, y) in pts:  # ореол
-            for hx in (-1, 0, 1):
-                for hy in (-1, 0, 1):
-                    px(t, x + hx, y + hy, 200, 90)
-        for (x, y) in pts:
-            px(t, x, y, 255, 255)
-        frames.append(t)
-    save("glyph", frames)
-
-    frames = []
-    for i in range(4):
-        t = Tex(860 + i, 32, 32, k=1)
-        width = 2.2 - i * 0.45
-        for y in range(32):
-            for x in range(32):
-                d = abs(math.hypot(x - 15.5, y - 15.5) - 13.0)
-                v = max(0.0, 1 - d / width)
-                inner = max(0.0, 1 - math.hypot(x - 15.5, y - 15.5) / 13.0) * 0.18 * (1 - i / 4)
-                a = max(v, inner)
-                px(t, x, y, 150 + 105 * v, 255 * min(1.0, a * 1.2))
-        frames.append(t)
-    save("ring", frames)
-
-    frames = []
-    rnd = random.Random(870)
-    blobs = [(rnd.uniform(-3, 3), rnd.uniform(-3, 3), rnd.uniform(2.5, 4.5)) for _ in range(6)]
-    for i in range(8):
-        t = Tex(870 + i, 16, 16, k=1)
-        grow = 1 + i * 0.12
-        fade = 1 - i / 9
-        for y in range(16):
-            for x in range(16):
-                v = 0.0
-                for (bx, by, br) in blobs:
-                    d = math.hypot(x - 7.5 - bx * grow, y - 7.5 - by * grow) / (br * grow)
-                    v = max(v, 1 - d)
-                if v > 0:
-                    shade = 140 + 90 * v
-                    px(t, x, y, shade, 255 * min(1.0, v * 1.6) * fade)
-        frames.append(t)
-    save("puff", frames)
-
-    # Магический круг печати (п. 4.61): внешнее кольцо с засечками, пояс из восьми рун, внутреннее кольцо, гексаграмма,
-    # малый круг и точка. 4 кадра — гексаграмма и руны поворачиваются навстречу вращению самой частицы.
-    frames = []
-    names = list(RUNE_GLYPHS)
-    for i in range(4):
-        t = Tex(880 + i, 64, 64, k=1)
-        C = 31.5
-        for y in range(64):
-            for x in range(64):
-                d = math.hypot(x - C, y - C)
-                v = 0.0
-                for rr, w, k in ((30.2, 1.2, 1.0), (28.2, 0.55, 0.7), (20.4, 0.8, 0.95), (9.2, 0.7, 0.8)):
-                    v = max(v, max(0.0, 1 - abs(d - rr) / w) * k)
-                if d < 29 and d > 20.8:
-                    v = max(v, 0.12)  # лёгкая дымка пояса рун
-                if v > 0.04:
-                    px(t, x, y, 150 + 105 * v, 255 * min(1.0, v * 1.15))
-        for j in range(32):  # засечки
-            a = 2 * math.pi * j / 32
-            for rr in (28.9, 29.4):
-                px(t, int(round(C + rr * math.cos(a))), int(round(C + rr * math.sin(a))), 235, 230)
-
-        def line(a, b, v=245, al=235):
-            n = int(max(abs(b[0] - a[0]), abs(b[1] - a[1])) * 2) + 1
-            for k in range(n + 1):
-                f = k / n
-                px(t, int(round(a[0] + (b[0] - a[0]) * f)), int(round(a[1] + (b[1] - a[1]) * f)), v, al)
-        for tri in (0, 1):
-            pts = [(C + 19.6 * math.cos(math.radians(i * 7.5 + tri * 60 + 120 * k - 90)),
-                    C + 19.6 * math.sin(math.radians(i * 7.5 + tri * 60 + 120 * k - 90))) for k in range(3)]
-            for k in range(3):
-                line(pts[k], pts[(k + 1) % 3])
-        for j in range(8):
-            a = 2 * math.pi * j / 8 - math.radians(i * 5)
-            gx, gy = C + 24.6 * math.cos(a), C + 24.6 * math.sin(a)
-            rows = RUNE_GLYPHS[names[j % len(names)]]
-            for ry, row in enumerate(rows):
-                for rx, ch in enumerate(row):
-                    if ch == "#":
-                        px(t, int(round(gx - len(row) / 2 + rx)), int(round(gy - len(rows) / 2 + ry)), 255, 255)
-        for y in range(29, 35):
-            for x in range(29, 35):
-                if math.hypot(x - C, y - C) < 2.6:
-                    px(t, x, y, 255, 255)
-        frames.append(t)
-    save("circle", frames)
 
     # п. 4.74: разряд и луч — лента, яркость спадает поперёк (v), вдоль (u) ровная; цвет даёт игра
     t = Tex(880, 16, 16, k=1)
@@ -10153,65 +9889,6 @@ def fx_textures():
                 c = int(255 * v)
                 t.fput(x, y, (c << 16) | (c << 8) | c, c)
     t.save("fx/ripple")
-    # рунный круг под работающим устройством: два кольца, пояс знаков, восьмиконечная звезда из двух квадратов,
-    # кольцо точек-ромбов и малый круг в середине (знаки — ромбы и точки, без крестов и букв)
-    t = Tex(902, 128, 128, k=1)
-    C = 63.5
-
-    def put(x, y, v):
-        x, y = int(round(x)), int(round(y))
-        if 0 <= x < 128 and 0 <= y < 128:
-            c = int(255 * max(0.0, min(1.0, v)))
-            old = t.img.getpixel((x, y))[0]
-            if c > old:
-                t.fput(x, y, (c << 16) | (c << 8) | c, c)
-    for y in range(128):
-        for x in range(128):
-            d = math.hypot(x - C, y - C)
-            v = 0.0
-            for rr, w, k in ((62.0, 1.3, 1.0), (58.6, 0.7, 0.75), (44.0, 0.9, 0.9), (41.4, 0.55, 0.6), (17.0, 0.8, 0.85)):
-                v = max(v, max(0.0, 1 - abs(d - rr) / w) * k)
-            if 44.5 < d < 58.0:
-                v = max(v, 0.1)  # дымка пояса знаков
-            if v > 0.04:
-                put(x, y, v)
-    for j in range(48):  # засечки по внешнему кольцу
-        a = 2 * math.pi * j / 48
-        for rr in (60.0, 60.8):
-            put(C + rr * math.cos(a), C + rr * math.sin(a), 0.9)
-
-    def line(a, b, v=0.95):
-        n = int(max(abs(b[0] - a[0]), abs(b[1] - a[1])) * 2) + 1
-        for k in range(n + 1):
-            f = k / n
-            put(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, v)
-    for sq in (0, 1):  # восьмиконечная звезда из двух квадратов
-        pts = [(C + 41.0 * math.cos(math.radians(sq * 45 + 90 * k)), C + 41.0 * math.sin(math.radians(sq * 45 + 90 * k)))
-               for k in range(4)]
-        for k in range(4):
-            line(pts[k], pts[(k + 1) % 4])
-    for j in range(8):  # кружки на вершинах звезды
-        a = math.radians(j * 45)
-        cx, cy = C + 41.0 * math.cos(a), C + 41.0 * math.sin(a)
-        for k in range(24):
-            b = 2 * math.pi * k / 24
-            put(cx + 3.2 * math.cos(b), cy + 3.2 * math.sin(b), 0.9)
-    for j in range(16):  # пояс знаков: ромбы и пары точек по очереди
-        a = 2 * math.pi * (j + 0.5) / 16
-        gx, gy = C + 51.3 * math.cos(a), C + 51.3 * math.sin(a)
-        if j % 2 == 0:
-            for dx, dy in ((0, -3), (1, -2), (2, -1), (3, 0), (2, 1), (1, 2), (0, 3), (-1, 2), (-2, 1), (-3, 0), (-2, -1), (-1, -2), (0, 0)):
-                put(gx + dx, gy + dy, 1.0)
-        else:
-            for dx, dy in ((-2, 0), (-1, 0), (2, 0), (1, 0), (0, -2), (0, 2)):
-                put(gx + dx, gy + dy, 0.95)
-    for j in range(12):  # малые ромбы внутри звезды
-        a = 2 * math.pi * j / 12
-        gx, gy = C + 25.5 * math.cos(a), C + 25.5 * math.sin(a)
-        for dx, dy in ((0, -1), (1, 0), (0, 1), (-1, 0), (0, 0)):
-            put(gx + dx, gy + dy, 0.85)
-    t.save("fx/rune_circle")
-
 
 # блок (модель): текстура, окна оттенка (градусы), мин. насыщенность и яркость, светятся ли почти белые пиксели
 GLOW_BLOCKS = {
@@ -10912,59 +10589,8 @@ GUIDE_THREAD = 0xC8A878
 
 
 def guide_book_art():
-    """Переплёт книги — тёмно-красная кожа с тиснёной каймой, прострочкой светлой нитью и латунными уголками с заклёпкой
-    (nine-slice: уголки и строчка не растягиваются); закладка — красная лента с золотой кромкой и вырезом на конце;
-    значок — книга в коже с латунными уголками, застёжкой и золотым знаком на обложке, страницы видны с торца."""
-    t = Tex(820, 64, 64)
-    W, H, K = t.W, t.H, t.k
-    t.noise(GUIDE_LEATHER, 2, 3)
-    for Y in range(H):
-        for X in range(W):
-            e = min(X, Y, W - 1 - X, H - 1 - Y) / K
-            if e < 1:
-                t.fput(X, Y, GUIDE_LEATHER[0])
-            elif e < 2:
-                t.fput(X, Y, mix(t.fget(X, Y), GUIDE_LEATHER[4], 0.35) if X < Y or X < H - Y else mix(t.fget(X, Y), GUIDE_LEATHER[1], 0.5))
-            elif 6 <= e < 6.5:  # тиснёная кайма
-                t.fput(X, Y, mix(t.fget(X, Y), GUIDE_LEATHER[0], 0.55))
-    s = 4 * K
-    for X in range(s, W - s):  # прострочка: стежок 3 единицы, просвет 1 — период 4 делит середину nine-slice
-        if (X // K) % 4 != 3:
-            t.fput(X, s, GUIDE_THREAD)
-            t.fput(X, H - 1 - s, GUIDE_THREAD)
-    for Y in range(s, H - s):
-        if (Y // K) % 4 != 3:
-            t.fput(s, Y, GUIDE_THREAD)
-            t.fput(W - 1 - s, Y, GUIDE_THREAD)
-    n = 9 * K
-    for (cx, cy, dx, dy) in ((0, 0, 1, 1), (W - 1, 0, -1, 1), (0, H - 1, 1, -1), (W - 1, H - 1, -1, -1)):
-        for i in range(n):
-            for j in range(n - i):
-                tone = 4 if i + j < 2 * K else 3 if (i + j) % (3 * K) else 2
-                if i + j >= n - K:
-                    tone = 1
-                t.fput(cx + dx * i, cy + dy * j, BRASS[tone])
-        rx, ry = cx + dx * 3 * K, cy + dy * 3 * K
-        for a in range(-1, 2):
-            for b in range(-1, 2):
-                t.fput(rx + a, ry + b, BRASS[5] if a + b < 0 else BRASS[1] if a + b > 0 else BRASS[4])
-    gui_sprite("book_cover", t, border=12)
-
-    t = Tex(821, 12, 40)
-    W, H, K = t.W, t.H, t.k
-    red = hue_shift_pal([0x3A0A0A, 0x5A1414, 0x7A2020, 0x9A2A28, 0xB83A34, 0xD05A50])
-    for Y in range(H):
-        for X in range(W):
-            x, y = X / K, Y / K
-            if y > 34 and abs(x - 6) < (y - 34) * 1.1:  # вырез «ласточкин хвост»
-                continue
-            if x < 1 or x >= 11:
-                t.fput(X, Y, GOLD[3] if x < 1 else GOLD[1])
-            else:
-                v = 3 + (0.6 if x < 3 else -0.7 if x > 9 else 0) + (0.4 if (Y // K) % 5 == 0 else 0)
-                t.fput(X, Y, red[max(0, min(5, int(round(v))))])
-    gui_sprite("book_bookmark", t)
-
+    """Значок книги: кожа с латунными уголками, застёжка и золотой знак на обложке, страницы видны с торца. Переплёт и
+    закладку окна рисует GenUi."""
     ic = Icon(seed_of("guide_book"))
     ic.shape(lambda x, y: (PARCH, None) if 3.6 <= x <= 13.9 and 2.7 <= y <= 14.7 else None)
     ic.shape(lambda x, y: (PARCH, 2) if ((12.9 < x <= 13.9 and 2.7 <= y <= 14.7) or (3.6 <= x <= 13.9 and 13.7 < y <= 14.7))
@@ -10980,240 +10606,6 @@ def guide_book_art():
     ic.shape(lambda x, y: (gem, 4 if x + y < 15.1 else 2) if abs(x - 7.5) + abs(y - 7.6) <= 1.9 else None)
     ic.shape(lambda x, y: (gem, 5) if abs(x - 6.9) + abs(y - 7.0) <= 0.5 else None)
     ic.render("item/guide_book", glints=[(6, 6, 0xFFFFFF)])
-
-
-def gui_art2():
-    """Украшения окон (п. 4.43): пергаментные кнопки, лента для названия, разделитель с завитками, чернильная стрелка,
-    рунный круг за сеткой верстака, набросок наковальни, сургучная эмблема, роза ветров для дерева журнала,
-    шестиугольники Плетения. Всё вдвое плотнее объявленного размера (mcmeta)."""
-    def button(name, fill, border, inner):
-        t = Tex(seed_of(name), 64, 20)
-        W, H, K = t.W, t.H, t.k
-        ys, xs = np.mgrid[0:H, 0:W]
-        hm = np.minimum(1.0, np.minimum(np.minimum(xs, W - 1 - xs), np.minimum(ys, H - 1 - ys)) * 0.5 / K)
-        ramp = [mix(fill, INK, 0.35), mix(fill, INK, 0.2), mix(fill, INK, 0.08), fill, mix(fill, 0xFFFFFF, 0.15), mix(fill, 0xFFFFFF, 0.3)]
-        paint_lit(t, 0, 0, hm + bumps(t.rnd, W, H, 40, K * 0.6, K * 1.2, 0.15, wrap=False), rnd_field(t.rnd, W, H, 0.2), ramp, 2, 3,
-                  strength=1.2, wrap=False)
-        t.frame(0, 0, 64, 20, border, border)
-        for X in range(2, W - 2):
-            t.fput(X, 2, mix(t.fget(X, 2), inner, 0.5))
-            t.fput(X, H - 3, mix(t.fget(X, H - 3), INK, 0.3))
-        gui_sprite(name, t, border=4)
-    button("button", PARCH[3], INK, PARCH[5])
-    button("button_hover", PARCH[4], BRASS[3], BRASS[5])
-    button("button_disabled", PARCH[2], 0x9A8A6A, PARCH[3])
-
-    # Лента под название: красная ткань с вырезанными концами и золотой каймой.
-    t = Tex(810, 96, 14)
-    W, H, K = t.W, t.H, t.k
-    red = hue_shift_pal([0x3A0A0A, 0x5A1414, 0x7A2020, 0x9A2A28, 0xB83A34, 0xD05A50])
-    for Y in range(H):
-        for X in range(W):
-            x, y = X / K, Y / K
-            notch = (x < 6 and abs(y - 7) < (6 - x) * 0.9) or (x > 90 and abs(y - 7) < (x - 90) * 0.9)
-            if notch:
-                continue
-            v = 3 + (0.8 if y < 3 else -0.9 if y > 11 else 0) + (0.4 if (X // K + Y // K) % 7 == 0 else 0)
-            if 1 <= y < 1.6 or 12.4 <= y < 13:
-                t.fput(X, Y, GOLD[4] if y < 2 else GOLD[2])
-            else:
-                t.fput(X, Y, red[max(0, min(5, int(round(v))))])
-    gui_sprite("ribbon", t, border={"left": 10, "top": 0, "right": 10, "bottom": 0})
-
-    # Разделитель: тонкая чернильная линия с завитками-спиралями на концах. Середина nine-slice повторяется
-    # плиткой, поэтому ромб посередине — отдельный спрайт divider_gem (рисуется один раз).
-    t = Tex(811, 64, 7)
-    W, H, K = t.W, t.H, t.k
-    for X in range(8 * K - 1, W - 8 * K + 1):
-        t.fput(X, int(3.25 * K), INK_SOFT)
-        t.fput(X, int(3.25 * K) + 1, mix(INK_SOFT, PARCH[3], 0.55), 140)
-    for side in (0, 1):
-        seen = set()
-        for i in range(400):
-            f = i / 400
-            a = f * 2 * math.pi * 1.6
-            r = 2.8 * (1 - f * 0.75)
-            x = 5.2 + r * math.cos(a)
-            y = 3.25 - r * math.sin(a)
-            if side:
-                x = 64 - x
-            X, Y = int(x * K), int(y * K)
-            if (X, Y) in seen:
-                continue
-            seen.add((X, Y))
-            t.fput(X, Y, INK if f < 0.8 else INK_SOFT)
-    gui_sprite("divider", t, border={"left": 12, "top": 0, "right": 12, "bottom": 0})
-    t = Tex(819, 9, 7)
-    W, H, K = t.W, t.H, t.k
-    for Y in range(H):
-        for X in range(W):
-            dx, dy = abs(X - (W - 1) / 2) / K, abs(Y - (H - 1) / 2) / K
-            d = dx / 4.2 + dy / 3.2
-            if d <= 1:
-                t.fput(X, Y, mix(INK, BRASS[4], 0.25) if (d < 0.45 and X < W / 2 and Y < H / 2) else INK if d > 0.6 else mix(INK, INK_SOFT, 0.5))
-    gui_sprite("divider_gem", t)
-
-    # Чернильная стрелка: древко с лёгким изгибом и наконечник.
-    t = Tex(812, 24, 12)
-    W, H, K = t.W, t.H, t.k
-    for X in range(2 * K, 19 * K):
-        x = X / K
-        y = 6 + math.sin((x - 2) / 17 * math.pi) * -0.8
-        for w in range(K):
-            t.fput(X, int(y * K) + w, INK)
-    for i in range(6 * K):
-        t.fput(19 * K + i // 2 + 0, 6 * K - i // 2 - K // 2, INK)
-        t.fput(19 * K + i // 2 + 0, 6 * K + i // 2, INK)
-        t.fput(19 * K + i // 2 + 1, 6 * K - i // 2 - K // 2, INK)
-        t.fput(19 * K + i // 2 + 1, 6 * K + i // 2, INK)
-    gui_sprite("ink_arrow", t)
-
-    # Рунный круг за сеткой верстака: две окружности, руны по кругу, лучи — бледные чернила.
-    t = Tex(813, 64, 64)
-    W, K = t.W, t.k
-    faint = 0x8A7A5A
-    for Y in range(W):
-        for X in range(W):
-            x, y = X / K - 32, Y / K - 32
-            d = math.hypot(x, y)
-            a = math.atan2(y, x)
-            ray = d < 24 and abs(math.sin(a * 4)) < 0.03 * 30 / max(d, 1)
-            if abs(d - 30) < 0.5 or abs(d - 26.5) < 0.35 or (ray and d > 9):
-                t.fput(X, Y, faint, 150)
-    for i in range(8):
-        a = i / 8 * 2 * math.pi + math.pi / 8
-        cx, cy = 32 + 28.25 * math.cos(a), 32 + 28.25 * math.sin(a)
-        glyph = RUNE_GLYPHS[list(RUNE_GLYPHS)[i % 6]]
-        for gy, row in enumerate(glyph):
-            for gx, ch in enumerate(row):
-                if ch == "#":
-                    t.fput(int((cx - 1.75 + gx * 0.5) * K), int((cy - 1.75 + gy * 0.5) * K), INK_SOFT, 200)
-    gui_sprite("rune_circle", t)
-
-    # Набросок наковальни для Фокус-кузни и сургучная эмблема для печати.
-    t = Tex(814, 48, 32)
-    W, H, K = t.W, t.H, t.k
-    anvil = [(4, 6), (44, 6), (44, 10), (32, 12), (30, 20), (36, 28), (12, 28), (18, 20), (16, 12), (4, 10)]
-    for i in range(len(anvil)):
-        (x0, y0), (x1, y1) = anvil[i], anvil[(i + 1) % len(anvil)]
-        n = int(max(abs(x1 - x0), abs(y1 - y0)) * K * 1.5) + 1
-        for k in range(n):
-            x, y = x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n
-            t.fput(int(x * K), int(y * K), 0x8A7A5A, 170)
-    for X in range(6 * K, 42 * K, 3):
-        t.fput(X, 8 * K, 0x8A7A5A, 110)
-    gui_sprite("anvil_sketch", t)
-    t = Tex(815, 20, 20)
-    W, K = t.W, t.k
-    wax = hue_shift_pal([0x3A0808, 0x5A1010, 0x7A1A18, 0x9A2A22, 0xB83A30, 0xD05A4A])
-    ys, xs = np.mgrid[0:W, 0:W]
-    d = np.hypot(xs - (W - 1) / 2, ys - (W - 1) / 2) / K
-    wobble = np.sin(np.arctan2(ys - W / 2, xs - W / 2) * 7) * 0.5
-    mask = (d < 8.6 + wobble).astype(float)
-    hm = np.where(d < 6, 0.4 - d * 0.02, 1.0 - np.abs(d - 7.2) * 0.6) * mask
-    paint_lit(t, 0, 0, hm, rnd_field(t.rnd, W, W, 0.2), wax, 2, 3, metal=0.6, strength=1.6, wrap=False, alpha=mask)
-    for gy, row in enumerate(RUNE_GLYPHS["seal"]):
-        for gx, ch in enumerate(row):
-            if ch == "#":
-                for sy in range(K):
-                    for sx in range(K):
-                        t.fput((6.5 + gx) * K + sx, (6.5 + gy) * K + sy, wax[1])
-    gui_sprite("wax_seal", t)
-
-    # Роза ветров под деревом журнала: бледная, большая.
-    t = Tex(816, 96, 96)
-    W, K = t.W, t.k
-    for Y in range(W):
-        for X in range(W):
-            x, y = X / K - 48, Y / K - 48
-            d = math.hypot(x, y)
-            a = math.atan2(y, x)
-            star = d < 40 * (0.25 + 0.75 * abs(math.cos(a * 2)) ** 12) + 1
-            edge = abs(d - 44) < 0.4 or abs(d - 41) < 0.3
-            if edge or (star and abs(d - 40 * (0.25 + 0.75 * abs(math.cos(a * 2)) ** 12)) < 0.8) or (d < 40 and abs(math.sin(a * 8)) < 0.01 * 40 / max(d, 1)):
-                t.fput(X, Y, 0x9A8A6A, 90)
-    gui_sprite("compass_rose", t)
-
-    # Бестиарий (п. 4.43): окно-витрина — сумеречный фон с виньеткой и бледными звёздами в чернильной рамке
-    # с латунной кромкой (nine-slice), и каменный постамент с латунным ободом под ногами существа.
-    t = Tex(820, 64, 64)
-    W, H, K = t.W, t.H, t.k
-    dusk = [0x120C16, 0x1C1420, 0x261C2C, 0x32263A, 0x3E3048, 0x4C3C58]
-    ys, xs = np.mgrid[0:H, 0:W]
-    d = np.hypot((xs - (W - 1) / 2) / W, (ys - H * 0.42) / H) * 2
-    base = np.clip(4.6 - d * 3.6 - (ys / H) * 0.8, 0, 5)
-    jitter = rnd_field(t.rnd, W, H, 0.35)
-    for Y in range(H):
-        for X in range(W):
-            v = base[Y, X] + jitter[Y, X] * 0.6
-            t.fput(X, Y, dusk[max(0, min(5, int(v)))])
-    for _ in range(26):
-        X, Y = t.rnd.randrange(6 * K, W - 6 * K), t.rnd.randrange(6 * K, H // 2)
-        t.fput(X, Y, mix(0xC8B8E0, dusk[4], t.rnd.random() * 0.6))
-    for i in range(K):
-        for X in range(W):
-            t.fput(X, i, INK)
-            t.fput(X, H - 1 - i, INK)
-        for Y in range(H):
-            t.fput(i, Y, INK)
-            t.fput(W - 1 - i, Y, INK)
-    for X in range(K, W - K):
-        t.fput(X, K, BRASS[4])
-        t.fput(X, K + 1, BRASS[2])
-        t.fput(X, H - 1 - K, BRASS[1])
-    for Y in range(K, H - K):
-        t.fput(K, Y, BRASS[3])
-        t.fput(K + 1, Y, BRASS[2])
-        t.fput(W - 1 - K, Y, BRASS[1])
-    for (cx, cy) in ((K + 1, K + 1), (W - 2 - K, K + 1), (K + 1, H - 2 - K), (W - 2 - K, H - 2 - K)):
-        for dy in range(-K, K + 1):
-            for dx in range(-K, K + 1):
-                if abs(dx) + abs(dy) <= K:
-                    t.fput(cx + dx, cy + dy, BRASS[5] if dx + dy < 0 else BRASS[3])
-    gui_sprite("bestiary_frame", t, border=6)
-
-    t = Tex(821, 48, 12)
-    W, H, K = t.W, t.H, t.k
-    ys, xs = np.mgrid[0:H, 0:W]
-    ex, ey = (xs - (W - 1) / 2) / (W / 2), (ys - H * 0.36) / (H * 0.36)
-    top = ex ** 2 + ey ** 2
-    side = (np.abs(ex) <= np.sqrt(np.clip(1 - np.minimum(ey, 0) ** 2 * 0, 0, 1))) & (ys > H * 0.36) & (ys < H * 0.86) & (np.abs(ex) < 0.97)
-    mask = ((top <= 1) | side).astype(float)
-    hm = np.where(top <= 1, 1.0 - top * 0.25, 0.4 - (ys / H) * 0.3)
-    paint_lit(t, 0, 0, hm + bumps(t.rnd, W, H, 30, K * 0.5, K * 1.2, 0.12, wrap=False), rnd_field(t.rnd, W, H, 0.3), STONE, 3, 4,
-              strength=1.3, wrap=False, alpha=mask)
-    for Y in range(H):
-        for X in range(W):
-            if mask[Y, X] and abs(top[Y, X] - 0.82) < 0.09:
-                t.fput(X, Y, BRASS[4] if ys[Y, X] < H * 0.36 else BRASS[2])
-            elif mask[Y, X] and abs(top[Y, X] - 0.42) < 0.05 and (X // K) % 3:
-                t.fput(X, Y, RUNE[2], 200)
-            elif mask[Y, X] and top[Y, X] > 1 and abs(ys[Y, X] - H * 0.66) < K * 0.5:
-                t.fput(X, Y, BRASS[3] if abs(ex[Y, X]) < 0.6 else BRASS[2])
-    gui_sprite("bestiary_plinth", t)
-
-    # Шестиугольники Плетения вдвое плотнее: заливка под окраску с мягким объёмом и чернильная кайма.
-    for name, ring in (("weave_hex", False), ("weave_hex_ring", True)):
-        t = Tex(817 + ring, 56, 64)
-        W, H, K = t.W, t.H, t.k
-        cx, cy = (W - 1) / 2, (H - 1) / 2
-        R = H / 2 - 0.5
-        for Y in range(H):
-            for X in range(W):
-                dx, dy = abs(X - cx), abs(Y - cy)
-                inside = dy <= R and dx <= R * math.sqrt(3) / 2 and dx * 0.5 + dy * math.sqrt(3) / 2 <= R * math.sqrt(3) / 2 * 1.0
-                if not inside:
-                    continue
-                dist = R * math.sqrt(3) / 2 - max(dx, dx * 0.5 + dy * math.sqrt(3) / 2)
-                if ring:
-                    if dist < 2.2 * K:
-                        t.fput(X, Y, 0xFFFFFF)
-                else:
-                    shade = 255 - int(max(0, 6 - dist / K) * 10) - (8 if Y > cy + R * 0.4 else 0) + (10 if Y < cy - R * 0.4 else 0)
-                    shade = max(150, min(255, shade))
-                    t.fput(X, Y, (shade << 16) | (shade << 8) | shade)
-        t.img.save(RES / "textures" / "gui" / f"{name}.png")
-        OWNED.append(f"gui/{name}")
 
 
 # ---------- Знаки эссенций (п. 4.62) ----------
@@ -11526,34 +10918,6 @@ def essence_glyphs():
     Image.fromarray(atlas, "RGBA").save(RES / "textures" / "font" / "essences.png")
     OWNED.append("font/essences")
     return ess, specs
-
-
-def accessory_slot_icons():
-    """Силуэты пустых гнёзд аксессуаров (п. 4.63) — как силуэты брони в ванильных слотах: тёмно-серые, полупрозрачные.
-    Голова — монокль на цепочке, шея — амулет на цепи, кольцо — кольцо с камнем."""
-    G = GX
-    shapes = {
-        "accessory_head": [("+", G.ring(9.0, 7.0, 4.2, 1.4)), ("+", G.circle(4.6, 10.6, 0.7)), ("+", G.circle(3.8, 12.4, 0.7)),
-                           ("+", G.circle(3.6, 14.3, 0.7)), ("+", G.line(12.2, 3.8, 13.6, 2.4, 1.2))],
-        "accessory_neck": [("+", G.path([(3.0, 2.0), (5.6, 7.6), (8.0, 9.6)], 1.1)), ("+", G.path([(13.0, 2.0), (10.4, 7.6), (8.0, 9.6)], 1.1)),
-                           ("+", G.poly([(8.0, 9.0), (11.0, 12.0), (8.0, 15.6), (5.0, 12.0)])), ("-", G.poly([(8.0, 11.0), (9.2, 12.2), (8.0, 13.6), (6.8, 12.2)]))],
-        "accessory_ring": [("+", G.ring(8.0, 10.0, 4.4, 1.8)), ("+", G.poly([(8.0, 1.0), (10.6, 3.4), (8.0, 6.0), (5.4, 3.4)])),
-                           ("-", G.poly([(8.0, 2.6), (9.0, 3.4), (8.0, 4.4), (7.0, 3.4)]))],
-    }
-    ss = 4
-    o = (np.arange(16 * ss) + 0.5) / ss
-    X, Y = np.meshgrid(o, o)
-    for name, ops in shapes.items():
-        inside = np.zeros(X.shape, bool)
-        for op, f in ops:
-            m = f(X, Y)
-            inside = inside | m if op == "+" else inside & ~m
-        cov = inside.reshape(16, ss, 16, ss).mean(axis=(1, 3))
-        img = np.zeros((16, 16, 4), np.uint8)
-        img[cov >= 0.5] = (0x37, 0x37, 0x37, 150)
-        out = RES / "textures" / "gui" / (name + ".png")
-        Image.fromarray(img, "RGBA").save(out)
-        OWNED.append("gui/" + name)
 
 
 def essence_crystals(ess, specs):
@@ -16123,17 +15487,17 @@ def main():
     gear()
     scale(2)  # GUI — вдвое плотнее при прежнем объявленном размере (mcmeta)
     gui_art()
-    gui_art2()
     guide_book_art()
     ess, specs = essence_glyphs()
     essence_crystals(ess, specs)
-    accessory_slot_icons()
     scale(1)
     fx_textures()
     glow_blocks()
     scale(2)
     separate_all_models()
     import GenItems
+    import GenUi
+    OWNED.extend(GenUi.write())  # окна, HUD, знаки и частицы (п. 4.119)
     OWNED.extend(GenItems.write())  # значки предметов без 3D-модели (п. 4.117)
     # Заглушки, которые новым моделям не нужны: удаляются, и GenAssets их больше не пишет.
     for name in RETIRED:

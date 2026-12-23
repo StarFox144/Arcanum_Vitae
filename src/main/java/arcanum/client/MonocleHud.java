@@ -12,7 +12,9 @@ import arcanum.essence.EssenceList;
 import arcanum.essence.Essences;
 import arcanum.research.PlayerKnowledge;
 import arcanum.research.Scanning;
+import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.ChatFormatting;
+import net.minecraft.Util;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -22,6 +24,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.Item;
@@ -37,6 +40,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -144,6 +148,7 @@ public final class MonocleHud {
         if (++gazeTicks >= Config.SCAN_TICKS.get()) {
             if (target instanceof BlockPos pos) PacketDistributor.sendToServer(new Net.ScanBlock(pos));
             else if (target instanceof Integer entityId) PacketDistributor.sendToServer(new Net.ScanEntity(entityId));
+            scanDone = Util.getMillis();
             gazeTicks = -40;
         }
     }
@@ -167,74 +172,155 @@ public final class MonocleHud {
 
     // ---------- Слой HUD ----------
 
+    private static final int COL_ETHER = 0xFF6CC8FF, COL_BLIGHT = 0xFFC060F0;
+    private static final UiShapes.Glide AURA = new UiShapes.Glide(), BLIGHT = new UiShapes.Glide(), GAUGE = new UiShapes.Glide();
+    /** Цель плашки у прицела и когда на неё навелись: строки проявляются по очереди. */
+    private static Object infoTarget;
+    private static long infoSince, scanDone = Long.MIN_VALUE / 2;
+    private static float scanShown;
+
     static void render(GuiGraphics g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null || mc.options.hideGui || !wearing(mc)) return;
-        int w = g.guiWidth();
-        int h = g.guiHeight();
+        if (mc.screen != null) return;
+        int w = g.guiWidth(), h = g.guiHeight();
+        renderScan(g, mc, w / 2f, h / 2f, delta.getGameTimeDeltaPartialTick(true));
+        // Аура текущего чанка (раздел 7.4): «Эфир 132/150 · Скверна 4» и трубка-шкала.
+        if (auraShown(mc)) renderAura(g, mc);
+        renderInfo(g, mc, w, h);
+    }
 
-        // Индикатор изучения под прицелом.
-        if (gazeTarget != null && gazeTicks > 0 && mc.screen == null) {
-            int total = Config.SCAN_TICKS.get();
-            int barW = 40;
-            int x = w / 2 - barW / 2;
-            int y = h / 2 + 12;
-            g.fill(x - 1, y - 1, x + barW + 1, y + 4, 0xA0000000);
-            g.fill(x, y, x + barW * Math.min(gazeTicks, total) / total, y + 3, 0xFF7FE0FF);
-            Component label = Component.translatable("hud.arcanum.scanning");
-            g.drawString(mc.font, label, w / 2 - mc.font.width(label) / 2, y + 6, 0xFF7FE0FF, true);
+    // ---------- Кольцо изучения ----------
+
+    /** Изучение взглядом: вокруг прицела замыкается кольцо со знаками, в конце — вспышка. */
+    private static void renderScan(GuiGraphics g, Minecraft mc, float cx, float cy, float partial) {
+        int total = Config.SCAN_TICKS.get();
+        boolean going = gazeTarget != null && gazeTicks > 0;
+        scanShown = Mth.clamp(scanShown + (going ? 0.12f : -0.08f), 0f, 1f);
+        float burst = (Util.getMillis() - scanDone) / (420f * UiMotion.slow);
+        if (burst >= 0f && burst < 1f) {
+            float size = 44f * (1f + 0.5f * burst);
+            UiShapes.image(g, "hud_scan", cx - size / 2, cy - size / 2, size, size, UiShapes.alpha(0xFFF0B0, (1f - burst) * 0.9f));
+        }
+        if (scanShown <= 0f || !going) return;
+        float k = Mth.clamp((gazeTicks + partial) / total, 0f, 1f), time = (Util.getMillis() % 600_000L) / 1000f;
+        g.pose().pushPose();
+        g.pose().translate(cx, cy, 0f);
+        g.pose().scale(0.86f + 0.14f * scanShown, 0.86f + 0.14f * scanShown, 1f);
+        UiShapes.image(g, "hud_scan", -22, -22, 44, 44, UiShapes.alpha(0x3A6A88, 0.4f * scanShown));
+        UiShapes.sector(g, "hud_scan", 0, 0, 44, 0f, k, UiShapes.alpha(0x8CE8FF, scanShown));
+        float a = k * Mth.TWO_PI, r = 17.4f;
+        UiShapes.dot(g, Mth.sin(a) * r, -Mth.cos(a) * r, 2.6f + 0.5f * Mth.sin(time * 9f), UiShapes.alpha(0x8CE8FF, 0.35f * scanShown));
+        UiShapes.dot(g, Mth.sin(a) * r, -Mth.cos(a) * r, 1.2f, UiShapes.alpha(0xFFFFFF, scanShown));
+        g.pose().popPose();
+        Component label = Component.translatable("hud.arcanum.scanning");
+        g.drawString(mc.font, label, (int) cx - mc.font.width(label) / 2, (int) cy + 25, UiShapes.alpha(0xA8ECFF, Math.max(0.05f, scanShown)), true);
+    }
+
+    // ---------- Плашка у прицела ----------
+
+    /** Что показать о цели: строки и, если есть чем мерить, шкала под заголовком. */
+    private static final class Info {
+        final Object target;
+        final List<Component> lines = new ArrayList<>();
+        float gauge = -1f;
+        int color = COL_ETHER;
+
+        Info(Object target) {
+            this.target = target;
         }
 
-        // Аура текущего чанка (раздел 7.4): «Эфир 132/150 · Скверна 4» и полоска эфира.
-        if (mc.screen == null && mc.level.getGameTime() - ClientHooks.auraTime < 60) renderAura(g, mc);
-
-        // Узел силы под прицелом: тип, яркость и запас эссенций.
-        if (mc.screen == null && mc.hitResult instanceof EntityHitResult ehr && ehr.getEntity() instanceof AuraNode node) {
-            int x = w / 2 + 14;
-            int y = h / 2 - 4;
-            g.drawString(mc.font, node.describe().copy().withStyle(ChatFormatting.AQUA), x, y, 0xFFFFFFFF, true);
-            y += 10;
-            if (node.nodeType() == NodeType.DIM) {
-                g.drawString(mc.font, Component.translatable(node.isFed() ? "hud.arcanum.node_fed" : "hud.arcanum.node_hungry")
-                        .withStyle(ChatFormatting.GRAY), x, y, 0xFFFFFFFF, true);
-                y += 10;
-            }
-            for (Map.Entry<ResourceLocation, Integer> e : node.stock().sorted()) {
-                g.drawString(mc.font, essenceLine(mc, ClientHooks.knowledge, e.getKey(), e.getValue()), x, y, 0xFFFFFFFF, true);
-                y += 10;
-            }
+        Info line(Component c) {
+            lines.add(c);
+            return this;
         }
 
-        // Содержимое тигля под прицелом.
-        if (mc.screen == null && mc.hitResult instanceof BlockHitResult bhr && mc.hitResult.getType() == HitResult.Type.BLOCK
-                && mc.level.getBlockEntity(bhr.getBlockPos()) instanceof CrucibleBlockEntity be) {
-            int x = w / 2 + 14;
-            int y = h / 2 - 4;
-            boolean boiling = be.water() > 0 && be.temperature() >= CrucibleBlockEntity.BOIL_TEMP;
-            g.drawString(mc.font, Component.translatable("hud.arcanum.crucible", be.water(), Math.round(be.temperature()))
-                    .withStyle(boiling ? ChatFormatting.GOLD : ChatFormatting.GRAY), x, y, 0xFFFFFFFF, true);
-            y += 10;
-            g.drawString(mc.font, Component.translatable("hud.arcanum.solution", be.total(), Config.CRUCIBLE_CAPACITY.get())
-                    .withStyle(ChatFormatting.GRAY), x, y, 0xFFFFFFFF, true);
-            y += 10;
-            int shown = 0;
-            for (Map.Entry<ResourceLocation, Integer> e : new EssenceList(be.solution()).sorted()) {
-                if (shown++ >= 8) break;
-                g.drawString(mc.font, essenceLine(mc, ClientHooks.knowledge, e.getKey(), e.getValue()), x, y, 0xFFFFFFFF, true);
-                y += 10;
-            }
+        Info gauge(double value, double max, int color) {
+            gauge = max <= 0 ? 0f : Mth.clamp((float) (value / max), 0f, 1f);
+            this.color = color;
+            return this;
         }
 
-        // Дистилляция (12.2): банка, дистиллятор, фильтр-колонна под прицелом.
-        if (mc.screen == null && mc.hitResult instanceof BlockHitResult bhr && mc.hitResult.getType() == HitResult.Type.BLOCK) {
-            renderLogistics(g, mc, mc.level.getBlockEntity(bhr.getBlockPos()), w / 2 + 14, h / 2 - 4);
+        void essences(Minecraft mc, EssenceList list, int limit) {
+            for (Map.Entry<ResourceLocation, Integer> e : list.sorted()) {
+                if (limit-- <= 0) break;
+                lines.add(essenceLine(mc, ClientHooks.knowledge, e.getKey(), e.getValue()));
+            }
         }
     }
 
-    private static void renderLogistics(GuiGraphics g, Minecraft mc, net.minecraft.world.level.block.entity.BlockEntity target, int x, int y) {
+    private static void renderInfo(GuiGraphics g, Minecraft mc, int w, int h) {
+        Info info = info(mc);
+        if (info == null || info.lines.isEmpty()) {
+            infoTarget = null;
+            return;
+        }
+        if (!info.target.equals(infoTarget)) {
+            infoTarget = info.target;
+            infoSince = Util.getMillis();
+            GAUGE.value = GAUGE.lag = 0f;
+        }
+        boolean gauge = info.gauge >= 0f;
+        int text = gauge ? 72 : 0;
+        for (Component c : info.lines) text = Math.max(text, mc.font.width(c));
+        int pw = text + 16, ph = 10 + info.lines.size() * 10 + (gauge ? 11 : 0);
+        int x = w / 2 + 32, y = Math.max(4, Math.min(h / 2 - 10, h - 52 - ph));
+        float in = UiMotion.ease(infoSince, 180);
+        g.pose().pushPose();
+        g.pose().translate((1f - in) * 6f, 0f, 0f);
+        g.setColor(1f, 1f, 1f, in);
+        RenderSystem.enableBlend();
+        g.blitSprite(ArcanumMod.rl("hud_plate"), x, y, pw, ph);
+        RenderSystem.disableBlend();
+        g.setColor(1f, 1f, 1f, 1f);
+        int ty = y + 6;
+        for (int i = 0; i < info.lines.size(); i++) {
+            float a = Mth.clamp((Util.getMillis() - infoSince - i * 35) / (160f * UiMotion.slow), 0f, 1f);
+            if (a > 0.04f) g.drawString(mc.font, info.lines.get(i), x + 8, ty, UiShapes.alpha(0xFFFFFF, a), true);
+            ty += 10;
+            if (i == 0 && gauge) {
+                GAUGE.to(info.gauge);
+                g.setColor(1f, 1f, 1f, in); // шкала проявляется вместе с плашкой
+                UiShapes.vial(g, x + 7, ty, pw - 14, GAUGE.value, info.color, 0f, 0);
+                g.setColor(1f, 1f, 1f, 1f);
+                ty += 11;
+            }
+        }
+        g.pose().popPose();
+    }
+
+    private static Info info(Minecraft mc) {
+        // Узел силы под прицелом: тип, яркость и запас эссенций.
+        if (mc.hitResult instanceof EntityHitResult ehr && ehr.getEntity() instanceof AuraNode node) {
+            Info info = new Info(node.getId()).line(node.describe().copy().withStyle(ChatFormatting.AQUA));
+            if (node.nodeType() == NodeType.DIM) {
+                info.line(Component.translatable(node.isFed() ? "hud.arcanum.node_fed" : "hud.arcanum.node_hungry").withStyle(ChatFormatting.GRAY));
+            }
+            info.essences(mc, node.stock(), 10);
+            return info;
+        }
+        if (!(mc.hitResult instanceof BlockHitResult bhr) || mc.hitResult.getType() != HitResult.Type.BLOCK) return null;
+        var target = mc.level.getBlockEntity(bhr.getBlockPos());
+        Info info = new Info(bhr.getBlockPos());
+        if (target instanceof CrucibleBlockEntity be) {
+            boolean boiling = be.water() > 0 && be.temperature() >= CrucibleBlockEntity.BOIL_TEMP;
+            info.line(Component.translatable("hud.arcanum.crucible", be.water(), Math.round(be.temperature()))
+                    .withStyle(boiling ? ChatFormatting.GOLD : ChatFormatting.GRAY));
+            info.gauge(be.total(), Config.CRUCIBLE_CAPACITY.get(), 0xFFB48CFF);
+            info.line(Component.translatable("hud.arcanum.solution", be.total(), Config.CRUCIBLE_CAPACITY.get()).withStyle(ChatFormatting.GRAY));
+            info.essences(mc, new EssenceList(be.solution()), 8);
+            return info;
+        }
+        return logistics(info, mc, target) ? info : null;
+    }
+
+    /** Дистилляция (12.2), алтарь, трубки и тотем под прицелом. */
+    private static boolean logistics(Info info, Minecraft mc, net.minecraft.world.level.block.entity.BlockEntity target) {
         if (target instanceof arcanum.logistics.EssenceJarBlockEntity jar) {
-            g.drawString(mc.font, arcanum.logistics.EssenceJarBlock.describe(jar.data()).copy().withStyle(ChatFormatting.AQUA),
-                    x, y, 0xFFFFFFFF, true);
+            info.line(arcanum.logistics.EssenceJarBlock.describe(jar.data()).copy().withStyle(ChatFormatting.AQUA));
+            var essence = jar.essence();
+            info.gauge(jar.amount(), arcanum.logistics.logic.JarMath.CAPACITY,
+                    essence == null ? COL_ETHER : 0xFF000000 | Essences.color(mc.level.registryAccess(), essence));
         } else if (target instanceof arcanum.logistics.DistillerBlockEntity d) {
             var status = d.status();
             ChatFormatting color = switch (status) {
@@ -242,69 +328,54 @@ public final class MonocleHud {
                 case IDLE -> ChatFormatting.GRAY;
                 default -> ChatFormatting.GOLD;
             };
-            g.drawString(mc.font, Component.translatable("hud.arcanum.distiller." + status.name().toLowerCase()).withStyle(color),
-                    x, y, 0xFFFFFFFF, true);
-            y += 10;
+            info.line(Component.translatable("hud.arcanum.distiller." + status.name().toLowerCase()).withStyle(color));
             var in = d.input().getStackInSlot(0);
-            if (!in.isEmpty()) {
-                g.drawString(mc.font, Component.translatable("hud.arcanum.distiller_input", in.getHoverName(), in.getCount())
-                        .withStyle(ChatFormatting.GRAY), x, y, 0xFFFFFFFF, true);
-                y += 10;
-            }
-            for (Map.Entry<ResourceLocation, Integer> e : d.buffer().sorted()) {
-                g.drawString(mc.font, essenceLine(mc, ClientHooks.knowledge, e.getKey(), e.getValue()), x, y, 0xFFFFFFFF, true);
-                y += 10;
-            }
+            if (!in.isEmpty()) info.line(Component.translatable("hud.arcanum.distiller_input", in.getHoverName(), in.getCount()).withStyle(ChatFormatting.GRAY));
+            info.essences(mc, d.buffer(), 10);
         } else if (target instanceof arcanum.ritual.RitualMatrixBlockEntity m) {
             // Алтарь (11.3): «весы» стабильности — зелёные при S ≥ 10 (сбоев нет), жёлтые от 5, красные ниже.
             double s;
-            if (m.phase() != arcanum.ritual.RitualMatrixBlockEntity.Phase.IDLE) {
-                g.drawString(mc.font, Component.translatable("hud.arcanum.ritual." + m.phase().name().toLowerCase(),
-                        m.preview().getHoverName(), Math.round(m.progress() * 100)).withStyle(ChatFormatting.LIGHT_PURPLE), x, y, 0xFFFFFFFF, true);
-                y += 10;
+            boolean idle = m.phase() == arcanum.ritual.RitualMatrixBlockEntity.Phase.IDLE;
+            if (!idle) {
+                info.line(Component.translatable("hud.arcanum.ritual." + m.phase().name().toLowerCase(),
+                        m.preview().getHoverName(), Math.round(m.progress() * 100)).withStyle(ChatFormatting.LIGHT_PURPLE));
+                info.gauge(m.progress(), 1, 0xFFE08CFF);
                 s = m.stability();
             } else {
                 var st = arcanum.ritual.AltarStructure.scan(mc.level, m.getBlockPos());
                 s = st.stability(0, ClientHooks.auraCorruption);
-                g.drawString(mc.font, Component.translatable("hud.arcanum.ritual.structure", st.outer().size())
-                        .withStyle(ChatFormatting.GRAY), x, y, 0xFFFFFFFF, true);
-                y += 10;
+                info.line(Component.translatable("hud.arcanum.ritual.structure", st.outer().size()).withStyle(ChatFormatting.GRAY));
             }
             ChatFormatting color = s >= 10 ? ChatFormatting.GREEN : s >= 5 ? ChatFormatting.YELLOW : ChatFormatting.RED;
-            g.drawString(mc.font, Component.translatable(m.phase() == arcanum.ritual.RitualMatrixBlockEntity.Phase.IDLE
-                    ? "hud.arcanum.ritual.stability_base" : "hud.arcanum.ritual.stability", String.format("%.1f", s),
-                    Math.round(arcanum.ritual.logic.AltarMath.failChance(s) * 100)).withStyle(color), x, y, 0xFFFFFFFF, true);
-            y += 10;
-            for (Map.Entry<ResourceLocation, Integer> e : m.need().sorted()) {
-                g.drawString(mc.font, essenceLine(mc, ClientHooks.knowledge, e.getKey(), e.getValue()), x, y, 0xFFFFFFFF, true);
-                y += 10;
-            }
+            info.line(Component.translatable(idle ? "hud.arcanum.ritual.stability_base" : "hud.arcanum.ritual.stability", String.format("%.1f", s),
+                    Math.round(arcanum.ritual.logic.AltarMath.failChance(s) * 100)).withStyle(color));
+            info.essences(mc, m.need(), 12);
         } else if (target instanceof arcanum.logistics.FilterColumnBlockEntity f) {
-            g.drawString(mc.font, Component.translatable("hud.arcanum.filter", Math.round(f.fill()),
-                    Math.round(arcanum.logistics.logic.DistillMath.FILTER_CAPACITY))
-                    .withStyle(f.filters() ? ChatFormatting.GRAY : ChatFormatting.RED), x, y, 0xFFFFFFFF, true);
+            info.line(Component.translatable("hud.arcanum.filter", Math.round(f.fill()), Math.round(arcanum.logistics.logic.DistillMath.FILTER_CAPACITY))
+                    .withStyle(f.filters() ? ChatFormatting.GRAY : ChatFormatting.RED));
+            info.gauge(f.fill(), arcanum.logistics.logic.DistillMath.FILTER_CAPACITY, f.filters() ? 0xFFB8A0D8 : 0xFFFF6A6A);
         } else if (target instanceof arcanum.logistics.TubeBlockEntity t) {
             Component what = t.essence() == null ? Component.translatable("hud.arcanum.tube.empty") : Essences.name(t.essence());
             Component pull = t.topValue() <= 0 ? Component.translatable("hud.arcanum.tube.no_suction")
                     : Component.translatable("hud.arcanum.tube.suction", t.topValue(), suctionName(t.topKey()));
             boolean closed = arcanum.logistics.ValveBlock.closed(t.getBlockState());
-            g.drawString(mc.font, Component.translatable(closed ? "hud.arcanum.tube.closed" : "hud.arcanum.tube", what, pull)
-                    .withStyle(closed ? ChatFormatting.RED : ChatFormatting.AQUA), x, y, 0xFFFFFFFF, true);
-            if (t.filter() != null) g.drawString(mc.font, Component.translatable("hud.arcanum.tube.filter", Essences.name(t.filter()))
-                    .withStyle(ChatFormatting.GRAY), x, y + 10, 0xFFFFFFFF, true);
+            info.line(Component.translatable(closed ? "hud.arcanum.tube.closed" : "hud.arcanum.tube", what, pull)
+                    .withStyle(closed ? ChatFormatting.RED : ChatFormatting.AQUA));
+            if (t.filter() != null) info.line(Component.translatable("hud.arcanum.tube.filter", Essences.name(t.filter())).withStyle(ChatFormatting.GRAY));
         } else if (target instanceof arcanum.logistics.PumpBlockEntity p) {
-            g.drawString(mc.font, Component.translatable("hud.arcanum.pump", p.top()).withStyle(ChatFormatting.AQUA), x, y, 0xFFFFFFFF, true);
+            info.line(Component.translatable("hud.arcanum.pump", p.top()).withStyle(ChatFormatting.AQUA));
         } else if (target instanceof arcanum.logistics.SiphonBlockEntity s) {
-            g.drawString(mc.font, Component.translatable("hud.arcanum.siphon." + s.status().name().toLowerCase())
-                    .withStyle(s.status() == arcanum.logistics.SiphonBlockEntity.Status.WORKING ? ChatFormatting.AQUA : ChatFormatting.GRAY),
-                    x, y, 0xFFFFFFFF, true);
+            info.line(Component.translatable("hud.arcanum.siphon." + s.status().name().toLowerCase())
+                    .withStyle(s.status() == arcanum.logistics.SiphonBlockEntity.Status.WORKING ? ChatFormatting.AQUA : ChatFormatting.GRAY));
         } else if (target instanceof arcanum.ward.AbsorberTotemBlockEntity t) {
             int left = t.ticksToBurst();
-            g.drawString(mc.font, arcanum.ward.AbsorberTotemBlock.describe(t.stored(), left).copy()
-                    .withStyle(left >= 0 ? ChatFormatting.RED : ChatFormatting.LIGHT_PURPLE), x, y, 0xFFFFFFFF, true);
-            if (left >= 0) g.drawString(mc.font, Component.translatable("tooltip.arcanum.totem.discharge")
-                    .withStyle(ChatFormatting.GRAY), x, y + 10, 0xFFFFFFFF, true);
+            info.line(arcanum.ward.AbsorberTotemBlock.describe(t.stored(), left).copy().withStyle(left >= 0 ? ChatFormatting.RED : ChatFormatting.LIGHT_PURPLE));
+            info.gauge(t.stored(), arcanum.ward.logic.WardMath.TOTEM_CAPACITY, left >= 0 ? 0xFFFF6A8A : COL_BLIGHT);
+            if (left >= 0) info.line(Component.translatable("tooltip.arcanum.totem.discharge").withStyle(ChatFormatting.GRAY));
+        } else {
+            return false;
         }
+        return true;
     }
 
     /** Название эссенции, к которой тянет трубка, или «любая». */
@@ -335,21 +406,36 @@ public final class MonocleHud {
             text.append(Component.literal(" · ").withStyle(ChatFormatting.DARK_GRAY))
                     .append(Component.translatable("hud.arcanum.warded").withStyle(ChatFormatting.WHITE));
         }
-        g.drawString(mc.font, text, 4, 4, 0xFF9FD8FF, true);
-        // Полоска: заполнение до базы; выше базы (перекачка, до 2 × base) — другим цветом.
-        int barW = 80, x = 4, y = 15;
-        float ratio = base <= 0 ? 0 : ether / base;
-        g.fill(x - 1, y - 1, x + barW + 1, y + 3, 0xA0000000);
-        g.fill(x, y, x + Math.round(barW * Math.min(1f, ratio)), y + 2, 0xFF7FC8FF);
-        if (ratio > 1f) {
-            int over = Math.round(barW * Math.min(1f, ratio - 1f));
-            g.fill(x, y, x + over, y + 2, ratio > 1.5f ? 0xFFD070FF : 0xFFE8F4FF);
-        }
-        // Помутнение (14.1) — через Монокль.
+        // Трубка: эфир слева (выше базы — светлой жидкостью поверх), Скверна навстречу справа — видно, как её теснят.
         var warp = ClientHooks.knowledge.warp;
-        if (warp.total() > 0) {
-            g.drawString(mc.font, Component.translatable("hud.arcanum.warp", warp.total(), warp.temporary, warp.sticky, warp.permanent),
-                    4, 21, 0xFFC090F0, true);
+        int pw = Math.max(mc.font.width(text), 96) + 16;
+        Component mind = warp.total() <= 0 ? null : Component.translatable("hud.arcanum.warp", warp.total(), warp.temporary, warp.sticky, warp.permanent);
+        if (mind != null) pw = Math.max(pw, mc.font.width(mind) + 30);
+        RenderSystem.enableBlend();
+        g.blitSprite(ArcanumMod.rl("hud_plate"), 3, 3, pw, mind == null ? 28 : 41);
+        RenderSystem.disableBlend();
+        g.drawString(mc.font, text, 11, 8, 0xFFA8E0FF, true);
+        AURA.to(base <= 0 ? 0 : ether / base);
+        BLIGHT.to(base <= 0 ? 0 : Math.min(1f, corruption / base));
+        float over = AURA.value - 1f;
+        UiShapes.vial(g, 10, 18, pw - 14, Math.min(1f, AURA.value), COL_ETHER, BLIGHT.value, COL_BLIGHT,
+                over > 0.01f ? over : 0f, over > 0.5f ? 0xFFE0A0FF : 0xFFFFE9A8);
+        // Помутнение (14.1) — через Монокль.
+        if (mind != null) {
+            RenderSystem.enableBlend();
+            g.blitSprite(PaperUi.WARP_EYE, 10, 28, 11, 11);
+            RenderSystem.disableBlend();
+            g.drawString(mc.font, mind, 24, 30, 0xFFD0A8F8, true);
         }
+    }
+
+    private static boolean auraShown(Minecraft mc) {
+        return mc.screen == null && mc.level.getGameTime() - ClientHooks.auraTime < 60;
+    }
+
+    /** Нижний край плашки ауры — ниже неё встаёт сфера посоха; без Монокля 0. */
+    static int bottom(Minecraft mc) {
+        if (mc.level == null || !wearing(mc) || !auraShown(mc)) return 0;
+        return ClientHooks.knowledge.warp.total() > 0 ? 44 : 31;
     }
 }

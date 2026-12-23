@@ -74,7 +74,34 @@ public final class FxParticles {
 
         @Override
         public float getQuadSize(float partial) {
-            return size0 * (1f - 0.5f * life(partial));
+            return size0 * 1.35f * (1f - 0.5f * life(partial));
+        }
+
+        /** В полёте искра вытягивается в штрих вдоль движения (п. 4.119), замедлившись — снова круглая. */
+        @Override
+        public void render(VertexConsumer buffer, Camera camera, float partial) {
+            org.joml.Vector3f v = new org.joml.Vector3f((float) (x - xo), (float) (y - yo), (float) (z - zo));
+            org.joml.Vector3f look = camera.getLookVector();
+            v.sub(new org.joml.Vector3f(look).mul(v.dot(look)));
+            float speed = v.length(), size = getQuadSize(partial), stretch = 1f + Math.min(2.4f, speed * 16f);
+            if (speed < 0.012f) {
+                super.render(buffer, camera, partial);
+                return;
+            }
+            v.div(speed);
+            org.joml.Vector3f side = new org.joml.Vector3f(v).cross(look).normalize();
+            var eye = camera.getPosition();
+            float cx = (float) (Mth.lerp(partial, xo, x) - eye.x), cy = (float) (Mth.lerp(partial, yo, y) - eye.y), cz = (float) (Mth.lerp(partial, zo, z) - eye.z);
+            float a = size * stretch, b = size / Mth.sqrt(stretch);
+            int light = getLightColor(partial);
+            streak(buffer, cx, cy, cz, v, side, a, -b, getU1(), getV1(), light);
+            streak(buffer, cx, cy, cz, v, side, a, b, getU1(), getV0(), light);
+            streak(buffer, cx, cy, cz, v, side, -a, b, getU0(), getV0(), light);
+            streak(buffer, cx, cy, cz, v, side, -a, -b, getU0(), getV1(), light);
+        }
+
+        private void streak(VertexConsumer buffer, float cx, float cy, float cz, org.joml.Vector3f v, org.joml.Vector3f s, float a, float b, float u, float w, int light) {
+            buffer.addVertex(cx + v.x * a + s.x * b, cy + v.y * a + s.y * b, cz + v.z * a + s.z * b).setUv(u, w).setColor(rCol, gCol, bCol, alpha).setLight(light);
         }
 
         @Override
@@ -92,8 +119,16 @@ public final class FxParticles {
             gravity = -0.004f;
             lifetime = 28 + random.nextInt(16);
             quadSize = (0.1f + random.nextFloat() * 0.06f) * scale;
-            sway = (random.nextFloat() - 0.5f) * 0.12f;
+            sway = (random.nextFloat() - 0.5f) * 0.07f;
+            roll = oRoll = (random.nextFloat() - 0.5f) * 0.7f;
             pickSprite(sprites);
+        }
+
+        /** Знак распускается с лёгким перелётом и к концу чуть вырастает, тая. */
+        @Override
+        public float getQuadSize(float partial) {
+            float l = life(partial), in = Math.min(1f, l / 0.22f), back = 1f - (1f - in) * (1f - in) * (1f - in);
+            return quadSize * 1.15f * (back + 0.18f * Mth.sin(in * Mth.PI) + 0.15f * l);
         }
 
         @Override
@@ -205,7 +240,7 @@ public final class FxParticles {
     }
 
     public static final class Puff extends Colored {
-        private final float size0;
+        private final float size0, spin;
 
         Puff(ClientLevel level, double x, double y, double z, double dx, double dy, double dz, SpriteSet sprites, ColorParticleOption c) {
             super(level, x, y, z, dx, dy, dz, sprites, c);
@@ -213,7 +248,8 @@ public final class FxParticles {
             gravity = -0.01f;
             lifetime = 18 + random.nextInt(14);
             size0 = quadSize = (0.25f + random.nextFloat() * 0.2f) * scale;
-            roll = oRoll = random.nextFloat() * Mth.TWO_PI;
+            roll = oRoll = (random.nextFloat() - 0.5f) * 1.2f; // свет на клубе сверху — вверх ногами его не переворачивать
+            spin = (random.nextFloat() - 0.5f) * 0.05f;
             setSpriteFromAge(sprites);
         }
 
@@ -222,6 +258,8 @@ public final class FxParticles {
             super.tick();
             setSpriteFromAge(sprites);
             alpha = 0.85f * (1f - (float) age / lifetime);
+            oRoll = roll;
+            roll += spin;
         }
 
         @Override

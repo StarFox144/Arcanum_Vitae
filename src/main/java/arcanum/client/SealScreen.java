@@ -17,9 +17,6 @@ import net.minecraft.world.item.DyeColor;
  */
 public class SealScreen extends AbstractContainerScreen<SealMenu> {
     private static final int COL_FRAME = 0xFF4A3A28;
-    private static final int COL_PAPER = 0xFFE9DDC0;
-    private static final int COL_SLOT = 0xFFCDBE96;
-    private static final int COL_SLOT_IN = 0xFFB8A57E;
     private static final int COL_INK = 0xFF3B2F20;
     private static final int COL_FADED = 0xFF7A6A50;
     private static final int VALUE_Y = 52;
@@ -56,18 +53,22 @@ public class SealScreen extends AbstractContainerScreen<SealMenu> {
         int x = leftPos, y = topPos;
         PaperUi.panel(g, x + 4, y + 4, imageWidth - 8, imageHeight - 8);
         g.blitSprite(arcanum.ArcanumMod.rl("wax_seal"), x + imageWidth - 30, y + 4, 22, 22);
-        PaperUi.inset(g, x + 4, y + SealMenu.INV_Y - 12, imageWidth - 8, 88);
-        PaperUi.divider(g, x + 6, y + SealMenu.INV_Y - 14, imageWidth - 12);
+        PaperUi.inventory(g, x + 4, y + SealMenu.INV_Y, imageWidth - 8);
         for (Slot slot : menu.slots) {
             int sx = x + slot.x, sy = y + slot.y;
             PaperUi.slot(g, sx, sy);
         }
-        // Цвета-каналы: выбранный обведён чернилами.
+        // Цвета-каналы: эмалевые фишки; выбранная — последней, крупнее и в золотом кольце.
         for (int i = 0; i < 16; i++) {
-            int sx = x + swatchX(i), sy = y + COLORS_Y;
-            if (i == menu.color()) g.fill(sx - 2, sy - 2, sx + SWATCH + 2, sy + SWATCH + 2, COL_INK);
-            g.fill(sx, sy, sx + SWATCH, sy + SWATCH, 0xFF000000 | DyeColor.byId(i).getTextureDiffuseColor());
+            if (i != menu.color()) dye(g, i, x + swatchX(i), y + COLORS_Y, 0);
         }
+        int on = menu.color(), sx = x + swatchX(on), sy = y + COLORS_Y;
+        UiShapes.image(g, "chip_ring", sx - 3, sy - 3, SWATCH + 6, SWATCH + 6, 0xFFFFFFFF);
+        dye(g, on, sx, sy, 1);
+    }
+
+    private static void dye(GuiGraphics g, int i, int x, int y, int grow) {
+        UiShapes.image(g, "chip", x - grow, y - grow, SWATCH + 2 * grow, SWATCH + 2 * grow, 0xFF000000 | DyeColor.byId(i).getTextureDiffuseColor());
     }
 
     private static int swatchX(int i) {
@@ -95,6 +96,11 @@ public class SealScreen extends AbstractContainerScreen<SealMenu> {
             }
         }
         return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    protected void renderSlotHighlight(GuiGraphics g, Slot slot, int mouseX, int mouseY, float partialTick) {
+        PaperUi.slotHover(g, slot);
     }
 
     /** Появление окна (п. 4.55). */

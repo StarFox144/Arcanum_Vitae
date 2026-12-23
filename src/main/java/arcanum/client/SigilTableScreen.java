@@ -61,8 +61,7 @@ public class SigilTableScreen extends AbstractContainerScreen<SigilTableMenu> {
         int cx = x + SigilTableMenu.CX, cy = y + SigilTableMenu.CY, d = 2 * SigilTableMenu.RADIUS + 30;
         PaperUi.sketch(g, "rune_circle", cx, cy, d, d);
         PaperUi.inset(g, x + INFO_X - 4, y + INFO_Y - 4, INFO_W + 8, SigilTableMenu.SOCKET_Y - INFO_Y - 2);
-        PaperUi.inset(g, x + 4, y + SigilTableMenu.INV_Y - 12, imageWidth - 8, 88);
-        PaperUi.divider(g, x + 6, y + SigilTableMenu.INV_Y - 14, imageWidth - 12);
+        PaperUi.inventory(g, x + 4, y + SigilTableMenu.INV_Y, imageWidth - 8);
         StaffData data = menu.data();
         int active = data == null ? -1 : data.activeIndex();
         for (int i = 0; i < SigilTableMenu.SIGILS; i++) {
@@ -76,8 +75,8 @@ public class SigilTableScreen extends AbstractContainerScreen<SigilTableMenu> {
                 g.setColor(1f, 1f, 1f, 1f);
             } else if (i < data.slotCount()) {
                 if (i == active) {
-                    g.fill(sx - 3, sy - 3, sx + 19, sy + 19, 0x90E8B838);
-                    g.fill(sx - 2, sy - 2, sx + 18, sy + 18, 0xC0F8D870);
+                    float pulse = 0.8f + 0.2f * net.minecraft.util.Mth.sin((net.minecraft.Util.getMillis() % 600_000L) / 400f);
+                    UiShapes.image(g, "node_halo", sx - 8, sy - 8, 32, 32, UiShapes.alpha(0xFFFFFF, pulse));
                 }
                 PaperUi.slot(g, sx, sy);
             } else {
@@ -87,31 +86,32 @@ public class SigilTableScreen extends AbstractContainerScreen<SigilTableMenu> {
         PaperUi.resultSlot(g, cx - 8, cy - 8);
         if (data != null) { // эфир посоха — полоской под счётом печатей
             float k = data.capacity() <= 0 ? 0 : Math.min(1f, data.ether() / data.capacity());
-            g.fill(cx - 16, cy + 25, cx + 16, cy + 29, 0xFF6A5A40);
-            g.fill(cx - 15, cy + 26, cx + 15, cy + 28, 0xFF2A2218);
-            g.fill(cx - 15, cy + 26, cx - 15 + Math.round(30 * k), cy + 28, 0xFF6FB8F0);
+            ether.to(k);
+            UiShapes.vial(g, cx - 16, cy + 23, 32, ether.value, 0xFF6CC8FF, 0f, 0);
         }
         for (int i = SigilTableMenu.INV0; i < SigilTableMenu.INV_END; i++) {
             var slot = menu.slots.get(i);
             PaperUi.slot(g, x + slot.x, y + slot.y);
         }
         int hx = x + HELP_X, hy = y + HELP_Y;
-        g.fill(hx - 2, hy - 2, hx + 9, hy + 11, overHelp(mouseX, mouseY) ? 0xFFB8A57E : 0xFFCDBE96);
-        g.fill(hx - 1, hy - 1, hx + 8, hy + 10, 0xFFE9DDC0);
+        boolean over = overHelp(mouseX, mouseY);
+        UiShapes.image(g, "coin", hx - 3, hy - 2, 13, 13, over ? 0xFFFFFFFF : 0xFFE4DACA);
         g.drawString(font, "?", hx + 1, hy + 1, COL_INK, false);
         PaperUi.slot(g, x + SigilTableMenu.SOCKET_X, y + SigilTableMenu.SOCKET_Y);
     }
 
-    /** Гнездо под замком: тёмная клетка и чернильный замочек. */
+    /** Гнездо под замком. */
     private static void lock(GuiGraphics g, int sx, int sy) {
-        g.fill(sx - 1, sy - 1, sx + 17, sy + 17, 0x60302418);
-        g.fill(sx, sy, sx + 16, sy + 16, 0x40180C04);
-        int lx = sx + 5, ly = sy + 4;
-        g.fill(lx + 1, ly, lx + 5, ly + 1, 0xC03B2F20);
-        g.fill(lx, ly + 1, lx + 1, ly + 4, 0xC03B2F20);
-        g.fill(lx + 5, ly + 1, lx + 6, ly + 4, 0xC03B2F20);
-        g.fill(lx - 1, ly + 4, lx + 7, ly + 9, 0xC03B2F20);
-        g.fill(lx + 2, ly + 5, lx + 4, ly + 7, 0xC0B8A57E);
+        com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+        g.blitSprite(arcanum.ArcanumMod.rl("slot_locked"), sx - 1, sy - 1, 18, 18);
+        com.mojang.blaze3d.systems.RenderSystem.disableBlend();
+    }
+
+    private final UiShapes.Glide ether = new UiShapes.Glide();
+
+    @Override
+    protected void renderSlotHighlight(GuiGraphics g, net.minecraft.world.inventory.Slot slot, int mouseX, int mouseY, float partialTick) {
+        PaperUi.slotHover(g, slot);
     }
 
     @Override

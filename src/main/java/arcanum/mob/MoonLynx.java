@@ -4,7 +4,6 @@ import arcanum.boss.BossAnims;
 import arcanum.core.Reg;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ColorParticleOption;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -255,7 +254,7 @@ public class MoonLynx extends Monster implements GeoEntity {
             }
             setLastHurtMob(target);
             if (level() instanceof ServerLevel server)
-                server.sendParticles(ParticleTypes.CRIT, target.getX(), target.getY(0.6), target.getZ(), 12, 0.3, 0.3, 0.3, 0.2);
+                server.sendParticles(ColorParticleOption.create(Reg.SPARK_FX.get(), 0xB0 << 24 | MOON), target.getX(), target.getY(0.6), target.getZ(), 12, 0.3, 0.3, 0.3, 0.2);
         }
         return hit;
     }

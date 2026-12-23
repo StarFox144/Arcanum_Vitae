@@ -757,8 +757,9 @@ class DataTest {
                 assertTrue(Files.exists(ASSETS.resolve("models/item/" + id.substring(8) + ".json")), "нет модели у " + id);
             }
             var icon = javax.imageio.ImageIO.read(ASSETS.resolve("textures/gui/accessory_" + kind + ".png").toFile());
-            assertEquals(16, icon.getWidth(), kind);
-            assertEquals(16, icon.getHeight(), kind);
+            // гнездо 16×16; картинка может быть подробнее в целое число раз (п. 4.119)
+            assertTrue(icon.getWidth() >= 16 && icon.getWidth() % 16 == 0, kind + ": " + icon.getWidth());
+            assertEquals(icon.getWidth(), icon.getHeight(), kind);
         }
     }
 
@@ -956,6 +957,57 @@ class DataTest {
             }
         }
         assertTrue(animated >= 100, "анимированных значков подозрительно мало: " + animated);
+    }
+
+    /**
+     * Интерфейс (п. 4.119): у каждого имени спрайта в коде есть картинка (опечатка видна только в игре — лиловым
+     * квадратом), а рамка nine-slice описана в пропорциях картинки и оставляет середину.
+     */
+    @Test
+    void guiSpritesExistAndFitTheirBorders() throws IOException {
+        Path sprites = ASSETS.resolve("textures/gui/sprites");
+        // имена внутри вызова рисования: blitSprite(…rl("имя")…), UiShapes.*(g, "имя" / условие ? "а" : "б"
+        var call = java.util.regex.Pattern.compile("(?:blitSprite\\(|UiShapes\\.(?:image|part|sector|liquid)\\(g, )([^;]*?)(?:, [a-z0-9]|\\);)");
+        var name = java.util.regex.Pattern.compile("\"([a-z][a-z0-9_/]*)\"");
+        Set<String> used = new HashSet<>();
+        try (Stream<Path> files = Files.list(Path.of("src/main/java/arcanum/client"))) {
+            for (Path f : files.filter(p -> p.toString().endsWith(".java")).toList()) {
+                var m = call.matcher(Files.readString(f));
+                while (m.find()) {
+                    var n = name.matcher(m.group(1));
+                    while (n.find()) {
+                        used.add(n.group(1));
+                        assertTrue(Files.exists(sprites.resolve(n.group(1) + ".png")), f.getFileName() + ": нет спрайта " + n.group(1));
+                    }
+                }
+                // общие части окон заданы постоянными: static final ResourceLocation PAPER = ArcanumMod.rl("paper")
+                if (!Set.of("PaperUi.java", "PaperButton.java", "UiShapes.java", "JournalScreen.java").contains(f.getFileName().toString())) continue;
+                var c = java.util.regex.Pattern.compile("rl\\(\"([a-z0-9_/]+)\"\\)").matcher(Files.readString(f));
+                while (c.find()) {
+                    used.add(c.group(1));
+                    assertTrue(Files.exists(sprites.resolve(c.group(1) + ".png")), f.getFileName() + ": нет спрайта " + c.group(1));
+                }
+            }
+        }
+        assertTrue(used.size() >= 25 && used.containsAll(Set.of("hud_orb", "hud_socket_on", "book_page", "divider")), "разбор кода нашёл мало спрайтов: " + used);
+        int framed = 0;
+        try (Stream<Path> files = Files.walk(sprites)) {
+            for (Path meta : files.filter(p -> p.toString().endsWith(".png.mcmeta")).toList()) {
+                JsonObject gui = json(meta).getAsJsonObject("gui");
+                if (gui == null || !gui.getAsJsonObject("scaling").get("type").getAsString().equals("nine_slice")) continue;
+                JsonObject sc = gui.getAsJsonObject("scaling");
+                var img = javax.imageio.ImageIO.read(meta.resolveSibling(meta.getFileName().toString().replace(".mcmeta", "")).toFile());
+                int w = sc.get("width").getAsInt(), h = sc.get("height").getAsInt();
+                // картинка может быть подробнее окна в целое число раз
+                assertTrue(img.getWidth() % w == 0 && img.getHeight() * w == img.getWidth() * h, meta.getFileName() + ": размер " + img.getWidth() + "×" + img.getHeight());
+                JsonElement b = sc.get("border");
+                int x = b.isJsonObject() ? b.getAsJsonObject().get("left").getAsInt() + b.getAsJsonObject().get("right").getAsInt() : b.getAsInt() * 2;
+                int y = b.isJsonObject() ? b.getAsJsonObject().get("top").getAsInt() + b.getAsJsonObject().get("bottom").getAsInt() : b.getAsInt() * 2;
+                assertTrue(x < w && y < h, meta.getFileName() + ": рамка съела середину");
+                framed++;
+            }
+        }
+        assertTrue(framed >= 10, "nine-slice подозрительно мало: " + framed);
     }
 
     /**

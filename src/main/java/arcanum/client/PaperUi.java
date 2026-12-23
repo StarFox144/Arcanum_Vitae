@@ -7,7 +7,7 @@ import net.minecraft.resources.ResourceLocation;
 
 /**
  * Интерфейс в стиле «старая бумага + чернила» (27.1; веха «Арт», п. 4.38): спрайты GUI-атласа из
- * {@code textures/gui/sprites} — лист пергамента с двойной чернильной рамкой (nine-slice), слоты, узлы журнала.
+ * {@code textures/gui/sprites} — лист пергамента с двойной чернильной рамкой (nine-slice), слоты, узлы журнала. Рисует их {@code tools/GenUi.py} (п. 4.119).
  */
 public final class PaperUi {
     private PaperUi() {}
@@ -36,11 +36,13 @@ public final class PaperUi {
         g.drawString(font, title, x + 11, y + 3, 0xFFF4E6C8, true);
     }
 
-    /** Чернильный разделитель с завитками на концах и ромбом посередине. */
+    /** Чернильный росчерк с завитками на концах и камнем в оправе посередине. */
     public static void divider(GuiGraphics g, int x, int y, int w) {
-        g.blitSprite(ArcanumMod.rl("divider"), x, y - 3, w, 7);
-        // Середина nine-slice повторяется плиткой — ромб рисуется отдельно, один раз.
-        if (w >= 40) g.blitSprite(ArcanumMod.rl("divider_gem"), x + w / 2 - 4, y - 3, 9, 7);
+        com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+        g.blitSprite(ArcanumMod.rl("divider"), x, y - 4, w, 9);
+        // Середина nine-slice повторяется плиткой — камень рисуется отдельно, один раз.
+        if (w >= 60) g.blitSprite(ArcanumMod.rl("divider_gem"), x + w / 2 - 8, y - 4, 17, 9);
+        com.mojang.blaze3d.systems.RenderSystem.disableBlend();
     }
 
     /** Вставка тёмного пергамента — под инвентарь игрока. */
@@ -57,9 +59,46 @@ public final class PaperUi {
         com.mojang.blaze3d.systems.RenderSystem.disableBlend();
     }
 
+    /** Вставка под инвентарь окна: место под подпись над первым рядом, по середине верхнего края — камень (п. 4.119). */
+    public static void inventory(GuiGraphics g, int x, int invY, int w) {
+        inset(g, x, invY - 14, w, 90);
+        UiShapes.image(g, "divider_gem", x + w / 2 - 8, invY - 18, 17, 9, 0xFFFFFFFF);
+    }
+
+    /**
+     * Края листа с прокруткой: строки тают у рамки, а уголки листа рисуются поверх текста. x, y, w, h — содержимое,
+     * margin — тот же, что у {@link #panel}.
+     */
+    public static void edges(GuiGraphics g, int x, int y, int w, int h, int margin, boolean above, boolean below) {
+        int paper = 0xEADDB8, fade = 12;
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 360); // выше значков предметов и моделей бестиария
+        if (above) g.fillGradient(x, y, x + w, y + fade, 0xFF000000 | paper, paper);
+        if (below) g.fillGradient(x, y + h - fade, x + w, y + h, paper, 0xFF000000 | paper);
+        float c = 16f, u = c / 128f, x0 = x - margin, y0 = y - margin, x1 = x + w + margin - c, y1 = y + h + margin - c;
+        if (above) {
+            UiShapes.part(g, "paper", x0, y0, c, c, 0f, 0f, u, u, 0xFFFFFFFF);
+            UiShapes.part(g, "paper", x1, y0, c, c, 1f - u, 0f, 1f, u, 0xFFFFFFFF);
+        }
+        if (below) {
+            UiShapes.part(g, "paper", x0, y1, c, c, 0f, 1f - u, u, 1f, 0xFFFFFFFF);
+            UiShapes.part(g, "paper", x1, y1, c, c, 1f - u, 1f - u, 1f, 1f, 0xFFFFFFFF);
+        }
+        g.pose().popPose();
+    }
+
     /** Слот предмета 16×16 в (x, y). */
     public static void slot(GuiGraphics g, int x, int y) {
         g.blitSprite(SLOT, x - 1, y - 1, 18, 18);
+    }
+
+    /** Подсветка гнезда под мышью: тёплое сияние от краёв вместо ванильного белого квадрата (п. 4.119). */
+    public static void slotHover(GuiGraphics g, net.minecraft.world.inventory.Slot slot) {
+        if (!slot.isHighlightable()) return;
+        g.pose().pushPose();
+        g.pose().translate(0f, 0f, 200f);
+        UiShapes.image(g, "slot_hover", slot.x - 1, slot.y - 1, 18, 18, 0xFFFFFFFF);
+        g.pose().popPose();
     }
 
     public static void resultSlot(GuiGraphics g, int x, int y) {

@@ -19,7 +19,8 @@ import java.util.List;
  * Путеводитель арканиста (п. 4.69) — книга в кожаном переплёте с латунными уголками, разворот из двух пергаментных
  * страниц. Первая страница — титул, дальше — оглавление (строки кликаются) и главы: каждая с новой страницы, абзацы
  * перетекают со страницы на страницу, над продолжением — колонтитул главы. Листать: стрелки внизу, колесо, ←/→,
- * PageUp/PageDown; красная закладка и Home — к оглавлению. Книга помнит разворот до конца сеанса.
+ * PageUp/PageDown; красная закладка и Home — к оглавлению. Книга помнит разворот до конца сеанса. Лист при листании
+ * переворачивается через корешок (п. 4.119): на его лицевой стороне — прежняя страница, на обороте — новая.
  */
 public class GuideScreen extends Screen {
     static final int BW = 324, BH = 204, PW = 150, PH = 188, LX = 9, RX = 165, PY = 8;
@@ -34,6 +35,11 @@ public class GuideScreen extends Screen {
     private final List<Page> pages = new ArrayList<>();
     private final List<Integer> chapterStart = new ArrayList<>();
     private int spread;
+    /** Переворот листа: откуда листаем и когда начали. */
+    private int turnFrom;
+    private long turnedAt = -10000;
+    static final int TURN_MS = 340;
+    private float markDrop;
     private int bx, by;
     private ItemStack hovered = ItemStack.EMPTY;
     private Component hoveredText;
@@ -210,6 +216,8 @@ public class GuideScreen extends Screen {
     private void turn(int to) {
         to = Mth.clamp(to, 0, spreads() - 1);
         if (to == spread) return;
+        turnFrom = spread;
+        turnedAt = net.minecraft.Util.getMillis();
         spread = to;
         lastSpread = to;
         UiMotion.page();
@@ -295,21 +303,27 @@ public class GuideScreen extends Screen {
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.renderBackground(g, mouseX, mouseY, partialTick);
         g.blitSprite(ArcanumMod.rl("book_cover"), bx, by, BW, BH);
-        // корешок между страницами: тёмная кожа и блик по середине
-        g.fill(bx + LX + PW, by + 5, bx + RX, by + BH - 5, 0xFF240A08);
-        g.fill(bx + BW / 2 - 1, by + 5, bx + BW / 2 + 1, by + BH - 5, 0xFF4A1A16);
+        g.blitSprite(ArcanumMod.rl("book_spine"), bx + LX + PW, by + 5, RX - LX - PW, BH - 10);
         for (int side = 0; side < 2; side++) {
             int px = bx + (side == 0 ? LX : RX), py = by + PY;
-            // стопка листов под страницей — край книги
-            g.fill(px + (side == 0 ? 2 : 0), py + PH, px + PW - (side == 0 ? 0 : 2), py + PH + 2, 0xFFB8A57E);
-            g.fill(px + (side == 0 ? 4 : 0), py + PH + 2, px + PW - (side == 0 ? 0 : 4), py + PH + 3, 0xFF8A7A5A);
-            g.blitSprite(ArcanumMod.rl("paper_plain"), px, py, PW, PH);
-            // тень у корешка: страница уходит в переплёт
-            for (int i = 0; i < 10; i++) {
-                int a = (int) (70 * (1 - i / 10f) * (1 - i / 10f));
-                int x = side == 0 ? px + PW - 1 - i : px + i;
-                g.fill(x, py, x + 1, py + PH, a << 24 | 0x3B2F20);
+            // стопка листов под страницей — край книги: слева растёт с каждым разворотом, справа тает
+            float read = spreads() < 2 ? 0.5f : spread / (float) (spreads() - 1);
+            int leaves = 2 + Math.round(3 * (side == 0 ? read : 1f - read));
+            for (int i = leaves; i > 0; i--) {
+                int x0 = px + (side == 0 ? -(i + 1) / 2 : 1), x1 = px + PW + (side == 0 ? -1 : (i + 1) / 2);
+                g.fill(x0, py + 2, x1, py + PH + i, i % 2 == 0 ? 0xFFA8946C : 0xFFCDBB92);
             }
+            sheet(g, side, px, py);
+        }
+    }
+
+    /** Чистый лист с тенью у корешка. */
+    private void sheet(GuiGraphics g, int side, int px, int py) {
+        g.blitSprite(ArcanumMod.rl("book_page"), px, py, PW, PH);
+        for (int i = 0; i < 14; i++) {
+            float k = 1 - i / 14f;
+            int x = side == 0 ? px + PW - 1 - i : px + i;
+            g.fill(x, py, x + 1, py + PH, (int) (74 * k * k) << 24 | 0x3B2F20);
         }
     }
 
@@ -319,39 +333,64 @@ public class GuideScreen extends Screen {
         super.render(g, mouseX, mouseY, partialTick);
         hovered = ItemStack.EMPTY;
         hoveredText = null;
-        for (int side = 0; side < 2; side++) drawPage(g, spread * 2 + side, bx + (side == 0 ? LX : RX), by + PY, mouseX, mouseY);
+        float t = (net.minecraft.Util.getMillis() - turnedAt) / (TURN_MS * UiMotion.slow);
+        if (t >= 1f) {
+            for (int side = 0; side < 2; side++) drawPage(g, spread * 2 + side, bx + (side == 0 ? LX : RX), by + PY, mouseX, mouseY);
+        } else {
+            // пока лист в воздухе, под ним с одной стороны прежняя страница, с другой — новая; мышь ничего не подсвечивает
+            boolean fwd = spread > turnFrom;
+            drawPage(g, (fwd ? turnFrom : spread) * 2, bx + LX, by + PY, -999, -999);
+            drawPage(g, (fwd ? spread : turnFrom) * 2 + 1, bx + RX, by + PY, -999, -999);
+            leaf(g, t, fwd);
+        }
         drawControls(g, mouseX, mouseY);
         if (!hovered.isEmpty()) g.renderTooltip(font, hovered, mouseX, mouseY);
         else if (hoveredText != null) g.renderTooltip(font, hoveredText, mouseX, mouseY);
         UiMotion.end(g);
     }
 
+    /** Лист в полёте: сжимается к корешку, показывает оборот и раскрывается с другой стороны; на ребре темнеет. */
+    private void leaf(GuiGraphics g, float t, boolean fwd) {
+        float s = t * t * (3f - 2f * t), c = Mth.cos(s * Mth.PI), w = Math.max(0.02f, Math.abs(c)), lift = Mth.sin(s * Mth.PI);
+        int side = c > 0f == fwd ? 1 : 0, page = (c > 0f ? turnFrom : spread) * 2 + side;
+        float cx = bx + BW / 2f, cy = by + PY + PH / 2f;
+        int px = bx + (side == 0 ? LX : RX), py = by + PY;
+        // тень листа на странице, над которой он проходит
+        int far = Math.round((side == 0 ? -1 : 1) * (w * (PW + 3) + 10 * lift)), a = (int) (70 * lift) << 24;
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 190);
+        g.fill(Math.max(bx + LX, Math.min(Math.round(cx), Math.round(cx) + far)), py + 2, Math.min(bx + RX + PW, Math.max(Math.round(cx), Math.round(cx) + far)), py + PH, a | 0x2A1C10);
+        g.pose().translate(cx, cy, 10);
+        g.pose().scale(w, 1f + 0.035f * lift, 1f);
+        g.pose().translate(-cx, -cy, 0);
+        sheet(g, side, px, py);
+        drawPage(g, page, px, py, -999, -999);
+        g.pose().translate(0, 0, 160);
+        g.fill(px, py, px + PW, py + PH, (int) (110 * lift) << 24 | 0x2A1C10);
+        g.pose().popPose();
+    }
+
     private void drawControls(GuiGraphics g, int mx, int my) {
-        int y = by + PY + PH - 15;
-        if (spread > 0) {
-            int x = bx + LX + 8;
-            boolean on = inPrev(mx, my);
-            if (on) g.fill(x - 3, y - 3, x + 21, y + 10, 0x30A0702A);
-            g.pose().pushPose();
-            g.pose().translate(x + 18, y, 0);
-            g.pose().scale(-1f, 1f, 1f);
-            g.setColor(1f, 1f, 1f, on ? 1f : 0.75f);
-            g.blitSprite(ArcanumMod.rl("ink_arrow"), 0, 0, 18, 7);
-            g.setColor(1f, 1f, 1f, 1f);
-            g.pose().popPose();
-        }
-        if (spread < spreads() - 1) {
-            int x = bx + RX + PW - 26;
-            boolean on = inNext(mx, my);
-            if (on) g.fill(x - 3, y - 3, x + 21, y + 10, 0x30A0702A);
-            g.setColor(1f, 1f, 1f, on ? 1f : 0.75f);
-            g.blitSprite(ArcanumMod.rl("ink_arrow"), x, y, 18, 7);
-            g.setColor(1f, 1f, 1f, 1f);
-        }
-        int mxk = bx + RX + PW - 22;
+        if (spread > 0) arrow(g, bx + LX + 8, true, inPrev(mx, my));
+        if (spread < spreads() - 1) arrow(g, bx + RX + PW - 26, false, inNext(mx, my));
         boolean onMark = inMark(mx, my);
-        g.blitSprite(ArcanumMod.rl("book_bookmark"), mxk, by + 1 + (onMark ? 2 : 0), 11, 34);
+        // закладка мягко выезжает из-под обреза, когда на неё наводят
+        markDrop = Mth.lerp(0.25f, markDrop, onMark ? 4f : 0f);
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 380);
+        UiShapes.image(g, "book_bookmark", bx + RX + PW - 22, by + 1 + markDrop, 11, 34, 0xFFFFFFFF);
+        g.pose().popPose();
         if (onMark) hoveredText = Component.literal(book.contents);
+    }
+
+    /** Стрелка листания: под мышью подаётся в свою сторону. */
+    private void arrow(GuiGraphics g, int x, boolean back, boolean on) {
+        float sway = on ? 1.2f + 0.8f * Mth.sin(net.minecraft.Util.getMillis() / 160f) : 0f;
+        g.pose().pushPose();
+        g.pose().translate(back ? x + 19 - sway : x - 1 + sway, by + PY + PH - 15, 0);
+        g.pose().scale(back ? -1f : 1f, 1f, 1f);
+        UiShapes.image(g, "book_arrow", 0, -1, 21, 9, on ? 0xFFFFFFFF : 0xC0FFFFFF);
+        g.pose().popPose();
     }
 
     private void drawPage(GuiGraphics g, int index, int px, int py, int mx, int my) {
@@ -370,9 +409,15 @@ public class GuideScreen extends Screen {
             return;
         }
         if (!p.header.isEmpty()) {
-            String h = font.plainSubstrByWidth(p.header, TW - 10);
-            g.drawString(font, h, px + PW / 2 - font.width(h) / 2, py + 6, FADED, false);
-            g.fill(px + TX + 20, py + 16, px + TX + TW - 20, py + 17, 0x603B2F20);
+            // длинный колонтитул сжимается, а не обрезается; справа он не заходит под закладку
+            int right = index % 2 == 1 ? PW - 25 : PW - TX;
+            float cx = px + (TX + right) / 2f, k = Math.min(1f, (right - TX) / (float) font.width(p.header));
+            g.pose().pushPose();
+            g.pose().translate(cx, py + 10, 0);
+            g.pose().scale(k, k, 1f);
+            g.drawString(font, p.header, -font.width(p.header) / 2, -4, FADED, false);
+            g.pose().popPose();
+            UiShapes.line(g, new float[]{cx - 38, py + 17, cx + 38, py + 17}, 0.6f, 0x803B2F20);
         }
         for (Placed pl : p.elems) {
             int y = py + pl.y();

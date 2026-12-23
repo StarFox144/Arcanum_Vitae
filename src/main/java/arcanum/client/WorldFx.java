@@ -154,9 +154,10 @@ public final class WorldFx {
                     spawn(level, Reg.SPARK_FX.get(), i % 3 == 0 ? 0xFFFFFF : i % 3 == 1 ? lighter(c) : c, at,
                             diag.scale(0.3 * k).add(d.scale(0.12 + r.nextDouble() * 0.12)).add(jitter(r, 0.05)), 1.4f);
                 }
+                // тёплые осколки во все стороны; ванильный крит — крестик, рядом с рунным кругом он лишний
                 for (int i = 0; i < 5; i++) {
-                    level.addParticle(net.minecraft.core.particles.ParticleTypes.CRIT, at.x, at.y, at.z, (r.nextDouble() - 0.5) * 0.6 + d.x * 0.3,
-                            r.nextDouble() * 0.4, (r.nextDouble() - 0.5) * 0.6 + d.z * 0.3);
+                    spawn(level, Reg.SPARK_FX.get(), 0xFFC070, at, new Vec3((r.nextDouble() - 0.5) * 0.3 + d.x * 0.15,
+                            0.05 + r.nextDouble() * 0.2, (r.nextDouble() - 0.5) * 0.3 + d.z * 0.15), 1f);
                 }
                 shake(at, 0.1f * s, 3, 6);
             }
