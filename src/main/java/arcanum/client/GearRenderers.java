@@ -99,18 +99,69 @@ public final class GearRenderers {
     /** Светящиеся части (руны, камни, кольца знаков) — та же модель с текстурой _glow в полную яркость. */
     static final class Glow<T extends GeoAnimatable> extends GeoRenderLayer<T> {
         private final ResourceLocation texture;
+        private final int frames;
 
         Glow(GeoRenderer<T> renderer, ResourceLocation texture) {
+            this(renderer, texture, 1);
+        }
+
+        /** {@code frames} — сколько кадров волны света стоит в текстуре столбиком (оружие, п. 4.122). */
+        Glow(GeoRenderer<T> renderer, ResourceLocation texture, int frames) {
             super(renderer);
             this.texture = texture;
+            this.frames = frames;
         }
 
         @Override
         public void render(PoseStack pose, T animatable, BakedGeoModel model, RenderType renderType, MultiBufferSource buffers,
                            VertexConsumer buffer, float partialTick, int light, int overlay) {
             RenderType glow = RenderType.eyes(texture);
-            getRenderer().reRender(model, pose, buffers, animatable, glow, buffers.getBuffer(glow), partialTick, 0xF00000,
+            VertexConsumer out = buffers.getBuffer(glow);
+            if (frames > 1) out = new FrameUv(out, (int) (net.minecraft.Util.getMillis() / FRAME_MS % frames), frames);
+            getRenderer().reRender(model, pose, buffers, animatable, glow, out, partialTick, 0xF00000,
                     OverlayTexture.NO_OVERLAY, -1);
+        }
+    }
+
+    /** Кадров в волне света на рунах оружия (FRAMES в tools/GenPixelGear.py) и длина кадра. */
+    static final int FRAMES = 12, FRAME_MS = 130;
+
+    /** Развёртка на один кадр: v сжимается и сдвигается к нужному кадру столбика. */
+    private record FrameUv(VertexConsumer out, int frame, int frames) implements VertexConsumer {
+        @Override
+        public VertexConsumer addVertex(float x, float y, float z) {
+            out.addVertex(x, y, z);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setColor(int r, int g, int b, int a) {
+            out.setColor(r, g, b, a);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setUv(float u, float v) {
+            out.setUv(u, (v + frame) / frames);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setUv1(int u, int v) {
+            out.setUv1(u, v);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setUv2(int u, int v) {
+            out.setUv2(u, v);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setNormal(float x, float y, float z) {
+            out.setNormal(x, y, z);
+            return this;
         }
     }
 
@@ -121,7 +172,29 @@ public final class GearRenderers {
     public static final class ItemRenderer<T extends Item & GeoAnimatable> extends GeoItemRenderer<T> {
         public ItemRenderer(String name) {
             super(new Model<>("item", name));
-            if (hasGlow(name)) addRenderLayer(new Glow<>(this, texture(name + "_glow")));
+            if (hasGlow(name)) addRenderLayer(new Glow<>(this, texture(name + "_glow"), FRAMES));
+        }
+
+        /** Колокол кистеня — груз на цепи: как бы ни держали рукоять, он тянется вниз (п. 4.122). */
+        @Override
+        public void renderRecursively(PoseStack pose, T animatable, software.bernie.geckolib.cache.object.GeoBone bone, RenderType renderType,
+                                      MultiBufferSource buffers, VertexConsumer buffer, boolean isReRender, float partialTick, int light, int overlay,
+                                      int color) {
+            boolean weight = bone.getName().equals("bell");
+            float z = bone.getRotZ();
+            if (weight) bone.setRotZ(z + hang(pose));
+            super.renderRecursively(pose, animatable, bone, renderType, buffers, buffer, isReRender, partialTick, light, overlay, color);
+            if (weight) bone.setRotZ(z);
+        }
+
+        /**
+         * Поворот колокола к земле в плоскости оружия. Без поворота его устье смотрит вдоль +x модели; матрица позы — в осях
+         * мира и в руке, и от первого лица, поэтому «вниз» — просто (0, −1, 0), приведённое в оси кости. Синус, а не сам угол:
+         * когда рукоять переворачивают, колокол не перескакивает с боку на бок.
+         */
+        private static float hang(PoseStack pose) {
+            org.joml.Vector3f down = new org.joml.Matrix3f(pose.last().pose()).invert().transform(new org.joml.Vector3f(0f, -1f, 0f));
+            return down.lengthSquared() < 1e-6f ? 0f : 60f * net.minecraft.util.Mth.DEG_TO_RAD * down.normalize().y;
         }
     }
 
@@ -236,7 +309,7 @@ public final class GearRenderers {
                 }
             }, item.get());
         }
-        // Лук (п. 4.111): 3D-модель, плечи гнутся по натяжению (Model.bowPull); поза рук и рука от первого лица — ванильные
+        // Лук (п. 4.111, 4.122): четыре кадра натяжения, как у ванильного (BowPose); поза рук и рука от первого лица — ванильные
         event.registerItem(new IClientItemExtensions() {
             private GeoItemRenderer renderer;
 

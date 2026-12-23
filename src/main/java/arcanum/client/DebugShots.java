@@ -73,6 +73,10 @@ public final class DebugShots {
             if (ticks >= 60) DebugMotion.tick(mc, ticks - 60);
             return;
         }
+        if (SCREEN.equals("familiars")) {
+            if (ticks >= 60) DebugFamiliars.tick(mc, ticks - 60);
+            return;
+        }
         if (SCREEN.equals("windows")) {
             if (ticks >= 60) DebugWindows.tick(mc, ticks - 60);
             return;
@@ -513,6 +517,10 @@ public final class DebugShots {
         // Броня на манекене (п. 4.59): со всех сторон, крупно, на ходу.
         if (SCREEN.equals("armor")) {
             DebugHold.tickArmor(mc, ticks - 60);
+            return;
+        }
+        if (SCREEN.equals("skinfit")) { // п. 4.122: детали скина на внешнем слое под каждой бронёй
+            DebugHold.tickSkinFit(mc, ticks - 60);
             return;
         }
         if (SCREEN.equals("starsilver")) {
@@ -2983,8 +2991,9 @@ public final class DebugShots {
         server.execute(() -> {
             var sp = server.getPlayerList().getPlayer(uuid);
             if (sp == null) return;
-            var level = sp.serverLevel();
+            var level = server.overworld();
             level.setDayTime(6000);
+            level.setWeatherParameters(1200000, 0, false, false);
             sp.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
             var base = net.minecraft.core.BlockPos.containing(sp.getX() - 96, 240, sp.getZ() - 64);
             for (int dx = -6; dx <= 6; dx++) for (int dz = -6; dz <= 6; dz++) {
@@ -3209,8 +3218,9 @@ public final class DebugShots {
         server.execute(() -> {
             var sp = server.getPlayerList().getPlayer(uuid);
             if (sp == null) return;
-            var level = sp.serverLevel();
+            var level = server.overworld();
             level.setDayTime(6000);
+            level.setWeatherParameters(1200000, 0, false, false);
             sp.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
             var base = net.minecraft.core.BlockPos.containing(sp.getX() - 96, 240, sp.getZ() - 64);
             for (int dx = -8; dx <= 8; dx++) for (int dz = -8; dz <= 16; dz++) {
@@ -5543,8 +5553,9 @@ public final class DebugShots {
         server.execute(() -> {
             var sp = server.getPlayerList().getPlayer(uuid);
             if (sp == null) return;
-            var level = sp.serverLevel();
+            var level = server.overworld();
             level.setDayTime(6000);
+            level.setWeatherParameters(1200000, 0, false, false);
             sp.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
             var base = net.minecraft.core.BlockPos.containing(sp.getX() + 96, 240, sp.getZ() + 64);
             for (int dx = -10; dx <= 10; dx++) for (int dz = -3; dz <= 16; dz++) {

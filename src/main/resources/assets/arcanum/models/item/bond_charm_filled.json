@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "arcanum:item/bond_charm",
+    "layer1": "arcanum:item/bond_charm_gem"
+  }
+}

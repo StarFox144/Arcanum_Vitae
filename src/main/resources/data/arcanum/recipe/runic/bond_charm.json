@@ -1,0 +1,28 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:basics/familiars",
+  "ether": 20,
+  "crystals": {
+    "arcanum:anima": 1,
+    "arcanum:bestia": 1
+  },
+  "pattern": [
+    " S ",
+    "GTG",
+    " G "
+  ],
+  "key": {
+    "S": {
+      "item": "minecraft:string"
+    },
+    "G": {
+      "item": "minecraft:gold_ingot"
+    },
+    "T": {
+      "tag": "arcanum:shardite_shards"
+    }
+  },
+  "result": {
+    "id": "arcanum:bond_charm"
+  }
+}

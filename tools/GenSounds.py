@@ -2038,6 +2038,58 @@ def s_lynx_swipe(rng):
     return finish(mix((whoosh(0.28, rng, 900, 3200), 0, 0.7), (scratch, 0.1, 0.6)), 0.65, 0.1)
 
 
+@sfx("entity.moon_lynx.purr", 2)
+def s_lynx_purr(rng):
+    """Довольное урчание у ног хозяина: ровное, тёплое, с тихим «мр-р» на вдохе."""
+    d = rng.uniform(1.6, 2.0)
+    chirp = voice(0.3, rng, [(0, 300), (0.5, 430), (1, 380)], [(0, "u"), (0.5, "r"), (1, "e")], size=0.9, oq=0.55,
+                  jitter=0.02, growl=0.3, breath=0.3, env=[(0, 0), (0.25, 1), (1, 0)])
+    return finish(mix((purr(d, rng, rng.uniform(25, 28), 1.3), 0, 0.9), (chirp, 0.08, 0.4)), 0.5, 0.2, room=0.8)
+
+
+# --- Фамильяры (п. 4.121): Узы — тёплый лад вверх, приказ — короткий щелчок-звон, кулон — вдох и выдох стекла ---
+
+@sfx("familiar.bond")
+def s_familiar_bond(rng):
+    """Узы заключены: струны и стекло сходятся в мажор, под ними — тёплый вздох."""
+    parts = [(breath_noise(2.0, rng, 300, 2600, [(0, 0), (0.35, 1), (1, 0)]), 0, 0.22)]
+    for k, m in enumerate((62, 66, 69, 74, 78)):
+        parts.append((pluck(midi(m), 1.8, rng, 0.7, 1.0), 0.1 * k, 0.5))
+        parts.append((glass(midi(m + 12), 1.6, rng, 0.7, 0.8), 0.1 * k + 0.35, 0.28))
+    return finish(mix(*parts), 0.72, 0.5, room=1.8)
+
+
+@sfx("familiar.level")
+def s_familiar_level(rng):
+    """Узы крепнут: две быстрые ступени вверх и долгий звон."""
+    parts = [(glass(midi(m), 1.6, rng, 0.8, 0.9), t, a) for m, t, a in ((74, 0, 0.5), (81, 0.12, 0.6), (86, 0.24, 0.7))]
+    parts.append((pluck(midi(62), 1.2, rng, 0.6, 0.9), 0, 0.5))
+    return finish(mix(*parts), 0.68, 0.45, room=1.6)
+
+
+@sfx("familiar.order", 2)
+def s_familiar_order(rng):
+    """Приказ: тихий щелчок языком и короткая нота кулона."""
+    click = normalize(band(noise(int(0.05 * SR), rng), 1500, 6000), 1) * decay(int(0.05 * SR), 0.012)
+    return finish(mix((click, 0, 0.35), (glass(midi(rng.choice([81, 83])), 0.5, rng, 0.6, 0.6), 0.02, 0.5)), 0.4, 0.2, room=0.8)
+
+
+@sfx("familiar.store")
+def s_familiar_store(rng):
+    """Зверь уходит в кулон: звон задом наперёд, воздух втягивается и защёлкивается."""
+    d = 0.8
+    ring = glass(midi(79), d, rng, 0.8, 0.7)[::-1] * curve(int(d * SR), [(0, 0), (0.85, 1), (1, 0)])
+    return finish(mix((ring, 0, 0.6), (whoosh(0.8, rng, 400, 3600, env=((0, 0), (0.9, 1), (1, 0))), 0, 0.45),
+                      (glass(midi(91), 0.6, rng, 0.9, 0.5), 0.78, 0.5)), 0.62, 0.35, room=1.2)
+
+
+@sfx("familiar.release")
+def s_familiar_release(rng):
+    """Зверь выходит из кулона: хлопок света и звон вверх."""
+    return finish(mix((glass(midi(91), 0.5, rng, 0.9, 0.5), 0, 0.45), (whoosh(0.7, rng, 3200, 500, env=((0, 0.8), (0.2, 1), (1, 0))), 0.03, 0.5),
+                      (glass(midi(74), 1.2, rng, 0.7, 0.9), 0.08, 0.5), (glass(midi(81), 1.2, rng, 0.7, 0.9), 0.18, 0.45)), 0.62, 0.4, room=1.4)
+
+
 # ---------- Голоса боссов (п. 4.101): раньше — ванильные голем, аллей, иссушитель, варден ----------
 
 def pluck(freq, dur, rng, bright=1.0, tail=0.8, inharm=0.0008):
@@ -2930,6 +2982,12 @@ SUBTITLES = {
     "entity.moon_lynx.hiss": ("Рысь шипит", "Moon Lynx hisses"),
     "entity.moon_lynx.pounce": ("Рысь прыгает", "Moon Lynx pounces"),
     "entity.moon_lynx.swipe": ("Рысь бьёт лапой", "Moon Lynx swipes"),
+    "entity.moon_lynx.purr": ("Рысь мурлычет", "Moon Lynx purrs contentedly"),
+    "familiar.bond": ("Узы заключены", "A bond is forged"),
+    "familiar.level": ("Узы крепнут", "A bond grows stronger"),
+    "familiar.order": ("Приказ фамильяру", "Familiar ordered"),
+    "familiar.store": ("Фамильяр уходит в кулон", "Familiar enters the charm"),
+    "familiar.release": ("Фамильяр выходит из кулона", "Familiar leaves the charm"),
     # звуки интерфейса — без субтитров, как и у ванильных кнопок
     "ui.click": None,
     "ui.page": None,

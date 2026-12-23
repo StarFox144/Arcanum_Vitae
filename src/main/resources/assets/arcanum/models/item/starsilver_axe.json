@@ -10,7 +10,7 @@
       "thirdperson_righthand": {
         "rotation": [
           -10.0,
-          -90.0,
+          90.0,
           0.0
         ],
         "translation": [
@@ -27,7 +27,7 @@
       "thirdperson_lefthand": {
         "rotation": [
           -10.0,
-          90.0,
+          -90.0,
           -0.0
         ],
         "translation": [
@@ -44,7 +44,7 @@
       "firstperson_righthand": {
         "rotation": [
           20.0,
-          -90.0,
+          90.0,
           0.0
         ],
         "translation": [
@@ -61,7 +61,7 @@
       "firstperson_lefthand": {
         "rotation": [
           20.0,
-          90.0,
+          -90.0,
           -0.0
         ],
         "translation": [
@@ -77,9 +77,9 @@
       },
       "ground": {
         "rotation": [
-          -0.0,
-          -0.0,
-          -45.0
+          180.0,
+          0.0,
+          -135.0
         ],
         "translation": [
           -2.4,
@@ -94,9 +94,9 @@
       },
       "fixed": {
         "rotation": [
-          -180.0,
           0.0,
-          135.0
+          -0.0,
+          45.0
         ],
         "translation": [
           4.8,
@@ -119,5 +119,5 @@
       }
     }
   },
-  "_comment": "Пишет tools/GenArt.py (п. 4.51, 4.56): геометрия geo/item, анимации animations/item, текстура textures/geo."
+  "_comment": "Пишет tools/GenPixelGear.py (п. 4.122): спрайт tools/blade_art.py или pixel_gear_art.py, модель geo/item, свечение textures/geo/*_glow."
 }

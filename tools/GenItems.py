@@ -695,6 +695,79 @@ def frost_antler():
     return dict(objs=[O(f, m)])
 
 
+# --- Кулон Узы и упряжь ската (п. 4.121). Камень кулона — отдельным слоем: его красит игра в цвет зверя ---
+
+def charm_scene(gem=None):
+    """Плетёный шнурок, золотая петля, оправа-слеза с лапками; gem — палитра камня (None — пустая оправа)."""
+    # шнурок шире кулона — ожерелье; узкая петля читалась ручкой сумки
+    ring = [(math.sin(math.radians(a)) * 6.3, 4.6 + math.cos(math.radians(a)) * 4.1 - (0.9 if a in (160, 200) else 0), -0.6) for a in range(-160, 161, 20)]
+    cord = tube([(0, 0.6, 0)] + ring + [(0, 0.6, 0)], 0.5)
+    leather = Mat((0x2A1810, 0x4A2C1C, 0x6E442C, 0x92603E, 0xB48258, 0xD4AA80), fn=lambda q, v, n: v + 0.16 * np.sign(np.sin((q[:, 0] * 1.2 + q[:, 1]) * 3.4)))
+    gold = Mat(GOLD, metal=True, spec=0.6, gloss=18)
+    shape = lambda k, d: melt(1.4, at(ell(4.1 * k, 4.0 * k, d), (0, -2.6, 0)), at(ell(1.9 * k, 2.6 * k, d * 0.8), (0, 0.9, 0)))
+    D = (0, -2.9, 0)
+    objs = [O(cord, leather), O(torus(1.0, 0.42), gold, (0, 0.7, 0.6)), O(cut(shape(1.18, 1.9), at(shape(0.9, 4.0), (0, 0, 1.6))), gold, D)]
+    for a in (40, 140, 220, 320):  # лапки оправы
+        t = math.radians(a)
+        objs.append(O(cap((math.cos(t) * 4.3, -2.6 + math.sin(t) * 4.2, 0.9), (math.cos(t) * 3.1, -2.6 + math.sin(t) * 3.0, 2.0), 0.55, 0.3), gold, D))
+    if gem:
+        # грани: светлая площадка сверху слева, тёмный низ — плоская заливка читалась эмалью
+        def facet(q, v, n):
+            f = q[:, 1] + 2.6 - 0.7 * q[:, 0]
+            return v + np.where(f > 1.6, 0.2, np.where(f < -1.7, -0.2, 0.0)) + np.where(np.hypot(q[:, 0] + 1.2, q[:, 1] + 1.4) < 0.75, 0.6, 0.0)
+        objs.append(O(shape(0.92, 1.9), Mat(gem, spec=0.4, gloss=14, trans=0.35, amb=0.14, fn=facet), (0, -2.9, 0.35)))
+    else:
+        objs.append(O(shape(0.96, 0.6), Mat((0x0A0810, 0x14101C, 0x201A2C, 0x2C2440, 0x3A3052, 0x4A3E66)), (0, -2.9, -0.3)))
+    return objs
+
+
+CHARM_BOX = (-9.2, -10.0, 9.2, 9.4)
+GRAY_GEM = (0x242424, 0x4C4C4C, 0x808080, 0xB4B4B4, 0xE4E4E4, 0xFFFFFF)
+
+
+@icon("bond_charm")
+def bond_charm():
+    return dict(objs=charm_scene(), size=15.4, box=CHARM_BOX)
+
+
+@icon("bond_charm_faded")
+def bond_charm_faded():
+    def crack(q, v, n):
+        k = np.abs(q[:, 0] - 0.5 * np.sin(q[:, 1] * 1.7) - 0.3)
+        return np.where(k < 0.22, 0.05, v * 0.8)
+    objs = charm_scene((0x1A1A20, 0x34343E, 0x50505C, 0x6E6E7A, 0x8E8E9A, 0xB0B0BA))
+    objs[-1].mat.fn = crack
+    return dict(objs=objs, size=15.4, box=CHARM_BOX)
+
+
+def charm_gem():
+    """Слой камня (серый — игра красит): точки сцены с камнем, где он виден; золото и кожа — никогда не серые."""
+    im = render(charm_scene(GRAY_GEM), size=15.4, box=CHARM_BOX)
+    r, g, b = (im[..., i].astype(int) for i in range(3))
+    im[~((abs(r - g) < 6) & (abs(g - b) < 6))] = 0
+    return im
+
+
+@icon("ray_harness", shiny=False)
+def ray_harness():
+    hide = Mat((0x1E1008, 0x4A2C1C, 0x74482E, 0x9A6844, 0xBE8E62, 0xE0BC90), spec=0.25, gloss=8)
+    dark = Mat((0x140A06, 0x301C12, 0x4C2E1E, 0x6A442C, 0x8C6042, 0xB08860))
+    wine = Mat((0x2A0E16, 0x561C2C, 0x7E2E42, 0xA2465A, 0xC46A7C, 0xE8A0AC))
+    gold = Mat(GOLD, metal=True, spec=0.6, gloss=18)
+    seat = melt(1.2, at(ell(4.6, 1.5, 2.9), (0.2, 1.0, 0)), at(ell(1.8, 2.4, 2.7), (4.2, 2.0, 0)), at(ell(1.2, 1.5, 1.7), (-4.4, 1.6, 0)))
+    pad = at(ell(2.9, 0.7, 2.1), (0.1, 2.4, 0))
+    cloth = cut(at(ell(6.4, 2.4, 4.6), (0, -0.8, 0)), at(rbox(9, 3, 9, 0.1), (0, -4.0, 0)))
+    hem = at(torus_y(5.4, 0.42, 1.0), (0, -1.0, 0))
+    # подпруги — петлями под брюхо: свисающие концы читались ножками табурета
+    strap = lambda x: tube([(x, -1.2 - 5.0 * math.sin(math.radians(a)), 4.5 * math.cos(math.radians(a))) for a in range(0, 181, 20)], 0.62)
+    objs = [O(cloth, wine), O(at(ell(6.7, 0.5, 4.9), (0, -1.15, 0)), gold), O(seat, hide), O(pad, Mat((0x3A2414, 0x6E4A2E, 0x9A7048, 0xC2986A, 0xE0BE92, 0xF8E4C4)))]
+    for x in (-3.0, 3.0):
+        objs.append(O(strap(x), dark))
+    objs.append(O(rbox(1.0, 0.8, 0.5, 0.2), gold, (3.0, -3.6, 4.2), (24, 0, 0)))  # пряжка одна: две читались глазами
+    objs.append(O(tube([(-4.9, 2.6, -1.4), (-5.5, 4.8, -0.9), (-5.5, 5.4, 0), (-5.5, 4.8, 0.9), (-4.9, 2.6, 1.4)], 0.5), gold))
+    return dict(objs=objs, tilt=(24, -34, 0), size=15.0)
+
+
 @icon("mire_knot")
 def mire_knot():
     def fn(q, v, n):
@@ -1541,6 +1614,8 @@ def write(names=None):
     for n, a in zip(names, draw_all(names)):
         p = RES / "textures/item" / f"{n}.png"
         Image.fromarray(a, "RGBA").save(p)
+        if n == "bond_charm":
+            Image.fromarray(charm_gem(), "RGBA").save(p.with_name("bond_charm_gem.png"))
         meta = p.with_name(p.name + ".mcmeta")
         if meta.exists() and not ICONS[n][2]:
             meta.unlink()

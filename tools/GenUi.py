@@ -1175,6 +1175,44 @@ PARTS = {"paper": paper, "slots": slots, "nodes": nodes, "buttons": buttons, "ri
          "sketches": sketches, "hexes": hexes, "book": book, "bestiary": bestiary, "accessories": accessory_icons, "hud": hud, "particles": particles}
 
 
+FAMILIARS = {  # поза, секунда, поворот, наклон камеры, высота кадра, низ, середина по ширине, спрятать
+    "moon_lynx": ("idle", 0.0, 12, 6, 12.6, 6.4, 2.6, ()),
+    "ether_moth": ("idle", 0.3, 18, 58, 27.0, -9.6, 0.7, ()),
+    "mist_heron": ("idle", 0.0, 40, 6, 13.6, 16.6, 5.4, ("wing_r", "wing_l")),
+    "frost_stag": ("idle", 0.0, 26, 6, 21.0, 17.5, 5.6, ("kit_saddle",)),
+    "void_ray": ("hover", 0.0, 32, 52, 56.0, -23.0, -0.5, ("kit_harness",)),
+}
+
+
+def familiars(size=48, over=6):
+    """Портреты фамильяров для медальона HUD и карточки (п. 4.121): сама модель существа, крупно голова. Нужны готовые
+    geo, анимации и текстуры (GenArt → тени → GenGeo), поэтому запускается отдельно: python tools/GenUi.py familiars."""
+    import pose_sheet as ps
+    for name, (act, t, yaw, pitch, height, low, cx, hide) in FAMILIARS.items():
+        g, an, tex, glow = ps.load(name)
+        by, gone = {b["name"]: b for b in g["bones"]}, set()
+        for b in g["bones"]:
+            up = b
+            while up is not None and up["name"] not in hide:
+                up = by.get(up.get("parent"))
+            if up is not None:
+                gone.add(b["name"])
+        rows = [r for r in ps.faces(g) if r[0] not in gone]
+        im = np.asarray(ps.draw(g, rows, tex, glow, ps.pose(g, an, act, t), yaw, size * over, height, low, pitch, cx, True), float)
+        cells = im.reshape(size, over, size, over, 4)
+        cover = (cells[..., 3:] > 0).sum(axis=(1, 3))
+        rgb_ = (cells[..., :3] * (cells[..., 3:] > 0)).sum(axis=(1, 3)) / np.maximum(cover, 1)
+        on = cover[..., 0] >= over * over / 2
+        near = np.zeros_like(on)
+        near[1:] |= on[:-1]
+        near[:-1] |= on[1:]
+        near[:, 1:] |= on[:, :-1]
+        near[:, :-1] |= on[:, 1:]
+        rgb_[near & ~on] = (22, 16, 30)  # обводка: на тёмном гнезде серый зверь терялся
+        out = np.dstack([rgb_, np.where(on | near, 255, 0)])
+        save(Image.fromarray(np.rint(out).astype("uint8"), "RGBA"), f"gui/sprites/familiar_{name}")
+
+
 def write(*only):
     """Нарисовать всё (или названные части PARTS); вернуть список сохранённых картинок (без textures/ и .png)."""
     SAVED.clear()
@@ -1209,7 +1247,10 @@ def sheet(out, scale=4, dark=False):
 
 if __name__ == "__main__":
     args = sys.argv[1:sys.argv.index("--sheet")] if "--sheet" in sys.argv else sys.argv[1:]
-    write(*args)
+    if args == ["familiars"]:
+        familiars()
+    else:
+        write(*args)
     print("GenUi:", len(SAVED), "картинок")
     if "--sheet" in sys.argv:
         sheet(sys.argv[sys.argv.index("--sheet") + 1])

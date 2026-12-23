@@ -166,7 +166,9 @@
           "h": "Charging"
         },
         "**Aural Stand**: RMB with the staff — 2 ether per second from the chunk's aura. The **Ether Battery** holds 500 and tops up the staff in hand.",
-        {"h": "On the screen"},
+        {
+          "h": "On the screen"
+        },
         "At the top left is an **orb** with the staff's ether. The pale trail in it is what the last sigil cost; a red flicker means there is not enough for the active sigil. Below are the sockets: the active one is gold, the shade on it is the cooldown.",
         {
           "tip": "RMB — cast the sigil, R or Shift + wheel — switch. From tier 2, a staff draws missing ether from the aura (each unit leaves 0.2 Blight); if the aura is empty too — backlash and Warp."
@@ -623,6 +625,50 @@
       ]
     },
     {
+      "id": "familiars",
+      "icon": "arcanum:bond_charm",
+      "title": "Familiars",
+      "content": [
+        "Five beasts can be tamed. Each helps in its own way and grows along with the bond.",
+        {
+          "items": [
+            "arcanum:moon_lynx_spawn_egg",
+            "arcanum:ether_moth_spawn_egg",
+            "arcanum:mist_heron_spawn_egg",
+            "arcanum:frost_stag_spawn_egg",
+            "arcanum:void_ray_spawn_egg"
+          ]
+        },
+        "**Taming.** Sneak towards the beast with its treat in hand: it will come to you and will not attack. Keep using the treat until hearts appear. **Lynx** — rabbit, **moth** — glow berries or a honey bell, **heron** — fish, **stag** — sweet berries, **ray** — a jelly bulb or chorus fruit.",
+        "**Orders.** Use an empty hand to make it wait or follow. Sneak to open its card: health, bond, skills, three orders, and the Unsaddle and Release buttons. The third order differs: the lynx guards the place, the moth glows on the spot, the heron fishes by the water, the stag grazes, the ray circles.",
+        {
+          "tip": "Familiar ability — the **V** key. It calls the one that follows you and has rested; the medallions at the bottom left show health and rest."
+        },
+        {
+          "h": "Who can do what"
+        },
+        "**Moon Lynx** fights beside you. Ability — a pounce on the target you look at. From level 3 it shares its veil: sneak beside it in the dark and you are unseen. At level 5 the pounce target glows through walls.",
+        "**Ether Moth** glows at night and underground. Ability — leads to the nearest aura node, up to 96 blocks away. From level 3 it gathers ether into your staff, at level 5 its pollen cleans the Corruption.",
+        "**Mist Heron**, told to fish, catches fish and tosses it to you. Ability — a blessing of water. From level 3 it may catch treasure, at level 5 it hides a wounded owner in mist.",
+        "**Frost Stag** wears a common saddle. It runs faster on snow, freezes water under its hooves and jumps high. Ability — an antler dash. From level 3 the dash ends in a frozen breath, at level 5 the stag climbs ledges a block and a half high and fears no fall.",
+        "**Void Ray** wears a harness from the runic workbench and flies where you look; jump to climb. Ability — a dash. From level 3 it catches a falling owner, at level 5 a Void wave follows the dash.",
+        {
+          "h": "The bond and the charm"
+        },
+        "The bond grows with victories, catches, miles under the saddle and treats (once a minute). There are five levels: health, speed and strength grow, and the ability rests faster.",
+        {
+          "items": [
+            "arcanum:bond_charm",
+            "arcanum:ray_harness"
+          ]
+        },
+        "**Bond Charm** (runic workbench: string, gold, a Shardite shard) takes a familiar in and lets it out again. A fallen familiar returns to you on its own in a **faded charm**: use it where the land holds 40 ether, and the beast will live again.",
+        {
+          "tip": "You cannot ride near an arena boss: the beast will throw you off. Familiars that follow you travel with you to the Underside and back."
+        }
+      ]
+    },
+    {
       "id": "threshold",
       "icon": "arcanum:threshold_heart",
       "title": "Gates and the Guardian of the Threshold",
@@ -813,7 +859,7 @@
         {
           "h": "Keys"
         },
-        "**RMB with a staff** — cast · **R** — next sigil, **Shift + R** — previous · **Shift + wheel** — switch sigil · **Shift + RMB with a staff** — insert a sigil or socket from the off hand; with an empty off hand — take out the active one.",
+        "**RMB with a staff** — cast · **R** — next sigil, **Shift + R** — previous · **Shift + wheel** — switch sigil · **Shift + RMB with a staff** — insert a sigil or socket from the off hand; with an empty off hand — take out the active one. · **V** — familiar ability · **Shift + RMB** on your familiar — its card.",
         "**Shift over an item** with the Monocle — study it and see its essences · **look for 1.5 seconds** — study a block or creature · tabs above the inventory — Accessories.",
         {
           "h": "Advice"

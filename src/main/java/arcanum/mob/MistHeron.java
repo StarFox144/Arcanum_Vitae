@@ -2,6 +2,12 @@ package arcanum.mob;
 
 import arcanum.boss.BossAnims;
 import arcanum.core.Fx;
+import arcanum.familiar.Bond;
+import arcanum.familiar.Familiar;
+import arcanum.familiar.FamiliarGoals;
+import arcanum.familiar.FamiliarKind;
+import arcanum.familiar.Familiars;
+import arcanum.familiar.logic.BondMath;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ItemParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
@@ -10,6 +16,7 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.util.Mth;
@@ -49,10 +56,11 @@ import java.util.UUID;
  * Туманная цапля (п. 4.102): высокая серо-сизая цапля болот, мангровых рощ и рек, с длинными туманными перьями на
  * спине и хохолком. Мирная. Бродит по мелководью и бьёт клювом рыбу. Подойдёшь не крадучись — взлетает в клубе
  * тумана и улетает на 20 блоков. Подойти крадучись с рыбой и дать её — поклонится: Подводное дыхание на минуту,
- * Грация дельфина на 30 секунд и перо; раз в две минуты.
+ * Грация дельфина на 30 секунд и перо; раз в две минуты. Приручённая (п. 4.121) рыбачит у воды и приносит улов хозяину.
  */
-public class MistHeron extends WildAnimal implements BossAnims.Posed {
+public class MistHeron extends WildAnimal implements BossAnims.Posed, Familiar {
     private static final EntityDataAccessor<Boolean> FLYING = SynchedEntityData.defineId(MistHeron.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<CompoundTag> BOND = SynchedEntityData.defineId(MistHeron.class, EntityDataSerializers.COMPOUND_TAG);
 
     public static final int FISH_TICKS = 40, FISH_AT = 18, BOW_TICKS = 40, BLESS_AT = 18, GIFT_COOLDOWN = 2400, FLIGHT_MAX = 160;
     public static final int BREATH_TICKS = 1200, GRACE_TICKS = 600;
@@ -88,6 +96,145 @@ public class MistHeron extends WildAnimal implements BossAnims.Posed {
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
         builder.define(FLYING, false);
+        builder.define(BOND, new CompoundTag());
+    }
+
+    // ---------- узы (п. 4.121) ----------
+
+    private final Bond bond = new Bond(this, BOND);
+
+    @Override
+    public FamiliarKind familiarKind() {
+        return FamiliarKind.MIST_HERON;
+    }
+
+    @Override
+    public Bond bond() {
+        return bond;
+    }
+
+    /** Первый улов — вскоре после приручения; дальше — по BondMath.fishInterval. */
+    private int fishWait = 200, mistCooldown;
+    @Nullable
+    private BlockPos fishing;
+
+    /** Приём: благословение воды — на себя оно действует тем дольше, чем крепче узы. */
+    @Override
+    public boolean familiarAbility(ServerPlayer owner, @Nullable LivingEntity target) {
+        if (busy() || isFlying() || distanceToSqr(owner) > 100) return false;
+        bow(owner);
+        return true;
+    }
+
+    /** Пятый уровень: раненого хозяина укрывает туманом — враги теряют его из виду. */
+    @Override
+    public void bondTick(@Nullable ServerPlayer owner) {
+        if (fishWait > 0) fishWait--;
+        if (mistCooldown > 0) mistCooldown--;
+        if (owner == null || mistCooldown > 0 || !bond.has(5) || owner.hurtTime <= 0 || owner.getHealth() > owner.getMaxHealth() * 0.35f || distanceToSqr(owner) > 256) return;
+        mistCooldown = 1200;
+        cover(owner);
+    }
+
+    /** Укрыть туманом: невидимость на 6 секунд, преследователи в 14 блоках сбиты со следа. */
+    public int cover(ServerPlayer owner) {
+        owner.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, 120, 0, true, false, true), this);
+        int lost = 0;
+        for (Mob m : level().getEntitiesOfClass(Mob.class, owner.getBoundingBox().inflate(14), m -> m.getTarget() == owner)) {
+            m.setTarget(null);
+            m.getNavigation().stop();
+            lost++;
+        }
+        playVoice("takeoff", 1.4f);
+        if (level() instanceof ServerLevel server) {
+            Fx.send(server, Fx.Kind.GUST, owner.position().add(0, 1.4, 0), new Vec3(0, -1.6, 0), MIST, 1.4f);
+            server.sendParticles(Fx.puff(MIST, 1.6f), owner.getX(), owner.getY() + 0.8, owner.getZ(), 26, 1.3, 0.5, 1.3, 0.02);
+        }
+        return lost;
+    }
+
+    /** Место для рыбалки в 8 блоках: стоячая вода с воздухом над ней и твёрдым берегом или мелким дном. */
+    @Nullable
+    private BlockPos water() {
+        BlockPos base = bond.home() != null ? bond.home() : blockPosition();
+        for (int i = 0; i < 24; i++) {
+            BlockPos p = base.offset(random.nextInt(17) - 8, random.nextInt(5) - 3, random.nextInt(17) - 8);
+            if (level().getFluidState(p).is(FluidTags.WATER) && level().getBlockState(p.above()).isAir()) return p;
+        }
+        return null;
+    }
+
+    /** Приручённая у воды: подойти, прицелиться, ударить клювом. */
+    final class CatchGoal extends Goal {
+        private int time;
+
+        CatchGoal() {
+            setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
+        }
+
+        @Override
+        public boolean canUse() {
+            return bond.tamed() && fishWait <= 0 && !busy() && !isFlying() && getRandom().nextInt(20) == 0 && (fishing = water()) != null;
+        }
+
+        @Override
+        public void start() {
+            time = 160;
+            getNavigation().moveTo(fishing.getX() + 0.5, fishing.getY() + 1, fishing.getZ() + 0.5, 1);
+        }
+
+        @Override
+        public boolean canContinueToUse() {
+            return fishing != null && !busy() && !isFlying() && time > 0;
+        }
+
+        @Override
+        public void tick() {
+            getLookControl().setLookAt(Vec3.atCenterOf(fishing));
+            if (position().distanceTo(Vec3.atCenterOf(fishing)) < 2.4) startCatch();
+            else if (--time > 0 && getNavigation().isDone()) time = 0;
+        }
+
+        @Override
+        public void stop() {
+            if (!busy()) {
+                fishing = null;
+                fishWait = 100; // не дошла — попробует в другом месте
+            }
+        }
+    }
+
+    /** Встать к воде и ударить. */
+    private void startCatch() {
+        fishWait = BondMath.fishInterval(bond.level());
+        lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.FEET, Vec3.atCenterOf(fishing));
+        yBodyRot = yHeadRot = getYRot();
+        startMove("fish", FISH_TICKS);
+    }
+
+    /** Улов: рыба, с третьего уровня — изредка сокровище; летит в руки хозяину, если он рядом. Публичный — для игровых тестов. */
+    @Nullable
+    public ItemStack haul() {
+        if (!(level() instanceof ServerLevel server)) return null;
+        boolean treasure = bond.has(3) && random.nextFloat() < 0.08f + 0.04f * (bond.level() - 3);
+        var table = server.getServer().reloadableRegistries().getLootTable(treasure ? net.minecraft.world.level.storage.loot.BuiltInLootTables.FISHING_TREASURE
+                : net.minecraft.world.level.storage.loot.BuiltInLootTables.FISHING_FISH);
+        var params = new net.minecraft.world.level.storage.loot.LootParams.Builder(server)
+                .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.ORIGIN, position())
+                .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.TOOL, new ItemStack(Items.FISHING_ROD))
+                .create(net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.FISHING);
+        ItemStack got = table.getRandomItems(params).stream().findFirst().orElse(new ItemStack(Items.COD));
+        Vec3 beak = position().add(getLookAngle().multiply(1, 0, 1).normalize().scale(0.6)).add(0, getBbHeight() * 0.85, 0);
+        var item = new net.minecraft.world.entity.item.ItemEntity(server, beak.x, beak.y, beak.z, got.copy());
+        LivingEntity owner = getOwner();
+        if (owner != null && owner.distanceToSqr(this) < 20 * 20) {
+            Vec3 d = owner.position().subtract(beak);
+            item.setDeltaMovement(d.x * 0.1, d.y * 0.1 + Math.sqrt(d.length()) * 0.08, d.z * 0.1);
+        } else item.setDeltaMovement(0, 0.15, 0);
+        server.addFreshEntity(item);
+        if (treasure) Fx.send(server, Fx.Kind.BLOOM, beak, 0xF4D07A, 0.6f);
+        Familiars.gain(this, treasure ? 12 : 6);
+        return got;
     }
 
     public boolean isFlying() {
@@ -101,7 +248,7 @@ public class MistHeron extends WildAnimal implements BossAnims.Posed {
     @Nullable
     @Override
     public String pose() {
-        return isFlying() ? "fly" : null;
+        return isFlying() ? "fly" : bond != null && bond.stays() && onGround() && !busy() && getDeltaMovement().horizontalDistanceSqr() < 1e-4 ? "rest" : null;
     }
 
     /** Рыба для цапли. */
@@ -114,8 +261,13 @@ public class MistHeron extends WildAnimal implements BossAnims.Posed {
         goalSelector.addGoal(0, new FloatGoal(this));
         goalSelector.addGoal(1, new BusyGoal());
         goalSelector.addGoal(2, new FlightGoal());
-        goalSelector.addGoal(3, new TemptGoal(this, 1.0, MistHeron::isFish, false));
-        goalSelector.addGoal(4, new FishGoal());
+        goalSelector.addGoal(3, new FamiliarGoals.Lured(this, 1.0));
+        goalSelector.addGoal(3, FamiliarGoals.wild(this, new TemptGoal(this, 1.0, MistHeron::isFish, false)));
+        goalSelector.addGoal(4, FamiliarGoals.wild(this, new FishGoal()));
+        goalSelector.addGoal(3, new CatchGoal());
+        goalSelector.addGoal(4, new FamiliarGoals.Stay(this));
+        goalSelector.addGoal(4, new FamiliarGoals.Follow(this, 1.35, 7, 3, 999)); // отстала — летит (customServerAiStep)
+        goalSelector.addGoal(4, FamiliarGoals.tame(this, new net.minecraft.world.entity.ai.goal.MoveTowardsRestrictionGoal(this, 1)));
         goalSelector.addGoal(5, new RandomStrollGoal(this, 0.8));
         goalSelector.addGoal(6, new LookAtPlayerGoal(this, Player.class, 8f));
         goalSelector.addGoal(7, new RandomLookAroundGoal(this));
@@ -193,9 +345,35 @@ public class MistHeron extends WildAnimal implements BossAnims.Posed {
         }
     }
 
+    /** Полететь к точке — за хозяином или домой. */
+    public void flyTo(Vec3 to) {
+        takeOff(null);
+        flyTo = to;
+        cruiseY = Math.max(getY(), to.y) + 3;
+    }
+
+    /** Глубокая ли вода в точке: садиться некуда. */
+    private boolean deep(BlockPos p) {
+        return level().getFluidState(p).is(FluidTags.WATER) && level().getFluidState(p.below()).is(FluidTags.WATER);
+    }
+
+    /** Приручённая летит за хозяином: курс — на него; над глубиной не садится, а кружит. */
+    private void chase() {
+        LivingEntity owner = bond.follows() ? getOwner() : null;
+        if (owner != null && flightTicks % 5 == 0) {
+            if (distanceToSqr(owner) > 40 * 40) Familiars.catchUp(this, owner, true);
+            double a = flightTicks * 0.05;
+            boolean water = deep(owner.blockPosition()) || deep(owner.blockPosition().below());
+            flyTo = owner.position().add(Math.cos(a) * (water ? 4 : 2), water ? 3.5 : 0, Math.sin(a) * (water ? 4 : 2));
+            cruiseY = owner.getY() + 4;
+        }
+        if (flyTo != null && deep(BlockPos.containing(flyTo.x, flyTo.y - 0.5, flyTo.z))) flyTo = flyTo.add(0, 3, 0);
+    }
+
     private void flightTick() {
         flightTicks++;
-        if (flyTo == null || flightTicks > FLIGHT_MAX) {
+        if (isBonded()) chase();
+        if (flyTo == null || flightTicks > FLIGHT_MAX && !isBonded()) {
             land();
             return;
         }
@@ -211,7 +389,7 @@ public class MistHeron extends WildAnimal implements BossAnims.Posed {
             yBodyRot = getYRot();
             yHeadRot = getYRot();
         }
-        if (flat < 1.2 && (onGround() || getY() - flyTo.y < 0.6 || isInWater())) land();
+        if (flat < 1.2 && (onGround() || getY() - flyTo.y < 0.6 || isInWater()) && !(isBonded() && (deep(blockPosition()) || deep(blockPosition().below())))) land();
         if (level() instanceof ServerLevel server && flightTicks % 3 == 0)
             server.sendParticles(ParticleTypes.CLOUD, getX(), getY() + 0.6, getZ(), 1, 0.2, 0.1, 0.2, 0.0);
     }
@@ -262,13 +440,17 @@ public class MistHeron extends WildAnimal implements BossAnims.Posed {
                         beak.x, getY() + 0.6, beak.z, 5, 0.1, 0.1, 0.1, 0.05);
         }
         playVoice("fish", 1.0f);
+        if (isBonded() && fishing != null) haul();
+        fishing = null;
     }
 
     /** Рыба из рук крадущегося: поклон, дар — дыхание под водой, грация дельфина, перо. */
     @Override
     public InteractionResult mobInteract(Player player, InteractionHand hand) {
+        InteractionResult r = Familiars.interact(this, player, hand);
+        if (r != null) return r;
         ItemStack stack = player.getItemInHand(hand);
-        if (isFish(stack)) {
+        if (!isBonded() && isFish(stack)) {
             if (giftCooldown > 0 || isFlying() || busy()) return InteractionResult.PASS;
             if (!level().isClientSide) {
                 stack.consume(1, player);
@@ -296,9 +478,10 @@ public class MistHeron extends WildAnimal implements BossAnims.Posed {
         Player p = giftTo == null ? null : level().getPlayerByUUID(giftTo);
         giftTo = null;
         if (p == null || p.distanceToSqr(this) > 64) return;
-        p.addEffect(new MobEffectInstance(MobEffects.WATER_BREATHING, BREATH_TICKS, 0), this);
-        p.addEffect(new MobEffectInstance(MobEffects.DOLPHINS_GRACE, GRACE_TICKS, 0), this);
-        spawnAtLocation(new ItemStack(Items.FEATHER), 0.6f);
+        float longer = isBonded() ? 1.5f + 0.375f * (bond.level() - 1) : 1;
+        p.addEffect(new MobEffectInstance(MobEffects.WATER_BREATHING, (int) (BREATH_TICKS * longer), 0), this);
+        p.addEffect(new MobEffectInstance(MobEffects.DOLPHINS_GRACE, (int) (GRACE_TICKS * longer), 0), this);
+        if (!isBonded()) spawnAtLocation(new ItemStack(Items.FEATHER), 0.6f);
         playVoice("bless", 1.2f);
         if (level() instanceof ServerLevel server) {
             Fx.send(server, Fx.Kind.BLOOM, p.position().add(0, 0.1, 0), 0x9FD8F0, 1.0f);
@@ -324,7 +507,7 @@ public class MistHeron extends WildAnimal implements BossAnims.Posed {
 
     /** Пугает игрок, подошедший не крадучись и без рыбы в руках. */
     public boolean scares(Player p) {
-        return p.isAlive() && !p.isSpectator() && !p.isCreative() && !p.isShiftKeyDown()
+        return !isBonded() && p.isAlive() && !p.isSpectator() && !p.isCreative() && !p.isShiftKeyDown()
                 && !isFish(p.getMainHandItem()) && !isFish(p.getOffhandItem()) && p.distanceToSqr(this) < SPOOK_RADIUS * SPOOK_RADIUS;
     }
 
@@ -340,9 +523,15 @@ public class MistHeron extends WildAnimal implements BossAnims.Posed {
         super.customServerAiStep();
         if (giftCooldown > 0) giftCooldown--;
         if (spookCooldown > 0) spookCooldown--;
+        Familiars.serverTick(this);
         if (isFlying()) {
             flightTick();
             return;
+        }
+        if (isBonded() && tickCount % 10 == 0 && !busy()) {
+            LivingEntity owner = getOwner();
+            if (bond.follows() && owner != null && !owner.isSpectator() && distanceToSqr(owner) > 13 * 13) flyTo(owner.position());
+            else if (!bond.follows() && bond.home() != null && !bond.home().closerToCenterThan(position(), Bond.ROAM_RANGE + 6)) flyTo(Vec3.atBottomCenterOf(bond.home()));
         }
         // глубокая вода — тоже улетает
         if (isInWater() && getFluidHeight(FluidTags.WATER) > getBbHeight() * 0.7) takeOff(null);
@@ -365,12 +554,14 @@ public class MistHeron extends WildAnimal implements BossAnims.Posed {
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         tag.putInt("gift_cooldown", giftCooldown);
+        bond.save(tag);
     }
 
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         giftCooldown = tag.getInt("gift_cooldown");
+        bond.load(tag);
         setFlying(false);
         setNoGravity(false);
     }

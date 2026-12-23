@@ -1,0 +1,20 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "arcanum:item/bond_charm"
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "arcanum:charm": 0.5
+      },
+      "model": "arcanum:item/bond_charm_faded"
+    },
+    {
+      "predicate": {
+        "arcanum:charm": 1.0
+      },
+      "model": "arcanum:item/bond_charm_filled"
+    }
+  ]
+}

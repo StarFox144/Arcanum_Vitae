@@ -27,13 +27,6 @@ RES = pathlib.Path("src/main/resources/assets/arcanum")
 PIVOTS = {}
 
 
-def center_y(bones):
-    """Сдвиг по y, ставящий середину неподвижных частей предмета в начало координат (как середину спрайта)."""
-    ys = [c["origin"][1] for b in bones for c in b.get("cubes", [])] + \
-         [c["origin"][1] + c["size"][1] for b in bones for c in b.get("cubes", [])]
-    return -(min(ys) + max(ys)) / 2
-
-
 def face_uv(uv, size):
     """Развёртка по граням (п. 4.66) вместо развёртки коробки. GeckoLib раскладывает коробку по размерам, округлённым
     ВНИЗ (Math.floor), а GenArt красит острова по размерам, округлённым ВВЕРХ: у детали в 0,5 пикселя грань получала
@@ -103,12 +96,6 @@ def geo(entity, source, rig, src_dir=RES / "models" / "entity", kind="entity"):
             if "parent" not in b:
                 b["parent"] = "torso" if b["name"] in upper else "root"
         bones = rigged + bones
-    if kind == "item" and entity not in NO_CENTER:
-        dy = round(center_y(bones), 3)
-        for b in bones:
-            b["pivot"][1] = round(b["pivot"][1] + dy, 3)
-            for c in b.get("cubes", []):
-                c["origin"][1] = round(c["origin"][1] + dy, 3)
     moved = separate_coplanar(entity, bones)
     if moved:
         print(f"  {entity}: разведено совпадающих граней — {moved}")
@@ -198,7 +185,7 @@ ENTITIES = {
     "shardback": ("shardback", True, ["hide", "charge", "burst"], ["graze", "shake", "peek", "stretch"]),
     "storm_wisp": ("storm_wisp", True, ["charge", "zap", "nova"], ["rumble", "swirl", "fizz"]),
     "grove_keeper": ("grove_keeper", True, ["slam", "snare", "swipe", "run"], ["root", "tend", "listen", "bask"]),
-    "void_ray": ("void_ray", True, ["dive", "pulse", "rebound"], ["roll", "soar"]),
+    "void_ray": ("void_ray", True, ["dive", "pulse", "rebound", "hover_in", "hover"], ["roll", "soar"]),
     # п. 4.101: обитатели Изнанки; позы (висит, пепел, зарылся) — <поза>_in и петля <поза>, требуются как действия
     "mossback": ("mossback", True, ["graze", "bellow", "run"], ["sniff", "shake", "sit", "stomp"]),
     "veil_stalker": ("veil_stalker", True, ["attack", "pounce", "veil", "hang_in", "hang", "run"], ["twitch", "listen", "whet"]),
@@ -208,9 +195,9 @@ ENTITIES = {
     # п. 4.102: звери дальних земель; позы — скарабей спит, цапля летит
     "honey_bruin": ("honey_bruin", True, ["roar", "swipe", "throw", "raid", "feast", "run"], ["scratch", "sniff", "rub"]),
     "sun_scarab": ("sun_scarab", True, ["flare", "ram", "jab", "sleep_in", "sleep"], ["polish", "wiggle"]),
-    "frost_stag": ("frost_stag", True, ["breath", "ram", "toss", "run"], ["bugle", "paw", "shake", "graze"]),
-    "mist_heron": ("mist_heron", True, ["fish", "bow", "fly_in", "fly", "run"], ["preen", "stretch", "dance"]),
-    "moon_lynx": ("moon_lynx", True, ["swipe", "maul", "pounce", "hiss", "run"], ["groom", "stalk", "stretch", "knead"]),
+    "frost_stag": ("frost_stag", True, ["breath", "ram", "toss", "charge", "rest_in", "rest", "run"], ["bugle", "paw", "shake", "graze"]),
+    "mist_heron": ("mist_heron", True, ["fish", "bow", "fly_in", "fly", "rest_in", "rest", "run"], ["preen", "stretch", "dance"]),
+    "moon_lynx": ("moon_lynx", True, ["swipe", "maul", "pounce", "hiss", "sit_in", "sit", "run"], ["groom", "stalk", "stretch", "knead"]),
 }
 
 
@@ -2716,7 +2703,8 @@ def moth_anims_114():
                                "antenna_tip_r": {"rotation": lin(osc(4.0, (10, 0, 7), phase=0.15, cycles=2))}, "antenna_tip_l": {"rotation": lin(osc(4.0, (10, 0, -7), phase=0.45, cycles=2))},
                                "hindtail_r": {"rotation": lin(osc(4.0, (9, 6, 0), base=(-6, 0, 0), phase=0.1, cycles=3))},
                                "hindtail_l": {"rotation": lin(osc(4.0, (9, -6, 0), base=(-6, 0, 0), phase=0.3, cycles=3))},
-                               "abdomen": {"rotation": lin(osc(4.0, (4, 3, 0), phase=0.2, cycles=2))}}, True)}
+                               "abdomen": {"rotation": lin(osc(4.0, (4, 3, 0), phase=0.2, cycles=2))},
+                               "pendant": {"rotation": lin(osc(4.0, (9, 0, 6), cycles=3))}}, True)}
 
     def flap(L, amp, base, tilt, bob, n=1):
         """Взмах: крыло вниз — передняя кромка вниз, вверх — вверх (восьмёрка); заднее отстаёт; тело ныряет в противоход."""
@@ -2792,6 +2780,12 @@ def ray_anims_114():
         return b
     a["idle"] = anim(3.0, wave(3.0, (10, 14, 18), 1.0), True)
     a["walk"] = anim(1.8, wave(1.8, (17, 22, 28), 1.6), True)
+    # ждёт хозяина (п. 4.121): завис низко, крылья раскрыты плоско, по ним идёт мелкая волна, хвост опущен
+    a["hover"] = anim(4.0, wave(4.0, (5, 7, 11), 0.6, lift=(2, 0, -3)), True)
+    a["hover"]["bones"]["tail1"] = {"rotation": lin(osc(4.0, (3, 6, 0), base=(-12, 0, 0)))}
+    first = {k: {ch: list(fr.values())[0]["vector"] for ch, fr in v.items()} for k, v in a["hover"]["bones"].items()}
+    a["hover_in"] = anim(0.6, {k: {ch: {"0.00": {"vector": [0, 0, 0], "easing": "easeInOutSine"}, "0.60": {"vector": v, "easing": "easeInOutSine"}} for ch, v in chs.items()}
+                               for k, chs in first.items()})
     # пике: крылья сложены назад и вверх, хвост вытянут; к концу распахнуты — тормозит
     b = {"body": {"rotation": rot(seq((0, 0, 0, 0), (0.2, -14, 0, 0), (0.45, 24, 0, 0), (1.15, 22, 0, 0), (1.35, -16, 0, 0), (1.7, 0, 0, 0)))},
          "tail1": {"rotation": rot(hold(0.45, 1.15, 1.7, -12, 0, 0))}, "tail2": {"rotation": rot(hold(0.5, 1.2, 1.7, -6, 0, 0))}}
@@ -3100,8 +3094,51 @@ def plus_bruin(a):
     return a
 
 
+def fam_pose(a, name, pose, t, L, loop, easing="easeInOutSine"):
+    """Поза фамильяра (п. 4.121): <name>_in — плавно лечь или сесть, <name> — петля. pose: кость → {канал: значение};
+    loop: кость → {канал: кадры поверх позы} — что в петле шевелится."""
+    f = {"rotation": rot, "position": pos}
+    a[f"{name}_in"] = anim(t, {b: {ch: f[ch]({0: (0, 0, 0), t: v}, easing) for ch, v in chs.items()} for b, chs in pose.items()})
+    out = {}
+    for b in {**pose, **loop}:
+        out[b] = {}
+        for ch in {**pose.get(b, {}), **loop.get(b, {})}:
+            base = pose.get(b, {}).get(ch, (0, 0, 0))
+            fr = loop.get(b, {}).get(ch) or {0: (0, 0, 0), L: (0, 0, 0)}
+            out[b][ch] = f[ch]({k: tuple(round(x + y, 3) for x, y in zip(base, v)) for k, v in fr.items()})
+    a[name] = anim(L, out, True)
+
+
+def fam_pair(name, rotation=None, position=None):
+    """Зеркальная пара костей одной позы."""
+    out = {f"{name}_r": {}, f"{name}_l": {}}
+    if rotation:
+        out[f"{name}_r"]["rotation"] = rotation
+        out[f"{name}_l"]["rotation"] = (rotation[0], -rotation[1], -rotation[2])
+    if position:
+        out[f"{name}_r"]["position"] = position
+        out[f"{name}_l"]["position"] = (-position[0], position[1], position[2])
+    return out
+
+
+def fam_charm(a, amp=6, cycles=2):
+    """Кулон Узы качается всегда: у диких он спрятан вместе с ошейником."""
+    L = a["ambient"]["animation_length"]
+    a["ambient"]["bones"]["pendant"] = {"rotation": lin(osc(L, (amp, 0, amp * 0.6), cycles=cycles))}
+
+
 def plus_stag(a):
     stride(a, 1.35)
+    fam_charm(a)
+    # рывок под всадником: рога вперёд, шея вытянута; ноги — из галопа
+    a["charge"] = anim(0.8, {"neck": {"rotation": rot(seq((0, 0, 0, 0), (0.14, 46, 0, 0), (0.6, 42, 0, 0), (0.8, 0, 0, 0)))},
+                             "skull": {"rotation": rot(seq((0, 0, 0, 0), (0.14, 24, 0, 0), (0.6, 24, 0, 0), (0.8, 0, 0, 0)))}})
+    # лёжка: ноги подогнуты под тело, голова высоко, жуёт и смотрит по сторонам
+    pose = {"body": {"position": (0, 10.3, 0)}, "neck": {"rotation": (-6, 0, 0)}, "tail": {"rotation": (14, 0, 0)},
+            **fam_pair("leg_f", (-82, 0, 6), (-0.4, 10.4, 0)), **fam_pair("shin_f", (166, 0, 0)), **fam_pair("leg_b", (-72, 0, 8), (-0.6, 10.6, 0)), **fam_pair("shin_b", (164, 0, 0))}
+    fam_pose(a, "rest", pose, 1.1, 6.0, {"body": {"position": osc(6.0, (0, 0.18, 0), cycles=2)},
+                                       "neck": {"rotation": seq((0, 0, 0, 0), (1.2, 2, 20, 0), (2.6, 2, 22, 0), (3.4, 4, -4, 0), (4.6, 2, -18, 0), (5.4, 0, -6, 0), (6.0, 0, 0, 0))},
+                                       "skull": {"rotation": seq((0, 0, 0, 0), (2.7, 0, 0, 0), (2.9, 5, 0, 3), (3.1, 0, 0, 0), (3.3, 5, 0, -3), (3.5, 0, 0, 0), (3.7, 5, 0, 3), (3.9, 0, 0, 0), (6.0, 0, 0, 0))}})
     a["run"] = anim(0.56, gallop(0.56, ("f", "b"), 50, 48, 62, rock=6, leap=3.0), True)
     a["run"]["bones"]["tail"] = {"rotation": rot(seq((0, -34, 0, 0), (0.28, -58, 0, 0), (0.56, -34, 0, 0)))}
     # отряхивается от инея: рога и шея ходят веером, шкура вслед
@@ -3120,6 +3157,13 @@ def plus_stag(a):
 
 def plus_lynx(a):
     stride(a, 1.35)
+    fam_charm(a, 5)
+    # сидит: круп опущен, бёдра сложены, передние лапы столбиком; хвост обвит, голова ровно, посматривает
+    pose = {"body": {"rotation": (-27, 0, 0), "position": (0, 2.4, 0.6)}, "neck": {"rotation": (24, 0, 0)}, "tail": {"rotation": (34, 34, 0)},
+            **fam_pair("leg_f", (5, 0, 0)), **fam_pair("leg_b", (-68, 0, 5), (-0.4, 3.9, -0.4)), **fam_pair("shin_b", (68, 0, 0))}
+    fam_pose(a, "sit", pose, 0.5, 6.0, {"body": {"position": osc(6.0, (0, 0.12, 0), cycles=2)},
+                                      "neck": {"rotation": seq((0, 0, 0, 0), (1.0, -2, 22, 0), (2.4, -2, 24, 0), (3.0, 2, 0, 9), (3.8, 2, 0, 9), (4.4, 0, -20, 0), (5.4, 0, -18, 0), (6.0, 0, 0, 0))},
+                                      "tail": {"rotation": osc(6.0, (5, 14, 0), cycles=2)}})
     a["run"] = anim(0.46, gallop(0.46, ("f", "b"), 56, 54, 60, rock=6, leap=2.4, tail=("tail",)), True)
     # потягивается по-кошачьи: передние вытянуты, грудь к земле, круп вверх, зевок с оскалом
     b = {"body": {"rotation": rot(hold(0.6, 1.5, 2.1, 17, 0, 0)), "position": pos(hold(0.6, 1.5, 2.1, 0, 1.2, 0))},
@@ -3138,6 +3182,13 @@ def plus_lynx(a):
 
 def plus_heron(a):
     stride(a, 1.4)
+    fam_charm(a, 7)
+    # дремлет на одной ноге: вторая поджата к брюху, шея сложена, клюв вниз
+    pose = {"root": {"rotation": (0, 0, -3)}, "body": {"rotation": (-5, 0, 0)}, "leg_r": {"rotation": (-62, 0, 0)}, "shin_r": {"rotation": (138, 0, 0)},
+            "neck1": {"rotation": (-24, 0, 0)}, "neck2": {"rotation": (34, 0, 0)}, "skull": {"rotation": (10, 0, 0)}, **fam_pair("folded", (0, 0, 3))}
+    fam_pose(a, "rest", pose, 0.8, 6.0, {"body": {"position": osc(6.0, (0, 0.14, 0), cycles=2)}, "root": {"rotation": osc(6.0, (0, 0, 0.8))},
+                                       "neck2": {"rotation": osc(6.0, (3, 0, 0), cycles=2)},
+                                       "skull": {"rotation": seq((0, 0, 0, 0), (2.2, 0, 0, 0), (2.5, -14, 26, 0), (3.6, -14, 26, 0), (4.0, 0, 0, 0), (6.0, 0, 0, 0))}})
     # спешит: шея вытянута вперёд, крылья приоткрыты для равновесия, ходули частят
     L = 0.7
     sw = {0: (40, 0, 0), L / 2: (-34, 0, 0), L: (40, 0, 0)}
@@ -3481,38 +3532,6 @@ def sway(length, axis, amp, base=0.0, phase=0.0):
     return rot(out)
 
 
-def sword_anims(void):
-    if not void:
-        L = 4.0
-        return {"idle": anim(L, {
-            "orbit": {"rotation": spin(L), "position": bob(L, 2.5)},
-            "gem": {"scale": pulse(L, 1.2, 2)}, "pommel_gem": {"scale": pulse(L, 1.25, 1)},
-            "spark_a": rise(L, 0.0, 1.6, 14), "spark_b": rise(L, 1.2, 1.6, 14), "spark_c": rise(L, 2.3, 1.6, 14)}, True)}
-    L = 5.0
-    return {"idle": anim(L, {
-        "orbit": {"rotation": spin(L, -1)},
-        "seg_a": {"position": bob(L, 0.25)}, "seg_b": {"position": bob(L, 0.35, 0.5)},
-        "seg_c": {"position": bob(L, 0.45, 0.25), "rotation": sway(L, 2, 2.0)},
-        "seg_d": {"position": bob(L, 0.6, 0.75), "rotation": sway(L, 2, 3.0, phase=0.5)},
-        "gem": {"scale": pulse(L, 1.25, 2)}}, True)}
-
-
-def tool_anims(kind, void):
-    L = 4.0
-    bones = {"orbit": {"rotation": spin(L, -1), "position": bob(L, 1.0)},
-             "crystal": {"rotation": spin(L), "position": bob(L, 0.8)}}
-    if void:
-        bones["core"] = {"scale": pulse(L, 1.25, 2)}
-        if kind == "pickaxe":
-            bones["arm_r"] = {"position": upos({0: (0, 0, 0), 2: (-0.35, 0.3, 0), 4: (0, 0, 0)})}
-            bones["arm_l"] = {"position": upos({0: (0, 0, 0), 2: (0.35, 0.3, 0), 4: (0, 0, 0)})}
-        elif kind == "axe":
-            bones["blade"] = {"position": upos({0: (0, 0, 0), 2: (0.45, 0, 0), 4: (0, 0, 0)})}
-        else:
-            bones["blade"] = {"position": upos({0: (0, 0, 0), 2: (0, 0.5, 0), 4: (0, 0, 0)})}
-    return {"idle": anim(L, bones, True)}
-
-
 def light_wings(L, amp):
     """Крылья света за спиной лат (п. 4.115): взмах вокруг вертикали, правое и левое — зеркально."""
     return {"light_r": {"rotation": sway(L, 1, amp, base=-amp * 0.4)}, "light_l": {"rotation": sway(L, 1, -amp, base=amp * 0.4)}}
@@ -3577,16 +3596,6 @@ def armor_anims(void):
         "hood_tip": {"rotation": sway(W, 0, 7.0, base=-8.0)},
         "sleeve_r": {"rotation": sway(W, 0, 10.0, base=8.0)}, "sleeve_l": {"rotation": sway(W, 0, 10.0, base=8.0, phase=0.5)}}, True)
     return {"idle": idle, "walk": walk}
-
-
-def star_sword_anims():
-    """Меч Звёздного серебра (п. 4.109): звёзды кружат медленнее, чем у Эфирной стали, лунный камень дышит, искры
-    поднимаются вдоль клинка."""
-    L = 5.0
-    return {"idle": anim(L, {
-        "orbit": {"rotation": spin(L, -1), "position": bob(L, 2.0)},
-        "gem": {"scale": pulse(L, 1.2, 2)},
-        "spark_a": rise(L, 0.3, 1.8, 10), "spark_b": rise(L, 1.9, 1.8, 12), "spark_c": rise(L, 3.4, 1.4, 6)}, True)}
 
 
 def star_armor_anims():
@@ -3664,75 +3673,8 @@ def bruin_mantle_anims():
     return {"idle": idle, "walk": walk}
 
 
-# снаряжение → (папка geo/animations, ключевые кадры)
+# броня → (папка geo/animations, ключевые кадры); оружие и инструменты пишет tools/GenPixelGear.py (п. 4.122)
 GEAR = {}
-for _void, _prefix in ((False, "ether_steel"), (True, "void_matter")):
-    GEAR[f"{_prefix}_sword"] = ("item", (lambda v: lambda: sword_anims(v))(_void))
-    for _kind in ("pickaxe", "axe", "shovel"):
-        GEAR[f"{_prefix}_{_kind}"] = ("item", (lambda k, v: lambda: tool_anims(k, v))(_kind, _void))
-GEAR["starsilver_sword"] = ("item", star_sword_anims)
-for _kind in ("pickaxe", "axe", "shovel"):
-    GEAR[f"starsilver_{_kind}"] = ("item", (lambda k: lambda: tool_anims(k, False))(_kind))
-
-
-def weapon_anims_111(name):
-    """Новое оружие (п. 4.111): кинжал — кристалл навершия дышит, искры поднимаются вдоль клинка; копьё — искры
-    у острия вспыхивают вразнобой, кисть качается; коса — шар скверны дышит, с кромки и острия срываются капли; молот —
-    угольный камень дышит, над бойком поднимаются искры; лук — осколки кружат вокруг рукояти; янтарь — тянется мёд."""
-    L = 4.0
-    if name == "luminite_dagger":
-        bones = {"gem": {"scale": pulse(L, 1.2, 2)}, "guard_gem": {"scale": pulse(L, 1.15, 1)},
-                 "spark_a": rise(L, 0.4, 1.6, 4), "spark_b": rise(L, 2.2, 1.4, 3)}
-    elif name == "storm_quartz_spear":
-        bones = {"spark_a": rise(L, 0.2, 0.7, 1.2), "spark_b": rise(L, 1.5, 0.6, 1.0), "spark_c": rise(L, 2.8, 0.8, 1.4),
-                 "tassel": {"rotation": sway(L, 2, 6.0, phase=0.1)}}
-    elif name == "blightglass_scythe":
-        bones = {"orb": {"scale": pulse(L, 1.18, 2)}, "drip_a": rise(L, 0.6, 1.5, -3.5), "drip_b": rise(L, 2.3, 1.3, -3.0)}
-    elif name == "ash_iron_hammer":
-        bones = {"core": {"scale": pulse(L, 1.2, 2)}, "ember_a": rise(L, 0.2, 1.8, 5), "ember_b": rise(L, 1.6, 1.6, 4),
-                 "ember_c": rise(L, 2.8, 1.1, 3.5)}
-    elif name == "prismatite_bow":
-        bones = {"orbit": {"rotation": spin(L, -1), "position": bob(L, 0.5)}}
-    else:   # янтарные инструменты
-        bones = {"drip_a": rise(L, 0.5, 2.2, -2.6), "drip_b": rise(L, 2.1, 1.8, -2.2)}
-    return {"idle": anim(L, bones, True)}
-
-
-for _name in ("luminite_dagger", "storm_quartz_spear", "blightglass_scythe", "ash_iron_hammer", "prismatite_bow",
-              "amber_pickaxe", "amber_axe", "amber_shovel"):
-    GEAR[_name] = ("item", (lambda n: lambda: weapon_anims_111(n))(_name))
-
-
-def trophy_anims_112(name):
-    """Трофеи боссов (п. 4.112): копьё — руна дышит, три камня кружат вокруг насада, огоньки поднимаются; хлыст —
-    по щупальцу бежит волна (к кончику сильнее), сердце дышит, капли срываются; кистень — колокол на цепи качается,
-    язык бьётся в нём, над раструбом искры; игла — катушка медленно крутится, хвост нити колышется, по клинку искры."""
-    L = 4.0
-    if name == "threshold_spear":   # камни делают круг за 8 с — цикл вдвое длиннее
-        L2 = L * 2
-        return {"idle": anim(L2, {
-            "rune": {"scale": pulse(L2, 1.18, 4)}, "orbit": {"rotation": spin(L2, -1)},
-            "mote_a": rise(L2, 0.3, 1.6, 3.0), "mote_b": rise(L2, 2.3, 1.4, 2.6), "mote_c": rise(L2, 5.0, 1.0, 1.6)}, True)}
-    if name == "jelly_whip":
-        bones = {"heart": {"scale": pulse(L, 1.16, 2)},
-                 "drip_a": rise(L, 0.6, 1.4, -3.5), "drip_b": rise(L, 2.4, 1.2, -3.0)}
-        for i in range(9):
-            bones["lash" if i == 0 else f"lash{i}"] = {"rotation": sway(L, 2, 1.5 + 0.9 * i, phase=0.09 * i)}
-        return {"idle": anim(L, bones, True)}
-    if name == "toll_flail":
-        bones = {"chain": {"rotation": sway(L, 2, 4.0)}, "bell": {"rotation": sway(L, 2, 6.0, phase=0.15)},
-                 "clapper": {"rotation": sway(L, 2, 14.0, phase=0.35)},
-                 "glint_a": rise(L, 0.4, 1.6, 2.6), "glint_b": rise(L, 2.3, 1.4, 2.2)}
-        return {"idle": anim(L, bones, True)}
-    return {"idle": anim(L * 2, {"spool": {"rotation": spin(L * 2, 1)}, "tail": {"rotation": sway(L * 2, 2, 10.0)},
-                                 "glint_a": rise(L * 2, 0.2, 1.2, 2.5), "glint_b": rise(L * 2, 3.0, 1.2, 2.5),
-                                 "glint_c": rise(L * 2, 5.6, 0.9, 2.0)}, True)}
-
-
-for _name in ("threshold_spear", "jelly_whip", "toll_flail", "needle_rapier"):
-    GEAR[_name] = ("item", (lambda n: lambda: trophy_anims_112(n))(_name))
-# Оружие и инструменты (п. 4.56): начало координат — ноль GenArt у рукояти, трансформы вида считает GenArt.
-NO_CENTER = {n for n, (k, _) in GEAR.items() if k == "item"}
 GEAR["ether_steel_armor"] = ("armor", lambda: armor_anims(False))
 GEAR["void_armor"] = ("armor", lambda: armor_anims(True))
 GEAR["starsilver_armor"] = ("armor", star_armor_anims)

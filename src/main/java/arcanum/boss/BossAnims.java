@@ -100,19 +100,20 @@ public final class BossAnims {
             Map.entry("shardback", new Spec(true, List.of("hide", "charge", "burst"), List.of("graze", "shake", "peek", "stretch"))),
             Map.entry("storm_wisp", new Spec(true, List.of("charge", "zap", "nova"), List.of("rumble", "swirl", "fizz"))),
             Map.entry("grove_keeper", new Spec(true, List.of("slam", "snare", "swipe"), List.of("root", "tend", "listen", "bask"))),
-            Map.entry("void_ray", new Spec(true, List.of("dive", "pulse", "rebound"), List.of("roll", "soar"))),
+            Map.entry("void_ray", new Spec(true, List.of("dive", "pulse", "rebound"), List.of("roll", "soar"), List.of("hover"))),
             // обитатели Изнанки (п. 4.101): по одному на край
             Map.entry("mossback", new Spec(true, List.of("graze", "bellow"), List.of("sniff", "shake", "sit", "stomp"))),
             Map.entry("veil_stalker", new Spec(true, List.of("attack", "pounce", "veil"), List.of("twitch", "listen", "whet"), List.of("hang"))),
             Map.entry("prism_jelly", new Spec(true, List.of("charge", "shoot", "pulse"), List.of("chime", "spin"))),
             Map.entry("ash_revenant", new Spec(true, List.of("cleave", "sweep", "reform", "roar"), List.of("flare", "salute"), List.of("ash"))),
             Map.entry("mire_lurker", new Spec(true, List.of("tongue", "bite", "spit", "emerge"), List.of("croak", "blink"), List.of("submerged"))),
-            // звери дальних земель (п. 4.102); позы: скарабей спит, цапля летит, рысь — нет (пелена — прозрачность)
+            // звери дальних земель (п. 4.102); позы: скарабей спит, цапля летит; фамильяры по приказу «ждать» (п. 4.121)
+            // садятся (рысь), ложатся (олень), дремлют на одной ноге (цапля), зависают (скат)
             Map.entry("honey_bruin", new Spec(true, List.of("roar", "swipe", "throw", "raid", "feast"), List.of("scratch", "sniff", "rub"))),
             Map.entry("sun_scarab", new Spec(true, List.of("flare", "ram", "jab"), List.of("polish", "wiggle"), List.of("sleep"))),
-            Map.entry("frost_stag", new Spec(true, List.of("breath", "ram", "toss"), List.of("bugle", "paw", "shake", "graze"))),
-            Map.entry("mist_heron", new Spec(true, List.of("fish", "bow"), List.of("preen", "stretch", "dance"), List.of("fly"))),
-            Map.entry("moon_lynx", new Spec(true, List.of("swipe", "maul", "pounce", "hiss"), List.of("groom", "stalk", "stretch", "knead"))),
+            Map.entry("frost_stag", new Spec(true, List.of("breath", "ram", "toss", "charge"), List.of("bugle", "paw", "shake", "graze"), List.of("rest"))),
+            Map.entry("mist_heron", new Spec(true, List.of("fish", "bow"), List.of("preen", "stretch", "dance"), List.of("fly", "rest"))),
+            Map.entry("moon_lynx", new Spec(true, List.of("swipe", "maul", "pounce", "hiss"), List.of("groom", "stalk", "stretch", "knead"), List.of("sit"))),
             Map.entry("golem_straw", GOLEM), Map.entry("golem_clay", GOLEM), Map.entry("golem_wood", GOLEM), Map.entry("golem_stone", GOLEM),
             Map.entry("golem_iron", GOLEM), Map.entry("golem_starsilver", GOLEM), Map.entry("golem_ether_steel", GOLEM));
 

@@ -119,5 +119,5 @@
       }
     }
   },
-  "_comment": "Пишет tools/GenArt.py (п. 4.51, 4.56): геометрия geo/item, анимации animations/item, текстура textures/geo."
+  "_comment": "Пишет tools/GenPixelGear.py (п. 4.122): спрайт tools/blade_art.py или pixel_gear_art.py, модель geo/item, свечение textures/geo/*_glow."
 }

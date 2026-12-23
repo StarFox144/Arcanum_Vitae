@@ -328,7 +328,10 @@ public final class Reg {
             "fx.boss_death",
             "ui.click",
             "ui.page",
-            "ui.open"))
+            "ui.open",
+            // фамильяры (п. 4.121)
+            "familiar.bond", "familiar.level", "familiar.order", "familiar.store", "familiar.release",
+            "entity.moon_lynx.purr"))
             SFX.put(name, SOUNDS.register(name, () -> net.minecraft.sounds.SoundEvent.createVariableRangeEvent(ArcanumMod.rl(name))));
     }
 
@@ -1188,6 +1191,20 @@ public final class Reg {
             COMPONENTS.register("sigil_mods", () -> DataComponentType.<java.util.List<String>>builder()
                     .persistent(com.mojang.serialization.Codec.STRING.listOf())
                     .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.STRING_UTF8.apply(net.minecraft.network.codec.ByteBufCodecs.list())).build());
+    // ---------- фамильяры (п. 4.121) ----------
+    /** Свет, который несёт приручённый мотылёк: невидимый, заменяемый, гаснет сам. */
+    public static final DeferredBlock<arcanum.familiar.MothLightBlock> MOTH_LIGHT = BLOCKS.register("moth_light",
+            () -> new arcanum.familiar.MothLightBlock(BlockBehaviour.Properties.of().replaceable().noCollission().noOcclusion().noLootTable()
+                    .instabreak().sound(net.minecraft.world.level.block.SoundType.EMPTY).pushReaction(net.minecraft.world.level.material.PushReaction.DESTROY).lightLevel(s -> 13)));
+    /** Кто внутри кулона: род, уровень, потускнел ли, само существо. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<net.minecraft.nbt.CompoundTag>> BOND_CHARM_DATA =
+            COMPONENTS.register("bond_charm", () -> DataComponentType.<net.minecraft.nbt.CompoundTag>builder()
+                    .persistent(net.minecraft.nbt.CompoundTag.CODEC).networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.COMPOUND_TAG).build());
+    public static final DeferredItem<arcanum.familiar.BondCharmItem> BOND_CHARM = ITEMS.register("bond_charm",
+            () -> new arcanum.familiar.BondCharmItem(new Item.Properties().stacksTo(1).rarity(net.minecraft.world.item.Rarity.UNCOMMON)));
+    public static final DeferredItem<Item> RAY_HARNESS = ITEMS.register("ray_harness",
+            () -> new StaffPartItem("tooltip.arcanum.ray_harness", new Item.Properties().stacksTo(1)));
+
     /** Запас Эфирной батареи. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Float>> STORED_ETHER =
             COMPONENTS.register("stored_ether", () -> DataComponentType.<Float>builder()
@@ -1852,6 +1869,8 @@ public final class Reg {
                 out.accept(FROST_STAG_EGG.get());
                 out.accept(MIST_HERON_EGG.get());
                 out.accept(MOON_LYNX_EGG.get());
+                out.accept(BOND_CHARM.get());
+                out.accept(RAY_HARNESS.get());
                 out.accept(VEIL_SILK.get());
                 out.accept(SILENT_DUST.get());
                 out.accept(NODE_CORE.get());

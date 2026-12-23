@@ -106,6 +106,8 @@ neoForge {
         gameTestServer {
             type = "gameTestServer"
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+            // gradlew runGameTestServer -PgameTests=familiar,charm — только тесты с этими словами в имени или пакете (п. 4.121)
+            if (project.hasProperty('gameTests')) systemProperty 'arcanum.gameTests', project.property('gameTests').toString()
         }
 
         data {

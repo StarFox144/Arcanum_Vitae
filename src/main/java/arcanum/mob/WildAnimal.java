@@ -117,6 +117,7 @@ public abstract class WildAnimal extends Animal implements GeoEntity, NeutralMob
 
     /** Начать приём: анимация с тем же именем, таймер, остановка. */
     public void startMove(String name, int ticks) {
+        if (isVehicle()) return; // под седоком приёмы ведёт сам зверь (FrostStag)
         move = name;
         moveTicks = ticks;
         getNavigation().stop();

@@ -661,10 +661,12 @@ class DataTest {
      * Снаряжение без «сыплющихся» пикселей (п. 4.66). GeckoLib раскладывает развёртку коробки по размерам, округлённым
      * вниз, а GenArt красит острова по округлённым вверх: у деталей в долю пикселя грани брали цвет на стыке текселей
      * и в прозрачных углах. Поэтому у всех кубов geo-моделей — развёртка по граням, а текстуры снаряжения — по сетке
-     * пикселей модели (каждый блок 2×2 текселя одного цвета).
+     * пикселей модели (каждый блок 2×2 текселя одного цвета). У пиксельного оружия (п. 4.122, кости {@code *_px}) кубик
+     * модели и есть пиксель спрайта: у каждой грани ровно один тексель.
      */
     @Test
     void gearHasFaceUvAndWholePixels() throws IOException {
+        java.util.Set<String> sprites = new java.util.HashSet<>();
         for (String kind : new String[]{"item", "armor", "entity"}) {
             try (Stream<Path> files = Files.list(ASSETS.resolve("geo/" + kind))) {
                 for (Path f : files.filter(p -> p.toString().endsWith(".geo.json")).toList()) {
@@ -672,8 +674,13 @@ class DataTest {
                     for (var b : geo.getAsJsonArray("bones")) {
                         var cubes = b.getAsJsonObject().getAsJsonArray("cubes");
                         if (cubes == null) continue;
+                        boolean pixel = b.getAsJsonObject().get("name").getAsString().endsWith("_px");
+                        if (pixel) sprites.add(f.getFileName().toString().replace(".geo.json", ""));
                         for (var c : cubes) {
                             assertTrue(c.getAsJsonObject().get("uv").isJsonObject(), f.getFileName() + ": развёртка коробки у куба " + c);
+                            if (pixel)
+                                for (var face : c.getAsJsonObject().getAsJsonObject("uv").entrySet())
+                                    assertEquals("[1,1]", face.getValue().getAsJsonObject().get("uv_size").toString(), f.getFileName() + ": грань — один пиксель спрайта");
                             assertFalse(c.getAsJsonObject().has("mirror"), f.getFileName() + ": mirror не нужен при развёртке по граням");
                         }
                     }
@@ -682,6 +689,7 @@ class DataTest {
         }
         try (Stream<Path> files = Files.list(ASSETS.resolve("textures/geo"))) {
             for (Path f : files.filter(p -> p.toString().endsWith(".png")).toList()) {
+                if (sprites.contains(f.getFileName().toString().replaceAll("(_glow)?\\.png$", ""))) continue;
                 var img = javax.imageio.ImageIO.read(f.toFile());
                 int mixed = 0;
                 for (int y = 0; y + 1 < img.getHeight(); y += 2)
@@ -795,8 +803,8 @@ class DataTest {
     }
 
     /**
-     * Значки из 3D-моделей (п. 4.56, tools/GenIcons.py): у посоха в инвентаре — тело и сердечник своего сочетания,
-     * у оружия и инструментов — значок, отрисованный из модели (анимированный). Модели в руке крупнее прежних.
+     * Значки посохов (п. 4.56, tools/GenIcons.py): в инвентаре — тело и сердечник своего сочетания. Инструменты
+     * (п. 4.122, tools/GenPixelGear.py) — спрайт 16×16, он же, объёмный, в руке: размер — как у ванильного.
      */
     @Test
     void gearIconsComeFromModels() throws IOException {
@@ -812,9 +820,8 @@ class DataTest {
             for (String kind : List.of("sword", "pickaxe", "axe", "shovel")) {
                 String name = prefix + "_" + kind;
                 JsonObject m = json(ASSETS.resolve("models/item/" + name + ".json"));
-                assertTrue(Files.exists(ASSETS.resolve("textures/item/" + name + ".png.mcmeta")), name + ": значок из модели анимирован");
-                // Хват как у ванильных, размер чуть больше (п. 4.58): рукоять (начало координат модели) — в середине
-                // ванильного кулака (0, −2, 2), длина в руке — от 1 до 1.35 ванильного спрайта (19.8 × 0.85 пикселя).
+                // Хват ванильный: рукоять (начало координат модели) — в середине кулака (0, −2, 2). Инструменты — размером
+                // с ванильные (длина по диагонали спрайта от 19.8 × 0.85 пикселя), мечи — крупные, в полтора раза длиннее.
                 double length = geoLength(ASSETS.resolve("geo/item/" + name + ".geo.json"));
                 JsonObject tp = m.getAsJsonObject("base").getAsJsonObject("display").getAsJsonObject("thirdperson_righthand");
                 var t = tp.getAsJsonArray("translation");
@@ -822,16 +829,17 @@ class DataTest {
                 assertEquals(-2, t.get(1).getAsDouble(), 0.2, name + ": рукоять в кулаке (вперёд)");
                 assertEquals(2, t.get(2).getAsDouble(), 0.2, name + ": рукоять в кулаке (вверх)");
                 double ratio = length * tp.getAsJsonArray("scale").get(0).getAsDouble() / (19.8 * 0.85);
-                assertTrue(ratio >= 1.0 && ratio <= 1.35, name + ": в руке " + ratio + " ванильного — нужно чуть больше ванильного");
+                boolean sword = kind.equals("sword");
+                assertTrue(ratio >= (sword ? 1.4 : 0.75) && ratio <= (sword ? 1.7 : 1.2), name + ": в руке " + ratio + " ванильного");
             }
     }
 
     /** Оружие п. 4.111 и длина в руке относительно ванильного спрайта: кинжал короче меча, копьё и коса длиннее. */
     private static final Map<String, double[]> ORE_WEAPONS = Map.of(
-            "luminite_dagger", new double[]{0.6, 0.9}, "storm_quartz_spear", new double[]{1.4, 2.0},
-            "blightglass_scythe", new double[]{1.2, 1.7}, "ash_iron_hammer", new double[]{1.0, 1.4},
-            "prismatite_bow", new double[]{0.9, 1.2}, "amber_pickaxe", new double[]{0.95, 1.35},
-            "amber_axe", new double[]{0.95, 1.35}, "amber_shovel", new double[]{0.95, 1.35});
+            "luminite_dagger", new double[]{0.9, 1.15}, "storm_quartz_spear", new double[]{1.9, 2.3},
+            "blightglass_scythe", new double[]{1.6, 2.0}, "ash_iron_hammer", new double[]{1.5, 1.8},
+            "prismatite_bow", new double[]{1.2, 1.5}, "amber_pickaxe", new double[]{0.75, 1.2},
+            "amber_axe", new double[]{0.75, 1.2}, "amber_shovel", new double[]{0.75, 1.2});
 
     /**
      * Оружие из новых руд (п. 4.111): у каждого — анимированный значок, рецепт рунного верстака за исследованием
@@ -861,7 +869,6 @@ class DataTest {
         for (var e : ORE_WEAPONS.entrySet()) {
             String name = e.getKey();
             JsonObject m = json(ASSETS.resolve("models/item/" + name + ".json"));
-            assertTrue(Files.exists(ASSETS.resolve("textures/item/" + name + ".png.mcmeta")), name + ": значок из модели анимирован");
             JsonObject tp = m.getAsJsonObject("base").getAsJsonObject("display").getAsJsonObject("thirdperson_righthand");
             double ratio = geoLength(ASSETS.resolve("geo/item/" + name + ".geo.json")) * tp.getAsJsonArray("scale").get(0).getAsDouble() / (19.8 * 0.85);
             assertTrue(ratio >= e.getValue()[0] && ratio <= e.getValue()[1], name + ": в руке " + ratio + " ванильного");
@@ -877,8 +884,8 @@ class DataTest {
     /** Трофеи боссов (п. 4.112), босс (файл кода) и длина в руке относительно ванильного спрайта. */
     private static final Map<String, String> BOSS_TROPHIES = Map.of("threshold_spear", "ThresholdGuardian", "jelly_whip", "MotherOfSlime",
             "toll_flail", "ChoirSinger", "needle_rapier", "WorldWeaver");
-    private static final Map<String, double[]> TROPHY_LENGTH = Map.of("threshold_spear", new double[]{1.5, 2.0},
-            "jelly_whip", new double[]{1.1, 1.5}, "toll_flail", new double[]{0.95, 1.3}, "needle_rapier", new double[]{1.2, 1.6});
+    private static final Map<String, double[]> TROPHY_LENGTH = Map.of("threshold_spear", new double[]{1.9, 2.3},
+            "jelly_whip", new double[]{1.3, 1.6}, "toll_flail", new double[]{1.1, 1.5}, "needle_rapier", new double[]{1.5, 1.8});
 
     /**
      * Трофеи боссов (п. 4.112): падают только с босса (рецептов нет), у каждого — анимированный значок из модели,
@@ -890,7 +897,6 @@ class DataTest {
         String guideRu = Files.readString(ASSETS.resolve("guide/ru_ru.json")), guideEn = Files.readString(ASSETS.resolve("guide/en_us.json"));
         for (var e : BOSS_TROPHIES.entrySet()) {
             String name = e.getKey();
-            assertTrue(Files.exists(ASSETS.resolve("textures/item/" + name + ".png.mcmeta")), name + ": значок из модели анимирован");
             assertFalse(Files.exists(DATA.resolve("recipe/runic/" + name + ".json")), name + ": трофей не крафтится");
             for (JsonObject lang : new JsonObject[]{ru, en}) {
                 assertTrue(lang.has("item.arcanum." + name), name + ": нет имени");
@@ -926,18 +932,84 @@ class DataTest {
         }
     }
 
-    /** Длина модели GeckoLib по y (пиксели): от нижней грани самого нижнего куба до верхней самого верхнего. */
+    /**
+     * Длина оружия в модели (п. 4.122): пиксели спрайта лежат кубами в костях {@code *_px} (у лука — кадр покоя), рукоять
+     * и клинок — по диагонали; парящие осколки и искры не в счёт.
+     */
     private static double geoLength(Path geo) throws IOException {
-        double lo = Double.MAX_VALUE, hi = -Double.MAX_VALUE;
-        for (JsonElement b : json(geo).getAsJsonArray("minecraft:geometry").get(0).getAsJsonObject().getAsJsonArray("bones")) {
-            if (!b.getAsJsonObject().has("cubes")) continue;
-            for (JsonElement c : b.getAsJsonObject().getAsJsonArray("cubes")) {
-                double y = c.getAsJsonObject().getAsJsonArray("origin").get(1).getAsDouble();
-                lo = Math.min(lo, y);
-                hi = Math.max(hi, y + c.getAsJsonObject().getAsJsonArray("size").get(1).getAsDouble());
+        double best = 0;
+        for (int side : new int[]{1, -1}) {
+            double lo = Double.MAX_VALUE, hi = -Double.MAX_VALUE;
+            for (JsonElement el : bones(geo)) {
+                JsonObject b = el.getAsJsonObject();
+                String bone = b.get("name").getAsString();
+                if (!b.has("cubes") || !bone.endsWith("_px") || bone.matches("pull_[123]_px")) continue;
+                for (JsonElement c : b.getAsJsonArray("cubes")) {
+                    var at = c.getAsJsonObject().getAsJsonArray("origin");
+                    double w = c.getAsJsonObject().getAsJsonArray("size").get(0).getAsDouble();
+                    double x = side * (at.get(0).getAsDouble() + w / 2), y = at.get(1).getAsDouble() + w / 2;
+                    lo = Math.min(lo, (x + y - w) / Math.sqrt(2));
+                    hi = Math.max(hi, (x + y + w) / Math.sqrt(2));
+                }
             }
+            best = Math.max(best, hi - lo);
         }
-        return hi - lo;
+        return best;
+    }
+
+    private static com.google.gson.JsonArray bones(Path geo) throws IOException {
+        return json(geo).getAsJsonArray("minecraft:geometry").get(0).getAsJsonObject().getAsJsonArray("bones");
+    }
+
+    /**
+     * Пиксельное оружие (п. 4.122): значок — полоса кадров с mcmeta, у инструментов 16×16, у боевого оружия 32×32; в руке — тот же спрайт кубами в пиксель;
+     * слой света — 12 кадров волны столбиком (GearRenderers.FRAMES), и они разные; есть парящая магия; у лука — четыре
+     * кадра натяжения, видимые BowPose по одному.
+     */
+    @Test
+    void pixelWeapons() throws IOException {
+        java.util.Set<String> all = new java.util.TreeSet<>(ORE_WEAPONS.keySet());
+        all.addAll(BOSS_TROPHIES.keySet());
+        for (String prefix : List.of("ether_steel", "void_matter", "starsilver"))
+            for (String kind : List.of("sword", "pickaxe", "axe", "shovel")) all.add(prefix + "_" + kind);
+        assertEquals(24, all.size());
+        for (String name : all) {
+            var icon = javax.imageio.ImageIO.read(ASSETS.resolve("textures/item/" + name + ".png").toFile());
+            boolean tool = name.endsWith("_pickaxe") || name.endsWith("_axe") || name.endsWith("_shovel");
+            assertEquals(tool ? 16 : 32, icon.getWidth(), name + ": размер значка");
+            assertEquals(icon.getWidth() * 12, icon.getHeight(), name + ": 12 кадров значка");
+            assertTrue(Files.exists(ASSETS.resolve("textures/item/" + name + ".png.mcmeta")), name + ": руны значка светятся волной");
+            var base = javax.imageio.ImageIO.read(ASSETS.resolve("textures/geo/" + name + ".png").toFile());
+            var glow = javax.imageio.ImageIO.read(ASSETS.resolve("textures/geo/" + name + "_glow.png").toFile());
+            assertEquals(base.getWidth(), glow.getWidth(), name + ": развёртка света");
+            assertEquals(base.getHeight() * 12, glow.getHeight(), name + ": 12 кадров света");
+            boolean moves = false;
+            for (int y = 0; y < base.getHeight() && !moves; y++)
+                for (int x = 0; x < base.getWidth(); x++) moves |= glow.getRGB(x, y) != glow.getRGB(x, y + base.getHeight() * 6);
+            assertTrue(moves, name + ": по рунам бежит волна света");
+            java.util.Set<String> bones = new java.util.HashSet<>();
+            for (JsonElement b : bones(ASSETS.resolve("geo/item/" + name + ".geo.json"))) bones.add(b.getAsJsonObject().get("name").getAsString());
+            assertTrue(bones.stream().anyMatch(b -> b.startsWith("orbit_") || b.startsWith("mote_")), name + ": нет магии вокруг");
+            if (name.equals("prismatite_bow"))
+                for (int i = 0; i < 4; i++) assertTrue(bones.contains("pull_" + i), "у лука нет кадра натяжения " + i);
+        }
+    }
+
+    /**
+     * Скин под бронёй (п. 4.122): внешний слой головы (глаза, очки, волосы) виден в открытом окне шлема. В armor_fit.json
+     * (tools/GenArmorFit.py) у каждого шлема — четыре стороны 8×8; спереди должны быть открыты строки глаз.
+     */
+    @Test
+    void helmetsKeepTheFaceOpen() throws IOException {
+        JsonObject fit = json(ASSETS.resolve("armor_fit.json"));
+        for (String helm : List.of("ether_steel_armor", "void_armor", "starsilver_armor", "arcanist_armor", "ash_armor", "frost_antler_helm", "lynx_hood")) {
+            assertTrue(fit.has(helm), helm + ": нет окна лица");
+            var front = fit.getAsJsonObject(helm).getAsJsonArray("front");
+            assertEquals(8, front.size(), helm);
+            for (int row = 3; row <= 5; row++)
+                for (int col = 1; col <= 6; col++)
+                    assertEquals('.', front.get(row).getAsString().charAt(col), helm + ": глаза скина закрыты, строка " + row + ", столбец " + col);
+        }
     }
 
     /** Анимированные значки (п. 4.56): полоса из квадратных кадров, у каждого — .mcmeta с frametime. */
@@ -976,6 +1048,13 @@ class DataTest {
                 while (m.find()) {
                     var n = name.matcher(m.group(1));
                     while (n.find()) {
+                        if (n.group(1).endsWith("_")) { // имя собирается из начала и вида: "familiar_" + kind.id
+                            String head = n.group(1);
+                            try (Stream<Path> all = Files.list(sprites)) {
+                                assertTrue(all.anyMatch(p -> p.getFileName().toString().startsWith(head)), f.getFileName() + ": нет спрайтов " + head + "*");
+                            }
+                            continue;
+                        }
                         used.add(n.group(1));
                         assertTrue(Files.exists(sprites.resolve(n.group(1) + ".png")), f.getFileName() + ": нет спрайта " + n.group(1));
                     }

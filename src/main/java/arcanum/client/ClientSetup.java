@@ -96,6 +96,11 @@ public final class ClientSetup {
             if (tintIndex != 0 || mc.level == null || d.isEmpty()) return 0xFFFFFFFF;
             return 0xFF000000 | Essences.color(mc.level.registryAccess(), d.essence().get());
         }, Reg.ESSENCE_JAR_ITEM.get());
+        // Кулон уз с фамильяром (п. 4.121): камень — в цвет зверя.
+        event.register((stack, tintIndex) -> {
+            var kind = arcanum.familiar.BondCharmItem.kind(stack);
+            return tintIndex != 1 || kind == null ? 0xFFFFFFFF : 0xFF000000 | kind.color;
+        }, Reg.BOND_CHARM.get());
     }
 
     @SubscribeEvent
@@ -124,6 +129,7 @@ public final class ClientSetup {
         for (var model : event.getSkins()) {
             if (event.getSkin(model) instanceof net.minecraft.client.renderer.entity.player.PlayerRenderer r) {
                 r.addLayer(new AccessoryLayer(r, event.getContext().getItemInHandRenderer()));
+                r.layers.add(0, new SkinDetails(r)); // раньше брони: тень капюшона ложится поверх глаз (п. 4.122)
             }
         }
     }
@@ -145,7 +151,8 @@ public final class ClientSetup {
         event.registerEntityRenderer(Reg.TUMOR.get(), ctx -> new BossGeoRenderer<arcanum.mob.Tumor>(ctx, "tumor", "tumor", 1f, 0.8f).jitter(0.1f).custom(BossGeoRenderer.watchfulStalks(3, 14)));
         // Существа мира (п. 4.75): окрасы по UUID, у Друзника — по стихии, скат клонится носом по движению.
         event.registerEntityRenderer(Reg.ETHER_MOTH.get(), ctx -> new BossGeoRenderer<arcanum.mob.EtherMoth>(ctx, "ether_moth", "ether_moth", 1.35f, 0.25f)
-                .textures("ether_moth", "ether_moth_azure", "ether_moth_violet").bank(28f).jitter(0.12f));
+                .textures("ether_moth", "ether_moth_azure", "ether_moth_violet").bank(28f).jitter(0.12f)
+                .hideWhen(e -> !e.isBonded(), "kit_charm"));
         event.registerEntityRenderer(Reg.SHARDBACK.get(), ctx -> new BossGeoRenderer<arcanum.mob.Shardback>(ctx, "shardback", "shardback_terra", 1f, 0.7f)
                 .textures("shardback_ignis", "shardback_aqua", "shardback_terra", "shardback_ventus", "shardback_ordo", "shardback_chaos")
                 .skinBy(arcanum.mob.Shardback::elementIndex).jitter(0.1f));
@@ -154,7 +161,8 @@ public final class ClientSetup {
         event.registerEntityRenderer(Reg.GROVE_KEEPER.get(), ctx -> new BossGeoRenderer<arcanum.mob.GroveKeeper>(ctx, "grove_keeper", "grove_keeper", 0.85f, 1.1f)
                 .textures("grove_keeper", "grove_keeper_oak", "grove_keeper_autumn").jitter(0.08f));
         event.registerEntityRenderer(Reg.VOID_RAY.get(), ctx -> new BossGeoRenderer<arcanum.mob.VoidRay>(ctx, "void_ray", "void_ray", 1f, 0f)
-                .textures("void_ray", "void_ray_abyss").pitchWithMotion().bank(32f).jitter(0.12f));
+                .textures("void_ray", "void_ray_abyss").pitchWithMotion().bank(32f).jitter(0.12f)
+                .hideWhen(e -> !e.isBonded(), "kit_collar").hideWhen(e -> !e.bond().saddled(), "kit_harness"));
         // Обитатели Изнанки (п. 4.101): у мохоспина состриженный мох прячется (вместо сада — щетинка), детёныши мельче;
         // ловчий, медуза и тинник — с полупрозрачными вуалями и студнем
         event.registerEntityRenderer(Reg.MOSSBACK.get(), ctx -> new BossGeoRenderer<arcanum.mob.Mossback>(ctx, "mossback", "mossback", 1f, 0.9f)
@@ -174,12 +182,15 @@ public final class ClientSetup {
         event.registerEntityRenderer(Reg.SUN_SCARAB.get(), ctx -> new BossGeoRenderer<arcanum.mob.SunScarab>(ctx, "sun_scarab", "sun_scarab", 1f, 0.6f)
                 .textures("sun_scarab", "sun_scarab_ruby", "sun_scarab_azure").jitter(0.08f));
         event.registerEntityRenderer(Reg.FROST_STAG.get(), ctx -> new BossGeoRenderer<arcanum.mob.FrostStag>(ctx, "frost_stag", "frost_stag", 1f, 0.7f)
-                .textures("frost_stag", "frost_stag_dusk").jitter(0.08f));
+                .textures("frost_stag", "frost_stag_dusk").jitter(0.08f)
+                .hideWhen(e -> !e.isBonded(), "kit_collar").hideWhen(e -> !e.bond().saddled(), "kit_saddle", "kit_bridle"));
         event.registerEntityRenderer(Reg.MIST_HERON.get(), ctx -> new BossGeoRenderer<arcanum.mob.MistHeron>(ctx, "mist_heron", "mist_heron", 1f, 0.4f)
                 .textures("mist_heron", "mist_heron_slate").bank(30f).jitter(0.06f)
-                .hideWhen(e -> !e.isFlying(), "wing_r", "wing_l").hideWhen(arcanum.mob.MistHeron::isFlying, "folded_r", "folded_l"));
+                .hideWhen(e -> !e.isFlying(), "wing_r", "wing_l").hideWhen(arcanum.mob.MistHeron::isFlying, "folded_r", "folded_l")
+                .hideWhen(e -> !e.isBonded(), "kit_collar"));
         event.registerEntityRenderer(Reg.MOON_LYNX.get(), ctx -> new BossGeoRenderer<arcanum.mob.MoonLynx>(ctx, "moon_lynx", "moon_lynx", 1f, 0.5f)
-                .textures("moon_lynx", "moon_lynx_shadow").translucent(e -> e.isVeiled() ? 0x30FFFFFF : -1).jitter(0.08f));
+                .textures("moon_lynx", "moon_lynx_shadow").translucent(e -> e.isVeiled() ? 0x30FFFFFF : -1).jitter(0.08f)
+                .hideWhen(e -> !e.isBonded(), "kit_collar"));
         event.registerEntityRenderer(Reg.HONEY_GLOB.get(), ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.3f, false));
         event.registerEntityRenderer(Reg.PRISM_SHARD.get(), ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.3f, true));
         event.registerEntityRenderer(Reg.MIRE_SPIT.get(), ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.5f, false));
@@ -237,6 +248,7 @@ public final class ClientSetup {
     @SubscribeEvent
     static void onKeys(RegisterKeyMappingsEvent event) {
         event.register(StaffHud.NEXT_SIGIL);
+        event.register(FamiliarHud.ABILITY);
     }
 
     @SubscribeEvent
@@ -246,12 +258,16 @@ public final class ClientSetup {
             Minecraft mc = Minecraft.getInstance();
             return mc.player != null && Scanning.hasMonocle(mc.player);
         };
+        arcanum.familiar.Familiars.openCard = f -> Minecraft.getInstance().setScreen(new FamiliarScreen(f));
         // Модель посоха собирается из слоёв (раздел 27.1): древко и навершие выбираются переопределениями модели.
         event.enqueueWork(() -> {
             ItemProperties.register(Reg.STAFF.get(), ArcanumMod.rl("shaft"),
                     (stack, level, entity, seed) -> StaffItem.data(stack).shaftType().ordinal());
             ItemProperties.register(Reg.STAFF.get(), ArcanumMod.rl("cap"),
                     (stack, level, entity, seed) -> StaffItem.data(stack).capType().ordinal());
+            // Кулон уз (п. 4.121): 0 — пуст, 0.5 — потускнел, 1 — полон; цвет камня — по зверю
+            ItemProperties.register(Reg.BOND_CHARM.get(), ArcanumMod.rl("charm"), (stack, level, entity, seed) ->
+                    arcanum.familiar.BondCharmItem.kind(stack) == null ? 0f : arcanum.familiar.BondCharmItem.faded(stack) ? 0.5f : 1f);
             // Банка в инвентаре показывает уровень содержимого: ступень 0–8, как у блока.
             ItemProperties.register(Reg.ESSENCE_JAR_ITEM.get(), ArcanumMod.rl("fill"),
                     (stack, level, entity, seed) -> arcanum.logistics.EssenceJarItem.fillStep(stack));
@@ -265,5 +281,6 @@ public final class ClientSetup {
     static void onGuiLayers(RegisterGuiLayersEvent event) {
         event.registerAboveAll(ArcanumMod.rl("monocle_hud"), MonocleHud::render);
         event.registerAboveAll(ArcanumMod.rl("staff_hud"), StaffHud::render);
+        event.registerAboveAll(ArcanumMod.rl("familiar_hud"), FamiliarHud::render);
     }
 }

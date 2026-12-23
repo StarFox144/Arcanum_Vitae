@@ -1,0 +1,38 @@
+package arcanum.test;
+
+import arcanum.ArcanumMod;
+import net.minecraft.gametest.framework.GameTestServer;
+import net.minecraft.gametest.framework.TestFunction;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.level.LevelEvent;
+
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * Только часть игровых тестов — для быстрых проверок по ходу работы (п. 4.121):
+ * {@code gradlew runGameTestServer -PgameTests=familiar,charm} оставит те, у кого пакет или имя содержит одно из слов.
+ * Без свойства идут все.
+ */
+@EventBusSubscriber(modid = ArcanumMod.ID)
+final class TestFilter {
+    private TestFilter() {}
+
+    private static boolean done;
+
+    /** Мир уже грузится, а пакеты тестов сервер ещё не собрал. */
+    @SubscribeEvent
+    @SuppressWarnings("unchecked")
+    static void onLoad(LevelEvent.Load event) throws ReflectiveOperationException {
+        String want = System.getProperty("arcanum.gameTests", "").toLowerCase(Locale.ROOT);
+        if (done || want.isBlank() || !(event.getLevel().getServer() instanceof GameTestServer server)) return;
+        done = true;
+        var field = GameTestServer.class.getDeclaredField("testFunctions");
+        field.setAccessible(true);
+        List<TestFunction> all = (List<TestFunction>) field.get(server);
+        int before = all.size();
+        all.removeIf(t -> java.util.Arrays.stream(want.split(",")).noneMatch(w -> t.testName().toLowerCase(Locale.ROOT).contains(w) || t.batchName().toLowerCase(Locale.ROOT).contains(w)));
+        ArcanumMod.LOG.info("[тесты] отобрано {} из {} по «{}»", all.size(), before, want);
+    }
+}

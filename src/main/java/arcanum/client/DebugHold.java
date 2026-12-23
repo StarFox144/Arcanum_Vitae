@@ -223,6 +223,40 @@ final class DebugHold {
         return out.toArray(new Object[0][]);
     }
 
+    /**
+     * Сцена {@code -PdebugScreen=skinfit -PdebugSkin=wide:<png>} (п. 4.122): скин с глазами, очками и перчатками на
+     * внешнем слое — без брони, в каждом комплекте, в трофейных уборах, отдельно в сапогах и в поножах.
+     */
+    private static final Object[][] SKIN_FIT = plan122();
+
+    private static Object[][] plan122() {
+        java.util.List<Object[]> out = new java.util.ArrayList<>();
+        out.add(new Object[]{0, "setup"});
+        out.add(new Object[]{5, "day"});
+        out.add(new Object[]{40, "dummy none"});
+        String[][] looks = {{"bare", ""}, {"ether", "wear ether_steel"}, {"void", "wear void"}, {"star", "wear starsilver"},
+                {"arc", "wear arcanist"}, {"ash", "wear ash"}, {"frost", "wear_item frost_antler_helm;wear_item bruin_mantle"},
+                {"lynx", "wear_item lynx_hood"}, {"boots", "wear_item ether_steel_boots"}, {"legs", "wear_item void_leggings"}};
+        int t = 41;
+        for (String[] look : looks) {
+            out.add(new Object[]{t, "unwear"});
+            for (String cmd : look[1].split(";")) if (!cmd.isEmpty()) out.add(new Object[]{t + 1, cmd});
+            out.add(new Object[]{t + 2, "radius 1.9"});
+            out.add(new Object[]{t + 3, "mode 3"});
+            out.add(new Object[]{t + 16, "series sf_" + look[0] + "_front 1 0"});
+            out.add(new Object[]{t + 18, "mode 1"});
+            out.add(new Object[]{t + 31, "series sf_" + look[0] + "_34 1 0"});
+            t += 34;
+        }
+        out.add(new Object[]{t, "radius 2.6"});
+        out.add(new Object[]{t + 2, "done"});
+        return out.toArray(new Object[0][]);
+    }
+
+    static void tickSkinFit(Minecraft mc, int k) {
+        tick(mc, k, SKIN_FIT);
+    }
+
     static void tickArmor110(Minecraft mc, int k) {
         tick(mc, k, ARMOR110);
     }
@@ -230,12 +264,28 @@ final class DebugHold {
     /**
      * Сцена {@code -PdebugScreen=weapons_tp} (п. 4.111): манекен держит кинжал, копьё, косу, молот, лук и янтарные
      * инструменты — сбоку и вполоборота; рядом ванильные железный меч, трезубец и лук для сравнения размера и хвата.
+     * С {@code -PdebugArg=имя,имя} (п. 4.122) — вблизи предметы мода с этими id.
      */
     private static final Object[][] WEAPONS = plan111();
 
     private static Object[][] plan111() {
         java.util.List<Object[]> out = new java.util.ArrayList<>();
         out.add(new Object[]{0, "setup"});
+        String pick = System.getProperty("arcanum.debugArg", "");
+        if (!pick.isEmpty()) {
+            int t = 40;
+            out.add(new Object[]{t, "radius 1.9"});
+            for (String it : pick.split(",")) {
+                out.add(new Object[]{t + 1, "dummy " + it});
+                out.add(new Object[]{t + 2, "mode 0"});
+                out.add(new Object[]{t + 28, "series w_" + it + "_side 1 0"});
+                out.add(new Object[]{t + 32, "mode 1"});
+                out.add(new Object[]{t + 56, "series w_" + it + "_34 1 0"});
+                t += 60;
+            }
+            out.add(new Object[]{t + 4, "done"});
+            return out.toArray(new Object[0][]);
+        }
         String[] items = {"vanilla_sword", "dagger111", "vanilla_trident", "spear111", "scythe111", "hammer111", "vanilla_bow",
                 "bow111", "amber_pickaxe", "amber_axe", "amber_shovel"};
         int t = 40;
@@ -306,7 +356,7 @@ final class DebugHold {
             case "amber_pickaxe" -> new ItemStack(Reg.AMBER_PICKAXE.get());
             case "amber_axe" -> new ItemStack(Reg.AMBER_AXE.get());
             case "amber_shovel" -> new ItemStack(Reg.AMBER_SHOVEL.get());
-            default -> ItemStack.EMPTY;
+            default -> new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(ArcanumMod.rl(name))); // нет такого — пусто
         };
     }
 
@@ -322,6 +372,12 @@ final class DebugHold {
                         public net.minecraft.client.resources.PlayerSkin getSkin() {
                             var skin = debugSkin();
                             return skin != null ? skin : super.getSkin();
+                        }
+
+                        /** Внешний слой скина у манекена включён, как у живых игроков (п. 4.122). */
+                        @Override
+                        public boolean isModelPartShown(net.minecraft.world.entity.player.PlayerModelPart part) {
+                            return true;
                         }
                     };
                     angle = 0;
@@ -425,8 +481,9 @@ final class DebugHold {
         server.execute(() -> {
             var sp = server.getPlayerList().getPlayer(uuid);
             if (sp == null) return;
-            var level = sp.serverLevel();
+            var level = server.overworld(); // после съёмок Изнанки игрок остаётся там, а в ней нет дневного света
             level.setDayTime(6000);
+            level.setWeatherParameters(1200000, 0, false, false); // гроза прошлых съёмок затемняет кадр
             sp.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
             for (int dx = -12; dx <= 12; dx++) for (int dz = -12; dz <= 12; dz++) {
                 level.setBlockAndUpdate(base.offset(dx, 0, dz), Math.floorMod(dx + dz, 4) == 0

@@ -20,7 +20,7 @@ import org.joml.Quaternionf;
  */
 final class ThrownSpearRenderer extends EntityRenderer<ThrownSpear> {
     /** Масштаб модели (как в руке от третьего лица) и где остриё (пиксели модели от рукояти). */
-    static final float SCALE = 0.6f, TIP_PX = 31f, SINK_PX = 4f;
+    static final float SCALE = 0.6f, TIP_PX = 42f, SINK_PX = 4f;
 
     ThrownSpearRenderer(EntityRendererProvider.Context context) {
         super(context);
@@ -28,6 +28,8 @@ final class ThrownSpearRenderer extends EntityRenderer<ThrownSpear> {
 
     @Override
     public void render(ThrownSpear spear, float yaw, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
+        // только что брошенное копьё ещё у самых глаз бросившего — как снежок, оно видно со второго тика
+        if (spear.tickCount < 2 && entityRenderDispatcher.camera.getEntity().distanceToSqr(spear) < 12.25) return;
         float y = Mth.lerp(partial, spear.yRotO, spear.getYRot()) * Mth.DEG_TO_RAD;
         float x = Mth.lerp(partial, spear.xRotO, spear.getXRot()) * Mth.DEG_TO_RAD;
         float dx = Mth.sin(y) * Mth.cos(x), dy = Mth.sin(x), dz = Mth.cos(y) * Mth.cos(x);

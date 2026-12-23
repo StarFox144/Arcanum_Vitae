@@ -256,6 +256,31 @@ public final class Net {
         }
     }
 
+    // ---------- Фамильяры (п. 4.121) ----------
+
+    /** C→S: приказ из карточки фамильяра: 0–2 — за мной, ждать, у места; 3 — отпустить, 4 — снять седло. */
+    public record FamiliarOrder(int entity, int action) implements CustomPacketPayload {
+        public static final Type<FamiliarOrder> TYPE = id("familiar_order");
+        public static final StreamCodec<ByteBuf, FamiliarOrder> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, FamiliarOrder::entity, ByteBufCodecs.VAR_INT, FamiliarOrder::action, FamiliarOrder::new);
+
+        @Override
+        public Type<FamiliarOrder> type() {
+            return TYPE;
+        }
+    }
+
+    /** C→S: клавиша «приём фамильяра»; target — на кого смотрит игрок, −1 — ни на кого. */
+    public record FamiliarAbility(int target) implements CustomPacketPayload {
+        public static final Type<FamiliarAbility> TYPE = id("familiar_ability");
+        public static final StreamCodec<ByteBuf, FamiliarAbility> CODEC = ByteBufCodecs.VAR_INT.map(FamiliarAbility::new, FamiliarAbility::target);
+
+        @Override
+        public Type<FamiliarAbility> type() {
+            return TYPE;
+        }
+    }
+
     // ---------- Регистрация ----------
 
     public static void register(RegisterPayloadHandlersEvent event) {
@@ -279,6 +304,13 @@ public final class Net {
         }));
         r.playToServer(WeaveAction.TYPE, WeaveAction.CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
             if (ctx.player() instanceof ServerPlayer sp) arcanum.weave.Weaving.action(sp, p.action(), p.table(), p.entry(), p.placed());
+        }));
+
+        r.playToServer(FamiliarOrder.TYPE, FamiliarOrder.CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
+            if (ctx.player() instanceof ServerPlayer sp) arcanum.familiar.Familiars.onCard(sp, p.entity(), p.action());
+        }));
+        r.playToServer(FamiliarAbility.TYPE, FamiliarAbility.CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
+            if (ctx.player() instanceof ServerPlayer sp) arcanum.familiar.Familiars.ability(sp, p.target());
         }));
 
         r.playToServer(ScanItem.TYPE, ScanItem.CODEC, (p, ctx) -> ctx.enqueueWork(() -> {

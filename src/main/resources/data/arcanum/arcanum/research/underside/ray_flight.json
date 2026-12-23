@@ -1,0 +1,31 @@
+{
+  "tab": "arcanum:underside",
+  "position": [
+    5,
+    7
+  ],
+  "icon": {
+    "item": "arcanum:ray_harness"
+  },
+  "parents": [
+    "arcanum:underside/void_ray"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "points",
+          "category": "arcanum:underside",
+          "kind": "observation",
+          "amount": 3
+        }
+      ],
+      "pages": [
+        "arcanum:underside/ray_flight/1",
+        {
+          "recipe": "arcanum:runic/ray_harness"
+        }
+      ]
+    }
+  ]
+}

@@ -2,7 +2,14 @@ package arcanum.mob;
 
 import arcanum.aura.AuraNode;
 import arcanum.boss.BossAnims;
+import arcanum.core.Fx;
 import arcanum.core.Reg;
+import arcanum.familiar.Bond;
+import arcanum.familiar.Familiar;
+import arcanum.familiar.FamiliarKind;
+import arcanum.familiar.Familiars;
+import arcanum.familiar.MothLightBlock;
+import arcanum.staff.StaffItem;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ColorParticleOption;
 import net.minecraft.world.level.ServerLevelAccessor;
@@ -12,6 +19,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
@@ -32,9 +40,10 @@ import javax.annotation.Nullable;
 /**
  * Эфирный мотылёк (п. 4.75): мирный ночной летун лесов и равнин. Порхает невысоко над землёй, а с шансом летит
  * к свету — к узлу силы или самому яркому месту рядом (фонари, светящиеся блоки) — и вьётся вокруг него. С крыльев
- * сыплется светящаяся пыльца цвета окраса. Окрасы (золотой, лазурный, фиалковый) — по UUID.
+ * сыплется светящаяся пыльца цвета окраса. Окрасы (золотой, лазурный, фиалковый) — по UUID. Приручённый (п. 4.121)
+ * освещает хозяину дорогу и водит к узлам силы.
  */
-public class EtherMoth extends AmbientCreature implements GeoEntity, BossAnims.Posed {
+public class EtherMoth extends AmbientCreature implements GeoEntity, BossAnims.Posed, Familiar {
     private final AnimatableInstanceCache geoCache = GeckoLibUtil.createInstanceCache(this);
 
     /** Цвет пыльцы — в том же порядке, что окрасы в рендере. */
@@ -84,6 +93,207 @@ public class EtherMoth extends AmbientCreature implements GeoEntity, BossAnims.P
     protected void defineSynchedData(net.minecraft.network.syncher.SynchedEntityData.Builder data) {
         super.defineSynchedData(data);
         data.define(PERCHED, false);
+        data.define(BOND, new net.minecraft.nbt.CompoundTag());
+    }
+
+    // ---------- узы (п. 4.121) ----------
+
+    private static final net.minecraft.network.syncher.EntityDataAccessor<net.minecraft.nbt.CompoundTag> BOND =
+            net.minecraft.network.syncher.SynchedEntityData.defineId(EtherMoth.class, net.minecraft.network.syncher.EntityDataSerializers.COMPOUND_TAG);
+    /** Дальше стольких блоков узел мотылёк не чует; ближе стольких — хозяин и сам его видит. */
+    public static final double NODE_RANGE = 96, NODE_NEAR = 8;
+    public static final int GUIDE_TICKS = 1200;
+    private final Bond bond = new Bond(this, BOND);
+    @Nullable
+    private BlockPos light, guide;
+    private int guideTicks;
+
+    @Override
+    public FamiliarKind familiarKind() {
+        return FamiliarKind.ETHER_MOTH;
+    }
+
+    @Override
+    public Bond bond() {
+        return bond;
+    }
+
+    @Override
+    protected net.minecraft.world.InteractionResult mobInteract(net.minecraft.world.entity.player.Player player, net.minecraft.world.InteractionHand hand) {
+        var r = Familiars.interact(this, player, hand);
+        return r != null ? r : super.mobInteract(player, hand);
+    }
+
+    @Override
+    public void addAdditionalSaveData(net.minecraft.nbt.CompoundTag tag) {
+        super.addAdditionalSaveData(tag);
+        bond.save(tag);
+    }
+
+    @Override
+    public void readAdditionalSaveData(net.minecraft.nbt.CompoundTag tag) {
+        super.readAdditionalSaveData(tag);
+        bond.load(tag);
+        setNoGravity(true);
+    }
+
+    /** Где сейчас стоит его свет. */
+    @Nullable
+    public BlockPos lightPos() {
+        return light;
+    }
+
+    /** Переставить свет за собой: на солнце он не нужен. */
+    private void shine() {
+        if (tickCount % 4 != 0) return;
+        BlockPos at = blockPosition();
+        boolean day = level().isDay() && level().canSeeSky(at);
+        boolean lit = light != null && level().getBlockState(light).is(Reg.MOTH_LIGHT.get());
+        if (lit && !day && light.closerToCenterThan(position(), MothLightBlock.REACH)) return;
+        BlockPos old = lit ? light : null;
+        light = null;
+        if (!day && level().getBlockState(at).isAir()) {
+            light = at;
+            level().setBlock(at, Reg.MOTH_LIGHT.get().defaultBlockState(), 2);
+        }
+        if (old != null) level().setBlock(old, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+    }
+
+    @Override
+    public void remove(RemovalReason reason) {
+        if (!level().isClientSide && light != null && level().getBlockState(light).is(Reg.MOTH_LIGHT.get()))
+            level().setBlock(light, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+        super.remove(reason);
+    }
+
+    /** Лететь к точке со скоростью до {@code speed}. */
+    private void flyTo(Vec3 to, double speed) {
+        if (isPerched()) entityData.set(PERCHED, false);
+        Vec3 d = to.subtract(position()), v = getDeltaMovement();
+        double far = d.length();
+        Vec3 want = far < 1e-3 ? Vec3.ZERO : d.scale(Math.min(speed, far * 0.25) / far);
+        want = want.add(0, Math.sin(tickCount * 0.55) * 0.03, 0);
+        if (horizontalCollision) want = want.add(0, 0.2, 0);
+        setDeltaMovement(v.add(want.subtract(v).scale(0.25)));
+        face();
+    }
+
+    /** Узел силы, к которому стоит вести: ближайший дальше NODE_NEAR от хозяина. */
+    @Nullable
+    private AuraNode scent(LivingEntity owner) {
+        AuraNode best = null;
+        double bd = NODE_RANGE * NODE_RANGE;
+        for (AuraNode n : level().getEntitiesOfClass(AuraNode.class, owner.getBoundingBox().inflate(NODE_RANGE))) {
+            double d = n.distanceToSqr(owner);
+            if (d > NODE_NEAR * NODE_NEAR && d < bd) {
+                bd = d;
+                best = n;
+            }
+        }
+        return best;
+    }
+
+    /** Приём: повести хозяина к ближайшему узлу силы. */
+    @Override
+    public boolean familiarAbility(net.minecraft.server.level.ServerPlayer owner, @Nullable LivingEntity target) {
+        AuraNode node = scent(owner);
+        if (node == null) {
+            owner.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.arcanum.familiar.no_nodes"), true);
+            return false;
+        }
+        guide = node.blockPosition();
+        guideTicks = GUIDE_TICKS;
+        BossAnims.play(this, "loop");
+        playSound(Reg.sfx("familiar.order"), 0.8f, 1.4f);
+        owner.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.arcanum.familiar.guiding", getDisplayName(),
+                (int) Math.sqrt(node.distanceToSqr(owner))), true);
+        return true;
+    }
+
+    @Nullable
+    public BlockPos guiding() {
+        return guide;
+    }
+
+    /** Летит впереди хозяина к узлу, поджидая его. */
+    private void guideStep(LivingEntity owner) {
+        Vec3 goal = Vec3.atCenterOf(guide).add(0, 0.6, 0), eye = owner.getEyePosition();
+        double far = goal.distanceTo(eye);
+        if (far < NODE_NEAR - 2 || --guideTicks <= 0) {
+            if (far < NODE_NEAR - 2 && level() instanceof net.minecraft.server.level.ServerLevel server) {
+                Fx.send(server, Fx.Kind.UNLOCK, goal, familiarKind().color, 0.8f);
+                Familiars.gain(this, 8);
+            }
+            guide = null;
+            return;
+        }
+        flyTo(eye.add(goal.subtract(eye).scale(Math.min(1, 6 / far))).add(0, 0.4, 0), 0.55);
+        if (tickCount % 3 == 0 && level() instanceof net.minecraft.server.level.ServerLevel server)
+            server.sendParticles(Fx.spark(familiarKind().color, 0.7f), getX(), getY() + 0.3, getZ(), 2, 0.05, 0.05, 0.05, 0.01);
+    }
+
+    /** Третий уровень: раз в 10 секунд приносит посоху хозяина эфир из ауры; пятый — ещё и слизывает Скверну. */
+    @Override
+    public void bondTick(@Nullable net.minecraft.server.level.ServerPlayer owner) {
+        shine();
+        if (owner == null || !bond.follows() || tickCount % 200 != 0 || distanceToSqr(owner) > 144) return;
+        if (level().isNight()) Familiars.gain(this, 1);
+        if (bond.has(3)) for (int i = 0; i < owner.getInventory().getContainerSize(); i++) {
+            var staff = owner.getInventory().getItem(i);
+            if (!(staff.getItem() instanceof StaffItem)) continue;
+            var d = StaffItem.data(staff);
+            if (d.ether() > d.capacity() - 1) continue;
+            float got = arcanum.aura.ChunkAura.drain(level(), blockPosition(), 1 + (bond.level() - 3) * 0.5f);
+            if (got > 0) {
+                StaffItem.setData(staff, d.withEther(d.ether() + got));
+                BossAnims.play(this, "dust");
+            }
+            break;
+        }
+        if (bond.has(5)) {
+            var aura = arcanum.aura.ChunkAura.get(level(), blockPosition());
+            if (aura.corruption() > 0) arcanum.aura.ChunkAura.set(level(), blockPosition(), aura.withCorruption(Math.max(0, aura.corruption() - 0.5f)));
+        }
+    }
+
+    /** Полёт приручённого; false — гуляет как дикий, только у своего места. */
+    private boolean tamedFlight() {
+        LivingEntity owner = getOwner();
+        if (guide != null && owner != null) {
+            guideStep(owner);
+            return true;
+        }
+        guide = null;
+        BlockPos home = bond.home();
+        if (bond.stays()) {
+            if (home == null) bond.home(home = blockPosition());
+            if (isPerched()) {
+                setDeltaMovement(Vec3.ZERO);
+                if (!canPerch(level(), blockPosition())) entityData.set(PERCHED, false);
+            } else if (canPerch(level(), home)) {
+                Vec3 spot = Vec3.atBottomCenterOf(home);
+                if (spot.distanceToSqr(position()) < 0.08) settle(home);
+                else flyTo(spot, SPEED);
+            } else flyTo(Vec3.atCenterOf(home), SPEED);
+            return true;
+        }
+        if (bond.roams()) {
+            if (home != null && !home.closerToCenterThan(position(), Bond.ROAM_RANGE)) {
+                flyTo(Vec3.atCenterOf(home).add(0, 1.5, 0), SPEED);
+                return true;
+            }
+            return false;
+        }
+        if (owner == null) {
+            flyTo(position(), SPEED);
+            return true;
+        }
+        if (distanceToSqr(owner) > 20 * 20) Familiars.catchUp(this, owner, true);
+        // у плеча: сбоку от взгляда, чтобы не мельтешить перед глазами
+        double a = Math.toRadians(owner.getYRot() + 160 + 25 * Math.sin(tickCount * 0.03));
+        Vec3 spot = owner.getEyePosition().add(Math.cos(a) * 1.6, 0.3 + Math.sin(tickCount * 0.07) * 0.2, Math.sin(a) * 1.6);
+        flyTo(spot, 0.7);
+        return true;
     }
 
     public boolean isPerched() {
@@ -129,6 +339,7 @@ public class EtherMoth extends AmbientCreature implements GeoEntity, BossAnims.P
     }
 
     private boolean scared() {
+        if (isBonded()) return false;
         return lampBearer() != null || !level().getEntitiesOfClass(net.minecraft.world.entity.player.Player.class, getBoundingBox().inflate(SCARE_RANGE),
                 p -> !p.isSpectator() && !p.isCrouching() && p.distanceToSqr(this) < SCARE_RANGE * SCARE_RANGE).isEmpty();
     }
@@ -188,6 +399,8 @@ public class EtherMoth extends AmbientCreature implements GeoEntity, BossAnims.P
     @Override
     protected void customServerAiStep() {
         super.customServerAiStep();
+        Familiars.serverTick(this);
+        if (isBonded() && tamedFlight()) return;
         if (tickCount % POLLEN_INTERVAL == 0) {
             var lamp = lampBearer();
             if (lamp != null && lamp.distanceToSqr(this) < 9) {
@@ -259,6 +472,9 @@ public class EtherMoth extends AmbientCreature implements GeoEntity, BossAnims.P
 
     /** Ближайший игрок с огнём в руке или null. */
     public net.minecraft.world.entity.player.Player lampBearer() {
+        if (isBonded()) return null;
+        var lurer = Familiars.lurer(this); // крадущийся с лакомством манит не хуже огонька
+        if (lurer != null) return lurer;
         net.minecraft.world.entity.player.Player best = null;
         double bd = LAMP_RANGE * LAMP_RANGE;
         for (var p : level().players()) {

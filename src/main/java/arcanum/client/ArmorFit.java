@@ -54,10 +54,8 @@ public final class ArmorFit {
         }
         // п. 4.110: капюшон рыси и венец открывают лицо, но второй слой скина (пряди) торчал из-за круглого колпака;
         // п. 4.115: шлемы Эфирной стали и Звёздного серебра и капюшон Пустоты теперь тоже круглые
-        var helm = p.getItemBySlot(EquipmentSlot.HEAD).getItem();
-        if (helm instanceof arcanum.gear.GeoArmorItem g ? g.hidesHat : openHood(p)) {
-            m.hat.visible = false;
-        }
+        // п. 4.122: глаза, очки и пряди в проёме лица, кисти и ступни возвращает слой SkinDetails
+        if (hidesHat(p)) m.hat.visible = false;
         if (coversBody(p)) {
             m.jacket.visible = false;
             m.leftSleeve.visible = false;
@@ -74,6 +72,11 @@ public final class ArmorFit {
             m.leftLeg.visible = false;
             m.rightLeg.visible = false;
         }
+    }
+
+    /** Круглый шлем или капюшон: второй слой головы целиком не рисуется, только клетки в проёме лица ({@link SkinDetails}). */
+    static boolean hidesHat(LivingEntity e) {
+        return e.getItemBySlot(EquipmentSlot.HEAD).getItem() instanceof arcanum.gear.GeoArmorItem g ? g.hidesHat : openHood(e);
     }
 
     /** На голове — открытый капюшон Мантии Пустоты, открытый шлем Эфирной стали или Звёздного серебра: голову не прятать. */

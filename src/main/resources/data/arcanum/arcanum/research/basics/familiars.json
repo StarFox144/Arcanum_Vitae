@@ -1,0 +1,33 @@
+{
+  "tab": "arcanum:basics",
+  "position": [
+    -2,
+    6
+  ],
+  "icon": {
+    "item": "arcanum:bond_charm"
+  },
+  "parents": [
+    "arcanum:basics/far_beasts"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "points",
+          "category": "arcanum:basics",
+          "kind": "observation",
+          "amount": 3
+        }
+      ],
+      "pages": [
+        "arcanum:basics/familiars/1",
+        "arcanum:basics/familiars/2",
+        {
+          "recipe": "arcanum:runic/bond_charm"
+        },
+        "arcanum:basics/familiars/3"
+      ]
+    }
+  ]
+}

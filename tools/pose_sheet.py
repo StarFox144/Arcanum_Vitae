@@ -88,7 +88,8 @@ def faces(g):
     return rows
 
 
-def draw(g, rows, tex, glow, P, yaw, size, height, low, pitch=8):
+def draw(g, rows, tex, glow, P, yaw, size, height, low, pitch=8, cx=0.0, alpha=False):
+    """cx — что по ширине считать серединой; alpha — вернуть RGBA с прозрачным фоном (портреты фамильяров)."""
     k = size / height
     W, H = size, size
     img, zb = np.full((H, W, 3), (92, 108, 128), float), np.full((H, W), 1e9)
@@ -109,7 +110,7 @@ def draw(g, rows, tex, glow, P, yaw, size, height, low, pitch=8):
         n /= ln
         light = min(1.0, abs(n[1]) * (1.0 if n[1] != 0 else 0) + n[2] ** 2 * 0.8 + n[0] ** 2 * 0.6 + 0.02)
         v = w @ view.T
-        px, py, pz = v[:, 0] * k + W / 2, H - (v[:, 1] - low) * k, -v[:, 2] * k
+        px, py, pz = (v[:, 0] - cx) * k + W / 2, H - (v[:, 1] - low) * k, -v[:, 2] * k
         e1, e2 = (px[1] - px[0], py[1] - py[0]), (px[2] - px[0], py[2] - py[0])
         det = e1[0] * e2[1] - e1[1] * e2[0]
         if abs(det) < 1e-6:
@@ -132,7 +133,8 @@ def draw(g, rows, tex, glow, P, yaw, size, height, low, pitch=8):
         iy, ix = iy[vis] + ay, ix[vis] + ax
         img[iy, ix] = np.maximum(c[vis, :3] * light, 0) + gl[vis, :3] * (gl[vis, 3:] / 255) * 0.8
         zb[iy, ix] = z[ok][vis]
-    return Image.fromarray((255 * (np.clip(img, 0, 255) / 255) ** GAMMA).astype("uint8"))
+    out = (255 * (np.clip(img, 0, 255) / 255) ** GAMMA).astype("uint8")
+    return Image.fromarray(np.dstack([out, np.where(zb < 1e9, 255, 0).astype("uint8")]) if alpha else out)
 
 
 def main():

@@ -1332,5 +1332,43 @@
     "sounds": [
       "arcanum:sfx/entity/world_weaver_arise1"
     ]
+  },
+  "entity.moon_lynx.purr": {
+    "subtitle": "subtitles.arcanum.entity.moon_lynx.purr",
+    "sounds": [
+      "arcanum:sfx/entity/moon_lynx_purr1",
+      "arcanum:sfx/entity/moon_lynx_purr2"
+    ]
+  },
+  "familiar.bond": {
+    "subtitle": "subtitles.arcanum.familiar.bond",
+    "sounds": [
+      "arcanum:sfx/familiar/bond1"
+    ]
+  },
+  "familiar.level": {
+    "subtitle": "subtitles.arcanum.familiar.level",
+    "sounds": [
+      "arcanum:sfx/familiar/level1"
+    ]
+  },
+  "familiar.order": {
+    "subtitle": "subtitles.arcanum.familiar.order",
+    "sounds": [
+      "arcanum:sfx/familiar/order1",
+      "arcanum:sfx/familiar/order2"
+    ]
+  },
+  "familiar.store": {
+    "subtitle": "subtitles.arcanum.familiar.store",
+    "sounds": [
+      "arcanum:sfx/familiar/store1"
+    ]
+  },
+  "familiar.release": {
+    "subtitle": "subtitles.arcanum.familiar.release",
+    "sounds": [
+      "arcanum:sfx/familiar/release1"
+    ]
   }
 }

@@ -2,8 +2,8 @@
 
 Запуск из папки mod последним шагом: GenArt → Blender (voxel, entity_ao) → GenGeo → GenIcons.
 
-1. Оружие и инструменты — из моделей GeckoLib (geo/item, textures/geo с запечённым затенением, слой свечения _glow,
-   анимация idle); посохи — из запечённых OBJ (models/item/staff3d_*.obj). Значок совпадает с тем, что в руке.
+1. Посохи — из запечённых OBJ (models/item/staff3d_*.obj): значок совпадает с тем, что в руке. Оружие и инструменты
+   (п. 4.122) — спрайты 16×16 из tools/GenPixelGear.py: там модель в руке делается из значка, а не наоборот.
    Броня на значке — силуэт (GenArt, armor_icon): 3D-оболочка вокруг тела в 32×32 читается как коробка; детали
    и цвета силуэтов взяты с 3D-брони, а свечение и блик добавляет пункт 5. (geo_icon умеет и броню: ARMOR_PIECES.)
 2. Небольшой растеризатор: ортогональный вид вполоборота (оружие — по диагонали, как ванильные значки), свет
@@ -63,13 +63,6 @@ def translate(t):
 
 # Виды: оружие и посохи — по диагонали (рукоять слева внизу), чуть повёрнуты, чтобы был виден объём; броня — вполоборота.
 VIEW_DIAGONAL = rz(-45) @ rx(12) @ ry(205)
-# п. 4.111: лук — как ванильный значок: плечи из верхнего левого угла в нижний правый, тетива к зрителю справа снизу
-VIEW_BOW = rz(45) @ rx(8) @ ry(195)
-# п. 4.112: кистень — круче к зрителю, чтобы в раструбе колокола было видно тёмное нутро (иначе — факел или воронка)
-VIEW_FLAIL = rz(-45) @ rx(40) @ ry(205)
-WEAPONS_111 = ("luminite_dagger", "storm_quartz_spear", "blightglass_scythe", "ash_iron_hammer", "amber_pickaxe", "amber_axe",
-               "amber_shovel")
-TROPHIES_112 = ("threshold_spear", "jelly_whip", "toll_flail", "needle_rapier")  # трофеи боссов (п. 4.112)
 
 
 # ---------- текстуры ----------
@@ -516,21 +509,8 @@ def shiny_icons(names=None):
 def main():
     if not RES.exists():
         sys.exit("Запускайте из папки mod: нет " + str(RES))
-    for prefix in ("ether_steel", "void_matter", "starsilver"):
-        for kind in ("sword", "pickaxe", "axe", "shovel"):
-            name = f"{prefix}_{kind}"
-            geo_icon("item", name, name, VIEW_DIAGONAL)
-    weapon_icons_111()
     staff_icons()
-    print("значки из моделей: 12 инструментов, 35 посохов + 5 сердечников; анимированных силуэтов:", shiny_icons())
-
-
-def weapon_icons_111():
-    for name in WEAPONS_111:
-        geo_icon("item", name, name, VIEW_DIAGONAL)
-    geo_icon("item", "prismatite_bow", "prismatite_bow", VIEW_BOW, skip={"arrow"})
-    for name in TROPHIES_112:
-        geo_icon("item", name, name, VIEW_FLAIL if name == "toll_flail" else VIEW_DIAGONAL)
+    print("значки из моделей: 35 посохов + 5 сердечников; анимированных силуэтов:", shiny_icons())
 
 
 def armor_only():
@@ -540,9 +520,7 @@ def armor_only():
 
 
 if __name__ == "__main__":
-    if "--weapons" in sys.argv:
-        weapon_icons_111()
-    elif "--shiny" in sys.argv:
+    if "--shiny" in sys.argv:
         print("анимированных силуэтов:", shiny_icons())
     else:
         armor_only() if "--armor" in sys.argv else main()

@@ -1,5 +1,5 @@
 """Набор Звёздного серебра (п. 4.109): рецепты рунного верстака, запись журнала, теги, переводы и абзац книги-гайда.
-Модели, текстуры и значки — GenArt (starsilver_gear), GenGeo, GenIcons. Запуск из корня мода: python tools/GenStarsilver.py
+Модели, текстуры и значки — GenArt (starsilver_armor), GenGeo; инструменты — GenPixelGear. Запуск из корня мода: python tools/GenStarsilver.py
 (повторный запуск ничего не меняет)."""
 import json
 import pathlib
