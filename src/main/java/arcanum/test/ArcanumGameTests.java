@@ -4339,6 +4339,25 @@ public final class ArcanumGameTests {
                 .thenSucceed();
     }
 
+    /** п. 4.120: цель стоит за грудой слизи — дочь приземляется на груду или рядом, но не внутрь неё. */
+    @GameTest(template = "empty_tall", timeoutTicks = 60, batch = "daughter_leap_pile")
+    public static void daughterLandsOutsidePiles(GameTestHelper helper) {
+        daughterFloor(helper);
+        ServerLevel level = helper.getLevel();
+        var d = daughter(helper, new BlockPos(1, 1, 1), CAUSTIC);
+        var target = pig(helper, new BlockPos(3, 1, 3));
+        for (int x = 2; x < 5; x++) for (int z = 2; z < 5; z++) helper.setBlock(new BlockPos(x, 1, z), Blocks.SLIME_BLOCK);
+        var low = d.aimLeap(level, target);
+        helper.assertTrue(level.noCollision(d, d.getBoundingBox().move(low.subtract(d.position())).deflate(0.06)), "место свободно: " + low);
+        helper.assertTrue(Math.abs(low.y - d.getY() - 1) < 0.01, "встанет на груду: " + low);
+        for (int x = 2; x < 5; x++) for (int z = 2; z < 5; z++) for (int y = 2; y < 5; y++) helper.setBlock(new BlockPos(x, y, z), Blocks.SLIME_BLOCK);
+        var high = d.aimLeap(level, target);
+        helper.assertTrue(level.noCollision(d, d.getBoundingBox().move(high.subtract(d.position())).deflate(0.06)), "у высокой груды — рядом: " + high);
+        d.discard();
+        target.discard();
+        helper.succeed();
+    }
+
     /** п. 4.95: Едкая — кристаллы бегут к цели и травят; кислотный дождь над другим. */
     @GameTest(template = "empty", timeoutTicks = 160, batch = "daughter_caustic")
     public static void causticCrystalsAndAcid(GameTestHelper helper) {

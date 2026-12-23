@@ -45,6 +45,14 @@ repositories {
             includeGroup "software.bernie.geckolib"
         }
     }
+    // Sodium — только для проверки совместимости в dev-запуске (gradlew runClient -Psodium, п. 4.120)
+    maven {
+        name = "Modrinth"
+        url = "https://api.modrinth.com/maven"
+        content {
+            includeGroup "maven.modrinth"
+        }
+    }
 }
 
 base {
@@ -154,6 +162,8 @@ dependencies {
     compileOnly "mezz.jei:jei-${minecraft_version}-common-api:${jei_version}"
     compileOnly "mezz.jei:jei-${minecraft_version}-neoforge-api:${jei_version}"
     localRuntime "mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}"
+    // gradlew runClient -Psodium — тот же запуск вместе с Sodium (п. 4.120); в jar мода не входит
+    if (project.hasProperty('sodium')) localRuntime "maven.modrinth:sodium:${sodium_version}"
 
     // GeckoLib (п. 4.50): кости, ключевые кадры, плавные переходы. Встроена в jar мода — ставить отдельно не нужно.
     jarJar(implementation("software.bernie.geckolib:geckolib-neoforge-${minecraft_version}:${geckolib_version}")) {

@@ -1570,8 +1570,11 @@ def weaver_anims():
         amb[f"hspindle_{k}"] = {"rotation": lin({0: (0, 0, 0), L: (0, 720 if k % 2 == 0 else -720, 0)})}
     both({0: (0, 0, 0), L: (0, 1440, 0)}, "spindle", amb, fn=lin)
     for i in range(10):
-        amb[f"strand_{i}"] = {"rotation": lin(osc(L, (8, 0, 4), phase=i * 0.1, cycles=4))}
-        amb[f"strandtip_{i}"] = {"rotation": lin(osc(L, (14, 0, 6), phase=i * 0.1 + 0.12, cycles=4))}
+        # соседние нити качаются почти вместе — занавесом по ветру: со сдвигом по номеру они скрещивались (п. 4.120)
+        t = 2 * math.pi * (i + 0.5) / 10
+        ph = 0.06 * math.cos(t) + 0.04 * math.sin(t)
+        amb[f"strand_{i}"] = {"rotation": lin(osc(L, (7, 0, 4), phase=ph, cycles=4))}
+        amb[f"strandtip_{i}"] = {"rotation": lin(osc(L, (11, 0, 6), phase=ph + 0.12, cycles=4))}
     for i in range(7):
         amb[f"hem_{i}"] = {"rotation": lin(osc(L, (12, 0, 6), phase=i * 0.15, cycles=4))}
     a["ambient"] = anim(L, amb, True)

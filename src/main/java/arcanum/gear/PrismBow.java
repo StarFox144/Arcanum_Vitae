@@ -63,7 +63,7 @@ public class PrismBow extends BowItem implements Weapons.Geo {
             return switch (this) {
                 case FIRE -> ParticleTypes.FLAME;
                 case FROST -> ParticleTypes.SNOWFLAKE;
-                case STORM -> ParticleTypes.ELECTRIC_SPARK;
+                case STORM -> arcanum.core.Fx.spark(0xBFE4FF, 1f);
             };
         }
     }

@@ -15,7 +15,6 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -148,7 +147,7 @@ public class SlimeTendril extends Mob implements GeoEntity {
             e.hurt(source(), BossMath.TENDRIL_RISE_DAMAGE);
             e.setDeltaMovement(e.getDeltaMovement().x * 0.3, 0.85, e.getDeltaMovement().z * 0.3);
             e.hurtMarked = true;
-            e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 40, 1));
+            e.addEffect(Fx.hex(MobEffects.MOVEMENT_SLOWDOWN, 40, 1));
             hit++;
         }
         Fx.send(level, Fx.Kind.GEYSER, position(), Vec3.ZERO, 0xC888E0, 2.4f);

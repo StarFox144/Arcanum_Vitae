@@ -11,7 +11,8 @@
     "foliage_color": 5918806,
     "particle": {
       "options": {
-        "type": "minecraft:glow"
+        "type": "arcanum:glow",
+        "color": 1718604031
       },
       "probability": 0.004
     },

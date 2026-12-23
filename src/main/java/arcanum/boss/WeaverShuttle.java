@@ -5,7 +5,6 @@ import arcanum.core.Fx;
 import arcanum.core.Reg;
 import net.minecraft.core.particles.ColorParticleOption;
 import net.minecraft.core.particles.ParticleOptions;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -13,7 +12,6 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -155,7 +153,7 @@ public class WeaverShuttle extends AbstractHurtingProjectile {
                 Vec3 p = at.add(side.scale(Math.cos(b) * 0.35)).add(up.scale(Math.sin(b) * 0.35));
                 level().addParticle(ColorParticleOption.create(Reg.SPARK_FX.get(), (230 << 24) | (k == 0 ? 0xFFF4C0 : GOLD)), p.x, p.y, p.z, 0, 0, 0);
             }
-            if (random.nextInt(3) == 0) level().addParticle(ParticleTypes.END_ROD, at.x, at.y, at.z,
+            if (random.nextInt(3) == 0) level().addParticle(ColorParticleOption.create(Reg.SPARK_FX.get(), 0xE6FFF4C0), at.x, at.y, at.z,
                     (random.nextDouble() - 0.5) * 0.03, (random.nextDouble() - 0.5) * 0.03, (random.nextDouble() - 0.5) * 0.03);
         }
         super.tick();
@@ -208,8 +206,8 @@ public class WeaverShuttle extends AbstractHurtingProjectile {
         if (!(e instanceof LivingEntity le) || !hit.add(e.getUUID())) return;
         WorldWeaver w = weaver();
         le.hurt(damageSources().indirectMagic(this, w), WeaverMath.SHUTTLE_DAMAGE);
-        le.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, WeaverMath.SHUTTLE_SLOW, 1));
-        level.sendParticles(ParticleTypes.END_ROD, getX(), getY() + 0.3, getZ(), 6, 0.15, 0.15, 0.15, 0.08);
+        le.addEffect(Fx.hex(MobEffects.MOVEMENT_SLOWDOWN, WeaverMath.SHUTTLE_SLOW, 1));
+        level.sendParticles(ColorParticleOption.create(Reg.SPARK_FX.get(), 0xE6FFF4C0), getX(), getY() + 0.3, getZ(), 6, 0.15, 0.15, 0.15, 0.08);
         level.playSound(null, blockPosition(), SoundEvents.TRIDENT_HIT, SoundSource.HOSTILE, 1f, 1.3f);
         turnBack();
     }
@@ -231,7 +229,7 @@ public class WeaverShuttle extends AbstractHurtingProjectile {
 
     private void burst(ServerLevel level) {
         level.sendParticles(ColorParticleOption.create(Reg.GLOW_FX.get(), (220 << 24) | GOLD), getX(), getY() + 0.3, getZ(), 12, 0.3, 0.3, 0.3, 0.06);
-        level.sendParticles(ParticleTypes.END_ROD, getX(), getY() + 0.3, getZ(), 8, 0.1, 0.1, 0.1, 0.1);
+        level.sendParticles(ColorParticleOption.create(Reg.SPARK_FX.get(), 0xE6FFF4C0), getX(), getY() + 0.3, getZ(), 8, 0.1, 0.1, 0.1, 0.1);
         level.playSound(null, blockPosition(), SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.HOSTILE, 1f, 0.8f);
     }
 

@@ -54,6 +54,10 @@ public class JournalScreen extends Screen {
     private ResourceLocation tab;
     private ResourceLocation openEntry;
     private double panX, panY;
+    /** Где карта вкладки стоит сразу после открытия и для какой вкладки это посчитано. */
+    private double homeX, homeY;
+    @javax.annotation.Nullable
+    private ResourceLocation homed;
     private int scroll;
     private int contentHeight;
     private int left, top, panelW, panelH;
@@ -86,15 +90,18 @@ public class JournalScreen extends Screen {
     @Override
     protected void init() {
         panelW = Math.min(width - 20, 420);
-        panelH = Math.min(height - 44, 240);
+        // сверху — вкладки (28), снизу — рамка и строка очков (18): в самом маленьком окне она уходила за край (п. 4.120)
+        panelH = Math.min(height - 46, 240);
         left = (width - panelW) / 2;
-        top = (height - panelH) / 2 + 10;
+        top = (height - panelH + 11) / 2;
 
         List<ResourceLocation> tabs = new java.util.ArrayList<>(ResearchManager.tabs(entries()));
         // Запретная вкладка видна только с постоянного Помутнения 10 (14.3).
         if (knowledge() == null || knowledge().warp.permanent < arcanum.warp.logic.WarpMath.FORBIDDEN_TAB) tabs.remove(arcanum.research.ResearchLogic.FORBIDDEN_TAB);
         if (tab == null || !tabs.contains(tab)) tab = lastTab != null && tabs.contains(lastTab) ? lastTab : (tabs.isEmpty() ? null : tabs.get(0));
         if (openEntry != null && !entries().containsKey(openEntry)) openEntry = null;
+        if (tab != null && !tab.equals(homed)) home();
+        else clampPan();
         if (!greeted) {
             greeted = true;
             UiMotion.sound("ui.open", 1f, 0.7f);
@@ -102,14 +109,16 @@ public class JournalScreen extends Screen {
 
         if (openEntry == null) {
             int x = left;
+            // в узком окне вкладки делят ширину листа: последняя уходила за край экрана (п. 4.120)
+            int full = 0;
+            for (ResourceLocation t : tabs) full += font.width(Component.translatable("research.tab." + t.getNamespace() + "." + t.getPath())) + 14;
+            float squeeze = Math.min(1f, (panelW - 2f * (tabs.size() - 1)) / Math.max(1, full));
             for (ResourceLocation t : tabs) {
                 Component label = Component.translatable("research.tab." + t.getNamespace() + "." + t.getPath());
-                int w = font.width(label) + 14;
+                int w = (int) ((font.width(label) + 14) * squeeze);
                 PaperButton b = new PaperButton(Button.builder(label, btn -> {
                     tab = t;
                     lastTab = t;
-                    panX = 0;
-                    panY = 0;
                     turn(1);
                     rebuildWidgets();
                 }).bounds(x, top - 22, w, 20)).selected(t.equals(tab));
@@ -163,7 +172,7 @@ public class JournalScreen extends Screen {
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.renderBackground(g, mouseX, mouseY, partialTick);
         PaperUi.panel(g, left, top, panelW, panelH, 5);
-        if (openEntry == null) PaperUi.sketch(g, "compass_rose", left + panelW / 2 + (int) panX, top + panelH / 2 + (int) panY, 192, 192);
+        if (openEntry == null) PaperUi.sketch(g, "compass_rose", left + panelW / 2 + (int) (panX - homeX), top + panelH / 2 + (int) (panY - homeY), 192, 192);
     }
 
     @Override
@@ -191,6 +200,51 @@ public class JournalScreen extends Screen {
         if (openEntry != null) PaperUi.edges(g, left, top, panelW, panelH, 5, scroll > 0, contentHeight - scroll > panelH);
         if (pages != null && pages.tooltip != null) g.renderComponentTooltip(font, pages.tooltip, mouseX, mouseY);
         if (openEntry == null) renderFooter(g);
+    }
+
+    /**
+     * Поставить карту вкладки так, чтобы её записи были видны (п. 4.120): вся помещается — по середине листа, широкая —
+     * от первой записи. Раньше лист всегда открывался в нуле сетки, и «Изнанка» выглядела пустой.
+     */
+    private void home() {
+        homed = tab;
+        int[] b = bounds();
+        panX = homeX = b == null ? 0 : fit(b[0], b[1], b[4], panelW);
+        panY = homeY = b == null ? 0 : fit(b[2], b[3], b[5], panelH);
+    }
+
+    /** Края карты в пикселях: x от и до, y от и до, первая (самая левая) запись. null — записей нет. */
+    @javax.annotation.Nullable
+    private int[] bounds() {
+        int[] b = null;
+        for (ResearchEntry e : visibleEntries()) {
+            int x = e.x() * CELL, y = e.y() * CELL;
+            if (b == null) b = new int[]{x, x, y, y, x, y};
+            if (x < b[4] || x == b[4] && Math.abs(y) < Math.abs(b[5])) {
+                b[4] = x;
+                b[5] = y;
+            }
+            b[0] = Math.min(b[0], x);
+            b[1] = Math.max(b[1], x);
+            b[2] = Math.min(b[2], y);
+            b[3] = Math.max(b[3], y);
+        }
+        return b;
+    }
+
+    private static int fit(int from, int to, int first, int size) {
+        int half = size / 2 - NODE;
+        if (to - from <= 2 * half) return -(from + to) / 2;
+        return Math.max(half - to, Math.min(-half - from, -first));
+    }
+
+    /** Карту нельзя утащить так, чтобы на листе не осталось ни одной записи. */
+    private void clampPan() {
+        int[] b = tab == null ? null : bounds();
+        if (b == null) return;
+        int hw = panelW / 2 - NODE, hh = panelH / 2 - NODE;
+        panX = Math.max(-hw - b[1], Math.min(hw - b[0], panX));
+        panY = Math.max(-hh - b[3], Math.min(hh - b[2], panY));
     }
 
     private int nodeX(ResearchEntry e) {
@@ -288,15 +342,19 @@ public class JournalScreen extends Screen {
         PlayerKnowledge k = knowledge();
         Component text = Component.translatable("gui.arcanum.points",
                 k.points(tab, PlayerKnowledge.OBSERVATION), k.points(tab, PlayerKnowledge.THEORY), k.scanCount(), k.knownEssences.size());
-        g.drawString(font, text, left, top + panelH + 7, 0xFFE0D8C0, true);
+        int room = panelW;
         // Помутнение (14.1): видно в журнале, когда оно есть, со значком «глаза с трещинами».
         var w = k.warp;
         if (w.total() > 0) {
             Component warp = Component.translatable("gui.arcanum.warp", w.total(), w.temporary, w.sticky, w.permanent);
+            // вместе не помещаются — от Помутнения остаются числа, слово заменяет глаз
+            if (font.width(text) + font.width(warp) + 22 > panelW) warp = Component.literal(w.total() + " · " + w.temporary + "/" + w.sticky + "/" + w.permanent);
             int wx = left + panelW - font.width(warp);
+            room -= font.width(warp) + 22;
             g.drawString(font, warp, wx, top + panelH + 7, 0xFFC090F0, true);
             g.blitSprite(PaperUi.WARP_EYE, wx - 13, top + panelH + 5, 11, 11);
         }
+        PaperUi.fitted(g, font, text, left, top + panelH + 7, room, 0xFFE0D8C0, true);
     }
 
     /** После Зова (14.2) на некоторых страницах — чужая пометка: косой фиолетовый почерк. Возвращает новый y. */
@@ -462,6 +520,7 @@ public class JournalScreen extends Screen {
         if (openEntry == null && inPanel(mouseX, mouseY)) {
             panX += dragX;
             panY += dragY;
+            clampPan();
             return true;
         }
         return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);

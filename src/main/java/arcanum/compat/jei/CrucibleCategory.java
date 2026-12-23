@@ -2,6 +2,7 @@ package arcanum.compat.jei;
 
 import arcanum.client.ClientHooks;
 import arcanum.client.EssenceChips;
+import arcanum.client.PaperUi;
 import arcanum.content.CrucibleRecipe;
 import arcanum.research.PlayerKnowledge;
 import arcanum.research.ResearchEntry;
@@ -32,8 +33,8 @@ import java.util.Map;
  * Под рецептом — запись журнала, без которой он не сработает. Неизвестные игроку эссенции — серые «?».
  */
 final class CrucibleCategory implements IRecipeCategory<RecipeHolder<CrucibleRecipe>> {
-    private static final int W = 150, H = 46;
-    private static final int CHIPS_X = 26, CHIPS_W = 94, CHIP_ROW = 12, PER_ROW = 3;
+    private static final int W = 164, H = 46;
+    private static final int CHIPS_X = 24, CHIPS_W = 90, CHIP_ROW = 12, PER_ROW = 3;
     private static final int INK = 0xFF404040;
 
     private final IDrawable icon;
@@ -73,7 +74,7 @@ final class CrucibleCategory implements IRecipeCategory<RecipeHolder<CrucibleRec
     public void setRecipe(IRecipeLayoutBuilder builder, RecipeHolder<CrucibleRecipe> holder, IFocusGroup focuses) {
         CrucibleRecipe r = holder.value();
         builder.addSlot(RecipeIngredientRole.CATALYST, 1, 7).addIngredients(r.catalyst()).setStandardSlotBackground();
-        builder.addSlot(RecipeIngredientRole.OUTPUT, W - 17, 7).addItemStack(r.result()).setOutputSlotBackground();
+        builder.addSlot(RecipeIngredientRole.OUTPUT, W - 21, 7).addItemStack(r.result()).setOutputSlotBackground();
     }
 
     @Override
@@ -87,11 +88,11 @@ final class CrucibleCategory implements IRecipeCategory<RecipeHolder<CrucibleRec
             var e = list.get(i);
             EssenceChips.draw(g, font, e.getKey(), e.getValue(), chipX(i), chipY(i), k, INK);
         }
-        arrow.draw(g, W - 42, 7);
+        arrow.draw(g, W - 49, 7);
         r.research().ifPresent(id -> {
             boolean done = k.isDone(id);
             Component line = Component.translatable(done ? "jei.arcanum.research_done" : "jei.arcanum.research_needed", researchName(id));
-            g.drawString(font, font.plainSubstrByWidth(line.getString(), W), 0, H - 9, done ? 0xFF3A7A36 : 0xFF9A3B2E, false);
+            PaperUi.fitted(g, font, line, 0, H - 9, W, done ? 0xFF3A7A36 : 0xFF9A3B2E, false);
         });
     }
 

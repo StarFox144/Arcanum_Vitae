@@ -46,10 +46,37 @@ public final class FxParticles {
             return Mth.clamp((age + partial) / lifetime, 0f, 1f);
         }
 
+        /**
+         * Вплотную к глазам частица тает (п. 4.120), иначе в бою вспышка в полушаге закрывала весь экран: видна целиком,
+         * пока занимает меньше {@link #NEAR_FULL} (полуразмер к расстоянию), и пропадает к {@link #NEAR_GONE}.
+         */
+        float near(Camera camera, float partial, float half) {
+            var eye = camera.getPosition();
+            double dx = Mth.lerp(partial, xo, x) - eye.x, dy = Mth.lerp(partial, yo, y) - eye.y, dz = Mth.lerp(partial, zo, z) - eye.z;
+            return nearFade(half, Math.sqrt(dx * dx + dy * dy + dz * dz));
+        }
+
+        @Override
+        public void render(VertexConsumer buffer, Camera camera, float partial) {
+            float f = near(camera, partial, getQuadSize(partial)), was = alpha;
+            if (f <= 0f) return;
+            alpha = was * f;
+            super.render(buffer, camera, partial);
+            alpha = was;
+        }
+
         @Override
         public ParticleRenderType getRenderType() {
             return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
         }
+    }
+
+    /** Полуразмер частицы к расстоянию до глаз: до NEAR_FULL видна вся, от NEAR_GONE не рисуется (п. 4.120). */
+    static final float NEAR_FULL = 0.12f, NEAR_GONE = 0.42f;
+
+    public static float nearFade(float half, double distance) {
+        float k = Mth.clamp((float) (half / Math.max(1e-3, distance) - NEAR_FULL) / (NEAR_GONE - NEAR_FULL), 0f, 1f);
+        return 1f - k * k * (3f - 2f * k);
     }
 
     public static final class Spark extends Colored {
@@ -93,11 +120,15 @@ public final class FxParticles {
             var eye = camera.getPosition();
             float cx = (float) (Mth.lerp(partial, xo, x) - eye.x), cy = (float) (Mth.lerp(partial, yo, y) - eye.y), cz = (float) (Mth.lerp(partial, zo, z) - eye.z);
             float a = size * stretch, b = size / Mth.sqrt(stretch);
+            float fade = nearFade(a, Math.sqrt(cx * cx + cy * cy + cz * cz)), was = alpha;
+            if (fade <= 0f) return;
+            alpha = was * fade;
             int light = getLightColor(partial);
             streak(buffer, cx, cy, cz, v, side, a, -b, getU1(), getV1(), light);
             streak(buffer, cx, cy, cz, v, side, a, b, getU1(), getV0(), light);
             streak(buffer, cx, cy, cz, v, side, -a, b, getU0(), getV0(), light);
             streak(buffer, cx, cy, cz, v, side, -a, -b, getU0(), getV1(), light);
+            alpha = was;
         }
 
         private void streak(VertexConsumer buffer, float cx, float cy, float cz, org.joml.Vector3f v, org.joml.Vector3f s, float a, float b, float u, float w, int light) {

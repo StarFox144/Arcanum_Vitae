@@ -1,10 +1,10 @@
 package arcanum.boss;
 
 import arcanum.boss.logic.BossMath;
+import arcanum.core.Fx;
 import arcanum.core.Reg;
 import net.minecraft.core.particles.ColorParticleOption;
 import net.minecraft.core.particles.ParticleOptions;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -12,7 +12,6 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -95,7 +94,7 @@ public class ChoirNote extends AbstractHurtingProjectile {
         } else {
             int c = voice().tint & 0xFFFFFF;
             level().addParticle(ColorParticleOption.create(Reg.GLOW_FX.get(), (230 << 24) | c), getX(), getY() + 0.15, getZ(), 0, 0, 0);
-            if (random.nextInt(2) == 0) level().addParticle(ParticleTypes.END_ROD, getX(), getY() + 0.15, getZ(),
+            if (random.nextInt(2) == 0) level().addParticle(ColorParticleOption.create(Reg.SPARK_FX.get(), 0xE6FFFFFF), getX(), getY() + 0.15, getZ(),
                     (random.nextDouble() - 0.5) * 0.04, (random.nextDouble() - 0.5) * 0.04, (random.nextDouble() - 0.5) * 0.04);
         }
         super.tick();
@@ -145,8 +144,8 @@ public class ChoirNote extends AbstractHurtingProjectile {
         if (e.hurt(damageSources().indirectMagic(this, owner instanceof LivingEntity o ? o : null), BossMath.NOTE_DAMAGE) || e instanceof Player) {
             switch (voice()) {
                 case SILENCER -> ChoirSinger.hush(e, 40);
-                case HERALD -> e.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 40));
-                case HEALER -> e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 40, 0));
+                case HERALD -> e.addEffect(Fx.hex(MobEffects.DARKNESS, 40, 0));
+                case HEALER -> e.addEffect(Fx.hex(MobEffects.MOVEMENT_SLOWDOWN, 40, 0));
             }
         }
     }
@@ -157,7 +156,7 @@ public class ChoirNote extends AbstractHurtingProjectile {
         if (!(level() instanceof ServerLevel level)) return;
         int c = voice().tint & 0xFFFFFF;
         level.sendParticles(ColorParticleOption.create(Reg.GLOW_FX.get(), (220 << 24) | c), getX(), getY(), getZ(), 8, 0.2, 0.2, 0.2, 0.04);
-        level.sendParticles(ParticleTypes.END_ROD, getX(), getY(), getZ(), 5, 0.1, 0.1, 0.1, 0.06);
+        level.sendParticles(ColorParticleOption.create(Reg.SPARK_FX.get(), 0xE6FFFFFF), getX(), getY(), getZ(), 5, 0.1, 0.1, 0.1, 0.06);
         level.playSound(null, blockPosition(), SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.HOSTILE, 0.8f, 1.2f + voice().ordinal() * 0.2f);
         discard();
     }

@@ -233,6 +233,7 @@ class Tier4Test {
         assertFalse(BossMath.ringHits(7, 5, 0), "далеко от кольца — мимо");
         assertTrue(BossMath.CHORUS_RADIUS / BossMath.CHORUS_SPEED < BossMath.CHORUS_INTERVAL, "хорал успевает отзвучать до следующего");
         assertTrue(BossMath.CATHEDRAL_ORBIT < 9 && BossMath.CATHEDRAL_ORBIT > BossMath.ORBIT_RADIUS, "в Соборе Хор кружит шире, но над нефом");
+        assertTrue(BossMath.CATHEDRAL_ORBIT_X + BossMath.CHOIR_WING < BossMath.CATHEDRAL_CLEAR, "крылья голосов проходят между колоннами");
     }
 
     @Test

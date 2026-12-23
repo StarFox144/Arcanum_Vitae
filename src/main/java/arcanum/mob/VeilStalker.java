@@ -7,7 +7,6 @@ import arcanum.underside.Underside;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ColorParticleOption;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -340,7 +339,7 @@ public class VeilStalker extends Monster implements GeoEntity, BossAnims.Posed {
         pouncing = false;
         boolean hit = t.hurt(damageSources().mobAttack(this), DROP_DAMAGE);
         if (hit) {
-            t.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, BLIND_TICKS, 0), this);
+            t.addEffect(Fx.hex(MobEffects.BLINDNESS, BLIND_TICKS, 0), this);
             if (level() instanceof ServerLevel level) Fx.send(level, Fx.Kind.BURST, t.getBoundingBox().getCenter(), GLOW, 0.8f);
         }
         return hit;
@@ -382,7 +381,7 @@ public class VeilStalker extends Monster implements GeoEntity, BossAnims.Posed {
             if (random.nextInt(3) == 0) level().addParticle(ColorParticleOption.create(Reg.SPARK_FX.get(), 0x50 << 24 | GLOW),
                     getRandomX(0.6), getRandomY(), getRandomZ(0.6), 0, -0.01, 0);
         } else if (isHanging() && random.nextInt(6) == 0) { // нить вверх, к своду
-            level().addParticle(ParticleTypes.END_ROD, getX(), getY() + getBbHeight() + random.nextDouble() * 0.4, getZ(), 0, 0.01, 0);
+            level().addParticle(ColorParticleOption.create(Reg.SPARK_FX.get(), 0xE6FFFFFF), getX(), getY() + getBbHeight() + random.nextDouble() * 0.4, getZ(), 0, 0.01, 0);
         }
     }
 

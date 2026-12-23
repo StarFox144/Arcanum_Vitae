@@ -121,7 +121,7 @@ final class SpellFx {
         if (!thin) spawn(level, Reg.BOLT_FX.get(), lighter(c), at, dir, 0.6f);
         for (int i = 0; i < (thin ? 3 : 9); i++) {
             Vec3 p = at.add(dir.scale(r.nextDouble()));
-            level.addParticle(ParticleTypes.ELECTRIC_SPARK, p.x, p.y, p.z, (r.nextDouble() - 0.5) * 0.4, (r.nextDouble() - 0.5) * 0.4,
+            level.addParticle(arcanum.core.Fx.spark(lighter(c), 1f), p.x, p.y, p.z, (r.nextDouble() - 0.5) * 0.4, (r.nextDouble() - 0.5) * 0.4,
                     (r.nextDouble() - 0.5) * 0.4);
         }
         Vec3 end = at.add(dir);
@@ -132,7 +132,7 @@ final class SpellFx {
         level.addParticle(ParticleTypes.FLASH, end.x, end.y, end.z, 0, 0, 0);
         for (int i = 0; i < 12; i++) spawn(level, Reg.SPARK_FX.get(), i % 2 == 0 ? 0xFFFFFF : lighter(c), end, jitter(r, 0.3), 1.6f);
         for (int i = 0; i < 6; i++) {
-            level.addParticle(ParticleTypes.ELECTRIC_SPARK, end.x, end.y, end.z, (r.nextDouble() - 0.5) * 0.8, r.nextDouble() * 0.5,
+            level.addParticle(arcanum.core.Fx.spark(lighter(c), 1f), end.x, end.y, end.z, (r.nextDouble() - 0.5) * 0.8, r.nextDouble() * 0.5,
                     (r.nextDouble() - 0.5) * 0.8);
         }
         WorldFx.shake(end, 0.3f, 3, 12);
@@ -232,7 +232,7 @@ final class SpellFx {
         }
         for (int i = 0; i < 4; i++) {
             double a = Mth.TWO_PI * i / 4 + r.nextDouble();
-            level.addParticle(ParticleTypes.END_ROD, at.x + Math.cos(a) * rad, at.y + r.nextDouble() * h, at.z + Math.sin(a) * rad, 0, 0, 0);
+            spawn(level, Reg.SPARK_FX.get(), 0xFFFFFF, at.add(Math.cos(a) * rad, r.nextDouble() * h, Math.sin(a) * rad), Vec3.ZERO);
         }
         ring(level, at.add(0, 0.08, 0), up, c, rad * 1.25);
         ring(level, at.add(0, h * 0.5, 0), up, lighter(c), rad);
@@ -267,7 +267,7 @@ final class SpellFx {
         for (int i = 0; i < 6; i++) {
             double a = r.nextDouble() * Mth.TWO_PI, h = r.nextDouble() * Mth.HALF_PI;
             Vec3 p = at.add(Math.cos(a) * Math.cos(h) * radius, 0.1 + Math.sin(h) * radius * 0.9, Math.sin(a) * Math.cos(h) * radius);
-            level.addParticle(ParticleTypes.END_ROD, p.x, p.y, p.z, 0, 0.005, 0);
+            spawn(level, Reg.SPARK_FX.get(), 0xFFFFFF, p, new Vec3(0, 0.005, 0));
         }
     }
 
@@ -786,7 +786,7 @@ final class SpellFx {
             Vec3 p = at.add(Math.cos(a) * w, h, Math.sin(a) * w);
             spawn(level, Reg.GLOW_FX.get(), i % 4 == 0 ? 0xFFFFFF : i % 2 == 0 ? lighter(c) : c, p,
                     new Vec3(0, -0.3 - r.nextDouble() * 0.25, 0), 1.3f);
-            if (i % 2 == 0) level.addParticle(ParticleTypes.SCULK_SOUL, p.x, p.y, p.z, 0, -0.12, 0);
+            if (i % 2 == 0) level.addParticle(Fx.puff(0x3E7884, 0.8f), p.x, p.y, p.z, 0, -0.12, 0);
         }
         for (int i = 0; i < 12; i++) {
             double a = Mth.TWO_PI * i / 12 + r.nextDouble() * 0.3;
@@ -927,7 +927,7 @@ final class SpellFx {
             double a = r.nextDouble() * Mth.TWO_PI, d = Math.sqrt(r.nextDouble()) * rad;
             Vec3 p = at.add(Math.cos(a) * d, 0.2 + r.nextDouble() * 0.6, Math.sin(a) * d);
             spawn(level, Reg.SPARK_FX.get(), i % 3 == 0 ? 0xFFFFFF : c, p, new Vec3(Math.cos(a) * 0.35, 0.15 + r.nextDouble() * 0.2, Math.sin(a) * 0.35), 1.2f);
-            if (i % 3 == 0) level.addParticle(ParticleTypes.SCULK_SOUL, p.x, p.y, p.z, Math.cos(a) * 0.05, 0.05, Math.sin(a) * 0.05);
+            if (i % 3 == 0) level.addParticle(Fx.puff(0x3E7884, 0.8f), p.x, p.y, p.z, Math.cos(a) * 0.05, 0.05, Math.sin(a) * 0.05);
         }
         for (int i = 0; i < 40; i++) {
             double y = r.nextDouble() * h;
@@ -1085,8 +1085,8 @@ final class SpellFx {
 
     static void bloom(ClientLevel level, Vec3 at, int c, RandomSource r) {
         level.addParticle(ParticleTypes.FLASH, at.x, at.y, at.z, 0, 0, 0); // п. 4.74: огонёк вспыхивает светом
-        for (int i = 0; i < 8; i++) level.addParticle(ParticleTypes.END_ROD, at.x, at.y, at.z, (r.nextDouble() - 0.5) * 0.12, 0.04 + r.nextDouble() * 0.06,
-                (r.nextDouble() - 0.5) * 0.12);
+        for (int i = 0; i < 8; i++) spawn(level, Reg.SPARK_FX.get(), 0xFFFFFF, at, new Vec3((r.nextDouble() - 0.5) * 0.12, 0.04 + r.nextDouble() * 0.06,
+                (r.nextDouble() - 0.5) * 0.12));
         ring(level, at.add(0, -0.25, 0), new Vec3(0, 1, 0), c, 0.9);
         for (int i = 0; i < 8; i++) {
             double a = Mth.TWO_PI * i / 8;

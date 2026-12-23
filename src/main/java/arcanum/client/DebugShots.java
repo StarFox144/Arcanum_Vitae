@@ -73,8 +73,16 @@ public final class DebugShots {
             if (ticks >= 60) DebugMotion.tick(mc, ticks - 60);
             return;
         }
+        if (SCREEN.equals("windows")) {
+            if (ticks >= 60) DebugWindows.tick(mc, ticks - 60);
+            return;
+        }
         if (SCREEN.equals("hud")) {
             if (ticks >= 60) DebugHud.tick(mc, ticks - 60);
+            return;
+        }
+        if (SCREEN.equals("bossarena")) {
+            if (ticks >= 60) DebugBossArena.tick(mc, ticks - 60);
             return;
         }
         if (SCREEN.equals("bossmotion")) {
@@ -1433,7 +1441,7 @@ public final class DebugShots {
      * Печати-метки на сундуках (отправка сверху, приём на боку, запрос сверху), печати зоны на полу и Носильщик.
      * С {@code seal_menu} ещё и открывает окно печати приёма с двумя образцами в фильтре.
      */
-    private static void showSeals(Minecraft mc, boolean menu) {
+    static void showSeals(Minecraft mc, boolean menu) {
         var server = mc.getSingleplayerServer();
         if (server == null || mc.player == null) return;
         var uuid = mc.player.getUUID();
@@ -1526,7 +1534,7 @@ public final class DebugShots {
 
     /** Фокус-кузня рядом с игроком: Искра с Силой и Расширением, кристаллы Энергии; окно открыто. */
     /** Рунический верстак (в два блока) рядом с игроком, его окно открыто — для снимка оформления (п. 4.43). */
-    private static void showWorkbench(Minecraft mc) {
+    static void showWorkbench(Minecraft mc) {
         var server = mc.getSingleplayerServer();
         if (server == null || mc.player == null) return;
         var uuid = mc.player.getUUID();
@@ -1545,7 +1553,7 @@ public final class DebugShots {
     private static net.minecraft.core.BlockPos tablePos = net.minecraft.core.BlockPos.ZERO;
 
     /** Шаги сцены стола: 0 — стол, посох в руке, печати в инвентаре, окно; 1 — дубль на курсоре; 2, 3 — стол в мире. */
-    private static void sigilTable(Minecraft mc, int step) {
+    static void sigilTable(Minecraft mc, int step) {
         var server = mc.getSingleplayerServer();
         if (server == null || mc.player == null) return;
         var uuid = mc.player.getUUID();
@@ -1612,7 +1620,7 @@ public final class DebugShots {
         });
     }
 
-    private static void showForge(Minecraft mc) {
+    static void showForge(Minecraft mc) {
         var server = mc.getSingleplayerServer();
         if (server == null || mc.player == null) return;
         var uuid = mc.player.getUUID();
@@ -1936,7 +1944,7 @@ public final class DebugShots {
 
     private static final String[] RECIPE_ENTRIES = {"artifacts/staff", "basics/weaving", "forbidden/void_matter", "underside/underside_key"};
 
-    private static void iconsKnowledge(Minecraft mc) {
+    static void iconsKnowledge(Minecraft mc) {
         var server = mc.getSingleplayerServer();
         if (server == null || mc.player == null) return;
         var uuid = mc.player.getUUID();
@@ -2165,7 +2173,7 @@ public final class DebugShots {
     }
 
     /** Выживание, надетые Монокль, амулет и кольцо; в рюкзаке — ещё аксессуары и шлем (п. 4.63). */
-    private static void accessoriesSetup(Minecraft mc) {
+    static void accessoriesSetup(Minecraft mc) {
         var server = mc.getSingleplayerServer();
         if (server == null || mc.player == null) return;
         mc.options.hideGui = false;
@@ -3904,7 +3912,7 @@ public final class DebugShots {
     }
 
     /** Начало лабиринта, у которого хозяйка арены — нужная дочь или голос. */
-    private static long lairStart(int theme) {
+    static long lairStart(int theme) {
         for (long s = 1; s < 10000; s++) {
             int v = theme < 3 ? arcanum.boss.logic.BossMath.daughterVariant(s) : arcanum.boss.logic.BossMath.voiceVariant(s);
             if (v == theme % 3) return s;

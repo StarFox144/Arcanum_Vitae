@@ -61,6 +61,9 @@ public class WeaveScreen extends Screen {
     private Component status = Component.empty();
     @Nullable private CompoundTag result;
     private int left, top, panelW, panelH;
+    /** Угол слева от поля уже этого — задание встаёт строкой над полем. */
+    private static final int GOAL_W = 58;
+    private boolean goalAbove;
     private double cellSize;
     private double cx, cy;
     private List<Integer> paletteOrder = List.of();
@@ -160,18 +163,22 @@ public class WeaveScreen extends Screen {
             return;
         }
         int bx = left + panelW - PALETTE_W;
+        // в узком окне три кнопки слева делят место над полем поровну, иначе «Подсказка» ложится на «Очистить» (п. 4.120)
+        int third = (bx - left - 6) / 3;
+        boolean tight = third < 76;
+        int backW = tight ? third : 60, clearW = tight ? third : 70, hintW = tight ? third : 90;
         addRenderableWidget(Button.builder(Component.translatable("gui.arcanum.back"), b -> {
             field = null;
             result = null;
             status = Component.empty();
             rebuildWidgets();
-        }).bounds(left, top - 22, 60, 20).build(PaperButton::new));
+        }).bounds(left, top - 22, backW, 20).build(PaperButton::new));
         addRenderableWidget(Button.builder(Component.translatable("gui.arcanum.weave.clear"), b -> {
             chosen.clear();
             hintCell = -1;
-        }).bounds(left + 64, top - 22, 70, 20).build(PaperButton::new));
+        }).bounds(left + backW + (tight ? 2 : 4), top - 22, clearW, 20).build(PaperButton::new));
         addRenderableWidget(Button.builder(Component.translatable("gui.arcanum.weave.hint"), b -> send(Net.WeaveAction.HINT))
-                .bounds(bx - 92, top - 22, 90, 20).build(PaperButton::new));
+                .bounds(bx - hintW - 2, top - 22, hintW, 20).build(PaperButton::new));
         finishButton = Button.builder(Component.translatable("gui.arcanum.weave.finish"), b -> send(Net.WeaveAction.FINISH))
                 .bounds(bx, top - 22, PALETTE_W, 20).build(PaperButton::new);
         addRenderableWidget(finishButton);
@@ -223,11 +230,22 @@ public class WeaveScreen extends Screen {
     }
 
     private void layoutBoard() {
-        int boardW = panelW - PALETTE_W - 12, boardH = panelH - 34;
+        layoutBoard(0);
+        goalAbove = goalRoom() < GOAL_W;
+        if (goalAbove) layoutBoard(11);
+    }
+
+    private void layoutBoard(int skip) {
+        int boardW = panelW - PALETTE_W - 12, boardH = panelH - 34 - skip;
         int r = field.grid.radius;
         cellSize = Math.min(boardW / (Math.sqrt(3) * (2 * r + 1)), boardH / (3.0 * r + 2));
         cx = left + 6 + boardW / 2.0;
-        cy = top + 6 + boardH / 2.0;
+        cy = top + 6 + skip + boardH / 2.0;
+    }
+
+    /** Ширина угла слева от верхнего ряда клеток. */
+    private int goalRoom() {
+        return (int) (cx - cellSize * Math.sqrt(3) * (field.grid.radius / 2.0 + 1.1)) - left - 8;
     }
 
     private double px(int c) {
@@ -402,9 +420,11 @@ public class WeaveScreen extends Screen {
             if (i > 0) goal.append(", ");
             goal.append(Essences.name(ResourceLocation.parse(graph.ids.get(field.anchorEss[field.anchorCells[i]]))));
         }
-        // цель — в углу слева от поля: переносится, чтобы не лечь на верхние клетки
-        int room = (int) (cx - cellSize * Math.sqrt(3) * (field.grid.radius / 2.0 + 1.1)) - left - 8, line = top + 2;
-        for (var part : font.split(Component.translatable("gui.arcanum.weave.goal", goal), Math.max(58, room))) {
+        // цель — в углу слева от поля: переносится, чтобы не лечь на верхние клетки; угол узок — строкой над полем
+        Component task = Component.translatable("gui.arcanum.weave.goal", goal);
+        int line = top + 2;
+        if (goalAbove) PaperUi.fitted(g, font, task, left + 4, line, panelW - PALETTE_W - 12, COL_INK, false);
+        else for (var part : font.split(task, goalRoom())) {
             g.drawString(font, part, left + 4, line, COL_INK, false);
             line += 9;
         }
@@ -449,7 +469,7 @@ public class WeaveScreen extends Screen {
     }
 
     private int chipY(int i) {
-        return top + 36 + (i / 9) * CHIP;
+        return top + 17 + (i / 9) * CHIP;
     }
 
     private int chipAt(double mx, double my) {
@@ -463,13 +483,10 @@ public class WeaveScreen extends Screen {
     private void renderPalette(GuiGraphics g, int mouseX, int mouseY) {
         int x0 = left + panelW - PALETTE_W;
         if (selected >= 0) {
-            g.drawString(font, font.plainSubstrByWidth(describe(selected).getString(), PALETTE_W), x0, top + 4, COL_INK, false);
-            int y = top + 14;
-            for (var line : font.split(children(selected), PALETTE_W)) {
-                if (y > top + 30) break;
-                g.drawString(font, line, x0, y, COL_SOFT, false);
-                y += 9;
-            }
+            PaperUi.fitted(g, font, Component.literal(describe(selected).getString()), x0, top + 4, PALETTE_W, COL_INK, false);
+            // потомки — под палитрой: список бывает в пять строк, над ней он обрывался на запятой (п. 4.120)
+            int y = chipY(paletteOrder.size() - 1) + CHIP + 5;
+            PaperUi.block(g, font, children(selected), x0, y, PALETTE_W, top + panelH - 27 - y, COL_SOFT);
         }
         var access = Minecraft.getInstance().level.registryAccess();
         int hovered = -1;
@@ -481,13 +498,13 @@ public class WeaveScreen extends Screen {
             EssenceIcons.draw(g, ResourceLocation.parse(graph.ids.get(e)), x + (CHIP - 1 - EssenceIcons.SIZE) / 2, y + (CHIP - 1 - EssenceIcons.SIZE) / 2);
             if (mouseX >= x && mouseX < x + CHIP - 1 && mouseY >= y && mouseY < y + CHIP - 1) hovered = e;
         }
-        if (paletteOrder.isEmpty()) g.drawString(font, Component.translatable("gui.arcanum.weave.no_essences"), x0, top + 36, COL_SOFT, false);
+        if (paletteOrder.isEmpty()) g.drawString(font, Component.translatable("gui.arcanum.weave.no_essences"), x0, top + 17, COL_SOFT, false);
         if (hovered >= 0) g.renderComponentTooltip(font, List.of(describe(hovered), children(hovered)), mouseX, mouseY);
     }
 
     private void renderFooter(GuiGraphics g, @Nullable ResearchTableBlockEntity t) {
         Component stats = Component.translatable("gui.arcanum.weave.stats", chosen.size(), minLen + WeaveMath.ELEGANT_SLACK);
-        g.drawString(font, stats, left + 4, top + panelH - 22, COL_SOFT, false);
+        PaperUi.fitted(g, font, stats, left + 4, top + panelH - 22, panelW - PALETTE_W - 12, COL_SOFT, false);
         Component supplies = t == null ? Component.translatable("gui.arcanum.weave.no_table")
                 : Component.translatable("gui.arcanum.weave.supplies", t.parchment().getCount(), t.ink());
         int color = t != null && t.canAfford(chosen.size()) ? COL_SOFT : COL_BAD;
@@ -496,7 +513,7 @@ public class WeaveScreen extends Screen {
             g.drawString(font, line, left + panelW - PALETTE_W, y, color, false);
             y += 9;
         }
-        g.drawString(font, font.plainSubstrByWidth(status.getString(), panelW - PALETTE_W - 12), left + 4, top + panelH - 11, COL_SOFT, false);
+        PaperUi.fitted(g, font, status, left + 4, top + panelH - 11, panelW - PALETTE_W - 12, COL_SOFT, false);
     }
 
     @Override

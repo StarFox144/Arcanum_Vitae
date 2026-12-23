@@ -22,7 +22,6 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
@@ -598,7 +597,7 @@ public class MotherOfSlime extends SlimeMaiden implements Echo {
             if (!BossMath.ringHits(d, r, e.getY() - tideCenter.y)) continue;
             tideHit.add(e.getUUID());
             e.hurt(damageSources().mobAttack(this), BossMath.TIDE_DAMAGE);
-            e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 2));
+            e.addEffect(Fx.hex(MobEffects.MOVEMENT_SLOWDOWN, 60, 2));
             Vec3 in = tideCenter.subtract(e.position()).multiply(1, 0, 1);
             if (in.lengthSqr() > 1e-4) in = in.normalize();
             e.setDeltaMovement(in.x * 0.7, 0.35, in.z * 0.7);
@@ -761,8 +760,9 @@ public class MotherOfSlime extends SlimeMaiden implements Echo {
             CreepingSlime c = Reg.CREEPING_SLIME.get().create(level);
             if (c == null) continue;
             double a = random.nextDouble() * Math.PI * 2;
-            c.moveTo(getX() + Math.cos(a) * 1.4, getY() + 0.3, getZ() + Math.sin(a) * 1.4, random.nextFloat() * 360f, 0f);
             c.setSize(random.nextFloat() < 0.35f ? 2 : 1, true);
+            Vec3 at = Footing.near(level, c, position(), position().add(Math.cos(a) * 1.4, 0, Math.sin(a) * 1.4)); // п. 4.120: не в стену
+            c.moveTo(at.x, at.y + 0.3, at.z, random.nextFloat() * 360f, 0f);
             c.getPersistentData().putUUID(BROOD_TAG, getUUID());
             c.setDeltaMovement(Math.cos(a) * 0.35, 0.35, Math.sin(a) * 0.35);
             level.addFreshEntity(c);

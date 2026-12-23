@@ -142,6 +142,12 @@ public class LabyrinthHeartBlockEntity extends BlockEntity {
         return bosses(level).size();
     }
 
+    /** Босс сражён, но сцена гибели ещё идёт (п. 4.120): сундук вырос бы прямо в нём, а «пройдено» прозвучало бы раньше последней ноты. */
+    private boolean fading(ServerLevel level) {
+        return !level.getEntitiesOfClass(LivingEntity.class, new AABB(worldPosition).inflate(ARENA_RADIUS),
+                e -> !e.isRemoved() && e.isDeadOrDying() && e instanceof ArenaBoss b && worldPosition.equals(b.heart())).isEmpty();
+    }
+
     private void tickFight(ServerLevel level) {
         if (playersNear(level, ARENA_RADIUS).isEmpty()) {
             idle += 20;
@@ -149,7 +155,7 @@ public class LabyrinthHeartBlockEntity extends BlockEntity {
             return;
         }
         idle = 0;
-        if (bossesAlive(level) == 0) pass(level);
+        if (bossesAlive(level) == 0 && !fading(level)) pass(level);
     }
 
     /** Все ушли — босс исчезает, Сердце засыпает до следующего гостя. */

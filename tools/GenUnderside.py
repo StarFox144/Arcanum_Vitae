@@ -517,13 +517,19 @@ def mobs(category, kind, weight, lo, hi):
     return {category: [{"type": rl(kind), "weight": weight, "minCount": lo, "maxCount": hi}]}
 
 
+def mote(rgb, size=0.8):
+    """Огонёк мода вместо ванильных glow и end_rod (п. 4.120): те — крестики и белые звёзды; размер — в альфа-канале."""
+    argb = round(size * 128) << 24 | rgb
+    return {"type": rl("glow"), "color": argb - (1 << 32) if argb >= 1 << 31 else argb}
+
+
 def biome(name, fog, water, particle, prob, loop, additions, add_chance, feats, spawners=None):
     steps = [[] for _ in range(STEPS)]
     for step, f in feats:
         steps[step].append(rl(f) if not f.startswith("minecraft:") else f)
     effects = {"sky_color": 1707306, "fog_color": fog, "water_color": water, "water_fog_color": 2163252,
                "grass_color": 6045826, "foliage_color": 5918806,
-               "particle": {"options": {"type": particle}, "probability": prob},
+               "particle": {"options": particle if isinstance(particle, dict) else {"type": particle}, "probability": prob},
                "mood_sound": {"sound": "minecraft:ambient.cave", "tick_delay": 6000, "block_search_extent": 8, "offset": 2.0}}
     if loop:
         effects["ambient_sound"] = loop
@@ -551,11 +557,11 @@ def biomes():
           "minecraft:ambient.warped_forest.additions", 0.0111,
           [(LOCAL, "islet_moss"), (ORES, "ore_luminite"), (DECOR, "veil_roots_sparse"), (DECOR, "underside_lichen"), (VEG, "trees_moss_isles"),
            (VEG, "glimmer_grass_moss"), (VEG, "glowcap_moss")], mobs("creature", "mossback", 10, 2, 4))
-    biome("underside_veil_forest", 0x1F3A5A, 0x3A8FD8, "minecraft:glow", 0.004, "minecraft:ambient.warped_forest.loop",
+    biome("underside_veil_forest", 0x1F3A5A, 0x3A8FD8, mote(0x6FD0FF), 0.004, "minecraft:ambient.warped_forest.loop",
           "minecraft:ambient.warped_forest.additions", 0.0111,
           [(LOCAL, "islet_forest"), (ORES, "ore_luminite"), (DECOR, "veil_roots_dense"), (DECOR, "underside_lichen"), (VEG, "trees_veil_forest"),
            (VEG, "glowcap_forest"), (VEG, "glimmer_grass_forest"), (VEG, "moss_carpet_forest")], mobs("monster", "veil_stalker", 60, 1, 1))
-    biome("underside_crystal_spires", 0x4A3A80, 0x8A7AE0, "minecraft:end_rod", 0.0015, None,
+    biome("underside_crystal_spires", 0x4A3A80, 0x8A7AE0, mote(0xD0C0FF, 0.9), 0.0015, None,
           "minecraft:block.amethyst_block.chime", 0.006,
           [(LOCAL, "crystal_spires_grand"), (LOCAL, "crystal_spires"), (LOCAL, "crystal_spires_hanging"), (LOCAL, "islet_crystal"), (ORES, "ore_prismatite"), (DECOR, "amethyst_hanging"),
            (VEG, "amethyst_buds")], mobs("monster", "prism_jelly", 60, 1, 3))

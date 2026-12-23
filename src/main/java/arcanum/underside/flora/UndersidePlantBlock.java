@@ -72,7 +72,7 @@ public class UndersidePlantBlock extends BushBlock {
         ParticleOptions p;
         int chance;
         switch (motes) {
-            case "spores" -> { p = ParticleTypes.GLOW; chance = 14; }
+            case "spores" -> { p = arcanum.core.Fx.mote(0x6FD8E8, 0.7f); chance = 14; }
             case "bubbles" -> { p = ParticleTypes.BUBBLE_POP; chance = 10; }
             case "ash" -> { p = ParticleTypes.WHITE_ASH; chance = 6; }
             default -> { return; }

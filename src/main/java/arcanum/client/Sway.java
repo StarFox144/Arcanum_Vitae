@@ -44,6 +44,9 @@ public final class Sway {
         double[] at, want;
         float[] speed;
         float time = Float.NaN;
+        /** Куда смотрело тело и где стояло кадр назад. */
+        float yaw;
+        Vec3 body = Vec3.ZERO;
     }
 
     private static final Map<String, Rig> RIGS = new HashMap<>();
@@ -77,7 +80,11 @@ public final class Sway {
         int steps = fresh ? 0 : Mth.ceil(dt / 0.5f);
         float h = steps == 0 ? 0f : dt / steps;
         Vec3 at = e.getPosition(partial);
-        Quaternionf turn = new Quaternionf().rotationY((180f - Mth.rotLerp(partial, e.yBodyRotO, e.yBodyRot)) * Mth.DEG_TO_RAD), back = turn.conjugate(new Quaternionf());
+        float yaw = Mth.rotLerp(partial, e.yBodyRotO, e.yBodyRot), spin = fresh ? 0f : Mth.wrapDegrees(s.yaw - yaw) * Mth.DEG_TO_RAD;
+        Quaternionf turn = new Quaternionf().rotationY((180f - yaw) * Mth.DEG_TO_RAD), back = turn.conjugate(new Quaternionf());
+        Vec3 was = s.body;
+        s.yaw = yaw;
+        s.body = at;
         Vector3f pivot = new Vector3f(), rest = new Vector3f(), aim = new Vector3f(), want = new Vector3f(), out = new Vector3f();
         for (int i = 0; i < n; i++) {
             Joint j = rig.joints.get(i);
@@ -99,6 +106,14 @@ public final class Sway {
             turn.transform(want.set(pivot).mul(scale).fma(reach, aim));
             double[] to = {at.x + want.x, at.y + want.y, at.z + want.z};
             int q = i * 3;
+            if (p.turn() > 0f && spin != 0f) { // эта часть поворачивается вместе с телом
+                float c = Mth.cos(spin * p.turn()), d = Mth.sin(spin * p.turn());
+                spin(s.at, q, was, c, d);
+                spin(s.want, q, was, c, d);
+                float vx = s.speed[q], vz = s.speed[q + 2];
+                s.speed[q] = vx * c + vz * d;
+                s.speed[q + 2] = vz * c - vx * d;
+            }
             double jump = fresh ? 1e9 : Math.abs(to[0] - s.want[q]) + Math.abs(to[1] - s.want[q + 1]) + Math.abs(to[2] - s.want[q + 2]);
             if (jump > 3.0 + 1.5 * dt) { // только что увидели или телепорт — всё на своих местах
                 for (int k = 0; k < 3; k++) {
@@ -143,6 +158,13 @@ public final class Sway {
             b.setRotZ((float) angles[2]);
             b.resetStateChanges(); // иначе GeckoLib примет поворот за анимацию и не вернёт кость на место в следующем кадре
         }
+    }
+
+    /** Повернуть точку вокруг вертикали через тело. */
+    private static void spin(double[] p, int q, Vec3 body, float cos, float sin) {
+        double x = p[q] - body.x, z = p[q + 2] - body.z;
+        p[q] = body.x + x * cos + z * sin;
+        p[q + 2] = body.z + z * cos - x * sin;
     }
 
     /** Матрица кости (как RenderUtil.prepMatrixForBone по всей цепочке) и отдельно её поворот без масштабов. */

@@ -1,6 +1,7 @@
 package arcanum.boss;
 
 import arcanum.boss.logic.BossMath;
+import arcanum.core.Fx;
 import arcanum.core.Config;
 import arcanum.staff.SparkProjectile;
 import arcanum.staff.WispLight;
@@ -19,7 +20,6 @@ import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -355,7 +355,7 @@ public abstract class SlimeMaiden extends Monster implements ArenaBoss, BossStag
             if (Math.abs(e.getY() - getY()) > 3 || !BossMath.inLash(e.getX() - getX(), e.getZ() - getZ(), getYRot())) continue;
             e.hurt(damageSources().mobAttack(this), lashDamage());
             e.knockback(0.9, Mth.sin(getYRot() * Mth.DEG_TO_RAD), -Mth.cos(getYRot() * Mth.DEG_TO_RAD));
-            e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 0));
+            e.addEffect(Fx.hex(MobEffects.MOVEMENT_SLOWDOWN, 60, 0));
             hit++;
         }
         float yaw = getYRot() * Mth.DEG_TO_RAD;

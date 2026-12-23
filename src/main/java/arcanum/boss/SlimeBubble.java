@@ -256,7 +256,7 @@ public class SlimeBubble extends Mob implements GeoEntity {
         if (hurt && h != null) {
             Entity src = mother == null ? null : level.getEntity(mother);
             h.hurt(src instanceof LivingEntity m ? damageSources().mobAttack(m) : damageSources().magic(), BossMath.BUBBLE_DAMAGE);
-            h.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 80, 0));
+            h.addEffect(Fx.hex(MobEffects.CONFUSION, 80, 0));
         }
         if (h != null) h.removeEffect(MobEffects.LEVITATION);
         Vec3 c = position().add(0, getBbHeight() / 2, 0);

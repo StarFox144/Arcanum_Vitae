@@ -20,6 +20,7 @@ import arcanum.warp.Warp;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.core.particles.ColorParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -37,7 +38,6 @@ import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.BossEvent;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -391,7 +391,7 @@ public class WorldWeaver extends Monster implements ArenaBoss, BossStage.Staged,
         // п. 4.87: отбитый челнок сбил плетение — Ткач оседает, атаки ждут
         if (stagger > 0) {
             stagger--;
-            if (tickCount % 4 == 0) level.sendParticles(ParticleTypes.ELECTRIC_SPARK, getX(), getY() + 2.4, getZ(), 4, 0.6, 0.6, 0.6, 0.05);
+            if (tickCount % 4 == 0) level.sendParticles(Fx.spark(0xFFF4C0, 1.2f), getX(), getY() + 2.4, getZ(), 4, 0.6, 0.6, 0.6, 0.05);
             return;
         }
         // руки начинают движение заранее: нить и хлыст появляются в кадр анимации (п. 4.50)
@@ -605,12 +605,12 @@ public class WorldWeaver extends Monster implements ArenaBoss, BossStage.Staged,
             }
             it.remove();
             for (double r : new double[]{1.1, 0.6}) Fx.send(level, Fx.Kind.WAVE, s.at(), new Vec3(r, 0, 0), GOLD, 1f);
-            level.sendParticles(ParticleTypes.END_ROD, s.at().x, s.at().y + 0.3, s.at().z, 10, 0.5, 0.2, 0.5, 0.05);
+            level.sendParticles(ColorParticleOption.create(Reg.SPARK_FX.get(), 0xE6FFF4C0), s.at().x, s.at().y + 0.3, s.at().z, 10, 0.5, 0.2, 0.5, 0.05);
             level.playSound(null, BlockPos.containing(s.at()), SoundEvents.CHAIN_PLACE, SoundSource.HOSTILE, 1.6f, 1.4f);
             for (LivingEntity e : foesNear(level, s.at(), WeaverMath.SNARE_RADIUS + 0.5)) {
                 if (!WeaverMath.inSnare(e.getX() - s.at().x, e.getZ() - s.at().z, e.getY() - s.at().y)) continue;
                 e.hurt(damageSources().indirectMagic(this, this), WeaverMath.SNARE_DAMAGE);
-                e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, WeaverMath.SNARE_ROOT, 6));
+                e.addEffect(Fx.hex(MobEffects.MOVEMENT_SLOWDOWN, WeaverMath.SNARE_ROOT, 6));
                 e.setDeltaMovement(0, Math.min(0, e.getDeltaMovement().y), 0);
                 e.hurtMarked = true;
                 if (e instanceof ServerPlayer sp) sp.displayClientMessage(Component.translatable("message.arcanum.weaver_snare"), true);
@@ -656,7 +656,7 @@ public class WorldWeaver extends Monster implements ArenaBoss, BossStage.Staged,
                     if (burning && age == 0) {
                         for (double k = 0; k <= 2 * h; k += 1.5) {
                             Vec3 p = from.add(dir.normalize().scale(k));
-                            level.sendParticles(ParticleTypes.END_ROD, p.x, p.y + 0.1, p.z, 1, 0.1, 0.2, 0.1, 0.03);
+                            level.sendParticles(ColorParticleOption.create(Reg.SPARK_FX.get(), 0xE6FFF4C0), p.x, p.y + 0.1, p.z, 1, 0.1, 0.2, 0.1, 0.03);
                         }
                     }
                 }
@@ -827,8 +827,8 @@ public class WorldWeaver extends Monster implements ArenaBoss, BossStage.Staged,
             double feet = e.getY() - c.y;
             if (feet > 3.5 || feet < -1 || WeaverMath.inHole(holes, e.getX() - c.x, e.getZ() - c.z)) continue;
             e.hurt(damageSources().indirectMagic(this, this), WeaverMath.CANOPY_DAMAGE);
-            e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 1));
-            e.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 30, 0));
+            e.addEffect(Fx.hex(MobEffects.MOVEMENT_SLOWDOWN, 60, 1));
+            e.addEffect(Fx.hex(MobEffects.BLINDNESS, 30, 0));
             if (e instanceof ServerPlayer sp) sp.displayClientMessage(Component.translatable("message.arcanum.weaver_wrapped"), true);
         }
     }
@@ -1167,7 +1167,7 @@ public class WorldWeaver extends Monster implements ArenaBoss, BossStage.Staged,
             double a = random.nextDouble() * Math.PI * 2, up = random.nextDouble() * 0.9 - 0.2;
             Vec3 dir = new Vec3(Math.cos(a), up, Math.sin(a)).scale(3 + random.nextDouble() * 3);
             Fx.send(level, Fx.Kind.RAY, mid, dir, t % 3 == 0 ? 0xC090FF : GOLD, 0.35f);
-            level.sendParticles(ParticleTypes.ELECTRIC_SPARK, mid.x + dir.x * 0.6, mid.y + dir.y * 0.6, mid.z + dir.z * 0.6, 5, 0.15, 0.15, 0.15, 0.1);
+            level.sendParticles(Fx.spark(0xFFF4C0, 1.2f), mid.x + dir.x * 0.6, mid.y + dir.y * 0.6, mid.z + dir.z * 0.6, 5, 0.15, 0.15, 0.15, 0.1);
         }
         if (t == 1 || t == BossStage.at(0.55) || t == BossStage.at(1.1)) Fx.send(level, Fx.Kind.HIT, mid, Vec3.directionFromRotation(0, yBodyRot).scale(-1), GOLD, 1.8f);
         if (t >= BossStage.at(1.4) && t < end) { // расплетается: витки расходятся и поднимаются

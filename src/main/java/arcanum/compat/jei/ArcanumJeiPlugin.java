@@ -38,6 +38,11 @@ public final class ArcanumJeiPlugin implements IModPlugin {
             RecipeType.createRecipeHolderType(ArcanumMod.rl("altar"));
 
     @Override
+    public void onRuntimeAvailable(mezz.jei.api.runtime.IJeiRuntime runtime) {
+        DebugJei.runtime = runtime;
+    }
+
+    @Override
     public ResourceLocation getPluginUid() {
         return ArcanumMod.rl("jei");
     }

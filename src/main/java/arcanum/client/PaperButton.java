@@ -83,10 +83,8 @@ public class PaperButton extends Button {
         g.setColor(1f, 1f, 1f, 1f);
         var font = Minecraft.getInstance().font;
         Component msg = getMessage();
-        String text = font.plainSubstrByWidth(msg.getString(), w - 6);
         int color = !active && !selected ? INK_FADED : FastColor.ARGB32.lerp(hover, INK, INK_HOVER);
-        int tx = x + (w - font.width(text)) / 2, ty = y + (h - 8) / 2 + (press > 0.3f ? 1 : 0);
-        if (text.equals(msg.getString())) g.drawString(font, msg, tx, ty, color, false);
-        else g.drawString(font, text, tx, ty, color, false);
+        int room = w - 6, tx = x + (w - Math.min(room, font.width(msg))) / 2, ty = y + (h - 8) / 2 + (press > 0.3f ? 1 : 0);
+        PaperUi.fitted(g, font, msg, tx, ty, room, color, false);
     }
 }

@@ -38,7 +38,7 @@ public class RuneAnchor extends Entity {
         if (level().isClientSide || isRemoved() || !(source.getEntity() instanceof Player)) return false;
         hits--;
         ServerLevel level = (ServerLevel) level();
-        level.sendParticles(ParticleTypes.ELECTRIC_SPARK, getX(), getY() + 0.8, getZ(), 12, 0.3, 0.4, 0.3, 0.1);
+        level.sendParticles(arcanum.core.Fx.spark(0xB0E8FF, 1.2f), getX(), getY() + 0.8, getZ(), 12, 0.3, 0.4, 0.3, 0.1);
         level.playSound(null, blockPosition(), SoundEvents.AMETHYST_BLOCK_HIT, SoundSource.HOSTILE, 1.2f, 0.8f);
         if (hits <= 0) {
             level.sendParticles(ParticleTypes.EXPLOSION, getX(), getY() + 0.8, getZ(), 2, 0.2, 0.2, 0.2, 0);

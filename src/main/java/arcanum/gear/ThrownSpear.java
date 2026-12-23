@@ -69,7 +69,7 @@ public class ThrownSpear extends AbstractArrow {
             Vec3 v = getDeltaMovement();
             for (int i = 0; i < 2; i++) {
                 double t = random.nextDouble();
-                level().addParticle(ParticleTypes.ELECTRIC_SPARK, getX() - v.x * t, getY() - v.y * t, getZ() - v.z * t,
+                level().addParticle(arcanum.core.Fx.spark(0xBFE4FF, 0.9f), getX() - v.x * t, getY() - v.y * t, getZ() - v.z * t,
                         (random.nextDouble() - 0.5) * 0.1, (random.nextDouble() - 0.5) * 0.1, (random.nextDouble() - 0.5) * 0.1);
             }
         }

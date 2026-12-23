@@ -50,11 +50,16 @@ public final class BossMotion {
 
     /**
      * Как ведёт себя часть: упругость (рад/тик), затухание (0…1 — чем меньше, тем дольше качается), предел отклонения
-     * (градусы) и сколько в ней веса: 0 — стоит, как в анимации, 1 — всегда висит отвесно.
+     * (градусы) и сколько в ней веса: 0 — стоит, как в анимации, 1 — всегда висит отвесно. turn — какую долю поворота
+     * тела часть проходит сразу (п. 4.120): завеса нитей вокруг подола при отставании закручивалась и читалась сеткой.
      */
-    public record Part(Pattern bones, float stiff, float damp, float max, float hang) {
+    public record Part(Pattern bones, float stiff, float damp, float max, float hang, float turn) {
         Part(String bones, double stiff, double damp, double max, double hang) {
-            this(Pattern.compile(bones), (float) stiff, (float) damp, (float) max, (float) hang);
+            this(bones, stiff, damp, max, hang, 0);
+        }
+
+        Part(String bones, double stiff, double damp, double max, double hang, double turn) {
+            this(Pattern.compile(bones), (float) stiff, (float) damp, (float) max, (float) hang, (float) turn);
         }
     }
 
@@ -75,8 +80,8 @@ public final class BossMotion {
     public static final Map<String, List<Part>> PARTS = Map.of(
             "mother_of_slime", MAIDEN, "slime_daughter_caustic", MAIDEN, "slime_daughter_mire", MAIDEN, "slime_daughter_brood", MAIDEN,
             "choir_silencer", VOICE, "choir_herald", VOICE, "choir_healer", VOICE,
-            "world_weaver", List.of(new Part("skirt", 0.5, 0.45, 8, 0), new Part("hem_\\d+", 0.4, 0.34, 18, 0.1), new Part("strand_\\d+", 0.36, 0.36, 17, 0.4),
-                    new Part("strandtip_\\d+", 0.34, 0.34, 22, 0.3), new Part("sash_tail", 0.42, 0.32, 34, 0.7), new Part("loom", 0.6, 0.35, 5, 0)),
+            "world_weaver", List.of(new Part("skirt", 0.5, 0.45, 8, 0), new Part("hem_\\d+", 0.4, 0.34, 18, 0.1), new Part("strand_\\d+", 0.36, 0.36, 17, 0.4, 0.92),
+                    new Part("strandtip_\\d+", 0.34, 0.34, 22, 0.3, 0.92), new Part("sash_tail", 0.42, 0.32, 34, 0.7), new Part("loom", 0.6, 0.35, 5, 0)),
             "threshold_guardian", List.of(new Part("chain_[rl]", 0.42, 0.2, 50, 0.92), new Part("pcrys_[abc]_[rl]", 1.0, 0.25, 4, 0)));
 
     public static Part part(String model, String bone) {

@@ -21,7 +21,6 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -83,6 +82,7 @@ public class SlimeDaughter extends SlimeMaiden {
     private int specialAt;
     @Nullable
     private Vec3 leapFrom, leapTo;
+    private double leapArc = BossMath.DAUGHTER_LEAP_ARC;
 
     /** Полоса кристаллов: откуда, куда смотрит, когда легла, сколько выросло, где упёрлась. */
     private static final class Lane {
@@ -313,7 +313,16 @@ public class SlimeDaughter extends SlimeMaiden {
         Vec3 c = Vec3.atBottomCenterOf(home());
         Vec3 to = target != null ? target.position() : position().add(getLookAngle().multiply(1, 0, 1).scale(6));
         double[] xz = BossMath.clampTo(to.x, to.z, c.x, c.z, BossMath.LAIR_RADIUS);
-        leapTo = new Vec3(xz[0], getY(), xz[1]);
+        // п. 4.120: на пол или поверх груды слизи, а дуга — ниже потолка; раньше садилась внутрь груд у стен
+        leapArc = 1;
+        leapTo = Footing.near(level, this, position(), new Vec3(xz[0], getY(), xz[1]), at -> {
+            for (double h = BossMath.DAUGHTER_LEAP_ARC; h >= 1; h -= 0.5) {
+                if (!Footing.clear(level, this, position(), at, h)) continue;
+                leapArc = h;
+                return true;
+            }
+            return false;
+        });
         level.playSound(null, blockPosition(), SoundEvents.SLIME_JUMP, SoundSource.HOSTILE, 1.6f, 0.5f);
         return leapTo;
     }
@@ -321,7 +330,7 @@ public class SlimeDaughter extends SlimeMaiden {
     /** В полёте: по дуге от места прыжка к метке. */
     private void fly(ServerLevel level, double f) {
         setNoGravity(f < 1);
-        Vec3 p = leapFrom.lerp(leapTo, f).add(0, BossMath.arc(f, BossMath.DAUGHTER_LEAP_ARC), 0);
+        Vec3 p = leapFrom.lerp(leapTo, f).add(0, BossMath.arc(f, leapArc), 0);
         setPos(p.x, p.y, p.z);
         setDeltaMovement(Vec3.ZERO);
         if (f > 0 && random.nextInt(2) == 0) level.sendParticles(drip(), getX(), getY() + 0.4, getZ(), 2, 0.3, 0.2, 0.3, 0);
@@ -397,7 +406,7 @@ public class SlimeDaughter extends SlimeMaiden {
                 if (!BossMath.onFissure(e.getX() - l.start.x, e.getZ() - l.start.z, l.yaw, k)) continue;
                 l.hit.add(e.getUUID());
                 e.hurt(damageSources().mobAttack(this), BossMath.CRYSTAL_DAMAGE);
-                e.addEffect(new MobEffectInstance(MobEffects.POISON, 60, 0));
+                e.addEffect(Fx.hex(MobEffects.POISON, 60, 0));
                 e.setDeltaMovement(e.getDeltaMovement().add(0, 0.5, 0));
                 e.hurtMarked = true;
             }
@@ -443,7 +452,7 @@ public class SlimeDaughter extends SlimeMaiden {
                     for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(at, at).inflate(BossMath.ACID_RADIUS + 0.5, 4, BossMath.ACID_RADIUS + 0.5), this::foe)) {
                         if (e.position().subtract(at).horizontalDistance() > BossMath.ACID_RADIUS + e.getBbWidth() / 2) continue;
                         e.hurt(damageSources().magic(), BossMath.ACID_DAMAGE);
-                        e.addEffect(new MobEffectInstance(MobEffects.POISON, 40, 0));
+                        e.addEffect(Fx.hex(MobEffects.POISON, 40, 0));
                     }
                 }
             } else {
@@ -467,7 +476,7 @@ public class SlimeDaughter extends SlimeMaiden {
             e.hurt(damageSources().mobAttack(this), BossMath.BOG_DAMAGE);
             e.setDeltaMovement(e.getDeltaMovement().x * 0.2, 0.55, e.getDeltaMovement().z * 0.2);
             e.hurtMarked = true;
-            e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, BossMath.BOG_ROOT, 4));
+            e.addEffect(Fx.hex(MobEffects.MOVEMENT_SLOWDOWN, BossMath.BOG_ROOT, 4));
             n++;
         }
         var mud = new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK, net.minecraft.world.level.block.Blocks.MUD.defaultBlockState());
@@ -518,7 +527,7 @@ public class SlimeDaughter extends SlimeMaiden {
                 if (out.lengthSqr() > 1e-4) out = out.normalize();
                 e.setDeltaMovement(out.x * 0.5, r.reeds ? 0.6 : 0.35, out.z * 0.5);
                 e.hurtMarked = true;
-                if (!r.reeds) e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 40, 1));
+                if (!r.reeds) e.addEffect(Fx.hex(MobEffects.MOVEMENT_SLOWDOWN, 40, 1));
             }
         }
     }
@@ -572,8 +581,8 @@ public class SlimeDaughter extends SlimeMaiden {
         for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(BossMath.POLLEN_RADIUS, 3, BossMath.POLLEN_RADIUS), this::foe)) {
             if (e instanceof net.minecraft.world.entity.monster.Slime || e.distanceTo(this) > BossMath.POLLEN_RADIUS) continue;
             e.hurt(damageSources().mobAttack(this), BossMath.POLLEN_DAMAGE);
-            e.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 100, 0));
-            e.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 80, 0));
+            e.addEffect(Fx.hex(MobEffects.WEAKNESS, 100, 0));
+            e.addEffect(Fx.hex(MobEffects.CONFUSION, 80, 0));
             Vec3 out = e.position().subtract(position()).multiply(1, 0, 1);
             out = out.lengthSqr() > 1e-4 ? out.normalize() : new Vec3(1, 0, 0);
             e.setDeltaMovement(out.x * 1.1, 0.4, out.z * 1.1);
@@ -607,7 +616,7 @@ public class SlimeDaughter extends SlimeMaiden {
             Vec3 h = to.multiply(1, 0, 1);
             if (h.lengthSqr() > 1e-3) e.setDeltaMovement(h.normalize().scale(Math.min(1.2, 0.35 + h.length() * 0.11)).add(0, 0.3, 0));
             e.hurtMarked = true;
-            e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 1));
+            e.addEffect(Fx.hex(MobEffects.MOVEMENT_SLOWDOWN, 60, 1));
             Vec3 from = position().add(0, getBbHeight() * 0.55, 0);
             Fx.send(level, Fx.Kind.BEAM, from, e.getBoundingBox().getCenter().subtract(from), Kind.MIRE.color, 1f);
             n++;
@@ -624,8 +633,9 @@ public class SlimeDaughter extends SlimeMaiden {
             CreepingSlime c = Reg.CREEPING_SLIME.get().create(level);
             if (c == null) continue;
             double a = random.nextDouble() * Math.PI * 2;
-            c.moveTo(getX() + Math.cos(a) * 1.2, getY() + 0.3, getZ() + Math.sin(a) * 1.2, random.nextFloat() * 360f, 0f);
             c.setSize(1, true);
+            Vec3 at = Footing.near(level, c, position(), position().add(Math.cos(a) * 1.2, 0, Math.sin(a) * 1.2)); // п. 4.120: не в стену
+            c.moveTo(at.x, at.y + 0.3, at.z, random.nextFloat() * 360f, 0f);
             c.getPersistentData().putUUID(MotherOfSlime.BROOD_TAG, getUUID());
             level.addFreshEntity(c);
             out.add(c);

@@ -33,7 +33,6 @@ import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -389,7 +388,8 @@ public class ThresholdGuardian extends Monster implements Construct, Echo, BossS
             ThresholdSentinel s = Reg.THRESHOLD_SENTINEL.get().create(level);
             if (s == null) continue;
             double a = random.nextDouble() * Math.PI * 2;
-            s.moveTo(getX() + Math.cos(a) * 3, getY(), getZ() + Math.sin(a) * 3, random.nextFloat() * 360f, 0f);
+            Vec3 at = Footing.near(level, s, position(), position().add(Math.cos(a) * 3, 0, Math.sin(a) * 3)); // п. 4.120: не в колонну
+            s.moveTo(at.x, at.y, at.z, random.nextFloat() * 360f, 0f);
             s.setPersistenceRequired();
             level.addFreshEntity(s);
             // п. 4.94: привратник выходит из портала на полу
@@ -487,7 +487,7 @@ public class ThresholdGuardian extends Monster implements Construct, Echo, BossS
         Vec3 to = position().subtract(target.position()).multiply(1, 0, 1);
         if (to.lengthSqr() > 1e-3) target.setDeltaMovement(to.normalize().scale(Math.min(1.6, 0.4 + to.length() * 0.12)).add(0, 0.35, 0));
         target.hurtMarked = true;
-        target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 50, 1));
+        target.addEffect(Fx.hex(MobEffects.MOVEMENT_SLOWDOWN, 50, 1));
         level.playSound(null, blockPosition(), SoundEvents.CHAIN_BREAK, SoundSource.HOSTILE, 1.6f, 0.5f);
         level.playSound(null, target.blockPosition(), SoundEvents.CHAIN_PLACE, SoundSource.HOSTILE, 1.6f, 0.6f);
         if (target instanceof ServerPlayer sp) sp.displayClientMessage(Component.translatable("message.arcanum.guardian_chain"), true);
@@ -725,11 +725,11 @@ public class ThresholdGuardian extends Monster implements Construct, Echo, BossS
             }
             case GATE -> {
                 double[] xz = BossMath.gateSpot(getX(), getZ(), target.getX(), target.getZ(), center().x, center().z);
-                gateTo(level, new Vec3(xz[0], Math.floor(target.getY() + 0.01), xz[1]));
+                gateTo(level, Footing.near(level, this, position(), new Vec3(xz[0], Math.floor(target.getY() + 0.01), xz[1])));
             }
             case LEAP -> {
                 double[] xz = BossMath.clampToArena(target.getX(), target.getZ(), center().x, center().z);
-                leapTo(level, new Vec3(xz[0], Math.floor(target.getY() + 0.01), xz[1]));
+                leapTo(level, Footing.near(level, this, position(), new Vec3(xz[0], Math.floor(target.getY() + 0.01), xz[1])));
             }
             case VOLLEY -> {
                 BossAnims.play(this, "volley");
@@ -1135,6 +1135,35 @@ public class ThresholdGuardian extends Monster implements Construct, Echo, BossS
             level.playSound(null, blockPosition(), Reg.sfx("entity.threshold_guardian.roar"), SoundSource.HOSTILE, 2f, 1f);
             Fx.send(level, Fx.Kind.SLAM, position(), VIOLET, 1.1f);
         }
+        if (t >= 48) sweepSnow(level, home(), (t - 48) * SNOW_WAVE, (t - 47) * SNOW_WAVE);
+    }
+
+    /** Блоков за тик проходит волна, что сметает снег: к концу появления (18 тиков) — до края амфитеатра. */
+    private static final double SNOW_WAVE = 1.3;
+
+    /**
+     * «Порог» стоит в горах, и снег лежит на всём полу: рун и узора не видно (п. 4.120). Вставая, Страж топает — волна
+     * от ядра сметает снег кольцом от {@code from} до {@code to} блоков; на верхушках колонн он остаётся. Возвращает,
+     * сколько клеток очищено.
+     */
+    public static int sweepSnow(ServerLevel level, BlockPos center, double from, double to) {
+        int n = 0, r = Mth.ceil(to);
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) {
+            double d = Math.sqrt(dx * dx + dz * dz);
+            if (d < from || d >= to) continue;
+            for (int dy = -1; dy <= 3; dy++) {
+                p.set(center.getX() + dx, center.getY() + dy, center.getZ() + dz);
+                if (!level.getBlockState(p).is(Blocks.SNOW)) continue;
+                level.removeBlock(p, false);
+                if (n++ % 3 != 0) continue;
+                double out = d < 0.5 ? 0 : 0.35 / d;
+                level.sendParticles(ParticleTypes.SNOWFLAKE, p.getX() + 0.5, p.getY() + 0.3, p.getZ() + 0.5, 0, dx * out, 0.22, dz * out, 1);
+                level.sendParticles(ParticleTypes.CLOUD, p.getX() + 0.5, p.getY() + 0.2, p.getZ() + 0.5, 0, dx * out, 0.05, dz * out, 0.6);
+            }
+        }
+        if (n > 0) level.playSound(null, center, SoundEvents.SNOW_BREAK, SoundSource.HOSTILE, 1.6f, 0.6f);
+        return n;
     }
 
     /** Кадры гибели: колено и кулак в пол, арка осыпается по камню, второе колено — и Страж рушится грудой камней. */

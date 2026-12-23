@@ -88,12 +88,12 @@ public class FocusForgeScreen extends AbstractContainerScreen<FocusForgeMenu> {
     @Override
     protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
         PaperUi.ribbon(g, font, title, 2, 2);
-        g.drawString(font, Component.translatable("gui.arcanum.forge.sigil"), 48, FocusForgeMenu.SIGIL_Y + 4, COL_INK, false);
-        g.drawString(font, Component.translatable("gui.arcanum.forge.crystal_slot"), 48, FocusForgeMenu.CRYSTAL_Y + 4, COL_INK, false);
+        PaperUi.fitted(g, font, Component.translatable("gui.arcanum.forge.sigil"), 47, FocusForgeMenu.SIGIL_Y + 4, 42, COL_INK, false);
+        PaperUi.fitted(g, font, Component.translatable("gui.arcanum.forge.crystal_slot"), 47, FocusForgeMenu.CRYSTAL_Y + 4, 42, COL_INK, false);
         var mods = SigilItem.mods(menu.sigil());
         Component now = mods.isEmpty() ? Component.translatable("gui.arcanum.forge.none") : SigilItem.modsLine(mods, SigilMath.MAX_MODS);
-        g.drawWordWrap(font, now, 8, 74, 82, COL_INK);
-        g.drawWordWrap(font, Component.translatable("gui.arcanum.forge.ether", (int) SigilMath.FORGE_ETHER), 8, 95, 80, COL_FADED);
+        PaperUi.block(g, font, now, 8, 72, 81, 28, COL_INK);
+        PaperUi.fitted(g, font, Component.translatable("gui.arcanum.forge.ether", (int) SigilMath.FORGE_ETHER), 8, 103, 81, COL_FADED, false);
         g.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, COL_INK, false);
         if (!menu.crystal().isEmpty() && EssenceCrystalItem.essenceOf(menu.crystal()) == null) {
             g.drawString(font, "?", 46, FocusForgeMenu.CRYSTAL_Y + 14, COL_FADED, false);

@@ -262,8 +262,16 @@ public final class MonocleHud {
         }
         boolean gauge = info.gauge >= 0f;
         int text = gauge ? 72 : 0;
-        for (Component c : info.lines) text = Math.max(text, mc.font.width(c));
-        int pw = text + 16, ph = 10 + info.lines.size() * 10 + (gauge ? 11 : 0);
+        // п. 4.120: справа от прицела места — полэкрана; длинная строка (ритуал, дистиллятор) переносится, а не уходит за край
+        int room = Math.max(96, w / 2 - 32 - 16 - 4);
+        List<net.minecraft.util.FormattedCharSequence> rows = new ArrayList<>();
+        int head = 0;
+        for (int i = 0; i < info.lines.size(); i++) {
+            rows.addAll(mc.font.split(info.lines.get(i), room));
+            if (i == 0) head = rows.size() - 1;
+        }
+        for (var c : rows) text = Math.max(text, mc.font.width(c));
+        int pw = text + 16, ph = 10 + rows.size() * 10 + (gauge ? 11 : 0);
         int x = w / 2 + 32, y = Math.max(4, Math.min(h / 2 - 10, h - 52 - ph));
         float in = UiMotion.ease(infoSince, 180);
         g.pose().pushPose();
@@ -274,11 +282,11 @@ public final class MonocleHud {
         RenderSystem.disableBlend();
         g.setColor(1f, 1f, 1f, 1f);
         int ty = y + 6;
-        for (int i = 0; i < info.lines.size(); i++) {
+        for (int i = 0; i < rows.size(); i++) {
             float a = Mth.clamp((Util.getMillis() - infoSince - i * 35) / (160f * UiMotion.slow), 0f, 1f);
-            if (a > 0.04f) g.drawString(mc.font, info.lines.get(i), x + 8, ty, UiShapes.alpha(0xFFFFFF, a), true);
+            if (a > 0.04f) g.drawString(mc.font, rows.get(i), x + 8, ty, UiShapes.alpha(0xFFFFFF, a), true);
             ty += 10;
-            if (i == 0 && gauge) {
+            if (i == head && gauge) {
                 GAUGE.to(info.gauge);
                 g.setColor(1f, 1f, 1f, in); // шкала проявляется вместе с плашкой
                 UiShapes.vial(g, x + 7, ty, pw - 14, GAUGE.value, info.color, 0f, 0);
@@ -409,7 +417,7 @@ public final class MonocleHud {
         // Трубка: эфир слева (выше базы — светлой жидкостью поверх), Скверна навстречу справа — видно, как её теснят.
         var warp = ClientHooks.knowledge.warp;
         int pw = Math.max(mc.font.width(text), 96) + 16;
-        Component mind = warp.total() <= 0 ? null : Component.translatable("hud.arcanum.warp", warp.total(), warp.temporary, warp.sticky, warp.permanent);
+        Component mind = warp.total() <= 0 ? null : warpLine(mc, warp.total(), warp.temporary, warp.sticky, warp.permanent, g.guiWidth() * 0.6f - 30);
         if (mind != null) pw = Math.max(pw, mc.font.width(mind) + 30);
         RenderSystem.enableBlend();
         g.blitSprite(ArcanumMod.rl("hud_plate"), 3, 3, pw, mind == null ? 28 : 41);
@@ -427,6 +435,20 @@ public final class MonocleHud {
             RenderSystem.disableBlend();
             g.drawString(mc.font, mind, 24, 30, 0xFFD0A8F8, true);
         }
+    }
+
+    /** Помутнение и из чего оно (п. 4.120): только то, что есть; не помещается — одно число, подробности есть в журнале. */
+    private static Component warpLine(Minecraft mc, int total, int temporary, int sticky, int permanent, float max) {
+        MutableComponent all = Component.translatable("hud.arcanum.warp", total), kinds = Component.empty();
+        int[] n = {temporary, sticky, permanent};
+        String[] key = {"temporary", "sticky", "permanent"};
+        for (int i = 0; i < n.length; i++) {
+            if (n[i] <= 0) continue;
+            if (!kinds.getSiblings().isEmpty()) kinds.append(" · ");
+            kinds.append(Component.translatable("hud.arcanum.warp." + key[i], n[i]));
+        }
+        Component full = all.copy().append(" (").append(kinds).append(")");
+        return mc.font.width(full) <= max ? full : all;
     }
 
     private static boolean auraShown(Minecraft mc) {

@@ -1,6 +1,7 @@
 package arcanum.boss;
 
 import arcanum.boss.logic.BossMath;
+import arcanum.core.Fx;
 import arcanum.core.Reg;
 import arcanum.underside.CorruptedOozeBlock;
 import net.minecraft.core.BlockPos;
@@ -10,7 +11,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -85,7 +85,7 @@ public class SlimeGlob extends ThrowableItemProjectile {
         super.onHitEntity(result);
         if (!(result.getEntity() instanceof LivingEntity e) || spared(e)) return;
         e.hurt(damageSources().mobProjectile(this, getOwner() instanceof LivingEntity o ? o : null), damage);
-        if (acid) e.addEffect(new MobEffectInstance(MobEffects.POISON, 60, 1));
+        if (acid) e.addEffect(Fx.hex(MobEffects.POISON, 60, 1));
     }
 
     @Override
@@ -96,7 +96,7 @@ public class SlimeGlob extends ThrowableItemProjectile {
         for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(position(), position()).inflate(BossMath.GLOB_SPLASH_RADIUS),
                 e -> e != direct && !spared(e) && e.isAlive())) {
             e.hurt(damageSources().mobProjectile(this, getOwner() instanceof LivingEntity o ? o : null), BossMath.GLOB_SPLASH);
-            if (acid) e.addEffect(new MobEffectInstance(MobEffects.POISON, 40, 0));
+            if (acid) e.addEffect(Fx.hex(MobEffects.POISON, 40, 0));
         }
         BlockPos at = BlockPos.containing(position().add(0, 0.2, 0));
         if (!CorruptedOozeBlock.place(level, at)) CorruptedOozeBlock.place(level, at.above());

@@ -158,6 +158,36 @@ public final class Fx {
     /** Радиус, в котором игроки видят отклик. */
     public static final double RANGE = 48;
 
+    /** Искра своего рисунка (п. 4.120): ванильные electric_spark и glow — крестики, вблизи крупные. size 1 — обычная. */
+    public static net.minecraft.core.particles.ColorParticleOption spark(int rgb, float size) {
+        return own(Reg.SPARK_FX.get(), rgb, size);
+    }
+
+    /** Мягкий светящийся огонёк (п. 4.120); с нулевой скоростью бродит, как светлячок. */
+    public static net.minecraft.core.particles.ColorParticleOption mote(int rgb, float size) {
+        return own(Reg.GLOW_FX.get(), rgb, size);
+    }
+
+    /**
+     * Эффект от удара босса или зверя (п. 4.120): значок есть, а клубов зелья нет — у самых глаз они закрывали пол-экрана
+     * посреди боя. Так же накладывает Тьму ванильный хранитель глубин.
+     */
+    public static net.minecraft.world.effect.MobEffectInstance hex(net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect> effect,
+                                                                   int ticks, int amplifier) {
+        return new net.minecraft.world.effect.MobEffectInstance(effect, ticks, amplifier, false, false, true);
+    }
+
+    /** Клуб дыма своего цвета (п. 4.120). */
+    public static net.minecraft.core.particles.ColorParticleOption puff(int rgb, float size) {
+        return own(Reg.PUFF_FX.get(), rgb, size);
+    }
+
+    private static net.minecraft.core.particles.ColorParticleOption own(
+            net.minecraft.core.particles.ParticleType<net.minecraft.core.particles.ColorParticleOption> type, int rgb, float size) {
+        int a = Math.max(13, Math.min(255, Math.round(size * 128f)));
+        return net.minecraft.core.particles.ColorParticleOption.create(type, a << 24 | rgb & 0xFFFFFF);
+    }
+
     /** Всем игрокам рядом — только тем, у кого есть канал мода (у ванильных клиентов и тестовых игроков его нет). */
     public static void send(ServerLevel level, Kind kind, Vec3 at, Vec3 dir, int rgb, float strength) {
         Net.WorldFx payload = new Net.WorldFx(kind.ordinal(), at.x, at.y, at.z, (float) dir.x, (float) dir.y, (float) dir.z, rgb & 0xFFFFFF, strength);

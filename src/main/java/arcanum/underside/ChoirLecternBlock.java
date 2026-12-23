@@ -3,7 +3,6 @@ package arcanum.underside;
 import arcanum.core.Reg;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ColorParticleOption;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
@@ -67,7 +66,7 @@ public class ChoirLecternBlock extends Block {
                     pos.getX() + 0.3 + r.nextDouble() * 0.4, pos.getY() + 1.0, pos.getZ() + 0.3 + r.nextDouble() * 0.4, 0, 0.02, 0);
         }
         if (r.nextInt(8) == 0) {
-            level.addParticle(ParticleTypes.END_ROD, pos.getX() + 0.5, pos.getY() + 1.1, pos.getZ() + 0.5, 0, 0.03, 0);
+            level.addParticle(ColorParticleOption.create(Reg.SPARK_FX.get(), 0xE6FFFFFF), pos.getX() + 0.5, pos.getY() + 1.1, pos.getZ() + 0.5, 0, 0.03, 0);
         }
     }
 

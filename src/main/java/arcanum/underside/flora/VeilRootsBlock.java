@@ -75,6 +75,6 @@ public class VeilRootsBlock extends Block {
     @Override
     public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
         if (!state.getValue(TIP) || random.nextInt(18) != 0) return;
-        level.addParticle(ParticleTypes.GLOW, pos.getX() + 0.5, pos.getY() + 0.3, pos.getZ() + 0.5, 0, -0.01, 0);
+        level.addParticle(arcanum.core.Fx.mote(0x7FD0FF, 0.8f), pos.getX() + 0.5, pos.getY() + 0.3, pos.getZ() + 0.5, 0, -0.01, 0);
     }
 }

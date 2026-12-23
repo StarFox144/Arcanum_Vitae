@@ -33,7 +33,6 @@ import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -333,7 +332,8 @@ public class ChoirSinger extends Monster implements ArenaBoss, Echo, BossStage.S
         if (e.getPersistentData().getLong(HUSHED) < until) e.getPersistentData().putLong(HUSHED, until);
         if (e instanceof ServerPlayer sp) sp.displayClientMessage(Component.translatable("message.arcanum.choir_hushed"), true);
         if (e.level() instanceof ServerLevel level) {
-            level.sendParticles(ParticleTypes.SCULK_SOUL, e.getX(), e.getY() + 1.2, e.getZ(), 6, 0.3, 0.4, 0.3, 0.02);
+            // п. 4.120: у ног, а не в глаза — души скалка вставали игроку во весь экран
+            level.sendParticles(Fx.puff(0x3E7884, 0.9f), e.getX(), e.getY() + 0.35, e.getZ(), 8, 0.45, 0.15, 0.45, 0.01);
         }
     }
 
@@ -344,16 +344,13 @@ public class ChoirSinger extends Monster implements ArenaBoss, Echo, BossStage.S
 
     // ---------- Полёт ----------
 
-    private double orbitRadius() {
-        return cathedral && !solo() ? BossMath.CATHEDRAL_ORBIT : BossMath.ORBIT_RADIUS;
-    }
-
-    /** Точка на круге над центром арены: фигуры — через 120°, круг за 30 сек, лёгкое покачивание. */
+    /** Точка на круге над центром арены (в Соборе — на овале вдоль нефа): фигуры — через 120°, круг за 30 сек, лёгкое покачивание. */
     public Vec3 orbitPoint(int tick) {
         double a = 2 * Math.PI * (tick % BossMath.ORBIT_TICKS) / BossMath.ORBIT_TICKS + voice().ordinal() * 2 * Math.PI / 3;
         Vec3 c = Vec3.atBottomCenterOf(home());
-        double r = orbitRadius();
-        return new Vec3(c.x + Math.cos(a) * r, c.y + BossMath.HOVER + Math.sin(tick * 0.08 + voice().ordinal()) * 0.3, c.z + Math.sin(a) * r);
+        boolean nave = cathedral && !solo();
+        double rx = nave ? BossMath.CATHEDRAL_ORBIT_X : BossMath.ORBIT_RADIUS, rz = nave ? BossMath.CATHEDRAL_ORBIT : BossMath.ORBIT_RADIUS;
+        return new Vec3(c.x + Math.cos(a) * rx, c.y + BossMath.HOVER + Math.sin(tick * 0.08 + voice().ordinal()) * 0.3, c.z + Math.sin(a) * rz);
     }
 
     @Override
@@ -398,7 +395,7 @@ public class ChoirSinger extends Monster implements ArenaBoss, Echo, BossStage.S
             double a = tickCount * 0.35;
             for (int k = 0; k < 2; k++) {
                 double b = a + Math.PI * k;
-                level().addParticle(ParticleTypes.END_ROD, getX() + Math.cos(b) * 1.1, getY() + 1.3 + Math.sin(tickCount * 0.2) * 0.6,
+                level().addParticle(ColorParticleOption.create(Reg.SPARK_FX.get(), 0xE6FFFFFF), getX() + Math.cos(b) * 1.1, getY() + 1.3 + Math.sin(tickCount * 0.2) * 0.6,
                         getZ() + Math.sin(b) * 1.1, 0, 0, 0);
             }
         }
@@ -475,7 +472,7 @@ public class ChoirSinger extends Monster implements ArenaBoss, Echo, BossStage.S
             if (members().size() >= 2) chorus(level);
         }
         if (voice() == Voice.SILENCER && tickCount % 10 == 0) {
-            level.sendParticles(ParticleTypes.SCULK_SOUL, getX(), getY() + 1.2, getZ(), 2, 0.4, 0.5, 0.4, 0.01);
+            level.sendParticles(Fx.puff(0x3E7884, 0.8f), getX(), getY() + 1.2, getZ(), 2, 0.4, 0.5, 0.4, 0.01);
         }
         if (cathedral && conductor() && tickCount % 20 == 0) tickIdle(level);
         if (cathedral && !solo() && conductor() && player != null) tickCathedral(level);
@@ -559,7 +556,7 @@ public class ChoirSinger extends Monster implements ArenaBoss, Echo, BossStage.S
             if (Math.abs(e.getY() - getY()) > 4 || !BossMath.inCone(e.getX() - getX(), e.getZ() - getZ(), yaw, BossMath.SHRIEK_RANGE, BossMath.SHRIEK_HALF_ANGLE)) continue;
             e.hurt(damageSources().indirectMagic(this, this), BossMath.SHRIEK_DAMAGE);
             e.knockback(1.2, Mth.sin(yaw * Mth.DEG_TO_RAD), -Mth.cos(yaw * Mth.DEG_TO_RAD));
-            e.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 60));
+            e.addEffect(Fx.hex(MobEffects.DARKNESS, 60, 0));
             hit++;
         }
         Vec3 dir = Vec3.directionFromRotation(10f, yaw).scale(BossMath.SHRIEK_RANGE);
@@ -595,8 +592,8 @@ public class ChoirSinger extends Monster implements ArenaBoss, Echo, BossStage.S
         int n = 0;
         for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(BossMath.LULLABY_RADIUS), this::foe)) {
             if (e.distanceTo(this) > BossMath.LULLABY_RADIUS) continue;
-            e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 80, 1));
-            e.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 80, 0));
+            e.addEffect(Fx.hex(MobEffects.MOVEMENT_SLOWDOWN, 80, 1));
+            e.addEffect(Fx.hex(MobEffects.WEAKNESS, 80, 0));
             n++;
         }
         Fx.send(level, Fx.Kind.CHORD, position(), voice().tint & 0xFFFFFF, 1.6f);
@@ -645,7 +642,7 @@ public class ChoirSinger extends Monster implements ArenaBoss, Echo, BossStage.S
 
     /** Видение (19.3: «подсказка в журнале через видение»): тошнота, строка в чате и запись «Песнь Хора». */
     public static void vision(ServerPlayer player) {
-        player.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 6 * 20));
+        player.addEffect(Fx.hex(MobEffects.CONFUSION, 6 * 20, 0));
         player.sendSystemMessage(Component.translatable("message.arcanum.choir_vision").withStyle(ChatFormatting.DARK_PURPLE, ChatFormatting.ITALIC));
         ResearchLogic.grant(player, SONG);
     }
@@ -743,7 +740,7 @@ public class ChoirSinger extends Monster implements ArenaBoss, Echo, BossStage.S
             int left = p.fallAt() - tickCount;
             if (left > 0) {
                 if (left % 5 == 0) Fx.send(level, Fx.Kind.AIM, p.at().add(0, 0.02, 0), Vec3.ZERO, color, (float) BossMath.PILLAR_RADIUS);
-                if (left % 3 == 0) level.sendParticles(ParticleTypes.SCULK_SOUL, p.at().x, p.at().y + 0.2, p.at().z, 2, 0.5, 0.05, 0.5, 0.02);
+                if (left % 3 == 0) level.sendParticles(Fx.puff(0x3E7884, 0.8f), p.at().x, p.at().y + 0.2, p.at().z, 2, 0.5, 0.05, 0.5, 0.02);
                 continue;
             }
             it.remove();
@@ -798,7 +795,7 @@ public class ChoirSinger extends Monster implements ArenaBoss, Echo, BossStage.S
             away = away.lengthSqr() < 1e-4 ? Vec3.ZERO : away.normalize();
             e.setDeltaMovement(e.getDeltaMovement().add(away.x * 1.1, 0.45, away.z * 1.1));
             e.hurtMarked = true;
-            e.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 60));
+            e.addEffect(Fx.hex(MobEffects.DARKNESS, 60, 0));
             Fx.send(level, Fx.Kind.RAY, eye, e.getEyePosition().subtract(eye), color, 0.9f); // звук бьёт лучом в того, кого видно
             hit++;
         }
@@ -1081,7 +1078,7 @@ public class ChoirSinger extends Monster implements ArenaBoss, Echo, BossStage.S
             if (!BossMath.tollHits(d.horizontalDistance(), tollRadius) || d.y < -1.5) continue;
             e.hurt(damageSources().indirectMagic(this, this), BossMath.TOLL_DAMAGE);
             hush(e, BossMath.TOLL_HUSH);
-            e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 1));
+            e.addEffect(Fx.hex(MobEffects.MOVEMENT_SLOWDOWN, 60, 1));
             Vec3 out = d.horizontalDistanceSqr() > 1e-4 ? d.multiply(1, 0, 1).normalize() : new Vec3(1, 0, 0);
             e.setDeltaMovement(out.x * 0.9, 0.45, out.z * 0.9);
             e.hurtMarked = true;
@@ -1161,7 +1158,7 @@ public class ChoirSinger extends Monster implements ArenaBoss, Echo, BossStage.S
         if (source.is(DamageTypeTags.IS_FALL) || source.is(DamageTypeTags.IS_DROWNING)) return false;
         if (shielded() && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
             if (level() instanceof ServerLevel level) {
-                level.sendParticles(ParticleTypes.END_ROD, getX(), getY() + 1.3, getZ(), 6, 0.5, 0.6, 0.5, 0.05);
+                level.sendParticles(ColorParticleOption.create(Reg.SPARK_FX.get(), 0xE6FFFFFF), getX(), getY() + 1.3, getZ(), 6, 0.5, 0.6, 0.5, 0.05);
                 level.playSound(null, blockPosition(), SoundEvents.AMETHYST_BLOCK_HIT, SoundSource.HOSTILE, 1.2f, 1.6f);
             }
             return false;

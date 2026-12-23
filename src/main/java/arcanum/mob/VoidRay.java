@@ -189,7 +189,7 @@ public class VoidRay extends FlyingMob implements GeoEntity {
     public boolean ram(LivingEntity target) {
         boolean hit = target.hurt(damageSources().mobAttack(this), RAM_DAMAGE);
         if (hit) {
-            target.addEffect(new MobEffectInstance(MobEffects.DARKNESS, DARKNESS_TICKS, 0), this);
+            target.addEffect(Fx.hex(MobEffects.DARKNESS, DARKNESS_TICKS, 0), this);
             Vec3 push = getDeltaMovement().multiply(1, 0, 1);
             if (push.lengthSqr() > 1e-4) target.knockback(0.8, -push.x, -push.z);
             if (level() instanceof ServerLevel level) Fx.send(level, Fx.Kind.BURST, target.getBoundingBox().getCenter(), SPOT, 0.9f);

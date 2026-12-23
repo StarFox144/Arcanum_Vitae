@@ -2,6 +2,7 @@ package arcanum.compat.jei;
 
 import arcanum.client.ClientHooks;
 import arcanum.client.EssenceChips;
+import arcanum.client.PaperUi;
 import arcanum.core.Reg;
 import arcanum.research.PlayerKnowledge;
 import arcanum.research.ResearchEntry;
@@ -95,7 +96,7 @@ final class RunicCategory implements IRecipeCategory<RecipeHolder<RunicRecipe>> 
         r.research().ifPresent(id -> {
             boolean done = k.isDone(id);
             Component line = Component.translatable(done ? "jei.arcanum.research_done" : "jei.arcanum.research_needed", researchName(id));
-            g.drawString(font, font.plainSubstrByWidth(line.getString(), W), 0, H - 9, done ? 0xFF3A7A36 : 0xFF9A3B2E, false);
+            PaperUi.fitted(g, font, line, 0, H - 9, W, done ? 0xFF3A7A36 : 0xFF9A3B2E, false);
         });
     }
 

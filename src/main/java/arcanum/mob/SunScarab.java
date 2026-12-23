@@ -14,7 +14,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.AgeableMob;
 import net.minecraft.world.entity.EntityType;
@@ -207,7 +206,7 @@ public class SunScarab extends WildAnimal implements BossAnims.Posed {
         for (Player p : level().getEntitiesOfClass(Player.class, getBoundingBox().inflate(FLARE_RADIUS),
                 p -> p.isAlive() && !p.isSpectator() && !p.isCreative() && p.distanceToSqr(this) <= FLARE_RADIUS * FLARE_RADIUS)) {
             if (!looksAt(p, eye)) continue;
-            p.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, BLIND_TICKS, 0), this);
+            p.addEffect(Fx.hex(MobEffects.BLINDNESS, BLIND_TICKS, 0), this);
             blinded++;
         }
         if (level() instanceof ServerLevel server) {

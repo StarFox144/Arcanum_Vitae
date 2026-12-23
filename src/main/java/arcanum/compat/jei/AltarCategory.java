@@ -2,6 +2,7 @@ package arcanum.compat.jei;
 
 import arcanum.client.ClientHooks;
 import arcanum.client.EssenceChips;
+import arcanum.client.PaperUi;
 import arcanum.core.Reg;
 import arcanum.research.PlayerKnowledge;
 import arcanum.research.ResearchEntry;
@@ -32,9 +33,11 @@ import java.util.Map;
  * под ними — эссенции, сложность и нужная запись журнала.
  */
 final class AltarCategory implements IRecipeCategory<RecipeHolder<AltarRecipe>> {
-    private static final int W = 160, H = 104;
+    private static final int W = 176, H = 110;
     private static final int CX = 40, CY = 36, RADIUS = 30;
-    private static final int CHIPS_Y = 78, PER_ROW = 4, CHIP_W = 38;
+    private static final int CHIPS_Y = 80, PER_ROW = 4, CHIP_W = 42;
+    /** Правая колонка: сложность и действие ритуала под результатом. */
+    private static final int TEXT_X = 86, TEXT_W = W - TEXT_X;
     private static final int INK = 0xFF404040;
 
     private final IDrawable icon;
@@ -81,7 +84,8 @@ final class AltarCategory implements IRecipeCategory<RecipeHolder<AltarRecipe>> 
             int y = CY - 8 + (int) Math.round(Math.sin(a) * RADIUS);
             builder.addSlot(RecipeIngredientRole.INPUT, x, y).addIngredients(r.components().get(i)).setStandardSlotBackground();
         }
-        builder.addSlot(RecipeIngredientRole.OUTPUT, W - 22, CY - 8).addItemStacks(r.examples()).setOutputSlotBackground();
+        // у ритуала-действия (Очищение, Великий ритуал) предмета нет — пустого гнезда тоже
+        if (!r.examples().isEmpty()) builder.addSlot(RecipeIngredientRole.OUTPUT, W - 22, CY - 18).addItemStacks(r.examples()).setOutputSlotBackground();
     }
 
     @Override
@@ -90,22 +94,13 @@ final class AltarCategory implements IRecipeCategory<RecipeHolder<AltarRecipe>> 
         Font font = mc.font;
         PlayerKnowledge k = ClientHooks.knowledge;
         AltarRecipe r = holder.value();
-        arrow.draw(g, W - 50, CY - 8);
-        g.drawString(font, Component.translatable("gui.arcanum.altar.difficulty", r.difficulty()), W - 58, CY + 12, INK, false);
-        if (r.discharge()) {
-            int ly = CY + 22;
-            for (var line : font.split(Component.translatable("gui.arcanum.altar.discharge"), 58)) {
-                g.drawString(font, line, W - 58, ly, 0xFF6A2A7A, false);
-                ly += 9;
-            }
-        }
+        if (!r.examples().isEmpty()) arrow.draw(g, W - 54, CY - 18);
+        PaperUi.fitted(g, font, Component.translatable("gui.arcanum.altar.difficulty", r.difficulty()), TEXT_X, CY + 7, TEXT_W, INK, false);
+        int ty = CY + 18, th = CHIPS_Y - 2 - ty;
+        if (r.discharge()) PaperUi.block(g, font, Component.translatable("gui.arcanum.altar.discharge"), TEXT_X, ty, TEXT_W, th, 0xFF6A2A7A);
         if (r.effect().isPresent()) {
-            int ly = CY + 22;
             var text = Component.translatable("gui.arcanum.altar.effect", Component.translatable(arcanum.ritual.RitualEffects.translationKey(r.effect().get())));
-            for (var line : font.split(text, 58)) {
-                g.drawString(font, line, W - 58, ly, 0xFF2A6A3A, false);
-                ly += 9;
-            }
+            PaperUi.block(g, font, text, TEXT_X, ty, TEXT_W, th, 0xFF2A6A3A);
         }
         List<Map.Entry<ResourceLocation, Integer>> list = r.essences().sorted();
         for (int i = 0; i < list.size(); i++) {
@@ -115,7 +110,7 @@ final class AltarCategory implements IRecipeCategory<RecipeHolder<AltarRecipe>> 
         r.research().ifPresent(id -> {
             boolean done = k.isDone(id);
             Component line = Component.translatable(done ? "jei.arcanum.research_done" : "jei.arcanum.research_needed", researchName(id));
-            g.drawString(font, font.plainSubstrByWidth(line.getString(), W), 0, H - 9, done ? 0xFF3A7A36 : 0xFF9A3B2E, false);
+            PaperUi.fitted(g, font, line, 0, H - 9, W, done ? 0xFF3A7A36 : 0xFF9A3B2E, false);
         });
     }
 

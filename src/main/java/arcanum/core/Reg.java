@@ -984,7 +984,7 @@ public final class Reg {
     public static final DeferredBlock<arcanum.world.ores.GlowingOreBlock> LUMINITE_ORE = BLOCKS.register("luminite_ore",
             () -> new arcanum.world.ores.GlowingOreBlock(net.minecraft.util.valueproviders.UniformInt.of(2, 5),
                     BlockBehaviour.Properties.ofFullCopy(Blocks.END_STONE).strength(3.2f, 9f).lightLevel(s -> 7).mapColor(MapColor.COLOR_CYAN),
-                    () -> net.minecraft.core.particles.ParticleTypes.GLOW, arcanum.world.ores.GlowingOreBlock.Mode.ALWAYS, 5));
+                    () -> Fx.mote(0x7FFFD8, 0.8f), arcanum.world.ores.GlowingOreBlock.Mode.ALWAYS, 5));
     public static final DeferredBlock<Block> PRISMATITE_ORE = BLOCKS.register("prismatite_ore",
             () -> new net.minecraft.world.level.block.DropExperienceBlock(net.minecraft.util.valueproviders.UniformInt.of(3, 6),
                     BlockBehaviour.Properties.ofFullCopy(Blocks.END_STONE).strength(3.4f, 9f).lightLevel(s -> 3)));
@@ -993,14 +993,14 @@ public final class Reg {
     public static final DeferredBlock<arcanum.world.ores.GlowingOreBlock> STORM_QUARTZ_ORE = BLOCKS.register("storm_quartz_ore",
             () -> new arcanum.world.ores.GlowingOreBlock(net.minecraft.util.valueproviders.UniformInt.of(2, 5),
                     BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_ORE).strength(3.2f, 3f),
-                    () -> net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK, arcanum.world.ores.GlowingOreBlock.Mode.STORM, 2));
+                    () -> Fx.spark(0xBFE4FF, 1f), arcanum.world.ores.GlowingOreBlock.Mode.STORM, 2));
     public static final DeferredBlock<arcanum.world.ores.BlightglassClusterBlock> BLIGHTGLASS_CLUSTER = BLOCKS.register("blightglass_cluster",
             () -> new arcanum.world.ores.BlightglassClusterBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.AMETHYST_CLUSTER)
                     .mapColor(MapColor.COLOR_PURPLE).lightLevel(s -> 4)));
     public static final DeferredBlock<arcanum.world.ores.GlowingOreBlock> LUMINITE_BLOCK = BLOCKS.register("luminite_block",
             () -> new arcanum.world.ores.GlowingOreBlock(net.minecraft.util.valueproviders.ConstantInt.ZERO,
                     BlockBehaviour.Properties.ofFullCopy(Blocks.AMETHYST_BLOCK).mapColor(MapColor.COLOR_CYAN).lightLevel(s -> 15),
-                    () -> net.minecraft.core.particles.ParticleTypes.GLOW, arcanum.world.ores.GlowingOreBlock.Mode.ALWAYS, 4));
+                    () -> Fx.mote(0x7FFFD8, 0.8f), arcanum.world.ores.GlowingOreBlock.Mode.ALWAYS, 4));
     public static final DeferredBlock<Block> PRISMATITE_BLOCK = BLOCKS.register("prismatite_block",
             () -> new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.AMETHYST_BLOCK).mapColor(MapColor.COLOR_PINK).lightLevel(s -> 6)));
     public static final DeferredBlock<Block> ASH_IRON_BLOCK = BLOCKS.register("ash_iron_block",
@@ -1008,7 +1008,7 @@ public final class Reg {
     public static final DeferredBlock<arcanum.world.ores.GlowingOreBlock> STORM_QUARTZ_BLOCK = BLOCKS.register("storm_quartz_block",
             () -> new arcanum.world.ores.GlowingOreBlock(net.minecraft.util.valueproviders.ConstantInt.ZERO,
                     BlockBehaviour.Properties.ofFullCopy(Blocks.QUARTZ_BLOCK).mapColor(MapColor.COLOR_LIGHT_BLUE),
-                    () -> net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK, arcanum.world.ores.GlowingOreBlock.Mode.STORM, 2));
+                    () -> Fx.spark(0xBFE4FF, 1f), arcanum.world.ores.GlowingOreBlock.Mode.STORM, 2));
     public static final DeferredBlock<Block> BLIGHTGLASS_BLOCK = BLOCKS.register("blightglass_block",
             () -> new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.AMETHYST_BLOCK).mapColor(MapColor.COLOR_PURPLE).lightLevel(s -> 4)));
     public static final DeferredItem<BlockItem> LUMINITE_ORE_ITEM = ITEMS.registerSimpleBlockItem(LUMINITE_ORE);

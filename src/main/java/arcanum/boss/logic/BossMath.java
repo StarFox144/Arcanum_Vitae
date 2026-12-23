@@ -462,7 +462,9 @@ public final class BossMath {
     // ---------- п. 4.85: песни голосов, ноты-снаряды, хорал, Собор ----------
 
     /** В Соборе Хор кружит шире — над серединой нефа. */
-    public static final double CATHEDRAL_ORBIT = 6.5;
+    public static final double CATHEDRAL_ORBIT = 8;
+    /** …и вытянут вдоль него (п. 4.120): по кругу голоса пролетали сквозь колонны. Просвет между ними — 5,5 от оси, крыло — 1,9. */
+    public static final double CATHEDRAL_ORBIT_X = 3.5, CATHEDRAL_CLEAR = 5.5, CHOIR_WING = 1.9;
     /** Нота: 0.42 блока за тик, доворачивает к цели, живёт 5 сек; отбитая ударом — бьёт голос вдвое. */
     public static final double NOTE_SPEED = 0.42, NOTE_TURN = 0.1;
     public static final int NOTE_LIFE = 100;
