@@ -1,0 +1,17 @@
+{
+  "kind": "hunt",
+  "target": "minecraft:skeleton",
+  "count": 8,
+  "weight": 12,
+  "rewards": [
+    {
+      "id": "minecraft:emerald",
+      "count": 4
+    },
+    {
+      "id": "arcanum:insight_dust",
+      "count": 1
+    }
+  ],
+  "observation": 1
+}

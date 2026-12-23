@@ -1,0 +1,7 @@
+{
+  "values": {
+    "arcanum:alchemist": {
+      "loot_table": "arcanum:gameplay/hero_of_the_village/alchemist_gift"
+    }
+  }
+}

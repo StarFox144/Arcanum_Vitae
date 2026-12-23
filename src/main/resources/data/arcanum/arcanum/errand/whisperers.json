@@ -1,0 +1,18 @@
+{
+  "kind": "hunt",
+  "target": "arcanum:whisperer",
+  "count": 2,
+  "weight": 8,
+  "renown": 2,
+  "rewards": [
+    {
+      "id": "minecraft:emerald",
+      "count": 8
+    },
+    {
+      "id": "arcanum:clear_mind_draught",
+      "count": 1
+    }
+  ],
+  "theory": 2
+}

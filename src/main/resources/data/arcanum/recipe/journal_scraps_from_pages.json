@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "group": "journal_scraps",
+  "ingredients": [
+    {
+      "item": "arcanum:living_page"
+    },
+    {
+      "item": "arcanum:living_page"
+    },
+    {
+      "item": "minecraft:ink_sac"
+    },
+    {
+      "item": "minecraft:feather"
+    }
+  ],
+  "result": {
+    "id": "arcanum:journal_scraps",
+    "count": 1
+  }
+}

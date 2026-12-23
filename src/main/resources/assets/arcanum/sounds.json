@@ -1370,5 +1370,95 @@
     "sounds": [
       "arcanum:sfx/familiar/release1"
     ]
+  },
+  "block.tower_heart.wake": {
+    "subtitle": "subtitles.arcanum.block.tower_heart.wake",
+    "sounds": [
+      "arcanum:sfx/block/tower_heart_wake1"
+    ]
+  },
+  "block.tower_heart.hum": {
+    "subtitle": "subtitles.arcanum.block.tower_heart.hum",
+    "sounds": [
+      "arcanum:sfx/block/tower_heart_hum1",
+      "arcanum:sfx/block/tower_heart_hum2"
+    ]
+  },
+  "entity.wandering_arcanist.ambient": {
+    "subtitle": "subtitles.arcanum.entity.wandering_arcanist.ambient",
+    "sounds": [
+      "arcanum:sfx/entity/wandering_arcanist_ambient1",
+      "arcanum:sfx/entity/wandering_arcanist_ambient2",
+      "arcanum:sfx/entity/wandering_arcanist_ambient3",
+      "arcanum:sfx/entity/wandering_arcanist_ambient4"
+    ]
+  },
+  "entity.wandering_arcanist.yes": {
+    "subtitle": "subtitles.arcanum.entity.wandering_arcanist.yes",
+    "sounds": [
+      "arcanum:sfx/entity/wandering_arcanist_yes1",
+      "arcanum:sfx/entity/wandering_arcanist_yes2",
+      "arcanum:sfx/entity/wandering_arcanist_yes3"
+    ]
+  },
+  "entity.wandering_arcanist.no": {
+    "subtitle": "subtitles.arcanum.entity.wandering_arcanist.no",
+    "sounds": [
+      "arcanum:sfx/entity/wandering_arcanist_no1",
+      "arcanum:sfx/entity/wandering_arcanist_no2",
+      "arcanum:sfx/entity/wandering_arcanist_no3"
+    ]
+  },
+  "entity.wandering_arcanist.hurt": {
+    "subtitle": "subtitles.arcanum.entity.wandering_arcanist.hurt",
+    "sounds": [
+      "arcanum:sfx/entity/wandering_arcanist_hurt1",
+      "arcanum:sfx/entity/wandering_arcanist_hurt2"
+    ]
+  },
+  "entity.wandering_arcanist.blink": {
+    "subtitle": "subtitles.arcanum.entity.wandering_arcanist.blink",
+    "sounds": [
+      "arcanum:sfx/entity/wandering_arcanist_blink1",
+      "arcanum:sfx/entity/wandering_arcanist_blink2"
+    ]
+  },
+  "entity.living_tome.ambient": {
+    "subtitle": "subtitles.arcanum.entity.living_tome.ambient",
+    "sounds": [
+      "arcanum:sfx/entity/living_tome_ambient1",
+      "arcanum:sfx/entity/living_tome_ambient2",
+      "arcanum:sfx/entity/living_tome_ambient3"
+    ]
+  },
+  "entity.living_tome.page": {
+    "subtitle": "subtitles.arcanum.entity.living_tome.page",
+    "sounds": [
+      "arcanum:sfx/entity/living_tome_page1",
+      "arcanum:sfx/entity/living_tome_page2",
+      "arcanum:sfx/entity/living_tome_page3"
+    ]
+  },
+  "entity.living_tome.bite": {
+    "subtitle": "subtitles.arcanum.entity.living_tome.bite",
+    "sounds": [
+      "arcanum:sfx/entity/living_tome_bite1",
+      "arcanum:sfx/entity/living_tome_bite2",
+      "arcanum:sfx/entity/living_tome_bite3"
+    ]
+  },
+  "entity.living_tome.hurt": {
+    "subtitle": "subtitles.arcanum.entity.living_tome.hurt",
+    "sounds": [
+      "arcanum:sfx/entity/living_tome_hurt1",
+      "arcanum:sfx/entity/living_tome_hurt2",
+      "arcanum:sfx/entity/living_tome_hurt3"
+    ]
+  },
+  "entity.living_tome.death": {
+    "subtitle": "subtitles.arcanum.entity.living_tome.death",
+    "sounds": [
+      "arcanum:sfx/entity/living_tome_death1"
+    ]
   }
 }

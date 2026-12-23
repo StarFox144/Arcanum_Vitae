@@ -1,0 +1,19 @@
+{
+  "kind": "bring",
+  "target": "arcanum:prismatite",
+  "count": 3,
+  "weight": 9,
+  "renown": 5,
+  "research": "arcanum:underside/underside",
+  "rewards": [
+    {
+      "id": "minecraft:emerald",
+      "count": 12
+    },
+    {
+      "id": "arcanum:ether_steel_ingot",
+      "count": 1
+    }
+  ],
+  "theory": 3
+}

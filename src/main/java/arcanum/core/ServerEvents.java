@@ -54,6 +54,7 @@ public final class ServerEvents {
         event.addListener(Compositions.INSTANCE);
         event.addListener(ResearchManager.INSTANCE);
         event.addListener(AuraBiomes.INSTANCE);
+        event.addListener(arcanum.tower.errand.ErrandManager.INSTANCE);
     }
 
     @SubscribeEvent

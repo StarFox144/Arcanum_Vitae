@@ -1,0 +1,17 @@
+{
+  "kind": "bring",
+  "target": "arcanum:night_bloom",
+  "count": 4,
+  "weight": 10,
+  "rewards": [
+    {
+      "id": "minecraft:emerald",
+      "count": 4
+    },
+    {
+      "id": "arcanum:quicksilver",
+      "count": 2
+    }
+  ],
+  "observation": 1
+}

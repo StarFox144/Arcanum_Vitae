@@ -1,0 +1,19 @@
+{
+  "kind": "hunt",
+  "target": "arcanum:ash_revenant",
+  "count": 2,
+  "weight": 8,
+  "renown": 5,
+  "research": "arcanum:underside/underside",
+  "rewards": [
+    {
+      "id": "minecraft:emerald",
+      "count": 14
+    },
+    {
+      "id": "minecraft:diamond",
+      "count": 2
+    }
+  ],
+  "observation": 3
+}

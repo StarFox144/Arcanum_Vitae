@@ -1,0 +1,17 @@
+{
+  "kind": "hunt",
+  "target": "arcanum:living_tome",
+  "count": 3,
+  "weight": 9,
+  "rewards": [
+    {
+      "id": "minecraft:emerald",
+      "count": 6
+    },
+    {
+      "id": "minecraft:experience_bottle",
+      "count": 4
+    }
+  ],
+  "theory": 1
+}

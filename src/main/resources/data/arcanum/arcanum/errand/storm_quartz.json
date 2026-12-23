@@ -1,0 +1,18 @@
+{
+  "kind": "bring",
+  "target": "arcanum:storm_quartz",
+  "count": 3,
+  "weight": 8,
+  "renown": 2,
+  "rewards": [
+    {
+      "id": "minecraft:emerald",
+      "count": 8
+    },
+    {
+      "id": "arcanum:insight_dust",
+      "count": 2
+    }
+  ],
+  "theory": 2
+}

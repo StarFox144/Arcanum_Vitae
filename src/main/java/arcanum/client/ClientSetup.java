@@ -177,6 +177,10 @@ public final class ClientSetup {
         event.registerEntityRenderer(Reg.MIRE_LURKER.get(), ctx -> new BossGeoRenderer<arcanum.mob.MireLurker>(ctx, "mire_lurker", "mire_lurker", 1f, 0.8f)
                 .textures("mire_lurker", "mire_lurker_bog").translucent(e -> -1).minLight(6).jitter(0.1f));
         // Звери дальних земель (п. 4.102): шар скарабея виден всегда (ночью он под ним тлеет); рысь под пеленой почти прозрачна
+        event.registerEntityRenderer(Reg.WANDERING_ARCANIST.get(), ctx -> new BossGeoRenderer<arcanum.mob.WanderingArcanist>(ctx, "wandering_arcanist", "wandering_arcanist", 1f, 0.45f)
+                .textures("wandering_arcanist", "wandering_arcanist_ochre"));
+        event.registerEntityRenderer(Reg.LIVING_TOME.get(), ctx -> new BossGeoRenderer<arcanum.mob.LivingTome>(ctx, "living_tome", "living_tome", 1f, 0.3f)
+                .textures("living_tome", "living_tome_teal").bank(14f).jitter(0.06f));
         event.registerEntityRenderer(Reg.HONEY_BRUIN.get(), ctx -> new BossGeoRenderer<arcanum.mob.HoneyBruin>(ctx, "honey_bruin", "honey_bruin", 1f, 0.9f)
                 .textures("honey_bruin", "honey_bruin_dark", "honey_bruin_pale").jitter(0.08f));
         event.registerEntityRenderer(Reg.SUN_SCARAB.get(), ctx -> new BossGeoRenderer<arcanum.mob.SunScarab>(ctx, "sun_scarab", "sun_scarab", 1f, 0.6f)

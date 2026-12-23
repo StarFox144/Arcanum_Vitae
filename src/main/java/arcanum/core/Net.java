@@ -281,6 +281,32 @@ public final class Net {
         }
     }
 
+    /** S→C: разговор с арканистом (п. 4.123) — открыть экран или обновить уже открытый. */
+    public record ArcanistTalk(int entity, int renown, java.util.List<arcanum.tower.errand.Errands.View> errands) implements CustomPacketPayload {
+        public static final Type<ArcanistTalk> TYPE = id("arcanist_talk");
+        public static final StreamCodec<net.minecraft.network.RegistryFriendlyByteBuf, ArcanistTalk> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, ArcanistTalk::entity, ByteBufCodecs.VAR_INT, ArcanistTalk::renown,
+                arcanum.tower.errand.Errands.View.LIST, ArcanistTalk::errands, ArcanistTalk::new);
+
+        @Override
+        public Type<ArcanistTalk> type() {
+            return TYPE;
+        }
+    }
+
+    /** C→S: ответ арканисту — торговля, взять, сдать, бросить поручение, попрощаться (Errands.TRADE…CLOSE). */
+    public record ArcanistAction(int entity, int action, ResourceLocation errand) implements CustomPacketPayload {
+        public static final Type<ArcanistAction> TYPE = id("arcanist_action");
+        public static final StreamCodec<ByteBuf, ArcanistAction> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, ArcanistAction::entity, ByteBufCodecs.VAR_INT, ArcanistAction::action,
+                ResourceLocation.STREAM_CODEC, ArcanistAction::errand, ArcanistAction::new);
+
+        @Override
+        public Type<ArcanistAction> type() {
+            return TYPE;
+        }
+    }
+
     // ---------- Регистрация ----------
 
     public static void register(RegisterPayloadHandlersEvent event) {
@@ -306,6 +332,10 @@ public final class Net {
             if (ctx.player() instanceof ServerPlayer sp) arcanum.weave.Weaving.action(sp, p.action(), p.table(), p.entry(), p.placed());
         }));
 
+        r.playToClient(ArcanistTalk.TYPE, ArcanistTalk.CODEC, (p, ctx) -> ctx.enqueueWork(() -> arcanum.client.ArcanistScreen.onTalk(p)));
+        r.playToServer(ArcanistAction.TYPE, ArcanistAction.CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
+            if (ctx.player() instanceof ServerPlayer sp) arcanum.tower.errand.Errands.onAction(sp, p.entity(), p.action(), p.errand());
+        }));
         r.playToServer(FamiliarOrder.TYPE, FamiliarOrder.CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
             if (ctx.player() instanceof ServerPlayer sp) arcanum.familiar.Familiars.onCard(sp, p.entity(), p.action());
         }));

@@ -1136,7 +1136,7 @@ class DataTest {
                 models++;
             }
         }
-        assertEquals(38, models, "исходников существ на GeckoLib (семь тел голема — п. 4.113, боссы, порченые мобы — п. 4.54, существа мира — п. 4.75, три дочери Матери — п. 4.83, три голоса Хора — п. 4.85, привратник — п. 4.86, пузырь и щупальце Матери — п. 4.88, пять обитателей Изнанки — п. 4.101, пять зверей дальних земель — п. 4.102)");
+        assertEquals(40, models, "исходников существ на GeckoLib (арканист и живой том — п. 4.123, семь тел голема — п. 4.113, боссы, порченые мобы — п. 4.54, существа мира — п. 4.75, три дочери Матери — п. 4.83, три голоса Хора — п. 4.85, привратник — п. 4.86, пузырь и щупальце Матери — п. 4.88, пять обитателей Изнанки — п. 4.101, пять зверей дальних земель — п. 4.102)");
     }
 
     /**
@@ -1245,6 +1245,9 @@ class DataTest {
                 "frost_stag", new String[]{"frost_stag", "frost_stag_dusk"},
                 "mist_heron", new String[]{"mist_heron", "mist_heron_slate"},
                 "moon_lynx", new String[]{"moon_lynx", "moon_lynx_shadow"},
+                // башня мага (п. 4.123)
+                "wandering_arcanist", new String[]{"wandering_arcanist", "wandering_arcanist_ochre"},
+                "living_tome", new String[]{"living_tome", "living_tome_teal"},
                 // големы (п. 4.113): тело и текстура — по материалу
                 "golem_straw", new String[]{"golem_straw"}, "golem_clay", new String[]{"golem_clay"}, "golem_wood", new String[]{"golem_wood"},
                 "golem_stone", new String[]{"golem_stone"}, "golem_iron", new String[]{"golem_iron"},

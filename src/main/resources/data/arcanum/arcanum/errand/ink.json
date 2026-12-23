@@ -1,0 +1,17 @@
+{
+  "kind": "bring",
+  "target": "minecraft:ink_sac",
+  "count": 6,
+  "weight": 10,
+  "rewards": [
+    {
+      "id": "minecraft:emerald",
+      "count": 3
+    },
+    {
+      "id": "arcanum:parchment",
+      "count": 4
+    }
+  ],
+  "observation": 1
+}

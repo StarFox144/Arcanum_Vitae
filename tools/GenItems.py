@@ -1301,6 +1301,24 @@ def parchment():
     return dict(objs=[O(slab(poly2(pts), 0.25, 0.08), m), curl, wax], dots=marks(text, 10, 9, {"a": 0x6A4E34}))
 
 
+@icon("living_page")
+def living_page():
+    """Живая страница: лист изогнут волной, угол загнут внутрь, строки светятся золотом, внизу оборванный корешок."""
+    ink = ramp(0x8A5A1A, 0xC88A28, 0xF0B840, 0xFFDC70, 0xFFF2B0, 0xFFFFE8)
+    old = (0x2A160C, 0x5A3820, 0x80583A, 0xA47C54, 0xC4A074, 0xE2C89A)
+
+    def fn(q, v, n):
+        rows = np.zeros(len(q), bool)
+        for i, y in enumerate((3.4, 1.7, 0.0, -1.7)):
+            rows |= (np.abs(q[:, 1] - y - 0.25 * np.sin(q[:, 0] * 0.9)) < 0.3) & (q[:, 0] > -3.1 + 0.7 * (i % 2)) & (q[:, 0] < 3.2 - 1.1 * (i % 3)) & (np.sin(q[:, 0] * 2.3 + i * 2.1) > -0.7)
+        return np.where(rows, 0.7, v - 0.1 + 0.07 * wave(q, 0.8, 1.5)), np.where(rows, 1, 0)
+    pts = [(-4.4, 6.2), (-1.8, 6.6), (0.8, 6.1), (3.0, 6.4), (4.7, 4.4), (4.4, 1.2), (4.9, -2.0), (4.3, -5.6), (3.0, -5.0), (2.2, -6.2), (0.9, -5.2), (-0.4, -6.3), (-1.6, -5.4), (-2.9, -6.2), (-4.2, -5.4), (-4.9, -1.8), (-4.3, 1.8)]
+    flat = slab(poly2(pts), 0.28, 0.08)
+    sheet = O(lambda p: flat(np.stack([p[:, 0], p[:, 1], p[:, 2] - 0.75 * np.sin(p[:, 1] * 0.55 + 0.6) - 0.05 * p[:, 0] ** 2], axis=1)) * 0.75, Mat(old, ink, spec=0.04, amb=0.34, fn=fn))
+    curl = O(cap((2.7, 6.1, 1.2), (4.7, 3.9, 1.3), 0.75, 0.55), Mat(PAPER, spec=0.08, amb=0.26))
+    return dict(objs=[sheet, curl], tilt=(0, 0, -14))
+
+
 @icon("brood_seed")
 def brood_seed():
     """Зародыш: розовое яйцо-икринка, внутри свернулся детёныш."""

@@ -331,7 +331,12 @@ public final class Reg {
             "ui.open",
             // фамильяры (п. 4.121)
             "familiar.bond", "familiar.level", "familiar.order", "familiar.store", "familiar.release",
-            "entity.moon_lynx.purr"))
+            "entity.moon_lynx.purr",
+            // башня мага и арканист (п. 4.123)
+            "block.tower_heart.wake", "block.tower_heart.hum",
+            "entity.wandering_arcanist.ambient", "entity.wandering_arcanist.yes", "entity.wandering_arcanist.no", "entity.wandering_arcanist.hurt",
+            "entity.wandering_arcanist.blink",
+            "entity.living_tome.ambient", "entity.living_tome.hurt", "entity.living_tome.death", "entity.living_tome.bite", "entity.living_tome.page"))
             SFX.put(name, SOUNDS.register(name, () -> net.minecraft.sounds.SoundEvent.createVariableRangeEvent(ArcanumMod.rl(name))));
     }
 
@@ -407,6 +412,13 @@ public final class Reg {
                     .sized(0.35f, 0.35f).clientTrackingRange(8).updateInterval(5).build(ArcanumMod.ID + ":mire_spit"));
 
     // Звери дальних земель (п. 4.102): медовый лес, пустыни, снега, болота и реки, ночные леса
+    // Башня мага (п. 4.123)
+    public static final Supplier<EntityType<arcanum.mob.WanderingArcanist>> WANDERING_ARCANIST = ENTITIES.register("wandering_arcanist",
+            () -> EntityType.Builder.<arcanum.mob.WanderingArcanist>of(arcanum.mob.WanderingArcanist::new, MobCategory.MISC)
+                    .sized(0.6f, 1.95f).eyeHeight(1.62f).clientTrackingRange(10).build(ArcanumMod.ID + ":wandering_arcanist"));
+    public static final Supplier<EntityType<arcanum.mob.LivingTome>> LIVING_TOME = ENTITIES.register("living_tome",
+            () -> EntityType.Builder.<arcanum.mob.LivingTome>of(arcanum.mob.LivingTome::new, MobCategory.MONSTER)
+                    .sized(0.75f, 0.7f).eyeHeight(0.4f).clientTrackingRange(8).build(ArcanumMod.ID + ":living_tome"));
     public static final Supplier<EntityType<arcanum.mob.HoneyBruin>> HONEY_BRUIN = ENTITIES.register("honey_bruin",
             () -> EntityType.Builder.<arcanum.mob.HoneyBruin>of(arcanum.mob.HoneyBruin::new, MobCategory.CREATURE)
                     .sized(1.4f, 1.5f).eyeHeight(1.25f).clientTrackingRange(10).build(ArcanumMod.ID + ":honey_bruin"));
@@ -1095,6 +1107,12 @@ public final class Reg {
             () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(ASH_REVENANT, 0x2A2628, 0x5AE0FF, new Item.Properties()));
     public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> MIRE_LURKER_EGG = ITEMS.register("mire_lurker_spawn_egg",
             () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(MIRE_LURKER, 0x2E5A3A, 0xB8F070, new Item.Properties()));
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> WANDERING_ARCANIST_EGG = ITEMS.register("wandering_arcanist_spawn_egg",
+            () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(WANDERING_ARCANIST, 0x2B3A78, 0xD9B45A, new Item.Properties()));
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> LIVING_TOME_EGG = ITEMS.register("living_tome_spawn_egg",
+            () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(LIVING_TOME, 0x7A3B2E, 0xF0E2B8, new Item.Properties()));
+    /** Живая страница (п. 4.123): всё, что остаётся от ожившей книги, — ещё шевелится. */
+    public static final DeferredItem<Item> LIVING_PAGE = ITEMS.registerSimpleItem("living_page");
     public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> HONEY_BRUIN_EGG = ITEMS.register("honey_bruin_spawn_egg",
             () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(HONEY_BRUIN, 0xC88A2E, 0xF2C14E, new Item.Properties()));
     public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> SUN_SCARAB_EGG = ITEMS.register("sun_scarab_spawn_egg",
@@ -1477,6 +1495,33 @@ public final class Reg {
     public static final Supplier<BlockEntityType<arcanum.gear.Utilities.EtherLampBlockEntity>> ETHER_LAMP_BE = BLOCK_ENTITIES.register("ether_lamp",
             () -> BlockEntityType.Builder.of(arcanum.gear.Utilities.EtherLampBlockEntity::new, ETHER_LAMP.get()).build(null));
 
+    // ---------- Башня мага (п. 4.123) ----------
+    public static final DeferredBlock<Block> ARCANE_SHINGLES = BLOCKS.register("arcane_shingles",
+            () -> new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.DEEPSLATE_TILES).mapColor(MapColor.COLOR_BLUE).strength(2f, 6f)));
+    public static final DeferredBlock<net.minecraft.world.level.block.StairBlock> ARCANE_SHINGLE_STAIRS = BLOCKS.register("arcane_shingle_stairs",
+            () -> new net.minecraft.world.level.block.StairBlock(ARCANE_SHINGLES.get().defaultBlockState(), BlockBehaviour.Properties.ofFullCopy(ARCANE_SHINGLES.get())));
+    public static final DeferredBlock<net.minecraft.world.level.block.SlabBlock> ARCANE_SHINGLE_SLAB = BLOCKS.register("arcane_shingle_slab",
+            () -> new net.minecraft.world.level.block.SlabBlock(BlockBehaviour.Properties.ofFullCopy(ARCANE_SHINGLES.get())));
+    public static final DeferredBlock<arcanum.tower.MageLampBlock> MAGE_LAMP = BLOCKS.register("mage_lamp",
+            () -> new arcanum.tower.MageLampBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.LANTERN).noOcclusion()
+                    .lightLevel(s -> s.getValue(arcanum.tower.MageLampBlock.LIT) ? 15 : 0)));
+    public static final DeferredBlock<arcanum.tower.TowerHeartBlock> TOWER_HEART = BLOCKS.register("tower_heart",
+            () -> new arcanum.tower.TowerHeartBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.LODESTONE).noOcclusion()
+                    .lightLevel(s -> s.getValue(arcanum.tower.TowerHeartBlock.LIT) ? 13 : 4)));
+    public static final DeferredItem<BlockItem> ARCANE_SHINGLES_ITEM = ITEMS.registerSimpleBlockItem(ARCANE_SHINGLES);
+    public static final DeferredItem<BlockItem> ARCANE_SHINGLE_STAIRS_ITEM = ITEMS.registerSimpleBlockItem(ARCANE_SHINGLE_STAIRS);
+    public static final DeferredItem<BlockItem> ARCANE_SHINGLE_SLAB_ITEM = ITEMS.registerSimpleBlockItem(ARCANE_SHINGLE_SLAB);
+    public static final DeferredItem<BlockItem> MAGE_LAMP_ITEM = ITEMS.registerSimpleBlockItem(MAGE_LAMP);
+    public static final DeferredItem<BlockItem> TOWER_HEART_ITEM = ITEMS.registerSimpleBlockItem(TOWER_HEART,
+            new Item.Properties().rarity(net.minecraft.world.item.Rarity.RARE));
+    public static final Supplier<BlockEntityType<arcanum.tower.TowerHeartBlockEntity>> TOWER_HEART_BE = BLOCK_ENTITIES.register("tower_heart",
+            () -> BlockEntityType.Builder.of(arcanum.tower.TowerHeartBlockEntity::new, TOWER_HEART.get()).build(null));
+    public static final Supplier<net.minecraft.world.level.levelgen.structure.StructureType<arcanum.tower.MageTower.TowerStructure>> MAGE_TOWER_STRUCTURE =
+            STRUCTURE_TYPES.register("mage_tower", () -> () -> arcanum.tower.MageTower.TowerStructure.CODEC);
+    public static final Supplier<net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType> MAGE_TOWER_PIECE =
+            STRUCTURE_PIECES.register("mage_tower",
+                    () -> (net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType.ContextlessType) arcanum.tower.MageTower.TowerPiece::new);
+
     // ---------- Защита от Скверны и «Связывание» (веха 1.0, разделы 15 и 2.3) ----------
     /** Сколько Скверны держит Тотем-поглотитель; переносится вместе с предметом. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Float>> ABSORBED =
@@ -1634,6 +1679,9 @@ public final class Reg {
                     .serialize(ItemStack.OPTIONAL_CODEC.listOf()).copyOnDeath().build());
     public static final Supplier<AttachmentType<PlayerKnowledge>> KNOWLEDGE = ATTACHMENTS.register("knowledge",
             () -> AttachmentType.builder(PlayerKnowledge::new).serialize(PlayerKnowledge.CODEC).copyOnDeath().build());
+    /** Поручения странствующего арканиста и известность у них (п. 4.123) — переживают смерть. */
+    public static final Supplier<AttachmentType<arcanum.tower.errand.ErrandLog>> ERRAND_LOG = ATTACHMENTS.register("errand_log",
+            () -> AttachmentType.builder(() -> arcanum.tower.errand.ErrandLog.EMPTY).serialize(arcanum.tower.errand.ErrandLog.CODEC).copyOnDeath().build());
     public static final Supplier<AttachmentType<ChunkAura>> CHUNK_AURA = ATTACHMENTS.register("chunk_aura",
             () -> AttachmentType.builder(() -> ChunkAura.DEFAULT).serialize(ChunkAura.CODEC).build());
 
@@ -1668,6 +1716,7 @@ public final class Reg {
                 out.accept(GUIDE_BOOK.get());
                 out.accept(JOURNAL.get());
                 out.accept(INSIGHT_DUST.get());
+                out.accept(LIVING_PAGE.get());
                 out.accept(FERTILIZER.get());
                 out.accept(RUNIC_WORKBENCH_ITEM.get());
                 out.accept(RESEARCH_TABLE_ITEM.get());
@@ -1763,6 +1812,11 @@ public final class Reg {
                 out.accept(VISION_MAP.get());
                 out.accept(BOTTOMLESS_BAG.get());
                 out.accept(ETHER_LAMP_ITEM.get());
+                out.accept(TOWER_HEART_ITEM.get());
+                out.accept(MAGE_LAMP_ITEM.get());
+                out.accept(ARCANE_SHINGLES_ITEM.get());
+                out.accept(ARCANE_SHINGLE_STAIRS_ITEM.get());
+                out.accept(ARCANE_SHINGLE_SLAB_ITEM.get());
                 out.accept(STAR_ORE_ITEM.get());
                 out.accept(MERCURY_STONE_ITEM.get());
                 out.accept(STAR_FRAGMENT.get());
@@ -1864,6 +1918,8 @@ public final class Reg {
                 out.accept(PRISM_JELLY_EGG.get());
                 out.accept(ASH_REVENANT_EGG.get());
                 out.accept(MIRE_LURKER_EGG.get());
+                out.accept(WANDERING_ARCANIST_EGG.get());
+                out.accept(LIVING_TOME_EGG.get());
                 out.accept(HONEY_BRUIN_EGG.get());
                 out.accept(SUN_SCARAB_EGG.get());
                 out.accept(FROST_STAG_EGG.get());

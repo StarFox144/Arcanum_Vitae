@@ -1,0 +1,30 @@
+{
+  "tab": "arcanum:basics",
+  "position": [
+    -2,
+    4
+  ],
+  "icon": {
+    "item": "arcanum:star_chart"
+  },
+  "parents": [
+    "arcanum:basics/mage_tower"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "scan",
+          "target": "entity:arcanum:wandering_arcanist"
+        }
+      ],
+      "pages": [
+        "arcanum:basics/wandering_arcanist/1",
+        {
+          "entity": "arcanum:wandering_arcanist"
+        },
+        "arcanum:basics/wandering_arcanist/2"
+      ]
+    }
+  ]
+}

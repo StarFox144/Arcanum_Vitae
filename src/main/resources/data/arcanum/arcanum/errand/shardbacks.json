@@ -1,0 +1,17 @@
+{
+  "kind": "hunt",
+  "target": "arcanum:shardback",
+  "count": 2,
+  "weight": 8,
+  "rewards": [
+    {
+      "id": "minecraft:emerald",
+      "count": 5
+    },
+    {
+      "id": "arcanum:star_fragment",
+      "count": 1
+    }
+  ],
+  "observation": 1
+}

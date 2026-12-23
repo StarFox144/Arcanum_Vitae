@@ -1,0 +1,17 @@
+{
+  "kind": "hunt",
+  "target": "arcanum:corrupted_beast",
+  "count": 3,
+  "weight": 9,
+  "rewards": [
+    {
+      "id": "minecraft:emerald",
+      "count": 6
+    },
+    {
+      "id": "arcanum:purifying_salt",
+      "count": 3
+    }
+  ],
+  "observation": 1
+}

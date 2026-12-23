@@ -3654,7 +3654,7 @@ public final class ArcanumGameTests {
     /** Дома хутора во всех пяти палитрах и поворотах: дверь по повороту, сундук с добычей, конёк, пустая комната, труба, подбрюшье. */
     @GameTest(template = "empty", batch = "underside_build_house", timeoutTicks = 60)
     public static void undersideHouses(GameTestHelper helper) {
-        var palettes = arcanum.underside.build.Palette.values();
+        var palettes = arcanum.underside.build.Palette.UNDERSIDE.toArray(arcanum.underside.build.Palette[]::new);
         List<arcanum.underside.build.UndersideBuildPiece> built = new java.util.ArrayList<>();
         for (int i = 0; i < palettes.length; i++) {
             var p = palettes[i];
@@ -4850,7 +4850,7 @@ public final class ArcanumGameTests {
     }
 
     /** Держит (или отпускает) чанки в радиусе r блоков от точки: сущности обновляются лишь в помеченных чанках. */
-    private static void forceAround(GameTestHelper helper, BlockPos at, int r, boolean on) {
+    static void forceAround(GameTestHelper helper, BlockPos at, int r, boolean on) {
         for (int cx = (at.getX() - r) >> 4; cx <= (at.getX() + r) >> 4; cx++)
             for (int cz = (at.getZ() - r) >> 4; cz <= (at.getZ() + r) >> 4; cz++)
                 helper.getLevel().setChunkForced(cx, cz, on);

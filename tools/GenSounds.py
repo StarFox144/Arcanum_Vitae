@@ -2801,6 +2801,139 @@ def s_ray_pulse(rng):
     return finish(echo_tube(mix((song, 0, 0.8), (sub, 0.3, 0.5)), 140.0, 0.35, 3), 0.8, 0.6, room=2.4)
 
 
+# --- Башня мага, странствующий арканист, живой том (п. 4.123) ---
+
+@sfx("block.tower_heart.wake")
+def s_heart_wake(rng):
+    """Сердце башни просыпается: два глухих удара, гул стен, из него поднимается хрустальный аккорд."""
+    parts = [(thud(0.7, 74, 34), 0.0, 1.0), (thud(0.6, 66, 32), 0.42, 0.75), (thud(0.8, 82, 36), 1.25, 1.1)]
+    drone = tone_sweep(3.2, 55, 110) * curve(int(3.2 * SR), [(0, 0), (0.35, 0.6), (0.6, 1), (1, 0)])
+    parts.append((drone, 0.5, 0.4))
+    for i, f in enumerate((440.0, 554.4, 659.3, 880.0, 1108.7)):
+        parts.append((glass(f, 2.6 - i * 0.2, rng, 1.3), 1.3 + i * 0.13, 0.42 - i * 0.05))
+    parts.append((whoosh(1.4, rng, 300, 2600, 0.8), 0.6, 0.3))
+    return finish(mix(*parts), 0.85, 0.5, room=2.2)
+
+
+@sfx("block.tower_heart.hum", 2)
+def s_heart_hum(rng):
+    """Спокойный гул сердца: два мягких удара и далёкий звон."""
+    f = float(rng.choice((587.3, 659.3, 880.0)))
+    d = 2.4
+    hum = np.sin(2 * np.pi * 110 * tl(d)) * 0.5 + np.sin(2 * np.pi * 165.4 * tl(d)) * 0.25
+    hum = hum * curve(int(d * SR), [(0, 0), (0.4, 1), (1, 0)])
+    return finish(mix((hum, 0, 0.5), (thud(0.4, 60, 34), 0.2, 0.35), (thud(0.35, 54, 32), 0.55, 0.25), (glass(f, 1.6, rng, 0.9), 0.7, 0.16)), 0.45, 0.35, room=1.8)
+
+
+def mutter(rng, pitches, syll, size=1.02, gap=0.03, clink=0.0):
+    """Невнятная речь арканиста: слоги с тёплым голосом; pitches — ход тона по слогам."""
+    at, parts, vow = 0.0, [], list("aouei")
+    for k in range(syll):
+        d = rng.uniform(0.11, 0.2) * (1.5 if k == syll - 1 else 1)
+        f = float(np.interp(k / max(1, syll - 1), np.linspace(0, 1, len(pitches)), pitches)) * rng.uniform(0.95, 1.05)
+        a, b = rng.choice(vow, 2, replace=False)
+        x = voice(d, rng, [(0, f * 0.96), (0.4, f * 1.05), (1, f * 0.93)], [(0, a), (1, b)], size=size, oq=0.62, breath=0.14, nasal=0.25,
+                  env=[(0, 0), (0.18, 1), (0.75, 0.8), (1, 0)])
+        parts.append((x, at, rng.uniform(0.75, 1.0)))
+        if rng.random() < 0.5:  # согласная: короткий шорох
+            parts.append((breath_noise(0.05, rng, 1800, 6500, [(0, 0), (0.3, 1), (1, 0)]), max(0.0, at - 0.03), 0.18))
+        at += d + gap * rng.uniform(0.4, 1.8)
+    if clink:
+        for _ in range(2):
+            parts.append((glass(rng.uniform(1700, 2900), 0.3, rng, 0.12), rng.uniform(0, at), clink))
+    return mix(*parts)
+
+
+@sfx("entity.wandering_arcanist.ambient", 4)
+def s_arcanist_ambient(rng):
+    base = rng.uniform(128, 146)
+    return finish(mutter(rng, (base, base * 1.18, base * 0.92), int(rng.integers(3, 6)), clink=0.12), 0.6, 0.18, room=0.8)
+
+
+@sfx("entity.wandering_arcanist.yes", 3)
+def s_arcanist_yes(rng):
+    """Довольное «а-га»: тон вверх, звякают склянки."""
+    return finish(mutter(rng, (132, 190), 2, gap=0.05, clink=0.22), 0.65, 0.18, room=0.8)
+
+
+@sfx("entity.wandering_arcanist.no", 3)
+def s_arcanist_no(rng):
+    """«М-м»: носовое, тон вниз."""
+    d = rng.uniform(0.35, 0.5)
+    x = voice(d, rng, [(0, 150), (0.5, 128), (1, 104)], [(0, "u"), (1, "u")], size=1.05, oq=0.7, breath=0.1, nasal=1.0, env=[(0, 0), (0.15, 1), (0.7, 0.8), (1, 0)])
+    return finish(x, 0.6, 0.18, room=0.8)
+
+
+@sfx("entity.wandering_arcanist.hurt", 2)
+def s_arcanist_hurt(rng):
+    x = voice(0.3, rng, [(0, 170), (0.25, rng.uniform(230, 260)), (1, 150)], [(0, "o"), (0.4, "a"), (1, "o")], size=1.02, oq=0.55, jitter=0.03, breath=0.25,
+              env=[(0, 0), (0.06, 1), (0.6, 0.6), (1, 0)])
+    return finish(mix((x, 0, 0.9), (shatter(0.4, rng, 5, 1800, 4200), 0.02, 0.25)), 0.7, 0.18)
+
+
+@sfx("entity.wandering_arcanist.blink", 2)
+def s_arcanist_blink(rng):
+    """Исчезает: плащ схлопывается, искры-колокольчики уходят вверх."""
+    parts = [(whoosh(0.45, rng, 2600, 420, 0.9), 0, 0.8), (thud(0.25, 120, 60), 0.32, 0.5)]
+    for i in range(6):
+        parts.append((glass(900 * 1.19 ** i * rng.uniform(0.98, 1.02), 0.6, rng, 0.25), 0.3 + i * 0.05, 0.28 - i * 0.03))
+    return finish(mix(*parts), 0.7, 0.4, room=1.2)
+
+
+def flutter(dur, rng, rate, lo=900, hi=6500, dry=0.6):
+    """Шелест страниц: пачка коротких шорохов, как быстро пролистнутая книга; rate — листов в секунду."""
+    buf = np.zeros(int(dur * SR) + int(0.1 * SR))
+    t = 0.0
+    while t < dur - 0.05:
+        d = rng.uniform(0.025, 0.06)
+        n = int(d * SR)
+        flap = normalize(band(noise(n, rng), lo, hi), 1) * np.exp(-np.arange(n) / SR / (d * 0.3)) * smooth_env(n, int(0.002 * SR), 0)
+        place(buf, flap * rng.uniform(0.45, 1.0), t)
+        t += rng.uniform(0.6, 1.4) / rate
+    place(buf, breath_noise(dur, rng, 1500, 5000, [(0, 0), (0.3, 1), (1, 0)]) * (1 - dry) * 0.3, 0)
+    return buf
+
+
+def cover(rng, low=150):
+    """Хлопок обложки: глухая кожа и доска."""
+    n = int(0.16 * SR)
+    slap = normalize(band(noise(n, rng), 250, 2600), 1) * decay(n, 0.018)
+    return mix((slap, 0, 0.9), (thud(0.18, low, low * 0.5), 0, 0.8))
+
+
+@sfx("entity.living_tome.ambient", 3)
+def s_tome_ambient(rng):
+    d = rng.uniform(0.7, 1.1)
+    whisper_ = breath_noise(d, rng, 700, 3600, [(0, 0), (0.2, 1), (0.45, 0.3), (0.65, 0.9), (1, 0)])
+    return finish(mix((flutter(d, rng, 16), 0, 0.8), (whisper_, 0.1, 0.22)), 0.5, 0.2, room=0.9)
+
+
+@sfx("entity.living_tome.page", 3)
+def s_tome_page(rng):
+    """Распахнулась и пролистала сама себя."""
+    return finish(mix((whoosh(0.35, rng, 700, 2400, 0.9), 0, 0.35), (flutter(rng.uniform(0.6, 0.85), rng, 28), 0.05, 0.9)), 0.65, 0.2, room=0.9)
+
+
+@sfx("entity.living_tome.bite", 3)
+def s_tome_bite(rng):
+    return finish(mix((cover(rng, rng.uniform(140, 175)), 0.03, 1.0), (flutter(0.18, rng, 30), 0, 0.35)), 0.8, 0.12)
+
+
+@sfx("entity.living_tome.hurt", 3)
+def s_tome_hurt(rng):
+    """Рвётся бумага, обложка глухо стукает."""
+    n = int(0.28 * SR)
+    rip = normalize(band(noise(n, rng), 1200, 8000), 1) * (0.5 + 0.5 * np.sign(np.sin(2 * np.pi * np.cumsum(curve(n, [(0, 60), (1, 160)])) / SR))) * curve(n, [(0, 0), (0.05, 1), (1, 0)])
+    return finish(mix((rip, 0.02, 0.7), (cover(rng, 190), 0, 0.6)), 0.7, 0.12)
+
+
+@sfx("entity.living_tome.death")
+def s_tome_death(rng):
+    """Последний шелест: листы разлетаются, переплёт падает плашмя."""
+    parts = [(flutter(1.3, rng, 24), 0, 0.8), (breath_noise(1.2, rng, 500, 2800, [(0, 0), (0.15, 1), (1, 0)]), 0.05, 0.3), (cover(rng, 120), 1.05, 1.0), (flutter(0.4, rng, 9), 1.2, 0.4)]
+    return finish(mix(*parts), 0.75, 0.25, room=1.0)
+
+
 SUBTITLES = {
     "block.crucible.bubble": ("Тигель булькает", "Crucible bubbles"),
     "block.crucible.craft": ("Тигель создаёт предмет", "Crucible crafts"),
@@ -2988,6 +3121,18 @@ SUBTITLES = {
     "familiar.order": ("Приказ фамильяру", "Familiar ordered"),
     "familiar.store": ("Фамильяр уходит в кулон", "Familiar enters the charm"),
     "familiar.release": ("Фамильяр выходит из кулона", "Familiar leaves the charm"),
+    "block.tower_heart.wake": ("Сердце башни просыпается", "Tower heart awakens"),
+    "block.tower_heart.hum": ("Сердце башни бьётся", "Tower heart beats"),
+    "entity.wandering_arcanist.ambient": ("Арканист бормочет", "Wandering Arcanist mutters"),
+    "entity.wandering_arcanist.yes": ("Арканист соглашается", "Wandering Arcanist agrees"),
+    "entity.wandering_arcanist.no": ("Арканист отказывает", "Wandering Arcanist refuses"),
+    "entity.wandering_arcanist.hurt": ("Арканист вскрикивает", "Wandering Arcanist cries out"),
+    "entity.wandering_arcanist.blink": ("Арканист исчезает", "Wandering Arcanist vanishes"),
+    "entity.living_tome.ambient": ("Том шелестит", "Living Tome rustles"),
+    "entity.living_tome.page": ("Страницы листаются", "Pages turn"),
+    "entity.living_tome.bite": ("Том захлопывается", "Living Tome snaps shut"),
+    "entity.living_tome.hurt": ("Рвётся бумага", "Paper tears"),
+    "entity.living_tome.death": ("Том рассыпается", "Living Tome falls apart"),
     # звуки интерфейса — без субтитров, как и у ванильных кнопок
     "ui.click": None,
     "ui.page": None,

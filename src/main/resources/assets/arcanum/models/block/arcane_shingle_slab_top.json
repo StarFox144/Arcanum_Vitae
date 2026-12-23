@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/slab_top",
+  "textures": {
+    "bottom": "arcanum:block/arcane_shingles",
+    "top": "arcanum:block/arcane_shingles",
+    "side": "arcanum:block/arcane_shingles"
+  }
+}

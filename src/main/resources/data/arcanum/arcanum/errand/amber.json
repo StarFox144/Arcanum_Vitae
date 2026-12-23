@@ -1,0 +1,17 @@
+{
+  "kind": "bring",
+  "target": "arcanum:amber",
+  "count": 3,
+  "weight": 9,
+  "rewards": [
+    {
+      "id": "minecraft:emerald",
+      "count": 5
+    },
+    {
+      "id": "arcanum:purifying_salt",
+      "count": 2
+    }
+  ],
+  "observation": 1
+}

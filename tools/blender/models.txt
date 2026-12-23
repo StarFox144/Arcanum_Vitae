@@ -63,5 +63,12 @@ essence_tube_arm_down
 essence_valve_core
 essence_valve_core_closed
 filter_tube_core
+# башня мага (п. 4.123)
+mage_lamp
+mage_lamp_lit
+mage_lamp_hanging
+mage_lamp_hanging_lit
+tower_heart
+tower_heart_lit
 # посохи: staff3d_<древко>_<навершие> (все 35)
 staff3d

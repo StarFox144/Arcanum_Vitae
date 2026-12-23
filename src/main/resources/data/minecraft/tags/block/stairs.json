@@ -1,1 +1,6 @@
-{ "values": ["arcanum:underside_stone_brick_stairs"] }
+{
+  "values": [
+    "arcanum:underside_stone_brick_stairs",
+    "arcanum:arcane_shingle_stairs"
+  ]
+}

@@ -59,6 +59,12 @@ public final class Kit {
         return box.isInside(at(x, y, z));
     }
 
+    /** Не дальше margin блоков (по горизонтали) от своей коробки. */
+    public boolean near(int x, int y, int z, int margin) {
+        BlockPos p = at(x, y, z);
+        return p.getX() >= box.minX() - margin && p.getX() <= box.maxX() + margin && p.getZ() >= box.minZ() - margin && p.getZ() <= box.maxZ() + margin;
+    }
+
     public BlockState get(int x, int y, int z) {
         return level.getBlockState(at(x, y, z));
     }

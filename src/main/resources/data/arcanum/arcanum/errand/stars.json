@@ -1,0 +1,18 @@
+{
+  "kind": "bring",
+  "target": "arcanum:star_fragment",
+  "count": 3,
+  "weight": 9,
+  "renown": 2,
+  "rewards": [
+    {
+      "id": "minecraft:emerald",
+      "count": 8
+    },
+    {
+      "id": "arcanum:starsilver_ingot",
+      "count": 1
+    }
+  ],
+  "theory": 2
+}

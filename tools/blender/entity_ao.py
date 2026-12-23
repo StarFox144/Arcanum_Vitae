@@ -44,13 +44,20 @@ SKINS = {  # одна модель — несколько окрасов (п. 4.
          "sun_scarab": ["sun_scarab", "sun_scarab_ruby", "sun_scarab_azure"],
          "frost_stag": ["frost_stag", "frost_stag_dusk"],
          "mist_heron": ["mist_heron", "mist_heron_slate"],
-         "moon_lynx": ["moon_lynx", "moon_lynx_shadow"]}
+         "moon_lynx": ["moon_lynx", "moon_lynx_shadow"],
+         # башня мага (п. 4.123)
+         "wandering_arcanist": ["wandering_arcanist", "wandering_arcanist_ochre"],
+         "living_tome": ["living_tome", "living_tome_teal"]}
 SKIP = {"creeping_slime", "slime_bubble", "slime_tendril", "mother_of_slime", "slime_daughter_caustic", "slime_daughter_mire", "slime_daughter_brood",
         "choir_silencer", "choir_herald", "choir_healer",
         "prism_jelly", "mire_lurker"}  # п. 4.101: стеклянная медуза и студенистый тинник — полупрозрачные  # голоса Хора (п. 4.85) — полупрозрачные, светятся  # девы из студня (п. 4.82) — тоже полупрозрачные
 
 
 FURRY = {"frost_antler_helm", "lynx_hood", "bruin_mantle"}  # п. 4.115: мех из множества мелких прядей
+
+
+# у кого тень слабее: на ярусах сукна полная читалась кладкой и темнила лицо, на бумаге — грязью (п. 4.123)
+SOFT = {"wandering_arcanist": 0.4, "living_tome": 0.45}
 
 
 def geckolib(name):
@@ -164,6 +171,7 @@ def bake_model(name, where=MOBS):
     # на броне тень мягче: пластины чистые, без грязи в стыках; на мехе — едва: каждая прядь накрывает соседнюю, и при
     # обычной силе тень ложилась тёмной кладкой, а белая опушка серела (п. 4.115)
     depth = 0.16 if name in FURRY else 0.3 if armor or name.startswith("golem_") else 0.5
+    depth *= SOFT.get(name, 1.0)
     shade = np.round((1 - depth * (1 - np.clip(ao, 0, 1))) * 16) / 16
     if where is GEAR and shade.shape[0] % 2 == 0 and shade.shape[1] % 2 == 0:
         # снаряжение (п. 4.66): тень — по пикселям модели (2×2 текселя), как и сама текстура

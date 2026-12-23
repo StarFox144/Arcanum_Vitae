@@ -73,6 +73,14 @@ public final class DebugShots {
             if (ticks >= 60) DebugMotion.tick(mc, ticks - 60);
             return;
         }
+        if (SCREEN.equals("tower")) {
+            if (ticks >= 60) DebugTower.tick(mc, ticks - 60);
+            return;
+        }
+        if (SCREEN.equals("arcanist")) {
+            if (ticks >= 60) DebugArcanist.tick(mc, ticks - 60);
+            return;
+        }
         if (SCREEN.equals("familiars")) {
             if (ticks >= 60) DebugFamiliars.tick(mc, ticks - 60);
             return;
@@ -5199,7 +5207,7 @@ public final class DebugShots {
                             if (!u.getBlockState(q).isAir()) u.setBlock(q, air, 2);
                         }
                     }
-                var palettes = arcanum.underside.build.Palette.values();
+                var palettes = arcanum.underside.build.Palette.UNDERSIDE.toArray(arcanum.underside.build.Palette[]::new);
                 for (int i = 0; i < palettes.length; i++) {
                     int cx = (i - 2) * 21;
                     var house = new arcanum.underside.build.UndersideBuildPiece(arcanum.underside.build.UndersideBuildPiece.Part.HOUSE, palettes[i],

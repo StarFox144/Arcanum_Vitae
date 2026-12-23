@@ -1,0 +1,20 @@
+{
+  "kind": "hunt",
+  "target": "arcanum:void_ray",
+  "count": 2,
+  "weight": 8,
+  "renown": 5,
+  "research": "arcanum:underside/underside",
+  "rewards": [
+    {
+      "id": "minecraft:emerald",
+      "count": 14
+    },
+    {
+      "id": "arcanum:starsilver_ingot",
+      "count": 3
+    }
+  ],
+  "observation": 2,
+  "theory": 1
+}

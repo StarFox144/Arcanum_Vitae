@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "loader": "neoforge:obj",
+  "model": "arcanum:models/block/mage_lamp_lit.obj",
+  "flip_v": true,
+  "emissive_ambient": true,
+  "textures": {
+    "baked": "arcanum:block/baked/mage_lamp_lit",
+    "particle": "arcanum:block/crucible_brass"
+  },
+  "render_type": "minecraft:translucent"
+}

@@ -671,6 +671,63 @@ public final class DeviceFx {
         f.particle(Reg.ESSENCE_PARTICLE.get(), 8, 15.2f, 8, (rnd.nextDouble() - 0.5) * 0.02, 0.015, (rnd.nextDouble() - 0.5) * 0.02);
     }
 
+    // ---------- Сердце башни (п. 4.123) ----------
+
+    /** Цвета шести осколков — по порядку TowerHeartBlockEntity.ELEMENTS. */
+    private static final int[] SHARD_RGB = {0xFF7A3C, 0x4FA8FF, 0x7CCB5A, 0xBFE8FF, 0xFFF0B8, 0xB060E8};
+
+    static void heart(arcanum.tower.TowerHeartBlockEntity be, F f) {
+        boolean awake = be.awake();
+        float wake = be.waking() > 0 ? 1f : 0f;
+        for (int i = 0; i < SHARD_RGB.length; i++) {
+            if ((be.shards() & 1 << i) == 0) continue;
+            float a = (60 * i + 30) * Mth.DEG_TO_RAD, r = 5.35f, y = 4.6f, size = 0.62f;
+            if (awake || wake > 0) { // осколки поднялись из гнёзд и кружат вокруг кристалла
+                a += f.t * (awake ? 0.7f : 2.4f);
+                r = awake ? 6.4f : 5.4f - 0.8f * Mth.sin(f.t * 2f);
+                y = 9.5f + 2.2f * Mth.sin(f.t * 0.9f + i * 1.05f);
+            } else y += 0.18f * Mth.sin(f.t * 1.5f + i);
+            float x = 8 + r * Mth.cos(a), z = 8 - r * Mth.sin(a);
+            shard(f, SHARD_RGB[i], x, y, z, size, f.t * 40f + i * 60f);
+            f.halo(SHARD_RGB[i], 0.3f, x, y, z, 2.6f);
+        }
+        if (!awake) {
+            if (wake > 0) {
+                float k = 0.5f + 0.5f * Mth.sin(f.t * 9f);
+                f.halo(0xB9A6FF, 0.5f + 0.4f * k, 8, 9, 8, 16f + 6f * k);
+                f.circle(0xA98CFF, 0.6f, 8, 2.5f, 8, 14f, f.t * 60f);
+            } else f.halo(0x7A6CC0, 0.12f + 0.05f * Mth.sin(f.t * 0.8f), 8, 9, 8, 8f); // спящее сердце едва дышит
+            return;
+        }
+        animateParts(f, "tower_heart_lit", 1.1f);
+        // удары сердца: два толчка и пауза
+        float beat = (f.t * 0.55f) % 1f, k = Math.max(0, 1 - Math.abs(beat - 0.1f) * 12) + 0.6f * Math.max(0, 1 - Math.abs(beat - 0.3f) * 12);
+        f.halo(0x8E78F0, 0.45f + 0.35f * k, 8, 10.4f, 8, 15f + 4f * k);
+        f.halo(0xE4DCFF, 0.35f + 0.3f * k, 8, 10.4f, 8, 6f);
+        f.circle(0x9C86FF, 0.4f, 8, 2.45f, 8, 13f, f.t * 14f);
+        f.ripple(0xB9A6FF, 0.35f * (1 - beat), 8, 0.1f, 8, 6f + 26f * beat);
+    }
+
+    /** Осколок: гранёный ромб из пяти ярусов цвета rgb. */
+    private static void shard(F f, int rgb, float x, float y, float z, float s, float deg) {
+        float[][] tiers = {{0.3f, -1.5f, -1f}, {0.62f, -1f, -0.45f}, {0.85f, -0.45f, 0.45f}, {0.62f, 0.45f, 1f}, {0.3f, 1f, 1.5f}};
+        for (float[] t : tiers) {
+            boolean mid = t[0] > 0.8f;
+            f.tint(argb(0xFF, mid ? mix(rgb, 0xFFFFFF, 0.35f) : rgb), x, y + (t[1] + t[2]) / 2 * s, z, t[0] * s, (t[2] - t[1]) / 2 * s, t[0] * s, deg);
+        }
+    }
+
+    static void heartTick(arcanum.tower.TowerHeartBlockEntity be, F f, RandomSource rnd) {
+        boolean waking = be.waking() > 0;
+        if (!be.awake() && !waking) return;
+        if (waking || rnd.nextInt(3) == 0) {
+            float a = rnd.nextFloat() * Mth.TWO_PI, r = waking ? 22 : 10;
+            f.glow(rnd.nextInt(3) == 0 ? 0xFFD98A : 0xA98CFF, 8 + r * Mth.cos(a), 3 + rnd.nextFloat() * 10, 8 + r * Mth.sin(a),
+                    -Mth.cos(a) * 0.03, 0.02, -Mth.sin(a) * 0.03, 0.8f);
+        }
+        if (be.awake() && rnd.nextInt(24) == 0) f.particle(Reg.RUNE_PARTICLE.get(), 8, 12, 8, (rnd.nextDouble() - 0.5) * 1.2, 0.4, (rnd.nextDouble() - 0.5) * 1.2);
+    }
+
     static void distiller(DistillerBlockEntity be, F f) {
         boolean working = be.status() == DistillerBlockEntity.Status.WORKING;
         animateParts(f, "distiller", working ? 1.8f : 1f);
@@ -851,6 +908,7 @@ public final class DeviceFx {
         reg(event, Reg.PURITY_WARD_BE, (be, f) -> ward(f), null);
         reg(event, Reg.ABSORBER_TOTEM_BE, DeviceFx::totem, DeviceFx::totemTick);
         reg(event, Reg.ETHER_LAMP_BE, (be, f) -> lamp(f), (be, f, rnd) -> lampTick(f, rnd));
+        reg(event, Reg.TOWER_HEART_BE, DeviceFx::heart, DeviceFx::heartTick);
         reg(event, Reg.DISTILLER_BE, DeviceFx::distiller, DeviceFx::distillerTick);
         reg(event, Reg.SIPHON_BE, DeviceFx::siphon, DeviceFx::siphonTick);
         reg(event, Reg.RESEARCH_TABLE_BE, DeviceFx::researchTable, DeviceFx::researchTableTick);

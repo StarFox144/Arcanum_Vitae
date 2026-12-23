@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "lit=false": {
+      "model": "arcanum:block/tower_heart"
+    },
+    "lit=true": {
+      "model": "arcanum:block/tower_heart_lit"
+    }
+  }
+}

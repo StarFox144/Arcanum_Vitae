@@ -45,6 +45,11 @@
     "arcanum:ash_iron_block",
     "arcanum:storm_quartz_block",
     "arcanum:blightglass_block",
-    "arcanum:blightglass_cluster"
+    "arcanum:blightglass_cluster",
+    "arcanum:arcane_shingles",
+    "arcanum:arcane_shingle_stairs",
+    "arcanum:arcane_shingle_slab",
+    "arcanum:mage_lamp",
+    "arcanum:tower_heart"
   ]
 }

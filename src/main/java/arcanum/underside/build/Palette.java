@@ -4,6 +4,7 @@ import arcanum.core.Reg;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
+import java.util.List;
 import java.util.function.Supplier;
 
 /**
@@ -60,7 +61,40 @@ public enum Palette {
             () -> Blocks.MANGROVE_STAIRS, () -> Blocks.MANGROVE_SLAB, () -> Blocks.MANGROVE_PLANKS,
             () -> Blocks.MUD_BRICK_STAIRS, () -> Blocks.MUD_BRICK_SLAB, () -> Blocks.MUD_BRICK_WALL,
             () -> Blocks.LIME_STAINED_GLASS_PANE, () -> Blocks.LANTERN, () -> Blocks.CAMPFIRE, () -> Blocks.GREEN_CARPET,
-            () -> Blocks.GREEN_WALL_BANNER, () -> Blocks.MUD, () -> Reg.JELLY_BULB.get(), () -> Reg.JELLY_BULB.get());
+            () -> Blocks.GREEN_WALL_BANNER, () -> Blocks.MUD, () -> Reg.JELLY_BULB.get(), () -> Reg.JELLY_BULB.get()),
+    /** Башня мага (п. 4.123), луга и леса: каменный кирпич со мхом, тёмный дуб; кровля у всех башен — чародейская черепица. */
+    TOWER_GREEN("tower_green",
+            () -> Blocks.STONE_BRICKS, () -> Blocks.MOSSY_STONE_BRICKS, () -> Blocks.CALCITE,
+            () -> Blocks.COBBLESTONE, () -> Blocks.DARK_OAK_LOG, () -> Blocks.ANDESITE,
+            () -> Blocks.SPRUCE_PLANKS, () -> Blocks.SPRUCE_STAIRS, () -> Blocks.SPRUCE_SLAB,
+            () -> Blocks.DARK_OAK_FENCE, () -> Blocks.DARK_OAK_DOOR,
+            () -> Reg.ARCANE_SHINGLE_STAIRS.get(), () -> Reg.ARCANE_SHINGLE_SLAB.get(), () -> Reg.ARCANE_SHINGLES.get(),
+            () -> Blocks.STONE_BRICK_STAIRS, () -> Blocks.STONE_BRICK_SLAB, () -> Blocks.STONE_BRICK_WALL,
+            () -> Blocks.LIGHT_BLUE_STAINED_GLASS_PANE, () -> Reg.MAGE_LAMP.get(), () -> Blocks.CAMPFIRE, () -> Blocks.BLUE_CARPET,
+            () -> Blocks.BLUE_WALL_BANNER, () -> Blocks.GRASS_BLOCK, () -> Blocks.ALLIUM, () -> Blocks.CORNFLOWER),
+    /** Башня мага в снегах: сланцевый кирпич и ель. */
+    TOWER_SNOW("tower_snow",
+            () -> Blocks.DEEPSLATE_BRICKS, () -> Blocks.CRACKED_DEEPSLATE_BRICKS, () -> Blocks.CALCITE,
+            () -> Blocks.COBBLED_DEEPSLATE, () -> Blocks.SPRUCE_LOG, () -> Blocks.TUFF_BRICKS,
+            () -> Blocks.SPRUCE_PLANKS, () -> Blocks.SPRUCE_STAIRS, () -> Blocks.SPRUCE_SLAB,
+            () -> Blocks.SPRUCE_FENCE, () -> Blocks.SPRUCE_DOOR,
+            () -> Reg.ARCANE_SHINGLE_STAIRS.get(), () -> Reg.ARCANE_SHINGLE_SLAB.get(), () -> Reg.ARCANE_SHINGLES.get(),
+            () -> Blocks.DEEPSLATE_BRICK_STAIRS, () -> Blocks.DEEPSLATE_BRICK_SLAB, () -> Blocks.DEEPSLATE_BRICK_WALL,
+            () -> Blocks.CYAN_STAINED_GLASS_PANE, () -> Reg.MAGE_LAMP.get(), () -> Blocks.CAMPFIRE, () -> Blocks.LIGHT_BLUE_CARPET,
+            () -> Blocks.LIGHT_BLUE_WALL_BANNER, () -> Blocks.PODZOL, () -> Blocks.FERN, () -> Blocks.SWEET_BERRY_BUSH),
+    /** Башня мага в пустыне: песчаник и акация. */
+    TOWER_SAND("tower_sand",
+            () -> Blocks.CUT_SANDSTONE, () -> Blocks.SMOOTH_SANDSTONE, () -> Blocks.SMOOTH_RED_SANDSTONE,
+            () -> Blocks.SANDSTONE, () -> Blocks.STRIPPED_ACACIA_LOG, () -> Blocks.SMOOTH_SANDSTONE,
+            () -> Blocks.ACACIA_PLANKS, () -> Blocks.ACACIA_STAIRS, () -> Blocks.ACACIA_SLAB,
+            () -> Blocks.ACACIA_FENCE, () -> Blocks.ACACIA_DOOR,
+            () -> Reg.ARCANE_SHINGLE_STAIRS.get(), () -> Reg.ARCANE_SHINGLE_SLAB.get(), () -> Reg.ARCANE_SHINGLES.get(),
+            () -> Blocks.SMOOTH_SANDSTONE_STAIRS, () -> Blocks.SMOOTH_SANDSTONE_SLAB, () -> Blocks.SANDSTONE_WALL,
+            () -> Blocks.BLUE_STAINED_GLASS_PANE, () -> Reg.MAGE_LAMP.get(), () -> Blocks.CAMPFIRE, () -> Blocks.PURPLE_CARPET,
+            () -> Blocks.PURPLE_WALL_BANNER, () -> Blocks.SAND, () -> Blocks.DEAD_BUSH, () -> Blocks.DEAD_BUSH);
+
+    /** Палитры краёв Изнанки (хутора, башни, замки) — без палитр Башни мага. */
+    public static final List<Palette> UNDERSIDE = List.of(MOSS, VEIL, CRYSTAL, ASH, MIRE);
 
     /** Путь биома без пространства имён (arcanum:...). */
     public final String biome;

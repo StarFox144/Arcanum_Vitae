@@ -21,6 +21,7 @@ public final class ArcanumMod {
 
     public ArcanumMod(IEventBus modBus, ModContainer container) {
         Reg.register(modBus);
+        arcanum.tower.Alchemist.register(modBus);
         modBus.addListener(Net::register);
         modBus.addListener(arcanum.world.Silverwood::setup);
         modBus.addListener(arcanum.underside.flora.Veilwood::setup);
@@ -41,6 +42,8 @@ public final class ArcanumMod {
             e.put(arcanum.core.Reg.PRISM_JELLY.get(), arcanum.mob.PrismJelly.attributes().build());
             e.put(arcanum.core.Reg.ASH_REVENANT.get(), arcanum.mob.AshRevenant.attributes().build());
             e.put(arcanum.core.Reg.MIRE_LURKER.get(), arcanum.mob.MireLurker.attributes().build());
+            e.put(arcanum.core.Reg.WANDERING_ARCANIST.get(), arcanum.mob.WanderingArcanist.attributes().build());
+            e.put(arcanum.core.Reg.LIVING_TOME.get(), arcanum.mob.LivingTome.attributes().build());
             e.put(arcanum.core.Reg.HONEY_BRUIN.get(), arcanum.mob.HoneyBruin.attributes().build());
             e.put(arcanum.core.Reg.SUN_SCARAB.get(), arcanum.mob.SunScarab.attributes().build());
             e.put(arcanum.core.Reg.FROST_STAG.get(), arcanum.mob.FrostStag.attributes().build());

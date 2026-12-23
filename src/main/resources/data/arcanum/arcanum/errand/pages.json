@@ -1,0 +1,17 @@
+{
+  "kind": "bring",
+  "target": "arcanum:living_page",
+  "count": 4,
+  "weight": 10,
+  "rewards": [
+    {
+      "id": "minecraft:emerald",
+      "count": 5
+    },
+    {
+      "id": "arcanum:journal_scraps",
+      "count": 1
+    }
+  ],
+  "theory": 1
+}

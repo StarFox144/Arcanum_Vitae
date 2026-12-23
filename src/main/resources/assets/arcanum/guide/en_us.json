@@ -669,6 +669,42 @@
       ]
     },
     {
+      "id": "mage_tower",
+      "icon": "arcanum:tower_heart",
+      "title": "Towers and the Arcanist",
+      "content": [
+        "Mages once lived in towers with pointed blue roofs. The towers still stand in meadows, forests, snows and deserts.",
+        {
+          "items": [
+            "arcanum:tower_heart",
+            "arcanum:mage_lamp",
+            "arcanum:arcane_shingles",
+            "arcanum:living_page"
+          ]
+        },
+        "**Inside** are a hall, a library, a laboratory with a crucible ready to use and a study, and right under the roof sleeps the **Tower Heart**. A spiral stair in the side turret leads up.",
+        "**Waking the heart.** Give it one shard each of Fire, Water, Earth, Air, Order and Chaos, then touch it with a staff. It takes 40 ether; if your staff is small, pour it in portions.",
+        "**What it gives.** Within 32 blocks of an awakened heart monsters do not appear on their own, staffs recharge, and the land is cleansed of Corruption. You can take the heart down and place it at home: the shards return to you.",
+        {
+          "tip": "**Living tomes** sleep in the library. Sneak past the shelves and they stay asleep. If one wakes, beware of its ink: the book opens wide, freezes and spits into your eyes."
+        },
+        {
+          "h": "The wandering arcanist"
+        },
+        "They come on their own every few days and stay for two or three. An awakened tower attracts them most. Use the arcanist to talk and trade.",
+        "**Errands.** Bring items or defeat creatures. You can hold three at once; the reward is emeralds, items and knowledge for the journal.",
+        "**Renown** grows with every errand. Two open new goods and a map to the nearest tower, five open the rarest things.",
+        {
+          "tip": "Do not hit the arcanist: they vanish and refuse to talk to you for a while. Strike again and they leave for good."
+        },
+        {
+          "h": "The village alchemist"
+        },
+        "Some villages have a house with blue shingles where an **alchemist** lives. The workplace is a crucible: put your own next to an unemployed villager and they will learn the trade.",
+        "The alchemist buys salt, glass bottles, amethyst, quicksilver, amber and living pages. They sell essence jars, tubes, purifying salt and insight dust, and a master sells starsilver."
+      ]
+    },
+    {
       "id": "threshold",
       "icon": "arcanum:threshold_heart",
       "title": "Gates and the Guardian of the Threshold",

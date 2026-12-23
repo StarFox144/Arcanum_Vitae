@@ -114,6 +114,10 @@ public final class BossAnims {
             Map.entry("frost_stag", new Spec(true, List.of("breath", "ram", "toss", "charge"), List.of("bugle", "paw", "shake", "graze"), List.of("rest"))),
             Map.entry("mist_heron", new Spec(true, List.of("fish", "bow"), List.of("preen", "stretch", "dance"), List.of("fly", "rest"))),
             Map.entry("moon_lynx", new Spec(true, List.of("swipe", "maul", "pounce", "hiss"), List.of("groom", "stalk", "stretch", "knead"), List.of("sit"))),
+            // Башня мага (п. 4.123): арканист и ожившая книга; книга спит захлопнутой
+            Map.entry("wandering_arcanist", new Spec(true, List.of("greet", "talk", "yes", "no", "present", "vanish", "arrive"),
+                    List.of("beard", "stargaze", "shrug_pack", "tap"))),
+            Map.entry("living_tome", new Spec(true, List.of("bite", "ink", "wake"), List.of("riffle", "shake"), List.of("shut"))),
             Map.entry("golem_straw", GOLEM), Map.entry("golem_clay", GOLEM), Map.entry("golem_wood", GOLEM), Map.entry("golem_stone", GOLEM),
             Map.entry("golem_iron", GOLEM), Map.entry("golem_starsilver", GOLEM), Map.entry("golem_ether_steel", GOLEM));
 
@@ -135,13 +139,13 @@ public final class BossAnims {
             Map.entry("mist_heron", new Gait(1.02, 2.49, 2.1)), Map.entry("moon_lynx", new Gait(1.46, 3.95, 3.40)),
             Map.entry("mossback", new Gait(0.90, 1.99, 2.00)), Map.entry("shardback", new Gait(0.51)),
             Map.entry("threshold_guardian", new Gait(1.72)), Map.entry("threshold_sentinel", new Gait(0.83)),
-            Map.entry("veil_stalker", new Gait(1.51, 4.69, 3.60)), Map.entry("golem_straw", new Gait(0.90)),
+            Map.entry("wandering_arcanist", new Gait(1.11)), Map.entry("veil_stalker", new Gait(1.51, 4.69, 3.60)), Map.entry("golem_straw", new Gait(0.90)),
             Map.entry("golem_clay", new Gait(0.69)), Map.entry("golem_wood", new Gait(0.68)), Map.entry("golem_stone", new Gait(0.42)),
             Map.entry("golem_iron", new Gait(0.55)), Map.entry("golem_starsilver", new Gait(0.88)),
             Map.entry("golem_ether_steel", new Gait(0.68)));
 
     /** Летуны: причуды и на лету, взмахи чаще на подъёме и реже на снижении. */
-    public static final java.util.Set<String> FLYERS = java.util.Set.of("ether_moth", "void_ray", "storm_wisp", "prism_jelly", "mist_heron");
+    public static final java.util.Set<String> FLYERS = java.util.Set.of("ether_moth", "void_ray", "storm_wisp", "prism_jelly", "mist_heron", "living_tome");
     /** Отладочная сцена motion: у всех существ вместо покоя — «walk» или «run» на месте; null — как обычно. */
     @org.jetbrains.annotations.Nullable
     public static String debugMain;

@@ -198,6 +198,10 @@ ENTITIES = {
     "frost_stag": ("frost_stag", True, ["breath", "ram", "toss", "charge", "rest_in", "rest", "run"], ["bugle", "paw", "shake", "graze"]),
     "mist_heron": ("mist_heron", True, ["fish", "bow", "fly_in", "fly", "rest_in", "rest", "run"], ["preen", "stretch", "dance"]),
     "moon_lynx": ("moon_lynx", True, ["swipe", "maul", "pounce", "hiss", "sit_in", "sit", "run"], ["groom", "stalk", "stretch", "knead"]),
+    # п. 4.123: странник — разговоры, торг, вихрь ухода и прихода
+    "wandering_arcanist": ("wandering_arcanist", True, ["greet", "talk", "yes", "no", "present", "vanish", "arrive"],
+                           ["beard", "stargaze", "shrug_pack", "tap"]),
+    "living_tome": ("living_tome", True, ["bite", "ink", "wake", "shut_in", "shut"], ["riffle", "shake"]),
 }
 
 
@@ -3450,6 +3454,163 @@ def golem_anims(mat):
     return a
 
 
+# --- Странствующий арканист (п. 4.123) ---
+WANDERER_REST = {"arm_r": (-10, 0, 5), "forearm_r": (-45, 0, 0), "staff": (55, 0, -5), "arm_l": (-4, 0, -5), "forearm_l": (-16, 0, 0)}
+
+
+def wanderer_anims():
+    """Странник: посох стоит у ноги (рука согнута, поворот посоха гасит наклоны руки), фонарь на крюке качается всегда;
+    шаг — с посохом: он выносится вперёд вместе с левой ногой. Приподнимает шляпу, толкует ладонью, кивает и качает
+    головой, показывает товар; гладит бороду, смотрит на звёзды, поправляет ранец, стучит посохом. Уходит и приходит
+    вихрем (vanish, arrive) — сервер переносит его в середине. Позы рук посчитаны решателем (рука → точка)."""
+    R = WANDERER_REST
+
+    def arm(side, frames, b, fore=None):
+        """frames: {t: (x, y, z, локоть)}; None — поза покоя. Посох в правой руке остаётся отвесным."""
+        a0, f0 = R[f"arm_{side}"], R[f"forearm_{side}"]
+        full = {t: (*a0, f0[0]) if v is None else v for t, v in frames.items()}
+        b[f"arm_{side}"] = {"rotation": rot({t: v[:3] for t, v in full.items()})}
+        b[f"forearm_{side}"] = {"rotation": rot({t: (v[3], 0, 0) for t, v in full.items()})}
+        if side == "r":
+            b["staff"] = {"rotation": rot({t: (-(v[0] + v[3]), -v[1], -v[2]) for t, v in full.items()})}
+        return b
+    a = {}
+    a["ambient"] = anim(6.0, {
+        "lantern": {"rotation": lin(osc(6.0, (5, 0, 3), cycles=2))}, "flask": {"rotation": lin(osc(6.0, (4, 0, 5), cycles=2, phase=0.3))},
+        "book": {"rotation": lin(osc(6.0, (3, 5, 0), cycles=2, phase=0.55))}, "hat_tip": {"rotation": lin(osc(6.0, (5, 0, 4), cycles=2, phase=0.1))},
+        "scarf": {"rotation": lin(osc(6.0, (3, 0, 2), base=(-2, 0, 0), cycles=2, phase=0.7))}, "quill": {"rotation": lin(osc(6.0, (3, 0, 4), cycles=3))},
+        "beard": {"rotation": lin(osc(6.0, (1.5, 0, 1), cycles=2, phase=0.4))}}, True)
+    L = 4.0
+    a["idle"] = anim(L, {
+        "torso": {"position": pos(osc(L, (0, 0.22, 0)), "linear"), "rotation": lin(osc(L, (0.8, 0, 0.8), phase=0.2))},
+        "neck": {"rotation": lin(osc(L, (1.5, 5, 0), phase=0.4))}, "skirt": {"rotation": lin(osc(L, (1.0, 0, 1.0), phase=0.6))},
+        "arm_r": {"rotation": lin(osc(L, (1.2, 0, 0.8), base=R["arm_r"]))}, "forearm_r": {"rotation": lin(osc(L, (1.0, 0, 0), base=R["forearm_r"], phase=0.2))},
+        "staff": {"rotation": lin(osc(L, (-1.4, 0, -0.6), base=R["staff"], phase=0.1))},
+        "arm_l": {"rotation": lin(osc(L, (1.8, 0, 1.4), base=R["arm_l"], phase=0.3))}, "forearm_l": {"rotation": lin(osc(L, (3, 0, 0), base=R["forearm_l"], phase=0.5))}}, True)
+    L = 1.2
+    sw = {0: (25, 0, 0), L / 2: (-25, 0, 0), L: (25, 0, 0)}
+    b = {"leg_r": {"rotation": rot(sw)}, "leg_l": {"rotation": rot(flip_x(sw))},
+         "shin_r": {"rotation": rot({0: (4, 0, 0), L * 0.25: (34, 0, 0), L / 2: (0, 0, 0), L: (4, 0, 0)})},
+         "shin_l": {"rotation": rot({0: (0, 0, 0), L / 2: (4, 0, 0), L * 0.75: (34, 0, 0), L: (0, 0, 0)})},
+         "torso": {"position": pos(osc(L, (0, 0.45, 0), base=(0, 0.2, 0), cycles=2), "linear"), "rotation": rot({0: (4, 4, 1), L / 2: (4, -4, -1), L: (4, 4, 1)})},
+         "neck": {"rotation": rot({0: (-3, -4, 0), L / 2: (-3, 4, 0), L: (-3, -4, 0)})},
+         "skirt": {"rotation": rot({0: (3, -3, 2), L / 4: (5, 0, 0), L / 2: (3, 3, -2), L * 0.75: (5, 0, 0), L: (3, -3, 2)})},
+         "pack": {"rotation": lin(osc(L, (1.6, 0, 1.2), cycles=2, phase=0.2))}, "scarf": {"rotation": lin(osc(L, (4, 0, 3), base=(-10, 0, 0), cycles=2))},
+         "hat_tip": {"rotation": lin(osc(L, (6, 0, 2), base=(5, 0, 0), cycles=2, phase=0.3))}}
+    arm("r", {0: (6, 0, 5, -36), L / 2: (-28, 0, 5, -40), L: (6, 0, 5, -36)}, b)
+    arm("l", {0: (-26, 0, -5, -26), L / 2: (22, 0, -5, -12), L: (-26, 0, -5, -26)}, b)
+    a["walk"] = anim(L, b, True)
+
+    def act(length, r=None, l=None, **bones):
+        b = {}
+        if r:
+            arm("r", r, b)
+        if l:
+            arm("l", l, b)
+        for name, frames in bones.items():
+            kind, _, bone = name.partition("_")
+            b.setdefault(bone, {})[{"r": "rotation", "p": "position", "s": "scale"}[kind]] = {"r": rot, "p": pos, "s": scl}[kind](frames)
+        return anim(length, b)
+    O = (0, 0, 0)
+    HAT, OPEN, SHOW, ASIDE, BEARD = (-106, 4, -12, -59), (-21, 13, -3, -60), (-34, 10, -6, -58), (-8, 3, -33, -88), (-13, 44, -16, -120)
+    # приветствие: берётся за поля, приподнимает шляпу, лёгкий поклон
+    a["greet"] = act(2.2, l={0: None, 0.45: HAT, 0.75: (-116, 4, -14, -54), 1.35: (-110, 4, -12, -58), 1.65: HAT, 2.2: None},
+                     r_torso={0: O, 0.45: (2, 0, 0), 0.8: (12, 0, 0), 1.35: (12, 0, 0), 1.7: (2, 0, 0), 2.2: O},
+                     r_neck={0: O, 0.8: (8, 0, 0), 1.35: (8, 0, 0), 1.7: O, 2.2: O},
+                     p_hat={0: O, 0.45: O, 0.78: (0, -2.4, 0.4), 1.35: (0, -2.2, 0.4), 1.65: O, 2.2: O},
+                     r_hat={0: O, 0.45: O, 0.78: (-18, 0, -8), 1.35: (-16, 0, -8), 1.65: O, 2.2: O})
+    # разговор: ладонь ходит перед собой, голова поддакивает
+    a["talk"] = act(2.6, l={0: None, 0.35: OPEN, 0.75: ASIDE, 1.15: OPEN, 1.6: (-30, 8, -12, -70), 2.0: ASIDE, 2.6: None},
+                    r_neck={0: O, 0.35: (4, 6, 0), 0.75: (-2, -6, 2), 1.15: (5, 3, 0), 1.6: (-2, 5, -2), 2.0: (4, -4, 0), 2.6: O},
+                    r_torso={0: O, 0.75: (2, -5, 0), 1.6: (2, 4, 0), 2.6: O})
+    a["yes"] = act(1.2, l={0: None, 0.3: (-26, 16, -4, -66), 0.8: (-24, 14, -4, -62), 1.2: None},
+                   r_neck={0: O, 0.22: (16, 0, 0), 0.42: (-4, 0, 0), 0.64: (14, 0, 0), 0.86: (-2, 0, 0), 1.2: O}, r_torso={0: O, 0.3: (4, 0, 0), 1.2: O})
+    a["no"] = act(1.3, l={0: None, 0.3: (-24, 20, -10, -84), 0.55: (-24, 2, -26, -84), 0.8: (-24, 20, -10, -84), 1.3: None},
+                  r_neck={0: O, 0.22: (2, 18, 0), 0.5: (2, -18, 0), 0.78: (2, 14, 0), 1.0: (0, -6, 0), 1.3: O})
+    # товар лицом: ладонь вперёд, показал — и к покупателю поклоном
+    a["present"] = act(1.8, l={0: None, 0.4: SHOW, 1.3: (-38, 10, -6, -52), 1.8: None}, r_torso={0: O, 0.4: (7, 6, 0), 1.3: (7, 6, 0), 1.8: O},
+                       r_neck={0: O, 0.4: (4, -6, 6), 1.3: (4, -6, 6), 1.8: O})
+    # уходит: посох вверх, удар пяткой оземь (0.45 с), вихрь — тонкой свечой вверх (0.75 с)
+    UP, DOWN = (-44, 0, 6, -78), (-16, 0, 5, -40)
+    a["vanish"] = act(0.8, r={0: None, 0.28: UP, 0.45: DOWN, 0.8: DOWN}, r_torso={0: O, 0.28: (-6, 0, 0), 0.45: (8, 0, 0), 0.8: (0, 0, 0)},
+                      r_root={0: O, 0.45: O, 0.8: (0, 300, 0)}, s_root={0: (1, 1, 1), 0.45: (1, 1, 1), 0.62: (0.7, 1.12, 0.7), 0.78: (0.02, 1.5, 0.02), 0.8: (0, 0, 0)})
+    a["vanish"]["loop"] = "hold_on_last_frame"
+    a["arrive"] = act(1.0, r={0: DOWN, 0.4: UP, 0.6: DOWN, 1.0: None}, r_torso={0: O, 0.4: (-5, 0, 0), 0.6: (6, 0, 0), 1.0: O},
+                      r_root={0: (0, -300, 0), 0.36: O, 1.0: O}, s_root={0: (0.02, 1.5, 0.02), 0.2: (0.75, 1.1, 0.75), 0.36: (1.06, 0.95, 1.06), 0.5: (1, 1, 1), 1.0: (1, 1, 1)})
+    # причуды
+    a["beard"] = act(3.0, l={0: None, 0.5: BEARD, 0.95: (-9, 42, -14, -108), 1.35: BEARD, 1.85: (-9, 42, -14, -106), 2.3: BEARD, 3.0: None},
+                     r_neck={0: O, 0.5: (-4, 0, 6), 2.3: (-6, 4, 6), 3.0: O}, r_beard={0: O, 0.5: O, 0.95: (5, 0, 0), 1.35: O, 1.85: (5, 0, 0), 2.3: O, 3.0: O})
+    a["stargaze"] = act(3.6, l={0: None, 0.7: (-88, 10, 16, -84), 2.8: (-90, 6, 18, -82), 3.6: None},
+                        r_neck={0: O, 0.7: (-30, 0, 0), 1.7: (-32, 18, 0), 2.8: (-30, -12, 0), 3.6: O}, r_torso={0: O, 0.7: (-6, 0, 0), 2.8: (-6, 0, 0), 3.6: O},
+                        r_hat={0: O, 0.7: (-8, 0, 0), 2.8: (-8, 0, 0), 3.6: O})
+    a["shrug_pack"] = act(1.6, l={0: None, 0.35: (-20, 24, -14, -110), 1.1: (-24, 24, -14, -112), 1.6: None},
+                          r_torso={0: O, 0.35: (8, 0, 0), 0.6: (-4, 0, 0), 0.9: (3, 0, 0), 1.6: O}, p_pack={0: O, 0.35: (0, 0.6, 0), 0.6: (0, -1.3, 0), 0.85: (0, 0.3, 0), 1.1: O, 1.6: O},
+                          r_pack={0: O, 0.35: (3, 0, 0), 0.6: (-7, 0, 2), 0.85: (3, 0, 0), 1.6: O})
+    a["tap"] = act(1.8, r={0: None, 0.35: UP, 0.55: DOWN, 0.95: UP, 1.15: DOWN, 1.8: None}, r_neck={0: O, 0.35: (6, 8, 0), 1.15: (8, 8, 0), 1.8: O},
+                   r_lantern={0: O, 0.55: (0, 0, 0), 0.68: (16, 0, 10), 0.85: (-10, 0, -6), 1.15: O, 1.28: (18, 0, 10), 1.5: (-9, 0, -5), 1.8: O})
+    a["hurt"] = anim(0.35, {"torso": {"rotation": rot({0: O, 0.1: (-10, 0, 5), 0.35: O})}, "neck": {"rotation": rot({0: O, 0.1: (-10, 0, -6), 0.35: O})},
+                            "hat": {"position": pos({0: O, 0.1: (0, -1.4, 0), 0.35: O})}})
+    # гибель (только от /kill и пустоты): оседает на колени и рассыпается светом — вихрь вниз
+    b = {"torso": {"rotation": rot({0: O, 0.6: (24, 0, 0), 1.0: (30, 0, 0)}), "position": pos({0: O, 0.6: (0, 5, 0), 1.0: (0, 5.5, 0)})},
+         "neck": {"rotation": rot({0: O, 0.6: (26, 0, 0), 1.0: (30, 0, 0)})}, "root": {"scale": scl({0: (1, 1, 1), 0.7: (1, 1, 1), 1.0: (0.2, 0.05, 0.2)})}}
+    both({0: O, 0.6: (-60, 0, 6), 1.0: (-62, 0, 6)}, "leg", b)
+    both({0: O, 0.6: (100, 0, 0), 1.0: (104, 0, 0)}, "shin", b)
+    a["death"] = anim(1.0, b, "hold_on_last_frame")
+    return a
+
+
+# --- Ожившая книга (п. 4.123) ---
+def tome_anims():
+    """Книга-хищница: парит, взмахивая крышками; кусает — распахивается и смыкает половины; чернила — трясётся и
+    раскрывается настежь; листает себя, встряхивается; спит захлопнутой на полу (поза shut). y > 0 у cover_r — край
+    половины вперёд, к зрителю; в покое половины раскрыты на 24° (поворот самой модели)."""
+    def covers(frames, b, easing="easeInOutSine"):
+        b["cover_r"] = {"rotation": rot({t: (0, v, 0) for t, v in frames.items()}, easing)}
+        b["cover_l"] = {"rotation": rot({t: (0, -v, 0) for t, v in frames.items()}, easing)}
+        return b
+
+    def flap(L, amp, base=0.0, cycles=1):
+        return {"cover_r": {"rotation": lin(osc(L, (0, amp, 0), base=(0, base, 0), cycles=cycles))}, "cover_l": {"rotation": lin(osc(L, (0, -amp, 0), base=(0, -base, 0), cycles=cycles))}}
+    O, HID = (0, 0, 0), {"flip": {"scale": scl({0: (0, 0, 0), 0.01: (0, 0, 0)})}}
+    a = {"ambient": anim(8.0, {
+        "leaves": {"rotation": lin({0: O, 8.0: (0, 360, 0)}), "position": pos(osc(8.0, (0, 0.8, 0), cycles=2), "linear")},
+        **{f"leaf_{i}": {"rotation": lin(osc(8.0, (24, 14, 18), cycles=2 + i % 2, phase=0.3 * i))} for i in range(3)},
+        **{f"ribbon_{i}": {"rotation": lin(osc(8.0, (9 + 4 * i, 0, 5), base=(-4, 0, 0), cycles=5, phase=-0.12 * i))} for i in range(3)}}, True)}
+    L = 2.4
+    a["idle"] = anim(L, {"torso": {"position": pos(osc(L, (0, 1.0, 0), base=(0, -1, 0)), "linear"), "rotation": lin(osc(L, (2, 0, 2), phase=0.3))}, **flap(L, 11, 0), **HID}, True)
+    L = 0.7
+    a["walk"] = anim(L, {"torso": {"position": pos(osc(L, (0, 1.1, 0), base=(0, -1, 0), phase=0.25), "linear"), "rotation": lin(osc(L, (4, 0, 0), base=(10, 0, 0)))}, **flap(L, 30, -4), **HID}, True)
+    # укус: распахнулась назад (0.3 с), хлоп вперёд (0.42 с) — половины сходятся, клыки в замок
+    a["bite"] = anim(0.9, covers({0: 0, 0.3: -34, 0.42: 62, 0.56: 58, 0.9: 0}, {
+        "torso": {"position": pos({0: O, 0.3: (0, -1.5, 3), 0.42: (0, 0, -8), 0.56: (0, 0, -7), 0.9: O}), "rotation": rot({0: O, 0.3: (-16, 0, 0), 0.42: (14, 0, 0), 0.9: O})}}))
+    # чернила: дрожит всё сильнее, раскрывается настежь (0.7 с), листы летят
+    b = covers({0: 0, 0.12: 18, 0.24: -6, 0.36: 24, 0.48: -4, 0.6: 34, 0.72: -46, 1.0: -40, 1.4: 0}, {
+        "torso": {"rotation": rot({0: O, 0.12: (0, 0, 7), 0.24: (0, 0, -7), 0.36: (0, 0, 9), 0.48: (0, 0, -9), 0.6: (10, 0, 0), 0.72: (-20, 0, 0), 1.4: O})},
+        "leaves": {"scale": scl({0: (1, 1, 1), 0.6: (0.6, 0.6, 0.6), 0.8: (1.5, 1.2, 1.5), 1.4: (1, 1, 1)})}})
+    a["ink"] = anim(1.4, b)
+    # взлёт со сна: крышки разлетаются, рывок вверх
+    a["wake"] = anim(0.9, covers({0: 64, 0.25: 60, 0.45: -30, 0.65: 12, 0.9: 0}, {
+        "torso": {"position": pos({0: (0, 5.0, 0), 0.2: (0, 5.4, 0), 0.5: (0, -4, 0), 0.9: O}), "rotation": rot({0: O, 0.1: (0, 0, 8), 0.2: (0, 0, -8), 0.5: (-14, 0, 0), 0.9: O})},
+        "leaves": {"scale": scl({0: (0, 0, 0), 0.3: (0, 0, 0), 0.6: (1.2, 1.2, 1.2), 0.9: (1, 1, 1)})}}))
+    # листает себя: лист переворачивается справа налево трижды
+    fr, sc = {0: (0, 24, 0)}, {0: (0, 0, 0)}
+    for i in range(3):
+        t = 0.3 + 0.5 * i
+        fr.update({t: (0, 24, 0), t + 0.4: (0, 156, 0), t + 0.45: (0, 156, 0), t + 0.46: (0, 24, 0)})
+        sc.update({t - 0.01: (0, 0, 0), t: (1, 1, 1), t + 0.44: (1, 1, 1), t + 0.45: (0, 0, 0)})
+    a["riffle"] = anim(2.0, {"flip": {"rotation": rot(fr), "scale": scl(sc, "linear")}, "torso": {"rotation": rot({0: O, 0.4: (8, 0, 0), 1.6: (8, 0, 0), 2.0: O})}})
+    a["shake"] = anim(1.2, covers({0: 0, 0.2: 30, 0.35: -18, 0.5: 28, 0.65: -16, 0.8: 22, 1.2: 0}, {"torso": {"rotation": rot({0: O, 0.2: (0, 14, 6), 0.4: (0, -14, -6), 0.6: (0, 12, 6), 0.8: (0, -10, -4), 1.2: O})}}))
+    shut = {"torso": {"position": pos({0: (0, 5.0, 0), 1.0: (0, 5.0, 0)})}, "leaves": {"scale": scl({0: (0, 0, 0), 1.0: (0, 0, 0)})}, **HID}
+    a["shut_in"] = anim(0.6, covers({0: 0, 0.25: -14, 0.45: 64, 0.6: 64}, {"torso": {"position": pos({0: O, 0.45: (0, 5.4, 0), 0.6: (0, 5.0, 0)})}, "leaves": {"scale": scl({0: (1, 1, 1), 0.4: (0, 0, 0), 0.6: (0, 0, 0)})}, **HID}))
+    a["shut"] = anim(1.0, covers({0: 64, 1.0: 64}, shut), True)
+    a["hurt"] = anim(0.35, covers({0: 0, 0.1: 26, 0.35: 0}, {"torso": {"rotation": rot({0: O, 0.1: (-18, 0, 12), 0.35: O})}}))
+    b = covers({0: 0, 0.2: -40, 0.6: -62, 1.0: -66}, {
+        "torso": {"position": pos({0: O, 0.2: (0, -3, 0), 0.7: (0, 8.6, 0), 1.0: (0, 8.6, 0)}, "easeInQuad"), "rotation": rot({0: O, 0.2: (-20, 0, 10), 0.7: (84, 0, 24), 1.0: (86, 0, 26)}, "easeInQuad")},
+        "leaves": {"scale": scl({0: (1, 1, 1), 0.4: (1.7, 1.2, 1.7), 1.0: (2.2, 0.4, 2.2)}), "rotation": rot({0: O, 1.0: (0, 140, 0)})}, **HID})
+    a["death"] = anim(1.0, b, "hold_on_last_frame")
+    return a
+
+
 def staged_daughter(kind):
     n = f"slime_daughter_{kind}"
     return boss_stages.daughter(maiden_anims(n), kind, MAIDEN_SCALE[n], source_bones(n).__contains__, ARM, FORE, HAND)
@@ -3472,7 +3633,8 @@ ANIMS = {"threshold_guardian": lambda: boss_stages.guardian(boss_stages.guardian
          "grove_keeper": lambda: plus_keeper(keeper_anims()),
          "void_ray": ray_anims_114, "mossback": lambda: plus_mossback(mossback_anims()), "veil_stalker": lambda: plus_stalker(stalker_anims()), "prism_jelly": prism_anims,
          "ash_revenant": revenant_anims, "mire_lurker": lambda: stride(lurker_anims(), 1.5), "honey_bruin": lambda: plus_bruin(bruin_anims()), "sun_scarab": scarab_anims,
-         "frost_stag": lambda: plus_stag(stag_anims()), "mist_heron": lambda: plus_heron(heron_anims()), "moon_lynx": lambda: plus_lynx(lynx_anims())}
+         "frost_stag": lambda: plus_stag(stag_anims()), "mist_heron": lambda: plus_heron(heron_anims()), "moon_lynx": lambda: plus_lynx(lynx_anims()),
+         "wandering_arcanist": wanderer_anims, "living_tome": tome_anims}
 for _m in GOLEM_MATS:   # п. 4.113: семь тел голема, ключи анимаций общие — «animation.golem.*»
     ANIM_PREFIX[f"golem_{_m}"] = "golem"
     ENTITIES[f"golem_{_m}"] = (f"golem_{_m}", True, GOLEM_ACTIONS + ["carry"], GOLEM_FIDGETS)

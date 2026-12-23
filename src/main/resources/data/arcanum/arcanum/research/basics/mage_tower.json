@@ -1,0 +1,34 @@
+{
+  "tab": "arcanum:basics",
+  "position": [
+    -2,
+    2
+  ],
+  "icon": {
+    "item": "arcanum:tower_heart"
+  },
+  "parents": [
+    "arcanum:basics/shardite"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "scan",
+          "target": "block:arcanum:tower_heart"
+        }
+      ],
+      "pages": [
+        "arcanum:basics/mage_tower/1",
+        "arcanum:basics/mage_tower/2",
+        {
+          "recipe": "arcanum:runic/tower_heart"
+        },
+        "arcanum:basics/mage_tower/3",
+        {
+          "entity": "arcanum:living_tome"
+        }
+      ]
+    }
+  ]
+}

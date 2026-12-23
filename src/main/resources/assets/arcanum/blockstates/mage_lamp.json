@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "hanging=false,lit=false": {
+      "model": "arcanum:block/mage_lamp"
+    },
+    "hanging=false,lit=true": {
+      "model": "arcanum:block/mage_lamp_lit"
+    },
+    "hanging=true,lit=false": {
+      "model": "arcanum:block/mage_lamp_hanging"
+    },
+    "hanging=true,lit=true": {
+      "model": "arcanum:block/mage_lamp_hanging_lit"
+    }
+  }
+}

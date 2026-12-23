@@ -1,0 +1,18 @@
+{
+  "kind": "hunt",
+  "target": "arcanum:storm_wisp",
+  "count": 1,
+  "weight": 7,
+  "renown": 2,
+  "rewards": [
+    {
+      "id": "minecraft:emerald",
+      "count": 8
+    },
+    {
+      "id": "arcanum:star_chart",
+      "count": 1
+    }
+  ],
+  "observation": 2
+}

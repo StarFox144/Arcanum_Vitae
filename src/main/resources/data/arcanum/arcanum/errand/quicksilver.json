@@ -1,0 +1,17 @@
+{
+  "kind": "bring",
+  "target": "arcanum:quicksilver",
+  "count": 4,
+  "weight": 9,
+  "rewards": [
+    {
+      "id": "minecraft:emerald",
+      "count": 4
+    },
+    {
+      "id": "minecraft:amethyst_shard",
+      "count": 6
+    }
+  ],
+  "theory": 1
+}

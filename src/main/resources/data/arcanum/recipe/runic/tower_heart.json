@@ -1,0 +1,32 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:basics/mage_tower",
+  "ether": 45,
+  "crystals": {
+    "arcanum:ordo": 2,
+    "arcanum:lux": 2,
+    "arcanum:tutela": 1
+  },
+  "pattern": [
+    "SCS",
+    "CAC",
+    "BBB"
+  ],
+  "key": {
+    "S": {
+      "item": "arcanum:starsilver_ingot"
+    },
+    "C": {
+      "tag": "arcanum:shardite_shards"
+    },
+    "A": {
+      "item": "minecraft:amethyst_block"
+    },
+    "B": {
+      "item": "minecraft:polished_deepslate"
+    }
+  },
+  "result": {
+    "id": "arcanum:tower_heart"
+  }
+}

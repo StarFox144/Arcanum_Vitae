@@ -19,6 +19,7 @@ block/arcane_gold
 block/arcane_rune_cyan
 block/arcane_rune_gold
 block/arcane_rune_violet
+block/arcane_shingles
 block/arcane_violet
 block/ash_iron_block
 block/ash_iron_ore
@@ -124,6 +125,9 @@ block/luminite_block
 block/luminite_block_glow
 block/luminite_ore
 block/luminite_ore_glow
+block/mage_lamp_dim
+block/mage_lamp_glow
+block/mage_lamp_star
 block/mercury_stone
 block/mother_cradle_core
 block/mother_cradle_jelly
@@ -176,6 +180,9 @@ block/threshold_core_side
 block/threshold_core_side_dormant
 block/threshold_core_top
 block/threshold_core_top_dormant
+block/tower_heart_core
+block/tower_heart_dim
+block/tower_heart_stone
 block/trap_rune
 block/trap_rune_lit
 block/trap_rune_lit_glow
@@ -268,6 +275,10 @@ entity/honey_bruin_dark_glow
 entity/honey_bruin_glow
 entity/honey_bruin_pale
 entity/honey_bruin_pale_glow
+entity/living_tome
+entity/living_tome_glow
+entity/living_tome_teal
+entity/living_tome_teal_glow
 entity/mire_lurker
 entity/mire_lurker_bog
 entity/mire_lurker_bog_glow
@@ -335,6 +346,10 @@ entity/void_ray
 entity/void_ray_abyss
 entity/void_ray_abyss_glow
 entity/void_ray_glow
+entity/wandering_arcanist
+entity/wandering_arcanist_glow
+entity/wandering_arcanist_ochre
+entity/wandering_arcanist_ochre_glow
 entity/whisperer
 entity/whisperer_glow
 entity/whisperer_violet
@@ -577,6 +592,7 @@ item/insight_dust
 item/jelly_whip
 item/journal
 item/journal_scraps
+item/living_page
 item/lumberjack_core
 item/luminite
 item/luminite_dagger

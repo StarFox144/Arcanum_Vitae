@@ -197,24 +197,24 @@ public final class Builds {
     }
 
     /** Фонарь на цепи из-под вершины конуса радиуса r, начатого на y0 (конус внутри полый). */
-    static void coneLamp(Kit k, Palette p, int cx, int y0, int cz, double r) {
+    public static void coneLamp(Kit k, Palette p, int cx, int y0, int cz, double r) {
         int layers = (int) Math.floor(r - 0.6) + 1;
         for (int y = y0; y < y0 + layers; y++) k.set(cx, y, cz, Blocks.CHAIN.defaultBlockState());
         k.set(cx, y0 - 1, cz, Kit.hanging(p.lantern.get()));
     }
 
     /** Направление к середине круга от клетки (x, z) — куда смотрят ступени конусов и кронштейнов. */
-    static Direction inward(int x, int z) {
+    public static Direction inward(int x, int z) {
         return Math.abs(x) >= Math.abs(z) ? (x > 0 ? Direction.WEST : Direction.EAST) : (z > 0 ? Direction.NORTH : Direction.SOUTH);
     }
 
     /** Клетки кольца шириной в блок сразу снаружи стены башни радиуса r. */
-    static boolean outerRing(int x, int z, double r) {
+    public static boolean outerRing(int x, int z, double r) {
         return BuildMath.towerCell(x, z, r + 1) == 1 && BuildMath.towerCell(x, z, r) == 0;
     }
 
     /** Цоколь-юбка у подножия: блок основания и над ним ступень скатом к стене; перед дверью (−z) — проход. */
-    static void skirt(Kit k, Palette p, int cx, int cz, double r, boolean doorNorth) {
+    public static void skirt(Kit k, Palette p, int cx, int cz, double r, boolean doorNorth) {
         int ri = (int) Math.ceil(r + 1.4);
         for (int x = -ri; x <= ri; x++)
             for (int z = -ri; z <= ri; z++) {
