@@ -1,0 +1,34 @@
+{
+  "tab": "arcanum:machines",
+  "position": [
+    2,
+    2
+  ],
+  "icon": {
+    "item": "arcanum:ether_furnace"
+  },
+  "parents": [
+    "arcanum:machines/millstones"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "scan",
+          "target": "minecraft:blast_furnace"
+        },
+        {
+          "type": "craft",
+          "item": "arcanum:rune_millstones"
+        }
+      ],
+      "pages": [
+        "arcanum:machines/ether_furnace/1",
+        {
+          "recipe": "arcanum:runic/ether_furnace"
+        },
+        "arcanum:machines/ether_furnace/2"
+      ]
+    }
+  ]
+}

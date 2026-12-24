@@ -1,0 +1,20 @@
+{
+  "type": "arcanum:milling",
+  "ingredient": {
+    "item": "arcanum:luminite_ore"
+  },
+  "result": {
+    "id": "arcanum:luminite",
+    "count": 3
+  },
+  "extra": [
+    {
+      "item": {
+        "id": "arcanum:luminite"
+      },
+      "chance": 0.5
+    }
+  ],
+  "ether": 0.8,
+  "time": 120
+}

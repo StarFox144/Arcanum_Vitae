@@ -1,0 +1,22 @@
+{
+  "type": "arcanum:milling",
+  "ingredient": [
+    {
+      "item": "minecraft:blue_orchid"
+    }
+  ],
+  "result": {
+    "id": "minecraft:light_blue_dye",
+    "count": 2
+  },
+  "extra": [
+    {
+      "item": {
+        "id": "minecraft:light_blue_dye"
+      },
+      "chance": 0.25
+    }
+  ],
+  "ether": 0.15,
+  "time": 50
+}

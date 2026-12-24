@@ -541,6 +541,34 @@
         "arcanum:pannus": 1,
         "arcanum:vita": 1
       }
+    },
+    {
+      "target": "arcanum:crushed_iron",
+      "essences": {
+        "arcanum:metallum": 3,
+        "arcanum:terra": 1
+      }
+    },
+    {
+      "target": "arcanum:crushed_gold",
+      "essences": {
+        "arcanum:metallum": 3,
+        "arcanum:avaritia": 1
+      }
+    },
+    {
+      "target": "arcanum:crushed_copper",
+      "essences": {
+        "arcanum:metallum": 2,
+        "arcanum:terra": 1
+      }
+    },
+    {
+      "target": "arcanum:crushed_ash_iron",
+      "essences": {
+        "arcanum:metallum": 2,
+        "arcanum:cinis": 1
+      }
     }
   ]
 }

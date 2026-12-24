@@ -1,0 +1,75 @@
+{
+ "format_version": "1.8.0",
+ "animations": {
+  "animation.rune_millstones.idle": {
+   "animation_length": 2.0,
+   "bones": {
+    "root": {
+     "position": {
+      "0.00": {
+       "vector": [
+        0,
+        0,
+        0
+       ],
+       "easing": "easeInOutSine"
+      }
+     }
+    }
+   },
+   "loop": true
+  },
+  "animation.rune_millstones.ambient": {
+   "animation_length": 2.0,
+   "bones": {
+    "root": {
+     "position": {
+      "0.00": {
+       "vector": [
+        0,
+        0,
+        0
+       ],
+       "easing": "easeInOutSine"
+      }
+     }
+    }
+   },
+   "loop": true
+  },
+  "animation.rune_millstones.hurt": {
+   "animation_length": 0.3,
+   "bones": {
+    "root": {
+     "position": {
+      "0.00": {
+       "vector": [
+        0,
+        0,
+        0
+       ],
+       "easing": "easeInOutSine"
+      }
+     }
+    }
+   }
+  },
+  "animation.rune_millstones.death": {
+   "animation_length": 1.0,
+   "bones": {
+    "root": {
+     "position": {
+      "0.00": {
+       "vector": [
+        0,
+        0,
+        0
+       ],
+       "easing": "easeInOutSine"
+      }
+     }
+    }
+   }
+  }
+ }
+}

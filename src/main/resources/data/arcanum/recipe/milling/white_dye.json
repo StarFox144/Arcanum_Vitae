@@ -1,0 +1,22 @@
+{
+  "type": "arcanum:milling",
+  "ingredient": [
+    {
+      "item": "minecraft:lily_of_the_valley"
+    }
+  ],
+  "result": {
+    "id": "minecraft:white_dye",
+    "count": 2
+  },
+  "extra": [
+    {
+      "item": {
+        "id": "minecraft:white_dye"
+      },
+      "chance": 0.25
+    }
+  ],
+  "ether": 0.15,
+  "time": 50
+}

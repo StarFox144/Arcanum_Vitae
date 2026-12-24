@@ -46,7 +46,7 @@ public final class GateGameTests {
     private static final int UP = 40;
 
     private static void force(ServerLevel level, BlockPos at, boolean on) {
-        for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) level.setChunkForced((at.getX() >> 4) + x, (at.getZ() >> 4) + z, on);
+        for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) ArcanumGameTests.hold(level, (at.getX() >> 4) + x, (at.getZ() >> 4) + z, on);
     }
 
     /** Площадка 11×11 в небе над тестом: соседние тесты и пол мира не мешают. */

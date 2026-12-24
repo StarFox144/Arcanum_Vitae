@@ -1,0 +1,18 @@
+{
+  "type": "arcanum:alloying",
+  "ingredients": [
+    {
+      "item": "minecraft:netherite_scrap",
+      "count": 3
+    },
+    {
+      "tag": "c:ingots/gold",
+      "count": 3
+    }
+  ],
+  "result": {
+    "id": "minecraft:netherite_ingot"
+  },
+  "ether": 12,
+  "time": 400
+}

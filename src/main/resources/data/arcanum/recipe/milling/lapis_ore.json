@@ -1,0 +1,21 @@
+{
+  "type": "arcanum:milling",
+  "ingredient": {
+    "tag": "c:ores/lapis"
+  },
+  "result": {
+    "id": "minecraft:lapis_lazuli",
+    "count": 10
+  },
+  "extra": [
+    {
+      "item": {
+        "id": "minecraft:lapis_lazuli",
+        "count": 4
+      },
+      "chance": 0.5
+    }
+  ],
+  "ether": 0.8,
+  "time": 120
+}

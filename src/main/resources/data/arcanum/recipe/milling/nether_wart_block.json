@@ -1,0 +1,12 @@
+{
+  "type": "arcanum:milling",
+  "ingredient": {
+    "item": "minecraft:nether_wart_block"
+  },
+  "result": {
+    "id": "minecraft:nether_wart",
+    "count": 6
+  },
+  "ether": 0.2,
+  "time": 60
+}

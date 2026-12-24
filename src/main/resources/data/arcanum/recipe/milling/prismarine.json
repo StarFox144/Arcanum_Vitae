@@ -1,0 +1,12 @@
+{
+  "type": "arcanum:milling",
+  "ingredient": {
+    "item": "minecraft:prismarine"
+  },
+  "result": {
+    "id": "minecraft:prismarine_shard",
+    "count": 4
+  },
+  "ether": 0.2,
+  "time": 60
+}

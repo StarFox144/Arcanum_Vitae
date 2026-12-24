@@ -361,6 +361,8 @@ public final class Reg {
             "entity.living_tome.ambient", "entity.living_tome.hurt", "entity.living_tome.death", "entity.living_tome.bite", "entity.living_tome.page",
             // врата (п. 4.124)
             "block.gate.raise", "block.gate.stone", "block.gate.rune", "block.gate.open", "block.gate.close", "block.gate.link", "block.gate.travel", "block.gate.hum",
+            // большие машины (п. 4.132)
+            "block.machine.raise", "block.mill.roll", "block.mill.done", "block.furnace.roar", "block.furnace.done", "block.furnace.bellows",
             // Королева Улья (п. 4.125)
             "entity.hive_queen.ambient", "entity.hive_queen.hurt", "entity.hive_queen.death", "entity.hive_queen.arise", "entity.hive_queen.roar", "entity.hive_queen.wings", "entity.hive_queen.sting", "entity.hive_queen.sting_hit", "entity.hive_queen.shoot", "entity.hive_queen.spit",
             "entity.hive_queen.dive", "entity.hive_queen.mark", "entity.hive_queen.call", "entity.hive_queen.gale", "entity.hive_queen.comb", "entity.hive_queen.burst", "entity.hive_queen.storm", "entity.hive_queen.wax", "entity.hive_queen.melt", "entity.hive_queen.crack",
@@ -1635,6 +1637,33 @@ public final class Reg {
     public static final DeferredItem<BlockItem> GATE_ITEM = ITEMS.registerSimpleBlockItem(GATE, new Item.Properties().stacksTo(16).rarity(net.minecraft.world.item.Rarity.RARE));
     public static final Supplier<BlockEntityType<arcanum.gate.GateBlockEntity>> GATE_BE = BLOCK_ENTITIES.register("path_gate",
             () -> BlockEntityType.Builder.of(arcanum.gate.GateBlockEntity::new, GATE.get()).build(null));
+
+    // ---------- Большие машины (п. 4.132) ----------
+    private static BlockBehaviour.Properties machine(MapColor color) {
+        return BlockBehaviour.Properties.ofFullCopy(Blocks.STONE_BRICKS).mapColor(color).strength(3.5f, 9f).noOcclusion()
+                .pushReaction(net.minecraft.world.level.material.PushReaction.BLOCK);
+    }
+
+    public static final DeferredBlock<arcanum.machine.MachineBlock> MILLSTONES = BLOCKS.register("rune_millstones",
+            () -> new arcanum.machine.MachineBlock(arcanum.machine.MachineKind.MILLSTONES, machine(MapColor.COLOR_LIGHT_GRAY).lightLevel(s -> s.getValue(arcanum.machine.MachineBlock.LIT) ? 6 : 0)));
+    public static final DeferredBlock<arcanum.machine.MachineBlock> ETHER_FURNACE = BLOCKS.register("ether_furnace",
+            () -> new arcanum.machine.MachineBlock(arcanum.machine.MachineKind.FURNACE, machine(MapColor.TERRACOTTA_ORANGE).lightLevel(s -> s.getValue(arcanum.machine.MachineBlock.LIT) ? 12 : 0)));
+    /** Невидимые клетки машины: добыча, касания и входы — у хозяина. */
+    public static final DeferredBlock<arcanum.machine.MachinePartBlock> MACHINE_PART = BLOCKS.register("machine_part",
+            () -> new arcanum.machine.MachinePartBlock(machine(MapColor.NONE).dynamicShape().noLootTable()));
+    public static final DeferredItem<BlockItem> MILLSTONES_ITEM = ITEMS.registerSimpleBlockItem(MILLSTONES, new Item.Properties().stacksTo(16));
+    public static final DeferredItem<BlockItem> ETHER_FURNACE_ITEM = ITEMS.registerSimpleBlockItem(ETHER_FURNACE, new Item.Properties().stacksTo(16));
+    public static final Supplier<BlockEntityType<arcanum.machine.MillstonesBlockEntity>> MILLSTONES_BE = BLOCK_ENTITIES.register("rune_millstones",
+            () -> BlockEntityType.Builder.of(arcanum.machine.MillstonesBlockEntity::new, MILLSTONES.get()).build(null));
+    public static final Supplier<BlockEntityType<arcanum.machine.EtherFurnaceBlockEntity>> ETHER_FURNACE_BE = BLOCK_ENTITIES.register("ether_furnace",
+            () -> BlockEntityType.Builder.of(arcanum.machine.EtherFurnaceBlockEntity::new, ETHER_FURNACE.get()).build(null));
+    public static final Supplier<BlockEntityType<arcanum.machine.MachinePartBlockEntity>> MACHINE_PART_BE = BLOCK_ENTITIES.register("machine_part",
+            () -> BlockEntityType.Builder.of(arcanum.machine.MachinePartBlockEntity::new, MACHINE_PART.get()).build(null));
+    public static final Supplier<MenuType<arcanum.machine.MachineMenu>> MACHINE_MENU = MENUS.register("machine",
+            () -> IMenuTypeExtension.create(arcanum.machine.MachineMenu::new));
+    /** Молотый металл: из руды и сырого металла его выходит больше, чем слитков из печи. */
+    public static final DeferredItem<Item> CRUSHED_IRON = ITEMS.registerSimpleItem("crushed_iron"), CRUSHED_GOLD = ITEMS.registerSimpleItem("crushed_gold"),
+            CRUSHED_COPPER = ITEMS.registerSimpleItem("crushed_copper"), CRUSHED_ASH_IRON = ITEMS.registerSimpleItem("crushed_ash_iron");
     // ---------- Великий улей (п. 4.125) ----------
     public static final Supplier<EntityType<arcanum.boss.HiveQueen>> HIVE_QUEEN = ENTITIES.register("hive_queen",
             () -> EntityType.Builder.<arcanum.boss.HiveQueen>of(arcanum.boss.HiveQueen::new, MobCategory.MONSTER)
@@ -1928,6 +1957,14 @@ public final class Reg {
             () -> RecipeType.simple(ArcanumMod.rl("runic")));
     public static final Supplier<RecipeSerializer<RunicRecipe>> RUNIC_SERIALIZER = RECIPE_SERIALIZERS.register("runic",
             RunicRecipe.Serializer::new);
+    public static final Supplier<RecipeType<arcanum.machine.MillingRecipe>> MILLING_TYPE = RECIPE_TYPES.register("milling",
+            () -> RecipeType.simple(ArcanumMod.rl("milling")));
+    public static final Supplier<RecipeSerializer<arcanum.machine.MillingRecipe>> MILLING_SERIALIZER = RECIPE_SERIALIZERS.register("milling",
+            arcanum.machine.MillingRecipe.Serializer::new);
+    public static final Supplier<RecipeType<arcanum.machine.AlloyRecipe>> ALLOY_TYPE = RECIPE_TYPES.register("alloying",
+            () -> RecipeType.simple(ArcanumMod.rl("alloying")));
+    public static final Supplier<RecipeSerializer<arcanum.machine.AlloyRecipe>> ALLOY_SERIALIZER = RECIPE_SERIALIZERS.register("alloying",
+            arcanum.machine.AlloyRecipe.Serializer::new);
 
     // Вкладка творческого режима
     public static final Supplier<CreativeModeTab> TAB = TABS.register("main", () -> CreativeModeTab.builder()
@@ -2036,6 +2073,8 @@ public final class Reg {
                 out.accept(ETHER_LAMP_ITEM.get());
                 out.accept(TOWER_HEART_ITEM.get());
                 out.accept(GATE_ITEM.get());
+                for (var it : java.util.List.of(MILLSTONES_ITEM, ETHER_FURNACE_ITEM)) out.accept(it.get());
+                for (var it : java.util.List.of(CRUSHED_IRON, CRUSHED_GOLD, CRUSHED_COPPER, CRUSHED_ASH_IRON)) out.accept(it.get());
                 out.accept(PATH_RUNE.get());
                 for (var i : java.util.List.of(HIVE_WAX_ITEM, HIVE_WAX_STAIRS_ITEM, HIVE_WAX_SLAB_ITEM, HONEYCOMB_TILES_ITEM, HONEYCOMB_LAMP_ITEM, HIVE_CENSER_ITEM, ROYAL_CELL_ITEM,
                         ROYAL_JELLY)) out.accept(i.get());

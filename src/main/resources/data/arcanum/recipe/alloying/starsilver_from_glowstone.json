@@ -1,0 +1,23 @@
+{
+  "type": "arcanum:alloying",
+  "ingredients": [
+    {
+      "tag": "c:ingots/iron",
+      "count": 2
+    },
+    {
+      "item": "minecraft:glowstone_dust",
+      "count": 4
+    }
+  ],
+  "essences": {
+    "arcanum:metallum": 4,
+    "arcanum:magia": 4
+  },
+  "result": {
+    "id": "arcanum:starsilver_ingot",
+    "count": 2
+  },
+  "ether": 6,
+  "time": 240
+}

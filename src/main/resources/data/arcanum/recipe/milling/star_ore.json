@@ -1,0 +1,20 @@
+{
+  "type": "arcanum:milling",
+  "ingredient": {
+    "item": "arcanum:star_ore"
+  },
+  "result": {
+    "id": "arcanum:star_fragment",
+    "count": 2
+  },
+  "extra": [
+    {
+      "item": {
+        "id": "arcanum:star_fragment"
+      },
+      "chance": 0.4
+    }
+  ],
+  "ether": 0.8,
+  "time": 120
+}

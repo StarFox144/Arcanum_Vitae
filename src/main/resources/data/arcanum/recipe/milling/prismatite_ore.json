@@ -1,0 +1,20 @@
+{
+  "type": "arcanum:milling",
+  "ingredient": {
+    "item": "arcanum:prismatite_ore"
+  },
+  "result": {
+    "id": "arcanum:prismatite",
+    "count": 2
+  },
+  "extra": [
+    {
+      "item": {
+        "id": "arcanum:prismatite"
+      },
+      "chance": 0.4
+    }
+  ],
+  "ether": 0.8,
+  "time": 120
+}

@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:blasting",
+  "category": "misc",
+  "cookingtime": 100,
+  "experience": 0.4,
+  "ingredient": {
+    "item": "arcanum:crushed_copper"
+  },
+  "result": {
+    "id": "minecraft:copper_ingot"
+  }
+}

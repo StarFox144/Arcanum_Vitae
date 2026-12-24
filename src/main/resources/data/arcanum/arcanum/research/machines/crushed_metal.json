@@ -1,0 +1,35 @@
+{
+  "tab": "arcanum:machines",
+  "position": [
+    2,
+    0
+  ],
+  "icon": {
+    "item": "arcanum:crushed_iron"
+  },
+  "parents": [
+    "arcanum:machines/millstones"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "item",
+          "item": "arcanum:crushed_iron",
+          "amount": 16
+        }
+      ],
+      "pages": [
+        "arcanum:machines/crushed_metal/1",
+        "arcanum:machines/crushed_metal/2"
+      ]
+    }
+  ],
+  "rewards": {
+    "points": {
+      "arcanum:alchemy": {
+        "observation": 5
+      }
+    }
+  }
+}

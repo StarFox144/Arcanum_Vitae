@@ -1,0 +1,12 @@
+{
+  "type": "arcanum:milling",
+  "ingredient": {
+    "item": "minecraft:honeycomb_block"
+  },
+  "result": {
+    "id": "minecraft:honeycomb",
+    "count": 4
+  },
+  "ether": 0.2,
+  "time": 60
+}

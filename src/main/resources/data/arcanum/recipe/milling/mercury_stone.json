@@ -1,0 +1,20 @@
+{
+  "type": "arcanum:milling",
+  "ingredient": {
+    "item": "arcanum:mercury_stone"
+  },
+  "result": {
+    "id": "arcanum:quicksilver",
+    "count": 3
+  },
+  "extra": [
+    {
+      "item": {
+        "id": "arcanum:quicksilver"
+      },
+      "chance": 0.5
+    }
+  ],
+  "ether": 0.8,
+  "time": 120
+}

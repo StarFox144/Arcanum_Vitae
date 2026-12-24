@@ -3422,6 +3422,70 @@ def s_gate_hum(rng):
                       (glass(float(rng.choice((587.3, 740.0, 880.0))), 1.6, rng, 0.9), rng.uniform(0.4, 1.0), 0.07)), 0.5, 0.3, room=1.6)
 
 
+# --- Большие машины (п. 4.132) ---
+
+@sfx("block.machine.raise")
+def s_machine_raise(rng):
+    """Машина складывается: гул земли, камни ложатся ярус за ярусом, в конце звонкий замок."""
+    d = 2.6
+    drone = tone_sweep(d, 46, 74) * curve(int(d * SR), [(0, 0), (0.25, 0.8), (0.8, 1), (1, 0)])
+    parts = [(drone, 0, 0.7), (gate_grind(2.1, rng, 70, 560, 18), 0.05, 0.6)]
+    for i in range(6):
+        f = 92 + 9 * i
+        parts.append((thud(0.34, f, f * 0.45), 0.18 + 0.33 * i, 0.55))
+    parts += [(thud(0.7, 84, 34), 2.05, 0.9), (glass(523.3, 1.2, rng, 0.8), 2.08, 0.16), (glass(784.0, 1.0, rng, 0.7), 2.12, 0.1)]
+    return finish(mix(*parts), 0.85, 0.35, room=1.4)
+
+
+@sfx("block.mill.roll", 3)
+def s_mill_roll(rng):
+    """Катки идут по кругу: тяжёлый каменный рокот двумя волнами и сухой хруст зерна."""
+    d = 1.5
+    t = tl(d)
+    env = [(0, 0), (0.22, 1), (0.75, 0.9), (1, 0)]
+    low = breath_noise(d, rng, 45, 240, env)
+    body = breath_noise(d, rng, 220, 760, env)
+    turn = 0.62 + 0.38 * np.sin(2 * np.pi * 1.33 * t + rng.uniform(0, 6)) ** 2
+    hum = np.sin(2 * np.pi * 61 * t + 0.6 * np.sin(2 * np.pi * 2.6 * t)) * curve(int(d * SR), env)
+    return finish(mix((low * turn, 0, 0.9), (body * turn, 0, 0.32), (hum, 0, 0.35), (crackle(d * 0.85, rng, 13, 500, 1900, d), 0.08, 0.3)), 0.62, 0.15, room=0.7)
+
+
+@sfx("block.mill.done", 3)
+def s_mill_done(rng):
+    """Помол высыпался в лоток: шорох зёрен и мягкий тёплый колокольчик."""
+    f = float(rng.choice((392.0, 440.0, 493.9)))
+    pour = breath_noise(0.5, rng, 500, 2300, [(0, 0), (0.12, 1), (0.5, 0.5), (1, 0)])
+    return finish(mix((pour, 0, 0.42), (crackle(0.5, rng, 16, 600, 2200, 0.35), 0, 0.5), (thud(0.2, 170, 90), 0, 0.4), (glass(f, 0.9, rng, 0.5), 0.06, 0.2)), 0.6, 0.2, room=0.8)
+
+
+@sfx("block.furnace.roar", 3)
+def s_furnace_roar(rng):
+    """Горн дышит жаром: ровный низкий гул пламени в глиняном брюхе, редкий треск."""
+    d = 2.4
+    env = [(0, 0), (0.25, 1), (0.75, 1), (1, 0)]
+    t = tl(d)
+    x = fire(d, rng, 1.0, 5) * curve(int(d * SR), env)
+    belly = np.sin(2 * np.pi * 54 * t + 1.1 * np.sin(2 * np.pi * 3.1 * t)) * curve(int(d * SR), env)
+    return finish(echo_tube(mix((lowpass(x, 900), 0, 0.9), (belly, 0, 0.3)), 9.0, 0.3, 3), 0.55, 0.12, room=0.7)
+
+
+@sfx("block.furnace.bellows", 3)
+def s_furnace_bellows(rng):
+    """Мехи: кожа скрипнула, широкий выдох в угли."""
+    out = whoosh(0.8, rng, 520, 180, 0.9, ((0, 0), (0.22, 1), (1, 0)))
+    flare = breath_noise(0.7, rng, 120, 520, [(0, 0), (0.35, 1), (1, 0)])
+    skin = tone_sweep(0.22, 150, 210) * curve(int(0.22 * SR), [(0, 0), (0.4, 1), (1, 0)])
+    return finish(mix((skin, 0, 0.12), (out, 0.05, 0.7), (flare, 0.2, 0.5)), 0.5, 0.12, room=0.6)
+
+
+@sfx("block.furnace.done", 3)
+def s_furnace_done(rng):
+    """Плавка готова: расплав плеснул, шипение остывает, глубокий тёплый звон."""
+    f = float(rng.choice((261.6, 293.7, 329.6)))
+    hiss = breath_noise(0.7, rng, 500, 2000, [(0, 0), (0.08, 1), (0.4, 0.4), (1, 0)])
+    return finish(mix((bubble(150, 0.22, 0.7), 0, 0.5), (thud(0.35, 105, 48), 0, 0.7), (hiss, 0.05, 0.22), (glass(f, 1.3, rng, 0.9), 0.08, 0.34), (glass(f * 1.5, 1.0, rng, 0.7), 0.12, 0.14)), 0.65, 0.25, room=1.0)
+
+
 # --- Башня мага, странствующий арканист, живой том (п. 4.123) ---
 
 @sfx("block.tower_heart.wake")
@@ -4114,6 +4178,12 @@ SUBTITLES = {
     "familiar.order": ("Приказ фамильяру", "Familiar ordered"),
     "familiar.store": ("Фамильяр уходит в кулон", "Familiar enters the charm"),
     "familiar.release": ("Фамильяр выходит из кулона", "Familiar leaves the charm"),
+    "block.machine.raise": ("Машина складывается", "Machine assembles"),
+    "block.mill.roll": ("Жернова мелют", "Millstones grind"),
+    "block.mill.done": ("Помол высыпается", "Grist pours out"),
+    "block.furnace.roar": ("Горн гудит", "Furnace roars"),
+    "block.furnace.bellows": ("Мехи вздыхают", "Bellows sigh"),
+    "block.furnace.done": ("Плавка готова", "Smelt is done"),
     "block.gate.raise": ("Арка собирается по камню", "Gate stones rise"),
     "block.gate.stone": ("Камень встаёт на место", "Stone settles"),
     "block.gate.rune": ("Руна загорается", "Rune lights up"),

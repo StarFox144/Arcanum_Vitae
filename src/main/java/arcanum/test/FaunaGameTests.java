@@ -643,12 +643,16 @@ public final class FaunaGameTests {
     @GameTest(template = "empty", timeoutTicks = 100)
     public static void tumorGrowsFromGround(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
+        BlockPos home = helper.absolutePos(new BlockPos(2, 1, 2));
+        ArcanumGameTests.forceAround(helper, home, 6, true); // место случайно: в необновляемом чанке опухоль не растёт
         var tumor = helper.spawn(Reg.TUMOR.get(), new BlockPos(2, 1, 2));
         helper.assertTrue(!tumor.isGrowing(), "без появления (загрузка чанка) не растёт");
         tumor.finalizeSpawn(level, level.getCurrentDifficultyAt(tumor.blockPosition()), net.minecraft.world.entity.MobSpawnType.EVENT, null);
         helper.assertTrue(tumor.isGrowing() && "grow".equals(tumor.pose()), "растёт");
         helper.runAfterDelay(arcanum.mob.Tumor.GROW_TICKS + 5, () -> {
-            helper.assertTrue(!tumor.isGrowing() && tumor.pose() == null, "выросла");
+            ArcanumGameTests.forceAround(helper, home, 6, false);
+            helper.assertTrue(!tumor.isGrowing() && tumor.pose() == null, "выросла: тактов " + tumor.tickCount + ", жива " + tumor.isAlive() + ", снята " + tumor.getRemovalReason()
+                    + ", чанк обновляется " + level.isPositionEntityTicking(home) + ", здоровье " + tumor.getHealth() + ", место " + tumor.position().subtract(home.getX(), home.getY(), home.getZ()));
             helper.succeed();
         });
     }

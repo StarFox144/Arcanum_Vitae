@@ -20,6 +20,8 @@ public final class DebugJei {
         switch (category) {
             case "altar" -> gui.showTypes(List.of(ArcanumJeiPlugin.ALTAR));
             case "crucible" -> gui.showTypes(List.of(ArcanumJeiPlugin.CRUCIBLE));
+            case "milling" -> gui.showTypes(List.of(ArcanumJeiPlugin.MILLING));
+            case "alloying" -> gui.showTypes(List.of(ArcanumJeiPlugin.ALLOYING));
             case "runic" -> gui.showTypes(List.of(ArcanumJeiPlugin.RUNIC));
             default -> gui.show(runtime.getJeiHelpers().getFocusFactory().createFocus(RecipeIngredientRole.INPUT,
                     VanillaTypes.ITEM_STACK, new ItemStack(Reg.INSIGHT_DUST.get())));

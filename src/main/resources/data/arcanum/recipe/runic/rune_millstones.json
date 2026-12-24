@@ -1,0 +1,34 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:machines/millstones",
+  "ether": 25,
+  "crystals": {
+    "arcanum:motus": 1,
+    "arcanum:saxum": 1
+  },
+  "pattern": [
+    "CHC",
+    "GSG",
+    "AAA"
+  ],
+  "key": {
+    "C": {
+      "tag": "c:ingots/copper"
+    },
+    "H": {
+      "item": "minecraft:hopper"
+    },
+    "G": {
+      "item": "minecraft:grindstone"
+    },
+    "S": {
+      "item": "arcanum:starsilver_ingot"
+    },
+    "A": {
+      "item": "minecraft:polished_andesite"
+    }
+  },
+  "result": {
+    "id": "arcanum:rune_millstones"
+  }
+}

@@ -9765,6 +9765,8 @@ def mobs():
     wanderer()
     living_tome()
     path_gate()
+    rune_millstones()
+    ether_furnace()
     scale(1)
     hive_blocks()
     scale(2)
@@ -15096,6 +15098,304 @@ def gate_film(frames=32, w=96, h=128, cols=8):
 def path_gate():
     gate_film()
     entity_model("path_gate", [p.epart() for p in path_gate_parts()], {"path_gate": gate_skin(), "path_gate_old": gate_skin(True)}, 512, 512)
+
+
+# ---------- п. 4.132: Арканная мануфактура — большие машины 3×3 ----------
+MILL_STONE = [0x2E3444, 0x414A5E, 0x59647A, 0x76839A, 0x97A3B8, 0xBCC6D6]
+MILL_GRANITE = [0x5A4E48, 0x7E6E64, 0xA39284, 0xC4B5A4, 0xDDD1C0, 0xF2EADC]
+KILN_CLAY = [0x3E1C18, 0x642C22, 0x8C4230, 0xB05E42, 0xCC8058, 0xE6AA7C]
+KILN_DARK = [0x1C1A24, 0x2C2A38, 0x403E50, 0x5A586C, 0x7A788C, 0xA09EB0]
+MACHINE_BRASS = [0x4A3210, 0x7A561C, 0xA97C2C, 0xD2A344, 0xEFC868, 0xFBE6A6]
+MACHINE_COPPER = [0x1C4A46, 0x2C6C64, 0x449086, 0x66B2A4, 0x92D0C0, 0xC4EADC]
+MACHINE_CZ = 16   # ось машины: хозяин — передняя средняя клетка, тело уходит назад
+
+
+def disc_y(cx, cz, r, y0, y1, role, n=8, st=0.012, rz=None):
+    """Круглый слой большого радиуса: n брусков по углам четверти — ступени мельче, чем у round4."""
+    out = []
+    rz = r if rz is None else rz
+    for i in range(n):
+        a = math.radians(90 * (i + 0.5) / n)
+        out.append(gbox((cx - r * math.cos(a), y0 + st * i, cz - rz * math.sin(a)), (cx + r * math.cos(a), y1 - st * i, cz + rz * math.sin(a)), role))
+    return out
+
+
+def disc_x(x0, x1, cy, cz, r, role, n=7, st=0.012):
+    """То же вдоль оси x — каток, стоящий на ребре."""
+    out = []
+    for i in range(n):
+        a = math.radians(90 * (i + 0.5) / n)
+        out.append(gbox((x0 + st * i, cy - r * math.cos(a), cz - r * math.sin(a)), (x1 - st * i, cy + r * math.cos(a), cz + r * math.sin(a)), role))
+    return out
+
+
+def turned(st, role, cx=0.0, cz=MACHINE_CZ, n=6, sub=1):
+    """Точёное тело вокруг вертикали: станции (y, r)."""
+    pts = [st[0]]
+    for a, b in zip(st, st[1:]):
+        pts += [tuple(a[i] + (b[i] - a[i]) * j / sub for i in range(2)) for j in range(1, sub + 1)]
+    out = []
+    for k, ((y0, r0), (y1, r1)) in enumerate(zip(pts, pts[1:])):
+        out += disc_y(cx, cz, (r0 + r1) / 2, y0 - 0.04, y1 + 0.011 * (k % 2), role, n)
+    return out
+
+
+def ring_stones(name, r, y0, y1, depth, roles, n=16, phase=0.0, tilt=0.0, gap=0.16, skip=(), cz=MACHINE_CZ, spans=None, pillow=0.4, cap=None):
+    """Кольцо каменных блоков: каждый — своя кость, повёрнутая вокруг оси машины. r — до середины лицевой грани,
+    tilt — наклон верха внутрь; pillow — выпуклая подушка на лице; cap — роль кромки поверх. Угол 0 — перед (−z).
+    Поворот кости — минус угол: лицо −z должно смотреть от оси (и в ModelPart, и в GeckoLib)."""
+    out = []
+    spans = spans or [(360 * (i + phase) / n, 360 / n) for i in range(n)]
+    ym, h = (y0 + y1) / 2, (y1 - y0) / math.cos(math.radians(tilt)) / 2
+    for i, (a, width) in enumerate(spans):
+        if i in skip:
+            continue
+        t = math.radians(a)
+        px, pz = r * math.sin(t), cz - r * math.cos(t)
+        w = r * math.tan(math.radians(width / 2)) - gap
+        role = roles[(i * 7 + i // 3) % len(roles)]
+        j = 0.017 * (i % 3)
+        b = [gbox((px - w, ym - h + j, pz), (px + w, ym + h - j, pz + depth), role)]
+        if pillow:
+            b.append(gbox((px - w + 0.55, ym - h + 0.5, pz - pillow), (px + w - 0.55, ym + h - 0.5, pz + 0.3), role))
+        if cap:
+            b.append(gbox((px - w - 0.1, ym + h - 0.5 + j, pz - 0.35), (px + w + 0.1, ym + h + 0.5 + j, pz + depth + 0.3), cap))
+        out.append(GP(f"{name}_{i}", (px, ym, pz), b, rot=(-tilt, -a, 0)))
+    return out
+
+
+def rod_xy(name, pts, w, d, role, cz=MACHINE_CZ):
+    """Гнутая балка в плоскости xy: звенья по ломаной pts, каждое повёрнуто по ходу; w — толщина, d — глубина."""
+    out = []
+    for i, ((x0, y0), (x1, y1)) in enumerate(zip(pts, pts[1:])):
+        mx, my, ln = (x0 + x1) / 2, (y0 + y1) / 2, math.hypot(x1 - x0, y1 - y0) / 2 + w * 0.22
+        a = math.degrees(math.atan2(y1 - y0, x1 - x0))
+        k = 0.02 * (i % 2)
+        out.append(GP(f"{name}_{i}", (mx, my, cz), [gbox((mx - ln, my - w / 2 + k, cz - d / 2 + k), (mx + ln, my + w / 2 - k, cz + d / 2 - k), role),
+                                                   gbox((mx - ln, my - w / 2 + w * 0.2, cz - d / 2 - w * 0.2 + k), (mx + ln, my + w / 2 - w * 0.2, cz + d / 2 + w * 0.2 - k), role)], rot=(0, 0, -a)))
+    return out
+
+
+def essence_orb(x, z):
+    """Чаша с каплей эссенции: стоит в свободном углу; капля (кость orb) растёт и красится по запасу."""
+    stand = turned([(0.0, 3.6), (1.2, 3.3), (2.2, 2.2), (3.4, 1.5), (6.2, 1.35), (7.6, 1.9), (8.6, 3.1), (9.9, 3.9), (10.9, 4.1)], "trim", x, z, n=4)
+    return GP("stand", (x, 0, z), stand + turned([(10.4, 3.2), (11.02, 3.3)], "soot", x, z, n=4), children=[GP("orb", (x, 10.6, z), sphere(x, 13.1, z, 3.0, "gem"), floating=True)])
+
+
+def rune_plates(name, r, y, idx, size=5.2, cz=MACHINE_CZ, tilt=0.0):
+    """Светящиеся знаки на кольце камней: (угол, номер знака)."""
+    out = []
+    for a, i in idx:
+        t = math.radians(a)
+        px, pz = r * math.sin(t), cz - r * math.cos(t)
+        out.append(GP(f"{name}_{i}", (px, y, pz), [gbox((px - size / 2, y - size / 2, pz - 0.05), (px + size / 2, y + size / 2, pz), f"rune_{i}")], rot=(-tilt, -a, 0), floating=True))
+    return out
+
+
+def petal_ring(r, y, n, tilt, over, k=1.0, cz=MACHINE_CZ):
+    """Раструб-цветок: n лепестков, у каждого низ раскрыт на tilt, а верх (кость tip) — на over; кончик сужается мягко."""
+    out = []
+    for i in range(n):
+        a = 360 * (i + 0.5) / n
+        t = math.radians(a)
+        px, pz = r * math.sin(t), cz - r * math.cos(t)
+        e = 0.02 * (i % 2)
+        leaf = lambda w, y0, y1, d, role="petal": gbox((px - w * k, y + y0 * k, pz - (0.5 - d) * k + e), (px + w * k, y + y1 * k, pz + (0.4 - d) * k + e), role)
+        tip = GP(f"petal_tip_{i}", (px, y + 6 * k, pz), [leaf(3.15, 5.8, 7.6, 0), leaf(2.95, 7.5, 9.0, 0.02), leaf(2.45, 8.9, 10.1, 0.04), leaf(1.7, 10.0, 11.0, 0.06, "petal_hi"), leaf(0.85, 10.9, 11.7, 0.08, "petal_hi")],
+                 rot=(over - tilt, 0, 0))
+        out.append(GP(f"petal_{i}", (px, y, pz), [leaf(1.8, -0.6, 2.4, 0), leaf(2.6, 2.2, 6.2, 0.02)], children=[tip], rot=(tilt, -a, 0)))
+    return out
+
+
+def rune_millstones_parts():
+    """Рунные жернова: круглая чаша из камней на цоколе, в ней по гранитному ложу катятся вокруг столпа два катка
+    в латунных дугах; сверху цветок-раструб для сырья, спереди лоток, в углу капля эссенции."""
+    cz = MACHINE_CZ
+    grey, pale = ["st_a", "st_b", "st_c"], ["gr_a", "gr_b"]
+    base = GP("p_base", (0, 0, cz), disc_y(0, cz, 20.5, 0.02, 5.3, "dark") + disc_y(0, cz, 19.8, 5.2, 10.98, "bed"),
+              children=ring_stones("plinth", 23.2, 0.0, 5.2, 4.2, grey, phase=0.5) + ring_stones("band", 22.35, 5.05, 6.15, 1.4, ["trim"], pillow=0, gap=-0.02))
+    wall = ring_stones("curb", 21.9, 6.1, 14.6, 3.3, ["st_b", "st_c", "st_a"], skip=(0,), cap="lip")
+    # лоток: пол наклонён к краю, щёки — два камня, губа латунная
+    chute = GP("chute", (0, 9.6, -5.0), [gbox((-3.9, 8.7, -8.2), (3.9, 9.7, -1.4), "gr_a"), gbox((-3.3, 9.5, -8.55), (3.3, 9.95, -7.9), "trim")], rot=(-14, 0, 0))
+    cheeks = []
+    for s in (-1, 1):
+        for y0, y1, z0, w in ((5.9, 9.2, -7.4, 1.5), (9.1, 12.2, -7.0, 1.35), (12.1, 14.6, -6.2, 1.2)):
+            x0, x1 = sorted((s * 3.5, s * (3.5 + w * 1.05)))
+            cheeks.append(gbox((x0, y0, z0), (x1, y1, -1.6), "st_c"))
+    cheeks.append(gbox((-3.6, 6.0, -6.9), (3.6, 8.3, -1.8), "st_a"))
+    basin = GP("p_basin", (0, 6, cz), cheeks, children=wall + [chute] + rune_plates("mark", 22.36, 10.4, [(45, 0), (90, 1), (135, 2), (225, 3), (270, 4), (315, 5)]))
+    column = GP("p_column", (0, 11, cz), turned([(10.9, 5.6), (11.9, 5.3), (13.0, 4.3), (15.0, 3.7), (22.0, 3.3), (30.0, 3.5), (31.0, 4.4)], "gr_b", n=6)
+                + turned([(12.6, 4.7), (13.5, 4.7)], "trim", n=6))
+
+    def roller(s, name):
+        st = [(5.6, 7.4), (6.6, 8.6), (7.9, 9.3), (13.6, 9.35), (14.9, 8.9), (15.9, 7.7), (16.6, 6.0)]
+        b = []
+        for (x0, r0), (x1, r1) in zip(st, st[1:]):
+            b += disc_x(x0 - 0.03, x1, 20.5, cz, (r0 + r1) / 2, "roll", 8)
+        b += disc_x(16.5, 17.3, 20.5, cz, 3.5, "trim", 4) + disc_x(17.2, 18.1, 20.5, cz, 2.6, "trim", 4)
+        if s < 0:
+            b = mirror_x(b)
+        return GP(name, (s * 11, 20.5, cz), b)
+    arm = [(4.2, 32.6), (7.6, 34.1), (11.6, 34.0), (15.4, 32.2), (18.0, 28.8), (18.9, 24.6), (18.7, 20.6)]
+    arms = rod_xy("arm_r", arm, 1.7, 3.0, "trim") + rod_xy("arm_l", [(-x, y) for x, y in arm], 1.7, 3.0, "trim")
+    axle = disc_x(-17.5, 17.5, 20.5, cz, 1.3, "trim", 3)
+    knob = [b for s in (-1, 1) for b in disc_x(s * 18.75 - 1.15, s * 18.75 + 1.15, 20.5, cz, 2.0, "trim", 4)]
+    rotor = GP("p_rotor", (0, 20.5, cz), children=[GP("rotor", (0, 20.5, cz), axle + knob + turned([(31.0, 4.9), (32.0, 5.4), (34.2, 5.4), (35.0, 4.8)], "trim", n=6)
+                                                     + turned([(18.6, 4.4), (22.4, 4.4)], "trim", n=6),
+                                                     children=arms + [roller(1, "roller_r"), roller(-1, "roller_l")])])
+    petals = petal_ring(4.6, 37.0, 10, 46, 30)
+    chalice = GP("p_chalice", (0, 35, cz), turned([(34.9, 3.6), (36.0, 4.4), (37.2, 5.4), (38.0, 5.6)], "trim", n=5) + turned([(37.6, 4.8), (38.25, 4.9)], "soot", n=5), children=petals)
+    return [GP("root", (0, 0, 0), children=[base, basin, column, rotor, chalice, essence_orb(-19.4, -3.4)])]
+
+
+def machine_runes():
+    """Знаки машин: белая маска на прозрачном — цвет и силу даёт рендерер."""
+    def rune(i):
+        def brush(face, t, g, x, y, w, h, rnd):
+            if face != "front":
+                return
+            K = t.k
+            U, V = np.meshgrid((np.arange(w * K) + 0.5) / (w * K) * 2 - 1, 1 - (np.arange(h * K) + 0.5) / (h * K) * 2)
+            m = gate_rune(i, U * 1.12, V * 1.12)
+            for j, k in zip(*np.nonzero(m)):
+                t.fput(x * K + k, y * K + j, 0xF4F4FA)
+        return brush
+    return {f"rune_{i}": rune(i) for i in range(6)}
+
+
+def roller_brush(cy=20.5, cz=MACHINE_CZ):
+    """Каток: светлый гранит, по ободу косые бороздки-волны, на торце завиток — всё по модели, через стыки брусков."""
+    base = blotch3d(MILL_GRANITE, 41, 3.25, 3.4, 0.28, 0.3)
+
+    def cut(X, Y, Z, rgb):
+        r, a = np.hypot(Y - cy, Z - cz), np.arctan2(Y - cy, Z - cz)
+        ax = np.abs(X)
+        rim = np.clip((r - 8.2) / 0.5, 0, 1)
+        wave = np.sin(6 * a + 0.35 * (ax - 10.7) * np.sign(X))
+        k = 1 - 0.2 * rim * np.clip((wave - 0.86) / 0.1, 0, 1) + 0.07 * np.clip((r - 6.5) / 2, 0, 1) - 0.08 * np.clip((5.2 - r) / 3, 0, 1)
+        return rgb * k[..., None]
+    return layered(base, body_brush(cut))
+
+
+def bed_brush(cz=MACHINE_CZ):
+    """Ложе жерновов: гранит с мельничными бороздами, закрученными от середины."""
+    base = blotch3d(MILL_GRANITE, 47, 2.2, 2.4, 0.4, 0.3)
+
+    def cut(X, Y, Z, rgb):
+        r, a = np.hypot(X, Z - cz) + 0.01, np.arctan2(X, Z - cz)
+        g = np.sin(7 * a + 0.42 * r)
+        k = 1 - 0.3 * np.clip((g - 0.72) / 0.2, 0, 1) * np.clip((r - 6) / 3, 0, 1) - 0.16 * np.clip((r - 16) / 3, 0, 1)
+        return rgb * k[..., None]
+    return layered(base, body_brush(cut, faces=("up",)))
+
+
+def petal_brush(pal, tone=2.6):
+    """Лепесток: у основания темнее, к кончику светлее, вдоль — мягкая жилка."""
+    def paint(X, Y, Z, rgb):
+        return rgb * (0.82 + 0.03 * np.clip(Y - 36, 0, 12))[..., None]
+    return layered(blotch3d(pal, 53, tone, 2.8, 0.3, 0.12), body_brush(paint))
+
+
+def rune_millstones():
+    lit = lambda X, Y, Z: 0.94 + 0.003 * Y
+    st = lambda tone, sd: blotch3d(MILL_STONE, sd, tone, 2.4, 0.3, 0.26, lit)
+    d = {"*": st(2.8, 1), "st_a": st(2.6, 3), "st_b": st(3.0, 7), "st_c": st(3.35, 11), "lip": st(3.9, 13), "dark": st(1.0, 17), "bed": bed_brush(), "roll": roller_brush(),
+         "gr_a": blotch3d(MILL_GRANITE, 21, 2.9, 2.2, 0.4, 0.3), "gr_b": blotch3d(MILL_GRANITE, 23, 3.3, 2.2, 0.35, 0.25), "trim": flat_metal(MACHINE_BRASS, 3),
+         "petal": petal_brush(MACHINE_COPPER), "petal_hi": blotch3d(MACHINE_COPPER, 57, 3.9, 2.8, 0.25, 0.1), "soot": blotch3d(KILN_DARK, 29, 0.7, 2.0, 0.3, 0.2), "gem": gem_brush(0xE4E4EE), **machine_runes()}
+    entity_model("rune_millstones", [p.epart() for p in rune_millstones_parts()], {"rune_millstones": Skin(d)}, 512, 512)
+
+
+KILN = [(5.8, 20.0), (11.6, 21.2), (17.8, 21.2), (24.4, 19.3), (30.6, 16.0), (36.2, 12.2), (41.2, 8.4)]
+
+
+def ether_furnace_parts():
+    """Эфирный горн: круглая печь-луковица из глиняных кирпичей-подушек, спереди арка из тёмных камней, внутри угли и
+    тигелёк с расплавом; сверху горло трубы с медной короной, сбоку дышат мехи, в углу капля эссенции."""
+    cz = MACHINE_CZ
+    clay = ["cl_a", "cl_b", "cl_c", "cl_d"]
+    base = GP("p_base", (0, 0, cz), disc_y(0, cz, 20.0, 0.02, 5.6, "dark"),
+              children=ring_stones("plinth", 22.6, 0.0, 5.0, 4.4, ["dk_a", "dk_b", "dk_c"], phase=0.5) + ring_stones("band", 21.7, 4.9, 6.0, 1.6, ["trim"], pillow=0, gap=-0.02))
+    n = 14
+    full = 360 / n
+    courses = []
+    for c, ((y0, r0), (y1, r1)) in enumerate(zip(KILN, KILN[1:])):
+        tilt = math.degrees(math.atan2(r0 - r1, y1 - y0))
+        r = (r0 + r1) / 2
+        if c in (0, 2):
+            spans = [(full * (i + 0.5), full) for i in range(1, n - 1)]
+        elif c == 1:   # полкирпича у проёма — перевязка швов
+            spans = [(full * 1.25, full / 2)] + [(full * i, full) for i in range(2, n - 1)] + [(full * (n - 1.25), full / 2)]
+        else:
+            spans = [(full * (i + (0.5 if c % 2 == 0 else 0)), full) for i in range(n)]
+        roles = clay[c % 4:] + clay[:c % 4]
+        courses.append(GP(f"p_course_{c}", (0, y0, cz), children=ring_stones(f"brick_{c}", r, y0 + 0.05, y1 + 0.25, 4.6, roles, spans=spans, tilt=tilt, pillow=0.5, gap=0.2)))
+    # устье: щёки, семь клиньев, замок с самоцветом, порог; внутри — нагретая полость, угли и тигелёк
+    mouth = []
+    for s in (-1, 1):
+        for k, (y0, y1, e) in enumerate(((5.6, 9.4, 0.5), (9.3, 13.0, 0.0), (12.9, 16.4, 0.3))):
+            x0, x1 = sorted((s * 8.0, s * (12.4 + e)))
+            mouth.append(gbox((x0, y0, -7.2 + 0.15 * (k % 2)), (x1, y1, 2.0), "dk_a" if (k + (s > 0)) % 2 else "dk_b"))
+    mouth += [gbox((-9.4, 5.3, -7.7), (9.4, 6.9, 1.0), "dk_c"), gbox((-8.6, 6.7, -7.0), (8.6, 7.4, 1.0), "trim")]
+    vous = []
+    for k in range(7):
+        th = 180 / 14 + 180 / 7 * k
+        key = k == 3
+        ra, rb = 7.9, 13.6 if key else 12.4
+        rm = (ra + rb) / 2
+        x, y = rm * math.cos(math.radians(th)), 16.2 + rm * math.sin(math.radians(th))
+        b = []
+        for i in range(3):
+            a0, a1 = ra + (rb - ra) * i / 3, ra + (rb - ra) * (i + 1) / 3
+            w = (a0 + a1) / 2 * math.tan(math.radians(180 / 14)) - 0.16
+            b.append(gbox((x - w, y + a0 - rm - 0.02 * (i % 2), (-8.0 if key else -7.1) - 0.1 * (i == 1)), (x + w, y + a1 - rm + 0.02, 1.6), "dk_c" if key else "dk_b" if k % 2 else "dk_a"))
+        kids = [GP("heart", (x, y, -8.0), oval_xy(x, y + 0.2, -8.75, -7.9, 1.75, 2.1, "gem", st=0.04), floating=True)] if key else []
+        if key:
+            b += oval_xy(x, y + 0.2, -8.45, -7.9, 2.35, 2.75, "trim", st=0.03)
+        vous.append(GP(f"vous_{k}", (x, y, 0), b, children=kids, rot=(0, 0, 90 - th)))
+    cave = [gbox((-9.2, 5.5, 8.6), (9.2, 25.0, 9.4), "cave"), gbox((-9.6, 5.5, -1.0), (-8.9, 24.0, 9.0), "cave"), gbox((8.9, 5.5, -1.0), (9.6, 24.0, 9.0), "cave"), gbox((-9.2, 23.8, -1.0), (9.2, 24.6, 9.0), "cave")]
+    rnd = random.Random(9)
+    coals = [b for i in range(16) for b in ball(rnd.uniform(-7.4, 7.4), 7.6 + rnd.uniform(-0.4, 0.5), rnd.uniform(-3.8, 7.4), rnd.uniform(1.2, 1.9), "coal")]
+    pot = GP("pot", (0, 9, 2.4), turned([(7.6, 3.0), (8.4, 2.2), (9.2, 2.6), (10.2, 3.9), (11.4, 4.75), (12.8, 5.05), (13.9, 4.7), (14.6, 4.3)], "dk_a", 0, 2.4, n=6)
+             + [b for i in range(12) for a in (math.radians(30 * i),) for b in ball(4.55 * math.sin(a), 15.0, 2.4 + 4.55 * math.cos(a), 0.95, "dk_c")]
+             + [gbox((-1.5, 14.5, -3.6), (1.5, 15.3, -1.2), "dk_c")],
+             children=[GP("melt", (0, 15.1, 2.4), turned([(13.9, 3.9), (14.95, 3.9)], "gem", 0, 2.4, n=6), floating=True)])
+    front = GP("p_mouth", (0, 6, -4), mouth + cave, children=vous + [GP("coals", (0, 7, 2), coals), pot])
+    neck = GP("p_neck", (0, 40, cz), turned([(40.4, 8.6), (42.4, 8.0), (44.4, 7.0)], "cl_b", n=6) + turned([(44.3, 7.6), (45.2, 8.0), (46.6, 8.0), (47.4, 7.4)], "trim", n=6)
+              + turned([(47.3, 6.5), (51.0, 6.0), (55.0, 6.3), (57.0, 7.0)], "cl_c", n=6), children=rune_plates("mark", 6.32, 51.6, [(0, 5), (72, 0), (144, 1), (216, 2), (288, 3)], 4.6))
+    crown = petal_ring(6.0, 57.0, 10, 22, 52, 0.72)
+    top = GP("p_crown", (0, 56, cz), turned([(56.6, 7.3), (57.7, 7.3)], "trim", n=6) + turned([(57.5, 5.6), (58.2, 5.6)], "soot", n=5), children=crown)
+    # мехи: нижняя доска, гармошка из трёх складок (кость fold тянется вверх), верхняя доска с ручкой, сопло к печи
+    bx, bz = 19.0, -2.6
+    pear = lambda y0, y1, k, role: [b for dx, dz, r in ((0.0, 1.0, 4.2), (0.35, -2.0, 3.0), (0.2, -0.6, 3.8)) for b in disc_y(bx + dx, bz + dz, r * k, y0 + 0.013 * r, y1 - 0.011 * r, role, 3)]
+    folds = [b for i in range(3) for b in pear(2.6 + 2.2 * i, 3.7 + 2.2 * i, 0.98, "leather") + pear(3.6 + 2.2 * i, 4.9 + 2.2 * i, 0.82, "leather_in")]
+    bell = GP("p_bellows", (bx, 0, bz), pear(1.0, 2.7, 1.06, "wood") + turned([(0.0, 1.5), (1.2, 1.4)], "trim", bx, bz + 1.0, n=3)
+              + [gbox((12.6, 2.2, 2.0), (16.6, 3.9, 3.8), "trim"), gbox((12.6, 2.45, 1.7), (16.6, 3.65, 4.1), "trim")],
+              children=[GP("fold", (bx, 2.6, bz), folds), GP("board", (bx, 9.2, bz), pear(9.1, 10.5, 1.06, "wood") + turned([(10.3, 1.7), (11.1, 1.7), (11.8, 1.0)], "trim", bx, bz + 0.4, n=3))])
+    return [GP("root", (0, 0, 0), children=[base] + courses + [front, neck, top, bell, essence_orb(-19.4, -3.4)])]
+
+
+def ether_furnace():
+    def heat(X, Y, Z, rgb):   # у устья кирпич закопчён и прогрет
+        d = np.hypot(X / 1.15, Y - 15) + np.clip(Z + 4, 0, 40) * 0.9
+        k = np.clip((d - 9) / 11, 0, 1)
+        return rgb * (0.62 + 0.38 * k)[..., None] * (0.93 + 0.0024 * Y)[..., None]
+    cl = lambda tone, sd: layered(blotch3d(KILN_CLAY, sd, tone, 2.2, 0.36, 0.26), body_brush(heat))
+    dk = lambda tone, sd: blotch3d(KILN_DARK, sd, tone, 2.4, 0.34, 0.26)
+
+    def cave(X, Y, Z, rgb):
+        k = np.clip((22 - Y) / 16, 0, 1)[..., None]
+        return np.array([26.0, 14.0, 24.0]) * (1 - k) + np.array([150.0, 58.0, 40.0]) * k * (0.75 + 0.25 * k)
+    f = _waves(63, 1.7)
+
+    def ember(X, Y, Z, rgb):
+        v = np.clip(0.5 + 0.55 * f(X, Y, Z) + 0.15 * (Y - 7.5), 0, 1)[..., None]
+        return np.array([64.0, 26.0, 34.0]) * (1 - v) + np.array([255.0, 176.0, 84.0]) * v
+    d = {"*": cl(3, 1), "cl_a": cl(2.7, 3), "cl_b": cl(3.05, 7), "cl_c": cl(3.35, 11), "cl_d": cl(2.45, 15), "dk_a": dk(2.3, 5), "dk_b": dk(2.7, 9), "dk_c": dk(3.2, 13), "dark": dk(0.8, 17),
+         "trim": flat_metal(MACHINE_BRASS, 3), "petal": layered(blotch3d(MACHINE_COPPER, 53, 2.6, 2.8, 0.3, 0.12), body_brush(lambda X, Y, Z, rgb: rgb * (0.8 + 0.04 * np.clip(Y - 56, 0, 8))[..., None])),
+         "petal_hi": blotch3d(MACHINE_COPPER, 57, 3.9, 2.8, 0.25, 0.1), "soot": dk(0.6, 29), "gem": gem_brush(0xE4E4EE), "cave": layered(fill3d(0x301820), body_brush(cave)), "coal": layered(fill3d(0x602030), body_brush(ember)),
+         "wood": blotch3d([0x3A2416, 0x583822, 0x7A5232, 0x9A6E46, 0xB88C5E, 0xD4AE80], 33, 2.6, 1.9, 0.4, 0.3), "leather": blotch3d([0x3E1A1E, 0x5E262A, 0x80383A, 0x9E5050, 0xBC7068, 0xD8968A], 35, 2.8, 2.0, 0.3, 0.2),
+         "leather_in": blotch3d([0x2A1014, 0x3E1A1E, 0x5E262A, 0x80383A, 0x9E5050, 0xBC7068], 37, 1.7, 2.0, 0.3, 0.2), **machine_runes()}
+    entity_model("ether_furnace", [p.epart() for p in ether_furnace_parts()], {"ether_furnace": Skin(d)}, 512, 512)
 
 
 def scale(k):

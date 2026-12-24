@@ -236,6 +236,16 @@ public final class DeviceFx {
             pose.popPose();
         }
 
+        /** Отсвет на полу (п. 4.132): мягкое пятно радиуса r на плоскости xz. */
+        void pool(int rgb, float k, float cx, float y, float cz, float r) {
+            if (k <= 0.01f || r <= 0.05f) return;
+            pose.pushPose();
+            pose.translate(cx, y, cz);
+            pose.mulPose(Axis.XP.rotationDegrees(90));
+            flat(pose.last(), buffers.getBuffer(RenderType.eyes(HALO)), r, scaled(rgb, k));
+            pose.popPose();
+        }
+
         /** Рябь (п. 4.106): мягкое кольцо радиуса r на плоскости xz на высоте y. */
         void ripple(int rgb, float k, float cx, float y, float cz, float r) {
             if (k <= 0.01f || r <= 0.05f) return;

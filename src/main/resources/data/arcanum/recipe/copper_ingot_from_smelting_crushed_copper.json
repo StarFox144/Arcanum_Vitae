@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:smelting",
+  "category": "misc",
+  "cookingtime": 200,
+  "experience": 0.4,
+  "ingredient": {
+    "item": "arcanum:crushed_copper"
+  },
+  "result": {
+    "id": "minecraft:copper_ingot"
+  }
+}

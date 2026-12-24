@@ -83,6 +83,7 @@ public final class Scanning {
         BlockState state = player.level().getBlockState(pos);
         if (state.isAir()) return;
         if (state.is(Reg.GATE_PART.get())) state = Reg.GATE.get().defaultBlockState(); // столб и свод — те же врата
+        state = arcanum.machine.Machines.whole(player.level(), pos, state);
         ResourceLocation id = BuiltInRegistries.BLOCK.getKey(state.getBlock());
         PlayerKnowledge k = PlayerKnowledge.of(player);
         if (!k.scannedBlocks.add(id)) return;

@@ -1,0 +1,24 @@
+{
+  "type": "arcanum:alloying",
+  "ingredients": [
+    {
+      "tag": "c:ingots/iron",
+      "count": 2
+    },
+    {
+      "item": "arcanum:star_fragment",
+      "count": 1
+    }
+  ],
+  "essences": {
+    "arcanum:metallum": 2,
+    "arcanum:lux": 2,
+    "arcanum:magia": 2
+  },
+  "result": {
+    "id": "arcanum:starsilver_ingot",
+    "count": 4
+  },
+  "ether": 6,
+  "time": 240
+}

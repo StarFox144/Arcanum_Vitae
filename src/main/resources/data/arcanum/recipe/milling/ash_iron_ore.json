@@ -1,0 +1,26 @@
+{
+  "type": "arcanum:milling",
+  "ingredient": {
+    "tag": "c:ores/ash_iron"
+  },
+  "result": {
+    "id": "arcanum:crushed_ash_iron",
+    "count": 2
+  },
+  "extra": [
+    {
+      "item": {
+        "id": "arcanum:crushed_ash_iron"
+      },
+      "chance": 0.5
+    },
+    {
+      "item": {
+        "id": "minecraft:blackstone"
+      },
+      "chance": 0.15
+    }
+  ],
+  "ether": 0.8,
+  "time": 120
+}

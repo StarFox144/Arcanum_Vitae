@@ -1,0 +1,20 @@
+{
+  "type": "arcanum:milling",
+  "ingredient": {
+    "tag": "c:ores/diamond"
+  },
+  "result": {
+    "id": "minecraft:diamond",
+    "count": 2
+  },
+  "extra": [
+    {
+      "item": {
+        "id": "minecraft:diamond"
+      },
+      "chance": 0.3
+    }
+  ],
+  "ether": 0.8,
+  "time": 120
+}

@@ -1,0 +1,20 @@
+{
+  "type": "arcanum:milling",
+  "ingredient": {
+    "tag": "c:ores/emerald"
+  },
+  "result": {
+    "id": "minecraft:emerald",
+    "count": 2
+  },
+  "extra": [
+    {
+      "item": {
+        "id": "minecraft:emerald"
+      },
+      "chance": 0.3
+    }
+  ],
+  "ether": 0.8,
+  "time": 120
+}

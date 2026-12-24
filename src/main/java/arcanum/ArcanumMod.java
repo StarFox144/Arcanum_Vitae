@@ -27,6 +27,7 @@ public final class ArcanumMod {
         modBus.addListener(arcanum.underside.flora.Veilwood::setup);
         modBus.addListener(arcanum.world.honey.HoneyForest::setup);
         modBus.addListener(arcanum.logistics.EssenceHandler::register);
+        modBus.addListener(arcanum.machine.Machines::register);
         modBus.addListener((net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent e) -> {
             e.put(arcanum.core.Reg.CORRUPTED_BEAST.get(), arcanum.mob.CorruptedBeast.attributes().build());
             e.put(arcanum.core.Reg.WHISPERER.get(), arcanum.mob.Whisperer.attributes().build());

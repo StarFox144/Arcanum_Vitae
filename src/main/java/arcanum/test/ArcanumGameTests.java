@@ -3218,7 +3218,7 @@ public final class ArcanumGameTests {
         BlockPos a = helper.absolutePos(new BlockPos(-3, 0, -3)), b = helper.absolutePos(new BlockPos(7, 0, 15));
         for (int cx = Math.min(a.getX(), b.getX()) >> 4; cx <= Math.max(a.getX(), b.getX()) >> 4; cx++)
             for (int cz = Math.min(a.getZ(), b.getZ()) >> 4; cz <= Math.max(a.getZ(), b.getZ()) >> 4; cz++)
-                helper.getLevel().setChunkForced(cx, cz, on);
+                hold(helper.getLevel(), cx, cz, on);
     }
 
     private static void clearGuardianFx(GameTestHelper helper) {
@@ -4849,11 +4849,19 @@ public final class ArcanumGameTests {
                 .thenSucceed();
     }
 
-    /** Держит (или отпускает) чанки в радиусе r блоков от точки: сущности обновляются лишь в помеченных чанках. */
+    /**
+     * Держит чанк, чтобы в нём всё обновлялось. Отпускать раньше времени нельзя (п. 4.132): счётчика у удержания нет,
+     * и тест, закончившись, останавливал бы соседей в том же чанке. Всё отпускает сама игра, когда кончается пакет.
+     */
+    static void hold(ServerLevel level, int cx, int cz, boolean on) {
+        if (on) level.setChunkForced(cx, cz, true);
+    }
+
+    /** Держит чанки в радиусе r блоков от точки: сущности обновляются лишь в помеченных чанках. */
     static void forceAround(GameTestHelper helper, BlockPos at, int r, boolean on) {
         for (int cx = (at.getX() - r) >> 4; cx <= (at.getX() + r) >> 4; cx++)
             for (int cz = (at.getZ() - r) >> 4; cz <= (at.getZ() + r) >> 4; cz++)
-                helper.getLevel().setChunkForced(cx, cz, on);
+                hold(helper.getLevel(), cx, cz, on);
     }
 
     /** Собор Хора: неф с аналоем, рамка домой, прибытие; Колокольчик у аналоя будит Хор (тратится), второй не примет. */
@@ -5164,12 +5172,12 @@ public final class ArcanumGameTests {
     /** Арена Сердца, где сущности тикают: чанки держатся принудительно (снять — {@link #heartRelease}). */
     private static BlockPos heartTicking(GameTestHelper helper) {
         BlockPos c = heartFar(helper);
-        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) helper.getLevel().setChunkForced((c.getX() >> 4) + dx, (c.getZ() >> 4) + dz, true);
+        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) hold(helper.getLevel(), (c.getX() >> 4) + dx, (c.getZ() >> 4) + dz, true);
         return c;
     }
 
     private static void heartRelease(GameTestHelper helper, BlockPos c) {
-        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) helper.getLevel().setChunkForced((c.getX() >> 4) + dx, (c.getZ() >> 4) + dz, false);
+        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) hold(helper.getLevel(), (c.getX() >> 4) + dx, (c.getZ() >> 4) + dz, false);
     }
 
     /** Ткач без ИИ над ареной Сердца (атаки зовём сами; опасности тикают у него в tick()). */

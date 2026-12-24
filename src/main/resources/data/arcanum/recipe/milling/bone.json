@@ -1,0 +1,20 @@
+{
+  "type": "arcanum:milling",
+  "ingredient": {
+    "item": "minecraft:bone"
+  },
+  "result": {
+    "id": "minecraft:bone_meal",
+    "count": 5
+  },
+  "extra": [
+    {
+      "item": {
+        "id": "minecraft:bone_meal"
+      },
+      "chance": 0.5
+    }
+  ],
+  "ether": 0.2,
+  "time": 50
+}

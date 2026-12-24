@@ -1,0 +1,21 @@
+{
+  "type": "arcanum:milling",
+  "ingredient": {
+    "item": "minecraft:nether_gold_ore"
+  },
+  "result": {
+    "id": "minecraft:gold_nugget",
+    "count": 10
+  },
+  "extra": [
+    {
+      "item": {
+        "id": "minecraft:gold_nugget",
+        "count": 6
+      },
+      "chance": 0.5
+    }
+  ],
+  "ether": 0.8,
+  "time": 120
+}

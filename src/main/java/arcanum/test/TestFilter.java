@@ -21,6 +21,17 @@ final class TestFilter {
 
     private static boolean done;
 
+    /**
+     * Странствующий арканист приходит к игрокам по случаю, а у тестового игрока нет каналов модов: его приход
+     * ронял сервер посреди прогона (п. 4.132). Приход проверяет свой тест, случайные — выключены.
+     */
+    @SubscribeEvent
+    static void noRandomGuests(LevelEvent.Load event) {
+        if (event.getLevel() instanceof net.minecraft.server.level.ServerLevel level && level.getServer() instanceof GameTestServer server) {
+            level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DO_TRADER_SPAWNING).set(false, server);
+        }
+    }
+
     /** Мир уже грузится, а пакеты тестов сервер ещё не собрал. */
     @SubscribeEvent
     @SuppressWarnings("unchecked")

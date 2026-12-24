@@ -1,0 +1,40 @@
+{
+  "tab": "arcanum:machines",
+  "position": [
+    4,
+    0
+  ],
+  "icon": {
+    "item": "arcanum:starsilver_ingot"
+  },
+  "parents": [
+    "arcanum:machines/ether_furnace",
+    "arcanum:alchemy/essence_tubes"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "craft",
+          "item": "arcanum:ether_furnace"
+        },
+        {
+          "type": "item",
+          "item": "arcanum:starsilver_ingot",
+          "amount": 4
+        }
+      ],
+      "pages": [
+        "arcanum:machines/alloys/1",
+        "arcanum:machines/alloys/2"
+      ]
+    }
+  ],
+  "rewards": {
+    "points": {
+      "arcanum:artifacts": {
+        "theory": 5
+      }
+    }
+  }
+}

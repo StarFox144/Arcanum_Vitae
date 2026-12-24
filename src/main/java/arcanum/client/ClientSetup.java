@@ -257,6 +257,8 @@ public final class ClientSetup {
         event.registerEntityRenderer(Reg.THROWN_FLASK.get(), ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.1f, false));
         event.registerBlockEntityRenderer(Reg.AURAL_STAND_BE.get(), AuralStandRenderer::new);
         event.registerBlockEntityRenderer(Reg.GATE_BE.get(), ctx -> new GateRenderer());
+        event.registerBlockEntityRenderer(Reg.MILLSTONES_BE.get(), ctx -> new MachineRenderer().as());
+        event.registerBlockEntityRenderer(Reg.ETHER_FURNACE_BE.get(), ctx -> new MachineRenderer().as());
         event.registerBlockEntityRenderer(Reg.PEDESTAL_BE.get(), PedestalRenderer::new);
         event.registerBlockEntityRenderer(Reg.LOCK_PEDESTAL_BE.get(), LockPedestalRenderer::new);
     }
@@ -269,6 +271,7 @@ public final class ClientSetup {
     static void onMenuScreens(RegisterMenuScreensEvent event) {
         event.register(Reg.ACCESSORY_MENU.get(), AccessoryScreen::new);
         event.register(Reg.RUNIC_MENU.get(), RunicWorkbenchScreen::new);
+        event.register(Reg.MACHINE_MENU.get(), MachineScreen::new);
         event.register(Reg.SEAL_MENU.get(), SealScreen::new);
         event.register(Reg.FOCUS_FORGE_MENU.get(), FocusForgeScreen::new);
         event.register(Reg.SIGIL_TABLE_MENU.get(), SigilTableScreen::new);

@@ -1,0 +1,31 @@
+{
+  "type": "arcanum:milling",
+  "ingredient": [
+    {
+      "item": "minecraft:gold_ore"
+    },
+    {
+      "item": "minecraft:deepslate_gold_ore"
+    }
+  ],
+  "result": {
+    "id": "arcanum:crushed_gold",
+    "count": 2
+  },
+  "extra": [
+    {
+      "item": {
+        "id": "arcanum:crushed_gold"
+      },
+      "chance": 0.5
+    },
+    {
+      "item": {
+        "id": "minecraft:gravel"
+      },
+      "chance": 0.15
+    }
+  ],
+  "ether": 0.8,
+  "time": 120
+}

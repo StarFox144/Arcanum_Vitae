@@ -23,7 +23,7 @@ import java.util.TreeMap;
 public final class ResearchManager extends SimpleJsonResourceReloadListener {
     public static final ResearchManager INSTANCE = new ResearchManager();
 
-    private static final List<String> TAB_ORDER = List.of("basics", "alchemy", "artifacts", "golems", "underside", "forbidden");
+    private static final List<String> TAB_ORDER = List.of("basics", "alchemy", "artifacts", "machines", "golems", "underside", "forbidden");
 
     private volatile Map<ResourceLocation, ResearchEntry> server = Map.of();
     private volatile Map<ResourceLocation, String> serverJson = Map.of();

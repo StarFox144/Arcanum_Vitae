@@ -1993,5 +1993,51 @@
       "arcanum:sfx/fx/rush1",
       "arcanum:sfx/fx/rush2"
     ]
+  },
+  "block.machine.raise": {
+    "subtitle": "subtitles.arcanum.block.machine.raise",
+    "sounds": [
+      "arcanum:sfx/block/machine_raise1"
+    ]
+  },
+  "block.mill.roll": {
+    "subtitle": "subtitles.arcanum.block.mill.roll",
+    "sounds": [
+      "arcanum:sfx/block/mill_roll1",
+      "arcanum:sfx/block/mill_roll2",
+      "arcanum:sfx/block/mill_roll3"
+    ]
+  },
+  "block.mill.done": {
+    "subtitle": "subtitles.arcanum.block.mill.done",
+    "sounds": [
+      "arcanum:sfx/block/mill_done1",
+      "arcanum:sfx/block/mill_done2",
+      "arcanum:sfx/block/mill_done3"
+    ]
+  },
+  "block.furnace.roar": {
+    "subtitle": "subtitles.arcanum.block.furnace.roar",
+    "sounds": [
+      "arcanum:sfx/block/furnace_roar1",
+      "arcanum:sfx/block/furnace_roar2",
+      "arcanum:sfx/block/furnace_roar3"
+    ]
+  },
+  "block.furnace.bellows": {
+    "subtitle": "subtitles.arcanum.block.furnace.bellows",
+    "sounds": [
+      "arcanum:sfx/block/furnace_bellows1",
+      "arcanum:sfx/block/furnace_bellows2",
+      "arcanum:sfx/block/furnace_bellows3"
+    ]
+  },
+  "block.furnace.done": {
+    "subtitle": "subtitles.arcanum.block.furnace.done",
+    "sounds": [
+      "arcanum:sfx/block/furnace_done1",
+      "arcanum:sfx/block/furnace_done2",
+      "arcanum:sfx/block/furnace_done3"
+    ]
   }
 }

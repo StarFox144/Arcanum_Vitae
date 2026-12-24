@@ -1,0 +1,36 @@
+{
+  "tab": "arcanum:machines",
+  "position": [
+    0,
+    2
+  ],
+  "icon": {
+    "item": "arcanum:rune_millstones"
+  },
+  "parents": [
+    "arcanum:artifacts/runic_workbench",
+    "arcanum:basics/adept"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "scan",
+          "target": "minecraft:grindstone"
+        },
+        {
+          "type": "scan",
+          "target": "minecraft:hopper"
+        }
+      ],
+      "pages": [
+        "arcanum:machines/millstones/1",
+        {
+          "recipe": "arcanum:runic/rune_millstones"
+        },
+        "arcanum:machines/millstones/2",
+        "arcanum:machines/millstones/3"
+      ]
+    }
+  ]
+}

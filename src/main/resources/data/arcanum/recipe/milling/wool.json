@@ -1,0 +1,12 @@
+{
+  "type": "arcanum:milling",
+  "ingredient": {
+    "tag": "minecraft:wool"
+  },
+  "result": {
+    "id": "minecraft:string",
+    "count": 4
+  },
+  "ether": 0.2,
+  "time": 60
+}

@@ -1,0 +1,27 @@
+{
+  "type": "arcanum:milling",
+  "ingredient": {
+    "tag": "c:ores/copper"
+  },
+  "result": {
+    "id": "arcanum:crushed_copper",
+    "count": 6
+  },
+  "extra": [
+    {
+      "item": {
+        "id": "arcanum:crushed_copper",
+        "count": 2
+      },
+      "chance": 0.5
+    },
+    {
+      "item": {
+        "id": "minecraft:raw_gold"
+      },
+      "chance": 0.05
+    }
+  ],
+  "ether": 0.8,
+  "time": 120
+}

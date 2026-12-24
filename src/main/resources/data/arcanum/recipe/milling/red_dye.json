@@ -1,0 +1,28 @@
+{
+  "type": "arcanum:milling",
+  "ingredient": [
+    {
+      "item": "minecraft:poppy"
+    },
+    {
+      "item": "minecraft:red_tulip"
+    },
+    {
+      "item": "minecraft:beetroot"
+    }
+  ],
+  "result": {
+    "id": "minecraft:red_dye",
+    "count": 2
+  },
+  "extra": [
+    {
+      "item": {
+        "id": "minecraft:red_dye"
+      },
+      "chance": 0.25
+    }
+  ],
+  "ether": 0.15,
+  "time": 50
+}

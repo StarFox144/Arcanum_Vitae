@@ -1,0 +1,20 @@
+{
+  "type": "arcanum:milling",
+  "ingredient": {
+    "item": "arcanum:salt_ore"
+  },
+  "result": {
+    "id": "arcanum:salt",
+    "count": 3
+  },
+  "extra": [
+    {
+      "item": {
+        "id": "arcanum:salt"
+      },
+      "chance": 0.5
+    }
+  ],
+  "ether": 0.8,
+  "time": 120
+}

@@ -1,0 +1,20 @@
+{
+  "type": "arcanum:milling",
+  "ingredient": {
+    "tag": "c:ores/coal"
+  },
+  "result": {
+    "id": "minecraft:coal",
+    "count": 2
+  },
+  "extra": [
+    {
+      "item": {
+        "id": "minecraft:coal"
+      },
+      "chance": 0.5
+    }
+  ],
+  "ether": 0.8,
+  "time": 120
+}

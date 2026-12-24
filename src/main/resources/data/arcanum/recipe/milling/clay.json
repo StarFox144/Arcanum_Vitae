@@ -1,0 +1,12 @@
+{
+  "type": "arcanum:milling",
+  "ingredient": {
+    "item": "minecraft:clay"
+  },
+  "result": {
+    "id": "minecraft:clay_ball",
+    "count": 4
+  },
+  "ether": 0.15,
+  "time": 50
+}

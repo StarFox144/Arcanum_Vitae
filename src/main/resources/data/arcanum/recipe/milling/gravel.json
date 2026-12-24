@@ -1,0 +1,19 @@
+{
+  "type": "arcanum:milling",
+  "ingredient": {
+    "item": "minecraft:gravel"
+  },
+  "result": {
+    "id": "minecraft:sand"
+  },
+  "extra": [
+    {
+      "item": {
+        "id": "minecraft:flint"
+      },
+      "chance": 0.2
+    }
+  ],
+  "ether": 0.15,
+  "time": 50
+}

@@ -203,6 +203,9 @@ ENTITIES = {
                            ["beard", "stargaze", "shrug_pack", "tap"]),
     "living_tome": ("living_tome", True, ["bite", "ink", "wake", "shut_in", "shut"], ["riffle", "shake"]),
     "path_gate": ("path_gate", False, [], []),
+    # п. 4.132: большие машины — кости двигает MachineRenderer
+    "rune_millstones": ("rune_millstones", False, [], []),
+    "ether_furnace": ("ether_furnace", False, [], []),
 }
 
 
@@ -3641,7 +3644,8 @@ ANIMS = {"threshold_guardian": lambda: boss_stages.guardian(boss_stages.guardian
          "void_ray": ray_anims_114, "mossback": lambda: plus_mossback(mossback_anims()), "veil_stalker": lambda: plus_stalker(stalker_anims()), "prism_jelly": prism_anims,
          "ash_revenant": revenant_anims, "mire_lurker": lambda: stride(lurker_anims(), 1.5), "honey_bruin": lambda: plus_bruin(bruin_anims()), "sun_scarab": scarab_anims,
          "frost_stag": lambda: plus_stag(stag_anims()), "mist_heron": lambda: plus_heron(heron_anims()), "moon_lynx": lambda: plus_lynx(lynx_anims()),
-         "wandering_arcanist": wanderer_anims, "living_tome": tome_anims, "path_gate": gate_anims}
+         "wandering_arcanist": wanderer_anims, "living_tome": tome_anims, "path_gate": gate_anims,
+         "rune_millstones": gate_anims, "ether_furnace": gate_anims}
 for _m in GOLEM_MATS:   # п. 4.113: семь тел голема, ключи анимаций общие — «animation.golem.*»
     ANIM_PREFIX[f"golem_{_m}"] = "golem"
     ENTITIES[f"golem_{_m}"] = (f"golem_{_m}", True, GOLEM_ACTIONS + ["carry"], GOLEM_FIDGETS)

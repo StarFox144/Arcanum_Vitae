@@ -2,6 +2,9 @@
   "values": [
     "arcanum:path_gate",
     "arcanum:path_gate_part",
-    "arcanum:royal_cell"
+    "arcanum:royal_cell",
+    "arcanum:rune_millstones",
+    "arcanum:ether_furnace",
+    "arcanum:machine_part"
   ]
 }

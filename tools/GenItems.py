@@ -9,6 +9,7 @@
 накладывается здесь же."""
 import math
 import pathlib
+import random
 import sys
 
 import numpy as np
@@ -1998,6 +1999,91 @@ def honey_cake():
     for a in (150, 210, 270):
         objs.append(O(sphere(0.95), Mat((0x7A2A04, 0xC4560C, 0xF08020, 0xFFA850, 0xFFD094, 0xFFFFFF), spec=0.6, glow=0.2), tuple(R @ np.array((3.6 * math.cos(math.radians(a)), 3.4, 3.6 * math.sin(math.radians(a)))) + np.array((0, -1.0, 0)))))
     return dict(objs=objs)
+
+
+# ---------- большие машины (п. 4.132) ----------
+
+def heap(pal, seed, second=None):
+    """Молотый металл: горка зёрен, крупные внизу, мелочь по краям."""
+    rnd = random.Random(seed)
+    objs = [O(ell(5.4, 2.5, 3.6), Mat(pal, spec=0.35, amb=0.05, fn=lambda q, v, n: v + 0.3 * (grain(q, 1.5, seed) - 0.5)), (0, -3.6, -0.6))]
+    rows = ((8, -4.6, 5.0, 1.45), (6, -2.6, 3.7, 1.4), (4, -0.8, 2.2, 1.35), (1, 1.2, 0.0, 1.5))
+    for n, y, r, s in rows:
+        for i in range(n):
+            a = math.radians(360 / n * (i + 0.5 * (n % 4 == 0)) + rnd.uniform(-9, 9))
+            x, z = r * math.cos(a), 2.6 * math.sin(a)
+            if z < -1.4 and y < 0:
+                continue
+            k = s * rnd.uniform(0.86, 1.14)
+            m = Mat(second if second and rnd.random() < 0.3 else pal, spec=0.75, gloss=12, amb=rnd.uniform(0.14, 0.3))
+            objs.append(O(lumpy(inter(sphere(k), hull([((rnd.gauss(0, 1), rnd.gauss(0, 1), rnd.gauss(0.6, 1)), k * 0.78) for _ in range(5)])), 0.1, 1.2, i + y), m, (x, y, z), (rnd.uniform(0, 90), rnd.uniform(0, 90), 0)))
+    for x, y in ((-6.4, -5.6), (6.3, -5.4), (4.4, -6.3)):
+        objs.append(O(lumpy(sphere(0.75), 0.12, 1.5, x), Mat(pal, spec=0.7, amb=0.2), (x, y, 1.6)))
+    return dict(objs=objs, size=15.0)
+
+
+@icon("crushed_iron")
+def crushed_iron():
+    return heap((0x3A3236, 0x6E6468, 0xA49A9C, 0xCEC6C4, 0xEEE8E4, 0xFFFFFF), 4, (0x4A2E24, 0x8A5C46, 0xBE8A6C, 0xE0B496, 0xF4D8C4, 0xFFFFFF))
+
+
+@icon("crushed_gold")
+def crushed_gold():
+    return heap(GOLD, 11, (0x5A2E08, 0xA05C10, 0xD8901C, 0xF8C03C, 0xFFE48A, 0xFFFFF0))
+
+
+@icon("crushed_copper")
+def crushed_copper():
+    return heap(COPPER, 23, (0x16403A, 0x2C6E60, 0x4C9A84, 0x78C2A8, 0xB0E4CE, 0xF0FFF8))
+
+
+@icon("crushed_ash_iron")
+def crushed_ash_iron():
+    return heap((0x17131E, 0x342E3C, 0x544B58, 0x7A6E78, 0xA2959A, 0xD8CCCE), 31, (0x4A1204, 0x8A2408, 0xD0480C, 0xFF7A1E, 0xFFB04A, 0xFFE8A0))
+
+
+@icon("rune_millstones", shiny=True)
+def rune_millstones():
+    """Рунные жернова: каменная чаша, над ней два гранитных катка в латунной дуге, сверху медный цветок."""
+    st = lambda a: Mat((0x20283A, 0x3E4A62, 0x62718A, 0x8C9BB0, 0xB8C4D2, 0xEAF0F6), spec=0.22, amb=a, fn=lambda q, v, n: v + 0.08 * wave(q, 1.5, 3.0))
+    gr = Mat((0x4A3E3A, 0x7A6C64, 0xA89A8E, 0xCEC2B4, 0xEAE2D6, 0xFFFFFF), spec=0.25, amb=0.2, fn=lambda q, v, n: v + 0.12 * (grain(q, 1.3, 5) - 0.5))
+    br, cu = Mat(BRASS, metal=True, spec=0.6), Mat(COPPER, metal=True, spec=0.6)
+    tilt = (24, 0, 0)
+    objs = [O(cyl(6.6, 1.0, 0.3), st(0.06), (0, -5.6, 0), tilt), O(cyl(6.9, 0.35, 0.2), br, (0, -4.6, 0), tilt), O(cyl(6.3, 1.1, 0.4), st(0.18), (0, -3.4, 0), tilt), O(cyl(5.2, 0.3, 0.1), gr, (0, -2.2, 0.4), tilt)]
+    yaw = math.radians(44)   # водило повёрнуто: ближний каток виден с торца, дальний выглядывает из-за столпа
+    turn = lambda d, y: (-d * math.cos(yaw), y - 0.3 * d * math.sin(yaw), d * math.sin(yaw))
+    dim = Mat((0x3A302E, 0x5E524C, 0x84776E, 0xA89A8E, 0xCABCAE, 0xEEE4D8), spec=0.2, amb=0.08)
+    for d, m in ((4.5, gr), (-4.5, dim)):
+        objs.append(O(cyl(3.0, 1.25, 0.5), m, turn(d, 0.7), (44, 0, 90)))
+    objs.append(O(cyl(0.9, 1.7, 0.25), br, turn(4.7, 0.7), (44, 0, 90)))
+    arc = [turn(6.0 * math.cos(math.radians(a)), 0.9 + 4.4 * math.sin(math.radians(a))) for a in range(0, 181, 15)]
+    objs += [O(tube(arc, 0.62), br), O(cyl(1.15, 3.6, 0.2), br, (0, 1.4, -0.6)),
+             O(lathe([(4.2, 1.0), (5.0, 1.5), (6.2, 2.5), (7.4, 3.6)], 0.5), cu, (0, -0.2, 0), (16, 0, 0)), O(ell(2.6, 0.5, 2.2), Mat((0x0E2A30, 0x1E6E6A, 0x44B8A8, 0x86ECD8, 0xD8FFF6, 0xFFFFFF), glow=0.5), (0, 7.0, 0.6), (16, 0, 0))]
+    objs.append(O(ell(0.95, 0.95, 0.5), Mat((0x1A4A4A, 0x2E9A90, 0x5CE0CC, 0xA0FCEA, 0xE8FFFA, 0xFFFFFF), glow=0.6), (0, -4.3, 6.4)))
+    return dict(objs=objs, box=(-7.8, -9.0, 7.8, 8.4), size=17.4)
+
+
+@icon("ether_furnace", shiny=True)
+def ether_furnace():
+    """Эфирный горн: глиняная печь-луковица, тёмная арка с огнём, сверху медная корона."""
+    clay = Mat((0x4A1E1A, 0x7E3A2C, 0xAA5A40, 0xCE8260, 0xE8AE8A, 0xFFE0C8), spec=0.18, amb=0.18, fn=lambda q, v, n: v + 0.10 * wave(q, 1.7, 2.0) - 0.16 * (np.abs(np.sin(q[:, 1] * 1.75)) < 0.16))
+    dk = lambda a: Mat((0x18141E, 0x342E3C, 0x544C5A, 0x7A707E, 0xA49AA4, 0xDCD4DA), spec=0.3, amb=a)
+    br, cu = Mat(BRASS, metal=True, spec=0.6), Mat(COPPER, metal=True, spec=0.6)
+    body = lathe([(-6.0, 5.9), (-4.4, 6.3), (-2.4, 6.3), (-0.4, 5.7), (1.4, 4.7), (3.0, 3.4), (4.2, 2.3), (6.0, 1.9)], 0.4)
+    objs = [O(body, clay), O(cyl(6.4, 0.7, 0.25), dk(0.08), (0, -6.4, 0)), O(cyl(2.25, 0.32, 0.12), br, (0, 4.5, 0)), O(lathe([(5.6, 1.9), (6.4, 2.4), (7.5, 3.0)], 0.35), cu)]
+    for k in range(7):
+        th = math.radians(180 / 14 + 180 / 7 * k)
+        w = poly2([(-0.68, -0.8), (0.68, -0.8), (0.98, 0.8), (-0.98, 0.8)])
+        objs.append(O(slab(w, 0.9, 0.18), dk(0.1 + 0.1 * (k % 2)), (3.35 * math.cos(th), -3.0 + 3.35 * math.sin(th), 6.3), (0, 0, math.degrees(th) - 90), 1.1 if k == 3 else 1.0))
+    for s in (-1, 1):
+        objs += [O(rbox(0.8, 0.85, 0.9, 0.18), dk(0.12), (s * 3.35, -4.0, 6.3)), O(rbox(0.85, 0.85, 0.9, 0.18), dk(0.05), (s * 3.4, -5.7, 6.3))]
+    hole = poly2([(-2.65, -6.2), (2.65, -6.2), (2.65, -3.0)] + [(2.65 * math.cos(math.radians(a)), -3.0 + 2.65 * math.sin(math.radians(a))) for a in range(15, 180, 15)] + [(-2.65, -3.0)])
+
+    def heat(q, v, n):
+        return np.clip(0.95 - 0.17 * (q[:, 1] + 6.2) - 0.05 * np.abs(q[:, 0]) + 0.08 * wave(q, 1.4, 1.0), 0.05, 1)
+    objs.append(O(slab(hole, 0.3, 0.1), Mat((0x3A0E10, 0x8A2410, 0xE05A14, 0xFF9A34, 0xFFD070, 0xFFF8D8), spec=0, fn=heat), (0, 0, 6.5)))
+    objs.append(O(ell(0.62, 0.75, 0.5), Mat((0x1A3A5A, 0x2E8ACA, 0x5CD0F0, 0xA0F0FF, 0xE8FFFF, 0xFFFFFF), glow=0.6), (0, 0.45, 7.4)))
+    return dict(objs=objs, box=(-7.2, -7.4, 7.2, 7.8), size=15.8)
 
 
 # ---------- запуск ----------

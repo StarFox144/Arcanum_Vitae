@@ -1,0 +1,12 @@
+{
+  "type": "arcanum:milling",
+  "ingredient": {
+    "item": "minecraft:quartz_block"
+  },
+  "result": {
+    "id": "minecraft:quartz",
+    "count": 4
+  },
+  "ether": 0.2,
+  "time": 60
+}

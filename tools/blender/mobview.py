@@ -19,8 +19,8 @@ def walk(part, parent_m, tw, th, out, hide, ceil_uv=False, focus=None, fq=None, 
     inside = inside or (focus is not None and part["name"] == focus)
     px, py, pz = part["pivot"]
     rx, ry, rz = (math.radians(a) for a in part.get("rotation", [0, 0, 0]))
-    if ceil_uv:
-        ry = -ry  # п. 4.104: GeckoLib крутит кость по y в обратную сторону (щит рыцаря в игре смотрел внутрь)
+    # п. 4.132: знак y тот же, что у ModelPart. GeckoLib берёт (−rx, −ry, rz) и отражает x точки поворота — вместе это ровно
+    # поза Java. С п. 4.104 здесь стоял минус, и кольцо камней выглядело сомкнутым, а в игре стояло частоколом.
     from mathutils import Euler
     m = parent_m @ Matrix.Translation(Vector((px, py, pz))) @ Euler((rx, ry, rz), "XYZ").to_matrix().to_4x4()
     for c in part.get("cubes", []):

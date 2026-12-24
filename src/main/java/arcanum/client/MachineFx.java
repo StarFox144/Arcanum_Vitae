@@ -1,0 +1,114 @@
+package arcanum.client;
+
+import arcanum.core.Fx;
+import arcanum.core.Reg;
+import arcanum.machine.MachineBlockEntity;
+import arcanum.machine.MachineKind;
+import arcanum.machine.logic.MachineMath;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.ItemParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+
+/** Крошка, искры, дым и звуки больших машин (п. 4.132). */
+public final class MachineFx {
+    private MachineFx() {}
+
+    private static void sound(ClientLevel level, Vec3 p, String name, float volume, float pitch) {
+        level.playLocalSound(p.x, p.y, p.z, Reg.sfx(name), SoundSource.BLOCKS, volume, pitch, false);
+    }
+
+    private static ItemStack raw(MachineBlockEntity be) {
+        for (int i = 0; i < be.input().getSlots(); i++) if (!be.input().getStackInSlot(i).isEmpty()) return be.input().getStackInSlot(i);
+        return ItemStack.EMPTY;
+    }
+
+    public static void tick(MachineBlockEntity be) {
+        if (!(be.getLevel() instanceof ClientLevel level) || Minecraft.getInstance().player == null) return;
+        if (Minecraft.getInstance().player.distanceToSqr(Vec3.atCenterOf(be.getBlockPos())) > 40 * 40) return;
+        RandomSource r = level.random;
+        float born = be.bornAge(0);
+        if (born <= MachineMath.ASSEMBLE) {
+            assemble(level, be, (int) born, r);
+            return;
+        }
+        long beat = level.getGameTime() + Math.floorMod(be.getBlockPos().asLong(), 40);
+        if (be.power < 0.05f) return;
+        if (be.kind() == MachineKind.MILLSTONES) mill(level, be, r, beat);
+        else furnace(level, be, r, beat);
+        if (be.helped() && r.nextInt(5) == 0) { // помощница капля за каплей уходит в машину
+            Vec3 p = be.point(-19.4, 14.5, -3.4), to = be.point(0, be.kind() == MachineKind.FURNACE ? 24 : 32, 14).subtract(p).scale(0.05);
+            MagicLight.glow(level, arcanum.essence.Essences.color(level.registryAccess(), be.helper()), p.x, p.y, p.z, to.x, to.y + 0.02, to.z, 0.8f);
+        }
+    }
+
+    /** Части встают одна за другой: пыль по кругу и стук. */
+    private static void assemble(ClientLevel level, MachineBlockEntity be, int age, RandomSource r) {
+        if (age % 6 != 3) return;
+        double y = 3 + be.kind().height * 14.0 * age / MachineMath.ASSEMBLE, a0 = r.nextDouble() * Mth.TWO_PI;
+        for (int i = 0; i < 9; i++) {
+            double a = a0 + i * Mth.TWO_PI / 9;
+            Vec3 p = be.point(21 * Math.sin(a), y, 16 + 21 * Math.cos(a));
+            level.addParticle(new BlockParticleOption(ParticleTypes.BLOCK, (be.kind() == MachineKind.FURNACE ? Blocks.BRICKS : Blocks.ANDESITE).defaultBlockState()), p.x, p.y, p.z, 0, 0.05, 0);
+            if (i % 3 == 0) MagicLight.glow(level, be.kind().color, p.x, p.y, p.z, 0, 0.03, 0, 0.9f);
+        }
+        sound(level, be.point(0, y, 16), "block.gate.stone", 0.5f, 0.85f + 0.008f * age + r.nextFloat() * 0.06f);
+    }
+
+    private static void mill(ClientLevel level, MachineBlockEntity be, RandomSource r, long beat) {
+        ItemStack raw = raw(be);
+        float a = MachineRenderer.turn(be, 0);
+        if (be.working() && !raw.isEmpty() && r.nextInt(2) == 0) { // крошка летит из-под катков
+            double s = r.nextBoolean() ? 1 : -1, b = a + 0.45 * 1;
+            Vec3 p = be.point(-s * 11 * Math.cos(b), 12.2, 16 - s * 11 * Math.sin(b));
+            level.addParticle(new ItemParticleOption(ParticleTypes.ITEM, raw.copyWithCount(1)), p.x, p.y, p.z, r.nextGaussian() * 0.025, 0.07 + r.nextDouble() * 0.05, r.nextGaussian() * 0.025);
+        }
+        if (r.nextInt(9) == 0) {
+            double b = r.nextDouble() * Mth.TWO_PI;
+            Vec3 p = be.point(15 * Math.cos(b), 13, 16 + 15 * Math.sin(b));
+            MagicLight.glow(level, be.kind().color, p.x, p.y, p.z, 0, 0.012, 0, 0.65f);
+        }
+        if (beat % 24 == 0) sound(level, be.point(0, 16, 16), "block.mill.roll", 0.42f * Math.min(1, be.power * 1.4f), (be.helped() ? 1.12f : 0.94f) + r.nextFloat() * 0.05f);
+    }
+
+    private static void furnace(ClientLevel level, MachineBlockEntity be, RandomSource r, long beat) {
+        if (r.nextInt(3) == 0) { // искры из устья
+            Vec3 p = be.point(r.nextGaussian() * 3.6, 9 + r.nextDouble() * 5, -2), v = be.point(0, 0, -1).subtract(be.point(0, 0, 0)).scale(0.12 + r.nextDouble() * 0.25);
+            MagicLight.glow(level, r.nextInt(3) == 0 ? 0xFFD48A : 0xFF8A3C, p.x, p.y, p.z, v.x + r.nextGaussian() * 0.004, 0.018 + r.nextDouble() * 0.02, v.z + r.nextGaussian() * 0.004, 0.75f);
+        }
+        if (beat % 5 == 0) { // дымок из трубы, с искрой
+            Vec3 p = be.point(r.nextGaussian() * 1.6, 62, 16 + r.nextGaussian() * 1.6);
+            level.addParticle(Fx.puff(DeviceFx.mix(0x8A7A8C, 0xC9B6B0, r.nextFloat()), 0.7f), p.x, p.y, p.z, r.nextGaussian() * 0.004, 0.045, r.nextGaussian() * 0.004);
+            if (r.nextInt(3) == 0) MagicLight.glow(level, 0xFF9A4A, p.x, p.y, p.z, r.nextGaussian() * 0.008, 0.06, r.nextGaussian() * 0.008, 0.7f);
+        }
+        if (beat % 40 == 0) sound(level, be.point(0, 14, 2), "block.furnace.roar", 0.5f * Math.min(1, be.power * 1.4f), 0.95f + r.nextFloat() * 0.08f);
+        boolean now = Mth.sin(be.angle * 0.17f) > 0.6f, was = Mth.sin(be.lastAngle * 0.17f) > 0.6f;
+        if (now && !was) sound(level, be.point(19, 6, -2.6), "block.furnace.bellows", 0.3f, 0.95f + r.nextFloat() * 0.1f);
+    }
+
+    /** Порция готова. */
+    public static void done(MachineBlockEntity be) {
+        if (!(be.getLevel() instanceof ClientLevel level)) return;
+        RandomSource r = level.random;
+        if (be.kind() == MachineKind.MILLSTONES) {
+            for (int i = 0; i < 7; i++) {
+                Vec3 p = be.point(r.nextGaussian() * 2, 12, -4), v = be.point(0, 0, -1).subtract(be.point(0, 0, 0)).scale(0.7 + r.nextDouble() * 0.5);
+                MagicLight.glow(level, i % 3 == 0 ? 0xFFFFFF : be.kind().color, p.x, p.y, p.z, v.x + r.nextGaussian() * 0.01, 0.03, v.z + r.nextGaussian() * 0.01, 0.7f);
+            }
+            sound(level, be.point(0, 12, -4), "block.mill.done", 0.4f, 0.95f + r.nextFloat() * 0.1f);
+        } else {
+            for (int i = 0; i < 12; i++) {
+                Vec3 p = be.point(r.nextGaussian() * 3, 12 + r.nextDouble() * 4, -3), v = be.point(0, 0, -1).subtract(be.point(0, 0, 0)).scale(0.5 + r.nextDouble() * 0.8);
+                level.addParticle(Fx.spark(i % 3 == 0 ? 0xFFE6B0 : 0xFF9A4A, 0.7f), p.x, p.y, p.z, v.x + r.nextGaussian() * 0.03, 0.08 + r.nextDouble() * 0.08, v.z + r.nextGaussian() * 0.03);
+            }
+            sound(level, be.point(0, 12, -2), "block.furnace.done", 0.5f, 0.95f + r.nextFloat() * 0.08f);
+        }
+    }
+}

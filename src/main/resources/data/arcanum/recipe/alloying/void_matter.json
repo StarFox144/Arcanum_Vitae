@@ -1,0 +1,24 @@
+{
+  "type": "arcanum:alloying",
+  "ingredients": [
+    {
+      "item": "arcanum:ether_steel_ingot",
+      "count": 2
+    },
+    {
+      "item": "arcanum:void_dust",
+      "count": 1
+    }
+  ],
+  "essences": {
+    "arcanum:corruptio": 8,
+    "arcanum:vacuum": 8,
+    "arcanum:alienum": 4
+  },
+  "result": {
+    "id": "arcanum:void_matter_ingot",
+    "count": 2
+  },
+  "ether": 24,
+  "time": 500
+}

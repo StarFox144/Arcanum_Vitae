@@ -1,0 +1,19 @@
+{
+  "type": "arcanum:milling",
+  "ingredient": {
+    "tag": "c:raw_materials/gold"
+  },
+  "result": {
+    "id": "arcanum:crushed_gold"
+  },
+  "extra": [
+    {
+      "item": {
+        "id": "arcanum:crushed_gold"
+      },
+      "chance": 0.5
+    }
+  ],
+  "ether": 0.4,
+  "time": 80
+}

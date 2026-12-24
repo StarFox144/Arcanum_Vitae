@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:blasting",
+  "category": "misc",
+  "cookingtime": 100,
+  "experience": 0.6,
+  "ingredient": {
+    "item": "arcanum:crushed_ash_iron"
+  },
+  "result": {
+    "id": "arcanum:ash_iron_ingot"
+  }
+}

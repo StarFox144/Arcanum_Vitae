@@ -101,7 +101,7 @@ public final class BrewGameTests {
 
     /** Площадки в небе перекрываются с соседними тестами и отпускают их чанки, поэтому у каждой — своя очередь (batch). */
     private static void force(ServerLevel level, BlockPos at, boolean on) {
-        for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) level.setChunkForced((at.getX() >> 4) + x, (at.getZ() >> 4) + z, on);
+        for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) ArcanumGameTests.hold(level, (at.getX() >> 4) + x, (at.getZ() >> 4) + z, on);
     }
 
     private static BlockPos yard(GameTestHelper helper) {

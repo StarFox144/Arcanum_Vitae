@@ -1,0 +1,20 @@
+{
+  "type": "arcanum:milling",
+  "ingredient": {
+    "item": "minecraft:blaze_rod"
+  },
+  "result": {
+    "id": "minecraft:blaze_powder",
+    "count": 4
+  },
+  "extra": [
+    {
+      "item": {
+        "id": "minecraft:blaze_powder"
+      },
+      "chance": 0.5
+    }
+  ],
+  "ether": 0.4,
+  "time": 80
+}

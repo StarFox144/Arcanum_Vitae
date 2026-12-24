@@ -789,6 +789,49 @@
       ]
     },
     {
+      "id": "machines",
+      "icon": "arcanum:rune_millstones",
+      "title": "Great Machines",
+      "content": [
+        "Room-sized machines that run on ether and work without you.",
+        {
+          "items": [
+            "arcanum:rune_millstones",
+            "arcanum:ether_furnace"
+          ]
+        },
+        "**Placing.** They need 3 by 3 blocks; the millstones are three blocks high, the furnace four. A machine faces you and puts itself together. Break any part and it comes back as one item together with everything inside.",
+        "**Feeding.** Put materials in through the window, throw them into the copper flower or the mouth, or bring a hopper to any side. The machine puts the results into a chest or another machine **right in front of it**.",
+        {
+          "h": "Rune Millstones"
+        },
+        "Grind two items at a time. Raw metal gives one and a half times more ingots, a whole ore block even more.",
+        {
+          "items": [
+            "arcanum:crushed_iron",
+            "arcanum:crushed_gold",
+            "arcanum:crushed_copper",
+            "arcanum:crushed_ash_iron"
+          ]
+        },
+        {
+          "h": "Ether Furnace"
+        },
+        "Smelts eight items at once and makes alloys: starsilver, ether steel, void matter, netherite. It takes the essences for an alloy from tubes.",
+        {
+          "h": "Ether and helpers"
+        },
+        "**Ether** gathers from the aura, up to 100. It is faster near an awakened Tower Heart or from a staff.",
+        "**A helper** makes a machine twice as fast: Motion for the millstones, Flame for the furnace. Bring it by tube.",
+        {
+          "tip": "The simplest line: a hopper with ore, the millstones, a furnace at their chute and a chest in front of the furnace."
+        },
+        {
+          "tip": "A redstone signal stops a machine, and a comparator shows how many result slots are taken."
+        }
+      ]
+    },
+    {
       "id": "great_hive",
       "icon": "arcanum:honeycomb_lamp",
       "title": "The Great Hive",

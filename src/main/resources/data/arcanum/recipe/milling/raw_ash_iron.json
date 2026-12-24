@@ -1,0 +1,19 @@
+{
+  "type": "arcanum:milling",
+  "ingredient": {
+    "tag": "c:raw_materials/ash_iron"
+  },
+  "result": {
+    "id": "arcanum:crushed_ash_iron"
+  },
+  "extra": [
+    {
+      "item": {
+        "id": "arcanum:crushed_ash_iron"
+      },
+      "chance": 0.5
+    }
+  ],
+  "ether": 0.4,
+  "time": 80
+}

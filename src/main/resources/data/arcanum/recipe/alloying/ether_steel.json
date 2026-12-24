@@ -1,0 +1,25 @@
+{
+  "type": "arcanum:alloying",
+  "ingredients": [
+    {
+      "item": "arcanum:starsilver_ingot",
+      "count": 2
+    },
+    {
+      "item": "arcanum:ash_iron_ingot",
+      "count": 1
+    }
+  ],
+  "essences": {
+    "arcanum:metallum": 24,
+    "arcanum:magia": 16,
+    "arcanum:potentia": 16,
+    "arcanum:ordo": 8
+  },
+  "result": {
+    "id": "arcanum:ether_steel_ingot",
+    "count": 2
+  },
+  "ether": 16,
+  "time": 400
+}

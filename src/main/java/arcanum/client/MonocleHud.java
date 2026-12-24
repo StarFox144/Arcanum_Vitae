@@ -160,6 +160,7 @@ public final class MonocleHud {
         if (hit instanceof BlockHitResult bhr && hit.getType() == HitResult.Type.BLOCK) {
             BlockState state = mc.level.getBlockState(bhr.getBlockPos());
             if (state.is(arcanum.core.Reg.GATE_PART.get())) state = arcanum.core.Reg.GATE.get().defaultBlockState();
+            else if (state.is(arcanum.core.Reg.MACHINE_PART.get())) state = arcanum.machine.Machines.whole(mc.level, bhr.getBlockPos(), state);
             if (state.isAir() || k.scannedBlocks.contains(BuiltInRegistries.BLOCK.getKey(state.getBlock()))) return null;
             return bhr.getBlockPos();
         }
@@ -312,6 +313,7 @@ public final class MonocleHud {
         var at = bhr.getBlockPos();
         var state = mc.level.getBlockState(at);
         if (state.is(arcanum.core.Reg.GATE_PART.get())) at = arcanum.gate.GatePartBlock.master(state, at); // любая клетка арки — это её порог
+        if (state.is(arcanum.core.Reg.MACHINE_PART.get())) at = arcanum.machine.MachinePartBlock.master(state, at);
         var target = mc.level.getBlockEntity(at);
         Info info = new Info(at);
         if (target instanceof CrucibleBlockEntity be) {
@@ -373,6 +375,14 @@ public final class MonocleHud {
                 info.gauge(gate.ether(), arcanum.gate.logic.GateMath.CAPACITY, 0xFF000000 | gate.color());
                 info.line(Component.translatable("hud.arcanum.gate.paths", gate.links().length, arcanum.gate.logic.GateMath.LINKS).withStyle(ChatFormatting.GRAY));
             } else info.line(Component.translatable("message.arcanum.gate.broken", arcanum.gate.logic.GateMath.REPAIR - gate.repair()).withStyle(ChatFormatting.GOLD));
+        } else if (target instanceof arcanum.machine.MachineBlockEntity m) { // большие машины (п. 4.132): что делает, запас эфира, чего ждёт
+            var status = m.status();
+            String key = "gui.arcanum.machine." + status.name().toLowerCase(java.util.Locale.ROOT);
+            boolean working = m.working();
+            info.line(Component.translatable(working && m.helped() ? key + "_fast" : key, Math.round(m.done(0) * 100))
+                    .withStyle(working ? ChatFormatting.AQUA : status == arcanum.machine.MachineBlockEntity.Status.IDLE ? ChatFormatting.GRAY : ChatFormatting.GOLD));
+            info.gauge(m.ether(), arcanum.machine.logic.MachineMath.CAPACITY, 0xFF5FC8FF);
+            if (!m.wanted().isEmpty()) info.essences(mc, new EssenceList(m.wanted()), 6);
         } else if (target instanceof arcanum.logistics.FilterColumnBlockEntity f) {
             info.line(Component.translatable("hud.arcanum.filter", Math.round(f.fill()), Math.round(arcanum.logistics.logic.DistillMath.FILTER_CAPACITY))
                     .withStyle(f.filters() ? ChatFormatting.GRAY : ChatFormatting.RED));

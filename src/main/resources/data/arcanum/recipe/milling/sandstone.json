@@ -1,0 +1,23 @@
+{
+  "type": "arcanum:milling",
+  "ingredient": [
+    {
+      "item": "minecraft:sandstone"
+    },
+    {
+      "item": "minecraft:smooth_sandstone"
+    },
+    {
+      "item": "minecraft:cut_sandstone"
+    },
+    {
+      "item": "minecraft:chiseled_sandstone"
+    }
+  ],
+  "result": {
+    "id": "minecraft:sand",
+    "count": 4
+  },
+  "ether": 0.2,
+  "time": 60
+}

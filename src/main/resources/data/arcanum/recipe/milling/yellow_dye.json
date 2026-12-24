@@ -1,0 +1,25 @@
+{
+  "type": "arcanum:milling",
+  "ingredient": [
+    {
+      "item": "minecraft:dandelion"
+    },
+    {
+      "item": "arcanum:honey_bell"
+    }
+  ],
+  "result": {
+    "id": "minecraft:yellow_dye",
+    "count": 2
+  },
+  "extra": [
+    {
+      "item": {
+        "id": "minecraft:yellow_dye"
+      },
+      "chance": 0.25
+    }
+  ],
+  "ether": 0.15,
+  "time": 50
+}
