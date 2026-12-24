@@ -1,0 +1,48 @@
+{
+  "tab": "arcanum:machines",
+  "position": [
+    6,
+    2
+  ],
+  "icon": {
+    "item": "arcanum:tower_heart"
+  },
+  "parents": [
+    "arcanum:machines/alloys",
+    "arcanum:machines/assembly_stand"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "craft",
+          "item": "arcanum:ore_caller"
+        },
+        {
+          "type": "craft",
+          "item": "arcanum:assembly_stand"
+        },
+        {
+          "type": "item",
+          "item": "arcanum:ether_steel_ingot",
+          "amount": 4
+        }
+      ],
+      "pages": [
+        "arcanum:machines/manufactory/1",
+        "arcanum:machines/manufactory/2",
+        "arcanum:machines/manufactory/3"
+      ]
+    }
+  ],
+  "rewards": {
+    "points": {
+      "arcanum:artifacts": {
+        "theory": 10
+      },
+      "arcanum:alchemy": {
+        "theory": 5
+      }
+    }
+  }
+}

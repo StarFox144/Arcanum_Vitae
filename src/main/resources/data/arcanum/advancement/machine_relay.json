@@ -1,0 +1,19 @@
+{
+  "parent": "arcanum:machine",
+  "display": {
+    "icon": {
+      "id": "arcanum:crushed_iron"
+    },
+    "title": {
+      "translate": "advancements.arcanum.machine_relay.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.machine_relay.description"
+    }
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

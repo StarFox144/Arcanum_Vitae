@@ -1,0 +1,35 @@
+{
+  "tab": "arcanum:machines",
+  "position": [
+    2,
+    4
+  ],
+  "icon": {
+    "item": "arcanum:thread_reel"
+  },
+  "parents": [
+    "arcanum:machines/millstones"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "scan",
+          "target": "minecraft:loom"
+        },
+        {
+          "type": "item",
+          "item": "minecraft:string",
+          "amount": 16
+        }
+      ],
+      "pages": [
+        "arcanum:machines/thread_reel/1",
+        {
+          "recipe": "arcanum:runic/thread_reel"
+        },
+        "arcanum:machines/thread_reel/2"
+      ]
+    }
+  ]
+}

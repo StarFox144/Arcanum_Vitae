@@ -206,6 +206,9 @@ ENTITIES = {
     # п. 4.132: большие машины — кости двигает MachineRenderer
     "rune_millstones": ("rune_millstones", False, [], []),
     "ether_furnace": ("ether_furnace", False, [], []),
+    "assembly_stand": ("assembly_stand", False, [], []),
+    "thread_reel": ("thread_reel", False, [], []),
+    "ore_caller": ("ore_caller", False, [], []),
 }
 
 
@@ -3645,7 +3648,7 @@ ANIMS = {"threshold_guardian": lambda: boss_stages.guardian(boss_stages.guardian
          "ash_revenant": revenant_anims, "mire_lurker": lambda: stride(lurker_anims(), 1.5), "honey_bruin": lambda: plus_bruin(bruin_anims()), "sun_scarab": scarab_anims,
          "frost_stag": lambda: plus_stag(stag_anims()), "mist_heron": lambda: plus_heron(heron_anims()), "moon_lynx": lambda: plus_lynx(lynx_anims()),
          "wandering_arcanist": wanderer_anims, "living_tome": tome_anims, "path_gate": gate_anims,
-         "rune_millstones": gate_anims, "ether_furnace": gate_anims}
+         "rune_millstones": gate_anims, "ether_furnace": gate_anims, "assembly_stand": gate_anims, "thread_reel": gate_anims, "ore_caller": gate_anims}
 for _m in GOLEM_MATS:   # п. 4.113: семь тел голема, ключи анимаций общие — «animation.golem.*»
     ANIM_PREFIX[f"golem_{_m}"] = "golem"
     ENTITIES[f"golem_{_m}"] = (f"golem_{_m}", True, GOLEM_ACTIONS + ["carry"], GOLEM_FIDGETS)

@@ -49,7 +49,7 @@ SKINS = {  # одна модель — несколько окрасов (п. 4.
          "wandering_arcanist": ["wandering_arcanist", "wandering_arcanist_ochre"],
          "living_tome": ["living_tome", "living_tome_teal"],
          "path_gate": ["path_gate", "path_gate_old"],
-         "rune_millstones": ["rune_millstones"], "ether_furnace": ["ether_furnace"],
+         "rune_millstones": ["rune_millstones"], "ether_furnace": ["ether_furnace"], "assembly_stand": ["assembly_stand"], "thread_reel": ["thread_reel"], "ore_caller": ["ore_caller"],
          # Великий улей (п. 4.125)
          "hive_queen": ["hive_queen"], "hive_guard": ["hive_guard"]}
 SKIP = {"creeping_slime", "slime_bubble", "slime_tendril", "mother_of_slime", "slime_daughter_caustic", "slime_daughter_mire", "slime_daughter_brood",
@@ -61,7 +61,7 @@ FURRY = {"frost_antler_helm", "lynx_hood", "bruin_mantle"}  # п. 4.115: мех 
 
 
 # у кого тень слабее: на ярусах сукна полная читалась кладкой и темнила лицо, на бумаге — грязью (п. 4.123)
-SOFT = {"wandering_arcanist": 0.4, "living_tome": 0.45, "path_gate": 0.7, "rune_millstones": 0.7, "ether_furnace": 0.7, "hive_queen": 0.7, "hive_guard": 0.7}
+SOFT = {"wandering_arcanist": 0.4, "living_tome": 0.45, "path_gate": 0.7, "rune_millstones": 0.7, "ether_furnace": 0.7, "assembly_stand": 0.7, "thread_reel": 0.7, "ore_caller": 0.7, "hive_queen": 0.7, "hive_guard": 0.7}
 
 
 def geckolib(name):

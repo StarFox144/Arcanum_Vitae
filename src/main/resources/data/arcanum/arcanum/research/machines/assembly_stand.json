@@ -1,0 +1,46 @@
+{
+  "tab": "arcanum:machines",
+  "position": [
+    4,
+    3
+  ],
+  "icon": {
+    "item": "arcanum:assembly_stand"
+  },
+  "parents": [
+    "arcanum:machines/ether_furnace",
+    "arcanum:machines/thread_reel"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "scan",
+          "target": "minecraft:crafter"
+        },
+        {
+          "type": "craft",
+          "item": "arcanum:ether_furnace"
+        }
+      ],
+      "pages": [
+        "arcanum:machines/assembly_stand/1",
+        {
+          "recipe": "arcanum:runic/assembly_stand"
+        },
+        "arcanum:machines/assembly_stand/2",
+        {
+          "recipe": "arcanum:blueprint"
+        },
+        "arcanum:machines/assembly_stand/3"
+      ]
+    }
+  ],
+  "rewards": {
+    "points": {
+      "arcanum:artifacts": {
+        "theory": 5
+      }
+    }
+  }
+}

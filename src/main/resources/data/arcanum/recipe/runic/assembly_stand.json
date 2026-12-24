@@ -1,0 +1,34 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:machines/assembly_stand",
+  "ether": 45,
+  "crystals": {
+    "arcanum:ordo": 1,
+    "arcanum:machina": 1
+  },
+  "pattern": [
+    "CSC",
+    "PRP",
+    "DDD"
+  ],
+  "key": {
+    "C": {
+      "tag": "c:ingots/copper"
+    },
+    "S": {
+      "item": "arcanum:starsilver_ingot"
+    },
+    "P": {
+      "item": "minecraft:piston"
+    },
+    "R": {
+      "item": "minecraft:crafter"
+    },
+    "D": {
+      "item": "minecraft:polished_deepslate"
+    }
+  },
+  "result": {
+    "id": "arcanum:assembly_stand"
+  }
+}

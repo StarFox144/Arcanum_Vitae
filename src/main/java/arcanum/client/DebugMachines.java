@@ -37,12 +37,14 @@ import java.util.function.BiConsumer;
 /**
  * Сцена {@code -PdebugScreen=machines} (п. 4.132): площадка в небе — сборка машин, работа с разных сторон днём и ночью, линия
  * «воронка — жернова — горн — сундук», окна, плашка Монокля, страницы JEI, вкладка журнала. {@code -PdebugArg=build|mill|furnace|line|window} — часть.
+ * Стан и нитевод (п. 4.133): {@code stand} — работа стана, {@code thread} — нити, {@code draw} — окна чертежа и стана.
+ * Рудный зов (п. 4.134): {@code caller} — работа, срез породы и линия «руда — жернова — горн — сундук», {@code rigwin} — окна.
  */
 final class DebugMachines {
     private DebugMachines() {}
 
     private static final String ARG = System.getProperty("arcanum.debugArg", "");
-    private static final BlockPos O = new BlockPos(5600, 200, 5600), MILL = O.offset(-4, 0, 0), KILN = O.offset(4, 0, 0), LINE = O.offset(0, 0, -13);
+    private static final BlockPos O = new BlockPos(5600, 200, 5600), MILL = O.offset(-4, 0, 0), KILN = O.offset(4, 0, 0), LINE = O.offset(0, 0, -13), STAND = O.offset(0, 0, 6);
 
     private record Step(Runnable run, long after, String shot) {}
 
@@ -163,7 +165,285 @@ final class DebugMachines {
             look(mc, "line_chest", LINE, 2.6, 2.4, 7.4, 0, 0.8, 3.6, 1500);
             look(mc, "line_jar", LINE, -5.4, 2.4, 2.6, -1.6, 0.8, -1, 1500);
         }
+        if (part("stand")) stand(mc);
+        if (part("thread")) threads(mc);
+        if (part("draw")) draw(mc);
+        if (part("caller")) caller(mc);
+        if (part("rigwin")) rigWindows(mc);
+        if (ARG.contains("gem")) gem(mc);
         if (part("window")) windows(mc);
+    }
+
+    // ---------- стан и нитевод (п. 4.133) ----------
+
+    /** Чертёж по раскладке: девять вещей, null — пусто. */
+    private static ItemStack print(ServerLevel level, Item... cells) {
+        List<ItemStack> grid = new ArrayList<>();
+        for (int i = 0; i < 9; i++) grid.add(i < cells.length && cells[i] != null ? new ItemStack(cells[i]) : ItemStack.EMPTY);
+        var s = arcanum.machine.Blueprint.search(level, null, grid);
+        ItemStack paper = new ItemStack(Reg.BLUEPRINT.get());
+        if (s.holder() != null) paper.set(Reg.BLUEPRINT_DATA.get(), arcanum.machine.Blueprint.of(s.holder().id(), grid, s.result()));
+        return paper;
+    }
+
+    private static final Item[] CLOCK = {null, Items.GOLD_INGOT, null, Items.GOLD_INGOT, Items.REDSTONE, Items.GOLD_INGOT, null, Items.GOLD_INGOT, null};
+    private static final Item[] DISPENSER = {Items.COBBLESTONE, Items.COBBLESTONE, Items.COBBLESTONE, Items.COBBLESTONE, Items.BOW, Items.COBBLESTONE, Items.COBBLESTONE, Items.REDSTONE, Items.COBBLESTONE};
+    private static final Item[] BREWER = {null, Items.BLAZE_ROD, null, Items.COBBLESTONE, Items.COBBLESTONE, Items.COBBLESTONE, null, null, null};
+    private static final Item[] JUKE = {Items.OAK_PLANKS, Items.OAK_PLANKS, Items.OAK_PLANKS, Items.OAK_PLANKS, Items.DIAMOND, Items.OAK_PLANKS, Items.OAK_PLANKS, Items.OAK_PLANKS, Items.OAK_PLANKS};
+    private static final Item[] ENCHANT = {null, Items.BOOK, null, Items.DIAMOND, Items.OBSIDIAN, Items.DIAMOND, Items.OBSIDIAN, Items.OBSIDIAN, Items.OBSIDIAN};
+
+    private static arcanum.machine.AssemblyStandBlockEntity bench(ServerLevel level, BlockPos at) {
+        if (!(Machines.at(level, at) instanceof arcanum.machine.AssemblyStandBlockEntity be)) {
+            put(level, at, Reg.ASSEMBLY_STAND.get());
+            return (arcanum.machine.AssemblyStandBlockEntity) Machines.at(level, at);
+        }
+        return be;
+    }
+
+    /** Чертёж и вдоволь деталей; full = false — детали лежат, но одной не хватает. */
+    private static void order(ServerLevel level, BlockPos at, boolean full, Item... cells) {
+        var be = bench(level, at);
+        for (int i = 0; i < be.input().getSlots(); i++) be.input().setStackInSlot(i, ItemStack.EMPTY);
+        for (int i = 0; i < be.output().getSlots(); i++) be.output().setStackInSlot(i, ItemStack.EMPTY);
+        be.add(100);
+        be.plan().setStackInSlot(0, print(level, cells));
+        List<Item> kinds = java.util.Arrays.stream(cells).filter(java.util.Objects::nonNull).distinct().toList();
+        for (int i = 0; i < kinds.size() - (full ? 0 : 1); i++) be.input().setStackInSlot(i, new ItemStack(kinds.get(i), kinds.get(i).getDefaultMaxStackSize()));
+    }
+
+    private static void stand(Minecraft mc) {
+        rate(mc, 4);
+        run(mc, (sp, level) -> bench(level, STAND), 1500);
+        for (int i = 1; i <= 3; i++) look(mc, "stand_build_" + i, STAND, 3.4, 2.8, 4.6, 0, 1.3, -1, 2200);
+        rate(mc, 20);
+        run(mc, (sp, level) -> {}, 3500);
+        views(mc, "stand_idle", STAND, 3);
+        run(mc, (sp, level) -> order(level, STAND, false, DISPENSER), 1500);
+        look(mc, "stand_parts", STAND, 1.4, 3.4, 2.6, 0, 1.0, -1, 1500);
+        run(mc, (sp, level) -> order(level, STAND, true, ENCHANT), 200);
+        rate(mc, 4); // вчетверо… впятеро медленнее: видно каждый жест
+        for (int i = 1; i <= 12; i++) look(mc, "stand_work_" + (i < 10 ? "0" : "") + i, STAND, i % 2 == 0 ? 2.6 : -1.6, 3.2, 3.0, 0, 1.3, -1, 1700);
+        rate(mc, 20);
+        run(mc, (sp, level) -> order(level, STAND, true, CLOCK), 2500);
+        views(mc, "stand_run", STAND, 3);
+        run(mc, (sp, level) -> {
+            level.setDayTime(18000);
+            order(level, STAND, true, JUKE);
+        }, 3000);
+        look(mc, "stand_night", STAND, 2.8, 2.8, 3.6, 0, 1.3, -1, 1500);
+        run(mc, (sp, level) -> level.setDayTime(5000), 1000);
+    }
+
+    private static void reel(ServerLevel level, BlockPos at, Direction facing) {
+        level.setBlock(at, Reg.THREAD_REEL.get().defaultBlockState().setValue(arcanum.machine.ThreadReelBlock.FACING, facing), Block.UPDATE_ALL);
+    }
+
+    private static void link(ServerLevel level, BlockPos a, BlockPos b) {
+        if (level.getBlockEntity(a) instanceof arcanum.machine.ThreadReelBlockEntity r) r.link(b);
+    }
+
+    private static final BlockPos SRC = O.offset(-9, 0, 8), POST = O.offset(-9, 0, -6), END = O.offset(5, 0, -6);
+
+    private static void threads(Minecraft mc) {
+        run(mc, (sp, level) -> {
+            level.setBlock(SRC, Blocks.BARREL.defaultBlockState(), Block.UPDATE_ALL);
+            Item[] many = {Items.IRON_INGOT, Items.APPLE, Items.DIAMOND_PICKAXE, Items.AMETHYST_SHARD, Items.OAK_LOG, Items.LANTERN, Items.GOLDEN_CARROT, Items.EMERALD};
+            if (level.getBlockEntity(SRC) instanceof BaseContainerBlockEntity b) for (int i = 0; i < 27; i++) b.setItem(i, new ItemStack(many[i % many.length], Math.min(64, many[i % many.length].getDefaultMaxStackSize())));
+            for (int y = 0; y < 3; y++) level.setBlock(POST.above(y), Blocks.POLISHED_ANDESITE.defaultBlockState(), Block.UPDATE_ALL);
+            level.setBlock(END, Blocks.BARREL.defaultBlockState(), Block.UPDATE_ALL);
+            reel(level, SRC.above(), Direction.UP);
+            reel(level, POST.above(3), Direction.UP);
+            reel(level, END.above(), Direction.UP);
+            reel(level, POST.above(1).south(), Direction.SOUTH);
+            link(level, SRC.above(), POST.above(3));
+            link(level, POST.above(3), END.above());
+            look(sp, SRC, 5, 3.4, 3.5, 0, 1.2, -5);
+        }, 6000);
+        look(mc, "thread_far", SRC, 7, 4, 4.5, 1, 1.4, -6, 1500);
+        look(mc, "thread_start", SRC, 1.8, 2.2, 1.8, 0, 1.3, -1.2, 1500);
+        look(mc, "thread_side", SRC, 3.6, 2.0, -5, 0, 1.9, -6, 1500);
+        look(mc, "thread_post", POST, 2.6, 3.8, 2.6, 0, 2.6, 0, 1500);
+        look(mc, "thread_end", END, -2.2, 2.2, 2.2, 0, 1.2, 0, 1500);
+        run(mc, (sp, level) -> {
+            level.setDayTime(18000);
+            if (level.getBlockEntity(SRC.above()) instanceof arcanum.machine.ThreadReelBlockEntity r) r.setFilter(new ItemStack(Items.EMERALD));
+        }, 5000);
+        look(mc, "thread_night", SRC, 6, 3.4, 3.5, 0, 1.6, -5, 1500);
+        look(mc, "thread_filter", SRC, 1.2, 1.9, 1.3, 0, 1.4, 0, 1500);
+        run(mc, (sp, level) -> level.setDayTime(5000), 800);
+        // нить в руке: коснуться и отойти
+        run(mc, (sp, level) -> {
+            look(sp, POST, 0.4, 0, 3, 0, 1.5, 0.6);
+            sp.getInventory().clearContent();
+            var hit = new net.minecraft.world.phys.BlockHitResult(POST.above(1).south().getCenter(), Direction.SOUTH, POST.above(1).south(), false);
+            sp.gameMode.useItemOn(sp, level, ItemStack.EMPTY, net.minecraft.world.InteractionHand.MAIN_HAND, hit);
+        }, 1200);
+        look(mc, "thread_hand", POST, 3.4, 0.6, 5.5, 0, 1.4, 0.6, 1500);
+        PLAN.add(new Step(() -> mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT), 1500, "thread_hand_tp"));
+        PLAN.add(new Step(() -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON), 300, null));
+        run(mc, (sp, level) -> { // отпустить нить: коснуться того же нитевода
+            look(sp, POST, 0.4, 0, 3, 0, 1.5, 0.6);
+            var hit = new net.minecraft.world.phys.BlockHitResult(POST.above(1).south().getCenter(), Direction.SOUTH, POST.above(1).south(), false);
+            sp.gameMode.useItemOn(sp, level, ItemStack.EMPTY, net.minecraft.world.InteractionHand.MAIN_HAND, hit);
+        }, 500);
+    }
+
+    private static void draw(Minecraft mc) {
+        PLAN.add(new Step(() -> {
+            mc.options.hideGui = false;
+            server(mc, (sp, level) -> {
+                order(level, STAND, false, ENCHANT);
+                sp.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Reg.MONOCLE.get()));
+                sp.getInventory().clearContent();
+                sp.getInventory().selected = 0;
+                sp.getInventory().setItem(0, new ItemStack(Reg.BLUEPRINT.get(), 3));
+                sp.getInventory().setItem(1, print(level, CLOCK));
+                sp.getInventory().setItem(2, print(level, JUKE));
+                sp.getInventory().setItem(3, new ItemStack(Reg.THREAD_REEL_ITEM.get(), 4));
+                sp.getInventory().setItem(4, new ItemStack(Reg.ASSEMBLY_STAND_ITEM.get()));
+                look(sp, STAND, 0.6, 1.7, 3.6, 0, 1.3, -0.4);
+            });
+        }, 3000, "monocle_stand"));
+        PLAN.add(new Step(() -> server(mc, (sp, level) -> Reg.BLUEPRINT.get().use(level, sp, net.minecraft.world.InteractionHand.MAIN_HAND)), 2000, "blueprint_empty"));
+        PLAN.add(new Step(() -> server(mc, (sp, level) -> {
+            if (sp.containerMenu instanceof arcanum.machine.BlueprintMenu m) m.fill(java.util.Arrays.stream(ENCHANT).map(i -> i == null ? ItemStack.EMPTY : new ItemStack(i)).toList());
+        }), 1500, "blueprint_ok"));
+        PLAN.add(new Step(() -> server(mc, (sp, level) -> {
+            if (sp.containerMenu instanceof arcanum.machine.BlueprintMenu m) m.fill(java.util.stream.Stream.of(Items.COPPER_INGOT, Items.STRING, Items.COPPER_INGOT, Items.STRING, Items.ENDER_PEARL, Items.STRING, Items.COPPER_INGOT, Items.STRING, Items.COPPER_INGOT).map(ItemStack::new).toList());
+        }), 1500, "blueprint_unknown"));
+        PLAN.add(new Step(() -> server(mc, (sp, level) -> {
+            arcanum.research.PlayerKnowledge.of(sp).doneEntries.add(ArcanumMod.rl("machines/thread_reel"));
+            if (sp.containerMenu instanceof arcanum.machine.BlueprintMenu m) m.fill(m.grid());
+        }), 1500, "blueprint_runic"));
+        PLAN.add(new Step(() -> {
+            if (mc.player != null) mc.player.closeContainer();
+        }, 400, null));
+        PLAN.add(new Step(() -> server(mc, (sp, level) -> sp.openMenu(Machines.at(level, STAND), STAND)), 2000, "window_stand_parts"));
+        PLAN.add(new Step(() -> server(mc, (sp, level) -> ((arcanum.machine.AssemblyStandBlockEntity) Machines.at(level, STAND)).plan().setStackInSlot(0, ItemStack.EMPTY)), 1500, "window_stand_noplan"));
+        PLAN.add(new Step(() -> server(mc, (sp, level) -> order(level, STAND, true, JUKE)), 2500, "window_stand_work"));
+        PLAN.add(new Step(() -> {
+            if (mc.player != null) mc.player.closeContainer();
+        }, 400, null));
+        for (String e : new String[]{"thread_reel", "assembly_stand"})
+            PLAN.add(new Step(() -> mc.setScreen(JournalScreen.demo(ArcanumMod.rl("machines"), ArcanumMod.rl("machines/" + e))), 2200, "journal_" + e));
+        PLAN.add(new Step(() -> {
+            mc.setScreen(null);
+            mc.options.hideGui = true;
+        }, 500, null));
+    }
+
+    // ---------- рудный зов (п. 4.134) ----------
+
+    private static final BlockPos CALL = O.offset(9, 0, -8);
+    private static final Block[] ORES = {Blocks.IRON_ORE, Blocks.COPPER_ORE, Blocks.GOLD_ORE, Blocks.REDSTONE_ORE, Blocks.EMERALD_ORE};
+
+    /** Кусок породы под площадкой, жилы видны на срезе. */
+    private static void rockBelow(ServerLevel level) {
+        for (int x = -5; x <= 5; x++) for (int z = -4; z <= 5; z++) for (int y = -2; y >= -10; y--) {
+            int h = Math.floorMod(x * 73 + z * 151 + y * 211, 97);
+            Block b = h < 15 ? ORES[h % ORES.length] : h < 24 ? Blocks.ANDESITE : Blocks.STONE;
+            level.setBlock(CALL.offset(x, y, z), b.defaultBlockState(), 2);
+        }
+    }
+
+    private static arcanum.machine.OreCallerBlockEntity rig(ServerLevel level) {
+        if (!(Machines.at(level, CALL) instanceof arcanum.machine.OreCallerBlockEntity)) put(level, CALL, Reg.ORE_CALLER.get());
+        return (arcanum.machine.OreCallerBlockEntity) Machines.at(level, CALL);
+    }
+
+    private static void caller(Minecraft mc) {
+        rate(mc, 4);
+        run(mc, (sp, level) -> rig(level), 1500);
+        for (int i = 1; i <= 3; i++) look(mc, "caller_build_" + i, CALL, 3.4, 2.8, 4.6, 0, 1.3, -1, 2200);
+        rate(mc, 20);
+        run(mc, (sp, level) -> {}, 3500);
+        views(mc, "caller_idle", CALL, 3);
+        run(mc, (sp, level) -> {
+            rockBelow(level);
+            var be = rig(level);
+            be.add(100);
+            be.input().setStackInSlot(0, ItemStack.EMPTY); // услышать породу заново
+        }, 3000);
+        look(mc, "caller_well", CALL, 0.4, 3.6, 1.6, 0, 0.6, -1, 1200);
+        rate(mc, 4);
+        for (int i = 1; i <= 9; i++) look(mc, "caller_work_" + i, CALL, i % 2 == 0 ? 2.8 : -2.2, 2.6, 3.2, 0, 1.2, -0.8, 2600);
+        rate(mc, 20);
+        run(mc, (sp, level) -> rig(level).add(100), 500);
+        views(mc, "caller_run", CALL, 3);
+        look(mc, "caller_cut_1", CALL, 11, -3, 7, 0, -5, 0, 1500);
+        look(mc, "caller_cut_2", CALL, 11, -3, 7, 0, -5, 0, 15000);
+        // вся линия: жернова, горн, сундук
+        run(mc, (sp, level) -> {
+            put(level, CALL.south(3), Reg.MILLSTONES.get());
+            put(level, CALL.south(6), Reg.ETHER_FURNACE.get());
+            level.setBlock(CALL.south(7), Blocks.CHEST.defaultBlockState(), Block.UPDATE_ALL);
+            for (int i : new int[]{0, 3, 6}) {
+                MachineBlockEntity m = Machines.at(level, CALL.south(i));
+                m.add(100);
+                m.insert(m.helper(), 16, false);
+            }
+        }, 14000);
+        run(mc, (sp, level) -> {
+            for (int i : new int[]{0, 3, 6}) Machines.at(level, CALL.south(i)).add(100);
+        }, 10000);
+        look(mc, "caller_line_1", CALL, -7.5, 4.8, 3, 0, 1.2, 2.5, 1500);
+        look(mc, "caller_line_2", CALL, -5, 3, 11, 0, 1.2, 3, 1500);
+        run(mc, (sp, level) -> level.setDayTime(18000), 2500);
+        look(mc, "caller_line_night", CALL, -7.5, 4.8, 3, 0, 1.2, 2.5, 1500);
+        look(mc, "caller_night", CALL, 2.8, 2.8, 3.6, 0, 1.3, -1, 1500);
+        run(mc, (sp, level) -> level.setDayTime(5000), 1000);
+    }
+
+    /** Отвес вблизи: стоит, зовёт, ночью. */
+    private static void gem(Minecraft mc) {
+        run(mc, (sp, level) -> {
+            rockBelow(level);
+            var be = rig(level);
+            be.add(100);
+            be.input().setStackInSlot(0, new ItemStack(Items.QUARTZ));
+        }, 5000);
+        look(mc, "gem_idle", CALL, 0.5, 1.6, 2.4, 0, 1.4, -1, 1200);
+        run(mc, (sp, level) -> rig(level).input().setStackInSlot(0, ItemStack.EMPTY), 2500);
+        for (int i = 1; i <= 4; i++) look(mc, "gem_work_" + i, CALL, i % 2 == 0 ? 2.4 : 0.5, 1.7, 2.4, 0, 1.4, -1, 1500);
+        run(mc, (sp, level) -> level.setDayTime(18000), 1500);
+        look(mc, "gem_night", CALL, 2.4, 1.9, 2.6, 0, 1.4, -1, 1500);
+        run(mc, (sp, level) -> level.setDayTime(5000), 500);
+    }
+
+    private static void rigWindows(Minecraft mc) {
+        PLAN.add(new Step(() -> {
+            mc.options.hideGui = false;
+            server(mc, (sp, level) -> {
+                rockBelow(level);
+                var be = rig(level);
+                be.add(60);
+                be.input().setStackInSlot(0, new ItemStack(Items.RAW_IRON));
+                be.input().setStackInSlot(1, new ItemStack(Items.EMERALD));
+                sp.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Reg.MONOCLE.get()));
+                sp.getInventory().clearContent();
+                sp.getInventory().setItem(0, new ItemStack(Reg.ORE_CALLER_ITEM.get()));
+                look(sp, CALL, 0.6, 1.7, 3.6, 0, 1.3, -0.4);
+            });
+        }, 6500, "monocle_caller"));
+        PLAN.add(new Step(() -> server(mc, (sp, level) -> sp.openMenu(Machines.at(level, CALL), CALL)), 2000, "window_caller"));
+        PLAN.add(new Step(() -> server(mc, (sp, level) -> {
+            var be = rig(level);
+            be.input().setStackInSlot(0, new ItemStack(Items.QUARTZ));
+            be.input().setStackInSlot(1, ItemStack.EMPTY);
+        }), 6000, "window_caller_dry"));
+        PLAN.add(new Step(() -> {
+            if (mc.player != null) mc.player.closeContainer();
+        }, 400, null));
+        for (String e : new String[]{"", "ore_caller"})
+            PLAN.add(new Step(() -> mc.setScreen(JournalScreen.demo(ArcanumMod.rl("machines"), e.isEmpty() ? null : ArcanumMod.rl("machines/" + e))), 2200, "journal_rig_" + (e.isEmpty() ? "tab" : e)));
+        PLAN.add(new Step(() -> {
+            mc.setScreen(GuideScreen.at(0));
+            if (mc.screen instanceof GuideScreen gs) gs.show(gs.spreadOf("machines"));
+        }, 2200, "guide_rig"));
+        PLAN.add(new Step(() -> {
+            mc.setScreen(null);
+            mc.options.hideGui = true;
+        }, 500, null));
     }
 
     private static void windows(Minecraft mc) {

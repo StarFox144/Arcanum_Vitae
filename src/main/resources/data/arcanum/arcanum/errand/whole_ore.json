@@ -1,0 +1,19 @@
+{
+  "kind": "bring",
+  "target": "minecraft:diamond_ore",
+  "count": 2,
+  "weight": 7,
+  "renown": 2,
+  "research": "arcanum:machines/ore_caller",
+  "rewards": [
+    {
+      "id": "minecraft:emerald",
+      "count": 14
+    },
+    {
+      "id": "arcanum:starsilver_ingot",
+      "count": 2
+    }
+  ],
+  "observation": 2
+}

@@ -1,0 +1,42 @@
+{
+  "tab": "arcanum:machines",
+  "position": [
+    0,
+    0
+  ],
+  "icon": {
+    "item": "arcanum:ore_caller"
+  },
+  "parents": [
+    "arcanum:machines/crushed_metal"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "scan",
+          "target": "minecraft:bell"
+        },
+        {
+          "type": "craft",
+          "item": "arcanum:rune_millstones"
+        }
+      ],
+      "pages": [
+        "arcanum:machines/ore_caller/1",
+        {
+          "recipe": "arcanum:runic/ore_caller"
+        },
+        "arcanum:machines/ore_caller/2",
+        "arcanum:machines/ore_caller/3"
+      ]
+    }
+  ],
+  "rewards": {
+    "points": {
+      "arcanum:artifacts": {
+        "observation": 5
+      }
+    }
+  }
+}

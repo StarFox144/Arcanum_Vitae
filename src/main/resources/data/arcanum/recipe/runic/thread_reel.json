@@ -1,0 +1,28 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:machines/thread_reel",
+  "ether": 6,
+  "crystals": {
+    "arcanum:motus": 1
+  },
+  "pattern": [
+    "CTC",
+    "TET",
+    "CTC"
+  ],
+  "key": {
+    "C": {
+      "tag": "c:ingots/copper"
+    },
+    "T": {
+      "item": "minecraft:string"
+    },
+    "E": {
+      "item": "minecraft:ender_pearl"
+    }
+  },
+  "result": {
+    "id": "arcanum:thread_reel",
+    "count": 4
+  }
+}

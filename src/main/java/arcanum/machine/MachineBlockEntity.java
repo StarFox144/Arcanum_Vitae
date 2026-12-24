@@ -55,7 +55,12 @@ import java.util.TreeMap;
  */
 public abstract class MachineBlockEntity extends BlockEntity implements GeoBlockEntity, MenuProvider, EssenceHandler, Suction {
     public enum Status {
-        IDLE, WORKING, NO_ETHER, NO_ESSENCE, FULL, STOPPED
+        IDLE, WORKING, NO_ETHER, NO_ESSENCE, FULL, STOPPED, NO_PLAN, LISTENING, DRY;
+
+        /** Просто ждёт: это не поломка и не нехватка. */
+        public boolean calm() {
+            return this == IDLE || this == LISTENING;
+        }
     }
 
     /** Работа: что взять из гнёзд, что выйдет, чего это стоит. key — рецепт и гнездо: пока он тот же, ход не сбивается. */
@@ -92,8 +97,13 @@ public abstract class MachineBlockEntity extends BlockEntity implements GeoBlock
             }
 
             @Override
+            public int getSlotLimit(int slot) {
+                return slotLimit();
+            }
+
+            @Override
             protected void onContentsChanged(int slot) {
-                touch();
+                inputChanged();
             }
         };
         this.output = new ItemStackHandler(kind.outputs) {
@@ -111,6 +121,29 @@ public abstract class MachineBlockEntity extends BlockEntity implements GeoBlock
 
     /** Лучшая работа для того, что лежит в гнёздах. Эфир и место проверяет {@link #check}. */
     protected abstract Found find();
+
+    /** Займёт ли автоматика этой вещью ещё одно гнездо. Одно сырьё — не больше двух: иначе воронка забьёт горн железом и сплаву не останется места. */
+    protected boolean room(ItemStack stack) {
+        int same = 0;
+        for (int i = 0; i < kind.inputs; i++) if (ItemStack.isSameItemSameComponents(input.getStackInSlot(i), stack)) same++;
+        return same < 2;
+    }
+
+    protected int slotLimit() {
+        return 64;
+    }
+
+    protected void inputChanged() {
+        touch();
+    }
+
+    /** Последнее слово перед тем, как забрать сырьё и отдать готовое. */
+    protected boolean allowed(Job job) {
+        return true;
+    }
+
+    /** Работа сделана: гнёзда уже обменялись. */
+    protected void finished(Job job) {}
 
     /** Куда можно просто бросить предмет, px модели: {x0, y0, z0, x1, y1, z1}. */
     protected abstract double[] mouth();
@@ -167,8 +200,18 @@ public abstract class MachineBlockEntity extends BlockEntity implements GeoBlock
         return status == Status.WORKING;
     }
 
+    protected boolean stopped() {
+        return stopped;
+    }
+
     public boolean helped() {
         return helped && working();
+    }
+
+    /** Одной строкой: что машина делает или чего ей не хватает. Для окна и Монокля. */
+    public Component line() {
+        String s = "gui.arcanum.machine." + status.name().toLowerCase(java.util.Locale.ROOT);
+        return working() ? Component.translatable(helped ? s + "_fast" : s, Math.round(done(0) * 100)) : Component.translatable(s);
     }
 
     /** Доля сделанного, 0…1. */
@@ -225,7 +268,7 @@ public abstract class MachineBlockEntity extends BlockEntity implements GeoBlock
         xp = 0;
     }
 
-    private void touch() {
+    protected void touch() {
         dirty = changed = true;
         setChanged();
     }
@@ -310,6 +353,7 @@ public abstract class MachineBlockEntity extends BlockEntity implements GeoBlock
         dirty = changed = true;
         if (f.job == null || !f.job.key.equals(was)) return;
         Job job = f.job;
+        if (!allowed(job)) return;
         for (int i = 0; i < job.take.length; i++) if (job.take[i] > 0) input.extractItem(i, job.take[i], false);
         ether = Math.max(0, ether - job.ether);
         job.essences.map().forEach(this::use);
@@ -321,6 +365,7 @@ public abstract class MachineBlockEntity extends BlockEntity implements GeoBlock
         }
         xp += job.xp;
         if (helpJobs > 0) helpJobs--;
+        finished(job);
         level.blockEvent(worldPosition, getBlockState().getBlock(), 1, 0);
         setChanged();
     }
@@ -389,6 +434,8 @@ public abstract class MachineBlockEntity extends BlockEntity implements GeoBlock
             int moved = give.getCount() - ItemHandlerHelper.insertItemStacked(h, give, false).getCount();
             if (moved > 0) {
                 output.extractItem(i, moved, false);
+                if (Machines.at(level, to) != null) for (var p : level.players())
+                    if (p.distanceToSqr(worldPosition.getCenter()) < 32 * 32) arcanum.core.Milestones.award(p, "machine_relay");
                 return;
             }
         }
@@ -407,15 +454,10 @@ public abstract class MachineBlockEntity extends BlockEntity implements GeoBlock
             return slot < kind.inputs ? input.getStackInSlot(slot) : output.getStackInSlot(slot - kind.inputs);
         }
 
-        /** Одно сырьё занимает не больше двух гнёзд: иначе воронка забьёт горн железом и сплаву не останется места. */
         @Override
         public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
             if (slot >= kind.inputs || stack.isEmpty()) return stack;
-            if (input.getStackInSlot(slot).isEmpty()) {
-                int same = 0;
-                for (int i = 0; i < kind.inputs; i++) if (ItemStack.isSameItemSameComponents(input.getStackInSlot(i), stack)) same++;
-                if (same >= 2) return stack;
-            }
+            if (input.getStackInSlot(slot).isEmpty() && (!accepts(stack) || !room(stack))) return stack;
             return input.insertItem(slot, stack, simulate);
         }
 

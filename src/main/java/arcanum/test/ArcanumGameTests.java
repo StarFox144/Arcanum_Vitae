@@ -5166,6 +5166,7 @@ public final class ArcanumGameTests {
         w.tickThreads(level);
         helper.assertTrue(arcanum.warp.Warp.of(player).temporary == warp + 1, "в прыжке нить не задевает");
         w.discard();
+        player.teleportTo(player.getX() + 4000, 300, player.getZ() + 4000); // у тестового игрока нет каналов модов: соседний тест с Ткачом упал бы на нём
         helper.succeed();
     }
 

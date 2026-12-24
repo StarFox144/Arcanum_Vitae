@@ -2086,6 +2086,117 @@ def ether_furnace():
     return dict(objs=objs, box=(-7.2, -7.4, 7.2, 7.8), size=15.8)
 
 
+def drawn_sheet(lines, seal):
+    """Лист чертежа с отогнутыми краями: синяя калька, белые линии; seal — предмет дорисует игра, под него чистый круг."""
+    ink, line = (0x101E3C, 0x1C3866, 0x2C5490, 0x4274B4, 0x6E9CD2, 0xBCDCF6), (0x5A7CA8, 0x9CBCDC, 0xD0E4F6, 0xF0F8FF, 0xFFFFFF, 0xFFFFFF)
+
+    def fn(q, v, n):
+        x, y = q[:, 0], q[:, 1]
+        on = np.zeros(len(q), bool)
+        for x0, y0, x1, y1 in lines:
+            dx, dy = x1 - x0, y1 - y0
+            k = np.clip(((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy + 1e-9), 0, 1)
+            on |= np.hypot(x - x0 - k * dx, y - y0 - k * dy) < 0.34
+        if seal:
+            r = np.hypot(x - 0.2, y - 0.2)
+            on = on & (r > 5.0)
+        return np.where(on, 0.75, v + 0.05 * wave(q, 0.8, 2.0)), np.where(on & (n[:, 2] > 0.5), 1, 0)
+    return Mat(ink, line, spec=0.1, amb=0.25, fn=fn)
+
+
+# кубок в разрезе: чаша, ножка, подошва; сбоку размерная линия
+_CUP = [(-3.4, 3.6), (-3.0, 0.8), (-1.6, -0.9), (-0.5, -1.4), (-0.5, -2.8), (-2.2, -3.8)]
+BENCH = [(*a, *b) for a, b in zip(_CUP, _CUP[1:])] + [(-ax, ay, -bx, by) for (ax, ay), (bx, by) in zip(_CUP, _CUP[1:])] + [(-3.4, 3.6, 3.4, 3.6), (-2.2, -3.8, 2.2, -3.8)]
+CORNERS = [(-4.8, 4.0, -2.8, 4.0), (4.8, -4.0, 2.8, -4.0), (4.8, -4.0, 4.8, -2.4), (-4.8, 4.0, -4.8, 2.4)]
+
+
+def blueprint_scene(seal):
+    tilt = (0, 0, -9)
+    sheet = O(slab(poly2([(-6.0, -5.6), (6.0, -5.6), (6.0, 5.6), (-6.0, 5.6)]), 0.35, 0.12), drawn_sheet(CORNERS if seal else BENCH, seal), (0, 0, 0), tilt)
+    wood, br = Mat((0x2E1A0E, 0x5A361C, 0x84542C, 0xAE7844, 0xD2A066, 0xF4D4A4), spec=0.3), Mat(BRASS, metal=True, spec=0.6)
+    paper = Mat((0x1A3056, 0x2E568C, 0x4A7CB8, 0x74A2D6, 0xA8CCF0, 0xF0FAFF), spec=0.2, amb=0.25)
+    objs, R = [sheet], rot(*tilt)
+    for y in (5.9, -5.9):  # скатанные края на точёных палочках
+        objs.append(O(cyl(1.05, 5.9, 0.2), paper, tuple(R @ np.array((0, y, 0.7))), (0, 0, 81)))
+        for s in (-1, 1):
+            objs += [O(cyl(0.62, 0.7, 0.2), wood, tuple(R @ np.array((s * 6.5, y, 0.7))), (0, 0, 81)), O(sphere(0.85), br, tuple(R @ np.array((s * 7.4, y, 0.7))))]
+    return dict(objs=objs, size=17.0)
+
+
+@icon("blueprint")
+def blueprint():
+    """Чертёж: лист синей кальки, скатанный с двух краёв, белые линии."""
+    return blueprint_scene(False)
+
+
+@icon("blueprint_written")
+def blueprint_written():
+    """Записанный чертёж: середина чистая — там образ готовой вещи."""
+    return blueprint_scene(True)
+
+
+@icon("assembly_stand", shiny=True)
+def assembly_stand():
+    """Сборочный стан: круглый стол, над ним две латунные руки, за ними катушка светящейся нити."""
+    st = lambda a: Mat((0x1E2436, 0x3A445C, 0x5C6A84, 0x8694AA, 0xB2BECE, 0xE8EEF6), spec=0.22, amb=a, fn=lambda q, v, n: v + 0.08 * wave(q, 1.5, 3.0))
+    wood = Mat((0x2A160C, 0x54301A, 0x7E4E2A, 0xA87240, 0xCC9A60, 0xF2CE9C), spec=0.25, amb=0.15)
+    br, cloth = Mat(BRASS, metal=True, spec=0.6), Mat((0x141A30, 0x263256, 0x3A4C7C, 0x5670A8, 0x86A2D4, 0xD8E8FF), spec=0.1, amb=0.25)
+    glow = Mat((0x3A5A9A, 0x6E9CE0, 0xA4CCFF, 0xD0E8FF, 0xF2FAFF, 0xFFFFFF), glow=0.55, fn=lambda q, v, n: v - 0.16 * (np.abs(np.sin(q[:, 1] * 3.0)) < 0.3))
+    tilt = (24, 0, 0)
+    objs = [O(cyl(6.6, 0.9, 0.3), st(0.06), (0, -6.4, 0), tilt), O(lathe([(-5.4, 4.2), (-3.6, 2.6), (-1.8, 4.0)], 0.4), st(0.15), (0, 0, 0), tilt),
+            O(cyl(5.9, 0.6, 0.2), wood, (0, -1.6, 0.4), tilt), O(cyl(6.2, 0.28, 0.12), br, (0, -1.2, 0.4), tilt), O(cyl(5.3, 0.3, 0.1), cloth, (0, -0.8, 0.5), tilt)]
+    objs += [O(cyl(1.9, 2.6, 0.2), glow, (0, 5.6, -4.0), (0, 0, 90)), O(cyl(2.9, 0.4, 0.15), wood, (-3.0, 5.6, -4.0), (0, 0, 90)), O(cyl(2.9, 0.4, 0.15), wood, (3.0, 5.6, -4.0), (0, 0, 90))]
+    for s in (-1, 1):
+        objs.append(O(cyl(0.7, 4.0, 0.2), wood, (s * 5.8, 1.6, -3.4)))
+        shoulder, elbow, wrist = (s * 5.8, 3.4, -2.6), (s * 6.0, 1.0, 3.0), (s * 2.6, 3.4, 4.0)
+        objs += [O(tube([shoulder, elbow], 0.85, 0.65), br), O(tube([elbow, wrist], 0.75, 0.5), br), O(sphere(1.15), br, shoulder), O(sphere(1.0), br, elbow), O(sphere(0.8), br, wrist),
+                 O(tube([wrist, (s * 1.6, 0.6, 3.6)], 0.34, 0.2), br), O(tube([wrist, (s * 0.7, 0.9, 4.2)], 0.34, 0.2), br)]
+    objs.append(O(ell(1.15, 1.0, 1.0), Mat((0x3A5A9A, 0x6E9CE0, 0xA4CCFF, 0xD0E8FF, 0xF2FAFF, 0xFFFFFF), glow=0.6), (0, 0.6, 3.4)))
+    return dict(objs=objs, box=(-7.8, -8.6, 7.8, 9.6), size=18.2)
+
+
+@icon("thread_reel")
+def thread_reel():
+    """Нитевод: латунная лапка держит катушку светящейся нити, сверху глазок."""
+    br, wood = Mat(BRASS, metal=True, spec=0.6), Mat((0x2A160C, 0x54301A, 0x7E4E2A, 0xA87240, 0xCC9A60, 0xF2CE9C), spec=0.25, amb=0.15)
+    glow = Mat((0x3A5A9A, 0x6E9CE0, 0xA4CCFF, 0xD0E8FF, 0xF2FAFF, 0xFFFFFF), glow=0.5, fn=lambda q, v, n: v - 0.2 * (np.abs(np.sin(q[:, 1] * 2.6)) < 0.3))
+    objs = [O(cyl(4.6, 0.8, 0.3), br, (0, -6.2, 0), (22, 0, 0)), O(cyl(3.2, 0.6, 0.2), wood, (0, -5.0, 0), (22, 0, 0)),
+            O(cyl(2.6, 2.9, 0.25), glow, (0, -0.4, 0), (0, 24, 90))]
+    c, s0 = math.cos(math.radians(24)), math.sin(math.radians(24))
+    for s in (-1, 1):
+        objs.append(O(cyl(3.7, 0.5, 0.2), wood, (s * 3.3 * c, -0.4, -s * 3.3 * s0), (0, 24, 90)))
+        objs.append(O(sphere(0.9), br, (s * 4.4 * c, -0.4, -s * 4.4 * s0)))
+        objs.append(O(tube([(s * 4.4 * c, -5.0, -s * 4.4 * s0), (s * 4.9 * c, -2.0, -s * 4.9 * s0), (s * 4.4 * c, 2.6, -s * 4.4 * s0), (s * 1.6, 4.8, 0), (0, 5.4, 0)], 0.55), br))
+    objs.append(O(torus(1.35, 0.5), br, (0, 6.7, 0.2), (0, 18, 0)))
+    objs.append(O(tube([(0.6, 2.0, 2.2), (0.9, 4.6, 1.6), (0, 6.7, 0.4), (-3.2, 7.4, 1.6), (-6.0, 5.6, 2.4)], 0.32), Mat((0x4A74B8, 0x8CB8F0, 0xC4E0FF, 0xE8F6FF, 0xFFFFFF, 0xFFFFFF), glow=0.6)))
+    return dict(objs=objs, box=(-7.2, -7.6, 7.2, 8.8), size=16.6)
+
+
+@icon("ore_caller", shiny=True)
+def ore_caller():
+    """Рудный зов: каменный колодец, над ним три склонённых камня во мху и парящий латунный отвес с зелёным кристаллом."""
+    moss = lambda base: lambda q, v, n: (v + 0.10 * wave(q, 1.4, base), ((q[:, 1] + 0.9 * np.sin(q[:, 0] * 2.1 + base) + 0.7 * np.sin(q[:, 2] * 1.7)) < -3.4).astype(int))
+    stone, green = (0x1E2230, 0x3A4252, 0x5C6676, 0x848E9C, 0xAEB8C2, 0xE4EAF0), (0x16301A, 0x2A5226, 0x447A34, 0x6AA44A, 0x98CC6E, 0xD4F4A8)
+    st = lambda a, k: Mat(stone, green, spec=0.2, amb=a, fn=moss(k))
+    br = Mat(BRASS, metal=True, spec=0.6)
+    gem = Mat((0x1C5A2A, 0x2E8A3C, 0x54C25C, 0x8EEA88, 0xCCFFC0, 0xFFFFFF), glow=0.5, spec=0.6, trans=0.2, fn=lambda q, v, n: v + 0.14 * np.sign(np.sin(3 * np.arctan2(q[:, 2], q[:, 0]) + 0.6)))
+    tilt = (24, 0, 0)
+    ring = cut(cyl(5.0, 1.5, 0.45), cyl(3.4, 4, 0.2))
+    glow = Mat((0x10301C, 0x1C5A30, 0x3A9A4C, 0x74D878, 0xB8FFB0, 0xF0FFE8), glow=0.5, fn=lambda q, v, n: np.clip(0.95 - 0.2 * np.hypot(q[:, 0], q[:, 2]), 0.05, 1))
+    objs = [O(cyl(7.0, 0.8, 0.3), st(0.06, 1.0), (0, -6.6, 0), tilt), O(cyl(6.3, 0.35, 0.15), br, (0, -5.7, 0.3), tilt),
+            O(ring, Mat(stone, spec=0.22, amb=0.16, fn=lambda q, v, n: v - 0.18 * (np.abs(np.sin(np.arctan2(q[:, 2], q[:, 0]) * 4)) < 0.12)), (0, -3.9, 0.9), tilt),
+            O(cyl(3.4, 0.4, 0.1), glow, (0, -4.0, 0.9), tilt)]
+    for a, r0, h, k in ((-5.6, 1.5, 6.6, 0.0), (5.6, 1.4, 5.4, 2.0), (0.4, 1.7, 8.2, 4.0)):  # камни клонятся к отвесу
+        back = -4.6 if abs(a) < 1 else 0.6
+        objs.append(O(tube([(a, -4.8, back), (a * 1.04, -4.8 + h * 0.55, back - 0.2), (a * 0.72, -4.8 + h * 1.25, back + 0.6)], r0, r0 * 0.55), st(0.1, k)))
+    y = 3.4
+    objs += [O(lathe([(-0.6, 2.5), (0.4, 2.5), (1.4, 1.9), (2.4, 1.1), (3.2, 0.5)], 0.3), br, (0, y, 3.2)), O(sphere(0.75), br, (0, y + 3.7, 3.2)),
+             O(lathe([(-4.8, 0.15), (-3.0, 1.15), (-1.2, 1.9), (-0.5, 1.9)], 0.15), gem, (0, y, 3.2))]
+    for th, r in ((200, 4.1), (335, 4.0), (80, 3.8)):
+        objs.append(O(rbox(0.72, 0.62, 0.68, 0.22), st(0.16, 3.0), (r * math.cos(math.radians(th)), y - 0.4 + 0.5 * math.sin(th), 3.2 + r * 0.5 * math.sin(math.radians(th))), (20, th, 14)))
+    return dict(objs=objs, box=(-7.6, -8.4, 7.6, 9.6), size=18.6)
+
+
 # ---------- запуск ----------
 
 def draw(name):

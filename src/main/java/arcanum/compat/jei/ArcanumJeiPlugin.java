@@ -135,5 +135,17 @@ public final class ArcanumJeiPlugin implements IModPlugin {
         registration.addRecipeCatalysts(MILLING, Reg.MILLSTONES_ITEM.get());
         registration.addRecipeCatalysts(ALLOYING, Reg.ETHER_FURNACE_ITEM.get());
         registration.addRecipeCatalysts(mezz.jei.api.constants.RecipeTypes.SMELTING, Reg.ETHER_FURNACE_ITEM.get());
+        registration.addRecipeCatalysts(mezz.jei.api.constants.RecipeTypes.CRAFTING, Reg.ASSEMBLY_STAND_ITEM.get());
+        registration.addRecipeCatalysts(RUNIC, Reg.ASSEMBLY_STAND_ITEM.get());
+    }
+
+    @Override
+    public void registerRecipeTransferHandlers(mezz.jei.api.registration.IRecipeTransferRegistration registration) {
+        BlueprintJei.register(registration);
+    }
+
+    @Override
+    public void registerGuiHandlers(mezz.jei.api.registration.IGuiHandlerRegistration registration) {
+        registration.addGhostIngredientHandler(arcanum.client.BlueprintScreen.class, new BlueprintJei.Drag());
     }
 }

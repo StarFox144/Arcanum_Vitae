@@ -46,14 +46,14 @@ import java.util.Optional;
 public final class MachineGameTests {
     private MachineGameTests() {}
 
-    private static final int UP = 60;
+    static final int UP = 60;
 
     private static void force(ServerLevel level, BlockPos at, boolean on) {
         for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) ArcanumGameTests.hold(level, (at.getX() >> 4) + x, (at.getZ() >> 4) + z, on);
     }
 
     /** Площадка 13×13 в небе над тестом; возвращает место хозяина машины, лицом на юг. */
-    private static BlockPos yard(GameTestHelper helper) {
+    static BlockPos yard(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos c = helper.absolutePos(new BlockPos(2, 1, 2)).offset(0, UP, 0);
         force(level, c, true);
@@ -64,7 +64,7 @@ public final class MachineGameTests {
         return c;
     }
 
-    private static MachineBlockEntity build(GameTestHelper helper, BlockPos at, MachineBlock block) {
+    static MachineBlockEntity build(GameTestHelper helper, BlockPos at, MachineBlock block) {
         ServerLevel level = helper.getLevel();
         var state = block.defaultBlockState().setValue(MachineBlock.FACING, Direction.SOUTH);
         level.setBlock(at, state, Block.UPDATE_ALL);
@@ -74,24 +74,24 @@ public final class MachineGameTests {
         return be;
     }
 
-    private static void end(GameTestHelper helper, BlockPos at) {
+    static void end(GameTestHelper helper, BlockPos at) {
         ServerLevel level = helper.getLevel();
         for (int x = -6; x <= 6; x++) for (int z = -6; z <= 6; z++) for (int y = -1; y <= 6; y++) level.setBlock(at.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
         level.getEntitiesOfClass(ItemEntity.class, new AABB(at).inflate(16)).forEach(Entity::discard);
         force(level, at, false);
     }
 
-    private static int count(ItemStackHandler h, Item item) {
+    static int count(ItemStackHandler h, Item item) {
         int n = 0;
         for (int i = 0; i < h.getSlots(); i++) if (h.getStackInSlot(i).is(item)) n += h.getStackInSlot(i).getCount();
         return n;
     }
 
-    private static void run(MachineBlockEntity be, int ticks) {
+    static void run(MachineBlockEntity be, int ticks) {
         for (int i = 0; i < ticks; i++) be.serverTick();
     }
 
-    private static ResourceLocation e(String id) {
+    static ResourceLocation e(String id) {
         return ArcanumMod.rl(id);
     }
 

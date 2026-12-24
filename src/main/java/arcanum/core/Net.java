@@ -307,6 +307,18 @@ public final class Net {
         }
     }
 
+    /** C→S: вся раскладка чертежа разом — из JEI (п. 4.133). */
+    public record BlueprintFill(java.util.List<ItemStack> grid) implements CustomPacketPayload {
+        public static final Type<BlueprintFill> TYPE = id("blueprint_fill");
+        public static final StreamCodec<net.minecraft.network.RegistryFriendlyByteBuf, BlueprintFill> CODEC =
+                ItemStack.OPTIONAL_LIST_STREAM_CODEC.map(BlueprintFill::new, BlueprintFill::grid);
+
+        @Override
+        public Type<BlueprintFill> type() {
+            return TYPE;
+        }
+    }
+
     // ---------- Регистрация ----------
 
     public static void register(RegisterPayloadHandlersEvent event) {
@@ -347,6 +359,9 @@ public final class Net {
             if (ctx.player() instanceof ServerPlayer sp) arcanum.familiar.Familiars.ability(sp, p.target());
         }));
 
+        r.playToServer(BlueprintFill.TYPE, BlueprintFill.CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
+            if (ctx.player().containerMenu instanceof arcanum.machine.BlueprintMenu m && p.grid().size() <= arcanum.machine.Blueprint.CELLS) m.fill(p.grid());
+        }));
         r.playToServer(ScanItem.TYPE, ScanItem.CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
             if (ctx.player() instanceof ServerPlayer sp && BuiltInRegistries.ITEM.containsKey(p.item())) {
                 Scanning.scanItem(sp, BuiltInRegistries.ITEM.get(p.item()));

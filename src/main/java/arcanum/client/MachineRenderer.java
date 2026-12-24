@@ -2,9 +2,15 @@ package arcanum.client;
 
 import arcanum.ArcanumMod;
 import arcanum.essence.Essences;
+import arcanum.machine.AssemblyStandBlockEntity;
+import arcanum.machine.Blueprint;
+import arcanum.machine.BlueprintItem;
 import arcanum.machine.MachineBlockEntity;
 import arcanum.machine.MachineKind;
+import arcanum.machine.logic.ArmMath;
+import arcanum.machine.OreCallerBlockEntity;
 import arcanum.machine.logic.MachineMath;
+import arcanum.machine.logic.RigMath;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -16,6 +22,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import software.bernie.geckolib.cache.object.GeoBone;
@@ -34,18 +41,24 @@ public class MachineRenderer extends GeoBlockRenderer<MachineBlockEntity> {
     /** Порядок сборки: что встаёт за чем. */
     private static final Map<MachineKind, List<String>> PARTS = Map.of(
             MachineKind.MILLSTONES, List.of("p_base", "p_basin", "p_column", "p_rotor", "p_chalice", "stand"),
-            MachineKind.FURNACE, List.of("p_base", "p_mouth", "p_course_0", "p_course_1", "p_course_2", "p_course_3", "p_course_4", "p_course_5", "p_neck", "p_crown", "p_bellows", "stand"));
+            MachineKind.FURNACE, List.of("p_base", "p_mouth", "p_course_0", "p_course_1", "p_course_2", "p_course_3", "p_course_4", "p_course_5", "p_neck", "p_crown", "p_bellows", "stand"),
+            MachineKind.ASSEMBLY, List.of("p_base", "p_table", "p_tray", "p_posts", "p_spool", "p_arms", "p_lectern", "stand"),
+            MachineKind.CALLER, List.of("p_base", "p_well", "p_tray", "p_menhir_0", "p_menhir_1", "p_menhir_2", "p_sample", "stand", "p_bob"));
     /** Каток катится по кругу радиуса 11, сам он радиуса 9,35. */
     private static final float ROLL = 11f / 9.35f;
 
     private float partial, power, turn;
+    /** Стан: позы правой и левой руки, раскрытие пальцев 0…1 и точки запястий (px модели). */
+    private final ArmMath.Pose[] arms = new ArmMath.Pose[2];
+    private final float[] grip = new float[2];
+    private final double[][] wrist = new double[2][3];
 
     public MachineRenderer() {
         super(new Model());
     }
 
     private static final class Model extends GeoModel<MachineBlockEntity> {
-        private static final Map<MachineKind, ResourceLocation[]> FILES = Map.of(MachineKind.MILLSTONES, files(MachineKind.MILLSTONES), MachineKind.FURNACE, files(MachineKind.FURNACE));
+        private static final Map<MachineKind, ResourceLocation[]> FILES = Map.of(MachineKind.MILLSTONES, files(MachineKind.MILLSTONES), MachineKind.FURNACE, files(MachineKind.FURNACE), MachineKind.ASSEMBLY, files(MachineKind.ASSEMBLY), MachineKind.CALLER, files(MachineKind.CALLER));
 
         private static ResourceLocation[] files(MachineKind k) {
             return new ResourceLocation[]{ArcanumMod.rl("geo/entity/" + k.id + ".geo.json"), ArcanumMod.rl("textures/entity/" + k.id + ".png"), ArcanumMod.rl("animations/entity/" + k.id + ".animation.json")};
@@ -89,6 +102,7 @@ public class MachineRenderer extends GeoBlockRenderer<MachineBlockEntity> {
         power = Mth.lerp(partialTick, be.lastPower, be.power);
         turn = turn(be, partialTick);
         if (be.getLevel() != null) light = net.minecraft.client.renderer.LevelRenderer.getLightColor(be.getLevel(), be.getBlockPos().above(be.kind().height)); // клетки машины сами непрозрачны для света
+        if (be.kind() == MachineKind.ASSEMBLY) reach((AssemblyStandBlockEntity) be);
         super.render(be, partialTick, pose, buffers, light, overlay);
         if (be.getLevel() == null) return;
         float yRot = yRot(be);
@@ -99,9 +113,11 @@ public class MachineRenderer extends GeoBlockRenderer<MachineBlockEntity> {
         pose.scale(1 / 16f, 1 / 16f, 1 / 16f);
         DeviceFx.F f = new DeviceFx.F(pose, buffers, light, be.getLevel(), be.getBlockPos(), partialTick, yRot);
         if (be.bornAge(partial) >= MachineMath.ASSEMBLE) {
-            items(be, f, light);
+            if (be instanceof AssemblyStandBlockEntity stand) bench(stand, f, light);
+            else if (be instanceof OreCallerBlockEntity well) well(well, f, light);
+            else items(be, f, light);
             if (be.kind() == MachineKind.FURNACE) fire(be, f);
-            else mill(be, f);
+            else if (be.kind() == MachineKind.MILLSTONES) mill(be, f);
             drop(be, f);
         } else {
             float t = be.bornAge(partial) / MachineMath.ASSEMBLE;
@@ -159,7 +175,32 @@ public class MachineRenderer extends GeoBlockRenderer<MachineBlockEntity> {
             }
             case "fold" -> bone.setScaleY(1 - 0.42f * press(be));
             case "board" -> bone.setPosY(-0.42f * 6.6f * press(be));
+            case "spool" -> bone.setRotX(-turn * 1.4f);
+            case "thread" -> {
+                if (be.kind() == MachineKind.ASSEMBLY) {
+                    colour = 0xFF000000 | DeviceFx.mix(0xE4ECFF, 0x9CC2FF, 0.35f + 0.35f * power);
+                    if (be.ether() > 0.5f) light = DeviceFx.FULL;
+                }
+            }
+            case "bob" -> { // отвес: висит в воздухе, кружится, а когда тянет — опускается к колодцу и дрожит
+                float k = be.working() ? be.done(partial) : 0, pull = pull(k) * Math.min(1, power * 2);
+                bone.setRotY(turn * 0.8f);
+                bone.setPosY(0.6f * Mth.sin(time(be) * 0.05f) - 3.4f * pull + (done ? 2.6f * Mth.sin(Mth.PI * (be.sinceDone + partial) / 12f) : 0) + 0.12f * pull * Mth.sin(time(be) * 2.3f));
+            }
+            case "orbit" -> {
+                bone.setRotY(-turn * 0.5f - time(be) * 0.006f);
+                bone.setPosY(0.8f * Mth.sin(time(be) * 0.04f + 1.4f));
+            }
+            case "crystal" -> {
+                float k = 0.25f * Math.min(1, be.ether() / 20f) + 0.75f * Math.min(1, power * 1.6f) * (0.86f + 0.14f * Mth.sin(time(be) * 0.23f));
+                colour = 0xFF000000 | DeviceFx.mix(DeviceFx.mix(0x4C6A48, be.kind().color, k), 0xFFFFFF, done ? 0.5f * (1 - be.sinceDone / 12f) : 0);
+                if (k > 0.03f) light = DeviceFx.FULL;
+            }
+            case "sheet" -> {
+                if (be instanceof AssemblyStandBlockEntity stand && stand.print() == null) return;
+            }
             default -> {
+                if (be.kind() == MachineKind.ASSEMBLY) arm(bone, name);
                 if (name.startsWith("mark_")) {
                     float k = mark(be, name.charAt(5) - '0');
                     int c = be.kind().color;
@@ -189,6 +230,187 @@ public class MachineRenderer extends GeoBlockRenderer<MachineBlockEntity> {
             }
         }
         super.renderRecursively(pose, be, bone, type, buffers, buffer, reRender, partialTick, light, overlay, colour);
+    }
+
+    // ---------- стан: руки ----------
+
+    /** Кость руки: плечо, предплечье, кисть, пальцы. */
+    private void arm(GeoBone bone, String name) {
+        int h = name.contains("_r") ? 0 : 1;
+        ArmMath.Pose p = arms[h];
+        if (p == null) return;
+        if (name.equals("arm_r") || name.equals("arm_l")) {
+            bone.setRotX(p.pitch());
+            bone.setRotY(p.yaw());
+        } else if (name.equals("fore_r") || name.equals("fore_l")) bone.setRotX(p.elbow());
+        else if (name.equals("hand_r") || name.equals("hand_l")) bone.setRotX(p.hand());
+        else if (name.startsWith("finger_")) bone.setRotX(bone.getInitialSnapshot().getRotX() * (0.3f + 1.0f * grip[h]));
+    }
+
+    /** Что лежит на столе: разные детали чертежа, не больше шести. */
+    private static List<ItemStack> parts(AssemblyStandBlockEntity be) {
+        Blueprint b = be.print();
+        List<ItemStack> all = b == null ? List.of() : BlueprintItem.counted(b.grid());
+        return all.size() > 6 ? all.subList(0, 6) : all;
+    }
+
+    /** Место детали i из n: у края стола — и к середине по мере u; дугой вверх. */
+    private static double[] spot(int i, int n, float u) {
+        double a = Math.PI * 2 * (i + 0.5) / n + (n == 1 ? -0.7 : 0), e = ArmMath.ease(u), r = 8.6 * (1 - e);
+        return new double[]{r * Math.sin(a), 18.0 + 4.2 * Math.sin(Math.PI * u), 16 - r * Math.cos(a)};
+    }
+
+    /** Насколько сильно отвес тянет: к концу работы сильнее, с отдачей в конце. */
+    private static float pull(float k) {
+        return Mth.clamp(k * 1.4f, 0, 1) * Mth.clamp((1 - k) / 0.05f, 0, 1);
+    }
+
+    /** Колодец: свет со дна, волны вверх, глыба всплывает к отвесу и улетает на лоток; у входа — образцы. */
+    private void well(OreCallerBlockEntity be, DeviceFx.F f, int light) {
+        int c = be.kind().color;
+        float t = time(be), k = be.working() ? be.done(partial) : 0, p = Math.min(1, power * 1.6f);
+        boolean ear = be.status() == MachineBlockEntity.Status.LISTENING;
+        float low = Math.max(p * 0.6f, ear ? 0.22f + 0.1f * Mth.sin(t * 0.16f) : 0);
+        if (low > 0.01f) f.pool(c, low, 8, 3.2f, 24, 12);
+        if (ear) for (int i = 0; i < 2; i++) { // слушает: редкие круги уходят вглубь
+            float u = (t * 0.018f + i * 0.5f) % 1;
+            f.ripple(c, 0.4f * Mth.sin(Mth.PI * u), 8, 13.8f - 10.4f * u, 24, 10.4f - 3 * u);
+        }
+        if (p > 0.02f) for (int i = 0; i < 3; i++) { // тянет: круги поднимаются к отвесу и сужаются
+            float u = (t * 0.03f + i / 3f) % 1;
+            f.ripple(c, 0.45f * p * Mth.sin(Mth.PI * u), 8, 4 + 22 * u, 24, 9.6f - 7 * u);
+        }
+        BlockState ore = be.working() && be.ore() != null ? be.ore() : null;
+        float rise = RigMath.rise(k);
+        if (ore != null && rise > 0) block(f, ore, 0, -3 + 22 * rise, 16, 8.6f, t * 3.2f, 7 * Mth.sin(t * 0.11f), light);
+        float fly = (be.sinceDone + partial) / 12f;
+        if (fly < 1 && be.shown != null) {
+            float e = ArmMath.ease(fly);
+            block(f, be.shown, 0, Mth.lerp(e, 19, 12) + 7 * Mth.sin(Mth.PI * e), Mth.lerp(e, 16, -3.6f), Mth.lerp(e, 8.6f, 5), t * 3.2f * (1 - e), 0, light);
+            f.ripple(DeviceFx.mix(c, 0xFFFFFF, 0.4f), 0.6f * (1 - fly), 8, 14, 24, 9 + 9 * fly);
+        } else item(be, f, first(be.output()), 0, 12.2f, -3.8f, 7.5f, 180, 0, light);
+        if (p > 0.02f) f.halo(c, 0.16f * p, 8, 33, 24, 15);
+        List<ItemStack> samples = new java.util.ArrayList<>();
+        for (int i = 0; i < be.input().getSlots(); i++) if (!be.input().getStackInSlot(i).isEmpty()) samples.add(be.input().getStackInSlot(i));
+        if (!samples.isEmpty()) item(be, f, samples.get((int) (t / 50) % samples.size()), 18.8f, 13.6f + 0.4f * Mth.sin(t * 0.07f), -3.2f, 5, t * 1.8f, 0, light);
+    }
+
+    /** Глыба: настоящий блок, середина в точке модели. */
+    private static void block(DeviceFx.F f, BlockState state, float x, float y, float z, float size, float yaw, float roll, int light) {
+        PoseStack pose = f.pose;
+        pose.pushPose();
+        pose.translate(8 - x, y, 8 + z);
+        pose.mulPose(Axis.YP.rotationDegrees(yaw));
+        pose.mulPose(Axis.ZP.rotationDegrees(roll));
+        pose.scale(size, size, size);
+        pose.translate(-0.5f, -0.5f, -0.5f);
+        Minecraft.getInstance().getBlockRenderer().renderSingleBlock(state, pose, f.buffers, light, OverlayTexture.NO_OVERLAY, net.neoforged.neoforge.client.model.data.ModelData.EMPTY, null);
+        pose.popPose();
+    }
+
+    /** Чья это деталь: правая рука берёт с правой половины стола. */
+    private static int side(int i, int n) {
+        return spot(i, n, 0)[0] >= 0 ? 0 : 1;
+    }
+
+    private static final double HOLD = 8.2; // от запястья до кончиков пальцев
+
+    /** Куда тянется каждая рука при доле работы k. */
+    private void reach(AssemblyStandBlockEntity be) {
+        int n = Math.max(1, parts(be).size());
+        float k = be.working() ? be.done(partial) : 0, t = time(be), blend = ArmMath.ease(Math.min(1, power / 0.35f));
+        for (int h = 0; h < 2; h++) {
+            double s = h == 0 ? 1 : -1;
+            double[] rest = {s * 13.2, 26.2 + 0.35 * Math.sin(t * 0.05 + h * 2), 13.5}, up = {s * 9, 29.5, 13}, at = up;
+            float g = 1;
+            if (k >= ArmMath.GATHER) { // шьют: кружат над серединой навстречу друг другу
+                float q = Math.min(1, (k - ArmMath.GATHER) / (ArmMath.SEW - ArmMath.GATHER));
+                double a = q * Math.PI * 5 + (h == 0 ? 0 : Math.PI);
+                double[] sew = {4.4 * Math.cos(a), 18.6 + HOLD + 1.6 * Math.sin(a * 2 + h), 16 - 4.4 * Math.sin(a) * (h == 0 ? 1 : 1)};
+                float in = ArmMath.ease(q * 6), out = ArmMath.ease((k - ArmMath.SEW) / (1 - ArmMath.SEW));
+                at = mix(mix(over(0, 18, 16, s * 1.8), sew, in), up, out);
+                g = 0.15f + 0.85f * out;
+            } else {
+                double[] from = up;
+                float left = 0;
+                boolean set = false;
+                for (int i = 0; i < n && !set; i++) {
+                    if (side(i, n) != h) continue;
+                    float w = ArmMath.GATHER / n, start = i * w, end = start + w;
+                    if (k < start) { // идёт за следующей
+                        double[] p = spot(i, n, 0);
+                        at = mix(from, over(p[0], p[1], p[2], 0), ArmMath.ease((k - left) / Math.max(1e-3f, start - left)));
+                        set = true;
+                    } else if (k < end) { // несёт
+                        double[] p = spot(i, n, (k - start) / w);
+                        at = over(p[0], p[1], p[2], 0);
+                        g = 0.1f + 0.9f * Math.max(0, 1 - (k - start) / w * 5);
+                        set = true;
+                    } else {
+                        from = over(0, 18, 16, 0);
+                        left = end;
+                    }
+                }
+                if (!set) at = mix(from, over(0, 18, 16, s * 1.8), ArmMath.ease((k - left) / Math.max(1e-3f, ArmMath.GATHER - left)));
+            }
+            wrist[h] = mix(rest, at, blend);
+            grip[h] = Mth.lerp(blend, 0.55f, g);
+            arms[h] = ArmMath.solve(wrist[h][0] - s * 17.6, wrist[h][1] - 24, wrist[h][2] - 28);
+        }
+    }
+
+    private static double[] over(double x, double y, double z, double dx) {
+        return new double[]{x + dx, y + HOLD, z};
+    }
+
+    private static double[] mix(double[] a, double[] b, double k) {
+        double t = Mth.clamp(k, 0, 1);
+        return new double[]{a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t};
+    }
+
+    /** Точка модели → координаты позы (x зеркален). */
+    private static net.minecraft.world.phys.Vec3 px(double x, double y, double z) {
+        return new net.minecraft.world.phys.Vec3(8 - x, y, 8 + z);
+    }
+
+    /** Стол: детали съезжаются в середину, руки сшивают их нитью с катушки, готовое улетает на лоток. */
+    private void bench(AssemblyStandBlockEntity be, DeviceFx.F f, int light) {
+        List<ItemStack> parts = parts(be);
+        Blueprint print = be.print();
+        boolean work = be.working();
+        float k = work ? be.done(partial) : 0, t = time(be);
+        int n = parts.size();
+        for (int i = 0; i < n; i++) {
+            if (!work && !has(be, parts.get(i))) continue;
+            float u = work ? ArmMath.carried(k, i, n) : 0, end = ArmMath.GATHER * (i + 1) / n;
+            double[] p = spot(i, n, u);
+            float size = 5.6f * (u >= 1 ? 1 - Mth.clamp((k - end) / 0.12f, 0, 0.45f) - Mth.clamp((k - 0.66f) / 0.16f, 0, 0.6f) : 1);
+            item(be, f, parts.get(i), (float) p[0], (float) p[1] + 0.05f * i, (float) p[2], size, i * 137f, 90, light);
+        }
+        if (print != null) item(be, f, print.result(), 18.6f, 18.4f + 0.4f * Mth.sin(t * 0.07f), -1.4f, 4.6f, t * 1.8f, 0, DeviceFx.FULL); // образ над чертежом
+        int c = be.kind().color;
+        if (work && k > ArmMath.GATHER) {
+            float q = Mth.clamp((k - ArmMath.GATHER) / (ArmMath.SEW - ArmMath.GATHER), 0, 1), fade = Mth.clamp(q * 8, 0, 1) * Mth.clamp((1 - k) / 0.05f, 0, 1);
+            for (int h = 0; h < 2; h++) {
+                var tip = px(wrist[h][0], wrist[h][1] - HOLD + 0.6, wrist[h][2]);
+                ThreadFx.draw(f.pose, f.buffers, px(h == 0 ? 3.4 : -3.4, 29.4, 24.2), tip, 1.2, 12, 0.16f, c, t * 0.6f, fade);
+                ThreadFx.draw(f.pose, f.buffers, tip, px(0, 18.6 + 2.2 * q, 16), -0.7, 6, 0.13f, c, t * 0.6f, fade);
+            }
+            f.halo(c, 0.42f * fade, 8, 20.5f, 24, 8 + 3 * q);
+            if (print != null) item(be, f, print.result(), 0, 18.6f + 2.6f * q, 16, 7.4f * ArmMath.ease((q - 0.3f) / 0.6f), 40 + 320 * ArmMath.ease(q), 0, light);
+        }
+        float fly = (be.sinceDone + partial) / 11f;
+        if (fly < 1 && print != null) { // готовое — дугой на лоток
+            float e = ArmMath.ease(fly);
+            item(be, f, print.result(), 0, Mth.lerp(e, 21.2f, 10.4f) + 5 * Mth.sin(Mth.PI * e), Mth.lerp(e, 16, -3.4f), Mth.lerp(e, 7.4f, 6), 180, 73 * e, light);
+        } else item(be, f, first(be.output()), 0, 9.7f, -3.4f, 6f, 180, 73, light);
+        if (fly < 1.3f) f.ripple(DeviceFx.mix(c, 0xFFFFFF, 0.4f), 0.5f * (1 - fly / 1.3f), 8, 17.6f, 24, 4 + 8 * fly);
+        if (power > 0.02f) f.halo(c, 0.12f * power, 8, 35, 24 + 12, 15);
+    }
+
+    private static boolean has(AssemblyStandBlockEntity be, ItemStack part) {
+        for (int i = 0; i < be.input().getSlots(); i++) if (ItemStack.isSameItem(be.input().getStackInSlot(i), part)) return true;
+        return false;
     }
 
     private float time(MachineBlockEntity be) {

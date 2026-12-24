@@ -41,9 +41,23 @@ public final class Machines {
     }
 
     static ItemInteractionResult useItem(ItemStack stack, Level level, BlockPos pos, Player player) {
+        if (BlueprintItem.of(stack) != null && level.getBlockEntity(pos) instanceof AssemblyStandBlockEntity stand) {
+            if (player instanceof ServerPlayer sp) swap(sp, stand, stack);
+            return ItemInteractionResult.sidedSuccess(level.isClientSide);
+        }
         if (!(stack.getItem() instanceof StaffItem) || !(level.getBlockEntity(pos) instanceof MachineBlockEntity be)) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         if (player instanceof ServerPlayer sp) pour(sp, be, stack);
         return ItemInteractionResult.sidedSuccess(level.isClientSide);
+    }
+
+    /** Чертёж из руки ложится на пюпитр, прежний возвращается. */
+    private static void swap(ServerPlayer player, AssemblyStandBlockEntity stand, ItemStack stack) {
+        ItemStack old = stand.plan().getStackInSlot(0).copy();
+        stand.plan().setStackInSlot(0, stack.copyWithCount(1));
+        stack.consume(1, player);
+        if (!old.isEmpty() && !player.getInventory().add(old)) player.drop(old, false);
+        player.level().playSound(null, stand.getBlockPos(), SoundEvents.BOOK_PAGE_TURN, SoundSource.BLOCKS, 0.8f, 0.9f);
+        player.displayClientMessage(Component.translatable("message.arcanum.machine.plan", stack.getItem().getName(stand.plan().getStackInSlot(0))), true);
     }
 
     static InteractionResult use(Level level, BlockPos pos, Player player) {
@@ -73,7 +87,7 @@ public final class Machines {
     }
 
     public static void register(RegisterCapabilitiesEvent event) {
-        for (var type : java.util.List.of(Reg.MILLSTONES_BE.get(), Reg.ETHER_FURNACE_BE.get())) {
+        for (var type : java.util.List.of(Reg.MILLSTONES_BE.get(), Reg.ETHER_FURNACE_BE.get(), Reg.ASSEMBLY_STAND_BE.get(), Reg.ORE_CALLER_BE.get())) {
             event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, type, (be, side) -> be.io());
             event.registerBlockEntity(EssenceHandler.BLOCK, type, (be, side) -> be);
         }

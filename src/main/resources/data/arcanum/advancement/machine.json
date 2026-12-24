@@ -1,0 +1,68 @@
+{
+  "parent": "arcanum:starsilver",
+  "display": {
+    "icon": {
+      "id": "arcanum:rune_millstones"
+    },
+    "title": {
+      "translate": "advancements.arcanum.machine.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.machine.description"
+    }
+  },
+  "criteria": {
+    "rune_millstones": {
+      "trigger": "minecraft:placed_block",
+      "conditions": {
+        "location": [
+          {
+            "condition": "minecraft:block_state_property",
+            "block": "arcanum:rune_millstones"
+          }
+        ]
+      }
+    },
+    "ether_furnace": {
+      "trigger": "minecraft:placed_block",
+      "conditions": {
+        "location": [
+          {
+            "condition": "minecraft:block_state_property",
+            "block": "arcanum:ether_furnace"
+          }
+        ]
+      }
+    },
+    "assembly_stand": {
+      "trigger": "minecraft:placed_block",
+      "conditions": {
+        "location": [
+          {
+            "condition": "minecraft:block_state_property",
+            "block": "arcanum:assembly_stand"
+          }
+        ]
+      }
+    },
+    "ore_caller": {
+      "trigger": "minecraft:placed_block",
+      "conditions": {
+        "location": [
+          {
+            "condition": "minecraft:block_state_property",
+            "block": "arcanum:ore_caller"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "rune_millstones",
+      "ether_furnace",
+      "assembly_stand",
+      "ore_caller"
+    ]
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "parent": "arcanum:machine",
+  "display": {
+    "icon": {
+      "id": "arcanum:blueprint"
+    },
+    "title": {
+      "translate": "advancements.arcanum.runic_blueprint.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.runic_blueprint.description"
+    }
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

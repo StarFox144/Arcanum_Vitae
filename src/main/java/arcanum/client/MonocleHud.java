@@ -376,13 +376,13 @@ public final class MonocleHud {
                 info.line(Component.translatable("hud.arcanum.gate.paths", gate.links().length, arcanum.gate.logic.GateMath.LINKS).withStyle(ChatFormatting.GRAY));
             } else info.line(Component.translatable("message.arcanum.gate.broken", arcanum.gate.logic.GateMath.REPAIR - gate.repair()).withStyle(ChatFormatting.GOLD));
         } else if (target instanceof arcanum.machine.MachineBlockEntity m) { // большие машины (п. 4.132): что делает, запас эфира, чего ждёт
-            var status = m.status();
-            String key = "gui.arcanum.machine." + status.name().toLowerCase(java.util.Locale.ROOT);
-            boolean working = m.working();
-            info.line(Component.translatable(working && m.helped() ? key + "_fast" : key, Math.round(m.done(0) * 100))
-                    .withStyle(working ? ChatFormatting.AQUA : status == arcanum.machine.MachineBlockEntity.Status.IDLE ? ChatFormatting.GRAY : ChatFormatting.GOLD));
+            info.line(m.line().copy().withStyle(m.working() ? ChatFormatting.AQUA : m.status().calm() ? ChatFormatting.GRAY : ChatFormatting.GOLD));
             info.gauge(m.ether(), arcanum.machine.logic.MachineMath.CAPACITY, 0xFF5FC8FF);
             if (!m.wanted().isEmpty()) info.essences(mc, new EssenceList(m.wanted()), 6);
+        } else if (target instanceof arcanum.machine.ThreadReelBlockEntity r) { // нитевод (п. 4.133): куда ведёт, что пропускает
+            info.line(r.target() == null ? Component.translatable("hud.arcanum.reel.end").withStyle(ChatFormatting.GRAY)
+                    : Component.translatable(r.stuck() ? "hud.arcanum.reel.stuck" : "hud.arcanum.reel.link", Math.round(Math.sqrt(r.target().distSqr(r.getBlockPos())))).withStyle(r.stuck() ? ChatFormatting.GOLD : ChatFormatting.AQUA));
+            if (!r.filter().isEmpty()) info.line(Component.translatable("hud.arcanum.reel.filter", r.filter().getHoverName()).withStyle(ChatFormatting.GRAY));
         } else if (target instanceof arcanum.logistics.FilterColumnBlockEntity f) {
             info.line(Component.translatable("hud.arcanum.filter", Math.round(f.fill()), Math.round(arcanum.logistics.logic.DistillMath.FILTER_CAPACITY))
                     .withStyle(f.filters() ? ChatFormatting.GRAY : ChatFormatting.RED));

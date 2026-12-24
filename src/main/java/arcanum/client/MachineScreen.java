@@ -1,6 +1,9 @@
 package arcanum.client;
 
 import arcanum.ArcanumMod;
+import arcanum.machine.AssemblyStandBlockEntity;
+import arcanum.machine.Blueprint;
+import arcanum.machine.BlueprintItem;
 import arcanum.machine.MachineBlockEntity;
 import arcanum.machine.MachineKind;
 import arcanum.machine.MachineMenu;
@@ -12,6 +15,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.inventory.Slot;
 
 import java.util.ArrayList;
@@ -28,8 +32,8 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
     public MachineScreen(MachineMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
         imageWidth = 176;
-        imageHeight = MachineMenu.INV_Y + 82;
-        inventoryLabelY = MachineMenu.INV_Y - 11;
+        imageHeight = MachineMenu.INV_Y + menu.drop + 82;
+        inventoryLabelY = MachineMenu.INV_Y + menu.drop - 11;
     }
 
     private MachineBlockEntity machine() {
@@ -41,8 +45,8 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
         int x = leftPos, y = topPos;
         MachineBlockEntity m = machine();
         PaperUi.panel(g, x + 4, y + 4, imageWidth - 8, imageHeight - 8);
-        PaperUi.sketch(g, "rune_circle", x + 88, y + MachineMenu.SLOT_Y + 18, 40, 40);
-        PaperUi.inventory(g, x + 4, y + MachineMenu.INV_Y, imageWidth - 8);
+        if (menu.drop == 0) PaperUi.sketch(g, "rune_circle", x + 88, y + MachineMenu.SLOT_Y + 18, 40, 40);
+        PaperUi.inventory(g, x + 4, y + MachineMenu.INV_Y + menu.drop, imageWidth - 8);
         for (Slot slot : menu.slots) PaperUi.slot(g, x + slot.x, y + slot.y);
         UiShapes.vial(g, x + VIAL_X, y + VIAL_Y, VIAL_W, m.ether() / MachineMath.CAPACITY, 0xFF5FC8FF, 0f, 0);
         // ход работы: чернила заливают бледную стрелку
@@ -54,6 +58,31 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
             UiShapes.part(g, "ink_arrow", ax, ay, 36 * k, 12, 0, 0, k, 1, c);
         }
         chips(g, x, y);
+        if (m instanceof AssemblyStandBlockEntity stand) ghosts(g, x, y, stand);
+    }
+
+    /** Чего ещё не хватает по чертежу: бледные образы в пустых гнёздах; без чертежа — бледный лист под стрелкой. */
+    private void ghosts(GuiGraphics g, int x, int y, AssemblyStandBlockEntity stand) {
+        Blueprint b = stand.print();
+        if (b == null) {
+            ghost(g, new ItemStack(arcanum.core.Reg.BLUEPRINT.get()), x + MachineMenu.PLAN_X, y + MachineMenu.PLAN_Y);
+            return;
+        }
+        int slot = 0;
+        next:
+        for (ItemStack part : BlueprintItem.counted(b.grid())) {
+            for (int i = 0; i < menu.inputs(); i++) if (ItemStack.isSameItem(menu.slots.get(i).getItem(), part)) continue next;
+            while (slot < menu.inputs() && menu.slots.get(slot).hasItem()) slot++;
+            if (slot >= menu.inputs()) return;
+            ghost(g, part, x + menu.slots.get(slot).x, y + menu.slots.get(slot).y);
+            slot++;
+        }
+    }
+
+    private void ghost(GuiGraphics g, ItemStack stack, int x, int y) {
+        g.renderFakeItem(stack, x, y);
+        g.fill(net.minecraft.client.renderer.RenderType.guiGhostRecipeOverlay(), x, y, x + 16, y + 16, 0xA0A8835A);
+        if (stack.getCount() > 1) g.renderItemDecorations(font, stack, x, y);
     }
 
     /** Помощница и эссенции сплава: есть/нужно. */
@@ -81,10 +110,9 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
         PaperUi.ribbon(g, font, title, -4, -17);
         g.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, INK, false);
         MachineBlockEntity m = machine();
-        String s = "gui.arcanum.machine." + m.status().name().toLowerCase(java.util.Locale.ROOT);
-        Component line = m.status() == MachineBlockEntity.Status.WORKING ? Component.translatable(m.helped() ? s + "_fast" : s, Math.round(m.done(0) * 100)) : Component.translatable(s);
+        Component line = m.line();
         int w = Math.min(font.width(line), 150);
-        PaperUi.fitted(g, font, line, 88 - w / 2, STATUS_Y, 150, m.status() == MachineBlockEntity.Status.WORKING ? OK : m.status() == MachineBlockEntity.Status.IDLE ? SOFT : BAD, false);
+        PaperUi.fitted(g, font, line, 88 - w / 2, STATUS_Y + menu.drop, 150, m.working() ? OK : m.status().calm() ? SOFT : BAD, false);
     }
 
     @Override
@@ -113,6 +141,10 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
             m.wanted().forEach((id, n) -> tip.add(EssenceChips.name(id, ClientHooks.knowledge).copy().append(" " + Math.min(n, m.stored(id)) + "/" + n)));
             tip.add(Component.translatable("gui.arcanum.machine.essence_hint").withStyle(ChatFormatting.GRAY));
         }
+        if (m instanceof AssemblyStandBlockEntity stand && stand.print() == null && isHovering(MachineMenu.PLAN_X, MachineMenu.PLAN_Y, 16, 16, mouseX, mouseY) && menu.getCarried().isEmpty())
+            tip.add(Component.translatable("gui.arcanum.machine.plan_hint"));
+        if (m instanceof arcanum.machine.OreCallerBlockEntity && hoveredSlot != null && hoveredSlot.index < menu.inputs() && !hoveredSlot.hasItem() && menu.getCarried().isEmpty())
+            tip.add(Component.translatable("gui.arcanum.machine.sample_hint"));
         if (!tip.isEmpty()) {
             List<net.minecraft.util.FormattedCharSequence> lines = new ArrayList<>();
             for (Component c : tip) lines.addAll(font.split(c, 170));

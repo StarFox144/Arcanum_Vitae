@@ -82,6 +82,25 @@ add("prospector", "starsilver", "prismatite", items("luminite", "prismatite", "r
 add("adept", "first_entry", "insight_dust", code(), ("Уже не новичок", "Станьте Адептом"), ("No Longer a Novice", "Become an Adept"))
 add("master", "adept", "star_chart", code(), ("Мастер", "Станьте Мастером"), ("Master", "Become a Master"), "goal", xp=100)
 
+# ---------- большие машины (п. 4.135) ----------
+MACHINES = ("rune_millstones", "ether_furnace", "assembly_stand", "ore_caller")
+
+
+def placed(*names):
+    return {n: {"trigger": "minecraft:placed_block", "conditions": {"location": [{"condition": "minecraft:block_state_property", "block": f"arcanum:{n}"}]}} for n in names}
+
+
+add("machine", "starsilver", "rune_millstones", placed(*MACHINES), ("Пусть работает камень", "Поставьте любую большую машину"),
+    ("Let the Stone Work", "Place any great machine"), any_of=True)
+add("machine_relay", "machine", "crushed_iron", code(), ("Из рук в руки", "Поставьте машины так, чтобы одна отдала готовое прямо другой"),
+    ("From Hand to Hand", "Set machines so that one hands its results straight to another"))
+add("thread_link", "machine", "thread_reel", code(), ("Всё идёт само", "Протяните нить между двумя нитеводами"),
+    ("It Walks by Itself", "Stretch a thread between two reels"))
+add("runic_blueprint", "machine", "blueprint", code(), ("Магия по чертежу", "Запишите на чертёж рунический рецепт"),
+    ("Magic by Blueprint", "Write a runic recipe on a blueprint"))
+add("manufactory", "machine_relay", "ore_caller", placed(*MACHINES), ("Арканная мануфактура", "Поставьте все четыре большие машины"),
+    ("The Arcane Manufactory", "Place all four great machines"), "goal", xp=100)
+
 # ---------- посох ----------
 add("staff", "first_entry", "staff", items("staff"), ("Опора и оружие", "Соберите свой первый посох"), ("Support and Weapon", "Assemble your first staff"))
 add("first_cast", "staff", "sigil_spark", code(), ("Искра", "Примените любую печать"), ("Spark", "Cast any sigil"))

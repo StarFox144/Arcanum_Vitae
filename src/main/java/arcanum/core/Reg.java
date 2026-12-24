@@ -363,6 +363,7 @@ public final class Reg {
             "block.gate.raise", "block.gate.stone", "block.gate.rune", "block.gate.open", "block.gate.close", "block.gate.link", "block.gate.travel", "block.gate.hum",
             // большие машины (п. 4.132)
             "block.machine.raise", "block.mill.roll", "block.mill.done", "block.furnace.roar", "block.furnace.done", "block.furnace.bellows",
+            "block.stand.work", "block.stand.done", "block.reel.pull", "block.reel.link", "block.caller.hum", "block.caller.done",
             // Королева Улья (п. 4.125)
             "entity.hive_queen.ambient", "entity.hive_queen.hurt", "entity.hive_queen.death", "entity.hive_queen.arise", "entity.hive_queen.roar", "entity.hive_queen.wings", "entity.hive_queen.sting", "entity.hive_queen.sting_hit", "entity.hive_queen.shoot", "entity.hive_queen.spit",
             "entity.hive_queen.dive", "entity.hive_queen.mark", "entity.hive_queen.call", "entity.hive_queen.gale", "entity.hive_queen.comb", "entity.hive_queen.burst", "entity.hive_queen.storm", "entity.hive_queen.wax", "entity.hive_queen.melt", "entity.hive_queen.crack",
@@ -1661,6 +1662,32 @@ public final class Reg {
             () -> BlockEntityType.Builder.of(arcanum.machine.MachinePartBlockEntity::new, MACHINE_PART.get()).build(null));
     public static final Supplier<MenuType<arcanum.machine.MachineMenu>> MACHINE_MENU = MENUS.register("machine",
             () -> IMenuTypeExtension.create(arcanum.machine.MachineMenu::new));
+    // Сборочный стан, чертёж и нитевод (п. 4.133)
+    public static final DeferredBlock<arcanum.machine.MachineBlock> ASSEMBLY_STAND = BLOCKS.register("assembly_stand",
+            () -> new arcanum.machine.MachineBlock(arcanum.machine.MachineKind.ASSEMBLY, machine(MapColor.COLOR_BROWN).lightLevel(s -> s.getValue(arcanum.machine.MachineBlock.LIT) ? 9 : 0)));
+    public static final DeferredItem<BlockItem> ASSEMBLY_STAND_ITEM = ITEMS.registerSimpleBlockItem(ASSEMBLY_STAND, new Item.Properties().stacksTo(16));
+    public static final Supplier<BlockEntityType<arcanum.machine.AssemblyStandBlockEntity>> ASSEMBLY_STAND_BE = BLOCK_ENTITIES.register("assembly_stand",
+            () -> BlockEntityType.Builder.of(arcanum.machine.AssemblyStandBlockEntity::new, ASSEMBLY_STAND.get()).build(null));
+    // Рудный зов (п. 4.134)
+    public static final DeferredBlock<arcanum.machine.MachineBlock> ORE_CALLER = BLOCKS.register("ore_caller",
+            () -> new arcanum.machine.MachineBlock(arcanum.machine.MachineKind.CALLER, machine(MapColor.STONE).lightLevel(s -> s.getValue(arcanum.machine.MachineBlock.LIT) ? 9 : 0)));
+    public static final DeferredItem<BlockItem> ORE_CALLER_ITEM = ITEMS.registerSimpleBlockItem(ORE_CALLER, new Item.Properties().stacksTo(16));
+    public static final Supplier<BlockEntityType<arcanum.machine.OreCallerBlockEntity>> ORE_CALLER_BE = BLOCK_ENTITIES.register("ore_caller",
+            () -> BlockEntityType.Builder.of(arcanum.machine.OreCallerBlockEntity::new, ORE_CALLER.get()).build(null));
+    public static final DeferredBlock<arcanum.machine.ThreadReelBlock> THREAD_REEL = BLOCKS.register("thread_reel",
+            () -> new arcanum.machine.ThreadReelBlock(BlockBehaviour.Properties.of().mapColor(MapColor.GOLD).strength(1.2f, 4f).noOcclusion().noCollission().lightLevel(s -> 4)
+                    .sound(net.minecraft.world.level.block.SoundType.COPPER).pushReaction(net.minecraft.world.level.material.PushReaction.DESTROY)));
+    public static final DeferredItem<BlockItem> THREAD_REEL_ITEM = ITEMS.registerSimpleBlockItem(THREAD_REEL);
+    public static final Supplier<BlockEntityType<arcanum.machine.ThreadReelBlockEntity>> THREAD_REEL_BE = BLOCK_ENTITIES.register("thread_reel",
+            () -> BlockEntityType.Builder.of(arcanum.machine.ThreadReelBlockEntity::new, THREAD_REEL.get()).build(null));
+    /** Рецепт, записанный на чертеже. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<arcanum.machine.Blueprint>> BLUEPRINT_DATA =
+            COMPONENTS.register("blueprint", () -> DataComponentType.<arcanum.machine.Blueprint>builder()
+                    .persistent(arcanum.machine.Blueprint.CODEC).networkSynchronized(arcanum.machine.Blueprint.STREAM).build());
+    public static final DeferredItem<arcanum.machine.BlueprintItem> BLUEPRINT = ITEMS.register("blueprint",
+            () -> new arcanum.machine.BlueprintItem(new Item.Properties().stacksTo(16)));
+    public static final Supplier<MenuType<arcanum.machine.BlueprintMenu>> BLUEPRINT_MENU = MENUS.register("blueprint",
+            () -> IMenuTypeExtension.create(arcanum.machine.BlueprintMenu::new));
     /** Молотый металл: из руды и сырого металла его выходит больше, чем слитков из печи. */
     public static final DeferredItem<Item> CRUSHED_IRON = ITEMS.registerSimpleItem("crushed_iron"), CRUSHED_GOLD = ITEMS.registerSimpleItem("crushed_gold"),
             CRUSHED_COPPER = ITEMS.registerSimpleItem("crushed_copper"), CRUSHED_ASH_IRON = ITEMS.registerSimpleItem("crushed_ash_iron");
@@ -2073,7 +2100,7 @@ public final class Reg {
                 out.accept(ETHER_LAMP_ITEM.get());
                 out.accept(TOWER_HEART_ITEM.get());
                 out.accept(GATE_ITEM.get());
-                for (var it : java.util.List.of(MILLSTONES_ITEM, ETHER_FURNACE_ITEM)) out.accept(it.get());
+                for (var it : java.util.List.of(MILLSTONES_ITEM, ETHER_FURNACE_ITEM, ASSEMBLY_STAND_ITEM, ORE_CALLER_ITEM, BLUEPRINT, THREAD_REEL_ITEM)) out.accept(it.get());
                 for (var it : java.util.List.of(CRUSHED_IRON, CRUSHED_GOLD, CRUSHED_COPPER, CRUSHED_ASH_IRON)) out.accept(it.get());
                 out.accept(PATH_RUNE.get());
                 for (var i : java.util.List.of(HIVE_WAX_ITEM, HIVE_WAX_STAIRS_ITEM, HIVE_WAX_SLAB_ITEM, HONEYCOMB_TILES_ITEM, HONEYCOMB_LAMP_ITEM, HIVE_CENSER_ITEM, ROYAL_CELL_ITEM,

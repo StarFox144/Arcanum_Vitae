@@ -3486,6 +3486,71 @@ def s_furnace_done(rng):
     return finish(mix((bubble(150, 0.22, 0.7), 0, 0.5), (thud(0.35, 105, 48), 0, 0.7), (hiss, 0.05, 0.22), (glass(f, 1.3, rng, 0.9), 0.08, 0.34), (glass(f * 1.5, 1.0, rng, 0.7), 0.12, 0.14)), 0.65, 0.25, room=1.0)
 
 
+# --- Сборочный стан и нитевод (п. 4.133) ---
+
+@sfx("block.stand.work", 3)
+def s_stand_work(rng):
+    """Стан за работой: латунные суставы мягко переступают, катушка стрекочет, нить вжикает сквозь ткань."""
+    d = 0.7
+    parts = [(breath_noise(0.34, rng, 420, 1500, [(0, 0), (0.4, 1), (1, 0)]), 0.12, 0.22)]
+    for i in range(4):
+        parts.append((thud(0.1, 230 + 14 * i, 150), 0.02 + 0.13 * i + rng.uniform(0, 0.02), 0.34 - 0.04 * i))
+    parts += [(tone_sweep(0.3, 190, 260) * curve(int(0.3 * SR), [(0, 0), (0.3, 1), (1, 0)]), 0.05, 0.14), (glass(float(rng.choice((392.0, 440.0, 523.3))), 0.5, rng, 0.4), 0.42, 0.09)]
+    return finish(mix(*parts), 0.45, 0.15, room=0.6)
+
+
+@sfx("block.stand.done", 3)
+def s_stand_done(rng):
+    """Вещь готова: нить затянулась, деревянный стук о лоток и два тёплых колокольчика."""
+    f = float(rng.choice((392.0, 440.0, 493.9)))
+    pull = whoosh(0.3, rng, 420, 900, 0.8, ((0, 0), (0.7, 1), (1, 0)))
+    return finish(mix((pull, 0, 0.3), (thud(0.22, 190, 95), 0.26, 0.6), (glass(f, 1.0, rng, 0.6), 0.28, 0.24), (glass(f * 1.25, 1.1, rng, 0.6), 0.4, 0.18)), 0.6, 0.2, room=0.9)
+
+
+@sfx("block.reel.pull", 3)
+def s_reel_pull(rng):
+    """Нить сматывается с катушки: мягкий стрекот всё быстрее, под ним шёлковый шорох."""
+    parts, at = [(breath_noise(0.55, rng, 500, 1700, [(0, 0), (0.5, 1), (1, 0)]), 0, 0.3)], 0.0
+    for i in range(9):
+        parts.append((thud(0.05, 330 + 12 * i, 230), at, 0.3))
+        at += 0.085 * 0.88 ** i
+    return finish(mix(*parts), 0.45, 0.15, room=0.6)
+
+
+@sfx("block.reel.link")
+def s_reel_link(rng):
+    """Нить натянулась между катушками: мягкий щипок струны и долгий светлый отзвук."""
+    d = 1.4
+    t = tl(d)
+    string = sum(np.sin(2 * np.pi * 220 * k * t) * np.exp(-t * (2.4 + 1.6 * k)) / k for k in (1, 2, 3)) * curve(int(d * SR), [(0, 0), (0.01, 1), (1, 0)])
+    return finish(mix((string, 0.04, 0.5), (thud(0.12, 240, 140), 0, 0.3), (glass(659.3, 1.2, rng, 0.8), 0.08, 0.2), (glass(880.0, 1.0, rng, 0.7), 0.16, 0.1)), 0.6, 0.25, room=1.1)
+
+
+# --- Рудный зов (п. 4.134) ---
+
+@sfx("block.caller.hum", 3)
+def s_caller_hum(rng):
+    """Зов уходит в породу: низкий каменный гул с медленной волной, в глубине отзываются глухие стуки."""
+    d = 2.6
+    t, env = tl(d), [(0, 0), (0.3, 1), (0.7, 0.9), (1, 0)]
+    f = float(rng.choice((73.4, 82.4, 87.3)))
+    wave = 0.7 + 0.3 * np.sin(2 * np.pi * 0.9 * t + rng.uniform(0, 6))
+    hum = (np.sin(2 * np.pi * f * t) + 0.5 * np.sin(2 * np.pi * f * 1.5 * t + 0.7 * np.sin(2 * np.pi * 1.7 * t)) + 0.16 * np.sin(2 * np.pi * f * 3 * t)) * wave * curve(int(d * SR), env)
+    parts = [(hum, 0, 0.42), (breath_noise(d, rng, 60, 320, env), 0, 0.4), (glass(f * 6, 1.4, rng, 0.9), 0.7, 0.06)]
+    for k in range(3):
+        parts.append((thud(0.3, 96 - 12 * k, 44), 0.5 + 0.62 * k + rng.uniform(0, 0.12), 0.34 - 0.08 * k))
+    return finish(echo_tube(mix(*parts), 14.0, 0.3, 3), 0.5, 0.25, room=1.4)
+
+
+@sfx("block.caller.done", 3)
+def s_caller_done(rng):
+    """Глыба вышла: камень скрежетнул о кольцо, грузно лёг на лоток, отвес отозвался тёплым звоном."""
+    f = float(rng.choice((329.6, 349.2, 392.0)))
+    grind = breath_noise(0.4, rng, 160, 900, [(0, 0), (0.3, 0.8), (0.7, 1), (1, 0)])
+    return finish(mix((grind, 0, 0.4), (crackle(0.4, rng, 9, 260, 1100, 0.3), 0.05, 0.4), (thud(0.4, 120, 46), 0.3, 0.95), (thud(0.2, 210, 100), 0.33, 0.4),
+                      (glass(f, 1.5, rng, 0.9), 0.36, 0.22), (glass(f * 1.5, 1.2, rng, 0.7), 0.44, 0.1)), 0.65, 0.25, room=1.2)
+
+
 # --- Башня мага, странствующий арканист, живой том (п. 4.123) ---
 
 @sfx("block.tower_heart.wake")
@@ -4184,6 +4249,12 @@ SUBTITLES = {
     "block.furnace.roar": ("Горн гудит", "Furnace roars"),
     "block.furnace.bellows": ("Мехи вздыхают", "Bellows sigh"),
     "block.furnace.done": ("Плавка готова", "Smelt is done"),
+    "block.stand.work": ("Стан собирает", "Assembly stand works"),
+    "block.stand.done": ("Вещь собрана", "Item is assembled"),
+    "block.reel.pull": ("Катушка разматывается", "Reel unwinds"),
+    "block.reel.link": ("Нить натянута", "Thread is stretched"),
+    "block.caller.hum": ("Рудный зов гудит в породе", "Ore caller hums into the rock"),
+    "block.caller.done": ("Глыба руды вышла наверх", "Ore boulder rises"),
     "block.gate.raise": ("Арка собирается по камню", "Gate stones rise"),
     "block.gate.stone": ("Камень встаёт на место", "Stone settles"),
     "block.gate.rune": ("Руна загорается", "Rune lights up"),

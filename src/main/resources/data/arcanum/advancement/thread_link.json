@@ -1,0 +1,19 @@
+{
+  "parent": "arcanum:machine",
+  "display": {
+    "icon": {
+      "id": "arcanum:thread_reel"
+    },
+    "title": {
+      "translate": "advancements.arcanum.thread_link.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.thread_link.description"
+    }
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

@@ -110,6 +110,23 @@ neoForge {
             if (project.hasProperty('gameTests')) systemProperty 'arcanum.gameTests', project.property('gameTests').toString()
         }
 
+        // gradlew runGameTestsA runGameTestsB — те же тесты двумя серверами сразу, у каждого свой мир (п. 4.133):
+        // A — общий пакет, B — тесты со своими пакетами
+        gameTestsA {
+            type = "gameTestServer"
+            gameDirectory = project.file('run/tests_a')
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+            systemProperty 'arcanum.gameTestsPart', 'shared'
+            jvmArgument '-Xmx1536m' // два сервера сразу: память делят
+        }
+        gameTestsB {
+            type = "gameTestServer"
+            gameDirectory = project.file('run/tests_b')
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+            systemProperty 'arcanum.gameTestsPart', 'own'
+            jvmArgument '-Xmx1536m' // два сервера сразу: память делят
+        }
+
         data {
             data()
             // example of overriding the workingDirectory set in configureEach above, uncomment if you want to use it

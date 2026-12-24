@@ -2039,5 +2039,51 @@
       "arcanum:sfx/block/furnace_done2",
       "arcanum:sfx/block/furnace_done3"
     ]
+  },
+  "block.stand.work": {
+    "subtitle": "subtitles.arcanum.block.stand.work",
+    "sounds": [
+      "arcanum:sfx/block/stand_work1",
+      "arcanum:sfx/block/stand_work2",
+      "arcanum:sfx/block/stand_work3"
+    ]
+  },
+  "block.stand.done": {
+    "subtitle": "subtitles.arcanum.block.stand.done",
+    "sounds": [
+      "arcanum:sfx/block/stand_done1",
+      "arcanum:sfx/block/stand_done2",
+      "arcanum:sfx/block/stand_done3"
+    ]
+  },
+  "block.reel.pull": {
+    "subtitle": "subtitles.arcanum.block.reel.pull",
+    "sounds": [
+      "arcanum:sfx/block/reel_pull1",
+      "arcanum:sfx/block/reel_pull2",
+      "arcanum:sfx/block/reel_pull3"
+    ]
+  },
+  "block.reel.link": {
+    "subtitle": "subtitles.arcanum.block.reel.link",
+    "sounds": [
+      "arcanum:sfx/block/reel_link1"
+    ]
+  },
+  "block.caller.hum": {
+    "subtitle": "subtitles.arcanum.block.caller.hum",
+    "sounds": [
+      "arcanum:sfx/block/caller_hum1",
+      "arcanum:sfx/block/caller_hum2",
+      "arcanum:sfx/block/caller_hum3"
+    ]
+  },
+  "block.caller.done": {
+    "subtitle": "subtitles.arcanum.block.caller.done",
+    "sounds": [
+      "arcanum:sfx/block/caller_done1",
+      "arcanum:sfx/block/caller_done2",
+      "arcanum:sfx/block/caller_done3"
+    ]
   }
 }

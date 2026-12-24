@@ -1,0 +1,64 @@
+{
+  "parent": "arcanum:machine_relay",
+  "display": {
+    "icon": {
+      "id": "arcanum:ore_caller"
+    },
+    "title": {
+      "translate": "advancements.arcanum.manufactory.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.manufactory.description"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "rune_millstones": {
+      "trigger": "minecraft:placed_block",
+      "conditions": {
+        "location": [
+          {
+            "condition": "minecraft:block_state_property",
+            "block": "arcanum:rune_millstones"
+          }
+        ]
+      }
+    },
+    "ether_furnace": {
+      "trigger": "minecraft:placed_block",
+      "conditions": {
+        "location": [
+          {
+            "condition": "minecraft:block_state_property",
+            "block": "arcanum:ether_furnace"
+          }
+        ]
+      }
+    },
+    "assembly_stand": {
+      "trigger": "minecraft:placed_block",
+      "conditions": {
+        "location": [
+          {
+            "condition": "minecraft:block_state_property",
+            "block": "arcanum:assembly_stand"
+          }
+        ]
+      }
+    },
+    "ore_caller": {
+      "trigger": "minecraft:placed_block",
+      "conditions": {
+        "location": [
+          {
+            "condition": "minecraft:block_state_property",
+            "block": "arcanum:ore_caller"
+          }
+        ]
+      }
+    }
+  },
+  "rewards": {
+    "experience": 100
+  }
+}

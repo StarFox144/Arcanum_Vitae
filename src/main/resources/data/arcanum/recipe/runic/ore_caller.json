@@ -1,0 +1,34 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:machines/ore_caller",
+  "ether": 45,
+  "crystals": {
+    "arcanum:terra": 1,
+    "arcanum:saxum": 1
+  },
+  "pattern": [
+    "CAC",
+    "SPS",
+    "MMM"
+  ],
+  "key": {
+    "C": {
+      "tag": "c:ingots/copper"
+    },
+    "A": {
+      "item": "minecraft:amethyst_block"
+    },
+    "S": {
+      "item": "arcanum:starsilver_ingot"
+    },
+    "P": {
+      "item": "minecraft:diamond_pickaxe"
+    },
+    "M": {
+      "item": "minecraft:mossy_stone_bricks"
+    }
+  },
+  "result": {
+    "id": "arcanum:ore_caller"
+  }
+}

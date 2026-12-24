@@ -796,12 +796,18 @@
         "Room-sized machines that run on ether and work without you.",
         {
           "items": [
+            "arcanum:ore_caller",
             "arcanum:rune_millstones",
-            "arcanum:ether_furnace"
+            "arcanum:ether_furnace",
+            "arcanum:assembly_stand"
           ]
         },
-        "**Placing.** They need 3 by 3 blocks; the millstones are three blocks high, the furnace four. A machine faces you and puts itself together. Break any part and it comes back as one item together with everything inside.",
+        "**Placing.** They need 3 by 3 blocks; the furnace is four blocks high, the others three. A machine faces you and puts itself together. Break any part and it comes back as one item together with everything inside.",
         "**Feeding.** Put materials in through the window, throw them into the copper flower or the mouth, or bring a hopper to any side. The machine puts the results into a chest or another machine **right in front of it**.",
+        {
+          "h": "Ore Caller"
+        },
+        "Pulls ore out of the rock below, 25 by 25 blocks down to the bottom of the world. Plain stone stays in its place. Up to three **samples** in its window tell it what to call; without them any ore comes.",
         {
           "h": "Rune Millstones"
         },
@@ -819,12 +825,31 @@
         },
         "Smelts eight items at once and makes alloys: starsilver, ether steel, void matter, netherite. It takes the essences for an alloy from tubes.",
         {
+          "h": "Assembly Stand"
+        },
+        "Makes things from a blueprint: crafting table recipes and runic ones. Touch the stand with a blueprint to put it on the lectern.",
+        {
+          "items": [
+            "arcanum:blueprint"
+          ]
+        },
+        "**Blueprint.** Open it and lay out a recipe; no items are spent. With JEI the “+” button by a recipe is enough. For runic recipes the stand takes 8 units of essence from tubes instead of each crystal.",
+        {
+          "h": "Thread Reel"
+        },
+        "Seat it on a chest or a machine, touch it, then touch another one no more than 16 blocks away: items will ride the thread. Touch it with an item to let only that through, sneak and touch to remove the thread.",
+        {
+          "items": [
+            "arcanum:thread_reel"
+          ]
+        },
+        {
           "h": "Ether and helpers"
         },
         "**Ether** gathers from the aura, up to 100. It is faster near an awakened Tower Heart or from a staff.",
-        "**A helper** makes a machine twice as fast: Motion for the millstones, Flame for the furnace. Bring it by tube.",
+        "**A helper** makes a machine twice as fast: Motion for the millstones, Flame for the furnace, Order for the stand, Earth for the Ore Caller. Bring it by tube.",
         {
-          "tip": "The simplest line: a hopper with ore, the millstones, a furnace at their chute and a chest in front of the furnace."
+          "tip": "The simplest line: the Ore Caller, the millstones before its chute, the furnace before them and a chest at the end. Ingots will come by themselves."
         },
         {
           "tip": "A redstone signal stops a machine, and a comparator shows how many result slots are taken."

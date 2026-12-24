@@ -170,6 +170,8 @@ public class MachineBlock extends BaseEntityBlock {
         return switch (kind) {
             case MILLSTONES -> new MillstonesBlockEntity(pos, state);
             case FURNACE -> new EtherFurnaceBlockEntity(pos, state);
+            case ASSEMBLY -> new AssemblyStandBlockEntity(pos, state);
+            case CALLER -> new OreCallerBlockEntity(pos, state);
         };
     }
 

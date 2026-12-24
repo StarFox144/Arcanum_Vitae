@@ -183,7 +183,7 @@ public final class TowerGameTests {
     @GameTest(template = "empty", batch = "arcanist", timeoutTicks = 60)
     public static void arcanistErrands(GameTestHelper helper) {
         floor(helper, 2);
-        helper.assertTrue(ErrandManager.INSTANCE.all().size() >= 17, "поручений загружено " + ErrandManager.INSTANCE.all().size());
+        helper.assertTrue(ErrandManager.INSTANCE.all().size() >= 23, "поручений загружено " + ErrandManager.INSTANCE.all().size());
         ServerPlayer p = player(helper, new BlockPos(3, 1, 3));
         Errands.setLog(p, ErrandLog.EMPTY);
         p.getInventory().clearContent();

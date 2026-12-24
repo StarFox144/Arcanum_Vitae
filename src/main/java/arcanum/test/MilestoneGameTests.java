@@ -25,13 +25,13 @@ public final class MilestoneGameTests {
     public static void milestoneTreeLoads(GameTestHelper helper) {
         var all = helper.getLevel().getServer().getAdvancements();
         for (String s : new String[]{"monocle", "crucible", "prospector", "all_brews", "feast", "all_golems", "hive_queen", "all_beasts", "ray_rider",
-                "tower_awake", "renown", "gate_travel", "music", "edges", "castle", "labyrinth", "silent_choir", "world_weaver", "trophies", "lapse"}) {
+                "tower_awake", "renown", "gate_travel", "music", "edges", "castle", "labyrinth", "silent_choir", "world_weaver", "trophies", "lapse", "machine_relay", "thread_link", "runic_blueprint", "manufactory"}) {
             AdvancementHolder a = all.get(ArcanumMod.rl(s));
             helper.assertTrue(a != null, "не загрузилось: " + s);
             helper.assertTrue(all.tree().get(a) != null && all.tree().get(a).root().holder().id().equals(ArcanumMod.rl("root")), "оторвано от корня: " + s);
         }
         long own = all.getAllAdvancements().stream().filter(a -> a.id().getNamespace().equals(ArcanumMod.ID) && a.value().display().isPresent()).count();
-        helper.assertTrue(own >= 40, "достижений мода " + own);
+        helper.assertTrue(own >= 49, "достижений мода " + own);
         helper.succeed();
     }
 

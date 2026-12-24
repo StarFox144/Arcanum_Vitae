@@ -9767,6 +9767,9 @@ def mobs():
     path_gate()
     rune_millstones()
     ether_furnace()
+    assembly_stand()
+    ore_caller()
+    thread_reel()
     scale(1)
     hive_blocks()
     scale(2)
@@ -15396,6 +15399,270 @@ def ether_furnace():
          "wood": blotch3d([0x3A2416, 0x583822, 0x7A5232, 0x9A6E46, 0xB88C5E, 0xD4AE80], 33, 2.6, 1.9, 0.4, 0.3), "leather": blotch3d([0x3E1A1E, 0x5E262A, 0x80383A, 0x9E5050, 0xBC7068, 0xD8968A], 35, 2.8, 2.0, 0.3, 0.2),
          "leather_in": blotch3d([0x2A1014, 0x3E1A1E, 0x5E262A, 0x80383A, 0x9E5050, 0xBC7068], 37, 1.7, 2.0, 0.3, 0.2), **machine_runes()}
     entity_model("ether_furnace", [p.epart() for p in ether_furnace_parts()], {"ether_furnace": Skin(d)}, 512, 512)
+
+
+# ---------- п. 4.133: Сборочный стан ----------
+STAND_WOOD = [0x2E1C14, 0x4A2E20, 0x6B4630, 0x8C6244, 0xAC8260, 0xD0AA84]
+
+
+def disc_z(cx, cy, z0, z1, r, role, n=5, st=0.012):
+    """Круглый слой вдоль оси z — звено руки, смотрящей вперёд."""
+    out = []
+    for i in range(n):
+        a = math.radians(90 * (i + 0.5) / n)
+        out.append(gbox((cx - r * math.cos(a), cy - r * math.sin(a), z0 + st * i), (cx + r * math.cos(a), cy + r * math.sin(a), z1 - st * i), role))
+    return out
+
+
+def limb_z(x, y, z, st, role, n=4):
+    """Точёное звено от (x, y, z) вперёд (−z): станции (отступ, радиус)."""
+    out = []
+    for k, ((a0, r0), (a1, r1)) in enumerate(zip(st, st[1:])):
+        out += disc_z(x, y, z - a1 - 0.02, z - a0 + 0.009 * (k % 2), (r0 + r1) / 2, role, n)
+    return out
+
+
+ARM_A, ARM_B = 15.0, 14.0   # плечо и предплечье: те же длины в client/MachineRenderer
+
+
+def stand_arm(s, name):
+    """Рука-помощник: плечо на столбе, локоть, кисть с тремя пальцами. Звенья смотрят вперёд, позу задаёт рендерер."""
+    x, y, z = s * 17.6, 24.0, 28.0
+    fingers = []
+    for i in range(3):
+        a = 120 * i + 60
+        t = math.radians(a)
+        px, pz = x + 1.5 * math.sin(t), z - ARM_A - ARM_B - 1.5 * math.cos(t)
+        tip = GP(f"tip_{name}_{i}", (px, y - 5.0, pz), [gbox((px - 0.62, y - 6.6, pz - 0.5), (px + 0.62, y - 4.7, pz + 0.5), "trim"), gbox((px - 0.42, y - 7.7, pz - 0.36), (px + 0.42, y - 6.5, pz + 0.36), "steel")], rot=(-34, 0, 0))
+        fingers.append(GP(f"finger_{name}_{i}", (px, y - 1.8, pz), [gbox((px - 0.78, y - 3.7, pz - 0.62), (px + 0.78, y - 1.6, pz + 0.62), "trim"), gbox((px - 0.7, y - 5.1, pz - 0.55), (px + 0.7, y - 3.6, pz + 0.55), "trim")], children=[tip], rot=(26, -a, 0)))
+    hz = z - ARM_A - ARM_B
+    hand = GP(f"hand_{name}", (x, y, hz), sphere(x, y, hz, 1.9, "trim") + turned([(y - 2.6, 1.9), (y - 1.6, 2.2), (y - 0.8, 1.7)], "trim", x, hz, n=4), children=fingers, rot=(18, 0, 0))
+    fore = GP(f"fore_{name}", (x, y, z - ARM_A), sphere(x, y, z - ARM_A, 2.5, "trim") + limb_z(x, y, z - ARM_A, [(1.6, 1.7), (3.2, 2.15), (6.0, 2.0), (9.0, 1.5), (12.4, 1.25)], "wood"), children=[hand], rot=(-62, 0, 0))
+    return GP(f"arm_{name}", (x, y, z), sphere(x, y, z, 3.3, "trim") + limb_z(x, y, z, [(2.0, 2.2), (4.0, 2.7), (7.0, 2.5), (10.5, 1.9), (13.4, 1.6)], "wood") + limb_z(x, y, z, [(6.4, 2.75), (7.6, 2.75)], "trim"), children=[fore], rot=(44, s * 32, 0))
+
+
+def assembly_stand_parts():
+    """Сборочный стан: каменный помост, круглый стол в латунном ободе, за ним два столба с катушкой эфирной нити;
+    с каждого столба к столу тянется рука. Спереди лоток, справа пюпитр с чертежом, слева капля эссенции."""
+    cz = MACHINE_CZ
+    grey = ["st_a", "st_b", "st_c"]
+    base = GP("p_base", (0, 0, cz), disc_y(0, cz, 20.6, 0.02, 3.2, "dark") + turned([(3.1, 19.4), (4.0, 19.4)], "gr_a", n=9),
+              children=ring_stones("plinth", 23.0, 0.0, 3.3, 4.4, grey, phase=0.5) + ring_stones("band", 21.4, 3.2, 4.1, 1.6, ["trim"], pillow=0, gap=-0.02))
+    table = GP("p_table", (0, 4, cz), turned([(3.9, 8.8), (5.0, 8.2), (6.4, 6.4), (8.6, 5.0), (11.0, 4.8), (12.8, 6.4), (14.2, 9.4)], "gr_b", n=7) + turned([(8.4, 5.6), (9.4, 5.6)], "trim", n=6)
+               + turned([(14.1, 12.2), (15.2, 13.4), (16.6, 13.6)], "wood", n=9) + turned([(15.4, 14.1), (16.2, 14.35), (17.05, 14.1)], "trim", n=9) + disc_y(0, cz, 13.0, 16.5, 17.45, "top", 9))
+    # лоток: каменный язык с латунной губой, готовое съезжает по нему
+    slide = GP("slide", (0, 8.6, -1), [gbox((-4.2, 7.6, -7.4), (4.2, 8.7, 4.2), "wood"), gbox((-4.8, 8.0, -7.2), (-4.0, 9.5, 4.2), "trim"), gbox((4.0, 8.0, -7.2), (4.8, 9.5, 4.2), "trim"), gbox((-4.4, 7.9, -7.8), (4.4, 9.0, -7.2), "trim")], rot=(-17, 0, 0))
+    tray = GP("p_tray", (0, 4, -3), [gbox((-5.2, 0.0, -7.0), (5.2, 3.9, 0.5), "st_b"), gbox((-4.4, 3.8, -6.4), (4.4, 6.6, -0.5), "st_c")], children=[slide])
+    posts = []
+    for s in (-1, 1):
+        x = s * 17.6
+        posts += turned([(3.9, 5.0), (5.2, 4.6), (7.0, 3.3)], "st_c", x, 28.0, n=5) + turned([(6.9, 3.7), (7.9, 3.7)], "trim", x, 28.0, n=5)
+        posts += turned([(7.8, 2.5), (12.0, 2.9), (17.0, 2.5), (21.4, 2.3)], "wood", x, 28.0, n=5) + turned([(21.2, 3.0), (22.2, 3.4), (25.8, 3.4), (26.8, 3.0)], "trim", x, 28.0, n=5)
+        posts += turned([(26.7, 2.4), (31.0, 2.7), (38.6, 2.4)], "wood", x, 28.0, n=5) + turned([(38.5, 3.0), (39.5, 3.2), (40.2, 2.6)], "trim", x, 28.0, n=5) + sphere(x, 42.6, 28.0, 2.6, "trim")
+    posts = GP("p_posts", (0, 4, 28), posts)
+    # катушка: две щёки и намотка, что светится; крутится вокруг своей оси
+    wood_r = lambda s: [b for x0, x1, r in ((10.6, 11.9, 7.6), (11.8, 13.2, 8.2), (13.1, 14.0, 7.2)) for b in disc_x(*sorted((s * x0, s * x1)), 35.0, 28.0, r, "wood", 6)]
+    hub = [b for s in (-1, 1) for b in disc_x(*sorted((s * 13.9, s * 16.0)), 35.0, 28.0, 2.6, "trim", 4)]
+    thread = [b for x0, x1, r in ((-10.7, -8.4, 5.2), (-8.5, -3.0, 6.0), (-3.1, 3.1, 6.3), (3.0, 8.5, 6.0), (8.4, 10.7, 5.2)) for b in disc_x(x0, x1, 35.0, 28.0, r, "thread", 6)]
+    spool = GP("p_spool", (0, 35, 28), children=[GP("spool", (0, 35, 28), wood_r(1) + wood_r(-1) + hub, children=[GP("thread", (0, 35, 28), thread)])])
+    arms = GP("p_arms", (0, 24, 28), children=[stand_arm(1, "r"), stand_arm(-1, "l")])
+    # пюпитр: точёная ножка, наклонная доска, на ней чертёж (кость sheet — видна, когда чертёж вложен)
+    lx, lz = 18.6, -3.0
+    sheet = GP("sheet", (lx, 13.4, lz), [gbox((lx - 3.6, 13.3, lz - 3.9), (lx + 3.6, 13.55, lz + 3.9), "paper")] + [b for z in (-3.9, 3.9) for b in disc_x(lx - 4.0, lx + 4.0, 13.7, lz + z, 0.72, "roll", 3)])
+    desk = GP("desk", (lx, 12.2, lz), [gbox((lx - 4.4, 12.1, lz - 4.8), (lx + 4.4, 13.3, lz + 4.8), "wood"), gbox((lx - 4.7, 12.4, lz - 5.3), (lx + 4.7, 14.0, lz - 4.7), "trim")], children=[sheet], rot=(-30, 0, 0))
+    lectern = GP("p_lectern", (lx, 0, lz), turned([(0.0, 3.5), (1.2, 3.2), (2.2, 2.0), (4.0, 1.5), (8.4, 1.35), (9.6, 2.2), (10.8, 2.5)], "trim", lx, lz, n=4), children=[desk])
+    return [GP("root", (0, 0, 0), children=[base, table, tray, posts, spool, arms, lectern, essence_orb(-19.4, -3.4)])]
+
+
+def stand_top_brush(cz=MACHINE_CZ):
+    """Столешница: тёмное сукно, к краю темнее, по нему бледный рисунок-завиток."""
+    base = fill3d(0x2F3656)
+
+    def cut(X, Y, Z, rgb):
+        r, a = np.hypot(X, Z - cz) + 0.01, np.arctan2(X, Z - cz)
+        f = 0.5 + 0.5 * np.sin(3 * a - 0.62 * r)
+        k = np.clip((f - 0.82) / 0.12, 0, 1) * np.clip((r - 3) / 2, 0, 1) * np.clip((12 - r) / 2, 0, 1)
+        g = (0.92 + 0.16 * _waves(71, 1.6)(X, Y, Z) - 0.02 * r)[..., None]
+        return rgb * g * (1 - 0.5 * k[..., None]) + np.array([126.0, 150.0, 206.0]) * 0.5 * k[..., None]
+    return layered(base, body_brush(cut, faces=("up",)))
+
+
+def thread_brush():
+    """Намотка: тонкие косые витки, светлее на горбу."""
+    base = fill3d(0xC9D6F2)
+
+    def cut(X, Y, Z, rgb):
+        w = np.sin(X * 5.2 + 0.7 * np.arctan2(Y - 35, Z - 28))
+        return rgb * (0.9 + 0.1 * w)[..., None]
+    return layered(base, body_brush(cut))
+
+
+def paper_brush():
+    """Чертёж: кремовый лист, на нём синей тушью эскиз — дуги и линии размеров, без букв."""
+    base = fill3d(0xE9DDBE)
+
+    def cut(X, Y, Z, rgb):
+        u, v = (X - 18.6) / 3.6, (Z + 3.0) / 3.9
+        ink = np.zeros_like(u)
+        ink = np.maximum(ink, np.clip(1 - np.abs(np.hypot(u * 0.95, (v + 0.15) * 1.05) - 0.46) / 0.09, 0, 1))
+        ink = np.maximum(ink, np.clip(1 - np.abs(v - 0.62 - 0.05 * np.sin(6 * u)) / 0.06, 0, 1) * (np.abs(u) < 0.7))
+        ink = np.maximum(ink, np.clip(1 - np.abs(u * 0.6 + v + 0.1) / 0.07, 0, 1) * (np.hypot(u, v + 0.15) < 0.44))
+        rgb = rgb * (0.97 + 0.05 * _waves(73, 0.9)(X, Y, Z))[..., None]
+        return rgb * (1 - 0.75 * ink[..., None]) + np.array([52.0, 78.0, 140.0]) * 0.75 * ink[..., None]
+    return layered(base, body_brush(cut, faces=("up",)))
+
+
+def assembly_stand():
+    lit = lambda X, Y, Z: 0.94 + 0.003 * Y
+    st = lambda tone, sd: blotch3d(MILL_STONE, sd, tone, 2.4, 0.3, 0.26, lit)
+    d = {"*": st(2.8, 1), "st_a": st(2.6, 3), "st_b": st(3.0, 7), "st_c": st(3.35, 11), "dark": st(1.0, 17), "gr_a": blotch3d(MILL_GRANITE, 21, 2.7, 2.2, 0.4, 0.3),
+         "gr_b": blotch3d(MILL_GRANITE, 23, 3.2, 2.2, 0.35, 0.25), "trim": flat_metal(MACHINE_BRASS, 3), "steel": flat_metal([0x2E3650, 0x4C5878, 0x7484A6, 0xA0B0CE, 0xCCD8EC, 0xF2F8FF], 3),
+         "wood": blotch3d(STAND_WOOD, 33, 2.7, 2.1, 0.35, 0.22), "top": stand_top_brush(), "thread": thread_brush(), "paper": paper_brush(), "roll": fill3d(0xD8C8A2), "soot": blotch3d(KILN_DARK, 29, 0.7, 2.0, 0.3, 0.2), "gem": gem_brush(0xE4E4EE)}
+    entity_model("assembly_stand", [p.epart() for p in assembly_stand_parts()], {"assembly_stand": Skin(d)}, 512, 512)
+
+
+def thread_reel_parts():
+    """Нитевод: латунная лапа на грани сундука, точёная ножка, на ней в вилке катушка нити; над ней кольцо-глазок,
+    через который нить уходит к соседу. Модель стоит на полу (смотрит вверх), по грани её поворачивает рендерер."""
+    foot = GP("foot", (0, 0, 0), turned([(0.02, 5.4), (0.9, 5.4), (1.6, 4.4), (2.2, 2.6)], "trim", 0, 0, n=7) + turned([(0.6, 5.75), (1.15, 5.75)], "wood", 0, 0, n=7)
+              + turned([(2.1, 1.7), (3.4, 1.35), (4.2, 1.8)], "wood", 0, 0, n=4))
+    fork = [b for s in (-1, 1) for b in (gbox((min(s * 3.3, s * 4.2), 4.3, -1.0), (max(s * 3.3, s * 4.2), 8.6, 1.0), "trim"), gbox((min(s * 3.15, s * 4.35), 6.6, -1.3), (max(s * 3.15, s * 4.35), 8.9, 1.3), "trim"))]
+    fork += [gbox((-4.0, 3.9, -1.1), (4.0, 5.0, 1.1), "trim"), gbox((-3.0, 3.6, -1.35), (3.0, 4.5, 1.35), "trim")]
+    wind = [b for x0, x1, r in ((-2.5, -1.4, 1.9), (-1.5, 1.5, 2.25), (1.4, 2.5, 1.9)) for b in disc_x(x0, x1, 7.8, 0, r, "thread", 5)]
+    cheeks = [b for s in (-1, 1) for b in disc_x(*sorted((s * 2.4, s * 3.1)), 7.8, 0, 2.9, "wood", 6)] + disc_x(-4.7, 4.7, 7.8, 0, 0.75, "trim", 3)
+    bob = GP("bobbin", (0, 7.8, 0), cheeks, children=[GP("thread", (0, 7.8, 0), wind)])
+    # глазок: дужка из звеньев, внутри пусто — нить проходит насквозь
+    eye = []
+    for i in range(10):
+        a = 36 * i
+        t = math.radians(a)
+        x, y = 1.75 * math.sin(t), 12.6 + 1.75 * math.cos(t)
+        eye.append(GP(f"eye_{i}", (x, y, 0), [gbox((x - 0.62, y - 0.36, -0.5), (x + 0.62, y + 0.36, 0.5), "trim")], rot=(0, 0, a)))
+    neck = [gbox((s * 3.75 - 0.42, 8.7, -0.55), (s * 3.75 + 0.42, 9.9, 0.55), "trim") for s in (-1, 1)]
+    arch = rod_xy("arch", [(-3.75, 9.6), (-3.1, 10.5), (-1.9, 10.95), (0, 11.05), (1.9, 10.95), (3.1, 10.5), (3.75, 9.6)], 0.8, 1.0, "trim", cz=0)
+    return [GP("root", (0, 0, 0), children=[foot, GP("fork", (0, 4, 0), fork + neck, children=arch + eye), bob])]
+
+
+def thread_reel():
+    d = {"*": flat_metal(MACHINE_BRASS, 3), "trim": flat_metal(MACHINE_BRASS, 3), "wood": blotch3d(STAND_WOOD, 33, 2.7, 1.4, 0.35, 0.22), "thread": layered(fill3d(0xC9D6F2), body_brush(
+        lambda X, Y, Z, rgb: rgb * (0.88 + 0.12 * np.sin(X * 6.5 + 0.7 * np.arctan2(Y - 7.8, Z)))[..., None]))}
+    entity_model("thread_reel", [p.epart() for p in thread_reel_parts()], {"thread_reel": Skin(d)}, 128, 128)
+
+
+# ---------- п. 4.134: Рудный зов ----------
+def menhir(i, a, r, segs, w0, w1, d0, d1, role, cz=MACHINE_CZ):
+    """Камень-зов: каменный зуб из segs звеньев, каждое следующее склоняется к колодцу; широкая подушка лица,
+    скруглённые рёбра, латунный поясок. segs — [(высота звена, наклон к предыдущему)]. Лицо −z смотрит от оси."""
+    t = math.radians(a)
+    px, pz = r * math.sin(t), cz - r * math.cos(t)
+    total = sum(h for h, _ in segs)
+    y, at, first, last = 5.0, 0.0, None, None
+    for k, (h, lean) in enumerate(segs):
+        b = []
+        n = 3
+        for j in range(n):
+            u = (at + h * j / n) / total
+            k0 = (1 - u) ** 0.7 if k == len(segs) - 1 and j == n - 1 else 1
+            w, d = w0 + (w1 - w0) * u, d0 + (d1 - d0) * u
+            if k == len(segs) - 1 and j == n - 1:
+                w, d = w * 0.72, d * 0.8
+            y0, y1, e = y + h * j / n - 0.06, y + h * (j + 1) / n + 0.05, 0.013 * ((j + k) % 2)
+            b += [gbox((px - w + e, y0, pz - d * 0.62), (px + w - e, y1, pz + d * 0.62), role), gbox((px - w * 0.8, y0 + e, pz - d * 0.88), (px + w * 0.8, y1 - e, pz + d * 0.88), role),
+                  gbox((px - w * 0.55, y0 + 2 * e, pz - d), (px + w * 0.55, y1 - 2 * e, pz + d), role)]
+        if k == 1:
+            u = at / total
+            w, d = w0 + (w1 - w0) * u, d0 + (d1 - d0) * u
+            b += [gbox((px - w - 0.35, y - 0.7, pz - d * 0.7), (px + w + 0.35, y + 0.75, pz + d * 0.7), "trim"), gbox((px - w * 0.82, y - 0.72, pz - d - 0.35), (px + w * 0.82, y + 0.77, pz + d + 0.35), "trim")]
+        bone = GP(f"menhir_{i}_{k}", (px, y, pz), b, rot=(-lean, -a if k == 0 else 0, 0))
+        if last is None:
+            first = bone
+        else:
+            last.children.append(bone)
+        last = bone
+        y += h
+        at += h
+    return first, (px, pz)
+
+
+def ore_caller_parts():
+    """Рудный зов: круглый помост, посередине глубокий колодец; вокруг три камня-зова склонились к нему, над колодцем
+    висит в воздухе огромный отвес с кристаллом, вокруг него плывут пять камешков. Спереди лоток, справа чаша для образца."""
+    cz = MACHINE_CZ
+    grey, pale = ["st_a", "st_b", "st_c"], ["gr_a", "gr_b"]
+    # помост — кольцо, а не диск: у колодца настоящая глубина
+    base = GP("p_base", (0, 0, cz), disc_y(0, cz, 11.6, 0.02, 0.9, "dark"),
+              children=ring_stones("plinth", 23.2, 0.0, 4.2, 4.6, grey, n=18, phase=0.5) + ring_stones("band", 22.3, 4.1, 4.95, 1.2, ["trim"], n=18, pillow=0, gap=-0.02)
+              + ring_stones("floor", 21.3, 0.1, 4.9, 6.6, pale, n=18, pillow=0, gap=0.08))
+    shaft = ring_stones("shaft", 12.6, 0.6, 12.0, 2.2, ["dark", "soot"], n=15, pillow=0, gap=-0.05)
+    curb = ring_stones("curb", 14.9, 4.8, 12.6, 3.9, ["st_b", "st_c", "st_a"], n=15, phase=0.5, cap="lip")
+    ring = ring_stones("collar", 15.6, 8.6, 9.8, 1.2, ["trim"], n=15, phase=0.5, pillow=0, gap=-0.02)
+    well = GP("p_well", (0, 5, cz), disc_y(0, cz, 10.9, 0.8, 1.6, "deep"), children=shaft + curb + ring)
+    # лоток: каменный язык от края колодца к сундуку
+    slide = GP("slide", (0, 9.6, -2), [gbox((-4.2, 8.7, -7.0), (4.2, 9.7, 4.0), "gr_a"), gbox((-4.9, 9.0, -6.8), (-4.0, 10.7, 4.0), "st_c"), gbox((4.0, 9.0, -6.8), (4.9, 10.7, 4.0), "st_c"), gbox((-4.4, 8.9, -7.5), (4.4, 10.1, -6.8), "trim")], rot=(-15, 0, 0))
+    tray = GP("p_tray", (0, 4, -3), [gbox((-5.4, 0.0, -7.0), (5.4, 4.6, 1.6), "st_b"), gbox((-4.6, 4.5, -6.3), (4.6, 7.4, 1.6), "st_c")], children=[slide])
+    stones = []
+    for i, (a, segs, w0, w1, d0, d1) in enumerate(((180, [(11, 3), (11, 5), (10, 6), (9, 7)], 5.6, 2.9, 3.0, 1.7), (106, [(10, 4), (9.5, 7), (8.5, 8)], 4.6, 2.5, 2.6, 1.5), (-106, [(10, 4), (8.5, 8), (7, 8)], 4.6, 2.5, 2.6, 1.5))):
+        first, (px, pz) = menhir(i, a, 17.6, segs, w0, w1, d0, d1, "men")
+        # знаки: у заднего — на обращённой к колодцу стороне, у боковых — на обеих
+        for k, (bone, mark) in enumerate(((first.children[0], i), (first, i + 3))):
+            y = bone.pivot[1] + 5.2
+            d = d0 + (d1 - d0) * (0.5 if k == 0 else 0.15)
+            size = 4.4 if k == 0 else 5.0
+            bone.children.append(GP(f"mark_{mark}", (px, y, pz), [gbox((px - size / 2, y - size / 2, pz - d - 0.06), (px + size / 2, y + size / 2, pz - d - 0.01), f"rune_{mark}"),
+                                                                 gbox((px - size / 2, y - size / 2, pz + d + 0.01), (px + size / 2, y + size / 2, pz + d + 0.06), f"runb_{mark}")], floating=True))
+        stones.append(GP(f"p_menhir_{i}", (px, 5, pz), children=[first]))
+    # отвес: кристалл-волчок в латунной оправе
+    gem = GP("crystal", (0, 34, cz), turned([(26.6, 0.5), (28.4, 1.9), (30.6, 3.4), (33.0, 4.7), (35.4, 5.4), (37.4, 5.3)], "core", n=3) + turned([(39.2, 4.9), (40.8, 3.9)], "core", n=3), floating=True)
+    cap = turned([(37.2, 5.9), (38.0, 6.2), (39.3, 5.9)], "trim", n=5) + turned([(40.6, 4.4), (41.6, 4.7), (42.8, 3.9), (43.8, 2.4), (45.0, 1.5)], "trim", n=5) + sphere(0, 46.3, cz, 1.7, "trim")
+    orbit = GP("orbit", (0, 38, cz), children=ring_stones("moon", 9.9, 36.6, 39.6, 2.3, ["st_c", "st_b", "st_a"], spans=[(72 * i + 20, 22 + 5 * (i % 2)) for i in range(5)], pillow=0.5))
+    bob = GP("p_bob", (0, 36, cz), children=[GP("bob", (0, 36, cz), cap, children=[gem]), orbit])
+    # чаша образца: каменный пень с латунным блюдцем
+    sx, sz = 18.8, -3.2
+    dish = GP("p_sample", (sx, 0, sz), turned([(0.0, 3.9), (1.6, 3.7), (3.0, 2.9), (6.4, 2.6), (8.0, 3.3)], "st_c", sx, sz, n=5) + turned([(7.9, 4.0), (8.8, 4.4), (9.7, 4.2)], "trim", sx, sz, n=5) + turned([(9.6, 3.3), (9.85, 3.3)], "soot", sx, sz, n=5))
+    return [GP("root", (0, 0, 0), children=[base, well, tray, dish, bob, essence_orb(-19.4, -3.4)] + stones)]
+
+
+def rune_back(i):
+    """Тот же знак на обратной стороне пластины."""
+    def brush(face, t, g, x, y, w, h, rnd):
+        if face != "back":
+            return
+        K = t.k
+        U, V = np.meshgrid((np.arange(w * K) + 0.5) / (w * K) * 2 - 1, 1 - (np.arange(h * K) + 0.5) / (h * K) * 2)
+        for j, k in zip(*np.nonzero(gate_rune(i, U * 1.12, V * 1.12))):
+            t.fput(x * K + k, y * K + j, 0xF4F4FA)
+    return brush
+
+
+def ore_caller():
+    lit = lambda X, Y, Z: 0.94 + 0.003 * Y
+    st = lambda tone, sd: blotch3d(MILL_STONE, sd, tone, 2.4, 0.3, 0.26, lit)
+
+    def deep(X, Y, Z, rgb):   # дно: воронка из тёмного в тёмно-зелёное
+        r, a = np.hypot(X, Z - MACHINE_CZ), np.arctan2(X, Z - MACHINE_CZ)
+        f = np.clip((0.5 + 0.5 * np.sin(2 * a - 0.75 * r) - 0.55) / 0.4, 0, 1) * np.clip((11 - r) / 5, 0, 1)
+        return np.array([14.0, 20.0, 24.0]) + np.array([34.0, 66.0, 38.0]) * f[..., None]
+
+    def men(X, Y, Z, rgb):   # мох снизу, светлее к вершине; продольные выветренные борозды
+        g = np.clip((13 - Y) / 6 + 0.5 * _waves(83, 2.3)(X, Y, Z), 0, 1)[..., None]
+        rgb = rgb * (0.86 + 0.005 * Y)[..., None]
+        moss = np.array([96.0, 128.0, 74.0]) * (0.86 + 0.18 * _waves(87, 0.9)(X, Y, Z))[..., None]
+        return rgb * (1 - 0.7 * g) + moss * 0.7 * g
+
+    def core(X, Y, Z, rgb):   # кристалл: гранями светлее, к острию ярче
+        a = np.arctan2(X, Z - MACHINE_CZ)
+        k = 0.72 + 0.2 * np.abs(np.sin(2.5 * a + 0.12 * (Y - 26))) + 0.12 * np.clip((33 - Y) / 6, 0, 1)
+        return np.array([246.0, 252.0, 242.0]) * k[..., None]
+
+    def shine(face, t, g, x, y, w, h, rnd):   # отметка «светится»: запечённая тень на кристалл не ложится
+        for j in range(h * g.k):
+            for i in range(w * g.k):
+                g.fput(x * g.k + i, y * g.k + j, 0xFFFFFF)
+    d = {"*": st(2.8, 1), "st_a": st(2.6, 3), "st_b": st(3.0, 7), "st_c": st(3.35, 11), "lip": st(3.9, 13), "dark": st(0.7, 17), "gr_a": blotch3d(MILL_GRANITE, 21, 2.5, 2.2, 0.4, 0.3),
+         "gr_b": blotch3d(MILL_GRANITE, 23, 2.8, 2.2, 0.35, 0.25), "trim": flat_metal(MACHINE_BRASS, 3), "soot": blotch3d(KILN_DARK, 29, 0.7, 2.0, 0.3, 0.2), "gem": gem_brush(0xE4E4EE),
+         "deep": layered(fill3d(0x101820), body_brush(deep)), "men": layered(blotch3d(MILL_STONE, 91, 3.1, 2.8, 0.42, 0.3), body_brush(men)), "core": layered(fill3d(0xE8F0E4), body_brush(core), shine),
+         **machine_runes(), **{f"runb_{i}": rune_back(i) for i in range(6)}}
+    entity_model("ore_caller", [p.epart() for p in ore_caller_parts()], {"ore_caller": Skin(d)}, 512, 512)
 
 
 def scale(k):

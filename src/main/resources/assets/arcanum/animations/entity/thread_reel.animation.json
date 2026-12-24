@@ -1,0 +1,75 @@
+{
+ "format_version": "1.8.0",
+ "animations": {
+  "animation.thread_reel.idle": {
+   "animation_length": 2.0,
+   "bones": {
+    "root": {
+     "position": {
+      "0.00": {
+       "vector": [
+        0,
+        0,
+        0
+       ],
+       "easing": "easeInOutSine"
+      }
+     }
+    }
+   },
+   "loop": true
+  },
+  "animation.thread_reel.ambient": {
+   "animation_length": 2.0,
+   "bones": {
+    "root": {
+     "position": {
+      "0.00": {
+       "vector": [
+        0,
+        0,
+        0
+       ],
+       "easing": "easeInOutSine"
+      }
+     }
+    }
+   },
+   "loop": true
+  },
+  "animation.thread_reel.hurt": {
+   "animation_length": 0.3,
+   "bones": {
+    "root": {
+     "position": {
+      "0.00": {
+       "vector": [
+        0,
+        0,
+        0
+       ],
+       "easing": "easeInOutSine"
+      }
+     }
+    }
+   }
+  },
+  "animation.thread_reel.death": {
+   "animation_length": 1.0,
+   "bones": {
+    "root": {
+     "position": {
+      "0.00": {
+       "vector": [
+        0,
+        0,
+        0
+       ],
+       "easing": "easeInOutSine"
+      }
+     }
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,19 @@
+{
+  "kind": "bring",
+  "target": "minecraft:dispenser",
+  "count": 4,
+  "weight": 8,
+  "renown": 2,
+  "research": "arcanum:machines/assembly_stand",
+  "rewards": [
+    {
+      "id": "minecraft:emerald",
+      "count": 9
+    },
+    {
+      "id": "arcanum:insight_dust",
+      "count": 2
+    }
+  ],
+  "theory": 2
+}

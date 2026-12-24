@@ -79,6 +79,21 @@ public final class ClientSetup {
                         .toArray(net.minecraft.world.level.block.Block[]::new));
     }
 
+    /** На записанном чертеже — маленький образ того, что по нему выйдет (п. 4.133). */
+    @SubscribeEvent
+    static void onItemDecorations(net.neoforged.neoforge.client.event.RegisterItemDecorationsEvent event) {
+        event.register(Reg.BLUEPRINT.get(), (g, font, stack, x, y) -> {
+            var print = arcanum.machine.BlueprintItem.of(stack);
+            if (print == null) return false;
+            g.pose().pushPose();
+            g.pose().translate(x + 6.5f, y + 6f, 60);
+            g.pose().scale(0.6f, 0.6f, 0.6f);
+            g.renderFakeItem(print.result(), 0, 0);
+            g.pose().popPose();
+            return false;
+        });
+    }
+
     @SubscribeEvent
     static void onItemColors(RegisterColorHandlersEvent.Item event) {
         event.register((stack, tintIndex) -> {
@@ -259,6 +274,9 @@ public final class ClientSetup {
         event.registerBlockEntityRenderer(Reg.GATE_BE.get(), ctx -> new GateRenderer());
         event.registerBlockEntityRenderer(Reg.MILLSTONES_BE.get(), ctx -> new MachineRenderer().as());
         event.registerBlockEntityRenderer(Reg.ETHER_FURNACE_BE.get(), ctx -> new MachineRenderer().as());
+        event.registerBlockEntityRenderer(Reg.ASSEMBLY_STAND_BE.get(), ctx -> new MachineRenderer().as());
+        event.registerBlockEntityRenderer(Reg.ORE_CALLER_BE.get(), ctx -> new MachineRenderer().as());
+        event.registerBlockEntityRenderer(Reg.THREAD_REEL_BE.get(), ctx -> new ThreadReelRenderer());
         event.registerBlockEntityRenderer(Reg.PEDESTAL_BE.get(), PedestalRenderer::new);
         event.registerBlockEntityRenderer(Reg.LOCK_PEDESTAL_BE.get(), LockPedestalRenderer::new);
     }
@@ -272,6 +290,7 @@ public final class ClientSetup {
         event.register(Reg.ACCESSORY_MENU.get(), AccessoryScreen::new);
         event.register(Reg.RUNIC_MENU.get(), RunicWorkbenchScreen::new);
         event.register(Reg.MACHINE_MENU.get(), MachineScreen::new);
+        event.register(Reg.BLUEPRINT_MENU.get(), BlueprintScreen::new);
         event.register(Reg.SEAL_MENU.get(), SealScreen::new);
         event.register(Reg.FOCUS_FORGE_MENU.get(), FocusForgeScreen::new);
         event.register(Reg.SIGIL_TABLE_MENU.get(), SigilTableScreen::new);
@@ -300,6 +319,8 @@ public final class ClientSetup {
             // Кулон уз (п. 4.121): 0 — пуст, 0.5 — потускнел, 1 — полон; цвет камня — по зверю
             ItemProperties.register(Reg.BOND_CHARM.get(), ArcanumMod.rl("charm"), (stack, level, entity, seed) ->
                     arcanum.familiar.BondCharmItem.kind(stack) == null ? 0f : arcanum.familiar.BondCharmItem.faded(stack) ? 0.5f : 1f);
+            // Чертёж (п. 4.133): записанный лист не похож на чистый
+            ItemProperties.register(Reg.BLUEPRINT.get(), ArcanumMod.rl("written"), (stack, level, entity, seed) -> arcanum.machine.BlueprintItem.of(stack) == null ? 0f : 1f);
             // Банка в инвентаре показывает уровень содержимого: ступень 0–8, как у блока.
             ItemProperties.register(Reg.ESSENCE_JAR_ITEM.get(), ArcanumMod.rl("fill"),
                     (stack, level, entity, seed) -> arcanum.logistics.EssenceJarItem.fillStep(stack));
