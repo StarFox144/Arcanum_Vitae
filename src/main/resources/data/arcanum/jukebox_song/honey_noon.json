@@ -1,0 +1,8 @@
+{
+  "sound_event": "arcanum:music_disc.honey_noon",
+  "description": {
+    "translate": "jukebox_song.arcanum.honey_noon"
+  },
+  "length_in_seconds": 159.3,
+  "comparator_output": 3
+}

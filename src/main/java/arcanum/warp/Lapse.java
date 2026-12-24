@@ -72,6 +72,7 @@ public final class Lapse {
         player.teleportTo(sleep, at.getX() + 0.5, at.getY() + 1, at.getZ() + 0.5, Set.of(), player.getYRot(), 0f);
         player.displayClientMessage(Component.translatable("warp.arcanum.event.lapse").withStyle(ChatFormatting.DARK_PURPLE), false);
         arcanum.research.ResearchLogic.grant(player, RESEARCH);
+        arcanum.core.Milestones.award(player, "lapse");
         sleep.playSound(null, at, SoundEvents.AMBIENT_SOUL_SAND_VALLEY_MOOD.value(), SoundSource.AMBIENT, 1f, 0.6f);
         return true;
     }

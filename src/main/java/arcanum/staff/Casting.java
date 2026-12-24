@@ -153,6 +153,8 @@ public final class Casting {
         }
         player.level().playSound(null, player.blockPosition(), arcanum.core.Reg.sfx("staff.cast"), net.minecraft.sounds.SoundSource.PLAYERS, 0.5f, 0.9f + player.getRandom().nextFloat() * 0.2f);
         castFx(player, staff, true);
+        arcanum.core.Milestones.award(player, "first_cast");
+        if (data.shaft().equals(StaffParts.Shaft.WEAVER.id)) arcanum.core.Milestones.award(player, "weaver_staff");
         return true;
     }
 

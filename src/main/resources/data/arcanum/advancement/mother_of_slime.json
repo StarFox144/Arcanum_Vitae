@@ -1,0 +1,23 @@
+{
+  "parent": "arcanum:slime_daughter",
+  "display": {
+    "icon": {
+      "id": "arcanum:corruption_core"
+    },
+    "title": {
+      "translate": "advancements.arcanum.mother_of_slime.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.mother_of_slime.description"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "rewards": {
+    "experience": 50
+  }
+}

@@ -1,0 +1,70 @@
+{
+  "parent": "arcanum:world_weaver",
+  "display": {
+    "icon": {
+      "id": "arcanum:needle_rapier"
+    },
+    "title": {
+      "translate": "advancements.arcanum.trophies.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.trophies.description"
+    },
+    "frame": "challenge"
+  },
+  "criteria": {
+    "threshold_spear": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "arcanum:threshold_spear"
+          }
+        ]
+      }
+    },
+    "swarm_scepter": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "arcanum:swarm_scepter"
+          }
+        ]
+      }
+    },
+    "jelly_whip": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "arcanum:jelly_whip"
+          }
+        ]
+      }
+    },
+    "toll_flail": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "arcanum:toll_flail"
+          }
+        ]
+      }
+    },
+    "needle_rapier": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "arcanum:needle_rapier"
+          }
+        ]
+      }
+    }
+  },
+  "rewards": {
+    "experience": 100
+  }
+}

@@ -363,6 +363,7 @@ public final class Gates {
         there.playSound(null, pos.x, pos.y, pos.z, Reg.sfx("block.gate.travel"), SoundSource.BLOCKS, 0.9f, 1f);
         for (int i = 0; i < riders.size(); i++) {
             ServerPlayer p = riders.get(i);
+            arcanum.core.Milestones.award(p, "gate_travel");
             p.displayClientMessage(title(out.gateName(), out.getBlockPos()).copy().withStyle(s -> s.withColor(out.color())), true);
             for (Familiar f : pets.get(i)) Familiars.catchUp(f.beast(), p, f.beast() instanceof arcanum.mob.VoidRay || f.beast() instanceof arcanum.mob.EtherMoth);
         }

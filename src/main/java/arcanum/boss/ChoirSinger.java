@@ -1268,6 +1268,7 @@ public class ChoirSinger extends Monster implements ArenaBoss, Echo, BossStage.S
             for (Player p : level.getEntitiesOfClass(Player.class, new AABB(home()).inflate(40))) {
                 if (!(p instanceof ServerPlayer sp)) continue;
                 ResearchLogic.grant(sp, VOICES);
+                arcanum.core.Milestones.award(sp, "choir_voice");
                 sp.displayClientMessage(Component.translatable("message.arcanum.voice_defeated", getDisplayName()), false);
             }
             return;
@@ -1286,6 +1287,7 @@ public class ChoirSinger extends Monster implements ArenaBoss, Echo, BossStage.S
         for (Player p : level.getEntitiesOfClass(Player.class, new AABB(home()).inflate(48))) {
             if (!(p instanceof ServerPlayer sp)) continue;
             ResearchLogic.grant(sp, RESEARCH);
+            arcanum.core.Milestones.award(sp, "silent_choir");
             sp.displayClientMessage(Component.translatable("message.arcanum.choir_defeated"), false);
             Warp.bossReward(sp, arcanum.warp.logic.WarpMath.BOSS_PERMANENT_TIER4, arcanum.warp.logic.WarpMath.BOSS_FORBIDDEN_TIER4);
         }

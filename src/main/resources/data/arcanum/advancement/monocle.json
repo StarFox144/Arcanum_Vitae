@@ -1,0 +1,26 @@
+{
+  "parent": "arcanum:root",
+  "display": {
+    "icon": {
+      "id": "arcanum:monocle"
+    },
+    "title": {
+      "translate": "advancements.arcanum.monocle.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.monocle.description"
+    }
+  },
+  "criteria": {
+    "monocle": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "arcanum:monocle"
+          }
+        ]
+      }
+    }
+  }
+}

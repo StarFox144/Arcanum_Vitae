@@ -1,0 +1,27 @@
+{
+  "parent": "arcanum:ether_steel",
+  "display": {
+    "icon": {
+      "id": "arcanum:void_matter_ingot"
+    },
+    "title": {
+      "translate": "advancements.arcanum.void_matter.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.void_matter.description"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "void_matter_ingot": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "arcanum:void_matter_ingot"
+          }
+        ]
+      }
+    }
+  }
+}

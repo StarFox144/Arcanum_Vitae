@@ -1,0 +1,23 @@
+{
+  "parent": "arcanum:errand",
+  "display": {
+    "icon": {
+      "id": "arcanum:forbidden_scroll"
+    },
+    "title": {
+      "translate": "advancements.arcanum.renown.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.renown.description"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "rewards": {
+    "experience": 50
+  }
+}

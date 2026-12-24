@@ -1,0 +1,23 @@
+{
+  "parent": "arcanum:adept",
+  "display": {
+    "icon": {
+      "id": "arcanum:star_chart"
+    },
+    "title": {
+      "translate": "advancements.arcanum.master.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.master.description"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "rewards": {
+    "experience": 100
+  }
+}

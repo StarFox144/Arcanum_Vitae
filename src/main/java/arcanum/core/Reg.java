@@ -137,6 +137,23 @@ public final class Reg {
             () -> net.minecraft.sounds.SoundEvent.createVariableRangeEvent(ArcanumMod.rl("music.world_weaver")));
     public static final DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> MUSIC_HIVE = SOUNDS.register("music.hive_queen",
             () -> net.minecraft.sounds.SoundEvent.createVariableRangeEvent(ArcanumMod.rl("music.hive_queen")));
+    /** Музыка краёв (п. 4.127) — её называют биомы. */
+    static {
+        for (String s : java.util.List.of("honey_forest", "underside_isles", "underside_spires", "underside_ash"))
+            SOUNDS.register("music." + s, () -> net.minecraft.sounds.SoundEvent.createVariableRangeEvent(ArcanumMod.rl("music." + s)));
+    }
+
+    /** Пластинки (п. 4.127): что играет — data/arcanum/jukebox_song, пишет tools/GenAdvancements.py. */
+    public static final java.util.Map<String, DeferredItem<Item>> DISCS = new java.util.LinkedHashMap<>();
+
+    static {
+        for (String s : java.util.List.of("honey_noon", "under_the_roots", "singing_spires", "ash_remembers", "wanderer_song")) {
+            SOUNDS.register("music_disc." + s, () -> net.minecraft.sounds.SoundEvent.createVariableRangeEvent(ArcanumMod.rl("music_disc." + s)));
+            DISCS.put(s, ITEMS.registerSimpleItem("music_disc_" + s, new Item.Properties().stacksTo(1).rarity(net.minecraft.world.item.Rarity.RARE)
+                    .jukeboxPlayable(net.minecraft.resources.ResourceKey.create(Registries.JUKEBOX_SONG, ArcanumMod.rl(s)))));
+        }
+    }
+
     /** Свои звуки (веха «Арт», п. 4.39): синтез — tools/GenSounds.py, файлы и субтитры — sounds.json. */
     public static final java.util.Map<String, DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent>> SFX =
             new java.util.LinkedHashMap<>();
@@ -1952,6 +1969,7 @@ public final class Reg {
                 out.accept(THROWING_FLASK.get());
                 FLASKS.values().forEach(i -> out.accept(i.get()));
                 DISHES.values().forEach(i -> out.accept(i.get()));
+                DISCS.values().forEach(i -> out.accept(i.get()));
                 out.accept(HONEY_CAKE_ITEM.get());
                 out.accept(MAGE_LAMP_ITEM.get());
                 out.accept(ARCANE_SHINGLES_ITEM.get());

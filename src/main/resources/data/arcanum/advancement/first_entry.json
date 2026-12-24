@@ -1,0 +1,19 @@
+{
+  "parent": "arcanum:monocle",
+  "display": {
+    "icon": {
+      "id": "arcanum:journal"
+    },
+    "title": {
+      "translate": "advancements.arcanum.first_entry.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.first_entry.description"
+    }
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

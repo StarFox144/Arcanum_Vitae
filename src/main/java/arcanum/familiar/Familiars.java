@@ -146,6 +146,8 @@ public final class Familiars {
             hearts(level, mob, 9);
         }
         p.displayClientMessage(Component.translatable("message.arcanum.familiar.tamed", mob.getDisplayName()), true);
+        arcanum.core.Milestones.award(p, "tame");
+        arcanum.core.Milestones.step(p, "all_beasts", f.familiarKind().id);
     }
 
     private static void feed(Familiar f, boolean time) {

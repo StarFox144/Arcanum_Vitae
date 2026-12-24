@@ -476,6 +476,283 @@ def hive_music():
 
 # ---------- Звуки мобов (моно: позиционные звуки Minecraft должны быть моно) ----------
 
+
+# ---------- Спокойная музыка краёв и пластинки (п. 4.127) ----------
+
+class Score:
+    """Стереопартитура: ноты кладутся по времени в секундах, в конце — эхо и зал."""
+
+    def __init__(self, seconds, seed):
+        self.n = int(seconds * SR)
+        self.out = np.zeros((self.n, 2))
+        self.rng = np.random.default_rng(seed)
+        self.seed = seed
+        self.cache = {}
+
+    def put(self, x, at, amp, pan=0.5):
+        s = int(at * SR)
+        end = min(self.n, s + len(x))
+        if 0 <= s < end:
+            self.out[s:end, 0] += x[:end - s] * amp * np.sqrt(1 - pan) * 1.41
+            self.out[s:end, 1] += x[:end - s] * amp * np.sqrt(pan) * 1.41
+
+    def play(self, inst, note, at, amp, pan=0.5, *args):
+        """Нота инструмента: одинаковые берутся готовыми, громкость и время чуть «дышат», как у живой руки."""
+        key = (inst.__name__, note, args)
+        if key not in self.cache:
+            self.cache[key] = inst(midi(note), self.rng, *args)
+        self.put(self.cache[key], at + self.rng.normal(0, 0.006), amp * self.rng.uniform(0.86, 1.06), pan)
+
+    def finish(self, room, wet, echo=None, peak=0.55, fade=5.0):
+        if echo:                                          # эхо: каждое следующее тише и с другой стороны
+            step, gain, times = echo
+            d, dry = int(step * SR), self.out.copy()
+            for k in range(1, times + 1):
+                self.out[k * d:] += dry[:self.n - k * d, ::-1 if k % 2 else 1] * gain ** k
+        for side in (0, 1):
+            self.out[:, side] = reverb(self.out[:, side], room, wet, self.seed + 9 + side)
+        self.out *= smooth_env(self.n, int(1.5 * SR), int(fade * SR))[:, None]
+        return normalize(self.out, peak)
+
+
+def i_kalimba(f, rng):
+    t = tl(1.9)
+    return (np.sin(2 * np.pi * f * t) * np.exp(-t * 2.6) + 0.22 * np.sin(2 * np.pi * f * 2.0 * t) * np.exp(-t * 5) + 0.12 * np.sin(2 * np.pi * f * 5.4 * t) * np.exp(-t * 26)) * smooth_env(len(t), 60, 800)
+
+
+def i_harp(f, rng, dur=2.4, bright=0.62):
+    return pluck(f, dur, rng, bright, 0.75) * smooth_env(int(dur * SR), 40, int(0.2 * SR))
+
+
+def i_flute(f, rng, dur):
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    vib = 0.006 * np.sin(2 * np.pi * 5.1 * t) * np.clip((t - 0.25) / 0.5, 0, 1)
+    ph = 2 * np.pi * np.cumsum(f * (1 + vib - 0.012 * np.exp(-t * 22))) / SR
+    air = band(noise(n, rng), f * 1.6, f * 5) * 0.035
+    return (np.sin(ph) + 0.26 * np.sin(2 * ph) + 0.10 * np.sin(3 * ph) + 0.03 * np.sin(4 * ph) + air) * smooth_env(n, int(0.07 * SR), int(min(0.35, dur * 0.4) * SR)) * (0.9 + 0.1 * np.sin(2 * np.pi * 5.1 * t))
+
+
+def i_glass(f, rng):
+    t = tl(4.2)
+    return sum(a * np.sin(2 * np.pi * f * r * t) * np.exp(-t * d) for r, a, d in ((1, 1, 1.1), (2.003, 0.30, 1.9), (3.01, 0.16, 3.2), (4.17, 0.07, 6))) * smooth_env(len(t), int(0.004 * SR), 4000)
+
+
+def i_bass(f, rng, dur):
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    return (np.sin(2 * np.pi * f * t) + 0.35 * np.sin(4 * np.pi * f * t) + 0.10 * np.sin(6 * np.pi * f * t)) * smooth_env(n, int(0.03 * SR), int(0.25 * SR)) * np.exp(-t * 0.7)
+
+
+def i_lute(f, rng):
+    return pluck(f, 1.3, rng, 0.8, 0.38) * smooth_env(int(1.3 * SR), 30, int(0.15 * SR))
+
+
+def i_drum(f, rng):
+    t = tl(0.5)
+    return np.sin(2 * np.pi * np.cumsum(f * (1 + 0.9 * np.exp(-t * 34))) / SR) * np.exp(-t * 9) + lowpass(noise(len(t), rng), 900) * np.exp(-t * 60) * 0.3
+
+
+def i_shake(f, rng):
+    n = int(0.09 * SR)
+    return band(noise(n, rng), 4500, 11000) * smooth_env(n, int(0.02 * SR), int(0.05 * SR))
+
+
+def tune(score, inst, scale, root, line, at, beat, amp, pan=0.5, held=False):
+    """Мелодия ступенями лада: (ступень или None — пауза, доли). held — инструменту нужна длина ноты."""
+    for deg, beats in line:
+        if deg is not None:
+            note = root + 12 * (deg // len(scale)) + scale[deg % len(scale)]
+            if held:
+                score.play(inst, note, at, amp, pan, round(beats * beat * 0.96, 3))
+            else:
+                score.play(inst, note, at, amp, pan)
+        at += beats * beat
+    return at
+
+
+MAJOR, LYDIAN, DORIAN, MIXO = (0, 2, 4, 5, 7, 9, 11), (0, 2, 4, 6, 7, 9, 11), (0, 2, 3, 5, 7, 9, 10), (0, 2, 4, 5, 7, 9, 10)
+AEOLIAN, PHRYGIAN = (0, 2, 3, 5, 7, 8, 10), (0, 1, 3, 5, 7, 8, 10)
+
+
+def honey_forest_music():
+    """Медовый лес: неспешный вальс в соль миксолидийском — калимба качает аккорд, арфа отвечает, флейта ведёт напев."""
+    beat = 60 / 84
+    bar, bars = beat * 3, 72
+    s = Score(bar * bars + 5, 41270)
+    G = 55
+    prog = [(0, (0, 4, 7, 11)), (5, (5, 9, 12, 16)), (10, (10, 14, 17, 21)), (0, (0, 4, 7, 14)), (9, (9, 12, 16, 19)), (5, (5, 9, 12, 16)), (2, (2, 5, 9, 14)), (0, (0, 4, 7, 12))]
+    prog[0] = (0, (0, 4, 7, 14))
+    a = [(4, 2), (5, 1), (4, 1), (2, 2), (1, 2), (2, 1), (4, 3), (5, 2), (7, 1), (6, 1), (5, 2), (4, 1), (2, 1), (1, 1), (0, 3)]
+    b = [(7, 2), (8, 1), (9, 2), (7, 1), (6, 1), (5, 1), (4, 1), (5, 3), (4, 2), (5, 1), (7, 2), (5, 1), (4, 1), (2, 1), (1, 1), (2, 3)]
+    waltz = ((0, 2, 1), (0, 1, 3), (0, 3, 2), (0, 2, 3))
+    for k in range(bars):
+        t0, (root, notes) = k * bar, prog[k % 8]
+        sect = k // 8                                       # 9 восьмитактов: вступление, А, А, Б, перерыв, А, Б, А, уход
+        if k % 2 == 0:
+            chord(s.out, [G - 12 + x for x in prog[k % 8][1][:3]], t0, bar * 2 + 3, 0.16, 5100 + k)
+        s.play(i_bass, G - 24 + root + (12 if root < 3 else 0), t0, 0.20, 0.5, round(bar * 0.95, 3))
+        if sect not in (4,):
+            for i, idx in enumerate(waltz[k % 4]):
+                s.play(i_kalimba, G + notes[idx], t0 + i * beat, 0.24 if i == 0 else 0.16, 0.38)
+                if (k + i) % 3 == 1:
+                    s.play(i_kalimba, G + 12 + notes[(idx + 1) % 4], t0 + (i + 0.5) * beat, 0.09, 0.62)
+        if sect in (0, 4, 8) or k % 8 == 7:                 # арфа разливается по аккорду
+            for i in range(6):
+                s.play(i_harp, G + notes[i % 4] + 12 * (i // 4), t0 + i * beat / 2, 0.15, 0.3 + 0.08 * i)
+        if sect in (2, 3, 6, 7):
+            s.play(i_shake, 60, t0 + beat, 0.045, 0.7)
+            s.play(i_shake, 60, t0 + 2 * beat, 0.03, 0.3)
+    for sect, line in ((1, a), (2, a), (3, b), (5, a), (6, b), (7, a)):
+        tune(s, i_flute, MIXO, G + 12, line, sect * 8 * bar, beat, 0.12 if sect != 2 else 0.10, 0.56, True)
+        if sect in (2, 7):                                  # второй голос терцией ниже
+            tune(s, i_flute, MIXO, G + 12, [(None if d is None else d - 2, n) for d, n in line], sect * 8 * bar, beat, 0.055, 0.34, True)
+        tune(s, i_glass, MIXO, G + 24, [(None, 2 * 3 + 2), (4, 1), (None, 5), (7, 1), (None, 5), (2, 1)], sect * 8 * bar, beat, 0.03, 0.8)
+    return s.finish(2.4, 0.26, (beat * 1.5, 0.16, 2))
+
+
+def isles_music():
+    """Острова Изнанки: ре лидийский без счёта — подушка дышит, стеклянные капли, далёкая флейта зовёт и не ждёт ответа."""
+    span = 9.0
+    prog = [(0, 7, 14, 18), (2, 9, 14, 18), (-3, 4, 12, 18), (-5, 2, 11, 18), (0, 7, 16, 21), (4, 11, 14, 19), (2, 9, 16, 18), (-5, 7, 11, 14)]
+    s = Score(span * 18 + 6, 41271)
+    D = 50
+    for k in range(18):
+        c = prog[k % 8]
+        chord(s.out, [D + x for x in c], k * span, span + 5.5, 0.30, 5200 + k)
+        s.play(i_bass, D - 12 + c[0], k * span + 0.4, 0.15, 0.5, 7.5)
+        r = s.rng
+        for i in range(int(r.integers(4, 8))):              # капли — только звуки аккорда, высоко
+            t = k * span + (i + r.random() * 0.7) * span / 7
+            s.play(i_glass, D + 24 + c[int(r.integers(1, 4))] - (12 if r.random() < 0.4 else 0), t, 0.045 + 0.03 * r.random(), 0.15 + 0.7 * r.random())
+        if k % 3 == 1:
+            for i, x in enumerate((c[0], c[1], c[2], c[3], c[2] + 12)):
+                s.play(i_harp, D + 12 + x, k * span + 2 + i * 0.42, 0.11, 0.25 + 0.12 * i, 3.2, 0.5)
+    calls = ([(4, 1.5), (7, 1), (6, 3.5)], [(8, 1.5), (7, 0.75), (4, 0.75), (5, 4)], [(2, 1), (4, 1), (7, 4)], [(9, 2), (8, 1), (6, 1), (7, 4)])
+    for i, k in enumerate((2, 5, 8, 11, 14)):
+        tune(s, i_flute, LYDIAN, D + 12, calls[i % 4], k * span + 1.0, 0.95, 0.075, 0.42 + 0.16 * (i % 2), True)
+    return s.finish(4.2, 0.42, (0.62, 0.32, 3))
+
+
+def spires_music():
+    """Кристальные шпили: ми эолийский, стекло перекликается фигурой из семи нот на фоне четырёх — узор всё время новый."""
+    beat = 60 / 72 / 2
+    bars = 34
+    bar = beat * 8
+    s = Score(bar * bars + 6, 41272)
+    E = 52
+    prog = [(0, (0, 7, 12, 15)), (-4, (-4, 3, 8, 15)), (3, (3, 10, 15, 19)), (-2, (-2, 5, 10, 14))]
+    figure = (0, 4, 7, 9, 7, 4, 2)                         # ступени: семь нот против восьми долей
+    penta = (0, 3, 5, 7, 10)
+    for k in range(bars):
+        root, c = prog[k // 2 % 4]
+        if k % 2 == 0:
+            chord(s.out, [E + x for x in c[:3]], k * bar, bar * 2 + 4, 0.22, 5300 + k)
+            s.play(i_bass, E - 12 + root, k * bar, 0.15, 0.5, round(bar * 1.8, 3))
+        loud = 0.35 + 0.65 * np.sin(np.pi * k / bars) ** 0.8
+        for i in range(8):
+            j = k * 8 + i
+            d = figure[j % 7]
+            if (j * 5) % 11 in (3, 8) and k % 8 < 6:
+                continue
+            note = E + 12 + 12 * (d // 5) + penta[d % 5]
+            s.play(i_glass, note, (j) * beat, 0.085 * loud, 0.5 + 0.35 * np.sin(j * 0.45))
+        if k % 4 == 3:
+            for i, x in enumerate(c):
+                s.play(i_glass, E + 24 + x, k * bar + i * beat * 1.5, 0.05, 0.2 + 0.2 * i)
+    line = [(4, 4), (6, 2), (7, 2), (4, 8), (3, 4), (2, 2), (4, 2), (2, 8)]
+    for k in (8, 16, 24):
+        tune(s, i_flute, AEOLIAN, E + 12, line, k * bar, beat, 0.075, 0.5, True)
+    return s.finish(3.6, 0.38, (beat * 3, 0.36, 3))
+
+
+def ash_music():
+    """Пепельная пустошь: до фригийский, гул земли, редкий барабан, лютня вспоминает марш и забывает конец."""
+    beat = 60 / 54
+    bar, bars = beat * 4, 30
+    s = Score(bar * bars + 6, 41273)
+    C = 48
+    prog = [(0, (0, 7, 12)), (1, (1, 8, 13)), (0, (0, 7, 15)), (-4, (-4, 3, 8)), (-2, (-2, 5, 10)), (1, (1, 5, 8))]
+    n = s.n
+    tt = np.arange(n) / SR
+    wind = band(noise(n, s.rng), 180, 900) * (0.4 + 0.35 * np.sin(2 * np.pi * tt / 23) + 0.25 * np.sin(2 * np.pi * tt / 9.7))
+    s.out += np.stack([wind, np.roll(wind, SR // 3)], 1) * 0.030
+    for k in range(bars):
+        root, c = prog[k // 2 % 6]
+        if k % 2 == 0:
+            chord(s.out, [C + x for x in c], k * bar, bar * 2 + 4, 0.26, 5400 + k)
+            s.play(i_bass, C - 12 + root, k * bar, 0.24, 0.5, round(bar * 1.6, 3))
+        if k >= 4 and k % 8 < 6:
+            s.play(i_drum, 34, k * bar, 0.30, 0.45)
+            s.play(i_drum, 34, k * bar + beat * 0.5, 0.13, 0.55)
+            if k % 4 == 3:
+                s.play(i_drum, 38, k * bar + beat * 3, 0.16, 0.6)
+        if k % 5 == 2:
+            s.play(i_glass, C + 24 + c[2], k * bar + beat * 2.5, 0.04, 0.8)
+    march = [(4, 1), (4, 0.5), (3, 0.5), (4, 2), (5, 1), (4, 1), (3, 1), (1, 1), (0, 4)]
+    lost = [(4, 1), (4, 0.5), (3, 0.5), (4, 2), (5, 1), (7, 3)]
+    for k, line in ((4, march), (12, march), (20, lost), (24, march)):
+        tune(s, i_lute, PHRYGIAN, C, line, k * bar, beat, 0.24, 0.4)
+        tune(s, i_flute, PHRYGIAN, C, line, (k + 3) * bar, beat, 0.055, 0.66, True)
+    return s.finish(3.4, 0.36, (beat * 0.75, 0.22, 2))
+
+
+def wanderer_music():
+    """Песня странника (только на пластинке): дорожный напев на 6/8 — лютня, бубен, флейта; куплет, припев, проигрыш."""
+    e = 60 / 112 / 1.5 * 1.5 / 2
+    bar, bars = e * 6, 80
+    s = Score(bar * bars + 4, 41274)
+    A = 57
+    verse = [(0, (0, 3, 7)), (-2, (-2, 2, 5)), (3, (3, 7, 10)), (-5, (-5, -1, 2)), (0, (0, 3, 7)), (5, (5, 8, 12)), (-5, (-5, -1, 2)), (0, (0, 3, 7))]
+    verse[3] = verse[6] = (-5, (-5, -2, 2))
+    chorus_ = [(3, (3, 7, 10)), (-2, (-2, 2, 5)), (0, (0, 3, 7)), (-4, (-4, 0, 3)), (3, (3, 7, 10)), (-2, (-2, 2, 5)), (-5, (-5, -2, 2)), (0, (0, 3, 7))]
+    v = [(4, 2), (4, 1), (6, 2), (4, 1), (3, 2), (2, 1), (1, 3), (2, 2), (2, 1), (4, 2), (3, 1), (1, 6),
+         (4, 2), (4, 1), (6, 2), (7, 1), (5, 2), (4, 1), (3, 3), (1, 1), (2, 1), (3, 1), (1, 2), (-1, 1), (0, 6)]
+    c = [(9, 3), (8, 1), (7, 1), (6, 1), (6, 2), (5, 1), (4, 3), (7, 2), (7, 1), (6, 1), (5, 1), (4, 1), (5, 6),
+         (9, 3), (8, 1), (7, 1), (6, 1), (8, 2), (6, 1), (4, 3), (4, 1), (5, 1), (6, 1), (4, 1), (3, 1), (1, 1), (0, 6)]
+    form = "ivvccpvccv"                                    # по 8 тактов
+    pick = (0, 1, 2, 3, 2, 1)
+    for k in range(bars):
+        part, t0 = form[k // 8], k * bar
+        root, ch = (chorus_ if part == "c" else verse)[k % 8]
+        tones = (*ch, ch[0] + 12)
+        s.play(i_bass, A - 12 + root, t0, 0.20, 0.5, round(e * 2.7, 3))
+        s.play(i_bass, A - 12 + root + (7 if k % 2 else 0), t0 + 3 * e, 0.15, 0.5, round(e * 2.7, 3))
+        for i in range(6):
+            s.play(i_lute, A + tones[pick[i]], t0 + i * e, 0.20 if i % 3 == 0 else 0.13, 0.32)
+        if part != "i":
+            s.play(i_drum, 62, t0, 0.17, 0.55)
+            s.play(i_shake, 60, t0 + 2 * e, 0.05, 0.7)
+            s.play(i_drum, 88, t0 + 3 * e, 0.09, 0.6)
+            s.play(i_shake, 60, t0 + 5 * e, 0.06, 0.7)
+        if k % 4 == 0 and part in "cp":
+            chord(s.out, [A - 12 + x for x in ch], t0, bar * 4 + 1, 0.10, 5500 + k)
+    for i, part in enumerate(form):
+        at = i * 8 * bar
+        if part == "v":
+            tune(s, i_lute, AEOLIAN, A + 12, v, at, e, 0.24, 0.6)
+            if i > 3:
+                tune(s, i_flute, AEOLIAN, A + 12, v, at, e, 0.07, 0.4, True)
+        if part == "c":
+            tune(s, i_flute, AEOLIAN, A, c, at, e, 0.12, 0.55, True)
+            tune(s, i_lute, AEOLIAN, A, [(d - 2, b) for d, b in c], at, e, 0.12, 0.7)
+        if part == "p":
+            tune(s, i_harp, AEOLIAN, A + 12, c, at, e, 0.20, 0.45)
+    return s.finish(1.3, 0.18, None, 0.6, 3.0)
+
+
+SONGS = {"honey_forest": honey_forest_music, "underside_isles": isles_music, "underside_spires": spires_music, "underside_ash": ash_music, "wanderer": wanderer_music}
+
+
+def songs(ffmpeg, names=SONGS):
+    for name in names:
+        data = SONGS[name]()
+        if name != "wanderer":  # её в мире не слышно — только с пластинки
+            encode(ffmpeg, data, OUT / "music" / f"{name}.ogg", 4)
+        # пластинка — моно: стереозвук игра не ослабляет с расстоянием от проигрывателя
+        encode(ffmpeg, normalize(np.stack([data.mean(1)] * 2, 1), 0.6)[:, 0], OUT / "records" / f"{name}.ogg", 4)
+
+
 def whisper(seed):
     """Шёпот: шум в полосе «шипящих» 1.6–5 кГц с двумя формантами, рваный на 4–7 «слогов»."""
     rng = np.random.default_rng(seed)
@@ -3693,6 +3970,9 @@ def main():
     if not OUT.parent.exists():
         sys.exit("Запускайте из папки mod: нет " + str(OUT.parent))
     only = sys.argv[1:]  # п. 4.101: префиксы звуков (entity.mossback …) — только они, без музыки
+    if only and only[0] == "music":  # п. 4.127: музыка краёв и пластинки (дальше — какие; без имён — все)
+        songs(ffmpeg, only[1:] or SONGS)
+        return
     if only:
         sfx_sounds(ffmpeg, only)
         return
@@ -3702,6 +3982,7 @@ def main():
     encode(ffmpeg, choir_music(), OUT / "music" / "silent_choir.ogg", 4)
     encode(ffmpeg, weaver_music(), OUT / "music" / "world_weaver.ogg", 4)
     encode(ffmpeg, hive_music(), OUT / "music" / "hive_queen.ogg", 4)
+    songs(ffmpeg)
     for i in range(3):
         encode(ffmpeg, whisper(1740 + i * 7), OUT / "entity" / "whisperer" / f"whisper{i + 1}.ogg", 5)
     for i, pitch in enumerate((1.0, 0.85)):

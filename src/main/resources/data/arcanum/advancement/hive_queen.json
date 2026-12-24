@@ -1,0 +1,23 @@
+{
+  "parent": "arcanum:honey_forest",
+  "display": {
+    "icon": {
+      "id": "arcanum:swarm_scepter"
+    },
+    "title": {
+      "translate": "advancements.arcanum.hive_queen.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.hive_queen.description"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "rewards": {
+    "experience": 50
+  }
+}

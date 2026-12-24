@@ -1,0 +1,30 @@
+{
+  "parent": "arcanum:first_cast",
+  "display": {
+    "icon": {
+      "id": "arcanum:staff",
+      "components": {
+        "arcanum:staff": {
+          "shaft": "weaver",
+          "cap": "ether_steel",
+          "core": "arcanum:ordo"
+        }
+      }
+    },
+    "title": {
+      "translate": "advancements.arcanum.weaver_staff.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.weaver_staff.description"
+    },
+    "frame": "challenge"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "rewards": {
+    "experience": 100
+  }
+}

@@ -132,8 +132,17 @@ def auto_uv(d, f, t):
 
 
 def rotate_fn(rot):
+    """Поворот элемента; список — несколько поворотов подряд (п. 4.128: наклонные ноги треноги), такие модели — только для запекания."""
     if not rot:
         return lambda p: p
+    if isinstance(rot, list):
+        steps = [rotate_fn(r) for r in rot]
+
+        def chain(p):
+            for step in steps:
+                p = step(p)
+            return p
+        return chain
     ax = rot.get("axis", "y")
     ang = math.radians(rot.get("angle", 0))
     o = Vector(rot.get("origin", [8, 8, 8]))

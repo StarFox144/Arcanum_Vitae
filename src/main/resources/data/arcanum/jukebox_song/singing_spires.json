@@ -1,0 +1,8 @@
+{
+  "sound_event": "arcanum:music_disc.singing_spires",
+  "description": {
+    "translate": "jukebox_song.arcanum.singing_spires"
+  },
+  "length_in_seconds": 119.3,
+  "comparator_output": 9
+}

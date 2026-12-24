@@ -1,3 +1,22 @@
 {
-  "parent": "arcanum:block/mage_lamp_lit"
+  "parent": "arcanum:block/mage_lamp_lit",
+  "display": {
+    "gui": {
+      "rotation": [
+        30,
+        225,
+        0
+      ],
+      "translation": [
+        0,
+        2.0,
+        0
+      ],
+      "scale": [
+        1.02,
+        1.02,
+        1.02
+      ]
+    }
+  }
 }

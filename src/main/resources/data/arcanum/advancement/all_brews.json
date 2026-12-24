@@ -1,0 +1,84 @@
+{
+  "parent": "arcanum:first_brew",
+  "display": {
+    "icon": {
+      "id": "arcanum:elixir_ether_tide"
+    },
+    "title": {
+      "translate": "advancements.arcanum.all_brews.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.all_brews.description"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "elixir_stoneskin": {
+      "trigger": "minecraft:consume_item",
+      "conditions": {
+        "item": {
+          "items": "arcanum:elixir_stoneskin"
+        }
+      }
+    },
+    "elixir_phoenix": {
+      "trigger": "minecraft:consume_item",
+      "conditions": {
+        "item": {
+          "items": "arcanum:elixir_phoenix"
+        }
+      }
+    },
+    "elixir_stormblood": {
+      "trigger": "minecraft:consume_item",
+      "conditions": {
+        "item": {
+          "items": "arcanum:elixir_stormblood"
+        }
+      }
+    },
+    "elixir_ether_tide": {
+      "trigger": "minecraft:consume_item",
+      "conditions": {
+        "item": {
+          "items": "arcanum:elixir_ether_tide"
+        }
+      }
+    },
+    "elixir_truesight": {
+      "trigger": "minecraft:consume_item",
+      "conditions": {
+        "item": {
+          "items": "arcanum:elixir_truesight"
+        }
+      }
+    },
+    "elixir_honeyward": {
+      "trigger": "minecraft:consume_item",
+      "conditions": {
+        "item": {
+          "items": "arcanum:elixir_honeyward"
+        }
+      }
+    },
+    "elixir_bounce": {
+      "trigger": "minecraft:consume_item",
+      "conditions": {
+        "item": {
+          "items": "arcanum:elixir_bounce"
+        }
+      }
+    },
+    "elixir_umbral": {
+      "trigger": "minecraft:consume_item",
+      "conditions": {
+        "item": {
+          "items": "arcanum:elixir_umbral"
+        }
+      }
+    }
+  },
+  "rewards": {
+    "experience": 50
+  }
+}

@@ -52,8 +52,13 @@ def blocks():
                                                for h in ("false", "true") for l in ("false", "true")}})
     write(st / "tower_heart.json", {"variants": {"lit=false": {"model": "arcanum:block/tower_heart"}, "lit=true": {"model": "arcanum:block/tower_heart_lit"}}})
     for name, model in (("arcane_shingles", "arcane_shingles"), ("arcane_shingle_stairs", "arcane_shingle_stairs"), ("arcane_shingle_slab", "arcane_shingle_slab"),
-                        ("mage_lamp", "mage_lamp_lit"), ("tower_heart", "tower_heart")):
-        write(mi / f"{name}.json", {"parent": f"arcanum:block/{model}"})
+                        ("mage_lamp", "mage_lamp_lit"), ("tower_heart", "tower_heart_lit")):
+        item = {"parent": f"arcanum:block/{model}"}
+        # лампа и сердце ниже блока: в окне крупнее и по центру гнезда
+        view = {"mage_lamp": (1.02, 2.0), "tower_heart": (0.8, 2.4)}.get(name)
+        if view:
+            item["display"] = {"gui": {"rotation": [30, 225, 0], "translation": [0, view[1], 0], "scale": [view[0]] * 3}}
+        write(mi / f"{name}.json", item)
 
 
 def self_drop(name):

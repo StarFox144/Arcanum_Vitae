@@ -1,0 +1,35 @@
+{
+  "parent": "arcanum:tame",
+  "display": {
+    "icon": {
+      "id": "arcanum:bond_charm_filled"
+    },
+    "title": {
+      "translate": "advancements.arcanum.all_beasts.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.all_beasts.description"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "moon_lynx": {
+      "trigger": "minecraft:impossible"
+    },
+    "ether_moth": {
+      "trigger": "minecraft:impossible"
+    },
+    "mist_heron": {
+      "trigger": "minecraft:impossible"
+    },
+    "frost_stag": {
+      "trigger": "minecraft:impossible"
+    },
+    "void_ray": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "rewards": {
+    "experience": 50
+  }
+}

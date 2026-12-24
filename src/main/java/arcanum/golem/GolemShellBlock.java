@@ -141,6 +141,8 @@ public class GolemShellBlock extends Block {
         level.addFreshEntity(golem);
         golem.wake();
         if (player != null) index.add(player.getUUID(), golem.getUUID());
+        arcanum.core.Milestones.award(player, "golem");
+        arcanum.core.Milestones.step(player, "all_golems", core.id);
         level.sendParticles(arcanum.core.Reg.RUNE_PARTICLE.get(), pos.getX() + 0.5, pos.getY() + 1, pos.getZ() + 0.5, 40, 0.4, 0.6, 0.4, 0.6);
         level.playSound(null, pos, arcanum.core.Reg.sfx("entity.golem.activate"), SoundSource.BLOCKS, 1f, 0.8f);
         return true;

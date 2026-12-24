@@ -384,7 +384,9 @@ class Model:
             rot=None, uv=None, shade=True, rescale=False):
         """Кубоид. tex — переменная текстуры или {грань: переменная}; uv — {грань: [u0, v0, u1, v1]}."""
         el = {"from": [round(v, 3) for v in frm], "to": [round(v, 3) for v in to]}
-        if rot:
+        if isinstance(rot, list):                                                 # повороты подряд (п. 4.128) — только для запекаемых моделей
+            el["rotation"] = [{"origin": list(o), "axis": a, "angle": g} for a, g, o in rot]
+        elif rot:
             axis, angle, origin = rot
             el["rotation"] = {"origin": list(origin), "axis": axis, "angle": angle}
             if rescale:

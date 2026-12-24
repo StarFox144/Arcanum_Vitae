@@ -1,0 +1,8 @@
+{
+  "sound_event": "arcanum:music_disc.under_the_roots",
+  "description": {
+    "translate": "jukebox_song.arcanum.under_the_roots"
+  },
+  "length_in_seconds": 168.0,
+  "comparator_output": 6
+}

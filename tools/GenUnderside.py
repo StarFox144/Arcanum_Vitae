@@ -531,6 +531,9 @@ def biome(name, fog, water, particle, prob, loop, additions, add_chance, feats, 
                "grass_color": 6045826, "foliage_color": 5918806,
                "particle": {"options": particle if isinstance(particle, dict) else {"type": particle}, "probability": prob},
                "mood_sound": {"sound": "minecraft:ambient.cave", "tick_delay": 6000, "block_search_extent": 8, "offset": 2.0}}
+    # п. 4.127: у островов, шпилей и пустоши — своя музыка
+    effects["music"] = {"sound": "arcanum:music." + {"underside_crystal_spires": "underside_spires", "underside_ash_waste": "underside_ash"}.get(name, "underside_isles"),
+                        "min_delay": 12000, "max_delay": 24000, "replace_current_music": False}
     if loop:
         effects["ambient_sound"] = loop
     if additions:

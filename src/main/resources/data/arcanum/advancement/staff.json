@@ -1,0 +1,33 @@
+{
+  "parent": "arcanum:first_entry",
+  "display": {
+    "icon": {
+      "id": "arcanum:staff",
+      "components": {
+        "arcanum:staff": {
+          "shaft": "oak",
+          "cap": "copper",
+          "core": "arcanum:ignis"
+        }
+      }
+    },
+    "title": {
+      "translate": "advancements.arcanum.staff.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.staff.description"
+    }
+  },
+  "criteria": {
+    "staff": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "arcanum:staff"
+          }
+        ]
+      }
+    }
+  }
+}

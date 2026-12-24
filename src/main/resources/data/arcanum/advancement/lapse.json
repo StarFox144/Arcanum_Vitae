@@ -1,0 +1,20 @@
+{
+  "parent": "arcanum:enter_underside",
+  "display": {
+    "icon": {
+      "id": "arcanum:silent_dust"
+    },
+    "title": {
+      "translate": "advancements.arcanum.lapse.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.lapse.description"
+    },
+    "hidden": true
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

@@ -228,7 +228,7 @@ def biome(creatures=()):
             "particle": {"options": {"type": "minecraft:falling_nectar"}, "probability": 0.0035},
             "mood_sound": {"sound": "minecraft:ambient.cave", "tick_delay": 6000, "block_search_extent": 8, "offset": 2.0},
             "additions_sound": {"sound": "minecraft:block.beehive.work", "tick_chance": 0.004},
-            "music": {"sound": "minecraft:music.overworld.flower_forest", "min_delay": 12000, "max_delay": 24000,
+            "music": {"sound": "arcanum:music.honey_forest", "min_delay": 12000, "max_delay": 24000,
                       "replace_current_music": False}},
         "carvers": {"air": ["minecraft:cave", "minecraft:cave_extra_underground", "minecraft:canyon"]},
         "features": [

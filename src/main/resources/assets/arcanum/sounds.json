@@ -1822,5 +1822,81 @@
     "sounds": [
       "arcanum:sfx/block/crucible_brew1"
     ]
+  },
+  "music.honey_forest": {
+    "sounds": [
+      {
+        "name": "arcanum:music/honey_forest",
+        "stream": true,
+        "volume": 0.55
+      }
+    ]
+  },
+  "music.underside_isles": {
+    "sounds": [
+      {
+        "name": "arcanum:music/underside_isles",
+        "stream": true,
+        "volume": 0.55
+      }
+    ]
+  },
+  "music.underside_spires": {
+    "sounds": [
+      {
+        "name": "arcanum:music/underside_spires",
+        "stream": true,
+        "volume": 0.55
+      }
+    ]
+  },
+  "music.underside_ash": {
+    "sounds": [
+      {
+        "name": "arcanum:music/underside_ash",
+        "stream": true,
+        "volume": 0.55
+      }
+    ]
+  },
+  "music_disc.honey_noon": {
+    "sounds": [
+      {
+        "name": "arcanum:records/honey_forest",
+        "stream": true
+      }
+    ]
+  },
+  "music_disc.under_the_roots": {
+    "sounds": [
+      {
+        "name": "arcanum:records/underside_isles",
+        "stream": true
+      }
+    ]
+  },
+  "music_disc.singing_spires": {
+    "sounds": [
+      {
+        "name": "arcanum:records/underside_spires",
+        "stream": true
+      }
+    ]
+  },
+  "music_disc.ash_remembers": {
+    "sounds": [
+      {
+        "name": "arcanum:records/underside_ash",
+        "stream": true
+      }
+    ]
+  },
+  "music_disc.wanderer_song": {
+    "sounds": [
+      {
+        "name": "arcanum:records/wanderer",
+        "stream": true
+      }
+    ]
   }
 }

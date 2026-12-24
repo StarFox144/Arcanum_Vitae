@@ -1,0 +1,32 @@
+{
+  "parent": "arcanum:enter_underside",
+  "display": {
+    "icon": {
+      "id": "arcanum:underside_stone_bricks"
+    },
+    "title": {
+      "translate": "advancements.arcanum.castle.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.castle.description"
+    }
+  },
+  "criteria": {
+    "underside_castle": {
+      "trigger": "minecraft:location",
+      "conditions": {
+        "player": [
+          {
+            "condition": "minecraft:entity_properties",
+            "entity": "this",
+            "predicate": {
+              "location": {
+                "structures": "arcanum:underside_castle"
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "parent": "arcanum:first_brew",
+  "display": {
+    "icon": {
+      "id": "arcanum:elixir_phoenix"
+    },
+    "title": {
+      "translate": "advancements.arcanum.phoenix.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.phoenix.description"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

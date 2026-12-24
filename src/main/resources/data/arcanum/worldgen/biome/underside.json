@@ -25,6 +25,12 @@
     "additions_sound": {
       "sound": "minecraft:ambient.warped_forest.additions",
       "tick_chance": 0.0111
+    },
+    "music": {
+      "sound": "arcanum:music.underside_isles",
+      "min_delay": 12000,
+      "max_delay": 24000,
+      "replace_current_music": false
     }
   },
   "spawners": {

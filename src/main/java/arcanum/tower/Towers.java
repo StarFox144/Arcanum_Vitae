@@ -27,6 +27,7 @@ public final class Towers {
         k.addPoints(ArcanumMod.rl("basics"), "theory", 1);
         Net.syncKnowledge(player);
         player.displayClientMessage(Component.translatable("message.arcanum.tower_heart.woke"), false);
+        arcanum.core.Milestones.award(player, "tower_awake");
     }
 
     /** Монстры не появляются сами в пределах покровительства сердца; рассадники и яйца работают. */

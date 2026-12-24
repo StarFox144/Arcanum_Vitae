@@ -1,0 +1,100 @@
+{
+  "parent": "arcanum:enter_underside",
+  "display": {
+    "icon": {
+      "id": "arcanum:underside_moss"
+    },
+    "title": {
+      "translate": "advancements.arcanum.edges.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.edges.description"
+    },
+    "frame": "challenge"
+  },
+  "criteria": {
+    "underside": {
+      "trigger": "minecraft:location",
+      "conditions": {
+        "player": [
+          {
+            "condition": "minecraft:entity_properties",
+            "entity": "this",
+            "predicate": {
+              "location": {
+                "biomes": "arcanum:underside"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "underside_veil_forest": {
+      "trigger": "minecraft:location",
+      "conditions": {
+        "player": [
+          {
+            "condition": "minecraft:entity_properties",
+            "entity": "this",
+            "predicate": {
+              "location": {
+                "biomes": "arcanum:underside_veil_forest"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "underside_crystal_spires": {
+      "trigger": "minecraft:location",
+      "conditions": {
+        "player": [
+          {
+            "condition": "minecraft:entity_properties",
+            "entity": "this",
+            "predicate": {
+              "location": {
+                "biomes": "arcanum:underside_crystal_spires"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "underside_ash_waste": {
+      "trigger": "minecraft:location",
+      "conditions": {
+        "player": [
+          {
+            "condition": "minecraft:entity_properties",
+            "entity": "this",
+            "predicate": {
+              "location": {
+                "biomes": "arcanum:underside_ash_waste"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "underside_jelly_mire": {
+      "trigger": "minecraft:location",
+      "conditions": {
+        "player": [
+          {
+            "condition": "minecraft:entity_properties",
+            "entity": "this",
+            "predicate": {
+              "location": {
+                "biomes": "arcanum:underside_jelly_mire"
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "rewards": {
+    "experience": 100
+  }
+}

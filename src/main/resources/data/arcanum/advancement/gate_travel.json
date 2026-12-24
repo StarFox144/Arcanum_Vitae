@@ -1,0 +1,19 @@
+{
+  "parent": "arcanum:first_entry",
+  "display": {
+    "icon": {
+      "id": "arcanum:path_gate"
+    },
+    "title": {
+      "translate": "advancements.arcanum.gate_travel.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.gate_travel.description"
+    }
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

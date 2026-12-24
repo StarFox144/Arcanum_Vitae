@@ -1,0 +1,80 @@
+{
+  "parent": "arcanum:starsilver",
+  "display": {
+    "icon": {
+      "id": "arcanum:prismatite"
+    },
+    "title": {
+      "translate": "advancements.arcanum.prospector.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.prospector.description"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "luminite": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "arcanum:luminite"
+          }
+        ]
+      }
+    },
+    "prismatite": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "arcanum:prismatite"
+          }
+        ]
+      }
+    },
+    "raw_ash_iron": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "arcanum:raw_ash_iron"
+          }
+        ]
+      }
+    },
+    "storm_quartz": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "arcanum:storm_quartz"
+          }
+        ]
+      }
+    },
+    "blightglass_shard": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "arcanum:blightglass_shard"
+          }
+        ]
+      }
+    },
+    "amber": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "arcanum:amber"
+          }
+        ]
+      }
+    }
+  },
+  "rewards": {
+    "experience": 50
+  }
+}

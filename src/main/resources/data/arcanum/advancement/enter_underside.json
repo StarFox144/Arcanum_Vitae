@@ -1,0 +1,22 @@
+{
+  "parent": "arcanum:guardian",
+  "display": {
+    "icon": {
+      "id": "arcanum:underside_key"
+    },
+    "title": {
+      "translate": "advancements.arcanum.enter_underside.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.enter_underside.description"
+    }
+  },
+  "criteria": {
+    "entered": {
+      "trigger": "minecraft:changed_dimension",
+      "conditions": {
+        "to": "arcanum:underside"
+      }
+    }
+  }
+}

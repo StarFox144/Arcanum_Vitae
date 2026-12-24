@@ -165,6 +165,8 @@ public final class Errands {
         }
         ExperienceOrb.award((ServerLevel) player.level(), who.position().add(0, 0.8, 0), 12 + 4 * e.renown());
         int tier = ErrandMath.tier(log(player).renown());
+        arcanum.core.Milestones.award(player, "errand");
+        if (tier >= ErrandMath.LAST_TIER) arcanum.core.Milestones.award(player, "renown");
         if (tier > before) player.displayClientMessage(Component.translatable("message.arcanum.arcanist.tier." + tier).withStyle(ChatFormatting.GOLD), false);
         return true;
     }

@@ -1,0 +1,8 @@
+{
+  "sound_event": "arcanum:music_disc.ash_remembers",
+  "description": {
+    "translate": "jukebox_song.arcanum.ash_remembers"
+  },
+  "length_in_seconds": 139.3,
+  "comparator_output": 12
+}

@@ -1,3 +1,22 @@
 {
-  "parent": "arcanum:block/tower_heart"
+  "parent": "arcanum:block/tower_heart_lit",
+  "display": {
+    "gui": {
+      "rotation": [
+        30,
+        225,
+        0
+      ],
+      "translation": [
+        0,
+        2.4,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.8,
+        0.8
+      ]
+    }
+  }
 }

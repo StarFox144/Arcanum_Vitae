@@ -961,6 +961,7 @@ public class MotherOfSlime extends SlimeMaiden implements Echo {
         for (Player p : level.getEntitiesOfClass(Player.class, new AABB(home()).inflate(48))) {
             if (!(p instanceof ServerPlayer sp)) continue;
             arcanum.research.ResearchLogic.grant(sp, RESEARCH);
+            arcanum.core.Milestones.award(sp, "mother_of_slime");
             sp.displayClientMessage(Component.translatable("message.arcanum.mother_defeated"), false);
             arcanum.warp.Warp.bossReward(sp, arcanum.warp.logic.WarpMath.BOSS_PERMANENT_TIER4, arcanum.warp.logic.WarpMath.BOSS_FORBIDDEN_TIER4);
         }

@@ -1009,6 +1009,29 @@
       ]
     },
     {
+      "id": "milestones",
+      "icon": "arcanum:music_disc_wanderer_song",
+      "title": "Advancements and Music",
+      "content": [
+        {
+          "h": "Where to Go Next"
+        },
+        "Open **Advancements** (the **L** key) and pick the Arcanum Vitae tab. The branches follow the road: journal and craft, staff, potions, golems, the wide world and, past the Threshold Guardian, the Underside.",
+        "The frame hints at how hard a goal is. The longest roads also give experience.",
+        {
+          "h": "Music of the Regions"
+        },
+        "The honey forest has its own tune, and so do the isles, the spires and the ash waste of the Underside. They play now and then, like the rest of the game's music.",
+        {
+          "h": "Music Discs"
+        },
+        "**Honey Noon** — the Great Hive · **Under the World's Roots** — houses of the Underside · **Singing Spires** — castles of the Underside · **The Ash Remembers** — ruins of the Underside · **Wanderer's Song** — the hermit's hut, or sold by the wandering arcanist",
+        {
+          "tip": "Collect all five: there is an advancement for that too."
+        }
+      ]
+    },
+    {
       "id": "controls",
       "icon": "arcanum:journal",
       "title": "Controls and Advice",

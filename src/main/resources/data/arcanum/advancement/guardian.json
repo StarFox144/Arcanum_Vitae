@@ -1,0 +1,23 @@
+{
+  "parent": "arcanum:first_entry",
+  "display": {
+    "icon": {
+      "id": "arcanum:threshold_heart"
+    },
+    "title": {
+      "translate": "advancements.arcanum.guardian.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.guardian.description"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "rewards": {
+    "experience": 50
+  }
+}

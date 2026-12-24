@@ -2013,6 +2013,33 @@ def draw(name):
     return render(objs, **d)
 
 
+# ---------- пластинки (п. 4.127) ----------
+
+# имя: (пластинка, верх яблока, низ яблока)
+DISC = {
+    "honey_noon": ((0x3A1A04, 0x6E3606, 0x9E560C, 0xCC7E1A, 0xF0AE3C, 0xFFE6A0), (0x8A5A1C, 0xC8923C, 0xF0CC7C, 0xFFF0C4), (0x4A1E0A, 0x8A3A12, 0xC05A1E, 0xE88A40)),
+    "under_the_roots": ((0x06201C, 0x0E3A32, 0x17564A, 0x247A66, 0x44A88A, 0xA8F0D4), (0x5C6A1C, 0x8EA634, 0xC4DC62, 0xEEFAB0), (0x3A2414, 0x64422A, 0x8E6440, 0xB88C60)),
+    "singing_spires": ((0x1E1040, 0x3A2272, 0x5A3AA4, 0x8462D0, 0xB89AF0, 0xF2E6FF), (0x3A86A4, 0x7CCCE0, 0xC0F0F8, 0xFFFFFF), (0x8A3A8E, 0xC060BC, 0xE89ADC, 0xFFD0F4)),
+    "ash_remembers": ((0x100C0E, 0x1E181A, 0x302828, 0x483C3A, 0x6C5A54, 0xB09C90), (0xA8360A, 0xE0661A, 0xFFA042, 0xFFE09A), (0x4A0E0A, 0x7E1C10, 0xB03418, 0xD85A2A)),
+    "wanderer_song": ((0x081430, 0x10264E, 0x1C3E74, 0x305E9C, 0x5A8CC6, 0xC0E0FA), (0x7C8494, 0xB4BECC, 0xE2E8F0, 0xFFFFFF), (0x8A5E12, 0xC8922A, 0xF0C458, 0xFFEEA8)),
+}
+
+
+@icon(*[f"music_disc_{d}" for d in DISC], shiny=True)
+def music_disc(name):
+    """Пластинка: плоский круг с мягкими дорожками и двумя лучами блика, выпуклое яблоко из двух цветов места."""
+    body, top, low = DISC[name[11:]]
+
+    def grooves(q, v, n):
+        r, a = np.hypot(q[:, 0], q[:, 2]), np.arctan2(q[:, 2], q[:, 0])
+        sheen = np.clip(np.cos(2 * (a - 0.75)), 0, 1) ** 5
+        return v * 0.8 + 0.42 * sheen - 0.10 * (np.sin(r * 5.2) > 0.55) * (r > 3.3)
+    pose, hole = (57, 0, -18), cyl(0.5, 3, 0.05)
+    label = cut(lathe([(-0.5, 3.0), (0.5, 3.0), (0.8, 2.4), (0.85, 0.6)], 0.3), hole)
+    two = Mat(top, low, spec=0.4, fn=lambda q, v, n: (v, (q[:, 2] + 0.35 * np.sin(q[:, 0] * 1.5) > 0.15).astype(int)))
+    return dict(objs=[O(cut(cyl(7.0, 0.42, 0.22), hole), Mat(body, spec=0.5, gloss=12, trans=0.15, fn=grooves), (0, 0, 0), pose), O(label, two, (0, 0, 0), pose)])
+
+
 def draw_all(names):
     """Значки друг от друга не зависят — считаются в трёх процессах."""
     if len(names) < 8:

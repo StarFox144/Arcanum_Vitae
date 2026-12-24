@@ -89,7 +89,7 @@ public final class ArcanistTrades {
                         sell(mod("path_rune"), 2, 6, 4),
                         buy(mod("amber"), 3, 1, 12), buy(mod("quicksilver"), 2, 1, 12), buy(mod("salt"), 8, 1, 12)),
                 List.of(sell(mod("prismatite"), 2, 9, 4), sell(mod("storm_quartz"), 2, 8, 4), sell(mod("starsilver_ingot"), 1, 7, 5), sell(mod("ether_battery"), 1, 12, 2),
-                        sell(mod("arcane_shingles"), 16, 4, 8), sell(mod("night_bloom"), 2, 4, 4), sigil(1, 1), sigil(1, 2), buy(mod("living_page"), 4, 2, 8)),
+                        sell(mod("arcane_shingles"), 16, 4, 8), sell(mod("night_bloom"), 2, 4, 4), sell(mod("music_disc_wanderer_song"), 1, 10, 1), sigil(1, 1), sigil(1, 2), buy(mod("living_page"), 4, 2, 8)),
                 List.of(sell(mod("star_fragment"), 1, 15, 3), sell(mod("star_chart"), 1, 20, 2), sell(mod("ether_steel_ingot"), 1, 18, 3), sell(mod("clear_mind_draught"), 1, 10, 2),
                         sigil(2, 3), sigil(3, 3), buy(mod("frost_antler"), 1, 5, 4)));
     }

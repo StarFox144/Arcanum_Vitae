@@ -732,6 +732,7 @@ public class SlimeDaughter extends SlimeMaiden {
         for (Player p : level.getEntitiesOfClass(Player.class, new AABB(home()).inflate(40))) {
             if (!(p instanceof ServerPlayer sp)) continue;
             arcanum.research.ResearchLogic.grant(sp, RESEARCH);
+            arcanum.core.Milestones.award(sp, "slime_daughter");
             sp.displayClientMessage(Component.translatable("message.arcanum.daughter_defeated", getDisplayName()), false);
         }
     }

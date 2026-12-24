@@ -186,6 +186,7 @@ public final class BrewEffects {
         if (!(e.level() instanceof ServerLevel level) || !has(e, Brew.PHOENIX) || event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return;
         event.setCanceled(true);
         e.removeEffect(effect(Brew.PHOENIX));
+        arcanum.core.Milestones.award(e, "phoenix");
         e.setHealth(Math.min(e.getMaxHealth(), BrewMath.PHOENIX_HEALTH));
         e.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 300, 0, false, false, true));
         e.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 160, 1, false, false, true));

@@ -1,0 +1,44 @@
+{
+  "parent": "arcanum:golem",
+  "display": {
+    "icon": {
+      "id": "arcanum:golem_staff"
+    },
+    "title": {
+      "translate": "advancements.arcanum.all_golems.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.all_golems.description"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "collector": {
+      "trigger": "minecraft:impossible"
+    },
+    "harvester": {
+      "trigger": "minecraft:impossible"
+    },
+    "guard": {
+      "trigger": "minecraft:impossible"
+    },
+    "porter": {
+      "trigger": "minecraft:impossible"
+    },
+    "lumberjack": {
+      "trigger": "minecraft:impossible"
+    },
+    "shepherd": {
+      "trigger": "minecraft:impossible"
+    },
+    "alchemist": {
+      "trigger": "minecraft:impossible"
+    },
+    "cleaner": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "rewards": {
+    "experience": 50
+  }
+}

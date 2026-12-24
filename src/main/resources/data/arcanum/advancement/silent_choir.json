@@ -1,0 +1,23 @@
+{
+  "parent": "arcanum:choir_voice",
+  "display": {
+    "icon": {
+      "id": "arcanum:choir_bell"
+    },
+    "title": {
+      "translate": "advancements.arcanum.silent_choir.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.silent_choir.description"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "rewards": {
+    "experience": 50
+  }
+}

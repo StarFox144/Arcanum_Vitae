@@ -1,0 +1,19 @@
+{
+  "parent": "arcanum:labyrinth",
+  "display": {
+    "icon": {
+      "id": "arcanum:hush_echo"
+    },
+    "title": {
+      "translate": "advancements.arcanum.choir_voice.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.choir_voice.description"
+    }
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

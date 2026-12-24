@@ -1,0 +1,26 @@
+{
+  "parent": "arcanum:crucible",
+  "display": {
+    "icon": {
+      "id": "arcanum:starsilver_ingot"
+    },
+    "title": {
+      "translate": "advancements.arcanum.starsilver.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.starsilver.description"
+    }
+  },
+  "criteria": {
+    "starsilver_ingot": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "arcanum:starsilver_ingot"
+          }
+        ]
+      }
+    }
+  }
+}

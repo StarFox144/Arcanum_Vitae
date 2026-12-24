@@ -276,6 +276,7 @@ public class HiveQueen extends Monster implements ArenaBoss, BossStage.Staged, B
         var k = arcanum.research.PlayerKnowledge.of(player);
         k.addPoints(arcanum.research.Scanning.BASICS, arcanum.research.PlayerKnowledge.THEORY, HiveMath.REWARD_THEORY);
         arcanum.research.ResearchLogic.grant(player, PASSED);
+        arcanum.core.Milestones.award(player, "hive_queen");
         player.displayClientMessage(Component.translatable("message.arcanum.queen_defeated", HiveMath.REWARD_THEORY), false);
         arcanum.core.Net.syncKnowledge(player);
     }

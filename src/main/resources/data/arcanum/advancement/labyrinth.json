@@ -1,0 +1,19 @@
+{
+  "parent": "arcanum:enter_underside",
+  "display": {
+    "icon": {
+      "id": "arcanum:labyrinth_heart"
+    },
+    "title": {
+      "translate": "advancements.arcanum.labyrinth.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.labyrinth.description"
+    }
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

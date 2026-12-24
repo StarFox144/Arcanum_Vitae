@@ -1225,6 +1225,7 @@ public class ThresholdGuardian extends Monster implements Construct, Echo, BossS
         var k = arcanum.research.PlayerKnowledge.of(player);
         k.addPoints(arcanum.research.Scanning.BASICS, arcanum.research.PlayerKnowledge.THEORY, BossMath.REWARD_THEORY);
         arcanum.research.ResearchLogic.grant(player, PASSED);
+        arcanum.core.Milestones.award(player, "guardian");
         arcanum.warp.Warp.bossReward(player, arcanum.warp.logic.WarpMath.BOSS_PERMANENT_THRESHOLD, 0);
         player.displayClientMessage(Component.translatable("message.arcanum.guardian_defeated", BossMath.REWARD_THEORY), false);
         arcanum.core.Net.syncKnowledge(player);

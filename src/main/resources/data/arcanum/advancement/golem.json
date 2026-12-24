@@ -1,0 +1,19 @@
+{
+  "parent": "arcanum:crucible",
+  "display": {
+    "icon": {
+      "id": "arcanum:empty_core"
+    },
+    "title": {
+      "translate": "advancements.arcanum.golem.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.golem.description"
+    }
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

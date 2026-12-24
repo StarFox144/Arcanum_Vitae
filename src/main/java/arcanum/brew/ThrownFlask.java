@@ -106,7 +106,7 @@ public class ThrownFlask extends ThrowableItemProjectile {
                 Vec3 to = first.getBoundingBox().getCenter();
                 Fx.send(level, Fx.Kind.ARC, at.add(0, 3, 0), to.subtract(at.add(0, 3, 0)), c, 1.2f);
                 first.hurt(level.damageSources().indirectMagic(owner == null ? first : owner, by), BrewMath.CHAIN_DAMAGE);
-                return 1 + BrewEffects.arc(level, by == null ? first : by, first, BrewMath.CHAIN - 1, BrewMath.CHAIN_DAMAGE, BrewMath.CHAIN_JUMP);
+                return crowd(owner, 1 + BrewEffects.arc(level, by == null ? first : by, first, BrewMath.CHAIN - 1, BrewMath.CHAIN_DAMAGE, BrewMath.CHAIN_JUMP));
             }
             case ETHER_TIDE -> {
                 BrewCloud.add(level, new BrewCloud(brew, at, owner, BrewMath.PULL_TICKS));
@@ -143,7 +143,13 @@ public class ThrownFlask extends ThrowableItemProjectile {
                 Fx.send(level, Fx.Kind.VORTEX, at.add(0, 0.4, 0), c, (float) BrewMath.SPLASH);
             }
         }
-        return foes.size();
+        return crowd(owner, foes.size());
+    }
+
+    /** п. 4.127: трое одним броском — достижение. */
+    private static int crowd(@Nullable Entity owner, int hit) {
+        if (hit >= 3) arcanum.core.Milestones.award(owner, "flask_crowd");
+        return hit;
     }
 
     /** Край лужи неровный: середина залита всегда, углы и языки — как плеснёт. */

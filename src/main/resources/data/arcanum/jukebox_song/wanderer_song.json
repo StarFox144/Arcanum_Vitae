@@ -1,0 +1,8 @@
+{
+  "sound_event": "arcanum:music_disc.wanderer_song",
+  "description": {
+    "translate": "jukebox_song.arcanum.wanderer_song"
+  },
+  "length_in_seconds": 132.6,
+  "comparator_output": 15
+}

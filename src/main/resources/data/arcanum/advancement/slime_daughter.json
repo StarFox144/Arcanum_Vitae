@@ -1,0 +1,19 @@
+{
+  "parent": "arcanum:labyrinth",
+  "display": {
+    "icon": {
+      "id": "arcanum:caustic_drop"
+    },
+    "title": {
+      "translate": "advancements.arcanum.slime_daughter.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.slime_daughter.description"
+    }
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

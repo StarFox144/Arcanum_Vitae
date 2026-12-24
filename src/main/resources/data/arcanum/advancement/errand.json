@@ -1,0 +1,19 @@
+{
+  "parent": "arcanum:root",
+  "display": {
+    "icon": {
+      "id": "arcanum:path_rune"
+    },
+    "title": {
+      "translate": "advancements.arcanum.errand.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.errand.description"
+    }
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

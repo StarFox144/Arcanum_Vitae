@@ -1,0 +1,92 @@
+{
+  "parent": "arcanum:crucible",
+  "display": {
+    "icon": {
+      "id": "arcanum:elixir_stoneskin"
+    },
+    "title": {
+      "translate": "advancements.arcanum.first_brew.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.first_brew.description"
+    }
+  },
+  "criteria": {
+    "elixir_stoneskin": {
+      "trigger": "minecraft:consume_item",
+      "conditions": {
+        "item": {
+          "items": "arcanum:elixir_stoneskin"
+        }
+      }
+    },
+    "elixir_phoenix": {
+      "trigger": "minecraft:consume_item",
+      "conditions": {
+        "item": {
+          "items": "arcanum:elixir_phoenix"
+        }
+      }
+    },
+    "elixir_stormblood": {
+      "trigger": "minecraft:consume_item",
+      "conditions": {
+        "item": {
+          "items": "arcanum:elixir_stormblood"
+        }
+      }
+    },
+    "elixir_ether_tide": {
+      "trigger": "minecraft:consume_item",
+      "conditions": {
+        "item": {
+          "items": "arcanum:elixir_ether_tide"
+        }
+      }
+    },
+    "elixir_truesight": {
+      "trigger": "minecraft:consume_item",
+      "conditions": {
+        "item": {
+          "items": "arcanum:elixir_truesight"
+        }
+      }
+    },
+    "elixir_honeyward": {
+      "trigger": "minecraft:consume_item",
+      "conditions": {
+        "item": {
+          "items": "arcanum:elixir_honeyward"
+        }
+      }
+    },
+    "elixir_bounce": {
+      "trigger": "minecraft:consume_item",
+      "conditions": {
+        "item": {
+          "items": "arcanum:elixir_bounce"
+        }
+      }
+    },
+    "elixir_umbral": {
+      "trigger": "minecraft:consume_item",
+      "conditions": {
+        "item": {
+          "items": "arcanum:elixir_umbral"
+        }
+      }
+    }
+  },
+  "requirements": [
+    [
+      "elixir_stoneskin",
+      "elixir_phoenix",
+      "elixir_stormblood",
+      "elixir_ether_tide",
+      "elixir_truesight",
+      "elixir_honeyward",
+      "elixir_bounce",
+      "elixir_umbral"
+    ]
+  ]
+}

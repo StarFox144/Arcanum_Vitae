@@ -1,0 +1,27 @@
+{
+  "parent": "arcanum:first_entry",
+  "display": {
+    "icon": {
+      "id": "arcanum:essence_crystal"
+    },
+    "title": {
+      "translate": "advancements.arcanum.crucible.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.crucible.description"
+    }
+  },
+  "criteria": {
+    "placed": {
+      "trigger": "minecraft:placed_block",
+      "conditions": {
+        "location": [
+          {
+            "condition": "minecraft:block_state_property",
+            "block": "arcanum:crucible"
+          }
+        ]
+      }
+    }
+  }
+}

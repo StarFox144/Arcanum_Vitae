@@ -94,7 +94,6 @@ public class WorldWeaver extends Monster implements ArenaBoss, BossStage.Staged,
 
     public static final ResourceLocation RESEARCH = ArcanumMod.rl("underside/world_weaver");
     public static final ResourceLocation FINALE = ArcanumMod.rl("underside/world_thread");
-    public static final ResourceLocation ADVANCEMENT = ArcanumMod.rl("world_weaver");
     private static final DustParticleOptions THREAD_WARN = new DustParticleOptions(new Vector3f(0.6f, 0.5f, 0.8f), 0.7f);
     private static final DustParticleOptions THREAD_LIVE = new DustParticleOptions(new Vector3f(1f, 0.85f, 0.4f), 1.1f);
 
@@ -1200,12 +1199,11 @@ public class WorldWeaver extends Monster implements ArenaBoss, BossStage.Staged,
         stripes.clear();
         rifts.clear();
         for (LivingEntity e : echoEntities()) e.discard();
-        var advancement = level.getServer().getAdvancements().get(ADVANCEMENT);
         for (Player p : level.getEntitiesOfClass(Player.class, new AABB(home()).inflate(48))) {
             if (!(p instanceof ServerPlayer sp)) continue;
             ResearchLogic.grant(sp, FINALE);
             Warp.bossReward(sp, arcanum.warp.logic.WarpMath.BOSS_PERMANENT_WEAVER, arcanum.warp.logic.WarpMath.BOSS_FORBIDDEN_WEAVER);
-            if (advancement != null) sp.getAdvancements().award(advancement, "defeated");
+            arcanum.core.Milestones.step(sp, "world_weaver", "defeated");
             sp.displayClientMessage(Component.translatable("message.arcanum.weaver_defeated").withStyle(ChatFormatting.GOLD), false);
         }
     }

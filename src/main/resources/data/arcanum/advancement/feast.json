@@ -1,0 +1,76 @@
+{
+  "parent": "arcanum:crucible",
+  "display": {
+    "icon": {
+      "id": "arcanum:honey_gingerbread"
+    },
+    "title": {
+      "translate": "advancements.arcanum.feast.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.feast.description"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "honey_gingerbread": {
+      "trigger": "minecraft:consume_item",
+      "conditions": {
+        "item": {
+          "items": "arcanum:honey_gingerbread"
+        }
+      }
+    },
+    "glazed_salmon": {
+      "trigger": "minecraft:consume_item",
+      "conditions": {
+        "item": {
+          "items": "arcanum:glazed_salmon"
+        }
+      }
+    },
+    "forest_stew": {
+      "trigger": "minecraft:consume_item",
+      "conditions": {
+        "item": {
+          "items": "arcanum:forest_stew"
+        }
+      }
+    },
+    "glowcap_soup": {
+      "trigger": "minecraft:consume_item",
+      "conditions": {
+        "item": {
+          "items": "arcanum:glowcap_soup"
+        }
+      }
+    },
+    "jelly_treat": {
+      "trigger": "minecraft:consume_item",
+      "conditions": {
+        "item": {
+          "items": "arcanum:jelly_treat"
+        }
+      }
+    },
+    "caramel_comb": {
+      "trigger": "minecraft:consume_item",
+      "conditions": {
+        "item": {
+          "items": "arcanum:caramel_comb"
+        }
+      }
+    },
+    "evening_tea": {
+      "trigger": "minecraft:consume_item",
+      "conditions": {
+        "item": {
+          "items": "arcanum:evening_tea"
+        }
+      }
+    }
+  },
+  "rewards": {
+    "experience": 50
+  }
+}

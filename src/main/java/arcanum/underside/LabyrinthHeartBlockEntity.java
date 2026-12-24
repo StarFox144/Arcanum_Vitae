@@ -177,6 +177,7 @@ public class LabyrinthHeartBlockEntity extends BlockEntity {
         level.playSound(null, worldPosition, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 0.8f, 1f);
         for (Player p : playersNear(level, ARENA_RADIUS * 2)) {
             p.displayClientMessage(Component.translatable("message.arcanum.labyrinth_passed"), false);
+            arcanum.core.Milestones.award(p, "labyrinth");
             if (p instanceof ServerPlayer sp) arcanum.research.ResearchLogic.grant(sp, RESEARCH);
         }
     }

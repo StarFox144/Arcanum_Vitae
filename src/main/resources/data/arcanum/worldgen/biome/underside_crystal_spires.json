@@ -25,6 +25,12 @@
     "additions_sound": {
       "sound": "minecraft:block.amethyst_block.chime",
       "tick_chance": 0.006
+    },
+    "music": {
+      "sound": "arcanum:music.underside_spires",
+      "min_delay": 12000,
+      "max_delay": 24000,
+      "replace_current_music": false
     }
   },
   "spawners": {

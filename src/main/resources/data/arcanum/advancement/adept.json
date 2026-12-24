@@ -1,0 +1,19 @@
+{
+  "parent": "arcanum:first_entry",
+  "display": {
+    "icon": {
+      "id": "arcanum:insight_dust"
+    },
+    "title": {
+      "translate": "advancements.arcanum.adept.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.adept.description"
+    }
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

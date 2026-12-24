@@ -1,0 +1,19 @@
+{
+  "parent": "arcanum:first_brew",
+  "display": {
+    "icon": {
+      "id": "arcanum:flask_phoenix"
+    },
+    "title": {
+      "translate": "advancements.arcanum.flask_crowd.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.flask_crowd.description"
+    }
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

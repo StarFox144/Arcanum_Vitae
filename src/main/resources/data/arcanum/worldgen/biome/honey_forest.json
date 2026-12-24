@@ -26,7 +26,7 @@
       "tick_chance": 0.004
     },
     "music": {
-      "sound": "minecraft:music.overworld.flower_forest",
+      "sound": "arcanum:music.honey_forest",
       "min_delay": 12000,
       "max_delay": 24000,
       "replace_current_music": false

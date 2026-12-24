@@ -1,0 +1,32 @@
+{
+  "parent": "arcanum:tame",
+  "display": {
+    "icon": {
+      "id": "arcanum:ray_harness"
+    },
+    "title": {
+      "translate": "advancements.arcanum.ray_rider.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.ray_rider.description"
+    }
+  },
+  "criteria": {
+    "ride": {
+      "trigger": "minecraft:started_riding",
+      "conditions": {
+        "player": [
+          {
+            "condition": "minecraft:entity_properties",
+            "entity": "this",
+            "predicate": {
+              "vehicle": {
+                "type": "arcanum:void_ray"
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

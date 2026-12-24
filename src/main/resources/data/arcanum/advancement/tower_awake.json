@@ -1,0 +1,23 @@
+{
+  "parent": "arcanum:mage_tower",
+  "display": {
+    "icon": {
+      "id": "arcanum:tower_heart"
+    },
+    "title": {
+      "translate": "advancements.arcanum.tower_awake.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.tower_awake.description"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "rewards": {
+    "experience": 50
+  }
+}

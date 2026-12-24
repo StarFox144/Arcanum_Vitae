@@ -1,5 +1,5 @@
 {
-  "parent": "arcanum:root",
+  "parent": "arcanum:mother_of_slime",
   "display": {
     "icon": {
       "id": "arcanum:world_thread"
@@ -16,5 +16,8 @@
     "defeated": {
       "trigger": "minecraft:impossible"
     }
+  },
+  "rewards": {
+    "experience": 200
   }
 }

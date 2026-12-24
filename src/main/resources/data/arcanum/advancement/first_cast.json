@@ -1,0 +1,19 @@
+{
+  "parent": "arcanum:staff",
+  "display": {
+    "icon": {
+      "id": "arcanum:sigil_spark"
+    },
+    "title": {
+      "translate": "advancements.arcanum.first_cast.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.first_cast.description"
+    }
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

@@ -1,0 +1,70 @@
+{
+  "parent": "arcanum:errand",
+  "display": {
+    "icon": {
+      "id": "arcanum:music_disc_wanderer_song"
+    },
+    "title": {
+      "translate": "advancements.arcanum.music.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.music.description"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "music_disc_honey_noon": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "arcanum:music_disc_honey_noon"
+          }
+        ]
+      }
+    },
+    "music_disc_under_the_roots": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "arcanum:music_disc_under_the_roots"
+          }
+        ]
+      }
+    },
+    "music_disc_singing_spires": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "arcanum:music_disc_singing_spires"
+          }
+        ]
+      }
+    },
+    "music_disc_ash_remembers": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "arcanum:music_disc_ash_remembers"
+          }
+        ]
+      }
+    },
+    "music_disc_wanderer_song": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "arcanum:music_disc_wanderer_song"
+          }
+        ]
+      }
+    }
+  },
+  "rewards": {
+    "experience": 50
+  }
+}

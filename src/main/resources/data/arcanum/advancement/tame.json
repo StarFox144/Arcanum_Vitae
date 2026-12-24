@@ -1,0 +1,19 @@
+{
+  "parent": "arcanum:root",
+  "display": {
+    "icon": {
+      "id": "arcanum:bond_charm"
+    },
+    "title": {
+      "translate": "advancements.arcanum.tame.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.tame.description"
+    }
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

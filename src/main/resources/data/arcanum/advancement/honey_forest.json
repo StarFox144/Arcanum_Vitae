@@ -1,0 +1,32 @@
+{
+  "parent": "arcanum:root",
+  "display": {
+    "icon": {
+      "id": "arcanum:honey_bell"
+    },
+    "title": {
+      "translate": "advancements.arcanum.honey_forest.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.honey_forest.description"
+    }
+  },
+  "criteria": {
+    "honey_forest": {
+      "trigger": "minecraft:location",
+      "conditions": {
+        "player": [
+          {
+            "condition": "minecraft:entity_properties",
+            "entity": "this",
+            "predicate": {
+              "location": {
+                "biomes": "arcanum:honey_forest"
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

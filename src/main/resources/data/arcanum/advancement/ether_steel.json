@@ -1,0 +1,26 @@
+{
+  "parent": "arcanum:starsilver",
+  "display": {
+    "icon": {
+      "id": "arcanum:ether_steel_ingot"
+    },
+    "title": {
+      "translate": "advancements.arcanum.ether_steel.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.ether_steel.description"
+    }
+  },
+  "criteria": {
+    "ether_steel_ingot": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "arcanum:ether_steel_ingot"
+          }
+        ]
+      }
+    }
+  }
+}

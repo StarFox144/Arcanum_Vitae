@@ -659,6 +659,11 @@ item/lynx_hood
 item/lynx_pelt
 item/mire_knot
 item/monocle
+item/music_disc_ash_remembers
+item/music_disc_honey_noon
+item/music_disc_singing_spires
+item/music_disc_under_the_roots
+item/music_disc_wanderer_song
 item/needle_rapier
 item/node_core
 item/ordo_shard
