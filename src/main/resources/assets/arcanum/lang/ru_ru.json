@@ -2324,5 +2324,15 @@
   "advancements.arcanum.rest.title": "Заслуженный отдых",
   "advancements.arcanum.rest.description": "Сядьте в кресло мага или на скамью",
   "advancements.arcanum.stargazer.title": "Что говорят звёзды",
-  "advancements.arcanum.stargazer.description": "Ясной ночью спросите у звёзд дорогу через телескоп"
+  "advancements.arcanum.stargazer.description": "Ясной ночью спросите у звёзд дорогу через телескоп",
+
+  "subtitles.arcanum.fx.impact_heavy": "Тяжёлый удар зачарованным оружием",
+  "subtitles.arcanum.fx.impact_pierce": "Укол зачарованным оружием",
+
+  "subtitles.arcanum.fx.blast": "Гремит взрыв",
+  "subtitles.arcanum.fx.shatter": "Осколки сыплются",
+  "subtitles.arcanum.fx.clang": "Гудит металл",
+  "subtitles.arcanum.fx.chain": "Гремит цепь",
+  "subtitles.arcanum.fx.wail": "Воет Хор",
+  "subtitles.arcanum.fx.rush": "Срывается порыв ветра"
 }

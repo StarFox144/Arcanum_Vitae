@@ -14,6 +14,7 @@ import subprocess
 import sys
 import tempfile
 import wave
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -754,24 +755,21 @@ def songs(ffmpeg, names=SONGS):
 
 
 def whisper(seed):
-    """Шёпот: шум в полосе «шипящих» 1.6–5 кГц с двумя формантами, рваный на 4–7 «слогов»."""
+    """Шёпот (п. 4.129): дыхание сквозь форманты гласных, 4–7 «слогов» с мягкими согласными — слова, которых не разобрать."""
     rng = np.random.default_rng(seed)
-    dur = rng.uniform(1.5, 2.2)
-    n = int(dur * SR)
-    f1, f2 = rng.uniform(1800, 2400), rng.uniform(2900, 3600)
-    noise = fft_filter(rng.standard_normal(n), lambda f: np.exp(-((f - f1) / 500) ** 2) + 0.8 * np.exp(-((f - f2) / 700) ** 2)
-                       + 0.15 * np.exp(-((f - 900) / 300) ** 2))
-    env = np.zeros(n)
-    pos = int(0.05 * SR)
-    for _ in range(rng.integers(4, 8)):
-        length = int(rng.uniform(0.08, 0.22) * SR)
-        if pos + length >= n:
-            break
-        env[pos:pos + length] = np.maximum(env[pos:pos + length], smooth_env(length, length // 3, length // 2) * rng.uniform(0.5, 1))
-        pos += length + int(rng.uniform(0.03, 0.15) * SR)
-    x = normalize(noise, 1) * env
-    x = reverb(x, 0.7, 0.3, seed + 1)
-    return normalize(x, 0.7)
+    parts, at = [], 0.05
+    for _ in range(int(rng.integers(4, 8))):
+        d = rng.uniform(0.12, 0.26)
+        n = int(d * SR)
+        a, b = rng.choice(list("aoue"), 2)
+        air = lowpass(noise(n, rng), 1600) + 0.25 * band(noise(n, rng), 1600, 3600)
+        x = normalize(formant_filter(air, vowel_tracks(n, [(0, a), (1, b)], 1.12), floor=0.03), 1)
+        parts.append((x * curve(n, [(0, 0), (0.35, 1), (1, 0)]), at, rng.uniform(0.5, 1.0)))
+        if rng.random() < 0.6:
+            parts.append((breath_noise(0.08, rng, 1300, 3600, [(0, 0), (0.4, 1), (1, 0)]), max(0.0, at - 0.05), 0.16))
+        at += d + rng.uniform(0.02, 0.13)
+    x = np.concatenate([mix(*parts), np.zeros(int(0.4 * SR))])
+    return normalize(reverb(x, 0.9, 0.35, seed + 1), 0.6)
 
 
 def heartbeat(seed, pitch):
@@ -805,6 +803,7 @@ def decay(n, seconds):
 def fm_bell(freq, dur, index=2.5, ratio=1.41, tail=0.6):
     t = tl(dur)
     env = np.exp(-t / tail)
+    index = index * min(1.0, (900.0 / freq) ** 0.8)  # п. 4.129: у высоких нот меньше боковых полос — звон, а не скрежет
     mod = np.sin(2 * np.pi * freq * ratio * t) * index * env
     return np.sin(2 * np.pi * freq * t + mod) * env
 
@@ -814,7 +813,18 @@ def noise(n, rng):
 
 
 def band(x, lo, hi):
-    return fft_filter(x, lambda f: ((f >= lo) & (f <= hi)).astype(float) * 1.0)
+    """Полоса с мягкими склонами (п. 4.129): отвесный срез звенел на краях «цифровым» призвуком."""
+    return fft_filter(x, lambda f: 1 / np.sqrt((1 + (lo / np.maximum(f, 1e-3)) ** 10) * (1 + (f / hi) ** 10)))
+
+
+def calm(f):
+    """Вес призвука по высоте (п. 4.129): выше ~2,5 кГц ухо чувствительнее всего — там призвуки тише."""
+    return 1 / (1 + (f / 2600.0) ** 2)
+
+
+def gentle(f, knee=1000.0, k=0.7):
+    """Высота, прижатая над knee: 2600 Гц → 1950, 4200 → 2730. Порядок «выше — ниже» сохраняется."""
+    return f if f <= knee else knee * (f / knee) ** k
 
 
 def lowpass(x, cut):
@@ -861,7 +871,7 @@ def metal(freq, dur, rng, decay_s=0.5):
     t = tl(dur)
     out = np.zeros_like(t)
     for k, r in enumerate((1.0, 2.76, 5.40, 8.93, 13.3)):
-        out += np.sin(2 * np.pi * freq * r * t + rng.random() * 6) * np.exp(-t / (decay_s / (1 + k * 0.8))) / (1 + k)
+        out += calm(freq * r) * np.sin(2 * np.pi * freq * r * t + rng.random() * 6) * np.exp(-t / (decay_s / (1 + k * 0.8))) / (1 + k)
     return out
 
 
@@ -878,6 +888,93 @@ def finish(x, peak=0.8, verb=0.25, seed=1, room=0.6):
         x = reverb(x, room, verb, seed)
     x = x * smooth_env(len(x), 0, int(0.06 * SR))
     return normalize(x, peak)
+
+
+# ---------- Мастеринг (п. 4.129): ни один звук не режет слух ----------
+
+# Потолки, дБА в самом громком месте: вся громкость, полоса 2–6,5 кГц, шипение выше 6,5 кГц, отдельный свист; пик ВЧ-щелчка
+CEILING = {"quiet": (-24, -34, -44, -37, 0.05), "calm": (-19.5, -29, -40, -32, 0.08),
+           "fight": (-16.5, -25, -36, -28, 0.14), "big": (-13.5, -23, -34, -26, 0.18)}
+QUIET = (".step", ".wade", ".hum", ".drip", ".bubble", ".graze", ".sniff", ".climb", ".doze", ".smoke", ".sleep", ".lick", ".purr", "ui.",
+         "weave.place", "corruption.spread", "mirror.turn", "weapon.")
+CALM = (".ambient", ".content", ".yes", ".no", ".page", ".buzz", "familiar.", "monocle", "warp.", "whisperer.whisper", "tumor.pulse", ".takeoff",
+        ".fish", ".bless", ".shear", "research.", "weave.", ".veil", ".snort", ".charge", "elixir", "staff.", ".rune", ".travel", "fx.impact",
+        "crucible", "flask.throw")
+BIG = (".arise", "threshold_guardian.death", "mother_of_slime.death", "world_weaver.death", "hive_queen.death", "fx.boss_death", ".roar", "fx.slam", ".wail",
+       ".collapse", "tower_heart.wake", "corruption.breach", ".storm", ".gale")
+
+
+def kind(name):
+    for k, marks in (("quiet", QUIET), ("big", BIG), ("calm", CALM)):
+        if any(name.endswith(m) if m[0] == "." else m in name for m in marks):
+            return k
+    return "fight"
+
+
+def a_weight(f):
+    f2 = np.maximum(f, 1.0) ** 2
+    return 1.2589 * 12194 ** 2 * f2 ** 2 / ((f2 + 20.6 ** 2) * np.sqrt((f2 + 107.7 ** 2) * (f2 + 737.9 ** 2)) * (f2 + 12194 ** 2))
+
+
+def loudness(x, n=2048, hop=512):
+    """Громкость самого громкого места (окно ~70 мс), дБА."""
+    y = np.concatenate([np.zeros(n // 2), x, np.zeros(n)])
+    win = np.hanning(n)
+    sp = np.abs(np.fft.rfft(np.lib.stride_tricks.sliding_window_view(y, n)[::hop] * win, axis=1)) * a_weight(np.fft.rfftfreq(n, 1 / SR))
+    e = (sp ** 2).sum(axis=1) * 2 / (n * n * np.mean(win ** 2))
+    k = min(6, len(e))
+    return 10 * np.log10(max(1e-12, np.convolve(e, np.ones(k) / k, "valid").max()))
+
+
+def master(x, name, strength=0.85):
+    """
+    Последний шаг для каждого звука: свистящие линии и вся полоса 2–6,5 кГц (к ней ухо чувствительнее всего) прижимаются
+    к потолку своего рода, верх мягко скатывается, щелчки сглаживаются, общая громкость — не выше потолка. Тихое не
+    поднимается. Потолки взяты по замеру 700 звуков самой игры (их медиана — 90 %).
+    """
+    loud, harsh, hiss, tone, click = CEILING[kind(name)]
+    n, hop = 2048, 512
+    win = np.sqrt(np.hanning(n + 1)[:n])
+    f = np.fft.rfftfreq(n, 1 / SR)
+    aw = a_weight(f)
+    scale = 2 / (n * n * np.mean(win ** 2))
+    for _ in range(2):  # со второго прохода потолок держится точно
+        pad = np.concatenate([np.zeros(n), x, np.zeros(n)])
+        starts = np.arange(0, len(pad) - n + 1, hop)
+        spec = np.fft.rfft(np.stack([pad[s:s + n] for s in starts]) * win, axis=1)
+        pw = np.abs(spec) ** 2 * aw ** 2 * scale
+        gain = np.ones_like(pw)
+        # свист: узкая линия намного выше соседей
+        line = pw.copy()
+        line[:, 1:-1] = pw[:, :-2] + pw[:, 1:-1] + pw[:, 2:]
+        around = np.stack([np.roll(pw, d, axis=1) for d in (-28, -20, -13, -8, 8, 13, 20, 28)])
+        tonal = (line > 12 * np.median(around, axis=0)) & (f > 1400)
+        over = np.maximum(0, 10 * np.log10(line + 1e-14) - tone) * tonal
+        over = np.max(np.stack([np.roll(over, d, axis=1) for d in (-2, -1, 0, 1, 2)]), axis=0)
+        gain *= 10 ** (-over * strength / 20)
+        for lo, hi, top in ((1800, 6500, harsh), (6500, 23000, hiss)):
+            m = (f >= lo) & (f < hi)
+            lvl = 10 * np.log10((pw[:, m] * gain[:, m] ** 2).sum(axis=1) + 1e-14)
+            lvl = np.convolve(np.pad(lvl, 1, mode="edge"), (0.25, 0.5, 0.25), "valid")
+            cut = np.maximum(0, lvl - top)[:, None] * strength
+            skirt = 1 / (1 + (lo * 0.85 / np.maximum(f, 1)) ** 8) / (1 + (f / (hi * 1.1)) ** 8)
+            gain *= 10 ** (-cut * skirt / 20)
+        gain *= 1 / np.sqrt(1 + (f / 9000) ** 4)
+        out = np.fft.irfft(spec * gain, n, axis=1) * win
+        y = np.zeros(len(pad))
+        for i, s in enumerate(starts):
+            y[s:s + n] += out[i]
+        x = y[n:n + len(x)] / (np.sum(win ** 2) / hop)
+    # щелчки: пик верхов за 3 мс
+    hi = highpass(x, 1800)
+    w = int(0.003 * SR)
+    env = np.lib.stride_tricks.sliding_window_view(np.pad(np.abs(hi), (w, w)), 2 * w + 1).max(axis=1)
+    g = np.minimum(1, (click / np.maximum(env, 1e-6)) ** 0.85)
+    g = np.convolve(np.pad(g, (w, w), mode="edge"), np.hanning(2 * w + 1) / np.hanning(2 * w + 1).sum(), "valid")
+    x = x - hi + hi * g
+    x = x * smooth_env(len(x), int(0.002 * SR), int(0.02 * SR))
+    x = x * 10 ** (min(0.0, loud - loudness(x)) / 20)
+    return x * min(1.0, 0.92 / max(1e-9, np.max(np.abs(x))))
 
 
 SFX = {}
@@ -923,19 +1020,22 @@ def s_flux(rng):
 @sfx("item.monocle.scan")
 def s_scan(rng):
     buf = np.zeros(int(0.9 * SR))
-    place(buf, tone_sweep(0.25, 900, 1800) * smooth_env(int(0.25 * SR), 500, 4000) * 0.4, 0)
-    place(buf, fm_bell(midi(88), 0.7, 1.2, 2.0) * 0.5, 0.2)
-    return finish(buf, 0.6, 0.3)
+    place(buf, tone_sweep(0.28, 420, 760) * smooth_env(int(0.28 * SR), 2500, 5000) * 0.35, 0)
+    place(buf, glass(midi(81), 0.7, rng, 0.35, 0.5) * 0.4, 0.2)
+    place(buf, glass(midi(88), 0.6, rng, 0.25, 0.3) * 0.2, 0.28)
+    return finish(buf, 0.5, 0.3)
 
 
 @sfx("research.unlock")
 def s_unlock(rng):
-    buf = np.zeros(int(2.0 * SR))
-    scratch = band(noise(int(0.4 * SR), rng), 2000, 7000) * (0.5 + 0.5 * np.sign(np.sin(2 * np.pi * 14 * tl(0.4)))) * 0.25
-    place(buf, scratch * smooth_env(len(scratch), 400, 4000), 0)
+    """Запись открыта: перо чиркнуло по бумаге и три тёплые ноты."""
+    parts = []
+    for k in range(4):
+        d = rng.uniform(0.05, 0.09)
+        parts.append((breath_noise(d, rng, 900, 3200, [(0, 0), (0.4, 1), (1, 0)]), k * 0.085, 0.16))
     for i, n in enumerate((67, 74, 79)):
-        place(buf, fm_bell(midi(n), 1.6, 1.5) * 0.5, 0.35 + i * 0.12)
-    return finish(buf, 0.8, 0.4, room=1.2)
+        parts.append((fm_bell(midi(n), 1.6, 1.0, 2.0, 0.55), 0.35 + i * 0.12, 0.45 - i * 0.07))
+    return finish(mix(*parts), 0.7, 0.4, room=1.2)
 
 
 @sfx("weave.place", 2)
@@ -957,31 +1057,23 @@ def s_weave_complete(rng):
 
 @sfx("staff.cast", 3)
 def s_cast(rng):
-    """Каст (п. 4.55, слоями): щелчок печати и суб-толчок в начале, вжух вверх, тональный удар и звенящее
-    восходящее арпеджио — каждый вариант со своей тоникой."""
-    d = rng.uniform(0.45, 0.6)
-    root = int(rng.integers(72, 78))
-    buf = np.zeros(int((d + 0.9) * SR))
-    place(buf, band(noise(int(0.012 * SR), rng), 1500, 7000) * np.exp(-tl(0.012) / 0.004) * 0.7, 0)
-    place(buf, thud(0.16, 170, 60) * 0.55, 0)
-    place(buf, sweep_noise(d, rng.uniform(300, 500), rng.uniform(2500, 4000), rng) * smooth_env(int(d * SR), 3000, 12000) * 0.55, 0.01)
-    place(buf, fm_bell(midi(root), 0.6, 1.8, 2.0, 0.22) * 0.35, 0.02)
-    for i, step in enumerate((12, 16, 19, 24)):
-        place(buf, fm_bell(midi(root + step), 0.45, 0.8, 3.0, 0.16) * (0.16 - i * 0.025), 0.06 + i * 0.045)
-    shimmer = sum(np.sin(2 * np.pi * midi(root + n) * tl(d)) for n in (12, 16, 19)) * np.exp(-tl(d) / 0.3) * 0.05
-    place(buf, shimmer, 0.05)
-    return finish(buf, 0.72, 0.24, room=0.8)
+    """Каст (п. 4.55, п. 4.129): мягкий толчок, вжух вверх и тёплое арпеджио октавой ниже прежнего — звучит чаще всех,
+    поэтому без верхов. У каждого варианта своя тоника."""
+    d = rng.uniform(0.4, 0.5)
+    root = int(rng.integers(60, 66))
+    parts = [(thud(0.18, 165, 62), 0, 0.6), (whoosh(d, rng, rng.uniform(320, 460), rng.uniform(2000, 2600), 1.0, ((0, 0), (0.35, 1), (1, 0))), 0.01, 0.75),
+             (fm_bell(midi(root), 0.7, 1.2, 2.0, 0.26), 0.02, 0.32)]
+    for i, step in enumerate((7, 12, 16, 19)):
+        parts.append((glass(midi(root + step), 0.6, rng, 0.24, 0.9), 0.06 + i * 0.05, 0.2 - i * 0.025))
+    return finish(mix(*parts), 0.7, 0.26, room=0.8)
 
 
 @sfx("staff.fizzle")
 def s_fizzle(rng):
-    buf = np.zeros(int(0.7 * SR))
-    place(buf, thud(0.15, 220, 90) * 0.6, 0)
-    crackle = np.zeros(int(0.5 * SR))
-    for _ in range(25):
-        crackle[rng.integers(0, len(crackle))] = rng.uniform(-1, 1)
-    place(buf, highpass(crackle, 1500) * np.exp(-tl(0.5) / 0.2) * 3, 0.03)
-    return finish(buf, 0.6, 0.1)
+    """Осечка: заряд оседает — глухой «пуф» и пара искр."""
+    puff = normalize(lowpass(noise(int(0.35 * SR), rng), 900), 1) * curve(int(0.35 * SR), [(0, 0), (0.08, 1), (1, 0)])
+    return finish(mix((thud(0.18, 210, 85), 0, 0.6), (puff, 0.01, 0.5), (tone_sweep(0.3, 330, 170) * decay(int(0.3 * SR), 0.1), 0.02, 0.25),
+                      (crackle(0.4, rng, 9, 900, 3000, 0.2), 0.05, 0.25)), 0.55, 0.12)
 
 
 @sfx("ritual.start")
@@ -1082,14 +1174,12 @@ def s_golem_death(rng):
 
 @sfx("entity.golem.activate")
 def s_golem_activate(rng):
+    """Голем просыпается: тёплый гул набирает силу, внутри проворачивается камень, в конце — ясная нота ядра."""
     d = 1.2
-    t = tl(d)
-    x = tone_sweep(d, 80, 420, "saw") * smooth_env(len(t), int(0.3 * SR), int(0.2 * SR)) * 0.3
-    x = lowpass(x, 2500)
-    buf = np.zeros(int(1.8 * SR))
-    place(buf, x, 0)
-    place(buf, fm_bell(midi(81), 0.8, 1.2) * 0.4, 1.0)
-    return finish(buf, 0.7, 0.2)
+    n = int(d * SR)
+    hum = tone_sweep(d, 65, 196) + 0.4 * tone_sweep(d, 130, 392) + 0.15 * tone_sweep(d, 196, 588)
+    return finish(mix((hum * curve(n, [(0, 0), (0.6, 1), (1, 0)]), 0, 0.5), (stone_grind(0.9, rng, 70, 500), 0.1, 0.25), (thud(0.3, 130, 55), 1.0, 0.7),
+                      (fm_bell(midi(69), 0.9, 1.0, 2.0, 0.4), 1.0, 0.35), (glass(midi(76), 0.8, rng, 0.35, 0.4), 1.06, 0.15)), 0.7, 0.24)
 
 
 @sfx("block.underside_portal.open")
@@ -1126,7 +1216,7 @@ def s_lock(rng):
 def s_mirror(rng):
     d = 0.5
     t = tl(d)
-    x = lowpass(noise(len(t), rng), 1200) * (0.6 + 0.4 * np.sign(np.sin(2 * np.pi * 22 * t)))
+    x = lowpass(noise(len(t), rng), 1200) * (0.6 + 0.4 * np.sin(2 * np.pi * 22 * t))
     return finish(x * smooth_env(len(t), 800, 6000), 0.6, 0.1)
 
 
@@ -1161,6 +1251,7 @@ def s_drip(rng):
 
 def crackle(dur, rng, count, lo=1200, hi=6000, tail=0.3):
     """Осыпь: редкие щелчки (камешки, искры), всё реже к концу."""
+    lo, hi = gentle(lo, 700, 0.75), gentle(hi, 1500, 0.7)  # п. 4.129: 1200–6000 → 1050–3950 Гц
     x = np.zeros(int(dur * SR))
     for _ in range(count):
         i = int(len(x) * rng.random() ** 1.8)
@@ -1184,15 +1275,112 @@ def s_slam(rng):
 
 @sfx("fx.impact", 3)
 def s_impact(rng):
-    """Удар магическим оружием: хлёсткий щелчок, плотный удар и короткий звон с мерцанием."""
-    buf = np.zeros(int(0.8 * SR))
-    place(buf, band(noise(int(0.018 * SR), rng), 1200, 7500) * np.exp(-tl(0.018) / 0.005) * 0.9, 0)
-    place(buf, thud(0.14, rng.uniform(170, 210), 70) * 0.7, 0)
-    place(buf, sweep_noise(0.16, 4500, 1200, rng, 0.5, 6) * np.exp(-tl(0.16) / 0.06) * 0.35, 0.005)
-    n = int(rng.integers(86, 93))
-    place(buf, fm_bell(midi(n), 0.75, 2.2, 1.41, 0.14) * 0.3, 0.01)
-    place(buf, fm_bell(midi(n + 7), 0.6, 1.0, 2.0, 0.1) * 0.12, 0.03)
-    return finish(buf, 0.72, 0.15, room=0.5)
+    """Клинок попал (п. 4.129): плотный удар, короткий срез и тихий тёплый звон — слышно в каждом бою, верхов почти нет."""
+    n = int(rng.integers(69, 75))
+    return finish(mix((thud(0.15, rng.uniform(165, 200), 68), 0, 0.9), (breath_noise(0.09, rng, 700, 2600, [(0, 0), (0.12, 1), (1, 0)]), 0, 0.4),
+                      (whoosh(0.16, rng, 2000, 700, 0.7, ((0, 0), (0.15, 1), (1, 0))), 0.004, 0.25),
+                      (glass(midi(n), 0.5, rng, 0.14, 0.5), 0.012, 0.16)), 0.72, 0.14, room=0.5)
+
+
+@sfx("fx.impact_heavy", 3)
+def s_impact_heavy(rng):
+    """Тяжёлое оружие попало: низкий глухой удар, хруст и короткий гул металла."""
+    f = rng.uniform(105, 130)
+    return finish(mix((thud(0.32, f, 40), 0, 1.0), (squelch(0.12, rng, 250, 1600, 0.3), 0, 0.45), (metal(f * 2.1, 0.5, rng, 0.2), 0.004, 0.2),
+                      (breath_noise(0.12, rng, 500, 2400, [(0, 0), (0.08, 1), (1, 0)]), 0, 0.45), (crackle(0.3, rng, 14, 700, 3200, 0.12), 0.02, 0.6)), 0.85, 0.18, room=0.7)
+
+
+@sfx("fx.impact_pierce", 3)
+def s_impact_pierce(rng):
+    """Укол попал: сухое короткое «ток» и вязкий след."""
+    f = rng.uniform(300, 380)
+    return finish(mix((thud(0.07, f, 120), 0, 0.9), (breath_noise(0.045, rng, 900, 2800, [(0, 0), (0.15, 1), (1, 0)]), 0, 0.4),
+                      (squelch(0.12, rng, 250, 1200, 0.4), 0.015, 0.35)), 0.65, 0.1, room=0.4)
+
+
+@sfx("weapon.swing", 3)
+def s_swing(rng):
+    """Взмах клинком: мягкий воздух, у каждого варианта своя высота."""
+    f = rng.uniform(420, 560)
+    return finish(whoosh(rng.uniform(0.2, 0.26), rng, f, f * 2.1, 0.9, ((0, 0), (0.45, 1), (1, 0))), 0.4, 0.06, room=0.3)
+
+
+@sfx("weapon.swing_heavy", 3)
+def s_swing_heavy(rng):
+    """Взмах тяжёлым оружием: низкий долгий гул воздуха."""
+    f = rng.uniform(190, 240)
+    return finish(mix((whoosh(rng.uniform(0.42, 0.5), rng, f, f * 3.4, 1.0, ((0, 0), (0.6, 1), (1, 0))), 0, 1.0),
+                      (tone_sweep(0.4, 70, 110) * curve(int(0.4 * SR), [(0, 0), (0.6, 1), (1, 0)]), 0, 0.25)), 0.55, 0.08, room=0.4)
+
+
+@sfx("weapon.swing_pierce", 3)
+def s_swing_pierce(rng):
+    """Выпад: короткий сухой вдох воздуха."""
+    f = rng.uniform(700, 850)
+    return finish(whoosh(rng.uniform(0.12, 0.15), rng, f, f * 1.7, 0.7, ((0, 0), (0.3, 1), (1, 0))), 0.36, 0.05, room=0.25)
+
+
+@sfx("weapon.whip", 2)
+def s_whip(rng):
+    """Студенистый хлыст: свист вверх, мокрый шлепок на конце."""
+    return finish(mix((whoosh(0.24, rng, 300, 1500, 0.8, ((0, 0), (0.8, 1), (1, 0))), 0, 0.7), (squelch(0.14, rng, 260, 1300, 0.7), 0.2, 0.6),
+                      (thud(0.08, 260, 110), 0.2, 0.4)), 0.5, 0.08, room=0.35)
+
+
+@sfx("weapon.chain", 2)
+def s_chain(rng):
+    """Кистень раскручен: звенья цепи и низкий гул колокола на ходу."""
+    return finish(mix((chain_rattle(0.45, rng, 7), 0, 0.35), (whoosh(0.5, rng, 160, 460, 1.0, ((0, 0), (0.65, 1), (1, 0))), 0, 0.8),
+                      (metal(196, 0.6, rng, 0.3), 0.1, 0.1)), 0.5, 0.1, room=0.5)
+
+
+@sfx("fx.blast", 3)
+def s_blast(rng):
+    """Взрыв заклинания или удара босса (п. 4.129): вместо ванильного — глухая волна, гул и осыпь, без треска."""
+    f = rng.uniform(78, 95)
+    boom = normalize(lowpass(noise(int(1.1 * SR), rng), 420), 1) * curve(int(1.1 * SR), [(0, 0), (0.02, 1), (0.25, 0.45), (1, 0)])
+    return finish(mix((thud(0.7, f, 28), 0, 1.0), (boom, 0, 0.7), (breath_noise(0.35, rng, 500, 2200, [(0, 0), (0.06, 1), (1, 0)]), 0.005, 0.28),
+                      (crackle(0.8, rng, 22, 600, 2600, 0.35), 0.05, 0.4)), 0.88, 0.25, room=1.2)
+
+
+@sfx("fx.shatter", 3)
+def s_fx_shatter(rng):
+    """Хрупкое разбилось: хруст, россыпь глухих осколков, низкий звон."""
+    return finish(mix((thud(0.12, 240, 110), 0, 0.5), (shatter(0.7, rng, 14, 900, 3000), 0, 0.7),
+                      (glass(midi(int(rng.integers(69, 75))), 0.8, rng, 0.3, 0.5), 0.02, 0.16)), 0.72, 0.2, room=0.7)
+
+
+@sfx("fx.clang", 3)
+def s_clang(rng):
+    """Тяжёлый металл или щит принял удар: низкий тёплый гул, без визга наковальни."""
+    f = rng.uniform(170, 215)
+    return finish(mix((thud(0.2, 150, 58), 0, 0.9), (metal(f, 1.0, rng, 0.45), 0.002, 0.45), (metal(f * 1.51, 0.8, rng, 0.3), 0.004, 0.2),
+                      (breath_noise(0.06, rng, 500, 2000, [(0, 0), (0.1, 1), (1, 0)]), 0, 0.3)), 0.78, 0.22, room=0.8)
+
+
+@sfx("fx.chain", 3)
+def s_fx_chain(rng):
+    """Цепь: звенья пробежали и натянулись."""
+    return finish(mix((chain_rattle(0.5, rng, 11), 0, 0.5), (metal(rng.uniform(300, 380), 0.5, rng, 0.18), 0.4, 0.35), (thud(0.14, 190, 80), 0.4, 0.5)), 0.62, 0.15, room=0.6)
+
+
+@sfx("fx.wail", 2)
+def s_wail(rng):
+    """Вой Хора: несколько голосов сползают на полтона вниз — тревожно, но без визга."""
+    m = int(rng.integers(55, 60))
+    v = None
+    for k in (0, 1, 7):
+        f = midi(m + k)
+        x = voice(1.3, rng, [(0, f * 0.9), (0.25, f * 1.12), (1, f * 0.8)], [(0, "u"), (0.35, "a"), (1, "u")], size=1.0, oq=0.62, breath=0.4,
+                  jitter=0.01, vib=(5.0, 0.02), env=[(0, 0), (0.2, 1), (0.6, 0.7), (1, 0)])
+        v = x if v is None else v + x
+    return finish(normalize(v, 1), 0.75, 0.4, room=1.8)
+
+
+@sfx("fx.rush", 2)
+def s_rush(rng):
+    """Порыв: воздух закручивается и срывается вперёд."""
+    return finish(mix((whoosh(0.7, rng, 240, 1500, 1.0, ((0, 0), (0.55, 1), (1, 0))), 0, 0.9), (whoosh(0.5, rng, 120, 420, 1.0), 0.05, 0.5)), 0.6, 0.18, room=0.7)
 
 
 @sfx("fx.boss_death")
@@ -1270,7 +1458,7 @@ def s_wisp_ambient(rng):
     place(buf, x, 0)
     for _ in range(int(rng.integers(3, 7))):  # потрескивание
         n = int(rng.uniform(0.004, 0.012) * SR)
-        place(buf, highpass(noise(n, rng), 2500) * rng.uniform(0.2, 0.5), rng.uniform(0.1, d - 0.1))
+        place(buf, band(noise(n, rng), 700, 3000) * np.exp(-np.arange(n) / SR / 0.004) * rng.uniform(0.15, 0.35), rng.uniform(0.1, d - 0.1))
     return finish(buf, 0.5, 0.2)
 
 
@@ -1284,14 +1472,14 @@ def s_wisp_charge(rng):
     place(buf, x, 0)
     for i in range(14):  # треск чаще к концу
         at = d * (1 - (1 - i / 14) ** 2)
-        place(buf, highpass(noise(int(0.006 * SR), rng), 3000) * 0.3, min(at, d - 0.01))
+        place(buf, band(noise(int(0.01 * SR), rng), 700, 3000) * 0.25, min(at, d - 0.012))
     return finish(buf, 0.6, 0.12)
 
 
 @sfx("entity.storm_wisp.zap", 2)
 def s_wisp_zap(rng):
     buf = np.zeros(int(1.2 * SR))
-    crack = highpass(noise(int(0.05 * SR), rng), 1500) * np.exp(-np.arange(int(0.05 * SR)) / SR / 0.012)
+    crack = band(noise(int(0.09 * SR), rng), 350, 3200) * np.exp(-np.arange(int(0.09 * SR)) / SR / 0.02)
     place(buf, crack * 0.9, 0)  # хлёсткий щелчок
     place(buf, lowpass(noise(int(0.9 * SR), rng), 260) * np.exp(-tl(0.9) / 0.3) * 0.9, 0.02)  # раскат
     place(buf, thud(0.3, 90, 40) * 0.5, 0.01)
@@ -1301,7 +1489,7 @@ def s_wisp_zap(rng):
 @sfx("entity.storm_wisp.hurt", 2)
 def s_wisp_hurt(rng):
     buf = np.zeros(int(0.4 * SR))
-    place(buf, highpass(noise(int(0.04 * SR), rng), 2500) * 0.5, 0)
+    place(buf, band(noise(int(0.07 * SR), rng), 500, 3000) * np.exp(-tl(0.07) / 0.02) * 0.5, 0)
     place(buf, lowpass(noise(int(0.3 * SR), rng), 300) * np.exp(-tl(0.3) / 0.1) * 0.6, 0.01)
     return finish(buf, 0.65, 0.12)
 
@@ -1310,7 +1498,7 @@ def s_wisp_hurt(rng):
 def s_wisp_death(rng):
     buf = np.zeros(int(1.8 * SR))
     for i in range(5):  # разряд во все стороны
-        place(buf, highpass(noise(int(0.04 * SR), rng), 1500) * 0.6 * np.exp(-np.arange(int(0.04 * SR)) / SR / 0.01), i * 0.06)
+        place(buf, band(noise(int(0.07 * SR), rng), 400, 3000) * 0.6 * np.exp(-tl(0.07) / 0.016), i * 0.06)
     place(buf, lowpass(noise(int(1.4 * SR), rng), 200) * np.exp(-tl(1.4) / 0.5) * 0.8, 0.05)
     place(buf, sweep_noise(1.0, 3000, 400, rng) * smooth_env(int(1.0 * SR), 2000, int(0.5 * SR)) * 0.3, 0.1)
     return finish(buf, 0.8, 0.35, room=1.5)
@@ -1417,11 +1605,12 @@ def voice(dur, rng, f0, vowels, size=1.0, oq=0.6, jitter=0.012, shimmer=0.08, su
     """Голос: f0 и env — точки curve(), vowels — путь гласных; nasal — носовой гул 250 Гц (мычание, кваканье)."""
     n = int(dur * SR)
     f = curve(n, f0)
+    f = np.where(f > 520, 520 * (np.maximum(f, 520) / 520) ** 0.68, f)  # п. 4.129: визг прижат — 1250 Гц → 940
     if vib[1]:
         f = f * (1 + vib[1] * np.sin(2 * np.pi * vib[0] * np.arange(n) / SR + rng.random() * 6))
     src, g = glottal(f, rng, oq, jitter, shimmer, sub, growl)
     src = normalize(src, 1)
-    asp = normalize(band(noise(n, rng), 400, 7000), 1) * (0.35 + 0.65 * g)
+    asp = normalize(band(noise(n, rng), 350, 4200), 1) * (0.35 + 0.65 * g)
     tracks = vowel_tracks(n, vowels, size)
     if nasal:
         tracks.append((250.0 / size ** 0.3, 80, nasal))
@@ -1449,22 +1638,28 @@ def bubbles(dur, rng, count, lo, hi, size=(0.03, 0.09), rise=(0.3, 0.9)):
     return buf[:int(dur * SR)]
 
 
-def glass(freq, dur, rng, decay_s=0.8, bright=1.0):
+def glass(freq, dur, rng, decay_s=0.8, bright=1.0, raw=False):
     """Стекло: негармоничные призвуки колокольчика-бокала, каждый — парой с биением."""
+    while freq > 1500 and not raw:  # п. 4.129: звон выше 1,5 кГц — октавой ниже, нота та же
+        freq /= 2
     t = tl(dur)
     out = np.zeros_like(t)
     for k, (r, a) in enumerate(((1.0, 1.0), (2.32, 0.55 * bright), (4.25, 0.35 * bright), (6.63, 0.2 * bright), (9.38, 0.1 * bright))):
+        a *= calm(freq * r)
         for det in (1.0, 1.0 + rng.uniform(0.0015, 0.004)):
             out += a * np.sin(2 * np.pi * freq * r * det * t + rng.random() * 6) * np.exp(-t / (decay_s / (1 + 0.9 * k)))
-    return out * smooth_env(len(t), int(0.001 * SR), 0)
+    return out * smooth_env(len(t), int(0.003 * SR), 0)
 
 
 def shatter(dur, rng, count, lo, hi):
-    """Звон осколков: много коротких стеклянных «дзинь» с убывающей плотностью."""
+    """Осколки (п. 4.129): хруст шумом и короткие глухие «дзинь» вперемежку — россыпь, а не свист."""
     buf = np.zeros(int(dur * SR))
     for _ in range(count):
         at = dur * rng.random() ** 2.2 * 0.8
-        place(buf, glass(rng.uniform(lo, hi), 0.35, rng, rng.uniform(0.05, 0.2)) * rng.uniform(0.2, 0.7), at)
+        f = gentle(rng.uniform(lo, hi), 900, 0.6)
+        n = int(0.05 * SR)
+        place(buf, glass(f, 0.3, rng, rng.uniform(0.04, 0.12), 0.7, raw=True) * rng.uniform(0.2, 0.6), at)
+        place(buf, normalize(band(noise(n, rng), f * 0.5, f * 1.6), 1) * decay(n, rng.uniform(0.005, 0.014)) * rng.uniform(0.15, 0.45), at)
     return buf
 
 
@@ -1472,14 +1667,14 @@ def clank(freq, rng, dur=0.6, decay_s=0.35):
     """Удар по латам: металл плюс короткий щелчок-всплеск в верхах."""
     n = int(dur * SR)
     x = metal(freq, dur, rng, decay_s)
-    x += normalize(band(noise(n, rng), 2500, 9000), 1) * decay(n, 0.012) * 0.6
+    x += normalize(band(noise(n, rng), 1400, 4200), 1) * decay(n, 0.014) * 0.45
     return x
 
 
 def chain_rattle(dur, rng, count):
     buf = np.zeros(int(dur * SR))
     for _ in range(count):
-        place(buf, metal(rng.uniform(1800, 3600), 0.12, rng, 0.04) * rng.uniform(0.3, 1.0), rng.uniform(0, dur - 0.12))
+        place(buf, metal(rng.uniform(1100, 2100), 0.12, rng, 0.04) * rng.uniform(0.3, 1.0), rng.uniform(0, dur - 0.12))
     return buf
 
 
@@ -1492,7 +1687,7 @@ def fire(dur, rng, roar=1.0, crack=20):
     """Огонь: низкий гул-рокот с рваной амплитудой и треск угольков."""
     n = int(dur * SR)
     rumble = normalize(lowpass(noise(n, rng), 380), 1) * (0.7 + 0.3 * normalize(band(noise(n, rng), 3, 12), 1))
-    hiss = normalize(band(noise(n, rng), 1500, 6000), 1) * 0.25
+    hiss = normalize(band(noise(n, rng), 1000, 3600), 1) * 0.2
     return roar * rumble + hiss + crackle(dur, rng, crack, tail=dur) * 0.6
 
 
@@ -1581,7 +1776,7 @@ def s_mossback_graze(rng):
 
 @sfx("entity.mossback.shear")
 def s_mossback_shear(rng):
-    snip = lambda: metal(rng.uniform(3800, 4600), 0.12, rng, 0.03) + normalize(band(noise(int(0.12 * SR), rng), 4000, 9000), 1) * decay(int(0.12 * SR), 0.01)
+    snip = lambda: metal(rng.uniform(1500, 1900), 0.12, rng, 0.03) + normalize(band(noise(int(0.12 * SR), rng), 1500, 4500), 1) * decay(int(0.12 * SR), 0.01)
     rustle = normalize(band(noise(int(0.6 * SR), rng), 800, 5000), 1) * curve(int(0.6 * SR), [(0, 0), (0.15, 1), (1, 0)])
     return finish(mix((snip(), 0, 0.7), (snip(), 0.16, 0.7), (rustle, 0.08, 0.4)), 0.6, 0.1)
 
@@ -1612,9 +1807,9 @@ def s_stalker_ambient(rng):
 
 @sfx("entity.veil_stalker.hurt", 3)
 def s_stalker_hurt(rng):
-    d = 0.4
-    x = voice(d, rng, [(0, 700), (0.25, rng.uniform(950, 1150)), (1, 620)], [(0, "e"), (0.3, "i"), (1, "e")], size=0.75,
-              oq=0.45, jitter=0.06, shimmer=0.2, sub=0.3, breath=0.5, env=[(0, 0), (0.06, 1), (0.5, 0.5), (1, 0)])
+    """Боль: сиплый вскрик с воздухом — без визга."""
+    x = voice(0.42, rng, [(0, 360), (0.25, rng.uniform(470, 560)), (1, 290)], [(0, "e"), (0.4, "a"), (1, "o")], size=0.92,
+              oq=0.6, jitter=0.03, shimmer=0.15, sub=0.25, breath=0.7, env=[(0, 0), (0.08, 1), (0.5, 0.5), (1, 0)])
     return finish(x, 0.65, 0.3, room=0.9)
 
 
@@ -1641,12 +1836,12 @@ def s_stalker_climb(rng):
 
 @sfx("entity.veil_stalker.drop", 2)
 def s_stalker_drop(rng):
-    """Срыв с нити: свист падения, хлопок вуалей и визг."""
-    fall = whoosh(0.5, rng, 600, 2400, env=((0, 0), (0.7, 1), (1, 0.3)))
-    snap = normalize(band(noise(int(0.15 * SR), rng), 300, 2500), 1) * decay(int(0.15 * SR), 0.03)
-    shriek = voice(0.45, rng, [(0, 800), (0.3, 1250), (1, 700)], [(0, "e"), (0.3, "i"), (1, "e")], size=0.7, oq=0.4,
-                   jitter=0.05, sub=0.3, breath=0.4, env=[(0, 0), (0.1, 1), (1, 0)])
-    return finish(mix((fall, 0, 0.6), (snap, 0.42, 0.7), (shriek, 0.12, 0.6)), 0.7, 0.2)
+    """Срыв с нити: гул падения, хлопок вуалей и сиплый выкрик."""
+    fall = whoosh(0.5, rng, 260, 1100, env=((0, 0), (0.7, 1), (1, 0.3)))
+    snap = normalize(band(noise(int(0.15 * SR), rng), 200, 1400), 1) * decay(int(0.15 * SR), 0.035)
+    shriek = voice(0.5, rng, [(0, 330), (0.3, 520), (1, 250)], [(0, "o"), (0.3, "e"), (1, "o")], size=0.95, oq=0.6,
+                   jitter=0.03, sub=0.25, growl=0.2, breath=0.6, env=[(0, 0), (0.12, 1), (1, 0)])
+    return finish(mix((fall, 0, 0.7), (snap, 0.42, 0.8), (shriek, 0.12, 0.5)), 0.7, 0.2)
 
 
 @sfx("entity.veil_stalker.veil")
@@ -1677,7 +1872,7 @@ def s_prism_ambient(rng):
 @sfx("entity.prism_jelly.hurt", 3)
 def s_prism_hurt(rng):
     m = int(rng.choice(PRISM_NOTES))
-    crack = normalize(band(noise(int(0.05 * SR), rng), 3000, 10000), 1) * decay(int(0.05 * SR), 0.006)
+    crack = normalize(band(noise(int(0.05 * SR), rng), 1200, 4200), 1) * decay(int(0.05 * SR), 0.008)
     ding = glass(midi(m), 0.7, rng, 0.35) + glass(midi(m) * 1.06, 0.7, rng, 0.3) * 0.7  # полутон — «больно» звенит
     return finish(mix((crack, 0, 0.6), (ding, 0.005, 0.8)), 0.65, 0.3, room=1.0)
 
@@ -1706,13 +1901,15 @@ def s_prism_charge(rng):
 
 @sfx("entity.prism_jelly.shoot", 2)
 def s_prism_shoot(rng):
-    """Три осколка веером: звонкие «пиу» с падающим тоном."""
+    """Три осколка веером: мягкие стеклянные «пью» вниз."""
     parts = []
     for k in range(3):
-        d = 0.3
-        ping = tone_sweep(d, rng.uniform(2600, 3200), 900) * np.exp(-tl(d) / 0.08) + glass(rng.uniform(1700, 2100), d, rng, 0.12) * 0.5
-        parts.append((ping, k * 0.045, 0.7))
-    return finish(mix(*parts), 0.6, 0.25)
+        d = 0.32
+        f = rng.uniform(1000, 1250)
+        parts.append((tone_sweep(d, f, f * 0.42) * np.exp(-tl(d) / 0.08) * smooth_env(int(d * SR), int(0.004 * SR), 0), k * 0.055, 0.45))
+        parts.append((glass(midi(int(rng.choice((76, 79, 81)))), 0.5, rng, 0.16, 0.5), k * 0.055, 0.25))
+        parts.append((whoosh(0.2, rng, 1500, 500, 0.8, ((0, 0), (0.2, 1), (1, 0))), k * 0.055, 0.2))
+    return finish(mix(*parts), 0.55, 0.25)
 
 
 @sfx("entity.prism_jelly.pulse")
@@ -1918,7 +2115,7 @@ def wing_buzz(dur, rng, f0, env, rough=0.3):
     f = curve(n, f0) * (1 + 0.02 * normalize(band(noise(n, rng), 3, 18), 1))
     ph = np.cumsum(f) / SR
     saw = 2 * (ph % 1) - 1
-    x = formant_filter(saw, [(rng.uniform(900, 1300), 400, 1.0), (rng.uniform(2600, 3400), 900, 0.6)])
+    x = formant_filter(saw, [(rng.uniform(900, 1300), 400, 1.0), (rng.uniform(2000, 2600), 900, 0.35)])
     x = normalize(x, 1) * (1 + rough * normalize(band(noise(n, rng), 20, 60), 1))
     return x * curve(n, env)
 
@@ -1964,7 +2161,7 @@ def purr(dur, rng, f=26, rate=1.6, size=1.3):
 
 def hiss_noise(dur, rng, env=((0, 0), (0.06, 1), (0.6, 0.8), (1, 0))):
     n = int(dur * SR)
-    return normalize(band(noise(n, rng), 2200, 9500), 1) * curve(n, list(env))
+    return normalize(band(noise(n, rng), 1100, 4600), 1) * curve(n, list(env))
 
 
 # --- Медовик: большой мирный зверь медового леса ---
@@ -2199,7 +2396,7 @@ def s_stag_snort(rng):
 def s_stag_breath(rng):
     """Морозное дыхание: долгий шипящий выдох и хрустальный звон замерзающего воздуха."""
     d = 1.6
-    gust = breath_noise(d, rng, 1200, 9000, [(0, 0), (0.12, 1), (0.7, 0.8), (1, 0)])
+    gust = breath_noise(d, rng, 600, 3400, [(0, 0), (0.12, 1), (0.7, 0.8), (1, 0)])
     low = breath_noise(d, rng, 200, 1200, [(0, 0), (0.1, 1), (1, 0)])
     parts = [(gust, 0, 0.8), (low, 0, 0.35)]
     for k in range(10):
@@ -2694,10 +2891,10 @@ def s_weaver_ambient(rng):
 @sfx("entity.world_weaver.hurt", 3)
 def s_weaver_hurt(rng):
     """Рвётся нить: высокий щипок с обрывом тона, хлёст и короткий стон."""
-    f = midi(int(rng.integers(76, 84)))
+    f = midi(int(rng.integers(64, 72)))
     snap = pluck(f, 0.5, rng, 1.0, 0.25) * np.exp(-tl(0.5) / 0.12)
     drop = tone_sweep(0.3, f, f * 0.5) * np.exp(-tl(0.3) / 0.08) * 0.4
-    whip = normalize(band(noise(int(0.12 * SR), rng), 2000, 9000), 1) * decay(int(0.12 * SR), 0.02)
+    whip = normalize(band(noise(int(0.12 * SR), rng), 900, 4000), 1) * decay(int(0.12 * SR), 0.025)
     groan = voice(0.6, rng, [(0, 95), (0.3, 120), (1, 70)], [(0, "a"), (1, "o")], size=2.2, oq=0.55, sub=0.4, growl=0.5,
                   breath=0.4, env=[(0, 0), (0.1, 1), (1, 0)])
     return finish(mix((whip, 0, 0.6), (snap, 0, 0.8), (drop, 0.02, 1.0), (groan, 0.05, 0.6)), 0.8, 0.35, room=1.8)
@@ -2906,18 +3103,19 @@ def s_tumor_death(rng):
 
 @sfx("entity.ether_moth.hurt", 2)
 def s_moth_hurt(rng):
-    chirp = voice(0.16, rng, [(0, 1700), (0.4, 2200), (1, 1500)], [(0, "i"), (1, "e")], size=0.35, oq=0.5, breath=0.4,
-                  env=[(0, 0), (0.15, 1), (1, 0)])
-    ping = glass(midi(int(rng.integers(93, 99))), 0.4, rng, 0.2)
-    return finish(mix((flutter(0.3, rng, 32), 0, 0.5), (chirp, 0.02, 0.5), (ping, 0.03, 0.15)), 0.45, 0.15)
+    """Задели мотылька: частый трепет и короткий мягкий писк."""
+    f = rng.uniform(620, 720)
+    chirp = tone_sweep(0.14, f, f * 1.35) * curve(int(0.14 * SR), [(0, 0), (0.25, 1), (1, 0)])
+    return finish(mix((flutter(0.32, rng, 30, 500, 1900), 0, 0.6), (chirp, 0.02, 0.3), (glass(midi(76), 0.4, rng, 0.18, 0.5), 0.04, 0.15)), 0.45, 0.15)
 
 
 @sfx("entity.ether_moth.death")
 def s_moth_death(rng):
-    parts = [(flutter(0.9, rng, 26), 0, 0.5)]
-    for k, m in enumerate((98, 94, 91, 86)):
-        parts.append((glass(midi(m), 0.9, rng, 0.35), 0.15 + k * 0.14, 0.18))
-    parts.append((breath_noise(0.8, rng, 3000, 9000, [(0, 0), (0.3, 1), (1, 0)]), 0.3, 0.1))
+    """Мотылёк гаснет: крылья трепещут всё тише, четыре ноты вниз, выдох пыльцы."""
+    parts = [(flutter(0.9, rng, 22, 500, 1900), 0, 0.5)]
+    for k, m in enumerate((83, 79, 76, 71)):
+        parts.append((glass(midi(m), 0.9, rng, 0.4, 0.5), 0.15 + k * 0.15, 0.2))
+    parts.append((breath_noise(0.8, rng, 700, 2800, [(0, 0), (0.3, 1), (1, 0)]), 0.3, 0.12))
     return finish(mix(*parts), 0.45, 0.35, room=1.2)
 
 
@@ -3094,13 +3292,13 @@ def s_tumor_spores(rng):
 
 @sfx("entity.shardback.burst", 2)
 def s_shardback_burst(rng):
-    """Друза стреляет: хрустальный треск, свист осколков, звон."""
-    parts = [(shatter(0.9, rng, 14, 2200, 8000), 0, 0.6), (thud(0.25, 180, 70), 0, 0.6)]
-    for k in range(4):
-        parts.append((whoosh(0.18, rng, 5000, 1500, env=((0, 0), (0.2, 1), (1, 0))), 0.02 + k * 0.04, 0.25))
+    """Друза стреляет: глухой хлопок, хруст, осколки шелестят в стороны, следом — тихий низкий звон."""
+    parts = [(thud(0.28, 170, 62), 0, 0.9), (shatter(0.6, rng, 12, 900, 3200), 0, 0.6)]
     for k in range(3):
-        parts.append((glass(midi(int(rng.integers(86, 98))), 0.8, rng, 0.4), 0.05 + k * 0.08, 0.18))
-    return finish(mix(*parts), 0.8, 0.25)
+        parts.append((whoosh(0.22, rng, 1700, 600, 0.8, ((0, 0), (0.2, 1), (1, 0))), 0.02 + k * 0.05, 0.22))
+    for k, m in enumerate((74, 79, 81)):
+        parts.append((glass(midi(m), 0.8, rng, 0.35, 0.5), 0.06 + k * 0.08, 0.12))
+    return finish(mix(*parts), 0.78, 0.25)
 
 
 @sfx("entity.storm_wisp.nova", 2)
@@ -3139,7 +3337,7 @@ def s_ray_pulse(rng):
 
 # --- Врата (п. 4.124) ---
 
-def stone_grind(d, rng, lo=70, hi=620, grains=26):
+def gate_grind(d, rng, lo=70, hi=620, grains=26):
     """Камень трётся о камень: низкий шорох рваными толчками."""
     x = breath_noise(d, rng, lo, hi, [(0, 0), (0.08, 1), (0.9, 0.8), (1, 0)])
     t = tl(d)
@@ -3153,7 +3351,7 @@ def s_gate_raise(rng):
     d = 3.6
     drone = tone_sweep(d, 41, 82) * curve(int(d * SR), [(0, 0), (0.2, 0.7), (0.8, 1), (1, 0)])
     air = tone_sweep(d, 220, 330) * curve(int(d * SR), [(0, 0), (0.6, 0.7), (1, 0)])
-    return finish(mix((drone, 0, 0.75), (air, 0, 0.1), (stone_grind(3.0, rng), 0.1, 0.75), (whoosh(2.4, rng, 180, 1500, 0.9), 0.5, 0.3),
+    return finish(mix((drone, 0, 0.75), (air, 0, 0.1), (gate_grind(3.0, rng), 0.1, 0.75), (whoosh(2.4, rng, 180, 1500, 0.9), 0.5, 0.3),
                       (thud(0.8, 70, 32), 0.0, 0.7), (glass(659.3, 1.6, rng, 1.0), 2.5, 0.14), (glass(987.8, 1.4, rng, 0.9), 2.7, 0.1)), 0.85, 0.4, room=1.8)
 
 
@@ -3259,7 +3457,7 @@ def mutter(rng, pitches, syll, size=1.02, gap=0.03, clink=0.0):
                   env=[(0, 0), (0.18, 1), (0.75, 0.8), (1, 0)])
         parts.append((x, at, rng.uniform(0.75, 1.0)))
         if rng.random() < 0.5:  # согласная: короткий шорох
-            parts.append((breath_noise(0.05, rng, 1800, 6500, [(0, 0), (0.3, 1), (1, 0)]), max(0.0, at - 0.03), 0.18))
+            parts.append((breath_noise(0.05, rng, 1300, 3800, [(0, 0), (0.3, 1), (1, 0)]), max(0.0, at - 0.03), 0.14))
         at += d + gap * rng.uniform(0.4, 1.8)
     if clink:
         for _ in range(2):
@@ -3303,7 +3501,7 @@ def s_arcanist_blink(rng):
     return finish(mix(*parts), 0.7, 0.4, room=1.2)
 
 
-def flutter(dur, rng, rate, lo=900, hi=6500, dry=0.6):
+def pages(dur, rng, rate, lo=700, hi=3600, dry=0.6):
     """Шелест страниц: пачка коротких шорохов, как быстро пролистнутая книга; rate — листов в секунду."""
     buf = np.zeros(int(dur * SR) + int(0.1 * SR))
     t = 0.0
@@ -3328,32 +3526,32 @@ def cover(rng, low=150):
 def s_tome_ambient(rng):
     d = rng.uniform(0.7, 1.1)
     whisper_ = breath_noise(d, rng, 700, 3600, [(0, 0), (0.2, 1), (0.45, 0.3), (0.65, 0.9), (1, 0)])
-    return finish(mix((flutter(d, rng, 16), 0, 0.8), (whisper_, 0.1, 0.22)), 0.5, 0.2, room=0.9)
+    return finish(mix((pages(d, rng, 16), 0, 0.8), (whisper_, 0.1, 0.22)), 0.5, 0.2, room=0.9)
 
 
 @sfx("entity.living_tome.page", 3)
 def s_tome_page(rng):
     """Распахнулась и пролистала сама себя."""
-    return finish(mix((whoosh(0.35, rng, 700, 2400, 0.9), 0, 0.35), (flutter(rng.uniform(0.6, 0.85), rng, 28), 0.05, 0.9)), 0.65, 0.2, room=0.9)
+    return finish(mix((whoosh(0.35, rng, 700, 2400, 0.9), 0, 0.35), (pages(rng.uniform(0.6, 0.85), rng, 28), 0.05, 0.9)), 0.65, 0.2, room=0.9)
 
 
 @sfx("entity.living_tome.bite", 3)
 def s_tome_bite(rng):
-    return finish(mix((cover(rng, rng.uniform(140, 175)), 0.03, 1.0), (flutter(0.18, rng, 30), 0, 0.35)), 0.8, 0.12)
+    return finish(mix((cover(rng, rng.uniform(140, 175)), 0.03, 1.0), (pages(0.18, rng, 30), 0, 0.35)), 0.8, 0.12)
 
 
 @sfx("entity.living_tome.hurt", 3)
 def s_tome_hurt(rng):
     """Рвётся бумага, обложка глухо стукает."""
     n = int(0.28 * SR)
-    rip = normalize(band(noise(n, rng), 1200, 8000), 1) * (0.5 + 0.5 * np.sign(np.sin(2 * np.pi * np.cumsum(curve(n, [(0, 60), (1, 160)])) / SR))) * curve(n, [(0, 0), (0.05, 1), (1, 0)])
+    rip = normalize(band(noise(n, rng), 1200, 8000), 1) * (0.5 + 0.5 * np.sin(2 * np.pi * np.cumsum(curve(n, [(0, 60), (1, 160)])) / SR)) * curve(n, [(0, 0), (0.05, 1), (1, 0)])
     return finish(mix((rip, 0.02, 0.7), (cover(rng, 190), 0, 0.6)), 0.7, 0.12)
 
 
 @sfx("entity.living_tome.death")
 def s_tome_death(rng):
     """Последний шелест: листы разлетаются, переплёт падает плашмя."""
-    parts = [(flutter(1.3, rng, 24), 0, 0.8), (breath_noise(1.2, rng, 500, 2800, [(0, 0), (0.15, 1), (1, 0)]), 0.05, 0.3), (cover(rng, 120), 1.05, 1.0), (flutter(0.4, rng, 9), 1.2, 0.4)]
+    parts = [(pages(1.3, rng, 24), 0, 0.8), (breath_noise(1.2, rng, 500, 2800, [(0, 0), (0.15, 1), (1, 0)]), 0.05, 0.3), (cover(rng, 120), 1.05, 1.0), (flutter(0.4, rng, 9), 1.2, 0.4)]
     return finish(mix(*parts), 0.75, 0.25, room=1.0)
 
 
@@ -3363,7 +3561,7 @@ def queen_voice(dur, rng, f0, vowels, env=None, breath=0.2, growl=0.25, buzz=0.3
     """Женский голос, сквозь который дрожат крылья."""
     v = voice(dur, rng, f0, vowels, size=0.95, oq=0.55, jitter=0.012, shimmer=0.07, sub=0.15, growl=growl, breath=breath, vib=(6.0, 0.014), env=env, nasal=0.5)
     n = len(v)
-    am = 1 - buzz * (0.5 + 0.5 * np.sign(np.sin(2 * np.pi * 47 * np.arange(n) / SR)))
+    am = 1 - buzz * (0.5 + 0.5 * np.sin(2 * np.pi * 47 * np.arange(n) / SR))  # п. 4.129: дрожь плавная, без щелчков
     return normalize(lowpass(v * am, 6500), 1)
 
 
@@ -3591,18 +3789,20 @@ def s_scepter_call(rng):
 
 @sfx("item.flask.throw", 2)
 def s_flask_throw(rng):
-    return finish(mix((whoosh(0.4, rng, 500, 2200), 0, 0.8), (glass(rng.uniform(2300, 2700), 0.25, rng, 0.12), 0.02, 0.18), (bubbles(0.35, rng, 4, 500, 1100), 0.05, 0.3)), 0.5, 0.12)
+    """Колба в полёте: мягкий вжух, внутри булькает настой."""
+    return finish(mix((whoosh(0.36, rng, 420, 1700), 0, 0.8), (bubbles(0.35, rng, 5, 380, 800), 0.04, 0.45)), 0.45, 0.1)
 
 
 @sfx("item.flask.shatter", 3)
 def s_flask_shatter(rng):
-    return finish(mix((shatter(0.6, rng, 16, 2200, 7500), 0, 0.8), (splash(0.5, rng, 400, 3600, 8), 0.02, 0.7), (thud(0.14, 260, 120), 0, 0.4)), 0.72, 0.2)
+    """Колба разбилась: глухой хлопок, хруст стекла, плеск."""
+    return finish(mix((thud(0.14, 260, 110), 0, 0.7), (shatter(0.5, rng, 12, 1200, 3600), 0, 0.6), (splash(0.5, rng, 280, 2000, 8), 0.02, 0.7)), 0.7, 0.18)
 
 
 @sfx("item.flask.stoneskin")
 def s_flask_stoneskin(rng):
     """Камень нарастает: скрежет и глухой стук."""
-    return finish(mix((stone_grind(0.9, rng), 0, 0.9), (thud(0.4, 120, 48), 0.55, 1.0), (crackle(0.6, rng, 14, 600, 2600, 0.6), 0.3, 0.4)), 0.8, 0.25)
+    return finish(mix((gate_grind(0.9, rng), 0, 0.9), (thud(0.4, 120, 48), 0.55, 1.0), (crackle(0.6, rng, 14, 600, 2600, 0.6), 0.3, 0.4)), 0.8, 0.25)
 
 
 @sfx("item.flask.phoenix")
@@ -3770,6 +3970,19 @@ SUBTITLES = {
     "block.distiller.drip": ("Дистиллятор капает", "Distiller drips"),
     "fx.slam": ("Земля содрогается", "Ground shakes"),
     "fx.impact": ("Удар зачарованным оружием", "Enchanted weapon strikes"),
+    "fx.impact_heavy": ("Тяжёлый удар зачарованным оружием", "Heavy enchanted weapon strikes"),
+    "fx.impact_pierce": ("Укол зачарованным оружием", "Enchanted weapon pierces"),
+    "fx.blast": ("Гремит взрыв", "An explosion booms"),
+    "fx.shatter": ("Осколки сыплются", "Shards scatter"),
+    "fx.clang": ("Гудит металл", "Metal resounds"),
+    "fx.chain": ("Гремит цепь", "A chain rattles"),
+    "fx.wail": ("Воет Хор", "The Choir wails"),
+    "fx.rush": ("Срывается порыв ветра", "A gust breaks loose"),
+    "weapon.swing": None,
+    "weapon.swing_heavy": None,
+    "weapon.swing_pierce": None,
+    "weapon.whip": None,
+    "weapon.chain": None,
     "fx.boss_death": ("Могучее существо гибнет", "Mighty creature perishes"),
     "entity.mossback.ambient": ("Мохоспин мычит", "Mossback hums"),
     "entity.mossback.hurt": ("Мохоспин ранен", "Mossback hurts"),
@@ -3932,16 +4145,24 @@ def sfx_file(name, v):
     return f"sfx/{name.split('.')[0]}/{name.split('.', 1)[1].replace('.', '_')}{v + 1}"
 
 
+def bake(job):
+    """Один вариант одного звука (в отдельном процессе): синтез, мастеринг, кодирование."""
+    ffmpeg, name, v = job
+    rng = np.random.default_rng(sum(map(ord, name)) * 7 + v * 131)
+    encode(ffmpeg, master(SFX[name][0](rng), name), OUT / (sfx_file(name, v) + ".ogg"), 5)
+
+
 def sfx_sounds(ffmpeg, only=()):
     """Пишет звуки SFX, их записи в sounds.json и субтитры в ru_ru/en_us (новые ключи — в конец файла).
     only — префиксы имён: перекодировать только их (записи sounds.json и субтитры пишутся для всех)."""
     assert set(SFX) == set(SUBTITLES), set(SFX) ^ set(SUBTITLES)
-    for name, (fn, variants) in SFX.items():
-        if only and not name.startswith(tuple(only)):
-            continue
-        for v in range(variants):
-            rng = np.random.default_rng(sum(map(ord, name)) * 7 + v * 131)
-            encode(ffmpeg, fn(rng), OUT / (sfx_file(name, v) + ".ogg"), 5)
+    jobs = [(ffmpeg, name, v) for name, (fn, variants) in SFX.items() if not only or name.startswith(tuple(only)) for v in range(variants)]
+    if len(jobs) > 12:  # п. 4.129: в три процесса — вся озвучка за пару минут
+        with ProcessPoolExecutor(3) as pool:
+            list(pool.map(bake, jobs, chunksize=4))
+    else:
+        for job in jobs:
+            bake(job)
     sounds_json = OUT.parent / "sounds.json"
     sounds = json.loads(sounds_json.read_text(encoding="utf-8"))
     for name, (fn, variants) in SFX.items():
@@ -3984,9 +4205,9 @@ def main():
     encode(ffmpeg, hive_music(), OUT / "music" / "hive_queen.ogg", 4)
     songs(ffmpeg)
     for i in range(3):
-        encode(ffmpeg, whisper(1740 + i * 7), OUT / "entity" / "whisperer" / f"whisper{i + 1}.ogg", 5)
+        encode(ffmpeg, master(whisper(1740 + i * 7), "entity.whisperer.whisper"), OUT / "entity" / "whisperer" / f"whisper{i + 1}.ogg", 5)
     for i, pitch in enumerate((1.0, 0.85)):
-        encode(ffmpeg, heartbeat(1760 + i * 7, pitch), OUT / "entity" / "tumor" / f"pulse{i + 1}.ogg", 5)
+        encode(ffmpeg, master(heartbeat(1760 + i * 7, pitch), "entity.tumor.pulse"), OUT / "entity" / "tumor" / f"pulse{i + 1}.ogg", 5)
     sfx_sounds(ffmpeg)
 
 

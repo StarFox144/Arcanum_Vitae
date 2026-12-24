@@ -164,7 +164,7 @@ public final class AdvancedSigils {
             done++;
         }
         if (done > 0 && !mods.contains(SigilMod.SILENCE)) {
-            level.playSound(null, hit.getBlockPos(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.4f, 1.6f);
+            level.playSound(null, hit.getBlockPos(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.4f, 1.18f);
         }
         return done;
     }
@@ -200,7 +200,7 @@ public final class AdvancedSigils {
         player.teleportTo(best.x, best.y, best.z);
         player.resetFallDistance();
         player.getPersistentData().putLong(WIND_KEY, level.getGameTime() + WIND_GRACE);
-        if (!mods.contains(SigilMod.SILENCE)) level.playSound(null, player.blockPosition(), SoundEvents.BREEZE_WIND_CHARGE_BURST.value(), SoundSource.PLAYERS, 0.7f, 1.3f);
+        if (!mods.contains(SigilMod.SILENCE)) level.playSound(null, player.blockPosition(), SoundEvents.BREEZE_WIND_CHARGE_BURST.value(), SoundSource.PLAYERS, 0.7f, 1.1f);
         return 1;
     }
 
@@ -254,7 +254,7 @@ public final class AdvancedSigils {
                     .stream().min(Comparator.comparingDouble(e -> e.distanceToSqr(last))).orElse(null);
         }
         if (!mods.contains(SigilMod.SILENCE)) {
-            level.playSound(null, first.blockPosition(), SoundEvents.LIGHTNING_BOLT_IMPACT, SoundSource.PLAYERS, 0.6f, 1.4f);
+            level.playSound(null, first.blockPosition(), Reg.sfx("fx.blast"), SoundSource.PLAYERS, 0.6f, 1.13f);
         }
         return 1;
     }

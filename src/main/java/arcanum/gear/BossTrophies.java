@@ -362,7 +362,7 @@ public final class BossTrophies {
             target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, STICKY_TICKS, 0), attacker);
             if (target.level() instanceof ServerLevel level) {
                 Fx.send(level, Fx.Kind.SPLASH, target.position().add(0, target.getBbHeight() * 0.6, 0), PINK, 0.45f);
-                level.playSound(null, target.blockPosition(), SoundEvents.SLIME_ATTACK, SoundSource.PLAYERS, 0.8f, 1.3f);
+                level.playSound(null, target.blockPosition(), SoundEvents.SLIME_ATTACK, SoundSource.PLAYERS, 0.8f, 1.1f);
             }
         }
 
@@ -412,7 +412,7 @@ public final class BossTrophies {
         }
         Fx.send(level, Fx.Kind.BEAM, hand, stop.subtract(hand), PINK, 1f);
         if (result != Lash.MISS) Fx.send(level, Fx.Kind.SPLASH, stop, PINK, 0.7f);
-        level.playSound(null, p.blockPosition(), SoundEvents.SLIME_JUMP, SoundSource.PLAYERS, 1f, 1.4f);
+        level.playSound(null, p.blockPosition(), SoundEvents.SLIME_JUMP, SoundSource.PLAYERS, 1f, 1.13f);
         return result;
     }
 
@@ -444,7 +444,7 @@ public final class BossTrophies {
             super.postHurtEnemy(stack, target, attacker);
             target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, DAZE_TICKS, 0), attacker);
             if (target.level() instanceof ServerLevel level) {
-                level.playSound(null, target.blockPosition(), SoundEvents.BELL_BLOCK, SoundSource.PLAYERS, 0.7f, 1.3f + level.random.nextFloat() * 0.3f);
+                level.playSound(null, target.blockPosition(), SoundEvents.BELL_BLOCK, SoundSource.PLAYERS, 0.7f, 1.05f + level.random.nextFloat() * 0.3f);
                 Fx.send(level, Fx.Kind.TOLL, target.position().add(0, target.getBbHeight() * 0.6, 0), Vec3.ZERO, BELL, -0.6f);
             }
         }
@@ -684,7 +684,7 @@ public final class BossTrophies {
         e.setDeltaMovement(0, Math.min(0, e.getDeltaMovement().y), 0);
         e.hurtMarked = true;
         for (double r : new double[]{0.9, 0.5}) Fx.send(level, Fx.Kind.WAVE, e.position().add(0, 0.1, 0), new Vec3(r, 0, 0), GOLD, 1f);
-        level.playSound(null, e.blockPosition(), SoundEvents.CHAIN_PLACE, SoundSource.PLAYERS, 1.2f, 1.5f);
+        level.playSound(null, e.blockPosition(), Reg.sfx("fx.chain"), SoundSource.PLAYERS, 1.2f, 1.15f);
     }
 
     /**
@@ -721,8 +721,8 @@ public final class BossTrophies {
         p.hurtMarked = true;
         Fx.send(level, Fx.Kind.BEAM, a, b.subtract(a), GOLD, 1f);
         Fx.send(level, Fx.Kind.WAVE, from.add(0, 0.1, 0), new Vec3(0.8, 0, 0), GOLD, 1f);
-        level.playSound(null, BlockPos.containing(from), SoundEvents.TRIDENT_RIPTIDE_1.value(), SoundSource.PLAYERS, 0.9f, 1.5f);
-        level.playSound(null, BlockPos.containing(to), SoundEvents.CHAIN_BREAK, SoundSource.PLAYERS, 0.8f, 1.6f);
+        level.playSound(null, BlockPos.containing(from), Reg.sfx("fx.rush"), SoundSource.PLAYERS, 0.9f, 1.15f);
+        level.playSound(null, BlockPos.containing(to), Reg.sfx("fx.chain"), SoundSource.PLAYERS, 0.8f, 1.15f);
         return n;
     }
 }

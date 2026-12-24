@@ -561,8 +561,8 @@ public class ChoirSinger extends Monster implements ArenaBoss, Echo, BossStage.S
         }
         Vec3 dir = Vec3.directionFromRotation(10f, yaw).scale(BossMath.SHRIEK_RANGE);
         Fx.send(level, Fx.Kind.SHRIEK, getEyePosition(), dir, voice().tint & 0xFFFFFF, 1f);
-        level.playSound(null, blockPosition(), SoundEvents.SCULK_SHRIEKER_SHRIEK, SoundSource.HOSTILE, 1.6f, 1.3f);
-        level.playSound(null, blockPosition(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.HOSTILE, 0.8f, 1.6f);
+        level.playSound(null, blockPosition(), Reg.sfx("fx.wail"), SoundSource.HOSTILE, 1.6f, 1.1f);
+        level.playSound(null, blockPosition(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.HOSTILE, 0.8f, 1.18f);
         return hit;
     }
 
@@ -580,7 +580,7 @@ public class ChoirSinger extends Monster implements ArenaBoss, Echo, BossStage.S
         ChoirSinger s = m.get(k);
         s.entityData.set(SHIELD, BossMath.SANCTUARY_TICKS);
         Fx.send(level, Fx.Kind.WARD, s.position().add(0, 1.2, 0), voice().tint & 0xFFFFFF, 1.4f);
-        level.playSound(null, s.blockPosition(), SoundEvents.BEACON_POWER_SELECT, SoundSource.HOSTILE, 1.4f, 1.4f);
+        level.playSound(null, s.blockPosition(), SoundEvents.BEACON_POWER_SELECT, SoundSource.HOSTILE, 1.4f, 1.13f);
         for (ServerPlayer p : playersAtArena(level)) {
             p.displayClientMessage(Component.translatable("message.arcanum.choir_sanctuary", s.getDisplayName()), true);
         }
@@ -635,7 +635,7 @@ public class ChoirSinger extends Monster implements ArenaBoss, Echo, BossStage.S
             touched++;
             if (!PlayerKnowledge.of(p).isDone(SONG)) vision(p);
         }
-        if (touched > 0) level.playSound(null, blockPosition(), SoundEvents.SCULK_SHRIEKER_SHRIEK, SoundSource.HOSTILE, 0.6f, 1.4f);
+        if (touched > 0) level.playSound(null, blockPosition(), Reg.sfx("fx.wail"), SoundSource.HOSTILE, 0.6f, 1.13f);
         if (touched > 0) Fx.send(level, Fx.Kind.CHORD, position(), voice().tint, 1.3f);
         return touched;
     }
@@ -721,7 +721,7 @@ public class ChoirSinger extends Monster implements ArenaBoss, Echo, BossStage.S
         }
         songAt = tickCount + fallIn;
         for (Vec3 s : spots) pillars.add(new Pillar(s, tickCount + fallIn));
-        level.playSound(null, blockPosition(), SoundEvents.SCULK_SHRIEKER_SHRIEK, SoundSource.HOSTILE, 1.4f, 0.5f);
+        level.playSound(null, blockPosition(), Reg.sfx("fx.wail"), SoundSource.HOSTILE, 1.4f, 0.75f);
         level.playSound(null, blockPosition(), SoundEvents.WARDEN_HEARTBEAT, SoundSource.HOSTILE, 2f, 0.7f);
         return spots;
     }
@@ -803,7 +803,7 @@ public class ChoirSinger extends Monster implements ArenaBoss, Echo, BossStage.S
         for (int k = 0; k < 2; k++) rings.add(new Ring(floor, tickCount + k * 5, 0.9, BossMath.FANFARE_RANGE, 0f, color, false, new HashSet<>()));
         Fx.send(level, Fx.Kind.FANFARE, eye, new Vec3(BossMath.FANFARE_RANGE, 0, 0), color, 1f);
         level.playSound(null, blockPosition(), SoundEvents.RAID_HORN.value(), SoundSource.HOSTILE, 3f, 1.1f);
-        level.playSound(null, blockPosition(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.HOSTILE, 1.4f, 1.4f);
+        level.playSound(null, blockPosition(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.HOSTILE, 1.4f, 1.13f);
         return hit;
     }
 
@@ -852,7 +852,7 @@ public class ChoirSinger extends Monster implements ArenaBoss, Echo, BossStage.S
                 it.remove();
                 Fx.send(level, Fx.Kind.BLOSSOM, b.at.add(0, 0.1, 0), Vec3.ZERO, color, -(float) BossMath.BLOOM_RADIUS);
                 level.playSound(null, BlockPos.containing(b.at), SoundEvents.CHERRY_LEAVES_BREAK, SoundSource.HOSTILE, 2f, 0.7f);
-                level.playSound(null, BlockPos.containing(b.at), SoundEvents.AMETHYST_BLOCK_BREAK, SoundSource.HOSTILE, 1.2f, 1.3f);
+                level.playSound(null, BlockPos.containing(b.at), SoundEvents.AMETHYST_BLOCK_BREAK, SoundSource.HOSTILE, 1.2f, 1.1f);
                 continue;
             }
             if (age >= BossMath.BLOOM_TICKS) {
@@ -1105,7 +1105,7 @@ public class ChoirSinger extends Monster implements ArenaBoss, Echo, BossStage.S
             for (int k = 0; k < BossMath.LAMENT_SHARDS; k++) shards.add(new Shard(tickCount + 8 + k * BossMath.LAMENT_GAP, p, voice));
             Vec3 in = mid.subtract(p).multiply(1, 0, 1);
             Fx.send(level, Fx.Kind.LAMENT, p, in.lengthSqr() > 1e-4 ? in.normalize() : Vec3.ZERO, voice.tint & 0xFFFFFF, 1f);
-            level.playSound(null, BlockPos.containing(p), SoundEvents.GLASS_BREAK, SoundSource.HOSTILE, 2f, 0.6f);
+            level.playSound(null, BlockPos.containing(p), Reg.sfx("fx.shatter"), SoundSource.HOSTILE, 2f, 0.75f);
         }
         return from.size() * BossMath.LAMENT_SHARDS;
     }
@@ -1159,7 +1159,7 @@ public class ChoirSinger extends Monster implements ArenaBoss, Echo, BossStage.S
         if (shielded() && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
             if (level() instanceof ServerLevel level) {
                 level.sendParticles(ColorParticleOption.create(Reg.SPARK_FX.get(), 0xE6FFFFFF), getX(), getY() + 1.3, getZ(), 6, 0.5, 0.6, 0.5, 0.05);
-                level.playSound(null, blockPosition(), SoundEvents.AMETHYST_BLOCK_HIT, SoundSource.HOSTILE, 1.2f, 1.6f);
+                level.playSound(null, blockPosition(), SoundEvents.AMETHYST_BLOCK_HIT, SoundSource.HOSTILE, 1.2f, 1.18f);
             }
             return false;
         }

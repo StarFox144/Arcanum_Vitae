@@ -5,7 +5,6 @@ import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
 import software.bernie.geckolib.animation.AnimatableManager;
 import software.bernie.geckolib.util.GeckoLibUtil;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -87,7 +86,7 @@ public class ThresholdSentinel extends Monster implements Construct, BossStage.S
             boolean front = to.lengthSqr() > 1e-4 && to.normalize().dot(net.minecraft.world.phys.Vec3.directionFromRotation(0f, yBodyRot)) > 0.5;
             if (front && guard > 0) {
                 amount *= 0.5f;
-                playSound(SoundEvents.SHIELD_BLOCK, 1f, 0.6f);
+                playSound(arcanum.core.Reg.sfx("fx.clang"), 1f, 0.75f);
             } else if (front && guard == 0 && random.nextFloat() < 0.35f) {
                 guard = 30;
                 BossAnims.play(this, "guard");
@@ -106,7 +105,7 @@ public class ThresholdSentinel extends Monster implements Construct, BossStage.S
         boolean hit = super.doHurtTarget(entity);
         if (hit && bash && entity instanceof net.minecraft.world.entity.LivingEntity le) {
             le.knockback(BASH_KNOCKBACK, getX() - le.getX(), getZ() - le.getZ());
-            playSound(SoundEvents.SHIELD_BLOCK, 0.9f, 0.7f);
+            playSound(arcanum.core.Reg.sfx("fx.clang"), 0.9f, 0.75f);
         }
         return hit;
     }

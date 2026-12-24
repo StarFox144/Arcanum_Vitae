@@ -361,7 +361,7 @@ public class ThresholdGuardian extends Monster implements Construct, Echo, BossS
             }
             level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.DEEPSLATE_TILES.defaultBlockState()),
                     getX(), getY() + 2.5, getZ(), 80, 1.2, 1.5, 1.2, 0.3);
-            level.playSound(null, blockPosition(), SoundEvents.ANVIL_DESTROY, SoundSource.HOSTILE, 1.5f, 0.5f);
+            level.playSound(null, blockPosition(), Reg.sfx("fx.clang"), SoundSource.HOSTILE, 1.5f, 0.75f);
             burstArmor(level);
             announce(level, "message.arcanum.guardian_phase3");
         }
@@ -398,7 +398,7 @@ public class ThresholdGuardian extends Monster implements Construct, Echo, BossS
             level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.DEEPSLATE.defaultBlockState()),
                     s.getX(), s.getY() + 0.5, s.getZ(), 30, 0.4, 0.5, 0.4, 0.1);
         }
-        level.playSound(null, blockPosition(), SoundEvents.IRON_GOLEM_REPAIR, SoundSource.HOSTILE, 1.2f, 0.5f);
+        level.playSound(null, blockPosition(), Reg.sfx("fx.clang"), SoundSource.HOSTILE, 1.2f, 0.75f);
     }
 
     public void spawnAnchors(ServerLevel level) {
@@ -446,7 +446,7 @@ public class ThresholdGuardian extends Monster implements Construct, Echo, BossS
         if (phase == 3) rings.add(new Ring(c, tickCount + BossMath.SLAM_SECOND, new HashSet<>()));
         Fx.send(level, Fx.Kind.SLAM, position(), VIOLET, phase == 3 ? 1.3f : 1f);
         level.playSound(null, blockPosition(), Reg.sfx("fx.slam"), SoundSource.HOSTILE, 1.6f, 0.9f);
-        level.playSound(null, blockPosition(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 1f, 0.6f);
+        level.playSound(null, blockPosition(), Reg.sfx("fx.blast"), SoundSource.HOSTILE, 1f, 0.75f);
         level.sendParticles(ParticleTypes.EXPLOSION, getX(), getY() + 0.2, getZ(), 3, 1, 0, 1, 0);
     }
 
@@ -488,8 +488,8 @@ public class ThresholdGuardian extends Monster implements Construct, Echo, BossS
         if (to.lengthSqr() > 1e-3) target.setDeltaMovement(to.normalize().scale(Math.min(1.6, 0.4 + to.length() * 0.12)).add(0, 0.35, 0));
         target.hurtMarked = true;
         target.addEffect(Fx.hex(MobEffects.MOVEMENT_SLOWDOWN, 50, 1));
-        level.playSound(null, blockPosition(), SoundEvents.CHAIN_BREAK, SoundSource.HOSTILE, 1.6f, 0.5f);
-        level.playSound(null, target.blockPosition(), SoundEvents.CHAIN_PLACE, SoundSource.HOSTILE, 1.6f, 0.6f);
+        level.playSound(null, blockPosition(), Reg.sfx("fx.chain"), SoundSource.HOSTILE, 1.6f, 0.75f);
+        level.playSound(null, target.blockPosition(), Reg.sfx("fx.chain"), SoundSource.HOSTILE, 1.6f, 0.75f);
         if (target instanceof ServerPlayer sp) sp.displayClientMessage(Component.translatable("message.arcanum.guardian_chain"), true);
     }
 
@@ -579,7 +579,7 @@ public class ThresholdGuardian extends Monster implements Construct, Echo, BossS
             level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.DEEPSLATE_TILES.defaultBlockState()), at.x, at.y + 0.5, at.z,
                     40, 0.6, 0.4, 0.6, 0.2);
             level.playSound(null, BlockPos.containing(at), SoundEvents.DEEPSLATE_BREAK, SoundSource.HOSTILE, 2f, 0.6f);
-            level.playSound(null, BlockPos.containing(at), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 0.6f, 1.4f);
+            level.playSound(null, BlockPos.containing(at), Reg.sfx("fx.blast"), SoundSource.HOSTILE, 0.6f, 1.13f);
         }
     }
 
@@ -938,7 +938,7 @@ public class ThresholdGuardian extends Monster implements Construct, Echo, BossS
             leapFrom = position();
             setNoGravity(true);
             Fx.send(level, Fx.Kind.SHATTER, new Vec3(getX(), floorY(), getZ()), Vec3.ZERO, 0x9A8A74, 1.6f);
-            level.playSound(null, blockPosition(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 0.8f, 1.2f);
+            level.playSound(null, blockPosition(), Reg.sfx("fx.blast"), SoundSource.HOSTILE, 0.8f, 1.15f);
         }
         double t = (double) (tickCount - leapStart) / Math.max(1, leapEnd - leapStart);
         Vec3 p = leapFrom.lerp(leapTo, Math.min(1, t)).add(0, BossMath.arc(t, BossMath.LEAP_HEIGHT), 0);
@@ -972,7 +972,7 @@ public class ThresholdGuardian extends Monster implements Construct, Echo, BossS
         Fx.send(level, Fx.Kind.SLAM, position(), VIOLET, 1.4f);
         Fx.send(level, Fx.Kind.SHATTER, c, Vec3.ZERO, VIOLET, (float) BossMath.LEAP_RADIUS);
         level.playSound(null, blockPosition(), Reg.sfx("fx.slam"), SoundSource.HOSTILE, 2f, 0.7f);
-        level.playSound(null, blockPosition(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 1.4f, 0.6f);
+        level.playSound(null, blockPosition(), Reg.sfx("fx.blast"), SoundSource.HOSTILE, 1.4f, 0.75f);
     }
 
     /** Плита залпа n: в игрока по очереди (с упреждением), из кольца над плечами. */
@@ -1051,7 +1051,7 @@ public class ThresholdGuardian extends Monster implements Construct, Echo, BossS
         if (!level().isClientSide && shielded() && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
             if (level() instanceof ServerLevel level && source.getEntity() instanceof Player) {
                 level.sendParticles(Reg.ESSENCE_PARTICLE.get(), getX(), getY() + 1.5, getZ(), 10, 0.6, 0.8, 0.6, 0.05);
-                level.playSound(null, blockPosition(), SoundEvents.SHIELD_BLOCK, SoundSource.HOSTILE, 1f, 0.6f);
+                level.playSound(null, blockPosition(), Reg.sfx("fx.clang"), SoundSource.HOSTILE, 1f, 0.75f);
             }
             return false;
         }

@@ -343,7 +343,10 @@ public final class Reg {
             "block.distiller.drip",
             // отклик мира и интерфейс (п. 4.55)
             "fx.slam",
-            "fx.impact",
+            "fx.impact", "fx.impact_heavy", "fx.impact_pierce",
+            // п. 4.129: мягкие замены резким ванильным звукам и взмахи оружия
+            "fx.blast", "fx.shatter", "fx.clang", "fx.chain", "fx.wail", "fx.rush",
+            "weapon.swing", "weapon.swing_heavy", "weapon.swing_pierce", "weapon.whip", "weapon.chain",
             "fx.boss_death",
             "ui.click",
             "ui.page",

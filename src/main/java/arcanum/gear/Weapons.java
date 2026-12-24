@@ -182,7 +182,7 @@ public final class Weapons {
             if (target.level() instanceof ServerLevel level && behind(attacker, target)) {
                 Vec3 at = target.position().add(0, target.getBbHeight() * 0.6, 0);
                 Fx.send(level, Fx.Kind.HIT, at, at.subtract(attacker.getEyePosition()).normalize(), LUMINITE_COLOR, 1.5f);
-                level.playSound(null, target.blockPosition(), SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.PLAYERS, 0.9f, 1.4f);
+                level.playSound(null, target.blockPosition(), SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.PLAYERS, 0.9f, 1.13f);
             }
         }
 

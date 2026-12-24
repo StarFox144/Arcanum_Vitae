@@ -90,7 +90,7 @@ public final class UtilitySigils {
         Fx.send(level, Fx.Kind.GROWTH, Vec3.atBottomCenterOf(center.above()), GROWTH, r);
         if (!mods.contains(SigilMod.SILENCE)) {
             level.playSound(null, center, SoundEvents.BONE_MEAL_USE, SoundSource.PLAYERS, 1f, 0.9f);
-            level.playSound(null, center, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1f, 1.5f);
+            level.playSound(null, center, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1f, 1.16f);
         }
         return 1;
     }
@@ -122,7 +122,7 @@ public final class UtilitySigils {
         player.displayClientMessage(ores.isEmpty() ? Component.translatable("message.arcanum.ore_sense_none")
                 : Component.translatable("message.arcanum.ore_sense_found", ores.size()), true);
         if (!mods.contains(SigilMod.SILENCE)) {
-            level.playSound(null, at, SoundEvents.BELL_RESONATE, SoundSource.PLAYERS, 0.9f, 1.6f);
+            level.playSound(null, at, SoundEvents.BELL_RESONATE, SoundSource.PLAYERS, 0.9f, 1.18f);
             level.playSound(null, at, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1f, 0.8f);
         }
         return 1;
@@ -188,7 +188,7 @@ public final class UtilitySigils {
             HOVERS.put(player.getUUID(), h);
             SigilFields.add(level, h);
         }
-        if (!mods.contains(SigilMod.SILENCE)) level.playSound(null, player.blockPosition(), SoundEvents.PHANTOM_FLAP, SoundSource.PLAYERS, 0.5f, 1.6f);
+        if (!mods.contains(SigilMod.SILENCE)) level.playSound(null, player.blockPosition(), SoundEvents.PHANTOM_FLAP, SoundSource.PLAYERS, 0.5f, 1.18f);
         return 1;
     }
 

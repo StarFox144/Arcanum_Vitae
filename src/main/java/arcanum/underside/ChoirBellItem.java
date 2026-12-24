@@ -47,7 +47,7 @@ public class ChoirBellItem extends Item {
         }
         boolean home = Underside.is(level);
         UndersideKeyItem.open(server, inside, home ? null : ChoirCathedral.TARGET);
-        server.playSound(null, clicked, SoundEvents.BELL_BLOCK, SoundSource.PLAYERS, 1f, 1.6f);
+        server.playSound(null, clicked, SoundEvents.BELL_BLOCK, SoundSource.PLAYERS, 1f, 1.18f);
         if (player != null) {
             player.displayClientMessage(Component.translatable(home ? "message.arcanum.choir_bell_home" : "message.arcanum.choir_bell_portal"), true);
             player.getCooldowns().addCooldown(this, Underside.PORTAL_TICKS);

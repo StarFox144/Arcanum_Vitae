@@ -50,7 +50,7 @@ public final class BeastTrophies {
         if (wearer.level() instanceof ServerLevel level) {
             level.sendParticles(ParticleTypes.SNOWFLAKE, attacker.getX(), attacker.getY(0.6), attacker.getZ(), 12,
                     attacker.getBbWidth() * 0.4, attacker.getBbHeight() * 0.3, attacker.getBbWidth() * 0.4, 0.02);
-            level.playSound(null, attacker.blockPosition(), SoundEvents.POWDER_SNOW_STEP, SoundSource.PLAYERS, 0.8f, 1.4f);
+            level.playSound(null, attacker.blockPosition(), SoundEvents.POWDER_SNOW_STEP, SoundSource.PLAYERS, 0.8f, 1.13f);
         }
     }
 

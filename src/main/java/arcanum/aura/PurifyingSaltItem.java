@@ -32,7 +32,7 @@ public class PurifyingSaltItem extends Item {
         ItemStack stack = ctx.getItemInHand();
         if (ctx.getPlayer() == null || !ctx.getPlayer().getAbilities().instabuild) stack.shrink(1);
         ((ServerLevel) level).sendParticles(ParticleTypes.WHITE_ASH, pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5, 20, 0.35, 0.2, 0.35, 0.02);
-        level.playSound(null, pos, SoundEvents.SAND_PLACE, SoundSource.BLOCKS, 0.8f, 1.4f);
+        level.playSound(null, pos, SoundEvents.SAND_PLACE, SoundSource.BLOCKS, 0.8f, 1.13f);
         return InteractionResult.CONSUME;
     }
 

@@ -196,7 +196,7 @@ public class SlimeBubble extends Mob implements GeoEntity {
         }
         h.setPos(getX(), getY() + getBbHeight() / 2 - h.getBbHeight() / 2 + Math.sin(life * 0.2) * 0.04, getZ());
         h.setDeltaMovement(Vec3.ZERO);
-        if (life % 20 == 0) level.playSound(null, blockPosition(), SoundEvents.SLIME_SQUISH_SMALL, SoundSource.HOSTILE, 0.6f, 1.4f + life / 100f);
+        if (life % 20 == 0) level.playSound(null, blockPosition(), SoundEvents.SLIME_SQUISH_SMALL, SoundSource.HOSTILE, 0.6f, 1.08f + life / 100f);
         if (life >= BossMath.EGG_HATCH) hatch(level);
     }
 
@@ -245,7 +245,7 @@ public class SlimeBubble extends Mob implements GeoEntity {
         e.setDeltaMovement(0, 0.1, 0);
         e.hurtMarked = true;
         level.playSound(null, blockPosition(), SoundEvents.BUBBLE_COLUMN_UPWARDS_INSIDE, SoundSource.HOSTILE, 1.4f, 0.7f);
-        level.playSound(null, blockPosition(), SoundEvents.SLIME_SQUISH, SoundSource.HOSTILE, 1.2f, 1.4f);
+        level.playSound(null, blockPosition(), SoundEvents.SLIME_SQUISH, SoundSource.HOSTILE, 1.2f, 1.13f);
         if (e instanceof Player p) p.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.arcanum.mother_bubble"), true);
     }
 

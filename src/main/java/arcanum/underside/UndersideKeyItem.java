@@ -112,7 +112,7 @@ public class UndersideKeyItem extends Item {
                 level.scheduleTick(p, Reg.UNDERSIDE_PORTAL.get(), Underside.PORTAL_TICKS);
                 if (level.getBlockEntity(p) instanceof UndersidePortalBlockEntity be) be.setStart(target);
             }
-            level.playSound(null, start, SoundEvents.END_PORTAL_SPAWN, SoundSource.BLOCKS, 0.6f, 1.4f);
+            level.playSound(null, start, SoundEvents.END_PORTAL_SPAWN, SoundSource.BLOCKS, 0.6f, 1.13f);
             return cells.size();
         }
         return 0;

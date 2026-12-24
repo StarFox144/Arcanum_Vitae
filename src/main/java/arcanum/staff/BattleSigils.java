@@ -90,7 +90,7 @@ public final class BattleSigils {
         }
         SigilFields.add(level, new Blades(player.getUUID(), start, dirs, lens, BLADE_DAMAGE * power, mods));
         if (!mods.contains(SigilMod.SILENCE)) {
-            level.playSound(null, player.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1f, 1.3f);
+            level.playSound(null, player.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1f, 1.1f);
             level.playSound(null, player.blockPosition(), SoundEvents.BREEZE_SHOOT, SoundSource.PLAYERS, 0.8f, 1.2f);
         }
         return 1;
@@ -134,7 +134,7 @@ public final class BattleSigils {
                     e.hurt(src, damage);
                     e.knockback(0.45, -d.x, -d.z);
                     Fx.send(level, Fx.Kind.BURST, e.getBoundingBox().getCenter(), BLADE, 0.45f);
-                    if (!mods.contains(SigilMod.SILENCE)) level.playSound(null, e.blockPosition(), SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.PLAYERS, 0.7f, 1.4f);
+                    if (!mods.contains(SigilMod.SILENCE)) level.playSound(null, e.blockPosition(), SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.PLAYERS, 0.7f, 1.13f);
                 }
                 if (owner instanceof Player p) cutPlants(level, p, a, b);
             }
@@ -204,7 +204,7 @@ public final class BattleSigils {
                 Fx.send(level, Fx.Kind.QUAKE, center, Vec3.ZERO, QUAKE, (float) radius);
                 if (!mods.contains(SigilMod.SILENCE)) {
                     level.playSound(null, BlockPos.containing(center), SoundEvents.MACE_SMASH_GROUND_HEAVY, SoundSource.PLAYERS, 1.2f, 0.7f);
-                    level.playSound(null, BlockPos.containing(center), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.5f, 0.6f);
+                    level.playSound(null, BlockPos.containing(center), arcanum.core.Reg.sfx("fx.blast"), SoundSource.PLAYERS, 0.5f, 0.75f);
                 }
             }
             double r0 = t * QUAKE_STEP, r1 = Math.min(radius, (t + 1) * QUAKE_STEP);
@@ -337,8 +337,8 @@ public final class BattleSigils {
         beam.targets = targets;
         beam.until = level.getGameTime() + 25;
         if (!mods.contains(SigilMod.SILENCE)) {
-            level.playSound(null, target.blockPosition(), SoundEvents.WARDEN_HEARTBEAT, SoundSource.PLAYERS, 0.9f, 1.4f);
-            level.playSound(null, player.blockPosition(), SoundEvents.SCULK_BLOCK_CHARGE, SoundSource.PLAYERS, 0.6f, 1.6f);
+            level.playSound(null, target.blockPosition(), SoundEvents.WARDEN_HEARTBEAT, SoundSource.PLAYERS, 0.9f, 1.13f);
+            level.playSound(null, player.blockPosition(), SoundEvents.SCULK_BLOCK_CHARGE, SoundSource.PLAYERS, 0.6f, 1.18f);
         }
         return 1;
     }
@@ -466,8 +466,8 @@ public final class BattleSigils {
             Fx.send(level, Fx.Kind.IMPACT, impact, METEOR, (float) radius);
             if (!mods.contains(SigilMod.SILENCE)) {
                 BlockPos at = BlockPos.containing(impact);
-                level.playSound(null, at, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.6f, 0.7f);
-                level.playSound(null, at, SoundEvents.DRAGON_FIREBALL_EXPLODE, SoundSource.PLAYERS, 1.0f, 0.8f);
+                level.playSound(null, at, arcanum.core.Reg.sfx("fx.blast"), SoundSource.PLAYERS, 1.6f, 0.75f);
+                level.playSound(null, at, arcanum.core.Reg.sfx("fx.blast"), SoundSource.PLAYERS, 1.0f, 0.8f);
                 level.playSound(null, at, SoundEvents.MACE_SMASH_GROUND_HEAVY, SoundSource.PLAYERS, 1.0f, 0.5f);
             }
         }

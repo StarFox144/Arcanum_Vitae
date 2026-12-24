@@ -220,7 +220,7 @@ public final class Casting {
         spark.shootFromRotation(player, player.getXRot(), player.getYRot(), 0f, precise ? 2.4f : 1.6f, precise ? 0f : 0.5f);
         player.level().addFreshEntity(spark);
         if (!mods.contains(SigilMod.SILENCE)) {
-            player.level().playSound(null, player.blockPosition(), SoundEvents.BLAZE_SHOOT, SoundSource.PLAYERS, 0.6f, 1.4f);
+            player.level().playSound(null, player.blockPosition(), SoundEvents.BLAZE_SHOOT, SoundSource.PLAYERS, 0.6f, 1.13f);
         }
         return true;
     }
@@ -325,7 +325,7 @@ public final class Casting {
         WispLight wisp = WispLight.create(level, pos.getX() + 0.5, pos.getY() + 0.3, pos.getZ() + 0.5, power);
         level.addFreshEntity(wisp);
         arcanum.core.Fx.send(level, arcanum.core.Fx.Kind.BLOOM, new Vec3(pos.getX() + 0.5, pos.getY() + 0.3, pos.getZ() + 0.5), sigilColor(level, Sigil.LANTERN), 1f);
-        if (!mods.contains(SigilMod.SILENCE)) level.playSound(null, pos, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.8f, 1.6f);
+        if (!mods.contains(SigilMod.SILENCE)) level.playSound(null, pos, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.8f, 1.18f);
         return true;
     }
 

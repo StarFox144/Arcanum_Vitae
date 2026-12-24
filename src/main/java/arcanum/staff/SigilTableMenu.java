@@ -163,7 +163,7 @@ public class SigilTableMenu extends AbstractContainerMenu {
                 setData(d.withActive(i));
                 Sigil s = d.sigilAt(i);
                 access.execute((level, pos) -> {
-                    level.playSound(null, pos, SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.BLOCKS, 0.4f, 1.6f);
+                    level.playSound(null, pos, SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.BLOCKS, 0.4f, 1.18f);
                     if (s != null && player instanceof ServerPlayer sp) {
                         sp.displayClientMessage(Component.translatable("message.arcanum.sigil_selected", Component.translatable("sigil.arcanum." + s.id)), true);
                     }
@@ -235,7 +235,7 @@ public class SigilTableMenu extends AbstractContainerMenu {
     private void feedback(Sigil sigil, boolean in) {
         access.execute((level, pos) -> {
             if (in) {
-                level.playSound(null, pos, SoundEvents.ENCHANTMENT_TABLE_USE, SoundSource.BLOCKS, 0.7f, 1.3f);
+                level.playSound(null, pos, SoundEvents.ENCHANTMENT_TABLE_USE, SoundSource.BLOCKS, 0.7f, 1.1f);
                 if (level instanceof ServerLevel sl) {
                     arcanum.core.Fx.circle(sl, Vec3.atCenterOf(pos).add(0, 0.35, 0), new Vec3(0, 1, 0), Casting.sigilColor(sl, sigil), 0.45f);
                 }

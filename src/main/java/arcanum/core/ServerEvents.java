@@ -43,7 +43,7 @@ public final class ServerEvents {
         var proj = event.getProjectile();
         if (proj.level() instanceof net.minecraft.server.level.ServerLevel level) {
             level.sendParticles(arcanum.core.Reg.ESSENCE_PARTICLE.get(), proj.getX(), proj.getY(), proj.getZ(), 6, 0.1, 0.1, 0.1, 0.05);
-            level.playSound(null, proj.blockPosition(), net.minecraft.sounds.SoundEvents.SHIELD_BLOCK, net.minecraft.sounds.SoundSource.PLAYERS, 0.8f, 1.4f);
+            level.playSound(null, proj.blockPosition(), Reg.sfx("fx.clang"), net.minecraft.sounds.SoundSource.PLAYERS, 0.8f, 1.13f);
         }
         proj.discard();
     }

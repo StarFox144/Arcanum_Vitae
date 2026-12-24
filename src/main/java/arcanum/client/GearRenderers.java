@@ -175,6 +175,31 @@ public final class GearRenderers {
             if (hasGlow(name)) addRenderLayer(new Glow<>(this, texture(name + "_glow"), FRAMES));
         }
 
+        /**
+         * От третьего лица оружие в ударе наклоняется в кулаке (п. 4.129): при уколе ложится остриём вперёд, в обороте
+         * проворачивается. Поворот — в осях кисти, до трансформа вида: его отменяем, крутим и накладываем снова.
+         */
+        @Override
+        public void renderByItem(net.minecraft.world.item.ItemStack stack, net.minecraft.world.item.ItemDisplayContext ctx, PoseStack pose,
+                                 MultiBufferSource buffers, int light, int overlay) {
+            boolean left = ctx == net.minecraft.world.item.ItemDisplayContext.THIRD_PERSON_LEFT_HAND;
+            var holder = left || ctx == net.minecraft.world.item.ItemDisplayContext.THIRD_PERSON_RIGHT_HAND ? HandAnimations.rendering() : null;
+            float tilt = HandAnimations.itemTilt(holder, left ? net.minecraft.world.entity.HumanoidArm.LEFT
+                    : net.minecraft.world.entity.HumanoidArm.RIGHT, HandAnimations.partial());
+            if (tilt == 0f) {
+                super.renderByItem(stack, ctx, pose, buffers, light, overlay);
+                return;
+            }
+            PoseStack view = new PoseStack();
+            Minecraft.getInstance().getItemRenderer().getModel(stack, holder.level(), holder, 0).applyTransform(ctx, view, left);
+            view.translate(-0.5f, -0.5f, -0.5f);
+            org.joml.Matrix4f d = view.last().pose();
+            pose.pushPose();
+            pose.mulPose(new org.joml.Matrix4f(d).invert().mul(new org.joml.Matrix4f().rotationX(tilt)).mul(d));
+            super.renderByItem(stack, ctx, pose, buffers, light, overlay);
+            pose.popPose();
+        }
+
         /** Колокол кистеня — груз на цепи: как бы ни держали рукоять, он тянется вниз (п. 4.122). */
         @Override
         public void renderRecursively(PoseStack pose, T animatable, software.bernie.geckolib.cache.object.GeoBone bone, RenderType renderType,

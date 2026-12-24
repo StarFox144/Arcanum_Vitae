@@ -45,7 +45,7 @@ public final class AshGear {
                     attacker.getBbWidth() * 0.4, attacker.getBbHeight() * 0.3, attacker.getBbWidth() * 0.4, 0.02);
             level.sendParticles(ParticleTypes.SMALL_FLAME, wearer.getX(), wearer.getY(0.6), wearer.getZ(), 4 + pieces,
                     0.35, 0.4, 0.35, 0.01);
-            level.playSound(null, attacker.blockPosition(), SoundEvents.FIRECHARGE_USE, SoundSource.PLAYERS, 0.35f, 1.6f);
+            level.playSound(null, attacker.blockPosition(), SoundEvents.FIRECHARGE_USE, SoundSource.PLAYERS, 0.35f, 1.18f);
         }
     }
 

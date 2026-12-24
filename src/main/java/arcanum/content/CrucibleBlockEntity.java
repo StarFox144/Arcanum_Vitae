@@ -248,7 +248,7 @@ public class CrucibleBlockEntity extends BlockEntity {
                 if (comp.isEmpty() || water < WATER_PER_ITEM) continue;
                 water -= WATER_PER_ITEM;
                 addEssences(comp);
-                level.playSound(null, worldPosition, SoundEvents.BREWING_STAND_BREW, SoundSource.BLOCKS, 0.3f, 1.6f);
+                level.playSound(null, worldPosition, SoundEvents.BREWING_STAND_BREW, SoundSource.BLOCKS, 0.3f, 1.18f);
             } else if (!crafted) {
                 // Катализатор известного рецепта, но эссенций пока не хватает: ждёт в тигле, не растворяясь.
                 continue;

@@ -57,7 +57,7 @@ public class MageLampBlock extends Block {
         if (!level.isClientSide) {
             boolean lit = !state.getValue(LIT);
             level.setBlock(pos, state.setValue(LIT, lit), Block.UPDATE_ALL);
-            level.playSound(null, pos, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 0.7f, lit ? 1.4f : 0.7f);
+            level.playSound(null, pos, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 0.7f, lit ? 1.13f : 0.7f);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }

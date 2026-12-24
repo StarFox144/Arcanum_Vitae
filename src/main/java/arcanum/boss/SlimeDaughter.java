@@ -448,7 +448,7 @@ public class SlimeDaughter extends SlimeMaiden {
                 }
                 if (age % 3 == 0) level.sendParticles(ParticleTypes.ITEM_SLIME, at.x, at.y + 0.1, at.z, 4, BossMath.ACID_RADIUS / 2, 0.05, BossMath.ACID_RADIUS / 2, 0.05);
                 if (age % 10 == 0) {
-                    level.playSound(null, BlockPos.containing(at), SoundEvents.LAVA_EXTINGUISH, SoundSource.HOSTILE, 0.5f, 1.6f);
+                    level.playSound(null, BlockPos.containing(at), SoundEvents.LAVA_EXTINGUISH, SoundSource.HOSTILE, 0.5f, 1.18f);
                     for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(at, at).inflate(BossMath.ACID_RADIUS + 0.5, 4, BossMath.ACID_RADIUS + 0.5), this::foe)) {
                         if (e.position().subtract(at).horizontalDistance() > BossMath.ACID_RADIUS + e.getBbWidth() / 2) continue;
                         e.hurt(damageSources().magic(), BossMath.ACID_DAMAGE);
@@ -700,7 +700,7 @@ public class SlimeDaughter extends SlimeMaiden {
             case CAUSTIC -> {
                 if (t == BossStage.at(0.5) || t == BossStage.at(0.8) || t == BossStage.at(1.05)) { // вскипает
                     Fx.send(level, Fx.Kind.SPLASH, c.add(random.nextGaussian() * 0.3, random.nextGaussian() * 0.3, random.nextGaussian() * 0.3), Vec3.ZERO, kind().color, 0.8f);
-                    level.playSound(null, blockPosition(), SoundEvents.BREWING_STAND_BREW, SoundSource.HOSTILE, 1.2f, 1.5f);
+                    level.playSound(null, blockPosition(), SoundEvents.BREWING_STAND_BREW, SoundSource.HOSTILE, 1.2f, 1.16f);
                 }
             }
             case MIRE -> {

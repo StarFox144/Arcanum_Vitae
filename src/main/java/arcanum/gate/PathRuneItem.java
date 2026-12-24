@@ -26,7 +26,7 @@ public class PathRuneItem extends Item {
         ItemStack s = player.getItemInHand(hand);
         if (!player.isSecondaryUseActive() || !s.has(Reg.GATE_MARK.get())) return InteractionResultHolder.pass(s);
         s.remove(Reg.GATE_MARK.get());
-        player.playSound(SoundEvents.GRINDSTONE_USE, 0.5f, 1.4f);
+        player.playSound(SoundEvents.GRINDSTONE_USE, 0.5f, 1.13f);
         return InteractionResultHolder.sidedSuccess(s, level.isClientSide);
     }
 

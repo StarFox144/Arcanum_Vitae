@@ -55,7 +55,7 @@ public class EtherBridgeBlock extends TransparentBlock {
             return;
         }
         level.levelEvent(LevelEvent.PARTICLES_DESTROY_BLOCK, pos, Block.getId(state));
-        level.playSound(null, pos, SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.BLOCKS, 0.5f, 1.6f);
+        level.playSound(null, pos, SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.BLOCKS, 0.5f, 1.18f);
         level.removeBlock(pos, false);
     }
 

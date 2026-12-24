@@ -522,7 +522,7 @@ public final class GolemWork {
             if (slot < 0 || !Corruption.cleanse(level, block)) return;
             golem.getInventory().getItem(slot).shrink(1);
             level.sendParticles(ParticleTypes.WHITE_ASH, block.getX() + 0.5, block.getY() + 1.0, block.getZ() + 0.5, 20, 0.35, 0.2, 0.35, 0.02);
-            level.playSound(null, block, SoundEvents.SAND_PLACE, SoundSource.BLOCKS, 0.8f, 1.4f);
+            level.playSound(null, block, SoundEvents.SAND_PLACE, SoundSource.BLOCKS, 0.8f, 1.13f);
         }
     }
 

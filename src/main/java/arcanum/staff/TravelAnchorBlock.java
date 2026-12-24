@@ -35,7 +35,7 @@ public class TravelAnchorBlock extends Block {
             player.setData(Reg.ANCHOR.get(), GlobalPos.of(level.dimension(), pos.immutable()));
             player.displayClientMessage(Component.translatable("message.arcanum.anchor_bound", pos.getX(), pos.getY(), pos.getZ()), true);
             server.sendParticles(ParticleTypes.PORTAL, pos.getX() + 0.5, pos.getY() + 1.1, pos.getZ() + 0.5, 30, 0.3, 0.3, 0.3, 0.4);
-            level.playSound(null, pos, SoundEvents.RESPAWN_ANCHOR_SET_SPAWN, SoundSource.BLOCKS, 0.8f, 1.3f);
+            level.playSound(null, pos, SoundEvents.RESPAWN_ANCHOR_SET_SPAWN, SoundSource.BLOCKS, 0.8f, 1.1f);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }

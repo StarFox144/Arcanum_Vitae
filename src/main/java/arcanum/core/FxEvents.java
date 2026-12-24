@@ -38,6 +38,9 @@ public final class FxEvents {
         boolean axe = held instanceof EtherTools.Axe || held instanceof VoidGear.Axe || held instanceof arcanum.gear.Weapons.Hammer
                 || held instanceof arcanum.gear.Weapons.Scythe || held instanceof arcanum.gear.Weapons.AmberAxe;
         Fx.send(level, Fx.Kind.HIT, at, at.subtract(p.getEyePosition()).normalize(), color, axe ? 1.35f : 1f);
-        level.playSound(null, target.blockPosition(), Reg.sfx("fx.impact"), SoundSource.PLAYERS, 0.6f, 0.9f + p.getRandom().nextFloat() * 0.25f);
+        // п. 4.129: у тяжёлого оружия удар глухой, у колющего — короткий укол
+        boolean pierce = held instanceof arcanum.gear.Weapons.Dagger || held instanceof arcanum.gear.Weapons.Spear;
+        level.playSound(null, target.blockPosition(), Reg.sfx(axe ? "fx.impact_heavy" : pierce ? "fx.impact_pierce" : "fx.impact"),
+                SoundSource.PLAYERS, 0.6f, 0.92f + p.getRandom().nextFloat() * 0.16f);
     }
 }

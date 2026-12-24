@@ -75,7 +75,7 @@ public class PrismShard extends ThrowableItemProjectile {
         super.onHit(result);
         if (!(level() instanceof ServerLevel level)) return;
         Fx.send(level, Fx.Kind.SHATTER, position(), PrismJelly.GLOW, 0.5f);
-        level.playSound(null, getX(), getY(), getZ(), SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.HOSTILE, 0.8f, 1.2f + random.nextFloat() * 0.3f);
+        level.playSound(null, getX(), getY(), getZ(), SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.HOSTILE, 0.8f, 1.03f + random.nextFloat() * 0.3f);
         discard();
     }
 }

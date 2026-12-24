@@ -15,7 +15,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
@@ -333,7 +332,7 @@ public class AuraNode extends Entity {
             return;
         }
         server.sendParticles(arcanum.core.Reg.ESSENCE_PARTICLE.get(), getX(), getY() + 0.4, getZ(), 30, 0.3, 0.3, 0.3, 0.1);
-        server.playSound(null, blockPosition(), SoundEvents.GLASS_BREAK, SoundSource.BLOCKS, 1f, 0.6f);
+        server.playSound(null, blockPosition(), Reg.sfx("fx.shatter"), SoundSource.BLOCKS, 1f, 0.75f);
         if (nodeType() == NodeType.DIM) {
             player.displayClientMessage(Component.translatable("message.arcanum.node_core_crumbled"), true);
         } else {

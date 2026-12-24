@@ -208,7 +208,7 @@ public class WeaverShuttle extends AbstractHurtingProjectile {
         le.hurt(damageSources().indirectMagic(this, w), WeaverMath.SHUTTLE_DAMAGE);
         le.addEffect(Fx.hex(MobEffects.MOVEMENT_SLOWDOWN, WeaverMath.SHUTTLE_SLOW, 1));
         level.sendParticles(ColorParticleOption.create(Reg.SPARK_FX.get(), 0xE6FFF4C0), getX(), getY() + 0.3, getZ(), 6, 0.15, 0.15, 0.15, 0.08);
-        level.playSound(null, blockPosition(), SoundEvents.TRIDENT_HIT, SoundSource.HOSTILE, 1f, 1.3f);
+        level.playSound(null, blockPosition(), SoundEvents.TRIDENT_HIT, SoundSource.HOSTILE, 1f, 1.1f);
         turnBack();
     }
 

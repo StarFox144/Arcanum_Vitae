@@ -761,6 +761,84 @@ public final class FxParticles {
     }
 
     /**
+     * Росчерк укола (п. 4.129): тонкая полоса света бежит от руки к острию и гаснет с хвоста. Лента всегда повёрнута к
+     * камере, к обоим концам сходит на нет.
+     */
+    public static final class Pierce extends TextureSheetParticle {
+        private final net.minecraft.world.phys.Vec3 a, b;
+        private final int run;
+
+        public Pierce(ClientLevel level, net.minecraft.world.phys.Vec3 a, net.minecraft.world.phys.Vec3 b, int rgb, int run) {
+            super(level, a.x, a.y, a.z);
+            this.a = a;
+            this.b = b;
+            this.run = Math.max(1, run);
+            lifetime = this.run + 5;
+            gravity = 0f;
+            hasPhysics = false;
+            xd = yd = zd = 0;
+            setColor(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f);
+            setSprite(Slash.sprite());
+            setBoundingBox(new net.minecraft.world.phys.AABB(a, b).inflate(0.3));
+        }
+
+        @Override
+        public void tick() {
+            xo = x;
+            yo = y;
+            zo = z;
+            if (age++ >= lifetime) remove();
+        }
+
+        @Override
+        public void render(VertexConsumer buffer, Camera camera, float partial) {
+            float t = age + partial;
+            float head = Mth.clamp(t / run, 0f, 1f);
+            head = 1f - (1f - head) * (1f - head);
+            float tail = Mth.clamp((t - run * 0.5f) / (lifetime - run * 0.5f), 0f, 1f);
+            if (head - tail < 0.02f) return;
+            net.minecraft.world.phys.Vec3 cam = camera.getPosition(), dir = b.subtract(a);
+            int n = 8;
+            float wr = Math.min(1f, rCol * 0.3f + 0.7f), wg = Math.min(1f, gCol * 0.3f + 0.7f), wb = Math.min(1f, bCol * 0.3f + 0.7f);
+            float[][] layers = {{1.7f, 0.2f}, {0.9f, 0.5f}, {0.32f, 0.85f}};
+            for (float[] layer : layers) {
+                boolean core = layer == layers[2];
+                net.minecraft.world.phys.Vec3 pp = null, pn = null;
+                float pa = 0f;
+                for (int i = 0; i <= n; i++) {
+                    float q = (float) i / n, body = Mth.sin(q * Mth.PI) * (0.35f + 0.65f * q);
+                    net.minecraft.world.phys.Vec3 at = a.add(dir.scale(Mth.lerp(q, tail, head))).subtract(cam);
+                    net.minecraft.world.phys.Vec3 side = dir.cross(at);
+                    side = side.lengthSqr() < 1e-8 ? net.minecraft.world.phys.Vec3.ZERO : side.normalize().scale(0.085 * body * layer[0]);
+                    float alpha = body * layer[1] * (1f - tail * 0.6f);
+                    if (pp != null) {
+                        strip(buffer, pp.subtract(pn), pp.add(pn), at.add(side), at.subtract(side), getU0(), getU1(), getV0(), getV1(),
+                                core ? wr : rCol, core ? wg : gCol, core ? wb : bCol, (alpha + pa) * 0.5f);
+                    }
+                    pp = at;
+                    pn = side;
+                    pa = alpha;
+                }
+            }
+        }
+
+        @Override
+        public ParticleRenderType getRenderType() {
+            return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
+        }
+
+        @Override
+        public int getLightColor(float partialTick) {
+            return 0xF000F0;
+        }
+
+        @Override
+        public net.minecraft.world.phys.AABB getRenderBoundingBox(float partialTicks) {
+            return getBoundingBox();
+        }
+    }
+
+    /**
      * След клинка (п. 4.81): светящаяся дуга, которая за sweep тиков проходит от одного края до другого — у головы ярче
      * и шире, к началу тает, — затем гаснет целиком. Неподвижна в мире; добавляется прямо в движок частиц (без типа).
      * Точки дуги: середина c, вдоль d — радиус · sin, поперёк d в плоскости экрана (к верху) — дуга, вперёд по f —
@@ -776,6 +854,12 @@ public final class FxParticles {
 
         public Slash(ClientLevel level, net.minecraft.world.phys.Vec3 c, net.minecraft.world.phys.Vec3 f, net.minecraft.world.phys.Vec3 d,
                      float radius, int rgb, int sweep) {
+            this(level, c, f, d, radius, rgb, sweep, false);
+        }
+
+        /** under — дуга выгибается вниз: вторая половина оборота (п. 4.129). */
+        public Slash(ClientLevel level, net.minecraft.world.phys.Vec3 c, net.minecraft.world.phys.Vec3 f, net.minecraft.world.phys.Vec3 d,
+                     float radius, int rgb, int sweep, boolean under) {
             super(level, c.x, c.y, c.z);
             this.c = c;
             this.f = f;
@@ -783,7 +867,7 @@ public final class FxParticles {
             net.minecraft.world.phys.Vec3 bend = f.cross(d);
             bend = bend.lengthSqr() < 1e-6 ? new net.minecraft.world.phys.Vec3(0, 1, 0) : bend.normalize();
             // дуга выгибается вверх (у вертикального следа топора — вбок, в сторону удара)
-            this.e = bend.y < -1e-3 ? bend.scale(-1) : bend;
+            this.e = bend.y < -1e-3 != under ? bend.scale(-1) : bend;
             this.radius = radius;
             this.sweep = Math.max(1, sweep);
             if (freeze >= 0f) frozen = this;

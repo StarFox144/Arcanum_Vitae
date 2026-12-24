@@ -85,6 +85,10 @@ public final class DebugShots {
             if (ticks >= 60) DebugDecor.tick(mc, ticks - 60);
             return;
         }
+        if (SCREEN.equals("strikes")) { // п. 4.129: удары оружием
+            if (ticks >= 60) DebugStrikes.tick(mc, ticks - 60);
+            return;
+        }
         if (SCREEN.equals("milestones")) {
             if (ticks >= 60) DebugMilestones.tick(mc, ticks - 60);
             return;
@@ -3052,12 +3056,12 @@ public final class DebugShots {
         else if (step.equals("swing")) mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
         else if (step.startsWith("pose ")) { // поза удара — заморожена на доле хода; след — на той же доле пути
             String[] a = step.split(" ");
-            HandAnimations.Strike st = HandAnimations.Strike.valueOf(a[1]);
+            Strike st = Strike.valueOf(a[1]);
             boolean fresh = HandAnimations.debugP < 0f || HandAnimations.debugStrike != st;
             HandAnimations.debugStrike = st;
             HandAnimations.debugP = Float.parseFloat(a[2]);
             FxParticles.Slash.freeze = Math.max(0.02f, HandAnimations.strikeTravel(HandAnimations.debugP));
-            if (fresh) HandAnimations.trail(mc, mc.player, mc.player.getMainHandItem(), st);
+            if (fresh) HandAnimations.debugTrail(mc, mc.player, mc.player.getMainHandItem(), st);
         } else if (step.equals("unpose")) {
             HandAnimations.debugP = -1f;
             FxParticles.Slash.freeze = -1f;

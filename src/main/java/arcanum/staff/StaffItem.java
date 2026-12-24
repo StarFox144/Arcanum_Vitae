@@ -129,7 +129,7 @@ public class StaffItem extends Item {
             if (!level.isClientSide) {
                 setData(staff, data.withSigil(sigil, SigilItem.mods(off)));
                 if (!player.getAbilities().instabuild) off.shrink(1);
-                level.playSound(null, player.blockPosition(), SoundEvents.ENCHANTMENT_TABLE_USE, SoundSource.PLAYERS, 0.7f, 1.3f);
+                level.playSound(null, player.blockPosition(), SoundEvents.ENCHANTMENT_TABLE_USE, SoundSource.PLAYERS, 0.7f, 1.1f);
                 player.displayClientMessage(Component.translatable("message.arcanum.sigil_inserted", sigilItem.getDescription()), true);
             }
             return InteractionResultHolder.success(staff);

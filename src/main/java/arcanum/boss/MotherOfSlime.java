@@ -358,7 +358,7 @@ public class MotherOfSlime extends SlimeMaiden implements Echo {
         Fx.send(level, Fx.Kind.SPLASH, mouth, Vec3.ZERO, 0xD8A8F8, 0.8f);
         level.sendParticles(ParticleTypes.BUBBLE_POP, mouth.x, mouth.y, mouth.z, 10, 0.3, 0.2, 0.3, 0.02);
         level.playSound(null, blockPosition(), SoundEvents.BUBBLE_COLUMN_UPWARDS_AMBIENT, SoundSource.HOSTILE, 2f, 0.9f);
-        level.playSound(null, blockPosition(), SoundEvents.SLIME_SQUISH_SMALL, SoundSource.HOSTILE, 1.5f, 1.3f);
+        level.playSound(null, blockPosition(), SoundEvents.SLIME_SQUISH_SMALL, SoundSource.HOSTILE, 1.5f, 1.1f);
         return out;
     }
 

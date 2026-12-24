@@ -60,7 +60,7 @@ public abstract class MovingBlock extends BaseEntityBlock {
         if (!level.isClientSide) {
             boolean lit = !state.getValue(LIT);
             level.setBlock(pos, state.setValue(LIT, lit), Block.UPDATE_ALL);
-            level.playSound(null, pos, lit ? SoundEvents.FLINTANDSTEEL_USE : SoundEvents.CANDLE_EXTINGUISH, SoundSource.BLOCKS, 0.6f, lit ? 1.4f : 1f);
+            level.playSound(null, pos, lit ? SoundEvents.FLINTANDSTEEL_USE : SoundEvents.CANDLE_EXTINGUISH, SoundSource.BLOCKS, 0.6f, lit ? 1.13f : 1f);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }

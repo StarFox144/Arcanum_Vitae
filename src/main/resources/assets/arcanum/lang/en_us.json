@@ -2324,5 +2324,15 @@
   "advancements.arcanum.rest.title": "A Well-Earned Rest",
   "advancements.arcanum.rest.description": "Sit down in a mage's armchair or on a bench",
   "advancements.arcanum.stargazer.title": "What the Stars Say",
-  "advancements.arcanum.stargazer.description": "On a clear night, ask the stars the way through a telescope"
+  "advancements.arcanum.stargazer.description": "On a clear night, ask the stars the way through a telescope",
+
+  "subtitles.arcanum.fx.impact_heavy": "Heavy enchanted weapon strikes",
+  "subtitles.arcanum.fx.impact_pierce": "Enchanted weapon pierces",
+
+  "subtitles.arcanum.fx.blast": "An explosion booms",
+  "subtitles.arcanum.fx.shatter": "Shards scatter",
+  "subtitles.arcanum.fx.clang": "Metal resounds",
+  "subtitles.arcanum.fx.chain": "A chain rattles",
+  "subtitles.arcanum.fx.wail": "The Choir wails",
+  "subtitles.arcanum.fx.rush": "A gust breaks loose"
 }

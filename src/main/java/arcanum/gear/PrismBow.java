@@ -11,7 +11,6 @@ import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -150,7 +149,7 @@ public class PrismBow extends BowItem implements Weapons.Geo {
                 target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, FROST_TICKS, 1), owner);
                 target.setTicksFrozen(Math.max(target.getTicksFrozen(), target.getTicksRequiredToFreeze() + 40));
                 level.sendParticles(ParticleTypes.SNOWFLAKE, at.x, at.y, at.z, 24, 0.35, 0.45, 0.35, 0.05);
-                level.playSound(null, target.blockPosition(), SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 0.6f, 1.6f);
+                level.playSound(null, target.blockPosition(), Reg.sfx("fx.shatter"), SoundSource.PLAYERS, 0.6f, 1.15f);
             }
             case STORM -> ThrownSpear.chain(level, target, owner, arrow, 1, STORM_DAMAGE, STORM_RANGE);
         }

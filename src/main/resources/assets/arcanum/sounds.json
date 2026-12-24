@@ -1898,5 +1898,100 @@
         "stream": true
       }
     ]
+  },
+  "fx.impact_heavy": {
+    "subtitle": "subtitles.arcanum.fx.impact_heavy",
+    "sounds": [
+      "arcanum:sfx/fx/impact_heavy1",
+      "arcanum:sfx/fx/impact_heavy2",
+      "arcanum:sfx/fx/impact_heavy3"
+    ]
+  },
+  "fx.impact_pierce": {
+    "subtitle": "subtitles.arcanum.fx.impact_pierce",
+    "sounds": [
+      "arcanum:sfx/fx/impact_pierce1",
+      "arcanum:sfx/fx/impact_pierce2",
+      "arcanum:sfx/fx/impact_pierce3"
+    ]
+  },
+  "weapon.swing": {
+    "sounds": [
+      "arcanum:sfx/weapon/swing1",
+      "arcanum:sfx/weapon/swing2",
+      "arcanum:sfx/weapon/swing3"
+    ]
+  },
+  "weapon.swing_heavy": {
+    "sounds": [
+      "arcanum:sfx/weapon/swing_heavy1",
+      "arcanum:sfx/weapon/swing_heavy2",
+      "arcanum:sfx/weapon/swing_heavy3"
+    ]
+  },
+  "weapon.swing_pierce": {
+    "sounds": [
+      "arcanum:sfx/weapon/swing_pierce1",
+      "arcanum:sfx/weapon/swing_pierce2",
+      "arcanum:sfx/weapon/swing_pierce3"
+    ]
+  },
+  "weapon.whip": {
+    "sounds": [
+      "arcanum:sfx/weapon/whip1",
+      "arcanum:sfx/weapon/whip2"
+    ]
+  },
+  "weapon.chain": {
+    "sounds": [
+      "arcanum:sfx/weapon/chain1",
+      "arcanum:sfx/weapon/chain2"
+    ]
+  },
+  "fx.blast": {
+    "subtitle": "subtitles.arcanum.fx.blast",
+    "sounds": [
+      "arcanum:sfx/fx/blast1",
+      "arcanum:sfx/fx/blast2",
+      "arcanum:sfx/fx/blast3"
+    ]
+  },
+  "fx.shatter": {
+    "subtitle": "subtitles.arcanum.fx.shatter",
+    "sounds": [
+      "arcanum:sfx/fx/shatter1",
+      "arcanum:sfx/fx/shatter2",
+      "arcanum:sfx/fx/shatter3"
+    ]
+  },
+  "fx.clang": {
+    "subtitle": "subtitles.arcanum.fx.clang",
+    "sounds": [
+      "arcanum:sfx/fx/clang1",
+      "arcanum:sfx/fx/clang2",
+      "arcanum:sfx/fx/clang3"
+    ]
+  },
+  "fx.chain": {
+    "subtitle": "subtitles.arcanum.fx.chain",
+    "sounds": [
+      "arcanum:sfx/fx/chain1",
+      "arcanum:sfx/fx/chain2",
+      "arcanum:sfx/fx/chain3"
+    ]
+  },
+  "fx.wail": {
+    "subtitle": "subtitles.arcanum.fx.wail",
+    "sounds": [
+      "arcanum:sfx/fx/wail1",
+      "arcanum:sfx/fx/wail2"
+    ]
+  },
+  "fx.rush": {
+    "subtitle": "subtitles.arcanum.fx.rush",
+    "sounds": [
+      "arcanum:sfx/fx/rush1",
+      "arcanum:sfx/fx/rush2"
+    ]
   }
 }
