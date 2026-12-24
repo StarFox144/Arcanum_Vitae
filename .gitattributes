@@ -7,3 +7,4 @@ src/generated/**/*.json text eol=lf
 # gradlew запускается в CI на Linux: CRLF его ломает
 gradlew text eol=lf
 *.bat text eol=crlf
+*.sh text eol=lf

@@ -24,30 +24,15 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6
 
-      - name: Make gradlew executable
-        run: chmod +x gradlew
+      - name: Make scripts executable
+        run: chmod +x gradlew .github/gradle.sh
 
       # build включает test: модульные и data-тесты.
       - name: Build and unit tests
-        run: ./gradlew build --console=plain
+        run: .github/gradle.sh build build
 
-      # shell: bash включает pipefail: без него tee спрятал бы ошибку Gradle
       - name: Game tests
-        shell: bash
-        run: |
-          mkdir -p build/reports/gametest
-          ./gradlew runGameTestServer --console=plain 2>&1 | tee build/reports/gametest/console.log
-
-      # Имена упавших тестов и причины — прямо на странице запуска, без чтения журнала
-      - name: Name failed game tests
-        if: failure()
-        shell: bash
-        run: |
-          log=build/reports/gametest/console.log
-          [ -f "$log" ] || exit 0
-          grep -aE ' failed at .*! |Preparing crash report|Encountered an unexpected exception' "$log" \
-            | sed -E 's/^.*\/\]: //' | sort -u | head -9 \
-            | while IFS= read -r line; do echo "::error title=Game test::$line"; done || true
+        run: .github/gradle.sh game-tests runGameTestServer
 
       - name: Upload mod jar
         uses: actions/upload-artifact@v7
