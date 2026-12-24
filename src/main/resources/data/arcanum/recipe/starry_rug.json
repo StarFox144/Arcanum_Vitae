@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "G": {
+      "item": "minecraft:gold_nugget"
+    },
+    "W": {
+      "tag": "minecraft:wool"
+    }
+  },
+  "pattern": [
+    "GWG",
+    "WWW",
+    "GWG"
+  ],
+  "result": {
+    "id": "arcanum:starry_rug",
+    "count": 8
+  }
+}

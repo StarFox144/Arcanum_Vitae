@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "end": "arcanum:block/honeywood_planks",
+    "side": "arcanum:block/honeywood_bookshelf"
+  }
+}

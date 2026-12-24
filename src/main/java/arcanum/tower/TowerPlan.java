@@ -3,6 +3,9 @@ package arcanum.tower;
 import arcanum.ArcanumMod;
 import arcanum.content.WideTable;
 import arcanum.core.Reg;
+import arcanum.decor.MovingBlock;
+import arcanum.decor.SeatBlock;
+import arcanum.decor.ShowBlockEntity;
 import arcanum.mob.LivingTome;
 import arcanum.tower.logic.TowerMath;
 import arcanum.underside.build.Builds;
@@ -15,13 +18,18 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CampfireBlock;
 import net.minecraft.world.level.block.HugeMushroomBlock;
+import net.minecraft.world.level.block.PipeBlock;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.VineBlock;
+import net.minecraft.world.level.block.WoolCarpetBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.chunk.ProtoChunk;
@@ -326,6 +334,7 @@ public final class TowerPlan {
         for (int s : new int[]{-1, 1}) for (int y = 7; y <= 8; y++) k.set(s, y, -6, d(p.frame.get()));
         for (int x = -1; x <= 1; x++) k.set(x, 9, -6, d(p.accent.get()));
         for (int s : new int[]{-1, 1}) k.set(3 * s, TowerMath.LIBRARY + 2, -8, d(p.lantern.get()));
+        k.set(0, TowerMath.LIBRARY + 1, -8, Kit.facing(Reg.TELESCOPE.get(), Direction.NORTH));
     }
 
     /**
@@ -423,13 +432,52 @@ public final class TowerPlan {
         return s.hasProperty(CampfireBlock.LIT) ? s.setValue(CampfireBlock.LIT, false) : s;
     }
 
+    /** Звёздный ковёр цвета палитры (п. 4.128); кайма — по краю круга. */
     private static void rug(Kit k, Palette p, int f, double r) {
-        for (int x = -4; x <= 4; x++) for (int z = -4; z <= 4; z++) if (dist(x, z) <= r) k.set(x, f + 1, z, d(p.carpet.get()));
+        for (int x = -4; x <= 4; x++) for (int z = -4; z <= 4; z++) {
+            if (dist(x, z) > r) continue;
+            BlockState s = Reg.STARRY_RUG.get().defaultBlockState().setValue(SeatBlock.COLOR, color(p));
+            for (Direction dir : Direction.Plane.HORIZONTAL)
+                s = s.setValue(PipeBlock.PROPERTY_BY_DIRECTION.get(dir), dist(x + dir.getStepX(), z + dir.getStepZ()) <= r);
+            k.set(x, f + 1, z, s);
+        }
+    }
+
+    private static DyeColor color(Palette p) {
+        return p.carpet.get() instanceof WoolCarpetBlock c ? c.getColor() : DyeColor.BLUE;
+    }
+
+    private static BlockState armchair(Palette p, Direction look) {
+        return Kit.facing(Reg.MAGE_ARMCHAIR.get(), look).setValue(SeatBlock.COLOR, color(p));
+    }
+
+    /** Скамья из двух мест; at — левое для сидящего. */
+    private static void bench(Kit k, Palette p, int x, int y, int z, Direction look) {
+        BlockState s = Kit.facing(Reg.MAGE_BENCH.get(), look).setValue(SeatBlock.COLOR, color(p));
+        Direction right = look.getClockWise();
+        k.set(x, y, z, s.setValue(SeatBlock.Bench.RIGHT, true));
+        k.set(x + right.getStepX(), y, z + right.getStepZ(), s.setValue(SeatBlock.Bench.LEFT, true));
+    }
+
+    /** Погасшая люстра под потолком и парящие свечи: их тоже зажжёт сердце. */
+    private static void chandelier(Kit k, int x, int ceiling, int z) {
+        k.set(x, ceiling - 1, z, Reg.ETHER_CHANDELIER.get().defaultBlockState().setValue(MovingBlock.LIT, false));
+    }
+
+    private static void candles(Kit k, int x, int y, int z, int count) {
+        k.set(x, y, z, Reg.FLOATING_CANDLES.get().defaultBlockState().setValue(MovingBlock.FloatingCandles.CANDLES, count).setValue(MovingBlock.LIT, false));
+    }
+
+    /** Вещи на витрине или полке. */
+    private static void show(Kit k, int x, int y, int z, BlockState state, Item... items) {
+        k.set(x, y, z, state);
+        if (k.inside(x, y, z) && k.level.getBlockEntity(k.at(x, y, z)) instanceof ShowBlockEntity be)
+            for (int i = 0; i < items.length; i++) be.items().set(i, new ItemStack(items[i]));
     }
 
     private static void hall(Kit k, Palette p, RandomSource loot) {
         rug(k, p, 0, 2.6);
-        hangLamp(k, p, 0, 4, 0, 6);
+        chandelier(k, 0, 6, 0);
         // очаг в южной стене
         for (int x = -2; x <= 2; x++) {
             for (int y = 1; y <= 3; y++) k.set(x, y, 6, Math.abs(x) == 2 ? log(p, x, 6) : d(p.masonry.get()));
@@ -439,12 +487,12 @@ public final class TowerPlan {
         k.set(0, 2, 6, AIR);
         k.set(0, 3, 6, Kit.stairs(p.stoneStairs.get(), Direction.SOUTH, true));
         // кресла у очага, стол с лампой, припасы
-        k.set(-2, 1, 3, Kit.stairs(p.plankStairs.get(), Direction.WEST, false));
-        k.set(2, 1, 3, Kit.stairs(p.plankStairs.get(), Direction.EAST, false));
+        k.set(-2, 1, 3, armchair(p, Direction.EAST));
+        k.set(2, 1, 3, armchair(p, Direction.WEST));
         k.set(-4, 1, -2, Kit.slab(p.plankSlab.get(), true));
         k.set(-4, 1, -3, Kit.slab(p.plankSlab.get(), true));
         k.set(-4, 2, -3, d(p.lantern.get()));
-        k.set(-3, 1, -2, Kit.stairs(p.plankStairs.get(), Direction.EAST, false));
+        bench(k, p, -3, 1, -2, Direction.WEST);
         k.chest(-4, 1, 4, Direction.NORTH, LOOT, loot);
         k.set(-5, 1, 3, Blocks.CRAFTING_TABLE);
         k.barrel(3, 1, 5, LOOT, loot);
@@ -471,16 +519,19 @@ public final class TowerPlan {
                 if (!alongWall(x, z, 6)) continue;
                 for (int y = f + 1; y <= f + 4; y++) {
                     double n = k.noise(x, y, z);
-                    k.set(x, y, z, n < 0.05 ? d(Blocks.COBWEB) : y == f + 4 ? Kit.slab(p.plankSlab.get(), false) : d(Blocks.BOOKSHELF));
+                    k.set(x, y, z, n < 0.05 ? d(Blocks.COBWEB) : y == f + 4 ? Kit.slab(p.plankSlab.get(), false) : d(n < 0.3 ? Reg.SILVERWOOD_BOOKSHELF.get() : Blocks.BOOKSHELF));
                 }
             }
         rug(k, p, f, 2.3);
         hangLamp(k, p, 0, f + 4, 0, f + 6);
+        candles(k, -2, f + 4, -2, 3);
+        candles(k, 3, f + 4, 1, 2);
+        candles(k, -1, f + 5, 3, 1);
         k.set(-2, f + 1, 0, Kit.facing(Blocks.LECTERN, Direction.EAST));
         k.set(2, f + 1, 2, Kit.slab(p.plankSlab.get(), true));
         k.set(2, f + 1, 3, Kit.slab(p.plankSlab.get(), true));
         k.set(2, f + 2, 3, d(p.lantern.get()));
-        k.set(1, f + 1, 2, Kit.stairs(p.plankStairs.get(), Direction.WEST, false));
+        k.set(1, f + 1, 2, armchair(p, Direction.EAST));
         k.chest(-2, f + 1, 3, Direction.NORTH, LOOT, loot);
         tome(k, 2, f + 2, 2); // спит на столе рядом с лампой
         tome(k, -4, f + 1, -2);
@@ -531,7 +582,11 @@ public final class TowerPlan {
         BlockState table = Reg.RESEARCH_TABLE.get().defaultBlockState().setValue(WideTable.FACING, Direction.NORTH);
         k.set(2, f + 1, 4, table.setValue(WideTable.SIDE, false));
         k.set(3, f + 1, 4, table.setValue(WideTable.SIDE, true));
-        k.set(2, f + 1, 3, Kit.stairs(p.plankStairs.get(), Direction.NORTH, false));
+        k.set(2, f + 1, 3, armchair(p, Direction.SOUTH));
+        candles(k, 3, f + 3, 3, 2);
+        for (int s : new int[]{-1, 1}) k.set(s, f + 1, -4, Reg.SILVERWOOD_BOOKSHELF.get());
+        k.set(-1, f + 2, -4, Reg.ARMILLARY_SPHERE.get());
+        show(k, 1, f + 2, -4, d(Reg.DISPLAY_CASE.get()), Reg.STAR_FRAGMENT.get());
         k.chest(-3, f + 1, -4, Direction.SOUTH, LOOT, loot);
         k.barrel(-4, f + 1, -3, null, loot);
         for (int y = f + 1; y <= f + 3; y++) {
@@ -541,7 +596,7 @@ public final class TowerPlan {
         k.set(-5, f + 1, 2, Kit.slab(p.plankSlab.get(), true));
         k.set(-5, f + 2, 2, d(p.lantern.get()));
         k.set(2, f + 1, -4, Kit.facing(Blocks.LECTERN, Direction.SOUTH));
-        hangLamp(k, p, 0, f + 4, 0, f + 6);
+        chandelier(k, 0, f + 6, 0);
     }
 
     /** Клетка сердца в плане. */

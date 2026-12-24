@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "arcanum:block/moon_marble_brick_slab"
+    },
+    "type=top": {
+      "model": "arcanum:block/moon_marble_brick_slab_top"
+    },
+    "type=double": {
+      "model": "arcanum:block/moon_marble_bricks"
+    }
+  }
+}

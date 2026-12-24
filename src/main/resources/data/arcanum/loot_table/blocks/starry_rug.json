@@ -1,0 +1,46 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:alternatives",
+          "children": [
+            {
+              "type": "minecraft:item",
+              "name": "arcanum:starry_rug",
+              "conditions": [
+                {
+                  "condition": "minecraft:block_state_property",
+                  "block": "arcanum:starry_rug",
+                  "properties": {
+                    "color": "blue"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "minecraft:item",
+              "name": "arcanum:starry_rug",
+              "functions": [
+                {
+                  "function": "minecraft:copy_state",
+                  "block": "arcanum:starry_rug",
+                  "properties": [
+                    "color"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

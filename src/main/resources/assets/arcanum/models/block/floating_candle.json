@@ -1,0 +1,11 @@
+{
+  "parent": "minecraft:block/block",
+  "loader": "neoforge:obj",
+  "model": "arcanum:models/block/floating_candle.obj",
+  "flip_v": true,
+  "emissive_ambient": false,
+  "textures": {
+    "baked": "arcanum:block/baked/floating_candle",
+    "particle": "arcanum:block/decor_wax"
+  }
+}

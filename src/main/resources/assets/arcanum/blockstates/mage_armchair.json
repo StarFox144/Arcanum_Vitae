@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "arcanum:block/mage_armchair"
+    },
+    "facing=east": {
+      "model": "arcanum:block/mage_armchair",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "arcanum:block/mage_armchair",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "arcanum:block/mage_armchair",
+      "y": 270
+    }
+  }
+}

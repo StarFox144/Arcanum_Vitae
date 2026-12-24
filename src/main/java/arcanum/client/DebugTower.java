@@ -26,7 +26,7 @@ import java.util.function.BiConsumer;
 
 /**
  * Сцена {@code -PdebugScreen=tower} (п. 4.123): находит башню мага в свежих чанках, снимает её снаружи и по этажам, будит
- * сердце и снимает ночью. {@code -PdebugArg=wild|inside|wake|palettes} — только эта часть.
+ * сердце и снимает ночью. {@code -PdebugArg=wild|inside|furniture|wake|palettes} — только эта часть.
  */
 final class DebugTower {
     private DebugTower() {}
@@ -102,6 +102,16 @@ final class DebugTower {
             look(mc, "garden", 12.4, 5.5, 3, 4, 0.5, 10, 4000);
         }
         if (part("inside")) inside(mc, "");
+        if (part("furniture")) {
+            int y = arcanum.tower.logic.TowerMath.LIBRARY + 1;
+            run(() -> server(mc, (sp, level) -> {
+                BlockPos p = tower.at(0, y, -8);
+                ArcanumMod.LOG.info("Arcanum debug: balcony {} stars: {}", level.getBlockState(p), arcanum.decor.TelescopeBlock.blind(level, p));
+            }), 200);
+            look(mc, "balcony", 5, y + 3.4, -14, 0, y + 0.6, -8, 16000);
+            look(mc, "balcony_close", 1.5, y + 1.7, -7.4, 0, y + 0.6, -8.4, 2500);
+            look(mc, "study_desk", -1.5, 21.2, 0.5, 0.2, 20, -4, 2500);
+        }
         if (part("wake")) {
             run(() -> server(mc, (sp, level) -> level.setDayTime(18000)), 1500);
             look(mc, "night_sleep", 20, 16, -40, 0, 22, 0, 4000);

@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "loader": "neoforge:obj",
+  "model": "arcanum:models/block/mage_bench_l.obj",
+  "flip_v": true,
+  "emissive_ambient": false,
+  "textures": {
+    "baked": "arcanum:block/baked/mage_bench_l",
+    "t0": "arcanum:block/decor_velvet",
+    "particle": "arcanum:block/decor_wood"
+  }
+}

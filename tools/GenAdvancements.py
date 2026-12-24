@@ -118,6 +118,10 @@ add("ray_rider", "tame", "ray_harness", {"ride": {"trigger": "minecraft:started_
     ("Полёт над бездной", "Поднимитесь в воздух на Пустотном скате"), ("Flight Over the Abyss", "Take to the air on a Void Ray"))
 add("mage_tower", "root", "mage_lamp", place("structures", "mage_tower"), ("Свет в окне", "Найдите башню мага"),
     ("A Light in the Window", "Find a mage tower"))
+add("rest", "mage_tower", "mage_armchair", code(), ("Заслуженный отдых", "Сядьте в кресло мага или на скамью"),
+    ("A Well-Earned Rest", "Sit down in a mage's armchair or on a bench"))
+add("stargazer", "rest", "telescope", code(), ("Что говорят звёзды", "Ясной ночью спросите у звёзд дорогу через телескоп"),
+    ("What the Stars Say", "On a clear night, ask the stars the way through a telescope"), "goal")
 add("tower_awake", "mage_tower", "tower_heart", code(), ("Дом, который ждал", "Пробудите сердце башни"),
     ("The House That Waited", "Awaken a tower heart"), "goal", xp=50)
 add("errand", "root", "path_rune", code(), ("Мелкое поручение", "Выполните поручение странствующего арканиста"),

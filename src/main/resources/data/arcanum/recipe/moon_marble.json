@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "C": [
+      {
+        "item": "minecraft:calcite"
+      },
+      {
+        "item": "minecraft:polished_diorite"
+      }
+    ],
+    "A": {
+      "item": "minecraft:amethyst_shard"
+    }
+  },
+  "pattern": [
+    "CCC",
+    "CAC",
+    "CCC"
+  ],
+  "result": {
+    "id": "arcanum:moon_marble",
+    "count": 8
+  }
+}

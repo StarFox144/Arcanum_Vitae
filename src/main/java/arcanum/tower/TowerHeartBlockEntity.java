@@ -254,7 +254,8 @@ public class TowerHeartBlockEntity extends BlockEntity {
                 p.set(heart.getX() + x, heart.getY() + dy, heart.getZ() + z);
                 if (!level.isLoaded(p)) continue;
                 BlockState s = level.getBlockState(p);
-                if (!(s.getBlock() instanceof MageLampBlock || s.getBlock() instanceof CampfireBlock) || s.getValue(BlockStateProperties.LIT)) continue;
+                if (!(s.getBlock() instanceof MageLampBlock || s.getBlock() instanceof CampfireBlock
+                        || s.getBlock() instanceof arcanum.decor.MovingBlock && s.hasProperty(BlockStateProperties.LIT)) || s.getValue(BlockStateProperties.LIT)) continue;
                 level.setBlock(p, s.setValue(BlockStateProperties.LIT, true), Block.UPDATE_ALL);
                 level.sendParticles(Fx.mote(0xFFE2A0, 1.4f), p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5, 6, 0.25, 0.25, 0.25, 0.03);
                 level.playSound(null, p, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 0.6f, 0.9f + level.random.nextFloat() * 0.5f);

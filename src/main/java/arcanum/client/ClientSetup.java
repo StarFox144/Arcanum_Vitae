@@ -36,6 +36,9 @@ public final class ClientSetup {
 
     @SubscribeEvent
     static void onBlockColors(RegisterColorHandlersEvent.Block event) {
+        // Обивка и ковёр (п. 4.128) — цветом красителя.
+        event.register((state, getter, pos, tintIndex) -> tintIndex == 0 ? state.getValue(arcanum.decor.SeatBlock.COLOR).getTextureDiffuseColor() & 0xFFFFFF : 0xFFFFFF,
+                Reg.MAGE_ARMCHAIR.get(), Reg.MAGE_BENCH.get(), Reg.STARRY_RUG.get());
         // Цвет воды в тигле = смесь цветов эссенций, взвешенная по количеству (раздел 9.3 плана).
         event.register((state, getter, pos, tintIndex) -> {
             if (getter == null || pos == null || Minecraft.getInstance().level == null) return Essences.WATER_COLOR;
@@ -78,6 +81,12 @@ public final class ClientSetup {
 
     @SubscribeEvent
     static void onItemColors(RegisterColorHandlersEvent.Item event) {
+        event.register((stack, tintIndex) -> {
+            if (tintIndex != 0 || !(stack.getItem() instanceof net.minecraft.world.item.BlockItem item)) return 0xFFFFFFFF;
+            var own = stack.getOrDefault(net.minecraft.core.component.DataComponents.BLOCK_STATE, net.minecraft.world.item.component.BlockItemStateProperties.EMPTY)
+                    .get(arcanum.decor.SeatBlock.COLOR);
+            return 0xFF000000 | (own != null ? own : item.getBlock().defaultBlockState().getValue(arcanum.decor.SeatBlock.COLOR)).getTextureDiffuseColor();
+        }, Reg.MAGE_ARMCHAIR.get(), Reg.MAGE_BENCH.get(), Reg.STARRY_RUG.get());
         // Кристалл эссенции: камень (слой 0) — в цвет эссенции, метка-знак (слой 1, п. 4.62) — своими цветами.
         event.register((stack, tintIndex) -> {
             ResourceLocation essence = EssenceCrystalItem.essenceOf(stack);
@@ -142,6 +151,7 @@ public final class ClientSetup {
 
     @SubscribeEvent
     static void onRenderers(EntityRenderersEvent.RegisterRenderers event) {
+        DecorRenderer.register(event);
         event.registerEntityRenderer(Reg.AURA_NODE.get(), AuraNodeRenderer::new);
         event.registerEntityRenderer(Reg.SPARK.get(), ctx -> new GlowRenderer<>(ctx, 0xFF8A3A, 0.55f));
         event.registerEntityRenderer(Reg.WISP.get(), ctx -> new GlowRenderer<>(ctx, 0xFFF0B0, 0.8f));

@@ -1,0 +1,62 @@
+{
+  "tab": "arcanum:basics",
+  "position": [
+    -4,
+    4
+  ],
+  "icon": {
+    "item": "arcanum:armillary_sphere"
+  },
+  "parents": [
+    "arcanum:basics/mage_tower"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "item",
+          "item": "minecraft:book",
+          "amount": 1
+        }
+      ],
+      "pages": [
+        "arcanum:basics/furniture/1",
+        {
+          "recipe": "arcanum:mage_armchair"
+        },
+        {
+          "recipe": "arcanum:mage_bench"
+        },
+        {
+          "recipe": "arcanum:starry_rug"
+        },
+        {
+          "recipe": "arcanum:floating_candles"
+        },
+        {
+          "recipe": "arcanum:ether_chandelier"
+        },
+        {
+          "recipe": "arcanum:display_case"
+        },
+        {
+          "recipe": "arcanum:wall_shelf"
+        },
+        "arcanum:basics/furniture/2",
+        {
+          "recipe": "arcanum:telescope"
+        },
+        {
+          "recipe": "arcanum:armillary_sphere"
+        },
+        "arcanum:basics/furniture/3",
+        {
+          "recipe": "arcanum:moon_marble"
+        },
+        {
+          "recipe": "arcanum:silverwood_bookshelf"
+        }
+      ]
+    }
+  ]
+}

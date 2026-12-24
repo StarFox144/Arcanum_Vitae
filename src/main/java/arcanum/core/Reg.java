@@ -1549,6 +1549,77 @@ public final class Reg {
             STRUCTURE_PIECES.register("mage_tower",
                     () -> (net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType.ContextlessType) arcanum.tower.MageTower.TowerPiece::new);
 
+    // ---------- Мебель мага (п. 4.128) ----------
+    private static BlockBehaviour.Properties furniture(MapColor color) {
+        return BlockBehaviour.Properties.of().mapColor(color).strength(1.5f, 3f).sound(net.minecraft.world.level.block.SoundType.WOOD).noOcclusion();
+    }
+
+    private static BlockBehaviour.Properties moonMarble() {
+        return BlockBehaviour.Properties.ofFullCopy(Blocks.CALCITE).mapColor(MapColor.QUARTZ).strength(1.5f, 6f);
+    }
+
+    public static final DeferredBlock<arcanum.decor.SeatBlock.Armchair> MAGE_ARMCHAIR = BLOCKS.register("mage_armchair",
+            () -> new arcanum.decor.SeatBlock.Armchair(furniture(MapColor.COLOR_PURPLE).ignitedByLava()));
+    public static final DeferredBlock<arcanum.decor.SeatBlock.Bench> MAGE_BENCH = BLOCKS.register("mage_bench",
+            () -> new arcanum.decor.SeatBlock.Bench(furniture(MapColor.COLOR_PURPLE).ignitedByLava()));
+    public static final DeferredBlock<arcanum.decor.RugBlock> STARRY_RUG = BLOCKS.register("starry_rug",
+            () -> new arcanum.decor.RugBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.BLUE_CARPET).noOcclusion())); // углы срезаны: пол под ними виден
+    public static final DeferredBlock<arcanum.decor.MovingBlock.FloatingCandles> FLOATING_CANDLES = BLOCKS.register("floating_candles",
+            () -> new arcanum.decor.MovingBlock.FloatingCandles(BlockBehaviour.Properties.of().mapColor(MapColor.SAND).strength(0.1f).noOcclusion()
+                    .sound(net.minecraft.world.level.block.SoundType.CANDLE).pushReaction(net.minecraft.world.level.material.PushReaction.DESTROY)
+                    .lightLevel(arcanum.decor.MovingBlock.FloatingCandles::light)));
+    public static final DeferredBlock<arcanum.decor.MovingBlock.Chandelier> ETHER_CHANDELIER = BLOCKS.register("ether_chandelier",
+            () -> new arcanum.decor.MovingBlock.Chandelier(BlockBehaviour.Properties.ofFullCopy(Blocks.LANTERN).noOcclusion()
+                    .lightLevel(s -> s.getValue(arcanum.decor.MovingBlock.LIT) ? 15 : 0)));
+    public static final DeferredBlock<arcanum.decor.MovingBlock.ArmillarySphere> ARMILLARY_SPHERE = BLOCKS.register("armillary_sphere",
+            () -> new arcanum.decor.MovingBlock.ArmillarySphere(furniture(MapColor.GOLD).lightLevel(s -> 5)));
+    public static final DeferredBlock<arcanum.decor.TelescopeBlock> TELESCOPE = BLOCKS.register("telescope",
+            () -> new arcanum.decor.TelescopeBlock(furniture(MapColor.COLOR_BLUE)));
+    public static final DeferredBlock<arcanum.decor.ShowBlock.DisplayCase> DISPLAY_CASE = BLOCKS.register("display_case",
+            () -> new arcanum.decor.ShowBlock.DisplayCase(furniture(MapColor.WOOD).sound(net.minecraft.world.level.block.SoundType.GLASS)));
+    public static final DeferredBlock<arcanum.decor.ShowBlock.WallShelf> WALL_SHELF = BLOCKS.register("wall_shelf",
+            () -> new arcanum.decor.ShowBlock.WallShelf(furniture(MapColor.WOOD).ignitedByLava()));
+    /** Шкафы из дерева мода; силу стола зачарований дают тегом. */
+    public static final DeferredBlock<Block> SILVERWOOD_BOOKSHELF = bookshelf("silverwood", MapColor.TERRACOTTA_WHITE), HONEYWOOD_BOOKSHELF = bookshelf("honeywood", MapColor.COLOR_ORANGE),
+            VEILWOOD_BOOKSHELF = bookshelf("veilwood", MapColor.COLOR_PURPLE);
+    public static final DeferredBlock<Block> MOON_MARBLE = BLOCKS.register("moon_marble", () -> new Block(moonMarble())),
+            MOON_MARBLE_BRICKS = BLOCKS.register("moon_marble_bricks", () -> new Block(moonMarble())),
+            CHISELED_MOON_MARBLE = BLOCKS.register("chiseled_moon_marble", () -> new Block(moonMarble()));
+    public static final DeferredBlock<RotatedPillarBlock> MOON_MARBLE_PILLAR = BLOCKS.register("moon_marble_pillar", () -> new RotatedPillarBlock(moonMarble()));
+    public static final DeferredBlock<net.minecraft.world.level.block.StairBlock> MOON_MARBLE_STAIRS = BLOCKS.register("moon_marble_stairs",
+            () -> new net.minecraft.world.level.block.StairBlock(MOON_MARBLE.get().defaultBlockState(), moonMarble())),
+            MOON_MARBLE_BRICK_STAIRS = BLOCKS.register("moon_marble_brick_stairs",
+                    () -> new net.minecraft.world.level.block.StairBlock(MOON_MARBLE_BRICKS.get().defaultBlockState(), moonMarble()));
+    public static final DeferredBlock<net.minecraft.world.level.block.SlabBlock> MOON_MARBLE_SLAB = BLOCKS.register("moon_marble_slab",
+            () -> new net.minecraft.world.level.block.SlabBlock(moonMarble())),
+            MOON_MARBLE_BRICK_SLAB = BLOCKS.register("moon_marble_brick_slab", () -> new net.minecraft.world.level.block.SlabBlock(moonMarble()));
+    public static final DeferredBlock<net.minecraft.world.level.block.WallBlock> MOON_MARBLE_BRICK_WALL = BLOCKS.register("moon_marble_brick_wall",
+            () -> new net.minecraft.world.level.block.WallBlock(moonMarble().forceSolidOn()));
+    /** Предметы мебели и мрамора в порядке творческой вкладки. */
+    public static final Map<String, DeferredItem<? extends Item>> DECOR_ITEMS = new java.util.LinkedHashMap<>();
+
+    static {
+        for (DeferredBlock<? extends Block> b : java.util.List.of(MAGE_ARMCHAIR, MAGE_BENCH, STARRY_RUG, FLOATING_CANDLES, ETHER_CHANDELIER, ARMILLARY_SPHERE, TELESCOPE,
+                DISPLAY_CASE, WALL_SHELF, SILVERWOOD_BOOKSHELF, HONEYWOOD_BOOKSHELF, VEILWOOD_BOOKSHELF, MOON_MARBLE, MOON_MARBLE_STAIRS, MOON_MARBLE_SLAB,
+                MOON_MARBLE_BRICKS, MOON_MARBLE_BRICK_STAIRS, MOON_MARBLE_BRICK_SLAB, MOON_MARBLE_BRICK_WALL, MOON_MARBLE_PILLAR, CHISELED_MOON_MARBLE)) {
+            String id = b.getId().getPath();
+            DECOR_ITEMS.put(id, ITEMS.register(id, () -> b == FLOATING_CANDLES ? new arcanum.decor.MovingBlock.FloatingItem(b.get(), new Item.Properties())
+                    : new arcanum.decor.DecorItem(b.get(), new Item.Properties())));
+        }
+    }
+
+    private static DeferredBlock<Block> bookshelf(String wood, MapColor color) {
+        return BLOCKS.register(wood + "_bookshelf", () -> new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.BOOKSHELF).mapColor(color)));
+    }
+
+    public static final Supplier<EntityType<arcanum.decor.Seat>> SEAT = ENTITIES.register("seat",
+            () -> EntityType.Builder.<arcanum.decor.Seat>of(arcanum.decor.Seat::new, MobCategory.MISC)
+                    .sized(0.01f, 0.01f).clientTrackingRange(8).noSummon().fireImmune().passengerAttachments(0f).build(ArcanumMod.ID + ":seat"));
+    public static final Supplier<BlockEntityType<arcanum.decor.DecorBlockEntity>> DECOR_BE = BLOCK_ENTITIES.register("decor",
+            () -> BlockEntityType.Builder.of(arcanum.decor.DecorBlockEntity::new, FLOATING_CANDLES.get(), ETHER_CHANDELIER.get(), ARMILLARY_SPHERE.get(), TELESCOPE.get()).build(null));
+    public static final Supplier<BlockEntityType<arcanum.decor.ShowBlockEntity>> SHOW_BE = BLOCK_ENTITIES.register("show",
+            () -> BlockEntityType.Builder.of(arcanum.decor.ShowBlockEntity::new, DISPLAY_CASE.get(), WALL_SHELF.get()).build(null));
+
     // ---------- Врата (п. 4.124) ----------
     public static final DeferredBlock<arcanum.gate.GateBlock> GATE = BLOCKS.register("path_gate",
             () -> new arcanum.gate.GateBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.STONE_BRICKS).mapColor(MapColor.TERRACOTTA_LIGHT_BLUE).strength(6f, 1200f)
@@ -1975,6 +2046,7 @@ public final class Reg {
                 out.accept(ARCANE_SHINGLES_ITEM.get());
                 out.accept(ARCANE_SHINGLE_STAIRS_ITEM.get());
                 out.accept(ARCANE_SHINGLE_SLAB_ITEM.get());
+                DECOR_ITEMS.values().forEach(i -> out.accept(i.get()));
                 out.accept(STAR_ORE_ITEM.get());
                 out.accept(MERCURY_STONE_ITEM.get());
                 out.accept(STAR_FRAGMENT.get());

@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": {
+    "item": "arcanum:moon_marble"
+  },
+  "result": {
+    "id": "arcanum:moon_marble_stairs",
+    "count": 1
+  }
+}

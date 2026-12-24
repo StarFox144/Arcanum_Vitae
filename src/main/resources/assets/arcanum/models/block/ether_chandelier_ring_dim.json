@@ -1,0 +1,11 @@
+{
+  "parent": "minecraft:block/block",
+  "loader": "neoforge:obj",
+  "model": "arcanum:models/block/ether_chandelier_ring_dim.obj",
+  "flip_v": true,
+  "emissive_ambient": false,
+  "textures": {
+    "baked": "arcanum:block/baked/ether_chandelier_ring_dim",
+    "particle": "arcanum:block/crucible_brass"
+  }
+}

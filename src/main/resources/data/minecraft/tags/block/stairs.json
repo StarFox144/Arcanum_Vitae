@@ -2,6 +2,8 @@
   "values": [
     "arcanum:underside_stone_brick_stairs",
     "arcanum:arcane_shingle_stairs",
-    "arcanum:hive_wax_stairs"
+    "arcanum:hive_wax_stairs",
+    "arcanum:moon_marble_stairs",
+    "arcanum:moon_marble_brick_stairs"
   ]
 }

@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "H": {
+      "item": "minecraft:chain"
+    },
+    "G": {
+      "item": "minecraft:gold_ingot"
+    },
+    "S": {
+      "tag": "arcanum:shardite_shards"
+    },
+    "A": {
+      "item": "minecraft:amethyst_shard"
+    }
+  },
+  "pattern": [
+    " H ",
+    "GSG",
+    "AAA"
+  ],
+  "result": {
+    "id": "arcanum:ether_chandelier",
+    "count": 1
+  }
+}

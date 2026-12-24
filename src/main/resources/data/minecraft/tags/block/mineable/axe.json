@@ -1,1 +1,25 @@
-{ "values": ["arcanum:runic_workbench", "arcanum:corrupted_log", "arcanum:research_table", "arcanum:sigil_table", "arcanum:veilwood_log", "arcanum:veilwood_planks", "arcanum:veilwood_stairs", "arcanum:veilwood_slab", "arcanum:honeywood_log", "arcanum:honeywood_planks", "arcanum:honeywood_stairs", "arcanum:honeywood_slab"] }
+{
+  "values": [
+    "arcanum:runic_workbench",
+    "arcanum:corrupted_log",
+    "arcanum:research_table",
+    "arcanum:sigil_table",
+    "arcanum:veilwood_log",
+    "arcanum:veilwood_planks",
+    "arcanum:veilwood_stairs",
+    "arcanum:veilwood_slab",
+    "arcanum:honeywood_log",
+    "arcanum:honeywood_planks",
+    "arcanum:honeywood_stairs",
+    "arcanum:honeywood_slab",
+    "arcanum:silverwood_bookshelf",
+    "arcanum:honeywood_bookshelf",
+    "arcanum:veilwood_bookshelf",
+    "arcanum:mage_armchair",
+    "arcanum:mage_bench",
+    "arcanum:telescope",
+    "arcanum:display_case",
+    "arcanum:wall_shelf",
+    "arcanum:armillary_sphere"
+  ]
+}

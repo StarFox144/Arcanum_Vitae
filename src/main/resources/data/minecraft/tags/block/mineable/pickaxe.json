@@ -53,6 +53,16 @@
     "arcanum:tower_heart",
     "arcanum:path_gate",
     "arcanum:path_gate_part",
-    "arcanum:hive_censer"
+    "arcanum:hive_censer",
+    "arcanum:moon_marble",
+    "arcanum:moon_marble_stairs",
+    "arcanum:moon_marble_slab",
+    "arcanum:moon_marble_bricks",
+    "arcanum:moon_marble_brick_stairs",
+    "arcanum:moon_marble_brick_slab",
+    "arcanum:moon_marble_brick_wall",
+    "arcanum:moon_marble_pillar",
+    "arcanum:chiseled_moon_marble",
+    "arcanum:ether_chandelier"
   ]
 }

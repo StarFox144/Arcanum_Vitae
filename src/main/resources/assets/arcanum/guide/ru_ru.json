@@ -705,6 +705,61 @@
       ]
     },
     {
+      "id": "furniture",
+      "icon": "arcanum:mage_armchair",
+      "title": "Дом мага",
+      "content": [
+        "Мебель и камень для своей башни. Рецепты есть в журнале, запись **«Дом мага»**.",
+        {
+          "items": [
+            "arcanum:mage_armchair",
+            "arcanum:mage_bench",
+            "arcanum:starry_rug",
+            "arcanum:floating_candles",
+            "arcanum:ether_chandelier",
+            "arcanum:armillary_sphere",
+            "arcanum:telescope",
+            "arcanum:display_case",
+            "arcanum:wall_shelf"
+          ]
+        },
+        {
+          "h": "Сидеть и красить"
+        },
+        "Щёлкните по **креслу** или **скамье** пустой рукой, чтобы сесть, Shift — встать. Скамьи и куски **ковра** рядом срастаются. Красителем можно поменять цвет.",
+        {
+          "h": "Свет"
+        },
+        "**Парящие свечи** ставят прямо в воздухе, до четырёх в блок. **Люстра** висит под потолком. Щелчок зажигает и гасит.",
+        {
+          "h": "Напоказ"
+        },
+        "В **витрину** входит одна вещь, на **полку** — три. Забрать — пустой рукой.",
+        {
+          "h": "Звёзды"
+        },
+        "**Телескоп** приближает, отойти — Shift. Ясной ночью под открытым небом или с балкона он раз за ночь подсказывает сторону и расстояние до ближайшей башни, улья или руин.",
+        "**Армиллярная сфера** показывает солнце и луну; компаратор читает по ней час.",
+        {
+          "h": "Камень и дерево"
+        },
+        {
+          "items": [
+            "arcanum:moon_marble",
+            "arcanum:moon_marble_bricks",
+            "arcanum:moon_marble_pillar",
+            "arcanum:chiseled_moon_marble",
+            "arcanum:silverwood_bookshelf",
+            "arcanum:honeywood_bookshelf",
+            "arcanum:veilwood_bookshelf"
+          ]
+        },
+        {
+          "tip": "Шкафы мода усиливают стол зачарований, как обычные."
+        }
+      ]
+    },
+    {
       "id": "gates",
       "icon": "arcanum:path_gate",
       "title": "Врата",

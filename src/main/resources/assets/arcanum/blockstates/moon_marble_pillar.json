@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=y": {
+      "model": "arcanum:block/moon_marble_pillar"
+    },
+    "axis=z": {
+      "model": "arcanum:block/moon_marble_pillar_horizontal",
+      "x": 90
+    },
+    "axis=x": {
+      "model": "arcanum:block/moon_marble_pillar_horizontal",
+      "x": 90,
+      "y": 90
+    }
+  }
+}

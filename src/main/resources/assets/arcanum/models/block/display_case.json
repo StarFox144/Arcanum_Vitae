@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "loader": "neoforge:obj",
+  "model": "arcanum:models/block/display_case.obj",
+  "flip_v": true,
+  "emissive_ambient": false,
+  "textures": {
+    "baked": "arcanum:block/baked/display_case",
+    "particle": "arcanum:block/decor_wood"
+  },
+  "render_type": "minecraft:translucent"
+}

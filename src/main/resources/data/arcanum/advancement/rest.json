@@ -1,0 +1,19 @@
+{
+  "parent": "arcanum:mage_tower",
+  "display": {
+    "icon": {
+      "id": "arcanum:mage_armchair"
+    },
+    "title": {
+      "translate": "advancements.arcanum.rest.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.rest.description"
+    }
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

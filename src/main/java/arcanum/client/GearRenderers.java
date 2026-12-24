@@ -279,6 +279,7 @@ public final class GearRenderers {
     @SubscribeEvent
     static void onAdditionalModels(ModelEvent.RegisterAdditional event) {
         StaffRenderer.registerModels(event);
+        DecorRenderer.registerModels(event);
     }
 
     @SubscribeEvent

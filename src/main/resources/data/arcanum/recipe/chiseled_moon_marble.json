@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "M": {
+      "item": "arcanum:moon_marble_brick_slab"
+    }
+  },
+  "pattern": [
+    "M",
+    "M"
+  ],
+  "result": {
+    "id": "arcanum:chiseled_moon_marble",
+    "count": 1
+  }
+}

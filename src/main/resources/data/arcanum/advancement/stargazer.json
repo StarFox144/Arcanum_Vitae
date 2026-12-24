@@ -1,0 +1,20 @@
+{
+  "parent": "arcanum:rest",
+  "display": {
+    "icon": {
+      "id": "arcanum:telescope"
+    },
+    "title": {
+      "translate": "advancements.arcanum.stargazer.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.stargazer.description"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

@@ -70,5 +70,29 @@ mage_lamp_hanging
 mage_lamp_hanging_lit
 tower_heart
 tower_heart_lit
+# мебель мага (п. 4.128, tools/GenDecor.py)
+mage_armchair
+mage_bench
+mage_bench_l
+mage_bench_r
+mage_bench_l_r
+display_case
+wall_shelf
+floating_candle
+ether_chandelier
+ether_chandelier_ring
+ether_chandelier_ring_dim
+armillary_sphere
+armillary_equator
+armillary_meridian
+armillary_ecliptic
+armillary_sun
+armillary_moon
+telescope
+telescope_tube
+floating_candles_item
+ether_chandelier_item
+armillary_sphere_item
+telescope_item
 # посохи: staff3d_<древко>_<навершие> (все 35)
 staff3d

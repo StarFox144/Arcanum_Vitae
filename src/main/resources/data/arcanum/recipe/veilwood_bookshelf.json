@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "P": {
+      "item": "arcanum:veilwood_planks"
+    },
+    "B": {
+      "item": "minecraft:book"
+    }
+  },
+  "pattern": [
+    "PBP",
+    "PBP",
+    "PBP"
+  ],
+  "result": {
+    "id": "arcanum:veilwood_bookshelf",
+    "count": 1
+  }
+}

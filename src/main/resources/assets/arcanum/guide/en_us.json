@@ -705,6 +705,61 @@
       ]
     },
     {
+      "id": "furniture",
+      "icon": "arcanum:mage_armchair",
+      "title": "A Mage's Home",
+      "content": [
+        "Furniture and stone for a tower of your own. The recipes are in the journal entry **A Mage's Home**.",
+        {
+          "items": [
+            "arcanum:mage_armchair",
+            "arcanum:mage_bench",
+            "arcanum:starry_rug",
+            "arcanum:floating_candles",
+            "arcanum:ether_chandelier",
+            "arcanum:armillary_sphere",
+            "arcanum:telescope",
+            "arcanum:display_case",
+            "arcanum:wall_shelf"
+          ]
+        },
+        {
+          "h": "Sitting and dyeing"
+        },
+        "Click the **armchair** or the **bench** with an empty hand to sit, press Shift to stand up. Benches and **rug** pieces next to each other join. Use a dye to change the colour.",
+        {
+          "h": "Light"
+        },
+        "**Floating candles** go right into the air, up to four per block. The **chandelier** hangs from a ceiling. Click to light them or put them out.",
+        {
+          "h": "On display"
+        },
+        "The **display case** holds one item, the **shelf** holds three. Take them back with an empty hand.",
+        {
+          "h": "Stars"
+        },
+        "The **telescope** zooms in, press Shift to step away. On a clear night under the open sky or from a balcony, once a night, it tells the direction and distance to the nearest tower, hive or ruin.",
+        "The **armillary sphere** shows the sun and the moon, and a comparator reads the hour from it.",
+        {
+          "h": "Stone and wood"
+        },
+        {
+          "items": [
+            "arcanum:moon_marble",
+            "arcanum:moon_marble_bricks",
+            "arcanum:moon_marble_pillar",
+            "arcanum:chiseled_moon_marble",
+            "arcanum:silverwood_bookshelf",
+            "arcanum:honeywood_bookshelf",
+            "arcanum:veilwood_bookshelf"
+          ]
+        },
+        {
+          "tip": "The mod's bookshelves boost the enchanting table like ordinary ones."
+        }
+      ]
+    },
+    {
       "id": "gates",
       "icon": "arcanum:path_gate",
       "title": "Gates",

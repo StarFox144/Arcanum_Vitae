@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "arcanum:block/wall_shelf"
+    },
+    "facing=east": {
+      "model": "arcanum:block/wall_shelf",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "arcanum:block/wall_shelf",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "arcanum:block/wall_shelf",
+      "y": 270
+    }
+  }
+}

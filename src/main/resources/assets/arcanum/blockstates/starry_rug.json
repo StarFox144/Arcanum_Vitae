@@ -1,0 +1,66 @@
+{
+  "variants": {
+    "east=false,north=false,south=false,west=false": {
+      "model": "arcanum:block/starry_rug_0"
+    },
+    "east=false,north=true,south=false,west=false": {
+      "model": "arcanum:block/starry_rug_1"
+    },
+    "east=true,north=false,south=false,west=false": {
+      "model": "arcanum:block/starry_rug_2"
+    },
+    "east=true,north=true,south=false,west=false": {
+      "model": "arcanum:block/starry_rug_3"
+    },
+    "east=false,north=false,south=true,west=false": {
+      "model": "arcanum:block/starry_rug_4"
+    },
+    "east=false,north=true,south=true,west=false": {
+      "model": "arcanum:block/starry_rug_5"
+    },
+    "east=true,north=false,south=true,west=false": {
+      "model": "arcanum:block/starry_rug_6"
+    },
+    "east=true,north=true,south=true,west=false": {
+      "model": "arcanum:block/starry_rug_7"
+    },
+    "east=false,north=false,south=false,west=true": {
+      "model": "arcanum:block/starry_rug_8"
+    },
+    "east=false,north=true,south=false,west=true": {
+      "model": "arcanum:block/starry_rug_9"
+    },
+    "east=true,north=false,south=false,west=true": {
+      "model": "arcanum:block/starry_rug_10"
+    },
+    "east=true,north=true,south=false,west=true": {
+      "model": "arcanum:block/starry_rug_11"
+    },
+    "east=false,north=false,south=true,west=true": {
+      "model": "arcanum:block/starry_rug_12"
+    },
+    "east=false,north=true,south=true,west=true": {
+      "model": "arcanum:block/starry_rug_13"
+    },
+    "east=true,north=false,south=true,west=true": {
+      "model": "arcanum:block/starry_rug_14"
+    },
+    "east=true,north=true,south=true,west=true": [
+      {
+        "model": "arcanum:block/starry_rug_15"
+      },
+      {
+        "model": "arcanum:block/starry_rug_15",
+        "y": 90
+      },
+      {
+        "model": "arcanum:block/starry_rug_15",
+        "y": 180
+      },
+      {
+        "model": "arcanum:block/starry_rug_15",
+        "y": 270
+      }
+    ]
+  }
+}

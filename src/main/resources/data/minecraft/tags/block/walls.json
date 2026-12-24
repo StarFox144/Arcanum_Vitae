@@ -1,1 +1,6 @@
-{ "values": ["arcanum:underside_stone_brick_wall"] }
+{
+  "values": [
+    "arcanum:underside_stone_brick_wall",
+    "arcanum:moon_marble_brick_wall"
+  ]
+}

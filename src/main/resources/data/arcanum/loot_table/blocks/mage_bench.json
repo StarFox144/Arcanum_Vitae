@@ -1,0 +1,46 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:alternatives",
+          "children": [
+            {
+              "type": "minecraft:item",
+              "name": "arcanum:mage_bench",
+              "conditions": [
+                {
+                  "condition": "minecraft:block_state_property",
+                  "block": "arcanum:mage_bench",
+                  "properties": {
+                    "color": "purple"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "minecraft:item",
+              "name": "arcanum:mage_bench",
+              "functions": [
+                {
+                  "function": "minecraft:copy_state",
+                  "block": "arcanum:mage_bench",
+                  "properties": [
+                    "color"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

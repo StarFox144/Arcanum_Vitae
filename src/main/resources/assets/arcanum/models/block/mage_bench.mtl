@@ -1,0 +1,17 @@
+# mage_bench: запечено tools/blender/voxel.py (п. 4.45)
+newmtl baked
+Kd 1 1 1
+Ka 0 0 0
+map_Kd #baked
+
+newmtl baked_glow
+Kd 1 1 1
+Ka 1 1 1
+map_Kd #baked
+
+newmtl t0
+Kd 1 1 1
+Ka 0 0 0
+map_Kd #t0
+neoforge_TintIndex 0
+

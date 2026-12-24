@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "end": "arcanum:block/moon_marble_pillar_top",
+    "side": "arcanum:block/moon_marble_pillar"
+  }
+}

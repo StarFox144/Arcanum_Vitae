@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "S": {
+      "tag": "minecraft:wooden_slabs"
+    },
+    "N": {
+      "item": "minecraft:gold_nugget"
+    }
+  },
+  "pattern": [
+    "SSS",
+    "N N"
+  ],
+  "result": {
+    "id": "arcanum:wall_shelf",
+    "count": 2
+  }
+}
