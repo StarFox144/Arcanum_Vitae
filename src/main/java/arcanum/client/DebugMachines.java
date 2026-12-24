@@ -6,6 +6,8 @@ import arcanum.logistics.EssenceJarBlockEntity;
 import arcanum.logistics.JarData;
 import arcanum.machine.MachineBlock;
 import arcanum.machine.MachineBlockEntity;
+import arcanum.machine.MachineKind;
+import arcanum.machine.MachinePattern;
 import arcanum.machine.Machines;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
@@ -38,6 +40,7 @@ import java.util.function.BiConsumer;
  * Сцена {@code -PdebugScreen=machines} (п. 4.132): площадка в небе — сборка машин, работа с разных сторон днём и ночью, линия
  * «воронка — жернова — горн — сундук», окна, плашка Монокля, страницы JEI, вкладка журнала. {@code -PdebugArg=build|mill|furnace|line|window} — часть.
  * Стан и нитевод (п. 4.133): {@code stand} — работа стана, {@code thread} — нити, {@code draw} — окна чертежа и стана.
+ * Постройка молотком (п. 4.136): {@code mallet} — чертёж и плашка, {@code merge} — готовые постройки и сборка по кадрам, {@code plans} — журнал и JEI.
  * Рудный зов (п. 4.134): {@code caller} — работа, срез породы и линия «руда — жернова — горн — сундук», {@code rigwin} — окна.
  */
 final class DebugMachines {
@@ -121,6 +124,10 @@ final class DebugMachines {
 
     private static void plan(Minecraft mc) {
         run(mc, (sp, level) -> look(sp, O, 0, 3, 8, 0, 1.6, 0), 6000);
+        if (part("mallet")) mallet(mc);
+        if (part("merge")) merge(mc);
+        if (part("plans")) plans(mc);
+        if (!ARG.isEmpty() && ARG.replaceAll("mallet|merge|plans|[,+]", "").isEmpty()) return;
         if (part("build")) {
             rate(mc, 4);
             run(mc, (sp, level) -> {
@@ -172,6 +179,98 @@ final class DebugMachines {
         if (part("rigwin")) rigWindows(mc);
         if (ARG.contains("gem")) gem(mc);
         if (part("window")) windows(mc);
+    }
+
+    // ---------- постройка молотком (п. 4.136) ----------
+
+    private static BlockPos site(int i) {
+        return O.offset(-9 + 6 * i, 0, -13);
+    }
+
+    /** Поставить блоки постройки; layers — сколько слоёв снизу. */
+    private static void lay(ServerLevel level, BlockPos at, MachineKind kind, int layers) {
+        MachinePattern p = MachinePattern.of(kind);
+        for (int y = 0; y < p.plan.height(); y++) for (int z = 0; z <= MachineKind.DEPTH; z++) for (int x = -MachineKind.SIDE; x <= MachineKind.SIDE; x++) {
+            var s = y < layers ? p.look(x, y, z, Direction.SOUTH) : null;
+            level.setBlock(MachineKind.cell(at, Direction.SOUTH, x, y, z), s == null ? Blocks.AIR.defaultBlockState() : s, 2 | 16);
+        }
+    }
+
+    private static void ghost(Minecraft mc, int i, String shot) {
+        PLAN.add(new Step(() -> server(mc, (sp, level) -> look(sp, site(i), 1.9, 1.75, 4.6, 0, 1.35, -1)), 1200, null));
+        PLAN.add(new Step(() -> BuildGhost.show(MachineKind.values()[i], site(i), Direction.SOUTH), 2200, shot));
+    }
+
+    private static void mallet(Minecraft mc) {
+        run(mc, (sp, level) -> {
+            sp.getInventory().clearContent();
+            sp.getInventory().selected = 0;
+            sp.connection.send(new net.minecraft.network.protocol.game.ClientboundSetCarriedItemPacket(0));
+            sp.getInventory().setItem(0, new ItemStack(Reg.ARCHITECT_MALLET.get()));
+        }, 500);
+        PLAN.add(new Step(() -> mc.options.hideGui = false, 200, null));
+        for (int i = 0; i < 4; i++) ghost(mc, i, "ghost_" + MachineKind.values()[i].id);
+        // недостроено, и один блок чужой
+        for (int i : new int[]{0, 1}) {
+            run(mc, (sp, level) -> {
+                lay(level, site(i), MachineKind.values()[i], 1);
+                level.setBlock(site(i).offset(0, 1, -1), Blocks.DIRT.defaultBlockState(), 3);
+                level.setBlock(site(i).offset(-1, 1, 0), Blocks.OAK_PLANKS.defaultBlockState(), 3);
+            }, 600);
+            ghost(mc, i, "half_" + MachineKind.values()[i].id);
+        }
+        run(mc, (sp, level) -> level.setDayTime(18000), 1200);
+        ghost(mc, 3, "ghost_night");
+        run(mc, (sp, level) -> level.setDayTime(5000), 800);
+        PLAN.add(new Step(() -> {
+            BuildGhost.clear();
+            mc.options.hideGui = true;
+        }, 200, null));
+    }
+
+    private static void merge(Minecraft mc) {
+        run(mc, (sp, level) -> {
+            for (int i = 0; i < 4; i++) lay(level, site(i), MachineKind.values()[i], 4);
+        }, 1500);
+        for (int i = 0; i < 4; i++) {
+            String n = MachineKind.values()[i].id;
+            look(mc, "whole_" + n, site(i), 3.2, 3.2, 4.2, 0, 1.3, -1, 1400);
+            look(mc, "whole_" + n + "_front", site(i), 0, 2, 5.2, 0, 1.4, -1, 1200);
+        }
+        for (int i = 0; i < 4; i++) {
+            int at = i;
+            MachineKind kind = MachineKind.values()[i];
+            run(mc, (sp, level) -> look(sp, site(at), 2.6, 2.9, 4.8, 0, 1.5, -1), 900);
+            rate(mc, 4);
+            run(mc, (sp, level) -> MachinePattern.raise(sp, level, MachinePattern.of(kind).fit(level, site(at), Direction.SOUTH)), 600);
+            for (int k = 1; k <= 9; k++) look(mc, "merge_" + kind.id + "_" + k, site(at), 2.6, 2.9, 4.8, 0, 1.5, -1, 900);
+            rate(mc, 20);
+        }
+        run(mc, (sp, level) -> look(sp, O.offset(0, 0, -13), 0, 5, 11, 0, 1.2, 0), 2500);
+        look(mc, "merge_done", O.offset(0, 0, -13), 0, 5, 11, 0, 1.2, 0, 1500);
+    }
+
+    private static void plans(Minecraft mc) {
+        PLAN.add(new Step(() -> mc.options.hideGui = false, 200, null));
+        for (String e : new String[]{"millstones", "ether_furnace", "assembly_stand", "ore_caller"}) {
+            PLAN.add(new Step(() -> {
+                ClientHooks.knowledge.doneEntries.add(ArcanumMod.rl("machines/" + e));
+                mc.setScreen(JournalScreen.demo(ArcanumMod.rl("machines"), ArcanumMod.rl("machines/" + e)));
+            }, 2000, "plan_" + e));
+            PLAN.add(new Step(() -> mc.screen.mouseScrolled(0, 0, 0, -11), 6500, "plan_" + e + "_down"));
+        }
+        PLAN.add(new Step(() -> {
+            mc.setScreen(GuideScreen.at(0));
+            if (mc.screen instanceof GuideScreen gs) gs.show(gs.spreadOf("machines"));
+        }, 2500, "guide_plans"));
+        if (ModList.get().isLoaded("jei")) PLAN.add(new Step(() -> {
+            mc.setScreen(new InventoryScreen(mc.player));
+            arcanum.compat.jei.DebugJei.show("build");
+        }, 7000, "jei_build"));
+        PLAN.add(new Step(() -> {
+            mc.setScreen(null);
+            mc.options.hideGui = true;
+        }, 500, null));
     }
 
     // ---------- стан и нитевод (п. 4.133) ----------

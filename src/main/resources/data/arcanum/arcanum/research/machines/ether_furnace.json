@@ -25,7 +25,7 @@
       "pages": [
         "arcanum:machines/ether_furnace/1",
         {
-          "recipe": "arcanum:runic/ether_furnace"
+          "build": "arcanum:ether_furnace"
         },
         "arcanum:machines/ether_furnace/2"
       ]

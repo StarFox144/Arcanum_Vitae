@@ -1,6 +1,7 @@
 package arcanum.test;
 
 import arcanum.ArcanumMod;
+import arcanum.aura.ChunkAura;
 import arcanum.core.Reg;
 import arcanum.machine.MachineBlockEntity.Status;
 import arcanum.machine.OreCallerBlockEntity;
@@ -53,6 +54,7 @@ public final class CallerGameTests {
         BlockPos near = vein(level, at.offset(3, -6, 2), Blocks.IRON_ORE, Blocks.STONE), deep = vein(level, at.offset(-RigMath.RADIUS, -14, RigMath.RADIUS), Blocks.DEEPSLATE_DIAMOND_ORE, Blocks.DEEPSLATE),
                 far = vein(level, at.offset(RigMath.RADIUS + 1, -5, 0), Blocks.GOLD_ORE, Blocks.STONE);
         var be = (OreCallerBlockEntity) build(helper, at, Reg.ORE_CALLER.get());
+        ChunkAura.drain(level, at, 100000); // run гоняет машину внутри одного такта: попади он на зарядку, эфир набрался бы из ауры
         run(be, 60);
         helper.assertTrue(near.equals(be.target()) && be.status() == Status.NO_ETHER && be.depth() == 6, "без эфира: " + be.target() + " " + be.status());
         be.add(100);

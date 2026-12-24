@@ -90,16 +90,16 @@ def placed(*names):
     return {n: {"trigger": "minecraft:placed_block", "conditions": {"location": [{"condition": "minecraft:block_state_property", "block": f"arcanum:{n}"}]}} for n in names}
 
 
-add("machine", "starsilver", "rune_millstones", placed(*MACHINES), ("Пусть работает камень", "Поставьте любую большую машину"),
-    ("Let the Stone Work", "Place any great machine"), any_of=True)
+add("machine", "starsilver", "rune_millstones", placed(*MACHINES), ("Пусть работает камень", "Постройте любую большую машину"),
+    ("Let the Stone Work", "Build any great machine"), any_of=True)
 add("machine_relay", "machine", "crushed_iron", code(), ("Из рук в руки", "Поставьте машины так, чтобы одна отдала готовое прямо другой"),
     ("From Hand to Hand", "Set machines so that one hands its results straight to another"))
 add("thread_link", "machine", "thread_reel", code(), ("Всё идёт само", "Протяните нить между двумя нитеводами"),
     ("It Walks by Itself", "Stretch a thread between two reels"))
 add("runic_blueprint", "machine", "blueprint", code(), ("Магия по чертежу", "Запишите на чертёж рунический рецепт"),
     ("Magic by Blueprint", "Write a runic recipe on a blueprint"))
-add("manufactory", "machine_relay", "ore_caller", placed(*MACHINES), ("Арканная мануфактура", "Поставьте все четыре большие машины"),
-    ("The Arcane Manufactory", "Place all four great machines"), "goal", xp=100)
+add("manufactory", "machine_relay", "ore_caller", placed(*MACHINES), ("Арканная мануфактура", "Постройте все четыре большие машины"),
+    ("The Arcane Manufactory", "Build all four great machines"), "goal", xp=100)
 
 # ---------- посох ----------
 add("staff", "first_entry", "staff", items("staff"), ("Опора и оружие", "Соберите свой первый посох"), ("Support and Weapon", "Assemble your first staff"))

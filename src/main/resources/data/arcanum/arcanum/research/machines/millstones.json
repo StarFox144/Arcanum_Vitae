@@ -26,7 +26,11 @@
       "pages": [
         "arcanum:machines/millstones/1",
         {
-          "recipe": "arcanum:runic/rune_millstones"
+          "recipe": "arcanum:runic/architect_mallet"
+        },
+        "arcanum:machines/millstones/mallet",
+        {
+          "build": "arcanum:rune_millstones"
         },
         "arcanum:machines/millstones/2",
         "arcanum:machines/millstones/3"

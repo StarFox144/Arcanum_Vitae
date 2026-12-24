@@ -390,6 +390,7 @@ public class JournalScreen extends Screen {
                     case RECIPE -> pages.recipe(g, page.id(), x, y, w, k);
                     case RECIPES -> pages.crucibleList(g, page.id(), x, y, w, k);
                     case ENTITY -> BestiaryPage.draw(g, page.id(), x, y + 2, w);
+                    case BUILD -> pages.build(g, page.id(), x, y + 2, w);
                 } + 6;
             }
         }
@@ -417,9 +418,9 @@ public class JournalScreen extends Screen {
     }
 
     private int drawWrapped(GuiGraphics g, Component text, int x, int y, int w, int color) {
-        // Абзацы в lang-файлах разделяются переводом строки.
+        // Абзацы в lang-файлах разделяются переводом строки, **выделение** — как в книге-гайде.
         for (String paragraph : text.getString().split("\n")) {
-            for (FormattedCharSequence line : font.split(Component.literal(paragraph), w)) {
+            for (FormattedCharSequence line : font.split(GuideBook.markup(paragraph).withStyle(text.getStyle()), w)) {
                 g.drawString(font, line, x, y, color, false);
                 y += 10;
             }

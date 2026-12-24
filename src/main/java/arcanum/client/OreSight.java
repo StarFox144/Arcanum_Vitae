@@ -104,7 +104,7 @@ public final class OreSight {
         return Math.min(in, out) * pulse;
     }
 
-    private static void box(BufferBuilder b, PoseStack pose, AABB a, int rgb, float alpha) {
+    static void box(BufferBuilder b, PoseStack pose, AABB a, int rgb, float alpha) {
         int c = ((int) (alpha * 255) << 24) | (rgb & 0xFFFFFF);
         var p = pose.last();
         float x0 = (float) a.minX, y0 = (float) a.minY, z0 = (float) a.minZ, x1 = (float) a.maxX, y1 = (float) a.maxY, z1 = (float) a.maxZ;

@@ -40,6 +40,7 @@ public final class ArcanumJeiPlugin implements IModPlugin {
             RecipeType.createRecipeHolderType(ArcanumMod.rl("milling"));
     public static final RecipeType<RecipeHolder<arcanum.machine.AlloyRecipe>> ALLOYING =
             RecipeType.createRecipeHolderType(ArcanumMod.rl("alloying"));
+    public static final RecipeType<arcanum.machine.MachineKind> BUILD = RecipeType.create(ArcanumMod.ID, "build", arcanum.machine.MachineKind.class);
 
     @Override
     public void onRuntimeAvailable(mezz.jei.api.runtime.IJeiRuntime runtime) {
@@ -88,6 +89,7 @@ public final class ArcanumJeiPlugin implements IModPlugin {
         registration.addRecipeCategories(new AltarCategory(registration.getJeiHelpers().getGuiHelper()));
         registration.addRecipeCategories(new MachineCategories.Milling(registration.getJeiHelpers().getGuiHelper()));
         registration.addRecipeCategories(new MachineCategories.Alloying(registration.getJeiHelpers().getGuiHelper()));
+        registration.addRecipeCategories(new BuildCategory(registration.getJeiHelpers().getGuiHelper()));
     }
 
     @Override
@@ -105,6 +107,7 @@ public final class ArcanumJeiPlugin implements IModPlugin {
         registration.addRecipes(ALTAR, level.getRecipeManager().getAllRecipesFor(Reg.ALTAR_TYPE.get()));
         registration.addRecipes(MILLING, level.getRecipeManager().getAllRecipesFor(Reg.MILLING_TYPE.get()));
         registration.addRecipes(ALLOYING, level.getRecipeManager().getAllRecipesFor(Reg.ALLOY_TYPE.get()));
+        registration.addRecipes(BUILD, List.of(arcanum.machine.MachineKind.values()));
         // Сборка посоха — особый рецепт без JSON, поэтому она описана на вкладке «Информация».
         registration.addItemStackInfo(List.of(new ItemStack(Reg.STAFF.get()), new ItemStack(Reg.OAK_SHAFT.get()),
                 new ItemStack(Reg.BONE_SHAFT.get()), new ItemStack(Reg.SILVERWOOD_SHAFT.get()),
@@ -132,6 +135,7 @@ public final class ArcanumJeiPlugin implements IModPlugin {
         registration.addRecipeCatalysts(CRUCIBLE, Items.CAULDRON, Reg.INSIGHT_DUST.get());
         registration.addRecipeCatalysts(RUNIC, Reg.RUNIC_WORKBENCH_ITEM.get());
         registration.addRecipeCatalysts(ALTAR, Reg.RITUAL_MATRIX_ITEM.get(), Reg.PEDESTAL_ITEM.get());
+        registration.addRecipeCatalysts(BUILD, Reg.ARCHITECT_MALLET.get());
         registration.addRecipeCatalysts(MILLING, Reg.MILLSTONES_ITEM.get());
         registration.addRecipeCatalysts(ALLOYING, Reg.ETHER_FURNACE_ITEM.get());
         registration.addRecipeCatalysts(mezz.jei.api.constants.RecipeTypes.SMELTING, Reg.ETHER_FURNACE_ITEM.get());

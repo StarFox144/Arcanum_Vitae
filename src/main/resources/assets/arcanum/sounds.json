@@ -2085,5 +2085,33 @@
       "arcanum:sfx/block/caller_done2",
       "arcanum:sfx/block/caller_done3"
     ]
+  },
+  "item.mallet.strike": {
+    "subtitle": "subtitles.arcanum.item.mallet.strike",
+    "sounds": [
+      "arcanum:sfx/item/mallet_strike1",
+      "arcanum:sfx/item/mallet_strike2",
+      "arcanum:sfx/item/mallet_strike3"
+    ]
+  },
+  "item.mallet.dull": {
+    "subtitle": "subtitles.arcanum.item.mallet.dull",
+    "sounds": [
+      "arcanum:sfx/item/mallet_dull1",
+      "arcanum:sfx/item/mallet_dull2"
+    ]
+  },
+  "item.mallet.ghost": {
+    "subtitle": "subtitles.arcanum.item.mallet.ghost",
+    "sounds": [
+      "arcanum:sfx/item/mallet_ghost1",
+      "arcanum:sfx/item/mallet_ghost2"
+    ]
+  },
+  "item.mallet.ready": {
+    "subtitle": "subtitles.arcanum.item.mallet.ready",
+    "sounds": [
+      "arcanum:sfx/item/mallet_ready1"
+    ]
   }
 }

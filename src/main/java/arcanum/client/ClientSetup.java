@@ -335,5 +335,6 @@ public final class ClientSetup {
         event.registerAboveAll(ArcanumMod.rl("monocle_hud"), MonocleHud::render);
         event.registerAboveAll(ArcanumMod.rl("staff_hud"), StaffHud::render);
         event.registerAboveAll(ArcanumMod.rl("familiar_hud"), FamiliarHud::render);
+        event.registerAboveAll(ArcanumMod.rl("build_hud"), BuildHud::render);
     }
 }

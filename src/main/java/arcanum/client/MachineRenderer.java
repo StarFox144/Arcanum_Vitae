@@ -8,6 +8,7 @@ import arcanum.machine.BlueprintItem;
 import arcanum.machine.MachineBlockEntity;
 import arcanum.machine.MachineKind;
 import arcanum.machine.logic.ArmMath;
+import arcanum.machine.logic.BuildPlan;
 import arcanum.machine.OreCallerBlockEntity;
 import arcanum.machine.logic.MachineMath;
 import arcanum.machine.logic.RigMath;
@@ -120,8 +121,9 @@ public class MachineRenderer extends GeoBlockRenderer<MachineBlockEntity> {
             else if (be.kind() == MachineKind.MILLSTONES) mill(be, f);
             drop(be, f);
         } else {
-            float t = be.bornAge(partial) / MachineMath.ASSEMBLE;
+            float t = Mth.clamp(be.bornAge(partial) / MachineMath.ASSEMBLE, 0, 1);
             f.ripple(be.kind().color, 0.6f * Mth.sin(Mth.PI * t), 8, 0.5f, 8 + 16, 24 + 12 * t);
+            husk(be, f, light);
         }
         pose.popPose();
     }
@@ -293,6 +295,28 @@ public class MachineRenderer extends GeoBlockRenderer<MachineBlockEntity> {
         List<ItemStack> samples = new java.util.ArrayList<>();
         for (int i = 0; i < be.input().getSlots(); i++) if (!be.input().getStackInSlot(i).isEmpty()) samples.add(be.input().getStackInSlot(i));
         if (!samples.isEmpty()) item(be, f, samples.get((int) (t / 50) % samples.size()), 18.8f, 13.6f + 0.4f * Mth.sin(t * 0.07f), -3.2f, 5, t * 1.8f, 0, light);
+    }
+
+    /** Блоки постройки вздрагивают от удара, срываются с места и по спирали уходят в растущую машину. */
+    private void husk(MachineBlockEntity be, DeviceFx.F f, int light) {
+        float age = be.bornAge(partial) + BuildPlan.MERGE;
+        int n = 0;
+        for (int y = 0; y < be.kind().height; y++) for (int z = 0; z <= MachineKind.DEPTH; z++) for (int x = -MachineKind.SIDE; x <= MachineKind.SIDE; x++) {
+            BlockState s = be.husk(BuildPlan.index(x, y, z));
+            if (s == null) continue;
+            float u = BuildPlan.flight(age, x, y, z);
+            if (u >= 1) continue;
+            n++;
+            float wait = Mth.clamp(age / BuildPlan.start(x, y, z), 0, 1), e = ArmMath.ease(u), a = 2.2f * e, c = Mth.cos(a), q = Mth.sin(a);
+            float jolt = u > 0 ? 0 : 0.5f * wait * Mth.sin(age * 2.6f + x * 2 + z + y);
+            float dx = x * 16 * (1 - e), dz = (z - 1) * 16 * (1 - e);
+            block(f, s, dx * c - dz * q + jolt * 0.5f, y * 16 + 8 + 13 * Mth.sin(Mth.PI * Math.min(1, u * 1.1f)) + (u > 0 ? 0 : wait * 0.7f), 16 + dx * q + dz * c,
+                    16 * (1 - e) + (u > 0 ? 0 : -0.35f * wait), -150 * e, 24 * e * (x == 0 ? 1 : x), light);
+        }
+        if (n == 0) return;
+        float k = Mth.clamp(age / 6, 0, 1) * Mth.clamp(n / 6f, 0, 1);
+        f.halo(be.kind().color, 0.4f * k, 8, 20, 24, 26);
+        f.pool(be.kind().color, 0.7f * k, 8, 0.6f, 24, 30);
     }
 
     /** Глыба: настоящий блок, середина в точке модели. */

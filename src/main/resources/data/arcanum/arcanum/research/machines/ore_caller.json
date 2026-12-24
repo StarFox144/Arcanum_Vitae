@@ -25,7 +25,7 @@
       "pages": [
         "arcanum:machines/ore_caller/1",
         {
-          "recipe": "arcanum:runic/ore_caller"
+          "build": "arcanum:ore_caller"
         },
         "arcanum:machines/ore_caller/2",
         "arcanum:machines/ore_caller/3"

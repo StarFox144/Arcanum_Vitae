@@ -1,0 +1,27 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:machines/millstones",
+  "ether": 15,
+  "crystals": {
+    "arcanum:motus": 1
+  },
+  "pattern": [
+    "CSC",
+    " T ",
+    " T "
+  ],
+  "key": {
+    "C": {
+      "tag": "c:ingots/copper"
+    },
+    "S": {
+      "item": "arcanum:starsilver_ingot"
+    },
+    "T": {
+      "item": "minecraft:stick"
+    }
+  },
+  "result": {
+    "id": "arcanum:architect_mallet"
+  }
+}

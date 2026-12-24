@@ -86,6 +86,8 @@ public abstract class MachineBlockEntity extends BlockEntity implements GeoBlock
     private float xp;
     private int signal;
     private long born = Long.MIN_VALUE / 2;
+    /** Блоки постройки (п. 4.136), пока складываются в машину: по клеткам, лицом на север. Нужны только картинке. */
+    private BlockState[] husk = {};
 
     protected MachineBlockEntity(BlockEntityType<?> type, MachineKind kind, BlockPos pos, BlockState state) {
         super(type, pos, state);
@@ -245,7 +247,22 @@ public abstract class MachineBlockEntity extends BlockEntity implements GeoBlock
         return level == null ? 1e6f : Math.min(1e6f, level.getGameTime() - born + partial);
     }
 
+    /** Блок постройки, который ещё летит в машину, или null. */
+    @Nullable
+    public BlockState husk(int cell) {
+        return cell < husk.length && !husk[cell].isAir() ? husk[cell] : null;
+    }
+
     // ---------- жизнь ----------
+
+    /** Машину собрали молотком: сначала складываются блоки, потом растёт она сама. */
+    void built(BlockState[] cells) {
+        Direction f = facing();
+        husk = new BlockState[cells.length];
+        for (int i = 0; i < cells.length; i++) husk[i] = MachinePattern.unturned(cells[i], f);
+        born = level.getGameTime() + arcanum.machine.logic.BuildPlan.MERGE;
+        sync();
+    }
 
     void placed() {
         born = level.getGameTime();
@@ -639,6 +656,7 @@ public abstract class MachineBlockEntity extends BlockEntity implements GeoBlock
         helped = tag.getBoolean("helped");
         xp = tag.getFloat("xp");
         if (tag.contains("born")) born = tag.getLong("born");
+        if (tag.contains("husk")) husk = java.util.Arrays.stream(tag.getIntArray("husk")).mapToObj(net.minecraft.world.level.block.Block::stateById).toArray(BlockState[]::new);
         dirty = true;
     }
 
@@ -646,6 +664,7 @@ public abstract class MachineBlockEntity extends BlockEntity implements GeoBlock
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         CompoundTag tag = new CompoundTag();
         saveAdditional(tag, registries);
+        if (husk.length > 0 && bornAge(0) < MachineMath.ASSEMBLE) tag.putIntArray("husk", java.util.Arrays.stream(husk).mapToInt(net.minecraft.world.level.block.Block::getId).toArray());
         return tag;
     }
 

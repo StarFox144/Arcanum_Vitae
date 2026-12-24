@@ -36,7 +36,8 @@ public final class MachineFx {
         RandomSource r = level.random;
         float born = be.bornAge(0);
         if (born <= MachineMath.ASSEMBLE) {
-            assemble(level, be, (int) born, r);
+            merge(level, be, (int) born + arcanum.machine.logic.BuildPlan.MERGE, r);
+            if (born >= 0) assemble(level, be, (int) born, r);
             return;
         }
         long beat = level.getGameTime() + Math.floorMod(be.getBlockPos().asLong(), 40);
@@ -51,6 +52,22 @@ public final class MachineFx {
             Vec3 p = be.point(-19.4, 14.5, -3.4), to = be.point(0, be.kind() == MachineKind.FURNACE ? 24 : 32, 14).subtract(p).scale(0.05);
             MagicLight.glow(level, arcanum.essence.Essences.color(level.registryAccess(), be.helper()), p.x, p.y, p.z, to.x, to.y + 0.02, to.z, 0.8f);
         }
+    }
+
+    /** Постройка складывается (п. 4.136): где блок сорвался с места, сыплется его крошка и вспыхивают искры. */
+    private static void merge(ClientLevel level, MachineBlockEntity be, int age, RandomSource r) {
+        boolean any = false;
+        for (int y = 0; y < be.kind().height; y++) for (int z = 0; z <= MachineKind.DEPTH; z++) for (int x = -MachineKind.SIDE; x <= MachineKind.SIDE; x++) {
+            var s = be.husk(arcanum.machine.logic.BuildPlan.index(x, y, z));
+            if (s == null) continue;
+            any = true;
+            if ((int) arcanum.machine.logic.BuildPlan.start(x, y, z) != age) continue;
+            Vec3 c = be.point(x * 16, y * 16 + 8, z * 16);
+            for (int i = 0; i < 7; i++) level.addParticle(new BlockParticleOption(ParticleTypes.BLOCK, s), c.x + r.nextGaussian() * 0.3, c.y + r.nextGaussian() * 0.3, c.z + r.nextGaussian() * 0.3, 0, 0.04, 0);
+            for (int i = 0; i < 2; i++) MagicLight.glow(level, i == 0 ? 0xFFFFFF : be.kind().color, c.x + r.nextGaussian() * 0.35, c.y + r.nextGaussian() * 0.3, c.z + r.nextGaussian() * 0.35, 0, 0.035, 0, 0.8f);
+            if ((x + z & 1) == 0) sound(level, c, "block.gate.stone", 0.35f, 0.95f + 0.09f * y + r.nextFloat() * 0.08f);
+        }
+        if (any && age == arcanum.machine.logic.BuildPlan.MERGE) sound(level, be.point(0, 16, 16), "block.machine.raise", 1.1f, be.kind() == MachineKind.FURNACE ? 0.9f : 1f);
     }
 
     /** Части встают одна за другой: пыль по кругу и стук. */

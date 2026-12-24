@@ -376,6 +376,11 @@ class DataTest {
                         assertTrue(id.startsWith("arcanum:"), en.getKey() + ": проверяются только рецепты мода, " + id);
                         Path file = DATA.resolve("recipe/" + id.substring("arcanum:".length()) + ".json");
                         assertTrue(Files.exists(file), en.getKey() + " → нет рецепта " + id);
+                    } else if (page.has("build")) {
+                        // Постройка машины (п. 4.136): у неё нет рецепта, узор лежит в коде.
+                        String id = page.get("build").getAsString();
+                        assertTrue(List.of("arcanum:rune_millstones", "arcanum:ether_furnace", "arcanum:assembly_stand", "arcanum:ore_caller").contains(id), en.getKey() + " → нет постройки " + id);
+                        assertTrue(!Files.exists(DATA.resolve("recipe/runic/" + id.substring("arcanum:".length()) + ".json")), "машину строят, рецепт лишний: " + id);
                     } else if (page.has("recipes")) {
                         String target = page.get("recipes").getAsString();
                         assertTrue(research.containsKey(target), en.getKey() + " → нет записи " + target);
@@ -421,6 +426,17 @@ class DataTest {
             }
         });
         for (String tab : tabs) assertTrue(ru.has("research.tab.arcanum." + tab.substring("arcanum:".length())), tab);
+    }
+
+    /** Выделение **так** закрыто в каждом тексте: иначе жирным станет всё до конца абзаца. */
+    @Test
+    void boldMarksArePaired() throws IOException {
+        for (String lang : new String[]{"ru_ru", "en_us"}) {
+            for (var e : json(ASSETS.resolve("lang/" + lang + ".json")).entrySet()) {
+                for (String paragraph : e.getValue().getAsString().split("\n"))
+                    assertTrue(paragraph.split("\\*\\*", -1).length % 2 == 1, lang + " " + e.getKey() + ": непарное выделение");
+            }
+        }
     }
 
     /**

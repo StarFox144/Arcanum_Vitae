@@ -26,11 +26,11 @@ public record ResearchEntry(ResourceLocation id, ResourceLocation tab, int x, in
      * Страница стадии (раздел 5.5 плана). В JSON: строка "ns:путь" — текст из lang-файла;
      * {"recipe": "ns:id"} — один рецепт (верстак, печь, тигель); {"recipes": "ns:запись"} — все рецепты
      * тигля, привязанные к записи (например, 42 кристалла одной таблицей); {"entity": "ns:id"} — страница бестиария:
-     * живая модель существа и его характеристики (п. 4.43).
+     * живая модель существа и его характеристики (п. 4.43); {"build": "ns:id"} — из каких блоков складывают машину (п. 4.136).
      */
     public record Page(PageType type, ResourceLocation id) {}
 
-    public enum PageType { TEXT, RECIPE, RECIPES, ENTITY }
+    public enum PageType { TEXT, RECIPE, RECIPES, ENTITY, BUILD }
 
     /**
      * Требование стадии. Типы:
@@ -129,6 +129,7 @@ public record ResearchEntry(ResourceLocation id, ResourceLocation tab, int x, in
         if (o.has("recipe")) return new Page(PageType.RECIPE, ResourceLocation.parse(GsonHelper.getAsString(o, "recipe")));
         if (o.has("recipes")) return new Page(PageType.RECIPES, ResourceLocation.parse(GsonHelper.getAsString(o, "recipes")));
         if (o.has("entity")) return new Page(PageType.ENTITY, ResourceLocation.parse(GsonHelper.getAsString(o, "entity")));
+        if (o.has("build")) return new Page(PageType.BUILD, ResourceLocation.parse(GsonHelper.getAsString(o, "build")));
         if (o.has("text")) return new Page(PageType.TEXT, ResourceLocation.parse(GsonHelper.getAsString(o, "text")));
         throw new IllegalArgumentException("неизвестный тип страницы: " + o);
     }

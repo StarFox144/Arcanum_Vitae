@@ -3437,6 +3437,38 @@ def s_machine_raise(rng):
     return finish(mix(*parts), 0.85, 0.35, room=1.4)
 
 
+@sfx("item.mallet.strike", 3)
+def s_mallet_strike(rng):
+    """Молоток зодчего по камню: тугой низкий удар, латунный отзвук и эфирный выдох."""
+    f = rng.uniform(150, 175)
+    brass = float(rng.choice((392.0, 440.0, 466.2)))
+    return finish(mix((thud(0.42, f, f * 0.42), 0, 1.0), (breath_noise(0.09, rng, 260, 1100, [(0, 1), (0.3, 0.6), (1, 0)]), 0, 0.45),
+                      (glass(brass, 0.9, rng, 0.45, 0.5), 0.012, 0.2), (whoosh(0.5, rng, 300, 1300, 0.7, ((0, 0), (0.25, 1), (1, 0))), 0.05, 0.25)), 0.8, 0.25, room=0.9)
+
+
+@sfx("item.mallet.dull", 2)
+def s_mallet_dull(rng):
+    """Не сложилось: глухой стук без отзвука, крошка осыпалась."""
+    f = rng.uniform(105, 125)
+    return finish(mix((thud(0.24, f, f * 0.55), 0, 1.0), (breath_noise(0.07, rng, 180, 700, [(0, 1), (1, 0)]), 0, 0.4), (crackle(0.3, rng, 7, 500, 1500, 0.4), 0.05, 0.2)), 0.65, 0.1, room=0.4)
+
+
+@sfx("item.mallet.ghost", 2)
+def s_mallet_ghost(rng):
+    """Чертёж проступает: шелест мела и две тихие ноты вверх."""
+    a = float(rng.choice((392.0, 440.0)))
+    return finish(mix((breath_noise(0.55, rng, 500, 1700, [(0, 0), (0.3, 1), (1, 0)]), 0, 0.3), (glass(a, 0.9, rng, 0.5, 0.4), 0.06, 0.3), (glass(a * 1.5, 1.0, rng, 0.6, 0.35), 0.2, 0.26)), 0.55, 0.3, room=1.1)
+
+
+@sfx("item.mallet.ready")
+def s_mallet_ready(rng):
+    """Последний блок на месте: гул камня и тёплое трезвучие."""
+    parts = [(thud(0.5, 98, 49), 0, 0.5)]
+    for i, f in enumerate((293.7, 370.0, 440.0, 587.3)):
+        parts.append((glass(f, 1.3, rng, 0.8, 0.4), 0.04 + 0.1 * i, 0.26))
+    return finish(mix(*parts), 0.65, 0.32, room=1.3)
+
+
 @sfx("block.mill.roll", 3)
 def s_mill_roll(rng):
     """Катки идут по кругу: тяжёлый каменный рокот двумя волнами и сухой хруст зерна."""
@@ -4244,6 +4276,10 @@ SUBTITLES = {
     "familiar.store": ("Фамильяр уходит в кулон", "Familiar enters the charm"),
     "familiar.release": ("Фамильяр выходит из кулона", "Familiar leaves the charm"),
     "block.machine.raise": ("Машина складывается", "Machine assembles"),
+    "item.mallet.strike": ("Удар молотка зодчего", "Architect's mallet strikes"),
+    "item.mallet.dull": ("Глухой удар молотка", "Mallet thuds"),
+    "item.mallet.ghost": ("Чертёж проступает", "Plan appears"),
+    "item.mallet.ready": ("Постройка готова", "Structure is complete"),
     "block.mill.roll": ("Жернова мелют", "Millstones grind"),
     "block.mill.done": ("Помол высыпается", "Grist pours out"),
     "block.furnace.roar": ("Горн гудит", "Furnace roars"),

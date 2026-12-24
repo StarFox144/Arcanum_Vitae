@@ -26,7 +26,7 @@
       "pages": [
         "arcanum:machines/assembly_stand/1",
         {
-          "recipe": "arcanum:runic/assembly_stand"
+          "build": "arcanum:assembly_stand"
         },
         "arcanum:machines/assembly_stand/2",
         {

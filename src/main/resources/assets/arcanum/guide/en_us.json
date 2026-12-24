@@ -802,7 +802,13 @@
             "arcanum:assembly_stand"
           ]
         },
-        "**Placing.** They need 3 by 3 blocks; the furnace is four blocks high, the others three. A machine faces you and puts itself together. Break any part and it comes back as one item together with everything inside.",
+        "**Building.** Take the **Architect's Mallet** and strike the ground: a ghostly plan appears. Put blocks where it shows them and strike the build once more; it folds into a machine. Sneaking, the mallet shows another machine; a strike in the air removes the plan. The journal shows the blocks too.",
+        {
+          "items": [
+            "arcanum:architect_mallet"
+          ]
+        },
+        "They need 3 by 3 blocks; the furnace is four blocks high, the others three. Break any part and the machine comes back as one item together with everything inside, so moving it does not mean building it again.",
         "**Feeding.** Put materials in through the window, throw them into the copper flower or the mouth, or bring a hopper to any side. The machine puts the results into a chest or another machine **right in front of it**.",
         {
           "h": "Ore Caller"

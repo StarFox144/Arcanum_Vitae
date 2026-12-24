@@ -92,7 +92,8 @@ RESEARCH = {
     "machines/millstones": {
         "tab": "arcanum:machines", "position": [0, 2], "icon": {"item": "arcanum:rune_millstones"}, "parents": ["arcanum:artifacts/runic_workbench", "arcanum:basics/adept"],
         "stages": [{"requirements": [{"type": "scan", "target": "minecraft:grindstone"}, {"type": "scan", "target": "minecraft:hopper"}],
-                    "pages": ["arcanum:machines/millstones/1", {"recipe": "arcanum:runic/rune_millstones"}, "arcanum:machines/millstones/2", "arcanum:machines/millstones/3"]}]},
+                    "pages": ["arcanum:machines/millstones/1", {"recipe": "arcanum:runic/architect_mallet"}, "arcanum:machines/millstones/mallet", {"build": "arcanum:rune_millstones"},
+                              "arcanum:machines/millstones/2", "arcanum:machines/millstones/3"]}]},
     "machines/crushed_metal": {
         "tab": "arcanum:machines", "position": [2, 0], "icon": {"item": "arcanum:crushed_iron"}, "parents": ["arcanum:machines/millstones"],
         "stages": [{"requirements": [{"type": "item", "item": "arcanum:crushed_iron", "amount": 16}], "pages": ["arcanum:machines/crushed_metal/1", "arcanum:machines/crushed_metal/2"]}],
@@ -100,7 +101,7 @@ RESEARCH = {
     "machines/ether_furnace": {
         "tab": "arcanum:machines", "position": [2, 2], "icon": {"item": "arcanum:ether_furnace"}, "parents": ["arcanum:machines/millstones"],
         "stages": [{"requirements": [{"type": "scan", "target": "minecraft:blast_furnace"}, {"type": "craft", "item": "arcanum:rune_millstones"}],
-                    "pages": ["arcanum:machines/ether_furnace/1", {"recipe": "arcanum:runic/ether_furnace"}, "arcanum:machines/ether_furnace/2"]}]},
+                    "pages": ["arcanum:machines/ether_furnace/1", {"build": "arcanum:ether_furnace"}, "arcanum:machines/ether_furnace/2"]}]},
     "machines/alloys": {
         "tab": "arcanum:machines", "position": [4, 0], "icon": {"item": "arcanum:starsilver_ingot"}, "parents": ["arcanum:machines/ether_furnace", "arcanum:alchemy/essence_tubes"],
         "stages": [{"requirements": [{"type": "craft", "item": "arcanum:ether_furnace"}, {"type": "item", "item": "arcanum:starsilver_ingot", "amount": 4}],
@@ -113,13 +114,13 @@ RESEARCH = {
     "machines/assembly_stand": {
         "tab": "arcanum:machines", "position": [4, 3], "icon": {"item": "arcanum:assembly_stand"}, "parents": ["arcanum:machines/ether_furnace", "arcanum:machines/thread_reel"],
         "stages": [{"requirements": [{"type": "scan", "target": "minecraft:crafter"}, {"type": "craft", "item": "arcanum:ether_furnace"}],
-                    "pages": ["arcanum:machines/assembly_stand/1", {"recipe": "arcanum:runic/assembly_stand"}, "arcanum:machines/assembly_stand/2", {"recipe": "arcanum:blueprint"},
+                    "pages": ["arcanum:machines/assembly_stand/1", {"build": "arcanum:assembly_stand"}, "arcanum:machines/assembly_stand/2", {"recipe": "arcanum:blueprint"},
                               "arcanum:machines/assembly_stand/3"]}],
         "rewards": {"points": {"arcanum:artifacts": {"theory": 5}}}},
     "machines/ore_caller": {
         "tab": "arcanum:machines", "position": [0, 0], "icon": {"item": "arcanum:ore_caller"}, "parents": ["arcanum:machines/crushed_metal"],
         "stages": [{"requirements": [{"type": "scan", "target": "minecraft:bell"}, {"type": "craft", "item": "arcanum:rune_millstones"}],
-                    "pages": ["arcanum:machines/ore_caller/1", {"recipe": "arcanum:runic/ore_caller"}, "arcanum:machines/ore_caller/2", "arcanum:machines/ore_caller/3"]}],
+                    "pages": ["arcanum:machines/ore_caller/1", {"build": "arcanum:ore_caller"}, "arcanum:machines/ore_caller/2", "arcanum:machines/ore_caller/3"]}],
         "rewards": {"points": {"arcanum:artifacts": {"observation": 5}}}},
     "machines/manufactory": {
         "tab": "arcanum:machines", "position": [6, 2], "icon": {"item": "arcanum:tower_heart"}, "parents": ["arcanum:machines/alloys", "arcanum:machines/assembly_stand"],
@@ -129,6 +130,24 @@ RESEARCH = {
 }
 
 RU = {
+    "item.arcanum.architect_mallet": "Молоток зодчего",
+    "item.arcanum.architect_mallet.hint1": "По земле: показать, какие блоки куда ставить",
+    "item.arcanum.architect_mallet.hint2": "По готовой постройке: собрать из неё машину",
+    "item.arcanum.architect_mallet.hint3": "Крадучись: другая машина. В воздух: убрать чертёж",
+    "message.arcanum.mallet.kind": "%s: поставьте по чертежу блоков: %s",
+    "message.arcanum.mallet.progress": "%s: стоит %s из %s",
+    "message.arcanum.mallet.wrong": "%s: стоит %s из %s, лишних или чужих блоков: %s",
+    "message.arcanum.mallet.ready": "Всё на месте. Ударьте по постройке молотком",
+    "message.arcanum.mallet.done": "Собрано: %s",
+    "message.arcanum.mallet.unknown": "Сначала изучите в журнале: %s",
+    "message.arcanum.mallet.none": "Молотку пока нечего строить: изучите в журнале Рунные жернова",
+    "message.arcanum.mallet.cleared": "Чертёж убран",
+    "hud.arcanum.build.left": "Осталось блоков: %s",
+    "hud.arcanum.build.bad": "Уберите лишние: %s",
+    "hud.arcanum.build.ready": "Ударьте молотком",
+    "gui.arcanum.build.title": "Постройка, блоков: %s",
+    "jei.arcanum.build": "Постройка машин",
+    "journal.arcanum.machines.millstones.mallet": "Такую громаду не поднять с верстака, её **строят**. Ударьте Молотком зодчего по земле, и на ней проступит призрачный чертёж. Поставьте блоки туда, где он их показывает: поворачивать их не нужно. Красным светятся лишние. Когда всё встанет на места, ударьте по постройке ещё раз, и камни сами сложатся в машину.",
     "research.tab.arcanum.machines": "Машины",
     "block.arcanum.rune_millstones": "Рунные жернова",
     "block.arcanum.ether_furnace": "Эфирный горн",
@@ -213,7 +232,7 @@ RU = {
     "journal.arcanum.machines.ore_caller.2": "Отвес слышит породу под собой, квадрат **25 на 25 блоков**, до самого дна мира. Верхние жилы он зовёт первыми. Руда всплывает целой глыбой, как от шёлкового касания, а на её месте остаётся обычный камень, так что пещер под домом не появится. Чем крепче и глубже руда, тем больше уходит времени и эфира.",
     "journal.arcanum.machines.ore_caller.3": "Положите в окне до трёх **образцов**: руду, слиток или самоцвет, и отвес позовёт только их. Без образцов он тянет всё подряд, даже руду, поставленную вами. **Земля** из трубки ускоряет зов вдвое. Поставьте перед лотком жернова, за ними горн и сундук, и слитки пойдут прямо из недр.",
     "journal.arcanum.machines.millstones.1": "Точило и воронка подсказали мне, что работу можно поручить камню. Два гранитных катка ходят по кругу в чаше и перетирают всё, что упадёт в медный цветок. Угля им не нужно, только эфир.",
-    "journal.arcanum.machines.millstones.2": "Жернова занимают **3 на 3 блока** и три в высоту, части встанут на места сами. Сырьё можно положить в окне, бросить в цветок или подать воронкой с любой стороны. Готовое сыплется в лоток спереди: поставьте туда сундук, и он будет наполняться без вас.",
+    "journal.arcanum.machines.millstones.2": "Жернова занимают **3 на 3 блока** и три в высоту. Сломайте любую часть, и они вернутся одним предметом: его можно поставить в другом месте уже целиком. Сырьё можно положить в окне, бросить в цветок или подать воронкой с любой стороны. Готовое сыплется в лоток спереди: поставьте туда сундук, и он будет наполняться без вас.",
     "journal.arcanum.machines.millstones.3": "Эфир жернова берут из ауры понемногу и никогда не осушают её до дна. Рядом с проснувшимся Сердцем башни он копится быстрее, а в спешке можно налить его посохом. В чашу сбоку подведите трубкой **Движение**: одной капли хватает на четыре помола, и идут они вдвое быстрее. Сигнал красного камня останавливает машину.",
     "journal.arcanum.machines.crushed_metal.1": "Из куска сырого железа печь делает один слиток. Жернова дают из него порцию молотого металла, а через раз и вторую. Каждая порция плавится в целый слиток.",
     "journal.arcanum.machines.crushed_metal.2": "Ещё щедрее целая руда, добытая шёлковым касанием: две порции наверняка и третья через раз. Так же выгодно молоть алмазную, звёздную и любую другую руду. А ещё жернова делают из булыжника гравий, из гравия песок, из костей муку, из цветов краску.",
@@ -224,6 +243,24 @@ RU = {
 }
 
 EN = {
+    "item.arcanum.architect_mallet": "Architect's Mallet",
+    "item.arcanum.architect_mallet.hint1": "On the ground: show which blocks go where",
+    "item.arcanum.architect_mallet.hint2": "On a finished build: turn it into a machine",
+    "item.arcanum.architect_mallet.hint3": "Sneaking: another machine. In the air: remove the plan",
+    "message.arcanum.mallet.kind": "%s: follow the plan, blocks: %s",
+    "message.arcanum.mallet.progress": "%s: %s of %s in place",
+    "message.arcanum.mallet.wrong": "%s: %s of %s in place, extra or wrong blocks: %s",
+    "message.arcanum.mallet.ready": "Everything is in place. Strike the build with the mallet",
+    "message.arcanum.mallet.done": "Assembled: %s",
+    "message.arcanum.mallet.unknown": "Study this in the journal first: %s",
+    "message.arcanum.mallet.none": "The mallet has nothing to build yet: study the Rune Millstones in the journal",
+    "message.arcanum.mallet.cleared": "Plan removed",
+    "hud.arcanum.build.left": "Blocks left: %s",
+    "hud.arcanum.build.bad": "Remove extra blocks: %s",
+    "hud.arcanum.build.ready": "Strike with the mallet",
+    "gui.arcanum.build.title": "Structure, blocks: %s",
+    "jei.arcanum.build": "Building Machines",
+    "journal.arcanum.machines.millstones.mallet": "A thing this size cannot be lifted off a workbench, it has to be **built**. Strike the ground with the Architect's Mallet and a ghostly plan appears on it. Put blocks where it shows them; there is no need to turn them. Extra ones glow red. When everything is in place, strike the build once more, and the stones fold into a machine by themselves.",
     "research.tab.arcanum.machines": "Machines",
     "block.arcanum.rune_millstones": "Rune Millstones",
     "block.arcanum.ether_furnace": "Ether Furnace",
@@ -308,7 +345,7 @@ EN = {
     "journal.arcanum.machines.ore_caller.2": "The plumb hears the rock below it, a square of **25 by 25 blocks**, down to the very bottom of the world. It calls the upper veins first. Ore floats up as a whole boulder, as if mined with silk touch, and plain stone stays in its place, so no caves appear under your house. The harder and deeper the ore, the more time and ether it takes.",
     "journal.arcanum.machines.ore_caller.3": "Put up to three **samples** in through the window: an ore, an ingot or a gem, and the plumb will call only those. Without samples it pulls everything, even ore you have placed yourself. **Earth** from a tube makes the call twice as fast. Set the millstones before the chute, then a furnace and a chest, and ingots will come straight from the depths.",
     "journal.arcanum.machines.millstones.1": "The grindstone and the hopper gave me an idea: stone can do the work. Two granite rollers circle in a basin and grind whatever falls into the copper flower. They need no coal, only ether.",
-    "journal.arcanum.machines.millstones.2": "The millstones take **3 by 3 blocks** and three in height; the parts settle into place by themselves. Put materials in through the window, throw them into the flower or feed them with a hopper from any side. The results pour into the chute in front: put a chest there and it fills without you.",
+    "journal.arcanum.machines.millstones.2": "The millstones take **3 by 3 blocks** and three in height. Break any part and they come back as a single item that can be placed elsewhere already whole. Put materials in through the window, throw them into the flower or feed them with a hopper from any side. The results pour into the chute in front: put a chest there and it fills without you.",
     "journal.arcanum.machines.millstones.3": "The millstones take ether from the aura little by little and never drain it dry. Near an awakened Tower Heart it gathers faster, and in a hurry you can pour it in with a staff. Bring **Motion** to the side bowl by tube: one drop makes the next four grinds twice as fast. A redstone signal stops the machine.",
     "journal.arcanum.machines.crushed_metal.1": "A furnace makes one ingot from a piece of raw iron. The millstones turn it into a portion of crushed metal, and every other time into two. Each portion smelts into a whole ingot.",
     "journal.arcanum.machines.crushed_metal.2": "A whole ore block mined with silk touch is more generous still: two portions for sure and a third every other time. Diamond, star and any other ore is worth grinding too. The millstones also turn cobblestone into gravel, gravel into sand, bones into meal and flowers into dye.",
@@ -322,7 +359,7 @@ GUIDE = {
     "ru_ru": {"id": "machines", "icon": "arcanum:rune_millstones", "title": "Большие машины", "content": [
         "Машины размером с комнату, которые работают на эфире и без вас.",
         {"items": ["arcanum:ore_caller", "arcanum:rune_millstones", "arcanum:ether_furnace", "arcanum:assembly_stand"]},
-        "**Поставить.** Нужно место 3 на 3 блока, горну четыре блока в высоту, остальным три. Машина встаёт лицом к вам и собирается сама. Сломаете любую часть, и она вернётся одним предметом вместе с тем, что внутри.",
+        "**Построить.** Возьмите **Молоток зодчего** и ударьте по земле: проступит призрачный чертёж. Поставьте блоки по нему и ударьте по постройке ещё раз, она сложится в машину. Крадучись молоток показывает другую машину, удар в воздух убирает чертёж. Из чего строить, видно и в журнале.", {"items": ["arcanum:architect_mallet"]}, "Нужно место 3 на 3 блока, горну четыре блока в высоту, остальным три. Сломаете любую часть, и машина вернётся одним предметом вместе с тем, что внутри: на новом месте строить заново не придётся.",
         "**Подать сырьё.** Положите в окне, бросьте в медный цветок или в устье, подведите воронку с любой стороны. Готовое машина сама кладёт в сундук или другую машину **прямо перед собой**.",
         {"h": "Рудный зов"},
         "Вытягивает руду из породы под собой, 25 на 25 блоков до самого дна мира. На месте руды остаётся камень. До трёх **образцов** в окне говорят, что звать; без них идёт любая руда.",
@@ -346,7 +383,7 @@ GUIDE = {
     "en_us": {"id": "machines", "icon": "arcanum:rune_millstones", "title": "Great Machines", "content": [
         "Room-sized machines that run on ether and work without you.",
         {"items": ["arcanum:ore_caller", "arcanum:rune_millstones", "arcanum:ether_furnace", "arcanum:assembly_stand"]},
-        "**Placing.** They need 3 by 3 blocks; the furnace is four blocks high, the others three. A machine faces you and puts itself together. Break any part and it comes back as one item together with everything inside.",
+        "**Building.** Take the **Architect's Mallet** and strike the ground: a ghostly plan appears. Put blocks where it shows them and strike the build once more; it folds into a machine. Sneaking, the mallet shows another machine; a strike in the air removes the plan. The journal shows the blocks too.", {"items": ["arcanum:architect_mallet"]}, "They need 3 by 3 blocks; the furnace is four blocks high, the others three. Break any part and the machine comes back as one item together with everything inside, so moving it does not mean building it again.",
         "**Feeding.** Put materials in through the window, throw them into the copper flower or the mouth, or bring a hopper to any side. The machine puts the results into a chest or another machine **right in front of it**.",
         {"h": "Ore Caller"},
         "Pulls ore out of the rock below, 25 by 25 blocks down to the bottom of the world. Plain stone stays in its place. Up to three **samples** in its window tell it what to call; without them any ore comes.",
@@ -368,6 +405,39 @@ GUIDE = {
         {"tip": "The simplest line: the Ore Caller, the millstones before its chute, the furnace before them and a chest at the end. Ingots will come by themselves."},
         {"tip": "A redstone signal stops a machine, and a comparator shows how many result slots are taken."}]},
 }
+
+
+# Молоток зодчего (п. 4.136): 16×16, как инструменты игры — тёмная рукоять, латунные бойки, лунный камень с эфирной жилой
+MALLET = [
+    "......00........",
+    ".....0430.......",
+    "....043320......",
+    "...04332mpm.....",
+    "...0332mqpom....",
+    "....02mqpyxom...",
+    ".....mppyxwonm..",
+    "......moxwon1m..",
+    ".......mon1320..",
+    "......adm132210.",
+    ".....adcb022110.",
+    "....adcb..0110..",
+    "...adcb....00...",
+    "..03cb..........",
+    ".0321...........",
+    "..00............",
+]
+MALLET_INK = {"a": (0x2E, 0x1B, 0x12), "b": (0x52, 0x33, 0x1E), "c": (0x7A, 0x4E, 0x2C), "d": (0xA2, 0x6E, 0x40), "0": (0x4A, 0x28, 0x0C), "1": (0x8A, 0x58, 0x18), "2": (0xC4, 0x86, 0x2A), "3": (0xF0, 0xBC, 0x50), "4": (0xFF, 0xEA, 0xA0), "m": (0x20, 0x26, 0x42), "n": (0x3C, 0x4A, 0x76), "o": (0x5E, 0x72, 0xA4), "p": (0x90, 0xA6, 0xD0), "q": (0xCC, 0xDC, 0xF6), "w": (0x22, 0x7C, 0xB4), "x": (0x46, 0xC4, 0xEE), "y": (0xC0, 0xF6, 0xFF)}
+
+
+def mallet():
+    from PIL import Image
+    im = Image.new("RGBA", (16, 16))
+    for y, row in enumerate(MALLET):
+        for x, c in enumerate(row):
+            if c != ".":
+                im.putpixel((x, y), MALLET_INK[c] + (255,))
+    im.save(G.ASSETS / "textures" / "item" / "architect_mallet.png")
+    G.write(G.ASSETS / "models" / "item" / "architect_mallet.json", {"parent": "minecraft:item/handheld", "textures": {"layer0": "arcanum:item/architect_mallet"}})
 
 
 def blocks():
@@ -418,22 +488,12 @@ def metals():
 
 def recipes():
     rec = G.DATA / G.NS / "recipe" / "runic"
-    G.write(rec / "rune_millstones.json", {
-        "type": "arcanum:runic", "research": "arcanum:machines/millstones", "ether": 25, "crystals": {"arcanum:motus": 1, "arcanum:saxum": 1}, "pattern": ["CHC", "GSG", "AAA"],
-        "key": {"C": {"tag": "c:ingots/copper"}, "H": {"item": "minecraft:hopper"}, "G": {"item": "minecraft:grindstone"}, "S": {"item": "arcanum:starsilver_ingot"},
-                "A": {"item": "minecraft:polished_andesite"}}, "result": {"id": "arcanum:rune_millstones"}})
-    G.write(rec / "ether_furnace.json", {
-        "type": "arcanum:runic", "research": "arcanum:machines/ether_furnace", "ether": 35, "crystals": {"arcanum:ignis": 1, "arcanum:metallum": 1}, "pattern": ["BCB", "SFS", "DMD"],
-        "key": {"B": {"item": "minecraft:bricks"}, "C": {"tag": "c:ingots/copper"}, "S": {"item": "arcanum:starsilver_ingot"}, "F": {"item": "minecraft:blast_furnace"},
-                "D": {"item": "minecraft:polished_deepslate"}, "M": {"item": "minecraft:magma_block"}}, "result": {"id": "arcanum:ether_furnace"}})
-    G.write(rec / "assembly_stand.json", {
-        "type": "arcanum:runic", "research": "arcanum:machines/assembly_stand", "ether": 45, "crystals": {"arcanum:ordo": 1, "arcanum:machina": 1}, "pattern": ["CSC", "PRP", "DDD"],
-        "key": {"C": {"tag": "c:ingots/copper"}, "S": {"item": "arcanum:starsilver_ingot"}, "P": {"item": "minecraft:piston"}, "R": {"item": "minecraft:crafter"},
-                "D": {"item": "minecraft:polished_deepslate"}}, "result": {"id": "arcanum:assembly_stand"}})
-    G.write(rec / "ore_caller.json", {
-        "type": "arcanum:runic", "research": "arcanum:machines/ore_caller", "ether": 45, "crystals": {"arcanum:terra": 1, "arcanum:saxum": 1}, "pattern": ["CAC", "SPS", "MMM"],
-        "key": {"C": {"tag": "c:ingots/copper"}, "A": {"item": "minecraft:amethyst_block"}, "S": {"item": "arcanum:starsilver_ingot"}, "P": {"item": "minecraft:diamond_pickaxe"},
-                "M": {"item": "minecraft:mossy_stone_bricks"}}, "result": {"id": "arcanum:ore_caller"}})
+    # машины складывают из блоков (MachinePattern), рунический рецепт нужен только молотку
+    for n in MACHINES:
+        (rec / f"{n}.json").unlink(missing_ok=True)
+    G.write(rec / "architect_mallet.json", {
+        "type": "arcanum:runic", "research": "arcanum:machines/millstones", "ether": 15, "crystals": {"arcanum:motus": 1}, "pattern": ["CSC", " T ", " T "],
+        "key": {"C": {"tag": "c:ingots/copper"}, "S": {"item": "arcanum:starsilver_ingot"}, "T": {"item": "minecraft:stick"}}, "result": {"id": "arcanum:architect_mallet"}})
     G.write(rec / "thread_reel.json", {
         "type": "arcanum:runic", "research": "arcanum:machines/thread_reel", "ether": 6, "crystals": {"arcanum:motus": 1}, "pattern": ["CTC", "TET", "CTC"],
         "key": {"C": {"tag": "c:ingots/copper"}, "T": {"item": "minecraft:string"}, "E": {"item": "minecraft:ender_pearl"}}, "result": {"id": "arcanum:thread_reel", "count": 4}})
@@ -457,6 +517,7 @@ def texts():
 
 if __name__ == "__main__":
     assert RU.keys() == EN.keys(), RU.keys() ^ EN.keys()
+    mallet()
     blocks()
     metals()
     milling()

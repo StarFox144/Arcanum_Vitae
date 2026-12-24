@@ -105,6 +105,30 @@ final class RecipePages {
         return y;
     }
 
+    /** Постройка машины (п. 4.136): слева она складывается слой за слоем, справа — сколько каких блоков; подсказка — под курсором. */
+    int build(GuiGraphics g, ResourceLocation id, int x, int y, int w) {
+        arcanum.machine.MachineKind kind = null;
+        for (var m : arcanum.machine.MachineKind.values()) if (m.id.equals(id.getPath())) kind = m;
+        if (kind == null) return text(g, Component.translatable("gui.arcanum.recipe.missing", id.toString()), x, y, COL_UNKNOWN);
+        y = text(g, Component.translatable("gui.arcanum.build.title", arcanum.machine.MachinePattern.of(kind).plan.blocks()), x, y, COL_INK_SOFT);
+        int side = 96;
+        g.blitSprite(arcanum.ArcanumMod.rl("bestiary_frame"), x, y, side, side);
+        UiMotion.scissor(g, x + 3, y + 3, x + side - 3, y + side - 3);
+        BuildPicture.draw(g, kind, x + side / 2f, y + side / 2f + 3, kind.height == 4 ? 15.5f : 17.5f);
+        g.disableScissor();
+        List<ItemStack> need = arcanum.machine.MachinePattern.of(kind).materials();
+        int left = x + side + 8, cols = Math.max(1, Math.min(3, (w - side - 8) / (SLOT + 4)));
+        for (int i = 0; i < need.size(); i++) {
+            List<ItemStack> all = arcanum.machine.MachinePattern.of(kind).choices(i);
+            slot(g, all.get((int) ((Util.getMillis() / 1000) % all.size())), left + i % cols * (SLOT + 4), y + i / cols * (SLOT + 4));
+        }
+        int ty = y + ((need.size() + cols - 1) / cols) * (SLOT + 4) + 2;
+        slot(g, new ItemStack(Reg.ARCHITECT_MALLET.get()), left, ty);
+        arrow(g, left + SLOT + 3, ty);
+        slot(g, new ItemStack(arcanum.machine.MachinePattern.block(kind)), left + SLOT + 24, ty);
+        return Math.max(y + side, ty + SLOT) + 3;
+    }
+
     // ---------- Части ----------
 
     private int crucibleRow(GuiGraphics g, CrucibleRecipe r, int x, int y, int w, PlayerKnowledge k) {

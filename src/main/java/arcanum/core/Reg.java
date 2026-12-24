@@ -363,6 +363,7 @@ public final class Reg {
             "block.gate.raise", "block.gate.stone", "block.gate.rune", "block.gate.open", "block.gate.close", "block.gate.link", "block.gate.travel", "block.gate.hum",
             // большие машины (п. 4.132)
             "block.machine.raise", "block.mill.roll", "block.mill.done", "block.furnace.roar", "block.furnace.done", "block.furnace.bellows",
+            "item.mallet.strike", "item.mallet.dull", "item.mallet.ghost", "item.mallet.ready",
             "block.stand.work", "block.stand.done", "block.reel.pull", "block.reel.link", "block.caller.hum", "block.caller.done",
             // Королева Улья (п. 4.125)
             "entity.hive_queen.ambient", "entity.hive_queen.hurt", "entity.hive_queen.death", "entity.hive_queen.arise", "entity.hive_queen.roar", "entity.hive_queen.wings", "entity.hive_queen.sting", "entity.hive_queen.sting_hit", "entity.hive_queen.shoot", "entity.hive_queen.spit",
@@ -1677,6 +1678,9 @@ public final class Reg {
     public static final DeferredBlock<arcanum.machine.ThreadReelBlock> THREAD_REEL = BLOCKS.register("thread_reel",
             () -> new arcanum.machine.ThreadReelBlock(BlockBehaviour.Properties.of().mapColor(MapColor.GOLD).strength(1.2f, 4f).noOcclusion().noCollission().lightLevel(s -> 4)
                     .sound(net.minecraft.world.level.block.SoundType.COPPER).pushReaction(net.minecraft.world.level.material.PushReaction.DESTROY)));
+    /** Собирает большую машину из блоков одним ударом (п. 4.136). */
+    public static final DeferredItem<arcanum.machine.MalletItem> ARCHITECT_MALLET = ITEMS.register("architect_mallet",
+            () -> new arcanum.machine.MalletItem(new Item.Properties().stacksTo(1)));
     public static final DeferredItem<BlockItem> THREAD_REEL_ITEM = ITEMS.registerSimpleBlockItem(THREAD_REEL);
     public static final Supplier<BlockEntityType<arcanum.machine.ThreadReelBlockEntity>> THREAD_REEL_BE = BLOCK_ENTITIES.register("thread_reel",
             () -> BlockEntityType.Builder.of(arcanum.machine.ThreadReelBlockEntity::new, THREAD_REEL.get()).build(null));
@@ -2100,7 +2104,7 @@ public final class Reg {
                 out.accept(ETHER_LAMP_ITEM.get());
                 out.accept(TOWER_HEART_ITEM.get());
                 out.accept(GATE_ITEM.get());
-                for (var it : java.util.List.of(MILLSTONES_ITEM, ETHER_FURNACE_ITEM, ASSEMBLY_STAND_ITEM, ORE_CALLER_ITEM, BLUEPRINT, THREAD_REEL_ITEM)) out.accept(it.get());
+                for (var it : java.util.List.of(ARCHITECT_MALLET, MILLSTONES_ITEM, ETHER_FURNACE_ITEM, ASSEMBLY_STAND_ITEM, ORE_CALLER_ITEM, BLUEPRINT, THREAD_REEL_ITEM)) out.accept(it.get());
                 for (var it : java.util.List.of(CRUSHED_IRON, CRUSHED_GOLD, CRUSHED_COPPER, CRUSHED_ASH_IRON)) out.accept(it.get());
                 out.accept(PATH_RUNE.get());
                 for (var i : java.util.List.of(HIVE_WAX_ITEM, HIVE_WAX_STAIRS_ITEM, HIVE_WAX_SLAB_ITEM, HONEYCOMB_TILES_ITEM, HONEYCOMB_LAMP_ITEM, HIVE_CENSER_ITEM, ROYAL_CELL_ITEM,
