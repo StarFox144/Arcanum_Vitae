@@ -436,7 +436,7 @@
           ]
         },
         "**Weapons of the new ores** — from the runic workbench, each with its own strike: the luminite dagger hits twice as hard from behind; the storm quartz spear can be thrown (use), and lightning leaps to nearby foes; the blightglass scythe reaps everyone ahead with a full swing and drinks health, but gathers Warp; the ash iron hammer slams the ground in a wave of fire on use; the prismatite bow spends a staff's ether on arrows of fire, frost and storm. Amber tools wear out less often, and the amber charm on your neck slows foes.",
-        "**Strikes** — every weapon has its own combo: keep hitting and the strikes follow one another; after a pause the combo starts over. Falling and sprinting have strikes of their own. The damage is the same, only the motion and the trail differ.",
+        "**Strikes** — every weapon has its own combo: keep hitting and the strikes follow one another; after a pause the combo starts over. The last strike of a combo is the finisher: wider, with a double trail. Falling and sprinting have strikes of their own, and heavy weapons crack the floor from above. The flash shows what you strike with: lightning, shards, flame, threads. The damage is the same.",
         {
           "items": [
             "arcanum:threshold_spear",

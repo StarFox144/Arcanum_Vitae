@@ -43,10 +43,10 @@ def rows(text, width):
 
 def strikes():
     out = {}
-    for m in re.finditer(r'^    ([A-Z_]+)\((\d+), Sound\.\w+, .*?((?:"[^"]*"[,\s)]*){2})[,;]', SRC, re.S | re.M):
-        a, b = re.findall(r'"([^"]*)"', m.group(3))[:2]
+    for m in re.finditer(r'^    ([A-Z_]+)\((\d+), Sound\.\w+, .*?((?:"[^"]*"[,\s)]*){2,3})[,;]', SRC, re.S | re.M):
+        a, b, *c = re.findall(r'"([^"]*)"', m.group(3))
         if a:
-            out[m.group(1)] = (int(m.group(2)), rows(a, 7), rows(b, 6))
+            out[m.group(1)] = (int(m.group(2)), rows(a, 7), rows(b, 6), rows(c[0], 5) if c else rows("1 0 0 0 0", 5))
     return out
 
 
@@ -71,17 +71,27 @@ def weapon(name):
     geo = json.loads((RES / f"geo/item/{name}.geo.json").read_text(encoding="utf-8"))["minecraft:geometry"][0]
     tex = np.array(Image.open(RES / f"textures/geo/{name}.png").convert("RGBA"))
     pts, col = [], []
+    px = min(c["size"][0] for b in geo["bones"] if b["name"].endswith("_px") for c in b.get("cubes", ()))  # пиксель спрайта
     for b in geo["bones"]:
-        if not b["name"].endswith("_px"):
+        if not b["name"].endswith("_px") or b["name"] in ("pull_1_px", "pull_2_px", "pull_3_px"):
             continue
-        for c in b.get("cubes", ()):
+        for c in b.get("cubes", ()):  # кубы слиты по нескольку пикселей (п. 4.130) — раскладываем обратно
             o, s = np.array(c["origin"]), np.array(c["size"])
-            f = next(iter(c["uv"].values()))["uv"]
-            mid = o + s / 2
-            pts.append((R("z", b.get("rotation", (0, 0, 0))[2]) @ np.array([-mid[0], mid[1], mid[2], 1]))[:3] / 16)
-            col.append(tex[int(f[1]), int(f[0])][:3])
+            f = c["uv"].get("north") or c["uv"].get("south")
+            if not f:
+                continue
+            (u, v), (du, dv) = f["uv"], f["uv_size"]
+            if "north" not in c["uv"]:
+                u, du = u + du, -du
+            nx, ny = max(1, round(s[0] / px)), max(1, round(s[1] / px))
+            for gx in range(nx):
+                for gy in range(ny):
+                    q = o + np.array([(gx + 0.5) * s[0] / nx, (gy + 0.5) * s[1] / ny, s[2] / 2])
+                    pts.append((R("z", b.get("rotation", (0, 0, 0))[2]) @ np.array([-q[0], q[1], q[2], 1]))[:3] / 16)
+                    tx = u + (gx + 0.5) * du / nx
+                    col.append(tex[int(v + (ny - 1 - gy + 0.5) * dv / ny), int(tx)][:3])
     d = json.loads((RES / f"models/item/{name}.json").read_text(encoding="utf-8"))["base"]["display"]
-    size = c["size"][0] / 16
+    size = px / 16
     return np.array(pts), np.array(col), d, size
 
 
@@ -124,7 +134,7 @@ def box(m, x, y, z, w, h, d, c):
     return (np.c_[p / 16, np.ones(len(p))] @ m.T)[:, :3], np.clip(np.outer(shade, c), 0, 255)
 
 
-def third(draw, ox, w, k, p, yaw):
+def third(draw, ox, w, k, body, p, yaw):
     pts, col, d, size = w
     ax, ay, az, tilt, other = spline(p, k)
     ax, ay = ax - 0.36, ay - 0.15
@@ -134,14 +144,17 @@ def third(draw, ox, w, k, p, yaw):
     lx, ly = ox2 * other, oy2 * other
     left = T(5 / 16, 2 / 16, 0) @ R("y", deg(ly)) @ R("x", deg(lx))
     hand = arm @ R("x", -90) @ R("y", 180) @ T(1 / 16, 0.125, -0.625) @ R("x", deg(tilt)) @ display(d, "thirdperson_righthand")
+    turn, lean, step, leg = spline(p, body)  # тело: поворот, наклон, шаг, нога впереди (HandAnimations.turn)
+    legs = [T(x / 16, 12 / 16, 0) @ R("x", deg(a)) @ T(0, -12 / 16, 0) for x, a in ((0, leg * 0.8), (0, -leg))]
     parts = [box(np.eye(4), -4, -8, -4, 8, 8, 8, (222, 178, 142)), box(np.eye(4), -4, 0, -2, 8, 12, 4, (70, 120, 170)),
-             box(np.eye(4), -4, 12, -2, 4, 12, 4, (60, 62, 110)), box(np.eye(4), 0, 12, -2, 4, 12, 4, (70, 72, 124)),
+             box(legs[0], -4, 12, -2, 4, 12, 4, (60, 62, 110)), box(legs[1], 0, 12, -2, 4, 12, 4, (70, 72, 124)),
              box(arm, -3, -2, -2, 4, 12, 4, (90, 150, 200)), box(left, -1, -2, -2, 4, 12, 4, (84, 138, 186)),
              ((np.c_[pts, np.ones(len(pts))] @ hand.T)[:, :3], col)]
     q = np.concatenate([a for a, _ in parts])
     c = np.concatenate([b for _, b in parts])
     q = np.c_[-q[:, 0], -q[:, 1], q[:, 2]] + (0, 0.55, 0)      # модель игрока перевёрнута: y вниз, перёд — к −z
-    q = (np.c_[q, np.ones(len(q))] @ (T(0, 0, -4.0) @ R("x", 8) @ R("y", 180 + yaw)).T)[:, :3]
+    pose = T(0, -0.95, -step) @ R("x", -lean) @ R("y", turn) @ T(0, 0.95, 0)
+    q = (np.c_[q, np.ones(len(q))] @ (T(0, 0, -4.0) @ R("x", 8) @ R("y", 180 + yaw) @ pose).T)[:, :3]
     img = Image.new("RGB", (W, H + 40), (150, 160, 172))
     splat(ImageDraw.Draw(img), q, c, 150, W / 2, H / 2 + 24, 0.066)
     draw.paste(img, ox)
@@ -171,11 +184,11 @@ def main():
     cache = {}
     for j, (s, item) in enumerate(jobs):
         w = cache.setdefault(item, weapon(item))
-        ticks, a, b = table[s]
+        ticks, a, b, body = table[s]
         y = j * (2 * H + 40)
         for i, p in enumerate(PHASES):
             first(sheet, (i * W, y), w, a, p)
-            third(sheet, (i * W, y + H), w, b, p, -38)
+            third(sheet, (i * W, y + H), w, b, body, p, -38)
         ImageDraw.Draw(sheet).text((4, y + 3), f"{s} · {item} · {ticks} т", fill=(255, 255, 120))
     sheet.save(out)
     print(out, sheet.size, ", ".join(s for s, _ in jobs))

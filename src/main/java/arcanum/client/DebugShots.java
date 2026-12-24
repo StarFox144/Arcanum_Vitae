@@ -3060,11 +3060,11 @@ public final class DebugShots {
             boolean fresh = HandAnimations.debugP < 0f || HandAnimations.debugStrike != st;
             HandAnimations.debugStrike = st;
             HandAnimations.debugP = Float.parseFloat(a[2]);
-            FxParticles.Slash.freeze = Math.max(0.02f, HandAnimations.strikeTravel(HandAnimations.debugP));
-            if (fresh) HandAnimations.debugTrail(mc, mc.player, mc.player.getMainHandItem(), st);
+            StrikeFx.Ribbon.freeze = Math.max(0.02f, HandAnimations.strikeTravel(HandAnimations.debugP));
+            if (fresh) HandAnimations.debugTrail(mc, mc.player, mc.player.getMainHandItem(), st, false);
         } else if (step.equals("unpose")) {
             HandAnimations.debugP = -1f;
-            FxParticles.Slash.freeze = -1f;
+            StrikeFx.Ribbon.freeze = -1f;
         }
         else if (step.equals("target") || step.equals("untarget")) { // п. 4.81: зомби без ИИ перед игроком — для отклика попадания
             var server = mc.getSingleplayerServer();

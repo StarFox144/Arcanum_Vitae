@@ -24,13 +24,14 @@ import java.util.function.BiConsumer;
 /**
  * Сцена {@code -PdebugScreen=strikes} (п. 4.129): удары оружием. {@code -PdebugArg=} — части через «+»: {@code row} — ряд
  * манекенов, один приём по фазам (в кадре — весь удар), по снимку на приём; {@code eyes} — каждый приём из глаз на замахе и в
- * миг удара; {@code live} — живые серии из глаз при 4 тиках в секунду (след, перетекание); {@code left} — левша. Имя оружия
+ * миг удара; {@code live} — живые серии из глаз при 4 тиках в секунду (след, перетекание); {@code left} — левша;
+ * {@code hit} — настоящие удары по чучелу; {@code self} — коронные удары со стороны. Имя оружия
  * среди частей оставляет только его.
  */
 final class DebugStrikes {
     private DebugStrikes() {}
 
-    private static final String ARG = System.getProperty("arcanum.debugArg", "row+eyes+live+left");
+    private static final String ARG = System.getProperty("arcanum.debugArg", "row+eyes+live+left+hit+self");
     private static final float[] PHASES = {0.001f, 0.14f, 0.26f, 0.38f, 0.5f, 0.66f, 0.85f};
 
     private record Step(Runnable run, long after, String shot) {}
@@ -174,11 +175,70 @@ final class DebugStrikes {
             }
         }
         if (part("live")) live(mc, weapons, "");
+        if (part("hit")) hit(mc, weapons);
+        if (part("self")) self(mc, weapons);
         if (part("left")) {
             client(() -> mc.options.mainHand().set(net.minecraft.world.entity.HumanoidArm.LEFT), 1500);
             live(mc, named.isEmpty() ? List.of("ether_steel_sword", "threshold_spear") : named, "left_");
             client(() -> mc.options.mainHand().set(net.minecraft.world.entity.HumanoidArm.RIGHT), 600);
         }
+    }
+
+    /** Удары по чучелу: зомби без разума в двух с половиной блоках, 4 тика в секунду; первый удар серии и коронный. */
+    private static void hit(Minecraft mc, List<String> weapons) {
+        client(() -> server(mc, (sp, level) -> {
+            var z = net.minecraft.world.entity.EntityType.HUSK.create(level);
+            z.moveTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f);
+            z.setNoAi(true);
+            z.setPersistenceRequired();
+            z.setSilent(true);
+            z.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(1024);
+            z.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE).setBaseValue(1);
+            z.setHealth(1024);
+            level.addFreshEntity(z);
+            DebugShots.lookFrom(sp, o.getX() + 0.5, o.getY() + 1.62, o.getZ() + 3.0, o.getX() + 0.5, o.getY() + 1.25, o.getZ() + 0.5);
+        }), 1500);
+        for (String w : weapons) {
+            client(() -> hold(mc, stack(w)), 1300);
+            client(() -> server(mc, (sp, level) -> level.getServer().tickRateManager().setTickRate(4f)), 700);
+            Strike[] combo = Strike.of(w).combo();
+            for (int k = 0; k < 2; k++) {
+                Strike st = k == 0 ? null : combo[combo.length - 1];
+                String n = "hit_" + w + "_" + (k == 0 ? "1" : "9");
+                client(() -> {
+                    HandAnimations.debugNext = st;
+                    mc.level.entitiesForRendering().forEach(e -> {
+                        if (e instanceof net.minecraft.world.entity.monster.Husk) mc.gameMode.attack(mc.player, e);
+                    });
+                    mc.player.swing(InteractionHand.MAIN_HAND);
+                }, 550);
+                for (String q : new String[]{"a", "b", "c", "d"}) shot(n + q, q.equals("a") ? 150 : 260, () -> {});
+                client(() -> {}, 1500);
+            }
+            client(() -> server(mc, (sp, level) -> level.getServer().tickRateManager().setTickRate(20f)), 1200);
+        }
+        client(() -> server(mc, (sp, level) -> level.getEntitiesOfClass(net.minecraft.world.entity.monster.Husk.class,
+                new net.minecraft.world.phys.AABB(o).inflate(12)).forEach(Entity::discard)), 500);
+    }
+
+    /** Коронные удары со стороны: камера спереди, 4 тика в секунду. */
+    private static void self(Minecraft mc, List<String> weapons) {
+        client(() -> server(mc, (sp, level) -> DebugShots.lookFrom(sp, o.getX() + 0.5, o.getY() + 1.62, o.getZ() + 0.5, o.getX() + 0.5, o.getY() + 1.3, o.getZ() + 6.0)), 1200);
+        for (String w : weapons) {
+            client(() -> {
+                mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
+                hold(mc, stack(w));
+            }, 1300);
+            client(() -> server(mc, (sp, level) -> level.getServer().tickRateManager().setTickRate(4f)), 700);
+            Strike[] combo = Strike.of(w).combo();
+            client(() -> {
+                HandAnimations.debugNext = combo[combo.length - 1];
+                mc.player.swing(InteractionHand.MAIN_HAND);
+            }, 700);
+            for (int i = 0; i < 6; i++) shot("self_" + w + "_" + i, 420, () -> {});
+            client(() -> server(mc, (sp, level) -> level.getServer().tickRateManager().setTickRate(20f)), 1300);
+        }
+        client(() -> mc.options.setCameraType(CameraType.FIRST_PERSON), 300);
     }
 
     /** Живые удары: игра на 4 тиках в секунду, снимок каждый тик-другой. */

@@ -672,7 +672,7 @@ class DataTest {
      * вниз, а GenArt красит острова по округлённым вверх: у деталей в долю пикселя грани брали цвет на стыке текселей
      * и в прозрачных углах. Поэтому у всех кубов geo-моделей — развёртка по граням, а текстуры снаряжения — по сетке
      * пикселей модели (каждый блок 2×2 текселя одного цвета). У пиксельного оружия (п. 4.122, кости {@code *_px}) кубик
-     * модели и есть пиксель спрайта: у каждой грани ровно один тексель.
+     * модели и есть пиксель спрайта, а п. 4.130 сливает соседние в бруски: на грани столько текселей, сколько пикселей в бруске.
      */
     @Test
     void gearHasFaceUvAndWholePixels() throws IOException {
@@ -686,11 +686,19 @@ class DataTest {
                         if (cubes == null) continue;
                         boolean pixel = b.getAsJsonObject().get("name").getAsString().endsWith("_px");
                         if (pixel) sprites.add(f.getFileName().toString().replace(".geo.json", ""));
+                        double px = Double.MAX_VALUE; // пиксель спрайта — самый узкий брусок
+                        if (pixel) for (var c : cubes) px = Math.min(px, c.getAsJsonObject().getAsJsonArray("size").get(0).getAsDouble());
                         for (var c : cubes) {
                             assertTrue(c.getAsJsonObject().get("uv").isJsonObject(), f.getFileName() + ": развёртка коробки у куба " + c);
                             if (pixel)
-                                for (var face : c.getAsJsonObject().getAsJsonObject("uv").entrySet())
-                                    assertEquals("[1,1]", face.getValue().getAsJsonObject().get("uv_size").toString(), f.getFileName() + ": грань — один пиксель спрайта");
+                                for (var face : c.getAsJsonObject().getAsJsonObject("uv").entrySet()) {
+                                    var uv = face.getValue().getAsJsonObject().getAsJsonArray("uv_size");
+                                    var size = c.getAsJsonObject().getAsJsonArray("size");
+                                    double w = Math.round(size.get(0).getAsDouble() / px), h = Math.round(size.get(1).getAsDouble() / px);
+                                    boolean side = face.getKey().equals("east") || face.getKey().equals("west"), front = face.getKey().equals("north") || face.getKey().equals("south");
+                                    assertEquals(side ? 1 : w, Math.abs(uv.get(0).getAsDouble()), f.getFileName() + ": тексель на пиксель, " + face);
+                                    assertEquals(side || front ? h : 1, Math.abs(uv.get(1).getAsDouble()), f.getFileName() + ": тексель на пиксель, " + face);
+                                }
                             assertFalse(c.getAsJsonObject().has("mirror"), f.getFileName() + ": mirror не нужен при развёртке по граням");
                         }
                     }
@@ -956,10 +964,10 @@ class DataTest {
                 if (!b.has("cubes") || !bone.endsWith("_px") || bone.matches("pull_[123]_px")) continue;
                 for (JsonElement c : b.getAsJsonArray("cubes")) {
                     var at = c.getAsJsonObject().getAsJsonArray("origin");
-                    double w = c.getAsJsonObject().getAsJsonArray("size").get(0).getAsDouble();
-                    double x = side * (at.get(0).getAsDouble() + w / 2), y = at.get(1).getAsDouble() + w / 2;
-                    lo = Math.min(lo, (x + y - w) / Math.sqrt(2));
-                    hi = Math.max(hi, (x + y + w) / Math.sqrt(2));
+                    double w = c.getAsJsonObject().getAsJsonArray("size").get(0).getAsDouble(), h = c.getAsJsonObject().getAsJsonArray("size").get(1).getAsDouble();
+                    double x = side * (at.get(0).getAsDouble() + w / 2), y = at.get(1).getAsDouble() + h / 2;
+                    lo = Math.min(lo, (x + y - (w + h) / 2) / Math.sqrt(2));
+                    hi = Math.max(hi, (x + y + (w + h) / 2) / Math.sqrt(2));
                 }
             }
             best = Math.max(best, hi - lo);
@@ -972,7 +980,7 @@ class DataTest {
     }
 
     /**
-     * Пиксельное оружие (п. 4.122): значок — полоса кадров с mcmeta, у инструментов 16×16, у боевого оружия 32×32; в руке — тот же спрайт кубами в пиксель;
+     * Пиксельное оружие (п. 4.122, 4.130): значок — полоса кадров с mcmeta, у инструментов 16×16, у боевого оружия 48×48; в руке — тот же спрайт кубами в пиксель;
      * слой света — 12 кадров волны столбиком (GearRenderers.FRAMES), и они разные; есть парящая магия; у лука — четыре
      * кадра натяжения, видимые BowPose по одному.
      */
@@ -986,7 +994,7 @@ class DataTest {
         for (String name : all) {
             var icon = javax.imageio.ImageIO.read(ASSETS.resolve("textures/item/" + name + ".png").toFile());
             boolean tool = name.endsWith("_pickaxe") || name.endsWith("_axe") || name.endsWith("_shovel");
-            assertEquals(tool ? 16 : 32, icon.getWidth(), name + ": размер значка");
+            assertEquals(tool ? 16 : 48, icon.getWidth(), name + ": размер значка");
             assertEquals(icon.getWidth() * 12, icon.getHeight(), name + ": 12 кадров значка");
             assertTrue(Files.exists(ASSETS.resolve("textures/item/" + name + ".png.mcmeta")), name + ": руны значка светятся волной");
             var base = javax.imageio.ImageIO.read(ASSETS.resolve("textures/geo/" + name + ".png").toFile());
@@ -1631,6 +1639,35 @@ class DataTest {
             assertTrue(sounds.has(name), "sounds.json: нет звука " + name);
             assertTrue(reg.contains("\"" + name + "\""), "Reg: звук " + name + " не зарегистрирован");
         }
+    }
+
+    /** Удары (п. 4.130): у каждого стиля оружия есть все рисунки, а у каждого оружия — стиль. */
+    @Test
+    void strikeArtCoversEveryStyle() throws IOException {
+        for (var style : arcanum.core.WeaponStyle.values()) {
+            for (String[] kind : new String[][]{{"slash", "3", "64", "16"}, {"pierce", "2", "64", "16"}, {"burst", "6", "32", "32"}, {"chip", "3", "8", "8"}}) {
+                if (style == arcanum.core.WeaponStyle.PRISM && (kind[0].equals("slash") || kind[0].equals("pierce"))) continue; // лук не рубит
+                for (int i = 0; i < Integer.parseInt(kind[1]); i++) {
+                    Path png = ASSETS.resolve("textures/particle/strike/" + kind[0] + "_" + style.id() + "_" + i + ".png");
+                    assertTrue(Files.exists(png), "нет рисунка " + png);
+                    var img = javax.imageio.ImageIO.read(png.toFile());
+                    assertEquals(kind[2] + "x" + kind[3], img.getWidth() + "x" + img.getHeight(), png.getFileName().toString());
+                }
+            }
+            for (int flags = 0; flags < 8; flags++) {
+                int packed = style.pack((flags & 1) != 0, (flags & 2) != 0, (flags & 4) != 0);
+                assertEquals(style, arcanum.core.WeaponStyle.unpack(packed));
+                assertEquals((flags & 2) != 0, (packed & arcanum.core.WeaponStyle.HEAVY) != 0);
+            }
+        }
+        try (Stream<Path> files = Files.list(ASSETS.resolve("geo/item"))) {
+            for (Path f : files.toList()) {
+                String name = f.getFileName().toString().replace(".geo.json", "");
+                if (Files.readString(f).contains("_px\"")) assertTrue(arcanum.core.WeaponStyle.of(name) != null, name + ": нет стиля удара");
+            }
+        }
+        assertEquals(arcanum.core.WeaponStyle.VOID, arcanum.core.WeaponStyle.of("void_matter_sword"));
+        assertEquals(null, arcanum.core.WeaponStyle.of("iron_sword"));
     }
 
     /** Описания частиц (particles/*.json) ссылаются только на существующие кадры textures/particle (п. 4.55). */

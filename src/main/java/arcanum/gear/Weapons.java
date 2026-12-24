@@ -179,9 +179,7 @@ public final class Weapons {
         public void postHurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {
             super.postHurtEnemy(stack, target, attacker);
             target.addEffect(new MobEffectInstance(MobEffects.GLOWING, GLOW_TICKS, 0), attacker);
-            if (target.level() instanceof ServerLevel level && behind(attacker, target)) {
-                Vec3 at = target.position().add(0, target.getBbHeight() * 0.6, 0);
-                Fx.send(level, Fx.Kind.HIT, at, at.subtract(attacker.getEyePosition()).normalize(), LUMINITE_COLOR, 1.5f);
+            if (target.level() instanceof ServerLevel level && behind(attacker, target)) { // вспышка удара в спину — FxEvents
                 level.playSound(null, target.blockPosition(), SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.PLAYERS, 0.9f, 1.13f);
             }
         }
@@ -313,8 +311,6 @@ public final class Weapons {
         }
         if (p.level() instanceof ServerLevel level) {
             level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1f, 0.7f);
-            Vec3 c = p.position().add(look.scale(1.6)).add(0, p.getBbHeight() * 0.45, 0);
-            level.sendParticles(net.minecraft.core.particles.ParticleTypes.SWEEP_ATTACK, c.x, c.y, c.z, 3, 0.9, 0.05, 0.9, 0);
         }
         return n;
     }

@@ -161,6 +161,7 @@ public final class WorldFx {
                 }
                 shake(at, 0.1f * s, 3, 6);
             }
+            case STRIKE -> StrikeFx.impact(level, at, dir, c, s);
             case RITUAL -> {
                 spawn(level, Reg.RING_FX.get(), c, at.add(0, -0.45, 0), new Vec3(4.5, 0, 0));
                 for (int i = 0; i < 24; i++) {
@@ -231,17 +232,35 @@ public final class WorldFx {
         trauma = Math.min(1f, Math.max(trauma, amount * k));
     }
 
+    /** Толчок камеры от своего попадания (п. 4.130): кивок вниз и крен (°), пружиной назад за четверть секунды. */
+    private static float kickPitch, kickRoll, kickAge = 10f;
+
+    static void kick(float pitch, float roll, float strength) {
+        float k = Mth.clamp(strength, 0.4f, 1.5f);
+        kickPitch = pitch * k;
+        kickRoll = roll * k;
+        kickAge = 0f;
+    }
+
     @SubscribeEvent
     static void onTick(ClientTickEvent.Post event) {
+        kickAge = Math.min(10f, kickAge + 1f);
         if (trauma > 0) trauma = Math.max(0f, trauma - 0.04f);
     }
 
     @SubscribeEvent
     static void onCamera(ViewportEvent.ComputeCameraAngles event) {
-        if (trauma <= 0) return;
+        if (trauma <= 0 && kickAge >= 6f) return;
         Minecraft mc = Minecraft.getInstance();
         float scale = mc.options.screenEffectScale().get().floatValue();
         if (scale <= 0) return;
+        float ka = kickAge + (float) event.getPartialTick();
+        if (ka < 6f && mc.options.getCameraType().isFirstPerson()) {
+            float w = Mth.sin(ka / 6f * Mth.PI) * (1f - ka / 6f) * 1.6f * scale;
+            event.setPitch(event.getPitch() + kickPitch * w);
+            event.setRoll(event.getRoll() + kickRoll * w);
+        }
+        if (trauma <= 0) return;
         float t = (float) ((mc.level == null ? 0 : mc.level.getGameTime()) + event.getPartialTick());
         float k = trauma * trauma * scale;
         event.setYaw(event.getYaw() + k * 3.5f * wave(t * 1.7f));

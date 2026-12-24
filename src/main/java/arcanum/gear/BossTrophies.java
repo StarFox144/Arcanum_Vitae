@@ -445,7 +445,6 @@ public final class BossTrophies {
             target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, DAZE_TICKS, 0), attacker);
             if (target.level() instanceof ServerLevel level) {
                 level.playSound(null, target.blockPosition(), SoundEvents.BELL_BLOCK, SoundSource.PLAYERS, 0.7f, 1.05f + level.random.nextFloat() * 0.3f);
-                Fx.send(level, Fx.Kind.TOLL, target.position().add(0, target.getBbHeight() * 0.6, 0), Vec3.ZERO, BELL, -0.6f);
             }
         }
 

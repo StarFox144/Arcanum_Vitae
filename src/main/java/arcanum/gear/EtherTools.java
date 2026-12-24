@@ -259,10 +259,8 @@ public final class EtherTools {
                 if (e.getBoundingBox().inflate(1.0).clip(from, to).isEmpty()) continue;
                 if (e.hurt(level.damageSources().playerAttack(player), damage)) hit++;
             }
-            for (int i = 1; i <= 6; i++) {
-                Vec3 p = from.add(dir.scale(i));
-                level.sendParticles(ParticleTypes.SWEEP_ATTACK, p.x, p.y - 0.3, p.z, 1, 0, 0, 0, 0);
-            }
+            // п. 4.130: волна — летящий серп света, а не шесть ванильных взмахов
+            arcanum.core.Fx.send(level, arcanum.core.Fx.Kind.BLADE, from.add(dir.scale(0.8)).add(0, -0.25, 0), dir.scale(WAVE_RANGE), 0x7FE0FF, 1.1f);
             level.playSound(null, player.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1f, 0.7f);
             return hit;
         }

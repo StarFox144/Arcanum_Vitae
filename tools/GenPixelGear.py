@@ -57,7 +57,7 @@ def grid(a, rows=None):
 
 
 def stretch(g, extra, cut):
-    """Древко спрайта 32×32 длиннее на extra шагов диагонали: отрезок рисунка между шагами cut = (t0, t1) повторяется
+    """Древко спрайта боевого оружия длиннее на extra шагов диагонали: отрезок рисунка между шагами cut = (t0, t1) повторяется
     столько раз, сколько нужно (обмотка и пояски идут дальше своим ритмом), всё выше него уходит вверх по диагонали."""
     n, (t0, t1) = len(g), cut
     out = [["."] * (n + extra) for _ in range(n + extra)]
@@ -77,35 +77,39 @@ def stretch(g, extra, cut):
 
 
 def bow_frame(a, pull):
-    """Кадр лука: плечи из спрайта, тетива до ушка, при натяжении — стрела из света. pull: 0 — покой, 1…3 — как у ванили."""
+    """Кадр лука 48×48: плечи из спрайта, витая тетива до ушка, при натяжении — стрела из света. pull: 0 — покой, 1…3 — как у ванили."""
     g = [row[:] for row in a["grid"]]
     n = len(g)
     (x0, y0), (x1, y1) = a["tips"]
-    nock = (17.5, 20, 22, 25)[pull]
-
-    def line(xa, ya, xb, yb, ch):
-        m = int(max(abs(xb - xa), abs(yb - ya)) * 2) + 1
-        for i in range(m + 1):
-            c, r = int(round(xa + (xb - xa) * i / m)), int(round(ya + (yb - ya) * i / m))
-            if 0 <= r < n and 0 <= c < n and g[r][c] == ".":
-                g[r][c] = ch
+    nock = (26.5, 30, 33, 37.5)[pull]
 
     def put(c, r, ch):
         if 0 <= r < n and 0 <= c < n:
             g[r][c] = ch
+
+    def line(xa, ya, xb, yb):
+        m = int(max(abs(xb - xa), abs(yb - ya)) * 2) + 1
+        for i in range(m + 1):
+            c, r = int(round(xa + (xb - xa) * i / m)), int(round(ya + (yb - ya) * i / m))
+            if 0 <= r < n and 0 <= c < n and g[r][c] == ".":
+                g[r][c] = "w" if (c + r) % 5 else "x"
     if pull:                                 # стрела по диагонали: ушко на тетиве, гранёное остриё — к левому верхнему углу
-        head = nock - 19
-        for c in range(head + 3, nock + 1):
-            put(c, c, "y")
+        nock_, head = int(nock), int(nock) - 29
+        for c in range(head + 5, nock_ + 1):
+            put(c, c, "x" if c % 6 == 0 else "y")
             put(c, c - 1, "z")
-        for i in range(5):                   # остриё — уголок
-            for j in range(5 - i):
-                put(head + i, head + j, "x" if i + j < 3 else "z")
-        for i in (1, 3):                     # оперение
-            for side in ((-2, 0), (-3, -1), (0, -2), (-1, -3)):
-                put(nock - i - side[0] - 2, nock - i - side[1] - 2, "f")
-    line(x0, y0, nock, nock, "w")
-    line(nock, nock, x1, y1, "w")
+            put(c - 1, c, "w" if c % 6 < 3 else "y")
+        for i in range(9):                   # остриё — огранённый кристалл: светлая и тёмная половины, белая грань
+            for j in range(9):
+                if i + j <= 9 and abs(i - j) <= 2 + (i + j) * 0.45 and not (i + j > 7 and abs(i - j) < 3):
+                    put(head + i, head + j, "x" if i == j else "w" if i < j else "z")
+        for i in range(0, 8):                # оперение: два пера назад
+            for w in range(1, 4):
+                if w <= 1 + i * 0.5:
+                    for a_, b_ in ((-w - 1, 0), (0, -w - 1)):
+                        put(nock_ - 9 + i + a_, nock_ - 9 + i + b_, "f" if (i + w) % 3 else "x")
+    line(x0, y0, nock, nock)
+    line(nock, nock, x1, y1)
     return g
 
 
@@ -142,28 +146,44 @@ def icon(name, a, g):
 # ---------- объём ----------
 
 def thickness(a, g):
-    """Толщина каждого пикселя: deep — по букве; puff = (буквы, у края, прибавка, предел) — выпуклая часть, к середине толще."""
-    n = len(g)
-    out = {}
-    puff = a.get("puff")
+    """Толщина каждого пикселя: deep — по букве, base — у клинка; puff = (буквы, у края, прибавка, предел) — выпуклая часть.
+    У боевого оружия (z > 1, п. 4.130) каждая деталь к краю тоньше: клинок с фаской, рукоять и гарда круглые."""
+    n, z = len(g), a.get("z", 1.0)
+    out, puff, deep = {}, a.get("puff"), a.get("deep", {})
+    kind = {(c, r): "puff" if puff and g[r][c] in puff[0] else deep.get(g[r][c], a.get("base", 1.0))
+            for r in range(n) for c in range(n) if g[r][c] != "."}
     dist = {}
-    if puff:
-        cells = {(c, r) for r in range(n) for c in range(n) if g[r][c] in puff[0]}
-        left, d = set(cells), 1
-        while left:
+    for k in set(kind.values()):
+        left, d = {p for p, v in kind.items() if v == k}, 1
+        while left:                          # край — там, где деталь кончается: соседи другой детали той же толщины не в счёт
             edge = {p for p in left if any((p[0] + dx, p[1] + dy) not in left for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))}
             for p in edge:
                 dist[p] = d
             left -= edge
             d += 1
-    for r in range(n):
-        for c in range(n):
-            if g[r][c] == ".":
-                continue
-            if (c, r) in dist:
-                out[c, r] = min(puff[3], puff[1] + puff[2] * (dist[c, r] - 1))
-            else:
-                out[c, r] = a.get("deep", {}).get(g[r][c], a.get("base", 1.0))
+    for p, k in kind.items():
+        if k == "puff":
+            out[p] = min(puff[3], puff[1] + puff[2] * (dist[p] - 1 if z == 1 else (dist[p] - 1) // 2 * 1.6)) * z
+        elif z > 1:
+            out[p] = round(k * z * (0.56, 0.84, 1.0)[min(dist[p], 3) - 1], 2)
+        else:
+            out[p] = k
+    return out
+
+
+def rects(cells):
+    """Пиксели одной толщины → прямоугольники (столбец, строка, ширина, высота): соседние сливаются в один куб."""
+    left, out = set(cells), []
+    for c, r in sorted(cells, key=lambda p: (p[1], p[0])):
+        if (c, r) not in left:
+            continue
+        w = h = 1
+        while (c + w, r) in left:
+            w += 1
+        while all((c + i, r + h) in left for i in range(w)):
+            h += 1
+        left -= {(c + i, r + j) for i in range(w) for j in range(h)}
+        out.append((c, r, w, h))
     return out
 
 
@@ -173,6 +193,7 @@ class Geo:
 
     def __init__(self, name, a, size, turn=-45.0, anchor=ANCHOR, k=K, flip=1):
         self.name, self.a, self.n, self.turn, self.anchor, self.k, self.flip = name, a, size, turn, anchor, k, flip
+        self.z = a.get("z", 1.0)             # пикселей холста на единицу рисунка: шаги и размеры магии заданы в единицах
         self.tw, self.th = max(size, 16), size * PAGES + 1
         self.bones = [{"name": name, "pivot": [0, 0, 0]}]
 
@@ -191,10 +212,11 @@ class Geo:
         return [round((x - y) * s, 3), round((x + y) * s, 3), 0]
 
     def spot(self, t, off=0.0):
-        """Точка рисунка 32×32 — шаг t вдоль диагонали, off пикселей в сторону — в осях оружия."""
-        x, y = (t + 0.5 - 8 - self.anchor[0]) / self.k, (8 - (self.n - 0.5 - t) - self.anchor[1]) / self.k
+        """Точка рисунка — шаг t вдоль диагонали, off в сторону (в осях 32×32) — в осях оружия."""
+        t = (t + 0.5) * self.z
+        x, y = (t - 8 - self.anchor[0]) / self.k, (8 - (self.n - t) - self.anchor[1]) / self.k
         s = math.sqrt(0.5)
-        return (x - y) * s + off / self.k, (x + y) * s, 0.0
+        return (x - y) * s + off * self.z / self.k, (x + y) * s, 0.0
 
     def add(self, bone, cells, depth, parent=None, pivot=None, turn=0.0):
         """Кость из пикселей cells {(c, r)}; depth — толщина в пикселях, turn — поворот части в руке относительно рисунка."""
@@ -204,34 +226,47 @@ class Geo:
             self.bones.append({"name": bone, "parent": parent, "pivot": piv, **({"rotation": [0, 0, turn]} if turn else {})})
         cubes = []
         u = 1 / self.k
-        for (c, r) in sorted(cells, key=lambda p: (p[1], p[0])):
-            d = depth[c, r]
-            layers = max(1, int(round(d))) if d > 2.5 else 1
-            x, y = self.at(c, r)
-            x = x if self.flip > 0 else -x - u
-            for i in range(layers):
-                z0, z1 = (-d / 2 + d * i / layers) * u, (-d / 2 + d * (i + 1) / layers) * u
-                page = 0 if layers == 1 or i in (0, layers - 1) else 1 + (c * 7 + r * 13 + i * 5) % 2
-                uv = {"uv": [c, r + page * self.n], "uv_size": [1, 1]}
-                faces = {}
-                if i == 0:
-                    faces["north"] = uv
-                if i == layers - 1:
-                    faces["south"] = uv
-                for side, (dc, dr) in (("east", (-1, 0)), ("west", (1, 0)), ("up", (0, -1)), ("down", (0, 1))):
-                    if self.flip < 0 and dc:
-                        dc = -dc
-                    q = (c + dc, r + dr)
-                    if q not in cells or depth[q] < d - 1e-6:
-                        faces[side] = uv
-                if not faces:                   # середина толстой части: ни одной грани снаружи
-                    continue
-                cubes.append({"origin": [round(x, 4), round(y, 4), round(z0, 4)], "size": [round(u, 4), round(u, 4), round(z1 - z0, 4)], "uv": faces})
+        same = {}
+        for p in cells:
+            same.setdefault(depth[p], set()).add(p)
+        for d, mine in sorted(same.items()):
+            layers = 1 if d <= 2.5 else max(1, int(round(d))) if d < 5 else max(4, int(round(d / 1.6)))
+            for c, r, w, h in rects(mine):
+                x, y = self.at(c, r + h - 1)
+                x = x if self.flip > 0 else -x - u * w
+                cols, rows = range(c, c + w), range(r, r + h)
+                near = lambda ps: min(depth[q] if q in cells else 0.0 for q in ps)      # самый тонкий сосед вдоль стороны
+                side = {"left": near((c - 1, j) for j in rows), "right": near((c + w, j) for j in rows),
+                        "up": near((i, r - 1) for i in cols), "down": near((i, r + h) for i in cols)}
+                for i in range(layers):
+                    out = d * max(layers - 2 * i, 2 * i + 2 - layers) / layers - 1e-6           # толщина до внешнего края слоя
+                    z0, z1 = (-d / 2 + d * i / layers) * u, (-d / 2 + d * (i + 1) / layers) * u
+                    page = self.n * (0 if layers == 1 or i in (0, layers - 1) else 1 + (c * 7 + r * 13 + i * 5) % 2)
+                    # лицо север: u растёт вместе с x модели, у юга — наоборот (GeckoLib зеркалит x)
+                    ahead, back = {"uv": [c, r + page], "uv_size": [w, h]}, {"uv": [c + w, r + page], "uv_size": [-w, h]}
+                    if self.flip < 0:
+                        ahead, back = back, ahead
+                    faces = {}
+                    if i == 0:
+                        faces["north"] = ahead
+                    if i == layers - 1:
+                        faces["south"] = back
+                    if side["left"] < out:
+                        faces["east" if self.flip > 0 else "west"] = {"uv": [c, r + page], "uv_size": [1, h]}
+                    if side["right"] < out:
+                        faces["west" if self.flip > 0 else "east"] = {"uv": [c + w - 1, r + page], "uv_size": [1, h]}
+                    along = (c, w) if self.flip > 0 else (c + w, -w)
+                    if side["up"] < out:
+                        faces["up"] = {"uv": [along[0], r + page], "uv_size": [along[1], 1]}
+                    if side["down"] < out:
+                        faces["down"] = {"uv": [along[0], r + h - 1 + page], "uv_size": [along[1], 1]}
+                    if faces:                    # середина толстой части снаружи не видна
+                        cubes.append({"origin": [round(x, 4), round(y, 4), round(z0, 4)], "size": [round(u * w, 4), round(u * h, 4), round(z1 - z0, 4)], "uv": faces})
         self.bones.append({"name": bone + "_px", "parent": bone, "pivot": [0, 0, 0], "rotation": [0, 0, self.turn], "cubes": cubes})
 
     def bit(self, bone, parent, pos, size, i, tilt=(0, 0, 45)):
         """Парящий пиксель-осколок: кубик, стоящий на ребре; цвет — i-й в нижней строке текстуры."""
-        h = size / self.k / 2
+        h = size * self.z / self.k / 2
         uv = {"uv": [i, self.n * PAGES], "uv_size": [1, 1]}
         self.bones.append({"name": bone, "parent": parent, "pivot": [round(v, 3) for v in pos], "rotation": list(tilt),
                            "cubes": [{"origin": [round(v - h, 4) for v in pos], "size": [round(2 * h, 4)] * 3,
@@ -322,7 +357,7 @@ def floating(k):
 
 def ring(t, radius, n, size, turns=1.0, rise=0.0):
     """n осколков кружат вокруг клинка на шаге t диагонали; radius и size — в пикселях рисунка."""
-    return lambda g, b, L: orbit(g, b, g.spot(t), radius / g.k, n, size, L, turns, rise)
+    return lambda g, b, L: orbit(g, b, g.spot(t), radius * g.z / g.k, n, size, L, turns, rise)
 
 
 def sparks(spots, size, height):
@@ -337,22 +372,36 @@ def both(*fx):
     return run
 
 
-# боевое оружие 32×32: имя → (цвета осколков, {метка: (движение, точка опоры или None — середина)}, магия, длина цикла)
+def tail(t=0.0, off=0.0, n=4, size=1.15, gap=1.15, swing=10.0, end=None):
+    """Подвеска из звеньев у точки (t, off): каждое качается с запаздыванием, end — размер последнего звена (кисть, камень)."""
+    def run(geo, bones, L):
+        import GenGeo as G
+        prev, (x, y, z) = geo.name, geo.spot(t, off)
+        for i in range(n):
+            b, last = f"tail_{i}", i == n - 1
+            geo.bit(b, prev, (x, y - gap * i - (0.3 if last and end else 0), z), end if last and end else size - 0.08 * i, 1 if last and end else 0,
+                    tilt=(0, 0, 45 if last and end else 0))
+            bones[b] = {"rotation": G.sway(L, 2, swing + 4 * i, phase=0.12 * i)}
+            prev = b
+    return run
+
+
+# боевое оружие (blade_art, холст 48×48, размеры — в осях 32×32): имя → (цвета осколков, {метка: (движение, точка опоры или None — середина)}, магия, длина цикла)
 BLADE_MAGIC = {
-    "ether_steel_sword": ((0xB4FBFF, 0x7FE6FF), {}, both(ring(19, 6.0, 3, 1.1, 1, 2.6), sparks([(16, 2), (24, -1.5)], 0.9, 9)), 4.0),
+    "ether_steel_sword": ((0xB4FBFF, 0x7FE6FF), {"crystal": (drift(0.0, 0.45), None)}, both(ring(19, 6.0, 3, 1.1, 1, 2.6), sparks([(16, 2), (24, -1.5)], 0.9, 9)), 4.0),
     "void_matter_sword": ((0xF0B4FF, 0x9068D0), {"seg_a": (floating(1), None), "seg_b": (floating(2), None), "seg_c": (floating(3), None)},
                           sparks([(15, 2), (21, 3), (26, 0)], 1.0, 6), 5.0),
-    "starsilver_sword": ((0xFFFFFF, 0x9CC8FF), {}, both(ring(20, 6.4, 4, 0.9, -1, 2.4), sparks([(17, 1), (25, -1)], 0.8, 8)), 6.0),
+    "starsilver_sword": ((0xFFFFFF, 0x9CC8FF), {}, both(ring(20, 6.4, 4, 0.9, -1, 2.4), sparks([(17, 1), (25, -1)], 0.8, 8), tail(0.6, 0.0, 4, 0.6, 0.8, 8.0, 1.5)), 6.0),
     "luminite_dagger": ((0xC4FFEC, 0x8CFFDC), {}, sparks([(15, 2.5), (19, -2.5), (24, 1.5)], 1.0, 5), 4.0),
     "storm_quartz_spear": ((0xFFFFFF, 0x9CD8FF), {}, both(ring(30, 6.6, 2, 1.0, 2, 1.2), sparks([(34, 3), (37, -3), (31, 1)], 1.0, 2.5)), 3.0),
     "blightglass_scythe": ((0xF078D8, 0xFFD0F4), {}, sparks([(22, -12), (25, -7), (18, -15)], 1.2, -4.5), 5.0),
     "ash_iron_hammer": ((0xFF9A3C, 0xFFD060), {}, sparks([(22, -4), (24, 3), (27, 0)], 1.2, 6), 4.0),
     "prismatite_bow": ((0xFFC8F0, 0x7CF0E8), {}, lambda g, b, L: orbit(g, b, (4.2, 4.2, 0), 3.0, 3, 1.1, L, -1, 0.5), 5.0),
-    "threshold_spear": ((0xE0B8FF, 0xCEC8DA), {}, both(ring(23, 7.4, 3, 1.2, -1, 0.9), sparks([(30, 3), (35, -3)], 1.0, 4)), 6.0),
+    "threshold_spear": ((0xE0B8FF, 0xCEC8DA), {"keystone": (drift(-0.5, 0.7, 9.0), None)}, both(ring(23, 7.4, 3, 1.2, -1, 0.9), sparks([(30, 3), (35, -3)], 1.0, 4)), 6.0),
     "jelly_whip": ((0xFF9CD8, 0xB4FFE8), {}, sparks([(16, 3), (22, -2)], 1.1, -4), 4.0),
     "toll_flail": ((0xFFF6C8, 0xFFE27A), {}, sparks([(17, -9), (21, -5)], 0.9, 4), 4.0),
     "swarm_scepter": ((0xFFE08A, 0x5A340C), {}, both(ring(21, 9.4, 4, 1.0, 2, 1.0), sparks([(26, 4), (18, -6)], 0.9, -4)), 3.0),
-    "needle_rapier": ((0xD8B0FF, 0xFFF0B0), {}, both(lambda g, b, L: thread(g, b, L), sparks([(16, 2), (22, -1.6), (27, 1.4)], 0.8, 4)), 6.0),
+    "needle_rapier": ((0xD8B0FF, 0xFFF0B0), {}, both(tail(), sparks([(16, 2), (22, -1.6), (27, 1.4)], 0.8, 4)), 6.0),
 }
 
 # инструменты 16×16: имя → (цвета осколков, части, магия, длина цикла)
@@ -375,19 +424,8 @@ MAGIC = {
 }
 
 
-def thread(geo, bones, L):
-    """Хвост нити у навершия Иглы: четыре звена, каждое качается с запаздыванием."""
-    import GenGeo as G
-    prev, (x, y, z) = geo.name, geo.spot(0.0)
-    for i in range(4):
-        b = f"tail_{i}"
-        geo.bit(b, prev, (x, y - 1.15 * i, z), 1.15 - 0.1 * i, 0, tilt=(0, 0, 0))
-        bones[b] = {"rotation": G.sway(L, 2, 10.0 + 4 * i, phase=0.12 * i)}
-        prev = b
-
-
 # завиток и тело хлыста — четыре звена вдоль кривой: столбец и строка опоры, условие на пиксель
-LASH = (("lash1", None, (12.5, 26), lambda c, r: r >= 19 and c >= 11), ("lash2", "lash1", (15.5, 19), lambda c, r: r >= 9 and c <= 19),
+LASH = (("lash1", None, (12.5, 26), lambda c, r: r >= 19 and c >= 10.6), ("lash2", "lash1", (15.5, 19), lambda c, r: r >= 9 and c <= 19),
         ("lash3", "lash2", (19.5, 10.5), lambda c, r: r >= 8), ("lash4", "lash3", (27, 8), lambda c, r: True))
 
 
@@ -397,41 +435,45 @@ def build_blade(name):
     import GenGeo as G
     a = blades.ART[name]()
     a["bits"], parts, magic, L = BLADE_MAGIC[name]
-    a.setdefault("base", 1.5)
+    a.setdefault("base", 2.0)
+    a["z"] = z = blades.Z
     if a["kind"] == "bow":
         a["magic"] = magic
         build_bow(name, a)
         return
     icon(name, a, a["grid"])
-    e = a.get("long", 0)
-    g = stretch(a["grid"], e, a["cut"]) if e else a["grid"]
+    e = int(round(a.get("long", 0) * z))
+    g = stretch(a["grid"], e, tuple(int(round(t * z)) for t in a["cut"])) if e else a["grid"]
     if a["kind"] == "flail":                 # в руке низ — там, где у рисунка верх слева: цепь изгибается туда, колокол свисает
         n = len(g)
         g = [[g[n - 1 - c][n - 1 - r] for c in range(n)] for r in range(n)]
         a["tags"] = {(n - 1 - r, n - 1 - c): t for (c, r), t in a["tags"].items()}
+    if e:                                    # древко вытянуто: части выше разреза ушли вверх по диагонали
+        a["tags"] = {(c + e, r): t for (c, r), t in a["tags"].items() if t}
     n, low = len(g), e * a.get("low", 0.5)
-    gx, gy = a["grip"][0] + low, a["grip"][1] + e - low
-    geo = Geo(name, a, n, anchor=(gx - 8, 8 - gy), k=2 * K / a["size"])
+    gx, gy = a["grip"][0] * z + low, a["grip"][1] * z + e - low
+    geo = Geo(name, a, n, anchor=(gx - 8, 8 - gy), k=2 * K * z / a["size"])
     depth = thickness(a, g)
     rest, bones = set(depth), {}
     if a["kind"] == "whip":
-        hilt = {p for p in rest if p[0] + (n - 1 - p[1]) < 17}
+        hilt = {p for p in rest if a["tags"].get(p) == "hilt"}
         body = rest - hilt
         for i, (bone, parent, piv, test) in enumerate(LASH):
-            mine = {p for p in body if test(*p)}
+            mine = {p for p in body if test(p[0] / z, p[1] / z)}
             body -= mine
-            geo.add(bone, mine, depth, parent, geo.axis(*piv))
+            geo.add(bone, mine, depth, parent, geo.axis(*(v * z for v in piv)))
             bones[bone] = {"rotation": G.sway(L, 2, 2.5 + 1.8 * i, phase=0.12 * i)}
         rest = hilt
     if a["kind"] == "flail":
         for tag, parent, piv, turn, amp in (("chain", None, (15, 16.5), 0.0, 4.0), ("bell", "chain", (25, 7.5), 45.0, 9.0)):
             mine = {p for p in rest if a["tags"].get(p) == tag}
             rest -= mine
-            geo.add(tag, mine, depth, parent, geo.axis(*piv), turn)
+            geo.add(tag, mine, depth, parent, geo.axis(*(v * z for v in piv)), turn)
             bones[tag] = {"rotation": G.sway(L, 2, amp, phase=0.0 if parent is None else 0.18)}
     for tag, (move, piv) in parts.items():
         mine = {p for p in rest if a["tags"].get(p) == tag}
         rest -= mine
+        assert mine, (name, tag)
         piv = piv or (sum(c for c, _ in mine) / len(mine), sum(r for _, r in mine) / len(mine))
         geo.add(tag, mine, depth, None, geo.axis(*piv))
         bones[tag] = move(G, L)
@@ -475,13 +517,15 @@ def build_bow(name, a):
     """Лук: четыре кадра натяжения — четыре кости, видна одна (BowPose); трансформы — ванильного лука."""
     import GenArt as A
     import GenGeo as G
+    a["z"] = z = blades.Z
+    a.setdefault("base", 2.0)
     a["pal"].update(BOW_PAL)
     a["glow"] += "".join(BOW_PAL)
     a["deep"].update({"w": 0.7, "y": 1.2, "z": 1.2, "f": 0.8})
     frames = [bow_frame(a, p) for p in range(4)]
     icon(name, a, frames[0])
     # рукоять остаётся там же, где у ванильного лука (5, 5 спрайта 16×16), вокруг неё лук больше в size раз
-    n, k, (gx, gy), v = len(a["grid"]), 2 / a["size"], a["grip"], 8 - 5.0
+    n, k, (gx, gy), v = len(a["grid"]), 2 * z / a["size"], (a["grip"][0] * z, a["grip"][1] * z), 8 - 5.0
     geo = Geo(name, a, n, turn=0.0, anchor=(gx - 8 + v * k, 8 - gy - v * k), k=k, flip=-1)
     geo.tw, geo.th = n * 4, n * PAGES + 1
     base, glow = Image.new("RGBA", (geo.tw, geo.th)), Image.new("RGBA", (geo.tw, geo.th * FRAMES))
@@ -491,7 +535,7 @@ def build_bow(name, a):
         geo.add(f"pull_{i}", set(depth), depth)
         for cube in geo.bones[-1]["cubes"]:
             for face, uv in list(cube["uv"].items()):
-                cube["uv"][face] = {"uv": [uv["uv"][0] + n * i, uv["uv"][1]], "uv_size": [1, 1]}
+                cube["uv"][face] = {"uv": [uv["uv"][0] + n * i, uv["uv"][1]], "uv_size": uv["uv_size"]}
         textures(name, a, g, a["bits"] if i == 0 else (), n)
         with Image.open(tmp / f"{name}.png") as b, Image.open(tmp / f"{name}_glow.png") as w:
             base.paste(b, (n * i, 0))

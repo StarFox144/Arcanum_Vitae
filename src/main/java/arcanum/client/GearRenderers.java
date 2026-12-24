@@ -120,8 +120,16 @@ public final class GearRenderers {
             if (frames > 1) out = new FrameUv(out, (int) (net.minecraft.Util.getMillis() / FRAME_MS % frames), frames);
             getRenderer().reRender(model, pose, buffers, animatable, glow, out, partialTick, 0xF00000,
                     OverlayTexture.NO_OVERLAY, -1);
+            if (frames > 1 && flash > 0.02f) { // п. 4.130: в ударе руны разгораются — тот же свет ещё раз поверх
+                int v = Math.min(255, Math.round(flash * 255f));
+                getRenderer().reRender(model, pose, buffers, animatable, glow, out, partialTick, 0xF00000, OverlayTexture.NO_OVERLAY,
+                        0xFF000000 | v << 16 | v << 8 | v);
+            }
         }
     }
+
+    /** Насколько горят руны оружия, которое рисуется сейчас, сверх обычного (0…1). */
+    static float flash;
 
     /** Кадров в волне света на рунах оружия (FRAMES в tools/GenPixelGear.py) и длина кадра. */
     static final int FRAMES = 12, FRAME_MS = 130;
@@ -184,10 +192,14 @@ public final class GearRenderers {
                                  MultiBufferSource buffers, int light, int overlay) {
             boolean left = ctx == net.minecraft.world.item.ItemDisplayContext.THIRD_PERSON_LEFT_HAND;
             var holder = left || ctx == net.minecraft.world.item.ItemDisplayContext.THIRD_PERSON_RIGHT_HAND ? HandAnimations.rendering() : null;
-            float tilt = HandAnimations.itemTilt(holder, left ? net.minecraft.world.entity.HumanoidArm.LEFT
-                    : net.minecraft.world.entity.HumanoidArm.RIGHT, HandAnimations.partial());
+            var arm = left || ctx == net.minecraft.world.item.ItemDisplayContext.FIRST_PERSON_LEFT_HAND
+                    ? net.minecraft.world.entity.HumanoidArm.LEFT : net.minecraft.world.entity.HumanoidArm.RIGHT;
+            float tilt = HandAnimations.itemTilt(holder, arm, HandAnimations.partial());
+            flash = ctx.firstPerson() ? HandAnimations.flash(Minecraft.getInstance().player, arm, HandAnimations.partial())
+                    : holder != null ? HandAnimations.flash(holder, arm, HandAnimations.partial()) : 0f;
             if (tilt == 0f) {
                 super.renderByItem(stack, ctx, pose, buffers, light, overlay);
+                flash = 0f;
                 return;
             }
             PoseStack view = new PoseStack();
@@ -197,6 +209,7 @@ public final class GearRenderers {
             pose.pushPose();
             pose.mulPose(new org.joml.Matrix4f(d).invert().mul(new org.joml.Matrix4f().rotationX(tilt)).mul(d));
             super.renderByItem(stack, ctx, pose, buffers, light, overlay);
+            flash = 0f;
             pose.popPose();
         }
 

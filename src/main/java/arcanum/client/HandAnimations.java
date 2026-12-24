@@ -316,6 +316,14 @@ public final class HandAnimations {
         a.xRot += k[0] + m.head.xRot * 0.55f * strikeHold(e, partial, side);
         a.yRot += s * k[1];
         a.zRot += s * k[2];
+        // шаг в удар: опорная нога впереди, другая сзади (п. 4.130); на бегу ноги бегут
+        float[] body = striking(e) == side ? strikeBody(e, partial) : null;
+        if (body != null && !e.isPassenger()) {
+            float w = 1f - 0.7f * Math.min(1f, e.walkAnimation.speed(partial));
+            ModelPart front = side == HumanoidArm.RIGHT ? m.leftLeg : m.rightLeg, back = side == HumanoidArm.RIGHT ? m.rightLeg : m.leftLeg;
+            front.xRot = Mth.lerp(w, front.xRot, -body[3]);
+            back.xRot = Mth.lerp(w, back.xRot, body[3] * 0.8f);
+        }
         // корпус доворачивается за рукой: плечо уходит назад на замахе и вперёд на ударе (как у ванильного взмаха)
         float turn = s * 0.32f * k[1], sin = Mth.sin(turn) * 5f, cos = Mth.cos(turn) * 5f;
         m.body.yRot = turn;
@@ -349,7 +357,7 @@ public final class HandAnimations {
         Swing sw = SWINGS.get(e);
         if (sw == null || sw.strike == null) return null;
         double now = e.level().getGameTime() + partial;
-        float p = (float) (now - sw.start) / sw.strike.ticks;
+        float p = (float) elapsed(sw, now) / sw.strike.ticks;
         float[] k = sw.arm == side && sw.strike.third != null && p > 0f && p < 1f ? spline(sw.strike.pace(p), sw.strike.third) : null;
         if (sw.prev != null && sw.prevArm == side && sw.prev.third != null) {
             float w = 1f - smooth(Mth.clamp((float) (now - sw.blendStart) / BLEND_TICKS, 0f, 1f));
@@ -357,6 +365,28 @@ public final class HandAnimations {
             if (w > 0f && q < 1f) {
                 float[] old = spline(sw.prev.pace(q), sw.prev.third);
                 old[3] = Mth.wrapDegrees(old[3] * Mth.RAD_TO_DEG) * Mth.DEG_TO_RAD; // после оборота — кратчайшим путём
+                if (k == null) k = new float[old.length];
+                for (int i = 0; i < k.length; i++) k[i] += old[i] * w;
+            }
+        }
+        return k;
+    }
+
+    /** Тело в ударе (п. 4.130): поворот (°), наклон (°), шаг (блоки), вынос ноги (рад) — для правши; null — стоит. */
+    static float[] strikeBody(LivingEntity e, float partial) {
+        Frozen debug = debug(e);
+        if (debug != null) return debug.strike.body == null ? null : spline(debug.strike.pace(debug.p), debug.strike.body);
+        Swing sw = SWINGS.get(e);
+        if (sw == null || sw.strike == null) return null;
+        double now = e.level().getGameTime() + partial;
+        float p = (float) elapsed(sw, now) / sw.strike.ticks;
+        float[] k = sw.strike.body != null && p > 0f && p < 1f ? spline(sw.strike.pace(p), sw.strike.body) : null;
+        if (sw.prev != null && sw.prev.body != null) {
+            float w = 1f - smooth(Mth.clamp((float) (now - sw.blendStart) / BLEND_TICKS, 0f, 1f));
+            float q = sw.prevP + (float) (now - sw.blendStart) / sw.prev.ticks;
+            if (w > 0f && q < 1f) {
+                float[] old = spline(sw.prev.pace(q), sw.prev.body);
+                old[0] = Mth.wrapDegrees(old[0]);
                 if (k == null) k = new float[old.length];
                 for (int i = 0; i < k.length; i++) k[i] += old[i] * w;
             }
@@ -380,17 +410,59 @@ public final class HandAnimations {
     static final class Swing {
         int index, item = -1;
         long start = -1000, blendStart, fired;
-        boolean dig;
-        int color;
+        boolean dig, landed, finisher;
+        arcanum.core.WeaponStyle style;
+        /** Клинок вязнет в цели (п. 4.130): на stopAt тике удара замирает на stop тиков. */
+        float stop, stopAt;
         Strike strike, prev;
         float prevP;
         HumanoidArm arm = HumanoidArm.RIGHT, prevArm = HumanoidArm.RIGHT;
     }
 
     private static final Map<LivingEntity, Swing> SWINGS = new WeakHashMap<>();
+
+    /** Сколько тиков удара сыграно: пока клинок вязнет в цели, время удара стоит. */
+    static double elapsed(Swing sw, double now) {
+        double t = now - sw.start;
+        return sw.stop <= 0f || t <= sw.stopAt ? t : Math.max(sw.stopAt, t - sw.stop);
+    }
+
+    /** Клинок попал: в миг касания удар замирает на ticks тиков (только от первой цели взмаха). */
+    static void hitStop(LivingEntity e, float ticks) {
+        Swing sw = SWINGS.get(e);
+        if (sw == null || sw.strike == null || sw.stop > 0f || sw.dig) return;
+        sw.stopAt = Math.max(sw.strike.contact(), e.level().getGameTime() - sw.start);
+        sw.stop = ticks;
+    }
+
+    /** Сколько тиков до касания (0 — уже). */
+    static int untilContact(LivingEntity e) {
+        Swing sw = SWINGS.get(e);
+        return sw == null || sw.strike == null ? 0 : Math.max(0, Math.round(sw.strike.contact() - (e.level().getGameTime() - sw.start)));
+    }
+
+    /** Идёт коронный удар серии. */
+    static boolean finisher(LivingEntity e) {
+        Swing sw = SWINGS.get(e);
+        return sw != null && sw.finisher && currentStrike(e) != null;
+    }
+
+    /** Вспышка рун на клинке: нарастает к касанию и гаснет, 0…1 (у коронного ярче). */
+    static float flash(LivingEntity e, HumanoidArm side, float partial) {
+        Frozen debug = debug(e);
+        Swing sw = e == null ? null : SWINGS.get(e);
+        if (debug == null && (sw == null || sw.strike == null || sw.arm != side || sw.dig)) return 0f;
+        Strike st = debug != null ? debug.strike : sw.strike;
+        float t = debug != null ? debug.p * st.ticks : (float) elapsed(sw, e.level().getGameTime() + partial), c = st.contact();
+        if (t <= 0f || t >= st.ticks) return 0f;
+        float k = t < c ? t / c : Math.max(0f, 1f - (t - c) / (st.ticks - c) * 1.3f);
+        return k * k * (sw != null && sw.finisher ? 1f : 0.7f);
+    }
     /** Отладка (сцены hands, strikes): поза удара своего игрока или манекена заморожена на ходе debugP (−1 — нет). */
     static Strike debugStrike = Strike.SLASH;
     static float debugP = -1f;
+    /** Отладка: следующий удар — этот и коронный. */
+    static Strike debugNext;
     static final Map<LivingEntity, Frozen> DEBUG_STRIKES = new WeakHashMap<>();
 
     record Frozen(Strike strike, float p) {}
@@ -405,6 +477,10 @@ public final class HandAnimations {
     static boolean modWeapon(ItemStack stack) {
         for (var t : GearRenderers.TOOLS) if (stack.is(t.get())) return true;
         return false;
+    }
+
+    static arcanum.core.WeaponStyle style(ItemStack stack) {
+        return arcanum.core.WeaponStyle.of(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath());
     }
 
     static Strike.Set strikesFor(ItemStack stack) {
@@ -433,7 +509,7 @@ public final class HandAnimations {
         int item = net.minecraft.world.item.Item.getId(stack.getItem());
         sw.prev = null;
         if (sw.strike != null) {
-            float oldP = (now - sw.start) / (float) sw.strike.ticks;
+            float oldP = (float) elapsed(sw, now) / sw.strike.ticks;
             if (oldP < 1f) {
                 sw.prev = sw.strike;
                 sw.prevP = oldP;
@@ -443,11 +519,20 @@ public final class HandAnimations {
         }
         boolean dig = mining(Minecraft.getInstance(), e);
         sw.index = now - sw.start > COMBO_RESET || item != sw.item || dig ? 0 : sw.index + 1;
-        sw.strike = next(e, dig ? Strike.TOOLS : strikesFor(stack), sw.index);
+        Strike.Set set = dig ? Strike.TOOLS : strikesFor(stack);
+        sw.strike = next(e, set, sw.index);
+        sw.finisher = set.finisher(sw.strike, sw.index);
+        if (debugNext != null) {
+            sw.strike = debugNext;
+            sw.finisher = true;
+            debugNext = null;
+        }
+        sw.stop = 0f;
+        sw.landed = false;
         sw.start = now;
         sw.fired = 0;
         sw.dig = dig;
-        sw.color = weaponColor(stack);
+        sw.style = style(stack);
         sw.item = item;
         sw.arm = handArm(e, e.swingingArm == null ? InteractionHand.MAIN_HAND : e.swingingArm);
         return sw.strike;
@@ -457,7 +542,7 @@ public final class HandAnimations {
     static Strike currentStrike(LivingEntity e) {
         Swing sw = SWINGS.get(e);
         if (sw == null || sw.strike == null) return null;
-        return e.level().getGameTime() - sw.start <= sw.strike.ticks + 1 ? sw.strike : null;
+        return elapsed(sw, e.level().getGameTime()) <= sw.strike.ticks + 1 ? sw.strike : null;
     }
 
     /** Ход следа (отладка: голова следа замораживается на той же доле пути). */
@@ -512,7 +597,13 @@ public final class HandAnimations {
             float k = 1f - smooth(Mth.clamp((float) (now - sw.blendStart) / BLEND_TICKS, 0f, 1f));
             if (k > 0f) applyStrike(pose, sw.prev, sw.prevP + (float) (now - sw.blendStart) / sw.prev.ticks, k, s);
         }
-        if (sw.arm == side) applyStrike(pose, sw.strike, (float) (now - sw.start) / sw.strike.ticks, 1f, s);
+        if (sw.arm != side) return;
+        double t = now - sw.start;
+        if (sw.stop > 0f && t > sw.stopAt && t < sw.stopAt + sw.stop) { // клинок дрожит в цели
+            float w = (float) (1 - (t - sw.stopAt) / sw.stop) * 0.012f;
+            pose.translate(Mth.sin((float) t * 9f) * w, Mth.cos((float) t * 11f) * w, 0f);
+        }
+        applyStrike(pose, sw.strike, (float) elapsed(sw, now) / sw.strike.ticks, 1f, s);
     }
 
     /** Насколько рука сейчас в ударе 0…1 — пока удар идёт, ванильная просадка руки после атаки не видна. */
@@ -521,33 +612,28 @@ public final class HandAnimations {
         if (debug != null) return side == e.getMainArm() ? strikeWeight(debug.p) : 0f;
         Swing sw = e == null ? null : SWINGS.get(e);
         if (sw == null || sw.strike == null || sw.arm != side || sw.strike == Strike.TOOL) return 0f;
-        return strikeWeight((float) (e.level().getGameTime() + partial - sw.start) / sw.strike.ticks);
+        return strikeWeight((float) elapsed(sw, e.level().getGameTime() + partial) / sw.strike.ticks);
     }
 
-    /** Цвет следа и отклика: Эфирная сталь — голубой, Пустота — фиолетовый. */
+    /** Цвет искр и отклика — по стилю оружия. */
     static int weaponColor(ItemStack stack) {
-        String name = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
-        if (name.startsWith("luminite")) return 0x8CFFD0;
-        if (name.startsWith("storm_quartz")) return 0xB8DCFF;
-        if (name.startsWith("blightglass")) return 0xD87AE0;
-        if (name.startsWith("ash_iron")) return 0xFF8A3C;
-        if (name.startsWith("amber")) return 0xFFB43C;
-        // п. 4.112: трофеи — цвета хозяев
-        if (name.startsWith("threshold")) return 0xB070F0;
-        if (name.startsWith("jelly")) return 0xFF8CD0;
-        if (name.startsWith("toll")) return 0xF4DC9A;
-        if (name.startsWith("needle")) return 0xF8D860;
-        return name.startsWith("void") ? 0xD090FF : name.startsWith("starsilver") ? 0xE6EEFF : 0x9CF0FF;
+        var st = style(stack);
+        return st == null ? 0x9CF0FF : st.color;
     }
 
     /** След и звук взмаха — в свои тики удара (замах молчит, клинок свистит на броске); при добыче блоков — ничего. */
     private static void strikeFx(Minecraft mc, LivingEntity e, Swing sw, long now) {
         long age = now - sw.start;
         Strike.Trail t = sw.strike.trail;
-        if (t == null || sw.dig || age > sw.strike.ticks || age <= sw.fired) return;
+        if (t == null || sw.dig || sw.style == null) return;
+        if (!sw.landed && age >= sw.strike.contact()) {
+            sw.landed = true;
+            if (sw.strike.ground()) StrikeFx.ground(mc, e, sw.style, 1.1f + t.radius() * 0.75f);
+        }
+        if (age > sw.strike.ticks || age <= sw.fired) return;
         for (int i = 0; i < t.at().length; i++) {
             if (t.at()[i] <= sw.fired || t.at()[i] > age) continue;
-            trail(mc, e, sw, t, i);
+            StrikeFx.trail(mc, e, sw.style, t, i, sw.arm == HumanoidArm.LEFT, sw.finisher);
             if (i == 0 || t.length() > 0f) swish(mc, e, sw.strike.sound);
         }
         sw.fired = age;
@@ -559,37 +645,10 @@ public final class HandAnimations {
                 e == mc.player ? 0.4f : 0.55f, 0.94f + e.getRandom().nextFloat() * 0.12f, false);
     }
 
-    /**
-     * След клинка: тонкая светящаяся дуга перед взглядом бьющего по ходу удара, у оборота — вторая половина снизу, у укола —
-     * короткий росчерк вперёд от руки; быстро гаснет.
-     */
-    static void trail(Minecraft mc, LivingEntity e, Swing sw, Strike.Trail t, int part) {
-        net.minecraft.world.phys.Vec3 eye = e.getEyePosition(1f), f = e.getViewVector(1f);
-        net.minecraft.world.phys.Vec3 r = f.cross(new net.minecraft.world.phys.Vec3(0, 1, 0));
-        r = r.lengthSqr() < 1e-4 ? new net.minecraft.world.phys.Vec3(1, 0, 0) : r.normalize();
-        net.minecraft.world.phys.Vec3 u = r.cross(f).normalize();
-        if (sw.arm == HumanoidArm.LEFT) r = r.scale(-1);
-        if (t.length() > 0f) {
-            double off = part % 2 == 0 ? 0.12 : -0.04; // левее клинка — росчерк не прячется за ним
-            net.minecraft.world.phys.Vec3 from = eye.add(f.scale(0.75)).add(r.scale(off)).add(u.scale(-0.3));
-            mc.particleEngine.add(new FxParticles.Pierce(mc.level, from, eye.add(f.scale(t.length())).add(u.scale(-0.08)), sw.color, t.life()));
-            return;
-        }
-        double tilt = Math.toRadians(t.tilt());
-        net.minecraft.world.phys.Vec3 d = r.scale(Math.cos(tilt) * t.from()).add(u.scale(Math.sin(tilt))).normalize();
-        net.minecraft.world.phys.Vec3 c = eye.add(f.scale(1.05)).add(u.scale(-0.12)).add(r.scale(0.05));
-        boolean under = t.full() && part == 1;
-        mc.particleEngine.add(new FxParticles.Slash(mc.level, c, f, under ? d.scale(-1) : d, t.radius(), sw.color, t.life(), under));
-    }
-
     /** Отладка: след удара сразу, без самого удара. */
-    static void debugTrail(Minecraft mc, LivingEntity e, ItemStack stack, Strike st) {
-        if (st.trail == null) return;
-        Swing sw = new Swing();
-        sw.strike = st;
-        sw.arm = e.getMainArm();
-        sw.color = weaponColor(stack);
-        trail(mc, e, sw, st.trail, 0);
+    static void debugTrail(Minecraft mc, LivingEntity e, ItemStack stack, Strike st, boolean finisher) {
+        var style = style(stack);
+        if (st.trail != null && style != null) StrikeFx.trail(mc, e, style, st.trail, 0, e.getMainArm() == HumanoidArm.LEFT, finisher);
     }
 
     static float smooth(float t) {
@@ -712,18 +771,64 @@ public final class HandAnimations {
         return RENDERING.peek();
     }
 
+    /** Что повернули у сущности на время рисования: поворот тела и головы (°); null — ничего. */
+    private record Turned(LivingEntity entity, float body, float head) {}
+
+    private static final ArrayDeque<java.util.Optional<Turned>> TURNED = new ArrayDeque<>();
+
+    /** Удар всем телом (п. 4.130): поворот — углами самой сущности (имя над головой не крутится), наклон и шаг — позой. */
+    private static java.util.Optional<Turned> turn(LivingEntity e, PoseStack pose, float partial) {
+        float[] b = e.isPassenger() || e.isSleeping() || e.isFallFlying() || e.isSwimming() ? null : strikeBody(e, partial);
+        if (b == null) return java.util.Optional.empty();
+        int s = sign(debug(e) != null || SWINGS.get(e) == null ? e.getMainArm() : SWINGS.get(e).arm);
+        Swing sw = SWINGS.get(e);
+        Frozen debug = debug(e);
+        boolean whole = debug != null ? debug.strike.turns() : sw != null && sw.strike.turns();
+        float spin = -s * b[0], head = whole ? spin : 0f;
+        e.yBodyRot += spin;
+        e.yBodyRotO += spin;
+        e.yHeadRot += head;
+        e.yHeadRotO += head;
+        float yaw = Mth.rotLerp(partial, e.yHeadRotO, e.yHeadRot) * Mth.DEG_TO_RAD, fx = -Mth.sin(yaw), fz = Mth.cos(yaw);
+        if (whole) { // шаг и наклон — туда, куда смотрел, а не по кругу
+            float y0 = yaw - head * Mth.DEG_TO_RAD;
+            fx = -Mth.sin(y0);
+            fz = Mth.cos(y0);
+        }
+        pose.pushPose();
+        float sink = 0.72f * (1f - Mth.cos(b[3] * 0.9f)) * (1f - 0.7f * Math.min(1f, e.walkAnimation.speed(partial)));
+        pose.translate(fx * b[2], -sink, fz * b[2]);
+        pose.mulPose(new org.joml.Quaternionf().fromAxisAngleDeg(fz, 0f, -fx, b[1])); // ось — вправо от взгляда: верх идёт вперёд
+        return java.util.Optional.of(new Turned(e, spin, head));
+    }
+
     @SubscribeEvent(priority = EventPriority.LOWEST)
     static void onRenderPre(RenderLivingEvent.Pre<?, ?> event) {
         RENDERING.push(event.getEntity());
+        TURNED.push(turn(event.getEntity(), event.getPoseStack(), event.getPartialTick()));
     }
 
     @SubscribeEvent
     static void onRenderPost(RenderLivingEvent.Post<?, ?> event) {
         if (!RENDERING.isEmpty()) RENDERING.pop();
+        if (TURNED.isEmpty()) return;
+        TURNED.pop().ifPresent(t -> {
+            restore(t);
+            event.getPoseStack().popPose();
+        });
+    }
+
+    private static void restore(Turned t) {
+        t.entity.yBodyRot -= t.body;
+        t.entity.yBodyRotO -= t.body;
+        t.entity.yHeadRot -= t.head;
+        t.entity.yHeadRotO -= t.head;
     }
 
     @SubscribeEvent
     static void onFrame(RenderFrameEvent.Pre event) {
         RENDERING.clear();
+        for (var t : TURNED) t.ifPresent(HandAnimations::restore); // рисование прервалось — вернуть углы
+        TURNED.clear();
     }
 }

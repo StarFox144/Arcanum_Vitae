@@ -36,6 +36,7 @@ class StrikeTest {
             if (st.first != null) atRest(st, st.first, 5, 360f);          // крен может пройти полный оборот
             if (st.third != null) atRest(st, st.third, 4, 6.2832f);       // и наклон в кулаке тоже
             assertTrue(st == Strike.TOOL || st.third != null, st + ": есть поза от третьего лица");
+            if (st.body != null) atRest(st, st.body, 1, 360f);            // тело может обернуться кругом (п. 4.130)
         }
     }
 
@@ -51,6 +52,8 @@ class StrikeTest {
             assertEquals(1f, last, 1e-4f);
             if (st.trail == null) continue;
             for (int at : st.trail.at()) assertTrue(at >= 1 && at < st.ticks, st + ": след внутри удара");
+            assertTrue(st.contact() >= 1f && st.contact() < st.ticks * 0.75f, st + ": касание — на броске, а не на возврате: " + st.contact());
+            assertEquals(st.turns(), st.trail.ring() && st != Strike.COIL, st + ": круговой след — у оборота всем телом");
         }
     }
 
@@ -62,6 +65,8 @@ class StrikeTest {
             Strike.Set set = Strike.of(w);
             assertNotNull(set.air());
             assertNotNull(set.rush());
+            assertTrue(set.finisher(set.combo()[set.combo().length - 1], set.combo().length - 1), w + ": последний удар — коронный");
+            assertTrue(!set.finisher(set.combo()[0], 0), w + ": первый удар — обычный");
             int different = new LinkedHashSet<>(Arrays.asList(set.combo())).size();
             assertTrue(different >= (w.endsWith("_axe") ? 2 : 3), w + ": приёмов в серии " + different);
             assertTrue(seen.add(List.of(set.combo())) || w.endsWith("_axe"), w + ": серия как у другого оружия");
