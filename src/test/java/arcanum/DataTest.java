@@ -1670,6 +1670,40 @@ class DataTest {
         assertEquals(null, arcanum.core.WeaponStyle.of("iron_sword"));
     }
 
+    /** У каждой печати есть стихия, у стихии и у каждого мультика — все кадры, и они не пустые (п. 4.131). */
+    @Test
+    void sigilArtCoversEverySigil() throws IOException {
+        var names = new java.util.TreeSet<String>();
+        List<String> sigils;
+        try (Stream<Path> files = Files.list(ASSETS.resolve("models/item"))) { // сам список печатей — класс игры, тут его нет
+            sigils = files.map(f -> f.getFileName().toString()).filter(n -> n.startsWith("sigil_") && !n.equals("sigil_table.json"))
+                    .map(n -> n.substring(6, n.length() - 5)).toList();
+        }
+        assertEquals(23, sigils.size());
+        for (String sigil : sigils) {
+            var el = arcanum.core.SigilArt.of(sigil);
+            assertTrue(el != null, sigil + ": нет стихии");
+            for (int i = 0; i < arcanum.core.SigilArt.POPS; i++) names.add("pop_" + el.id() + "_" + i);
+            for (int i = 0; i < arcanum.core.SigilArt.FLOWS; i++) names.add("flow_" + el.id() + "_" + i);
+            for (int i = 0; i < arcanum.core.SigilArt.BITS; i++) names.add("bit_" + el.id() + "_" + i);
+        }
+        assertEquals(null, arcanum.core.SigilArt.of("no_such_sigil"));
+        arcanum.core.SigilArt.MARKS.forEach((name, n) -> {
+            for (int i = 0; i < n; i++) names.add("mark_" + name + "_" + i);
+        });
+        arcanum.core.SigilArt.FLIPS.forEach((name, n) -> {
+            for (int i = 0; i < n; i++) names.add(name + "_" + i);
+        });
+        for (String name : names) {
+            Path png = ASSETS.resolve("textures/particle/sigil/" + name + ".png");
+            assertTrue(Files.exists(png), "нет рисунка " + png);
+            var img = javax.imageio.ImageIO.read(png.toFile());
+            boolean any = false;
+            for (int y = 0; y < img.getHeight() && !any; y++) for (int x = 0; x < img.getWidth() && !any; x++) any = img.getRGB(x, y) >>> 24 > 40;
+            assertTrue(any, name + ": пустой рисунок");
+        }
+    }
+
     /** Описания частиц (particles/*.json) ссылаются только на существующие кадры textures/particle (п. 4.55). */
     @Test
     void particleDescriptionsPointToSprites() throws IOException {

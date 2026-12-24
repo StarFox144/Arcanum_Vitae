@@ -65,9 +65,6 @@ public final class ElementSigils {
     public static final float VORTEX_DAMAGE = 6f;
     public static final double VORTEX_CORE = 2.5;
 
-    /** Цвета стихийных печатей: лёд, живой свет, камень, пустота. */
-    public static final int FROST = 0xBFEFFF, LIFE = 0x9CF0A8, STONE = 0xC89A60, VOID = 0xA066F0;
-
     static DamageSource source(ServerLevel level, @Nullable Entity caster, List<SigilMod> mods) {
         return mods.contains(SigilMod.SILENCE) || caster == null ? level.damageSources().magic()
                 : level.damageSources().indirectMagic(caster, caster);
@@ -104,11 +101,11 @@ public final class ElementSigils {
             for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(impact, impact).inflate(LANCE_SPLASH),
                     e -> e != hit && foe(player, e) && e.getBoundingBox().getCenter().distanceTo(impact) <= LANCE_SPLASH)) {
                 chill(e, src, LANCE_DAMAGE * power * 0.5f, power, 0);
-                arcanum.core.Fx.send(level, arcanum.core.Fx.Kind.BURST, e.getBoundingBox().getCenter(), FROST, 0.4f);
+                arcanum.core.Fx.sigil(level, StaffParts.Sigil.FROST_LANCE, arcanum.core.SigilArt.SIDE, e.getBoundingBox().getCenter(), Vec3.ZERO, 1f);
             }
         }
-        Vec3 tip = eye.add(look.scale(0.9)).add(0, -0.3, 0);
-        arcanum.core.Fx.send(level, arcanum.core.Fx.Kind.LANCE, tip, impact.subtract(tip), FROST, mods.contains(SigilMod.WIDEN) ? 1.5f : 1f);
+        Vec3 tip = Casting.tip(player);
+        arcanum.core.Fx.sigil(level, StaffParts.Sigil.FROST_LANCE, arcanum.core.SigilArt.ACT, tip, impact.subtract(tip), mods.contains(SigilMod.WIDEN) ? 1.5f : 1f);
         if (!mods.contains(SigilMod.SILENCE)) {
             level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 0.9f, 1.23f);
             level.playSound(null, BlockPos.containing(impact), arcanum.core.Reg.sfx("fx.shatter"), SoundSource.PLAYERS, 0.6f, 1.15f);
@@ -169,14 +166,14 @@ public final class ElementSigils {
             e.heal(e == player ? heal : heal * 0.75f);
             e.removeEffect(MobEffects.POISON);
             e.removeEffect(MobEffects.WITHER);
-            if (e != player) arcanum.core.Fx.send(level, arcanum.core.Fx.Kind.MEND, e.position(), LIFE, 0.7f);
+            if (e != player) arcanum.core.Fx.sigil(level, StaffParts.Sigil.MEND, arcanum.core.SigilArt.ACT, e.position(), new Vec3(e.getId(), 0, 0), 0.8f);
         }
         DamageSource src = source(level, player, mods);
         for (LivingEntity u : undead) {
             u.hurt(src, MEND_UNDEAD_DAMAGE * power);
-            arcanum.core.Fx.send(level, arcanum.core.Fx.Kind.BURST, u.getBoundingBox().getCenter(), 0xFFF0B0, 0.5f);
+            arcanum.core.Fx.sigil(level, StaffParts.Sigil.MEND, arcanum.core.SigilArt.SIDE, u.getBoundingBox().getCenter(), Vec3.ZERO, 1f);
         }
-        arcanum.core.Fx.send(level, arcanum.core.Fx.Kind.MEND, player.position(), LIFE, widen ? (float) MEND_RADIUS : 1.2f);
+        arcanum.core.Fx.sigil(level, StaffParts.Sigil.MEND, arcanum.core.SigilArt.ACT, player.position(), new Vec3(player.getId(), 0, 0), widen ? (float) MEND_RADIUS : 1.2f);
         if (!mods.contains(SigilMod.SILENCE)) {
             level.playSound(null, player.blockPosition(), SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 0.5f, 1.23f);
             level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1f, 0.7f);
@@ -297,7 +294,7 @@ public final class ElementSigils {
             }
             BlockState floor = level.getBlockState(p.below());
             level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, floor), x, p.getY() + 0.1, z, 14, 0.35, 0.05, 0.35, 0.15);
-            arcanum.core.Fx.send(level, arcanum.core.Fx.Kind.SPIKE, new Vec3(x, p.getY() + 0.02, z), STONE, size);
+            arcanum.core.Fx.sigil(level, StaffParts.Sigil.STONE_SPIKES, arcanum.core.SigilArt.ACT, new Vec3(x, p.getY() + 0.02, z), Vec3.ZERO, size);
             DamageSource src = source(level, owner, mods);
             AABB box = new AABB(p.getX() - 0.3, p.getY(), p.getZ() - 0.3, p.getX() + 1.3, p.getY() + 1.8, p.getZ() + 1.3);
             for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box, e -> foe(owner, e) && !hit.contains(e))) {
@@ -418,7 +415,7 @@ public final class ElementSigils {
         return 1;
     }
 
-    /** Воронка: тянет к центру по сужающейся спирали, раз в 3 тика — отклик мира, в конце — схлопывание. */
+    /** Воронка: тянет к центру по сужающейся спирали, раз в 10 тиков продлевает рисунок у клиентов, в конце — схлопывание. */
     static final class Vortex implements SigilFields.Field {
         private final UUID caster;
         final Vec3 center;
@@ -453,7 +450,7 @@ public final class ElementSigils {
                 e.fallDistance = 0;
                 e.hurtMarked = true;
             }
-            if (tick % 3 == 0) arcanum.core.Fx.send(level, arcanum.core.Fx.Kind.VORTEX, center, new Vec3(tick / (double) VORTEX_TICKS, 0, 0), VOID, (float) radius);
+            if (tick % 10 == 0) arcanum.core.Fx.sigil(level, StaffParts.Sigil.VORTEX, arcanum.core.SigilArt.ACT, center, Vec3.ZERO, (float) radius);
             if (tick % 20 == 10 && !mods.contains(SigilMod.SILENCE)) {
                 level.playSound(null, BlockPos.containing(center), SoundEvents.PORTAL_AMBIENT, SoundSource.PLAYERS, 0.35f, 1.18f);
             }
@@ -477,8 +474,7 @@ public final class ElementSigils {
                 e.setDeltaMovement(out);
                 e.hurtMarked = true;
             }
-            arcanum.core.Fx.send(level, arcanum.core.Fx.Kind.BURST, center, VOID, 1.6f);
-            arcanum.core.Fx.circle(level, center, new Vec3(0, 1, 0), VOID, (float) (radius * 0.6));
+            arcanum.core.Fx.sigil(level, StaffParts.Sigil.VORTEX, arcanum.core.SigilArt.END, center, Vec3.ZERO, (float) radius);
             if (!mods.contains(SigilMod.SILENCE)) {
                 level.playSound(null, BlockPos.containing(center), SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1f, 0.5f);
                 level.playSound(null, BlockPos.containing(center), arcanum.core.Reg.sfx("fx.blast"), SoundSource.PLAYERS, 0.4f, 1.15f);

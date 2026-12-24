@@ -159,10 +159,12 @@ public final class AdvancedSigils {
             level.setBlockAndUpdate(p, into);
             takeOffhand(player);
             crumbs(level, p, state); // п. 4.74: прежний блок осыпается крошками
-            arcanum.core.Fx.send(level, arcanum.core.Fx.Kind.BLOCK, Vec3.atCenterOf(p), Vec3.atLowerCornerOf(hit.getDirection().getNormal()),
-                    Casting.sigilColor(level, StaffParts.Sigil.EXCHANGE), 1f);
+            arcanum.core.Fx.sigil(level, StaffParts.Sigil.EXCHANGE, arcanum.core.SigilArt.ACT, Vec3.atCenterOf(p), Vec3.atLowerCornerOf(hit.getDirection().getNormal()),
+                    p.distManhattan(hit.getBlockPos()));
             done++;
         }
+        if (done > 0) arcanum.core.Fx.sigil(level, StaffParts.Sigil.EXCHANGE, arcanum.core.SigilArt.END, Vec3.atCenterOf(hit.getBlockPos()),
+                Vec3.atLowerCornerOf(hit.getDirection().getNormal()), done > 1 ? radius + 0.5f : 0.5f);
         if (done > 0 && !mods.contains(SigilMod.SILENCE)) {
             level.playSound(null, hit.getBlockPos(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.4f, 1.18f);
         }
@@ -175,8 +177,9 @@ public final class AdvancedSigils {
     public static int stasis(ServerPlayer player, float power, List<SigilMod> mods) {
         LivingEntity target = pickEntity(player, STASIS_RANGE * (mods.contains(SigilMod.PRECISION) ? 1.5 : 1));
         if (target == null || target instanceof Player) return 0;
-        target.addEffect(new MobEffectInstance(Reg.STASIS, Math.round(STASIS_TICKS * power), 0, false, true), player);
-        arcanum.core.Fx.send(player.serverLevel(), arcanum.core.Fx.Kind.CAGE, target.position(), Casting.sigilColor(player.serverLevel(), StaffParts.Sigil.STASIS),
+        int ticks = Math.round(STASIS_TICKS * power);
+        target.addEffect(new MobEffectInstance(Reg.STASIS, ticks, 0, false, true), player);
+        arcanum.core.Fx.sigil(player.serverLevel(), StaffParts.Sigil.STASIS, arcanum.core.SigilArt.ACT, target.position(), new Vec3(target.getId(), target.getBbWidth(), ticks),
                 target.getBbHeight());
         return 1;
     }
@@ -196,7 +199,7 @@ public final class AdvancedSigils {
             best = at;
         }
         if (best.distanceTo(from) < 1.0) return 0;
-        arcanum.core.Fx.send(level, arcanum.core.Fx.Kind.DASH, from, best.subtract(from), Casting.sigilColor(level, StaffParts.Sigil.WIND_STEP), 1f);
+        arcanum.core.Fx.sigil(level, StaffParts.Sigil.WIND_STEP, arcanum.core.SigilArt.ACT, from, best.subtract(from), 1f);
         player.teleportTo(best.x, best.y, best.z);
         player.resetFallDistance();
         player.getPersistentData().putLong(WIND_KEY, level.getGameTime() + WIND_GRACE);
@@ -215,7 +218,7 @@ public final class AdvancedSigils {
         ServerLevel level = player.serverLevel();
         player.getPersistentData().putLong(WARD_KEY, level.getGameTime() + WARD_TICKS);
         player.getPersistentData().putDouble(WARD_RADIUS_KEY, WARD_RADIUS + (mods.contains(SigilMod.WIDEN) ? 1 : 0));
-        arcanum.core.Fx.send(level, arcanum.core.Fx.Kind.WARD, player.position(), Casting.sigilColor(level, StaffParts.Sigil.WARD),
+        arcanum.core.Fx.sigil(level, StaffParts.Sigil.WARD, arcanum.core.SigilArt.ACT, player.position(), new Vec3(player.getId(), 0, 0),
                 (float) player.getPersistentData().getDouble(WARD_RADIUS_KEY));
         return 1;
     }
@@ -238,14 +241,12 @@ public final class AdvancedSigils {
         DamageSource source = mods.contains(SigilMod.SILENCE) ? level.damageSources().magic()
                 : level.damageSources().indirectMagic(player, player);
         Set<Entity> hit = new HashSet<>();
-        Vec3 from = player.getEyePosition();
+        Vec3 from = Casting.tip(player);
         LivingEntity current = first;
         while (current != null && hit.size() < max) {
             hit.add(current);
             Vec3 to = current.getBoundingBox().getCenter();
-            int arcColor = Casting.sigilColor(level, StaffParts.Sigil.CHAIN_LIGHTNING);
-            arcanum.core.Fx.send(level, arcanum.core.Fx.Kind.ARC, from, to.subtract(from), arcColor, 1f);
-            arcanum.core.Fx.send(level, arcanum.core.Fx.Kind.BURST, to, arcColor, 0.6f);
+            arcanum.core.Fx.sigil(level, StaffParts.Sigil.CHAIN_LIGHTNING, arcanum.core.SigilArt.ACT, from, to.subtract(from), hit.size() - 1);
             current.hurt(source, CHAIN_DAMAGE * power);
             from = to;
             LivingEntity last = current;
@@ -284,7 +285,7 @@ public final class AdvancedSigils {
         int half = mods.contains(SigilMod.WIDEN) ? 1 : 0;
         int length = Math.max(1, Math.round(RAISE_LENGTH * power));
         BlockPos start = hit.getBlockPos().relative(out);
-        int done = 0;
+        int done = 0, tall = 0;
         for (int w = -half; w <= half; w++) {
             for (int i = 0; i < length; i++) {
                 if (done >= limit || offhandSupply(player) <= 0) break;
@@ -294,11 +295,13 @@ public final class AdvancedSigils {
                 level.setBlockAndUpdate(p, block);
                 takeOffhand(player);
                 crumbs(level, p, block); // п. 4.74: камень поднимается, осыпая крошки
-                arcanum.core.Fx.send(level, arcanum.core.Fx.Kind.BLOCK, Vec3.atCenterOf(p), Vec3.atLowerCornerOf(out.getNormal()),
-                        Casting.sigilColor(level, StaffParts.Sigil.RAISE), 1f);
+                arcanum.core.Fx.sigil(level, StaffParts.Sigil.RAISE, arcanum.core.SigilArt.ACT, Vec3.atCenterOf(p), Vec3.atLowerCornerOf(out.getNormal()), i);
                 done++;
+                tall = Math.max(tall, i + 1);
             }
         }
+        Vec3 up = Vec3.atLowerCornerOf(out.getNormal());
+        if (done > 0) arcanum.core.Fx.sigil(level, StaffParts.Sigil.RAISE, arcanum.core.SigilArt.END, Vec3.atCenterOf(start).subtract(up.scale(0.5)), up.scale(tall), 1f);
         if (done > 0 && !mods.contains(SigilMod.SILENCE)) level.playSound(null, start, block.getSoundType().getPlaceSound(), SoundSource.PLAYERS, 1f, 0.8f);
         return done;
     }
@@ -318,12 +321,11 @@ public final class AdvancedSigils {
             return 0;
         }
         ServerLevel from = player.serverLevel();
-        int tc = Casting.sigilColor(from, StaffParts.Sigil.TRANSFER);
-        arcanum.core.Fx.send(from, arcanum.core.Fx.Kind.TELEPORT, player.position(), tc, 1f);
+        arcanum.core.Fx.sigil(from, StaffParts.Sigil.TRANSFER, arcanum.core.SigilArt.ACT, player.position(), Vec3.ZERO, 1f);
         BlockPos p = anchor.pos().above();
         player.teleportTo(target, p.getX() + 0.5, p.getY(), p.getZ() + 0.5, player.getYRot(), player.getXRot());
         player.resetFallDistance();
-        arcanum.core.Fx.send(target, arcanum.core.Fx.Kind.TELEPORT, new Vec3(p.getX() + 0.5, p.getY(), p.getZ() + 0.5), tc, 1f);
+        arcanum.core.Fx.sigil(target, StaffParts.Sigil.TRANSFER, arcanum.core.SigilArt.ACT, new Vec3(p.getX() + 0.5, p.getY(), p.getZ() + 0.5), new Vec3(1, 0, 0), 1f);
         if (!mods.contains(SigilMod.SILENCE)) target.playSound(null, p, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1f, 1f);
         return 1;
     }

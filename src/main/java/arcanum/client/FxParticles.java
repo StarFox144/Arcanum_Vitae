@@ -297,6 +297,20 @@ public final class FxParticles {
         public float getQuadSize(float partial) {
             return size0 * (1f + 1.2f * life(partial));
         }
+
+        /** Клуб, что зашёл в стену, светится как воздух рядом: внутри блока света нет, и он становился чёрным. */
+        @Override
+        public int getLightColor(float partial) {
+            var pos = net.minecraft.core.BlockPos.containing(x, y, z);
+            if (!level.hasChunkAt(pos) || !level.getBlockState(pos).isSolidRender(level, pos)) return super.getLightColor(partial);
+            int block = 0, sky = 0;
+            for (var side : net.minecraft.core.Direction.values()) {
+                int l = net.minecraft.client.renderer.LevelRenderer.getLightColor(level, pos.relative(side));
+                block = Math.max(block, l & 0xFFFF);
+                sky = Math.max(sky, l >>> 16);
+            }
+            return sky << 16 | block;
+        }
     }
 
     /**
@@ -675,7 +689,6 @@ public final class FxParticles {
         private final net.minecraft.world.phys.Vec3 origin, span;
         private final net.minecraft.client.renderer.texture.TextureAtlasSprite rock;
         private final org.joml.Vector3f axis;
-        private final int glow;
         /** Отладка: во столько раз медленнее падает. */
         static int hold = 1;
 
@@ -690,7 +703,6 @@ public final class FxParticles {
             rock = net.minecraft.client.Minecraft.getInstance().getBlockRenderer().getBlockModelShaper()
                     .getParticleIcon(net.minecraft.world.level.block.Blocks.MAGMA_BLOCK.defaultBlockState());
             axis = new org.joml.Vector3f(random.nextFloat() - 0.5f, 1f, random.nextFloat() - 0.5f).normalize();
-            glow = ((int) (c.getRed() * 255) << 16) | ((int) (c.getGreen() * 255) << 8) | (int) (c.getBlue() * 255);
             setBoundingBox(new net.minecraft.world.phys.AABB(origin, origin.add(span)).inflate(3));
         }
 
@@ -708,20 +720,10 @@ public final class FxParticles {
                 remove();
                 return;
             }
-            net.minecraft.world.phys.Vec3 p = at((float) age / lifetime), back = span.normalize().scale(-1);
+            net.minecraft.world.phys.Vec3 p = at((float) age / lifetime); // огонь, дым и угли рисует SigilFx (п. 4.131)
             x = p.x;
             y = p.y;
             z = p.z;
-            for (int i = 0; i < 3; i++) {
-                net.minecraft.world.phys.Vec3 j = p.add(WorldFx.jitter(random, 0.35));
-                level.addParticle(net.minecraft.core.particles.ParticleTypes.FLAME, j.x, j.y, j.z, back.x * 0.08, back.y * 0.08, back.z * 0.08);
-            }
-            net.minecraft.world.phys.Vec3 tail = p.add(back.scale(0.8));
-            level.addParticle(net.minecraft.core.particles.ParticleTypes.LARGE_SMOKE, tail.x, tail.y, tail.z, back.x * 0.05, 0.02, back.z * 0.05);
-            if (age % 2 == 0) level.addParticle(net.minecraft.core.particles.ParticleTypes.LAVA, p.x, p.y, p.z, 0, 0, 0);
-            MagicLight.glow(level, glow, p.x, p.y, p.z, 0, 0, 0, 2.6f);
-            MagicLight.glow(level, 0xFFE070, tail.x, tail.y, tail.z, back.x * 0.03, back.y * 0.03, back.z * 0.03, 1.8f);
-            WorldFx.spawn(level, arcanum.core.Reg.SPARK_FX.get(), 0xFFD070, p, back.scale(0.12).add(WorldFx.jitter(random, 0.08)), 1.3f);
         }
 
         @Override

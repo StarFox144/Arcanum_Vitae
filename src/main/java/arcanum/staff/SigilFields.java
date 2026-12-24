@@ -39,7 +39,7 @@ public final class SigilFields {
 
     @SubscribeEvent
     static void onLevelTick(LevelTickEvent.Post event) {
-        if (!(event.getLevel() instanceof ServerLevel level)) return;
+        if (!(event.getLevel() instanceof ServerLevel level) || !level.tickRateManager().runsNormally()) return; // /tick freeze держит и печати
         List<Field> list = FIELDS.get(level);
         if (list == null || list.isEmpty()) return;
         // новые действия, начатые во время тика, ждут следующего

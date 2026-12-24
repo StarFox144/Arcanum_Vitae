@@ -1,6 +1,7 @@
 package arcanum.staff;
 
 import arcanum.core.Fx;
+import arcanum.core.SigilArt;
 import arcanum.core.Reg;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -45,9 +46,6 @@ public final class UtilitySigils {
     public static final int BRIDGE_LENGTH = 16;
     public static final int BRIDGE_TICKS = 400;
 
-    /** Цвета: свежая зелень, золото жил, небо, эфир. */
-    public static final int GROWTH = 0x8EE05A, SENSE = 0xF0C860, LEVITATE = 0xD8E8FF, BRIDGE = 0x7FE0FF;
-
     // ---------- Цветение (тир 1) ----------
 
     /**
@@ -87,7 +85,7 @@ public final class UtilitySigils {
             player.displayClientMessage(Component.translatable("message.arcanum.growth_nothing"), true);
             return 0;
         }
-        Fx.send(level, Fx.Kind.GROWTH, Vec3.atBottomCenterOf(center.above()), GROWTH, r);
+        Fx.sigil(level, StaffParts.Sigil.GROWTH, SigilArt.ACT, Vec3.atBottomCenterOf(center.above()), Vec3.ZERO, r);
         if (!mods.contains(SigilMod.SILENCE)) {
             level.playSound(null, center, SoundEvents.BONE_MEAL_USE, SoundSource.PLAYERS, 1f, 0.9f);
             level.playSound(null, center, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1f, 1.16f);
@@ -117,7 +115,7 @@ public final class UtilitySigils {
         int max = ORE_MARKS + (mods.contains(SigilMod.WIDEN) ? 32 : 0);
         if (ores.size() > max) ores = new ArrayList<>(ores.subList(0, max));
         lastOreCount = ores.size();
-        Fx.send(level, Fx.Kind.SENSE, player.position(), SENSE, r);
+        Fx.sigil(level, StaffParts.Sigil.ORE_SENSE, SigilArt.ACT, player.position(), Vec3.ZERO, r);
         SigilFields.add(level, new Sense(player.position(), ores, Math.round(ORE_TICKS * power)));
         player.displayClientMessage(ores.isEmpty() ? Component.translatable("message.arcanum.ore_sense_none")
                 : Component.translatable("message.arcanum.ore_sense_found", ores.size()), true);
@@ -181,7 +179,7 @@ public final class UtilitySigils {
         player.addEffect(new MobEffectInstance(MobEffects.LEVITATION, 28, 0, false, false, true));
         player.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 28 + Math.round(90 * power), 0, false, false, true));
         player.resetFallDistance();
-        Fx.send(level, Fx.Kind.LEVITATE, player.position(), LEVITATE, 1f);
+        Fx.sigil(level, StaffParts.Sigil.LEVITATE, SigilArt.ACT, player.position(), new Vec3(player.getId(), 0, 0), 1f);
         Hover h = HOVERS.get(player.getUUID());
         if (h == null || h.done) {
             h = new Hover(player.getUUID());
@@ -192,7 +190,7 @@ public final class UtilitySigils {
         return 1;
     }
 
-    /** Ветер под ногами, пока Парение держат: каждые 3 тика — лёгкий отклик у ног. */
+    /** Ветер под ногами, пока Парение держат: каждые 8 тиков продлевает вихрь у клиентов. */
     static final class Hover implements SigilFields.Field {
         private final UUID caster;
         boolean done;
@@ -211,7 +209,7 @@ public final class UtilitySigils {
                 HOVERS.remove(caster, this);
                 return false;
             }
-            if (level.getGameTime() % 3 == 0) Fx.send(level, Fx.Kind.LEVITATE, p.position(), LEVITATE, 0.4f);
+            if (level.getGameTime() % 8 == 0) Fx.sigil(level, StaffParts.Sigil.LEVITATE, SigilArt.ACT, p.position(), new Vec3(p.getId(), 0, 0), 1f);
             return true;
         }
     }
@@ -286,7 +284,7 @@ public final class UtilitySigils {
                 if (!level.getBlockState(p).isAir()) continue;
                 level.setBlockAndUpdate(p, Reg.ETHER_BRIDGE.get().defaultBlockState());
                 EtherBridgeBlock.schedule(level, p, life);
-                Fx.send(level, Fx.Kind.BRIDGE, Vec3.atCenterOf(p), BRIDGE, 1f);
+                Fx.sigil(level, StaffParts.Sigil.ETHER_BRIDGE, SigilArt.ACT, Vec3.atCenterOf(p), Vec3.ZERO, 1f);
                 if (!silent && next % 2 == 0) {
                     level.playSound(null, p, SoundEvents.AMETHYST_BLOCK_PLACE, SoundSource.BLOCKS, 0.6f, 0.9f + Mth.clamp(next * 0.04f, 0f, 0.9f));
                 }

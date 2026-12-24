@@ -43,7 +43,7 @@ public final class WorldFx {
         ClientLevel level = mc.level;
         if (level == null || p.kind() < 0 || p.kind() >= Fx.Kind.values().length) return;
         played++;
-        DebugSpells.onFx(Fx.Kind.values()[p.kind()]);
+        if (p.kind() == Fx.Kind.SIGIL.ordinal()) DebugSpells.onSigil(p.color());
         lastPlayed = net.minecraft.Util.getMillis();
         Vec3 at = new Vec3(p.x(), p.y(), p.z()), dir = new Vec3(p.dx(), p.dy(), p.dz());
         int c = p.color();
@@ -52,26 +52,14 @@ public final class WorldFx {
         switch (Fx.Kind.values()[p.kind()]) {
             case CAST -> {
                 Vec3 d = dir.lengthSqr() < 1e-4 ? new Vec3(0, 1, 0) : dir.normalize();
-                for (int i = 0; i < 16 * s; i++) {
+                // п. 4.131: главное в выстреле — стихия печати (SigilFx.cast); цвет сердечника — только искры вокруг
+                for (int i = 0; i < 6 * s; i++) {
                     Vec3 v = d.scale(0.25 + r.nextDouble() * 0.3).add(jitter(r, 0.12));
-                    spawn(level, Reg.SPARK_FX.get(), i % 3 == 0 ? lighter(c) : c, at, v);
+                    spawn(level, Reg.SPARK_FX.get(), i % 3 == 0 ? lighter(c) : c, at, v, 0.7f);
                 }
-                for (int i = 0; i < 5; i++) {
-                    double a = Mth.TWO_PI * i / 5 + r.nextDouble() * 0.4;
-                    spawn(level, Reg.GLYPH_FX.get(), c, at.add(Math.cos(a) * 0.35, -0.1, Math.sin(a) * 0.35), new Vec3(0, 0.02, 0));
-                }
-                // вспышка у навершия: несколько крупных светлых искр почти на месте
-                for (int i = 0; i < 4; i++) spawn(level, Reg.SPARK_FX.get(), lighter(c), at, d.scale(0.03).add(jitter(r, 0.03)), 2f);
-                // п. 4.78: огоньки срываются с навершия вслед удару и кольцом вокруг него
-                for (int i = 0; i < 10; i++) {
+                for (int i = 0; i < 3; i++) { // п. 4.78: огоньки срываются с навершия вслед удару
                     Vec3 v = d.scale(0.08 + r.nextDouble() * 0.14).add(jitter(r, 0.05));
-                    MagicLight.glow(level, i % 3 == 0 ? 0xFFFFFF : c, at.x, at.y, at.z, v.x, v.y, v.z, 1.1f);
-                }
-                Vec3[] b = SpellFx.basis(d);
-                for (int i = 0; i < 8; i++) {
-                    double a = Mth.TWO_PI * i / 8;
-                    Vec3 o = b[0].scale(Math.cos(a) * 0.45).add(b[1].scale(Math.sin(a) * 0.45));
-                    MagicLight.glow(level, lighter(c), at.x + o.x, at.y + o.y, at.z + o.z, o.x * 0.06, o.y * 0.06, o.z * 0.06, 0.8f);
+                    MagicLight.glow(level, c, at.x, at.y, at.z, v.x, v.y, v.z, 0.6f);
                 }
             }
             case FIZZLE -> {
@@ -162,6 +150,7 @@ public final class WorldFx {
                 shake(at, 0.1f * s, 3, 6);
             }
             case STRIKE -> StrikeFx.impact(level, at, dir, c, s);
+            case SIGIL -> SigilFx.play(level, c, at, dir, s);
             case RITUAL -> {
                 spawn(level, Reg.RING_FX.get(), c, at.add(0, -0.45, 0), new Vec3(4.5, 0, 0));
                 for (int i = 0; i < 24; i++) {

@@ -153,7 +153,8 @@ public final class ClientSetup {
     static void onRenderers(EntityRenderersEvent.RegisterRenderers event) {
         DecorRenderer.register(event);
         event.registerEntityRenderer(Reg.AURA_NODE.get(), AuraNodeRenderer::new);
-        event.registerEntityRenderer(Reg.SPARK.get(), ctx -> new GlowRenderer<>(ctx, 0xFF8A3A, 0.55f));
+        event.registerEntityRenderer(Reg.SPARK.get(), SparkRenderer::new);
+        arcanum.staff.SparkProjectile.trail = SigilFx::sparkTrail;
         event.registerEntityRenderer(Reg.WISP.get(), ctx -> new GlowRenderer<>(ctx, 0xFFF0B0, 0.8f));
         // Порченые мобы — на GeckoLib (п. 4.54): окрасы, рога и размер по UUID, причуды, вздрагивание.
         event.registerEntityRenderer(Reg.CORRUPTED_BEAST.get(), ctx -> new BossGeoRenderer<arcanum.mob.CorruptedBeast>(ctx, "corrupted_beast",

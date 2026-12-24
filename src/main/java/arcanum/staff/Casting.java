@@ -161,48 +161,23 @@ public final class Casting {
     /** Отклик мира (п. 4.55): искры цвета сердечника летят по взгляду от навершия; осечка — серый пшик. */
     static void castFx(ServerPlayer player, ItemStack staff, boolean ok) {
         net.minecraft.world.phys.Vec3 look = player.getLookAngle();
-        net.minecraft.world.phys.Vec3 tip = player.getEyePosition().add(look.scale(0.9)).add(0, -0.3, 0);
         int color = ok ? StaffItem.coreColor(staff, player.level().registryAccess()) : 0x7A7A84;
-        arcanum.core.Fx.send(player.serverLevel(), ok ? arcanum.core.Fx.Kind.CAST : arcanum.core.Fx.Kind.FIZZLE, tip, look, color, 1f);
-        // п. 4.61: магический круг печати раскрывается перед навершием, цвета её эссенции, больше у старших печатей
+        arcanum.core.Fx.send(player.serverLevel(), ok ? arcanum.core.Fx.Kind.CAST : arcanum.core.Fx.Kind.FIZZLE, tip(player), look, color, 1f);
+        // п. 4.131: стихия печати срывается с навершия; у навершия, а не посреди взгляда — цель от первого лица видна
         Sigil sigil = StaffItem.data(staff).activeSigil();
-        if (ok && sigil != null) {
-            net.minecraft.world.phys.Vec3 right = look.cross(new net.minecraft.world.phys.Vec3(0, 1, 0));
-            right = right.lengthSqr() < 1e-4 ? new net.minecraft.world.phys.Vec3(1, 0, 0) : right.normalize();
-            int tint = sigilColor(player.serverLevel(), sigil);
-            // у навершия, а не посреди взгляда: от первого лица круг не закрывает цель
-            arcanum.core.Fx.circle(player.serverLevel(), player.getEyePosition().add(look.scale(1.15)).add(right.scale(0.38)).add(0, -0.35, 0),
-                    look, tint, circleRadius(sigil));
-            if (sigil.tier >= 2) {
-                arcanum.core.Fx.circle(player.serverLevel(), player.position().add(0, 0.05, 0), new net.minecraft.world.phys.Vec3(0, 1, 0),
-                        tint, sigil.tier == 2 ? 1.1f : 1.6f);
-            }
-        }
+        if (ok && sigil != null) arcanum.core.Fx.sigil(player.serverLevel(), sigil, arcanum.core.SigilArt.CAST, tip(player), look, 1f);
     }
 
-    /** Цвет печати — её эссенция; у Цепи молний — электрический голубой, у стихийных (п. 4.68) — своя стихия. */
-    public static int sigilColor(ServerLevel level, Sigil sigil) {
-        return switch (sigil) {
-            case CHAIN_LIGHTNING -> 0x9FD4FF;
-            case FROST_LANCE -> ElementSigils.FROST;
-            case MEND -> ElementSigils.LIFE;
-            case STONE_SPIKES -> ElementSigils.STONE;
-            case VORTEX -> ElementSigils.VOID;
-            case WIND_BLADES -> BattleSigils.BLADE;
-            case QUAKE -> BattleSigils.QUAKE;
-            case DRAIN -> BattleSigils.DRAIN;
-            case METEOR -> BattleSigils.METEOR;
-            case GROWTH -> UtilitySigils.GROWTH;
-            case ORE_SENSE -> UtilitySigils.SENSE;
-            case LEVITATE -> UtilitySigils.LEVITATE;
-            case ETHER_BRIDGE -> UtilitySigils.BRIDGE;
-            default -> arcanum.essence.Essences.color(level.registryAccess(), sigil.affinity);
-        };
+    /** Навершие посоха в правой руке: отсюда печати и бьют. */
+    static net.minecraft.world.phys.Vec3 tip(Player player) {
+        net.minecraft.world.phys.Vec3 look = player.getLookAngle(), right = look.cross(new net.minecraft.world.phys.Vec3(0, 1, 0));
+        right = right.lengthSqr() < 1e-4 ? new net.minecraft.world.phys.Vec3(1, 0, 0) : right.normalize();
+        return player.getEyePosition().add(look.scale(1.15)).add(right.scale(0.38)).add(0, -0.35, 0);
     }
 
-    /** Ступень печати (1 — Ученика, 2 — Адепта, 3 — Мастера) — радиус круга перед навершием. */
-    static float circleRadius(Sigil sigil) {
-        return sigil.tier <= 1 ? 0.45f : sigil.tier == 2 ? 0.6f : 0.75f;
+    /** Цвет печати — цвет её стихии (п. 4.131). */
+    public static int sigilColor(Sigil sigil) {
+        return arcanum.core.SigilArt.of(sigil.id).color;
     }
 
     /** Подсос из ауры (8.4): включён в конфиге и игрок прошёл гейт тира 1 «Порог адепта» (тир 2+). */
@@ -257,9 +232,9 @@ public final class Casting {
             }
         }
         boolean any = false;
-        // п. 4.74: от навершия к блоку бьёт тонкая трещина-разряд цвета Разлома
-        Vec3 look = player.getLookAngle(), tip = player.getEyePosition().add(look.scale(0.9)).add(0, -0.3, 0);
-        arcanum.core.Fx.send(level, arcanum.core.Fx.Kind.ARC, tip, hit.getLocation().subtract(tip), sigilColor(level, Sigil.RIFT), 0.6f);
+        // п. 4.74: от навершия к блоку бьёт трещина
+        Vec3 tip = tip(player);
+        arcanum.core.Fx.sigil(level, Sigil.RIFT, arcanum.core.SigilArt.SIDE, tip, hit.getLocation().subtract(tip), 1f);
         for (BlockPos p : targets) {
             BlockState state = level.getBlockState(p);
             if (!canRift(level, p, state, tool)) continue;
@@ -272,8 +247,7 @@ public final class Casting {
                 if (xp > 0) state.getBlock().popExperience(level, p, xp);
             }
             level.destroyBlock(p, false, player);
-            arcanum.core.Fx.send(level, arcanum.core.Fx.Kind.BLOCK, Vec3.atCenterOf(p), Vec3.atLowerCornerOf(hit.getDirection().getNormal()),
-                    sigilColor(level, Sigil.RIFT), 1f);
+            arcanum.core.Fx.sigil(level, Sigil.RIFT, arcanum.core.SigilArt.ACT, Vec3.atCenterOf(p), Vec3.atLowerCornerOf(hit.getDirection().getNormal()), 1f);
             any = true;
         }
         return any;
@@ -292,7 +266,7 @@ public final class Casting {
         Vec3 look = player.getLookAngle();
         // Расширение — на 2 блока дальше; Точность — узкий конус 25°, зато ещё на 3 дальше.
         double range = GUST_RANGE + (mods.contains(SigilMod.WIDEN) ? 2 : 0) + (mods.contains(SigilMod.PRECISION) ? 3 : 0);
-        double cone = Math.cos(Math.toRadians(mods.contains(SigilMod.PRECISION) ? 25 : 45));
+        double half = Math.toRadians(mods.contains(SigilMod.PRECISION) ? 25 : 45), cone = Math.cos(half);
         AABB box = player.getBoundingBox().inflate(range);
         for (Entity e : level.getEntities(player, box, e -> e instanceof LivingEntity && e.isAlive())) {
             Vec3 to = e.position().add(0, e.getBbHeight() / 2, 0).subtract(eye);
@@ -310,7 +284,7 @@ public final class Casting {
             if (level.getBlockState(p).is(BlockTags.FIRE)) level.removeBlock(p, false);
         }
         player.clearFire();
-        arcanum.core.Fx.send(level, arcanum.core.Fx.Kind.GUST, eye.add(0, -0.25, 0), look, sigilColor(level, Sigil.GUST), 1f);
+        arcanum.core.Fx.sigil(level, Sigil.GUST, arcanum.core.SigilArt.ACT, eye.add(0, -0.25, 0), look.scale(range), (float) Math.tan(half));
         if (!mods.contains(SigilMod.SILENCE)) level.playSound(null, player.blockPosition(), SoundEvents.BREEZE_SHOOT, SoundSource.PLAYERS, 0.8f, 1.2f);
         return true;
     }
@@ -324,7 +298,7 @@ public final class Casting {
         if (!level.getBlockState(pos).isAir()) return false;
         WispLight wisp = WispLight.create(level, pos.getX() + 0.5, pos.getY() + 0.3, pos.getZ() + 0.5, power);
         level.addFreshEntity(wisp);
-        arcanum.core.Fx.send(level, arcanum.core.Fx.Kind.BLOOM, new Vec3(pos.getX() + 0.5, pos.getY() + 0.3, pos.getZ() + 0.5), sigilColor(level, Sigil.LANTERN), 1f);
+        arcanum.core.Fx.sigil(level, Sigil.LANTERN, arcanum.core.SigilArt.ACT, wisp.position().add(0, wisp.getBbHeight() / 2, 0), Vec3.ZERO, 1f);
         if (!mods.contains(SigilMod.SILENCE)) level.playSound(null, pos, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.8f, 1.18f);
         return true;
     }

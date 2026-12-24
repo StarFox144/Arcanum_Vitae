@@ -42,7 +42,7 @@ public final class ServerEvents {
         event.setCanceled(true);
         var proj = event.getProjectile();
         if (proj.level() instanceof net.minecraft.server.level.ServerLevel level) {
-            level.sendParticles(arcanum.core.Reg.ESSENCE_PARTICLE.get(), proj.getX(), proj.getY(), proj.getZ(), 6, 0.1, 0.1, 0.1, 0.05);
+            Fx.sigil(level, arcanum.staff.StaffParts.Sigil.WARD, SigilArt.SIDE, proj.position(), new net.minecraft.world.phys.Vec3(p.getId(), 0, 0), 1f);
             level.playSound(null, proj.blockPosition(), Reg.sfx("fx.clang"), net.minecraft.sounds.SoundSource.PLAYERS, 0.8f, 1.13f);
         }
         proj.discard();

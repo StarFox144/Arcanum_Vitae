@@ -15177,11 +15177,13 @@ def main():
     separate_all_models()
     import GenItems
     import GenPixelGear
+    import GenSigilFx
     import GenStrikeFx
     import GenUi
     OWNED.extend(GenUi.write())  # окна, HUD, знаки и частицы (п. 4.119)
     OWNED.extend(GenItems.write())  # значки предметов без 3D-модели (п. 4.117)
     OWNED.extend(GenStrikeFx.write())  # следы, вспышки и осколки ударов (п. 4.130)
+    OWNED.extend(GenSigilFx.write())  # эффекты печатей (п. 4.131)
     OWNED.extend(GenPixelGear.write())  # оружие и инструменты: спрайт, модель, свет, движение (п. 4.122)
     # Заглушки, которые новым моделям не нужны: удаляются, и GenAssets их больше не пишет.
     for name in RETIRED:

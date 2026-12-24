@@ -16,6 +16,9 @@ public class SparkProjectile extends ThrowableProjectile {
     public static final float DAMAGE = 4f;
     private static final int LIFETIME = 60;
 
+    /** Огненный след рисует клиент (п. 4.131): SigilFx.sparkTrail, ставит ClientSetup. */
+    public static java.util.function.Consumer<SparkProjectile> trail = e -> {};
+
     private float damage = DAMAGE;
     /** Расширение: брызги 50 % урона в 1.5 блока. Тишина: урон без виновника — цель не злится на игрока. */
     private boolean splash;
@@ -48,21 +51,7 @@ public class SparkProjectile extends ThrowableProjectile {
     public void tick() {
         super.tick();
         if (level().isClientSide) {
-            // п. 4.61: пылающий шлейф — крупные огненные искры, светлое ядро, дымок
-            var spark = arcanum.core.Reg.SPARK_FX.get();
-            for (int i = 0; i < 3; i++) {
-                int c = i == 0 ? 0xFFF0B0 : 0xFF7A30;
-                level().addParticle(net.minecraft.core.particles.ColorParticleOption.create(spark, (i == 0 ? 0xC0 : 0xA0) << 24 | c),
-                        true, getX() + (random.nextDouble() - 0.5) * 0.15, getY() + 0.1 + (random.nextDouble() - 0.5) * 0.15,
-                        getZ() + (random.nextDouble() - 0.5) * 0.15, (random.nextDouble() - 0.5) * 0.04, 0.02, (random.nextDouble() - 0.5) * 0.04);
-            }
-            // п. 4.74: живое пламя по следу — видно, что летит огонь
-            level().addParticle(net.minecraft.core.particles.ParticleTypes.FLAME, true, getX(), getY() + 0.1, getZ(),
-                    (random.nextDouble() - 0.5) * 0.02, 0.01, (random.nextDouble() - 0.5) * 0.02);
-            if (random.nextBoolean()) level().addParticle(net.minecraft.core.particles.ParticleTypes.SMALL_FLAME, true,
-                    getX() - getDeltaMovement().x * 0.5, getY() + 0.1 - getDeltaMovement().y * 0.5, getZ() - getDeltaMovement().z * 0.5, 0, 0.02, 0);
-            if (tickCount % 3 == 0) level().addParticle(net.minecraft.core.particles.ColorParticleOption.create(
-                    arcanum.core.Reg.PUFF_FX.get(), 0x60000000 | 0x4A3A34), true, getX(), getY() + 0.1, getZ(), 0, 0.01, 0);
+            trail.accept(this);
         } else if (tickCount > LIFETIME) {
             discard();
         }
@@ -88,9 +77,15 @@ public class SparkProjectile extends ThrowableProjectile {
     protected void onHit(net.minecraft.world.phys.HitResult result) {
         super.onHit(result);
         if (!level().isClientSide) {
-            // п. 4.74: огненный взрыв — пламя, лава, дым; с Расширением — взрыв
-            arcanum.core.Fx.send((net.minecraft.server.level.ServerLevel) level(), arcanum.core.Fx.Kind.FIREBURST, position(),
-                    0xFF7A30, splash ? 1.4f : 1f);
+            // п. 4.131: взрыв там, где искра коснулась; на полу и стене остаётся подпалина
+            var at = result.getLocation();
+            var face = net.minecraft.world.phys.Vec3.ZERO;
+            if (result instanceof net.minecraft.world.phys.BlockHitResult b) face = net.minecraft.world.phys.Vec3.atLowerCornerOf(b.getDirection().getNormal());
+            else if (result instanceof EntityHitResult e) {
+                var box = e.getEntity().getBoundingBox();
+                at = box.clip(position(), box.getCenter()).orElse(position());
+            }
+            arcanum.core.Fx.sigil((net.minecraft.server.level.ServerLevel) level(), StaffParts.Sigil.SPARK, arcanum.core.SigilArt.ACT, at, face, splash ? 1.4f : 1f);
             discard();
         }
     }

@@ -231,7 +231,7 @@
         },
         "**Chain Lightning** (10) — lightning jumps across five targets. **Raise** (1/block) — a pillar of the off-hand block. **Transfer** (30) — to your Travel Anchor, from any dimension. **Vortex** (14) — pulls foes and loot to a point for 4 seconds, then collapses. **Starfall** (18) — a burning stone falls from the sky onto the targeted point: up to 10 damage and fire.",
         {
-          "tip": "Area sigils never touch players or other people's pets. Near a Silent node, sigils fall silent."
+          "tip": "The drawing on the ground shows how far a sigil really reaches. Area sigils never touch players or other people's pets. Near a Silent node, sigils fall silent."
         }
       ]
     },

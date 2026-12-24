@@ -1,6 +1,7 @@
 package arcanum.staff;
 
 import arcanum.core.Fx;
+import arcanum.core.SigilArt;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -61,9 +62,6 @@ public final class BattleSigils {
     public static final float METEOR_DAMAGE = 10f;
     public static final double METEOR_RADIUS = 4.5;
 
-    /** Цвета: ветер-клинок, земля, кровь, пламя падающей звезды. */
-    public static final int BLADE = 0xC8F8E4, QUAKE = 0xD8A060, DRAIN = 0xD02840, METEOR = 0xFF8A2A;
-
     // ---------- Клинки ветра (тир 2) ----------
 
     /**
@@ -86,7 +84,7 @@ public final class BattleSigils {
             double len = hit.getType() == HitResult.Type.BLOCK ? start.distanceTo(hit.getLocation()) : range;
             dirs.add(d);
             lens.add(len);
-            Fx.send(level, Fx.Kind.BLADE, start, d.scale(len), BLADE, i == (count - 1) / 2 ? 1.15f : 0.95f);
+            Fx.sigil(level, StaffParts.Sigil.WIND_BLADES, SigilArt.ACT, start, d.scale(len), i == (count - 1) / 2 ? 1.15f : 0.95f);
         }
         SigilFields.add(level, new Blades(player.getUUID(), start, dirs, lens, BLADE_DAMAGE * power, mods));
         if (!mods.contains(SigilMod.SILENCE)) {
@@ -133,7 +131,7 @@ public final class BattleSigils {
                     hit.add(e);
                     e.hurt(src, damage);
                     e.knockback(0.45, -d.x, -d.z);
-                    Fx.send(level, Fx.Kind.BURST, e.getBoundingBox().getCenter(), BLADE, 0.45f);
+                    Fx.sigil(level, StaffParts.Sigil.WIND_BLADES, SigilArt.SIDE, e.getBoundingBox().getCenter(), Vec3.ZERO, 1f);
                     if (!mods.contains(SigilMod.SILENCE)) level.playSound(null, e.blockPosition(), SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.PLAYERS, 0.7f, 1.13f);
                 }
                 if (owner instanceof Player p) cutPlants(level, p, a, b);
@@ -201,14 +199,13 @@ public final class BattleSigils {
             if (t < 0) return true;
             Entity owner = level.getPlayerByUUID(caster);
             if (t == 0) {
-                Fx.send(level, Fx.Kind.QUAKE, center, Vec3.ZERO, QUAKE, (float) radius);
+                Fx.sigil(level, StaffParts.Sigil.QUAKE, SigilArt.ACT, center, Vec3.ZERO, (float) radius); // вал пыли клиент ведёт сам
                 if (!mods.contains(SigilMod.SILENCE)) {
                     level.playSound(null, BlockPos.containing(center), SoundEvents.MACE_SMASH_GROUND_HEAVY, SoundSource.PLAYERS, 1.2f, 0.7f);
                     level.playSound(null, BlockPos.containing(center), arcanum.core.Reg.sfx("fx.blast"), SoundSource.PLAYERS, 0.5f, 0.75f);
                 }
             }
             double r0 = t * QUAKE_STEP, r1 = Math.min(radius, (t + 1) * QUAKE_STEP);
-            if (t % 2 == 1) Fx.send(level, Fx.Kind.QUAKE, center, new Vec3(r1, 0, 0), QUAKE, (float) radius);
             DamageSource src = ElementSigils.source(level, owner, mods);
             for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(r1 + 0.6, 2.5, r1 + 0.6),
                     e -> ElementSigils.foe(owner, e) && !hit.contains(e))) {
@@ -239,6 +236,8 @@ public final class BattleSigils {
                 BlockState floor = level.getBlockState(cell.below());
                 if (floor.getRenderShape() != RenderShape.MODEL || !floor.isCollisionShapeFullBlock(level, cell.below())
                         || floor.hasBlockEntity() || level.random.nextFloat() < 0.25f) continue;
+                // дёрн у копии — без цвета биома, пятнами другой зелени; вывороченная земля и понятнее, и в тон трещинам
+                if (floor.is(net.minecraft.world.level.block.Blocks.GRASS_BLOCK)) floor = net.minecraft.world.level.block.Blocks.DIRT.defaultBlockState();
                 level.addFreshEntity(new Ripple(level, cell.below(), floor, 0.3f + level.random.nextFloat() * 0.25f));
                 ripples++;
             }
@@ -255,10 +254,10 @@ public final class BattleSigils {
 
         Ripple(ServerLevel level, BlockPos pos, BlockState state, float lift) {
             super(EntityType.BLOCK_DISPLAY, level);
-            setPos(pos.getX(), pos.getY(), pos.getZ());
+            setPos(pos.getX(), pos.getY() + 1, pos.getZ()); // стоит в клетке над блоком: изнутри камня свет — ноль, копия была бы чёрной
             setBlockState(state);
             rest = at(0f);
-            up = new com.mojang.math.Transformation(new Vector3f(0.02f, lift, 0.02f), new Quaternionf()
+            up = new com.mojang.math.Transformation(new Vector3f(0.02f, lift - 1, 0.02f), new Quaternionf()
                     .rotateY((level.random.nextFloat() - 0.5f) * 0.3f).rotateX((level.random.nextFloat() - 0.5f) * 0.25f),
                     new Vector3f(0.96f, 0.96f, 0.96f), null);
             setTransformation(rest);
@@ -266,7 +265,7 @@ public final class BattleSigils {
         }
 
         private static com.mojang.math.Transformation at(float y) {
-            return new com.mojang.math.Transformation(new Vector3f(0.02f, y, 0.02f), new Quaternionf(), new Vector3f(0.96f, 0.96f, 0.96f), null);
+            return new com.mojang.math.Transformation(new Vector3f(0.02f, y - 1, 0.02f), new Quaternionf(), new Vector3f(0.96f, 0.96f, 0.96f), null);
         }
 
         @Override
@@ -343,12 +342,13 @@ public final class BattleSigils {
         return 1;
     }
 
-    /** Луч Иссушения между применениями: пока ПКМ держат и цель жива — каждые 2 тика поток от цели к навершию. */
+    /** Луч Иссушения между применениями: пока ПКМ держат и цель жива — поток от цели к навершию. */
     static final class Drain implements SigilFields.Field {
         private final UUID caster;
         List<LivingEntity> targets = List.of();
         long until;
         boolean done;
+        private int tick;
 
         Drain(UUID caster) {
             this.caster = caster;
@@ -364,13 +364,10 @@ public final class BattleSigils {
                 DRAINS.remove(caster, this);
                 return false;
             }
-            if (level.getGameTime() % 2 == 0) {
-                Vec3 look = p.getLookAngle();
-                Vec3 tip = p.getEyePosition().add(look.scale(1.1)).add(look.cross(new Vec3(0, 1, 0)).normalize().scale(0.3)).add(0, -0.3, 0);
+            if (tick++ % 5 == 0) { // поток клиент ведёт сам, от существа к существу; пакет его продлевает
                 for (LivingEntity e : targets) {
                     if (!e.isAlive() || e.distanceTo(p) > DRAIN_RANGE * 2) continue;
-                    Vec3 at = e.getBoundingBox().getCenter();
-                    Fx.send(level, Fx.Kind.DRAIN, at, tip.subtract(at), DRAIN, e == targets.get(0) ? 1f : 0.6f);
+                    Fx.sigil(level, StaffParts.Sigil.DRAIN, SigilArt.ACT, e.getBoundingBox().getCenter(), new Vec3(p.getId(), e.getId(), 0), e == targets.get(0) ? 1f : 0.6f);
                 }
             }
             return true;
@@ -411,8 +408,7 @@ public final class BattleSigils {
         flat = flat.lengthSqr() < 1e-4 ? new Vec3(0, 0, 1) : flat.normalize();
         Vec3 start = impact.add(flat.yRot((float) Math.toRadians(20)).scale(10)).add(0, 18, 0); // из-за цели: виден в небе
         double radius = METEOR_RADIUS + (mods.contains(SigilMod.WIDEN) ? 2 : 0);
-        Fx.circle(level, impact.add(0, 0.08, 0), new Vec3(0, 1, 0), METEOR, (float) radius);
-        Fx.send(level, Fx.Kind.METEOR, start, impact.subtract(start), METEOR, (float) radius);
+        Fx.sigil(level, StaffParts.Sigil.METEOR, SigilArt.ACT, impact, start.subtract(impact), (float) radius);
         SigilFields.add(level, new Meteor(player.getUUID(), impact, radius, METEOR_DAMAGE * power, mods));
         if (!mods.contains(SigilMod.SILENCE)) {
             level.playSound(null, player.blockPosition(), SoundEvents.FIRECHARGE_USE, SoundSource.PLAYERS, 1f, 0.6f);
@@ -421,7 +417,7 @@ public final class BattleSigils {
         return 1;
     }
 
-    /** Камень в полёте: каждые 8 тиков круг на месте удара вспыхивает снова; на METEOR_FALL — удар. */
+    /** Камень в полёте; на METEOR_FALL — удар. Метку на земле и сам полёт рисует клиент. */
     static final class Meteor implements SigilFields.Field {
         private final UUID caster;
         private final Vec3 impact;
@@ -441,10 +437,7 @@ public final class BattleSigils {
         @Override
         public boolean tick(ServerLevel level) {
             tick++;
-            if (tick < METEOR_FALL) {
-                if (tick % 8 == 0) Fx.circle(level, impact.add(0, 0.08, 0), new Vec3(0, 1, 0), METEOR, (float) (radius * (0.7 + 0.1 * tick / 8)));
-                return true;
-            }
+            if (tick < METEOR_FALL) return true;
             strike(level, level.getPlayerByUUID(caster));
             return false;
         }
@@ -463,7 +456,7 @@ public final class BattleSigils {
                 e.setDeltaMovement(e.getDeltaMovement().add(out));
                 e.hurtMarked = true;
             }
-            Fx.send(level, Fx.Kind.IMPACT, impact, METEOR, (float) radius);
+            Fx.sigil(level, StaffParts.Sigil.METEOR, SigilArt.END, impact, Vec3.ZERO, (float) radius);
             if (!mods.contains(SigilMod.SILENCE)) {
                 BlockPos at = BlockPos.containing(impact);
                 level.playSound(null, at, arcanum.core.Reg.sfx("fx.blast"), SoundSource.PLAYERS, 1.6f, 0.75f);
