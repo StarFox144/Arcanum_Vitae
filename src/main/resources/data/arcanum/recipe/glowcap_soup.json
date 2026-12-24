@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "minecraft:bowl"
+    },
+    {
+      "item": "arcanum:glowcap"
+    },
+    {
+      "item": "arcanum:glowcap"
+    },
+    {
+      "item": "minecraft:sugar"
+    }
+  ],
+  "result": {
+    "id": "arcanum:glowcap_soup",
+    "count": 1
+  }
+}

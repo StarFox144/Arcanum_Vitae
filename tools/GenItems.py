@@ -1674,6 +1674,332 @@ def path_rune_sign():
     return im
 
 
+# ---------- настои, колбы и кухня (п. 4.126) ----------
+
+BREWS = {
+    "stoneskin": (0x3A2A1A, 0x6E5638, 0x9A7E58, 0xC2A67C, 0xE2CDA6, 0xFFF6DE),
+    "phoenix": (0x5E0A04, 0xB42A08, 0xF0601A, 0xFF9A30, 0xFFD062, 0xFFF8C8),
+    "stormblood": (0x0C1E5A, 0x1E46A8, 0x3C80E0, 0x74B8FF, 0xB4E2FF, 0xFFFFFF),
+    "ether_tide": (0x04403E, 0x0C7A70, 0x1EB49C, 0x5CE4C4, 0xAAFBE2, 0xFFFFFF),
+    "truesight": (0x2A1058, 0x5426A0, 0x8650D8, 0xB488F8, 0xDCC0FF, 0xFFFFFF),
+    "honeyward": (0x6A2C02, 0xB05A06, 0xE48C14, 0xFFB62E, 0xFFDA70, 0xFFF8CC),
+    "bounce": (0x0E4A14, 0x227E22, 0x48B036, 0x86E05A, 0xC0F898, 0xF6FFE0),
+    "umbral": (0x0A0618, 0x1C1238, 0x32225E, 0x523C90, 0x8468C8, 0xD8C8FF),
+}
+BREW_GLASS = (0x2E4656, 0x688A9C, 0x9CBCCA, 0xC4DCE6, 0xE4F4F8, 0xFFFFFF)
+
+
+def brew_glass(kind, level=0.5, extra=None, dark=False):
+    """Склянка с настоем: ниже level — жидкость, у поверхности светлый мениск; extra(q, v) правит яркость жидкости."""
+    def fn(q, v, n):
+        low, line = q[:, 1] < level, np.abs(q[:, 1] - level) < 0.26
+        inside = v + 0.06 + 0.1 * np.clip((q[:, 1] - level + 5) / 5, 0, 1)
+        if extra:
+            inside = extra(q, inside)
+        return np.where(line, 0.9, np.where(low, inside, v * 0.8 + 0.2)), np.where(low | line, 1, 0)
+    glass = (0x1C1A2E, 0x4A4668, 0x7E7AA0, 0xAEAACC, 0xD8D6EC, 0xFFFFFF) if dark else BREW_GLASS
+    return Mat(glass, ramp(*BREWS[kind]), spec=0.9, gloss=22, trans=0.4, fn=fn, amb=0.26)
+
+
+def cork(y, r=1.25, h=1.0):
+    return O(lathe([(y, r * 0.85), (y + 0.6 * h, r), (y + 1.7 * h, r * 1.12), (y + 2.0 * h, r * 0.9)], 0.8), Mat(CORK, spec=0.05))
+
+
+def neck_ring(y, r, mat, w=0.42):
+    return O(torus_y(r, w), mat, (0, y, 0))
+
+
+@icon("elixir_stoneskin", shiny=True)
+def elixir_stoneskin():
+    """Каменная кожа: приземистый гранёный флакон, оправленный в тёсаный камень, на дне песок."""
+    def sand(q, v):
+        return np.where(q[:, 1] < -3.2, 0.3 + 0.3 * grain(q, 0.6, 4), v)
+    body = hull([((math.cos(math.radians(a)), 0, math.sin(math.radians(a))), 4.7) for a in range(0, 360, 60)]
+                + [((math.cos(math.radians(a)), 0.9, math.sin(math.radians(a))), 4.4) for a in range(0, 360, 60)] + [((0, -1, 0), 5.0), ((0, 1, 0), 3.0)])
+    stone = Mat(STONE, spec=0.12, fn=lambda q, v, n: v + 0.14 * (grain(q, 0.8, 2) - 0.5))
+    foot = lumpy(cyl(5.3, 1.0, 0.4), 0.28, 0.9, 1.0)
+    collar = lumpy(cyl(2.5, 0.7, 0.3), 0.18, 1.2, 3.0)
+    pose = (14, 18, 0)
+    return dict(objs=[O(body, brew_glass("stoneskin", 1.0, sand), (0, -1.4, 0), pose), O(foot, stone, (0, -6.2, 1.1), pose), O(cyl(1.7, 1.7, 0.1), brew_glass("stoneskin", -9), (0, 2.6, -0.4), pose),
+                      O(collar, stone, (0, 2.3, -0.4), pose), cork(4.0, 1.5)])
+
+
+@icon("elixir_phoenix", shiny=True)
+def elixir_phoenix():
+    """Искра Феникса: капля-пламя, внутри огонь от красного к золоту, пробка — золотой язык пламени."""
+    def fire(q, v):
+        return 0.25 + 0.075 * (q[:, 1] + 6) + 0.22 * wave(q, 0.55, 2.0) + 0.35 * (v - 0.3)
+    flask = melt(1.4, at(sphere(4.6), (0, -2.0, 0)), at(ell(2.6, 3.4, 2.6), (0.5, 1.8, 0)), at(cyl(1.1, 1.6, 0.1), (0.5, 4.6, 0)))
+    gold = Mat(GOLD, metal=True, spec=0.5)
+    flame = melt(0.5, at(ell(1.5, 1.7, 1.2), (0.5, 7.2, 0)), at(ell(0.75, 1.7, 0.7), (1.2, 8.8, 0), (0, 0, -18)), at(ell(0.55, 1.1, 0.6), (-0.5, 8.2, 0), (0, 0, 16)))
+    wing = lambda s: tube([(s * 1.6, -5.6, 3.0), (s * 3.6, -4.4, 2.8), (s * 4.7, -2.4, 1.6), (s * 4.9, -0.2, 0.6)], 0.55, 0.28)
+    return dict(objs=[O(flask, brew_glass("phoenix", 2.6, fire)), O(flame, Mat(BREWS["phoenix"], glow=0.55, spec=0.3)), neck_ring(5.4, 1.35, gold), O(union(wing(-1), wing(1)), gold)])
+
+
+@icon("elixir_stormblood", shiny=True)
+def elixir_stormblood():
+    """Громовая жила: гранёный кристалл-флакон, сквозь жидкость ломаная молния."""
+    bolt = np.array([(-1.4, 4.0), (0.9, 1.3), (-0.8, 0.4), (1.2, -3.2), (0.1, -6.4)])
+
+    def zap(q, v):
+        d = np.full(len(q), 9.0)
+        for a, b in zip(bolt, bolt[1:]):
+            e, p = b - a, q[:, :2] - a
+            t = np.clip((p @ e) / (e @ e), 0, 1)
+            d = np.minimum(d, ln(p - t[:, None] * e))
+        return np.where(d < 0.42, 1.0, np.where(d < 1.0, v * 0.7 + 0.32, v * 0.75))
+    ring = [(math.cos(math.radians(a)), math.sin(math.radians(a))) for a in range(12, 372, 60)]
+    gem = hull([((c, 0.62, z), 4.25) for c, z in ring] + [((c, -1.1, z), 3.4) for c, z in ring] + [((c, 0, z), 4.75) for c, z in ring] + [((0, -1, 0), 4.3)])
+    body = union(at(gem, (0, -1.6, 0)), at(cyl(1.4, 1.6, 0.1), (0, 4.4, 0)))
+    steel = Mat(STEEL, metal=True, spec=0.5)
+    return dict(objs=[O(body, brew_glass("stormblood", 2.6, zap)), neck_ring(4.3, 1.55, steel, 0.5), cork(6.0, 1.3)])
+
+
+@icon("elixir_ether_tide", shiny=True)
+def elixir_ether_tide():
+    """Эфирный прилив: шар-раковина, внутри закручена волна с гребнем."""
+    def tide(q, v):
+        r, a = np.hypot(q[:, 0], q[:, 1] + 1.6), np.arctan2(q[:, 1] + 1.6, q[:, 0])
+        w = (a / (2 * np.pi) + r * 0.21) % 1
+        return np.where(np.abs(w - 0.5) < 0.1, 0.8, np.where(np.abs(w - 0.36) < 0.09, 0.4, 0.5 + 0.35 * (v - 0.4)))
+    flask = melt(0.9, at(ell(5.0, 4.8, 4.0), (0, -1.6, 0)), at(cyl(1.2, 2.2, 0.1), (0, 3.9, 0)))
+    silver = Mat(SILVER, metal=True, spec=0.5)
+    curl = tube([(5.2, -4.4, 0.5), (6.2, -1.8, 0.5), (5.8, 0.8, 0.5), (4.4, 2.0, 0.6), (3.5, 1.2, 0.8), (4.0, 0.4, 1.0)], 0.6, 0.35)
+    return dict(objs=[O(flask, brew_glass("ether_tide", 1.6, tide)), O(curl, silver), neck_ring(4.4, 1.45, silver), cork(5.6, 1.3), O(cyl(2.6, 0.5, 0.3), silver, (0, -6.3, 0.4))])
+
+
+@icon("elixir_truesight", shiny=True)
+def elixir_truesight():
+    """Око сумерек: высокая гранёная призма, внутри тает свет, пробка — аметистовая звезда."""
+    def dawn(q, v):
+        return np.clip(0.95 - np.abs(q[:, 1] + 1.0) * 0.13, 0.2, 1) * 0.75 + 0.3 * (v - 0.25)
+    ring = [(math.cos(math.radians(a)), math.sin(math.radians(a))) for a in range(22, 382, 45)]
+    body = union(hull([((c, 0, z), 3.4) for c, z in ring] + [((c, 0.9, z), 3.3) for c, z in ring] + [((0, -1, 0), 6.6)]), at(cyl(1.35, 1.3, 0.1), (0, 3.9, 0)))
+    gem = lambda r: hull([((math.cos(math.radians(a)), math.sin(math.radians(a)), 0.55), r) for a in range(0, 360, 72)] + [((math.cos(math.radians(a)), math.sin(math.radians(a)), -0.55), r) for a in range(0, 360, 72)])
+    gold = Mat(GOLD, metal=True, spec=0.5)
+    return dict(objs=[O(body, brew_glass("truesight", 0.6, dawn)), O(cyl(3.7, 0.7, 0.3), gold, (0, -6.6, 0)), neck_ring(3.7, 1.5, gold, 0.5), O(cyl(1.7, 0.45, 0.2), gold, (0, 5.0, 0)),
+                      O(gem(1.75), Mat(VIOLET, spec=0.9, gloss=12, glow=0.35), (0, 6.7, 0), (0, 0, 18))])
+
+
+@icon("elixir_honeyward", shiny=True)
+def elixir_honeyward():
+    """Медовый покров: шестигранная баночка, полотняная крышка под бечёвкой, капля мёда на боку."""
+    six = [(math.cos(math.radians(a)), 0, math.sin(math.radians(a))) for a in range(30, 390, 60)]
+    body = hull([(p, 4.5) for p in six] + [((p[0], 1.1, p[2]), 5.1) for p in six] + [((p[0], -1.1, p[2]), 5.1) for p in six] + [((0, 1, 0), 4.4), ((0, -1, 0), 4.6)])
+    cloth = Mat((0x5E2A10, 0x9A4A1C, 0xC87434, 0xE8A05C, 0xF8C88C, 0xFFECC8), spec=0.08, fn=lambda q, v, n: v + 0.12 * np.sin(np.arctan2(q[:, 2], q[:, 0]) * 11))
+    lid = lathe([(-1.6, 5.0), (-0.9, 4.2), (-0.3, 3.7), (0.4, 3.9), (1.3, 3.3), (1.8, 1.2)], 0.6)
+    drip = melt(0.7, at(ell(0.8, 1.6, 0.7), (1.6, 1.0, 4.6)), at(sphere(0.95), (1.6, -1.0, 4.7)))
+    pose = (12, 14, 0)
+    return dict(objs=[O(body, brew_glass("honeyward", 2.4), (0, -2.2, 0), pose), O(lid, cloth, (0, 4.0, -0.4), pose), O(torus_y(3.75, 0.42), Mat(LINEN), (0, 3.7, -0.4), pose), O(drip, Mat(BREWS["honeyward"], spec=0.9, gloss=14, trans=0.3), (0, 0.4, 0), pose)])
+
+
+@icon("elixir_bounce", shiny=True)
+def elixir_bounce():
+    """Прыгучий студень: флакон из двух шаров, внутри студень с пузырями."""
+    bub = [(-1.4, -4.2, 0.95), (1.6, -2.8, 0.7), (-0.2, -1.6, 0.5), (0.7, 2.0, 0.6), (-0.9, 3.0, 0.42)]
+
+    def jelly(q, v):
+        for x, y, r in bub:
+            d = np.hypot(q[:, 0] - x, q[:, 1] - y)
+            v = np.where(np.abs(d - r) < 0.24, 0.95, np.where(d < r, v + 0.12, v))
+        return v
+    flask = melt(1.0, at(ell(4.7, 4.1, 4.4), (0, -3.0, 0)), at(sphere(3.0), (0, 2.6, 0)), at(cyl(1.1, 1.5, 0.1), (0, 5.6, 0)))
+    leaf = Mat(LEAF, spec=0.2)
+    return dict(objs=[O(flask, brew_glass("bounce", 3.6, jelly)), O(torus_y(2.35, 0.5), leaf, (0, 0.6, 0)), O(ell(1.7, 0.75, 0.5), leaf, (2.6, 0.3, 1.8), (10, 20, -28)), cork(6.8, 1.2)])
+
+
+@icon("elixir_umbral", shiny=True)
+def elixir_umbral():
+    """Сумеречный плащ: флакон-полумесяц тёмного стекла, внутри ночь и редкие звёзды."""
+    def night(q, v):
+        return np.where(grain(q + 40, 0.72, 9) > 0.955, 1.0, v * 0.75 + 0.03 * (q[:, 1] + 6))
+    moon = cut(at(ell(5.6, 5.6, 2.7), (0, -1.4, 0)), at(sphere(4.3), (3.5, 0.9, 0)))
+    flask = melt(0.6, moon, at(cyl(1.05, 2.0, 0.1), (-1.6, 4.9, 0)))
+    silver = Mat(SILVER, metal=True, spec=0.5)
+    chain = tube([(-1.6, 5.4, 1.2), (0.8, 4.6, 1.5), (2.6, 2.9, 1.4), (3.3, 1.2, 1.2)], 0.24)
+    return dict(objs=[O(flask, brew_glass("umbral", 3.4, night, dark=True)), neck_ring(5.4, 1.3, silver), O(cap((-1.6, 6.8, 0), (-1.6, 8.2, 0), 1.15, 0.7), Mat(VIOLET, spec=0.7)), O(chain, silver), O(hull([((1, 1, 0.8), 0.75), ((-1, 1, 0.8), 0.75), ((1, -1, 0.8), 0.75), ((-1, -1, 0.8), 0.75), ((0, 0, -1), 0.6)]), Mat(SILVER, glow=0.6), (3.4, 0.2, 1.4))])
+
+
+FLASK_LIQUID = {
+    "stoneskin": lambda q, v: np.where(q[:, 1] < -4.0 + 0.5 * np.sin(q[:, 0] * 1.4), 0.25 + 0.35 * grain(q, 0.62, 4), v),
+    "phoenix": lambda q, v: 0.32 + 0.07 * (q[:, 1] + 5) + 0.26 * wave(q, 0.6, 2.0) + 0.3 * (v - 0.3),
+    "stormblood": lambda q, v: np.where(np.abs(q[:, 0] + 0.9 * np.abs(((q[:, 1] * 0.55) % 2) - 1) - 0.3) < 0.36, 1.0, v * 0.75),
+    "ether_tide": lambda q, v: np.where(np.abs(((np.arctan2(q[:, 1] + 2.2, q[:, 0]) / (2 * np.pi) + np.hypot(q[:, 0], q[:, 1] + 2.2) * 0.22) % 1) - 0.5) < 0.09, 0.82, v * 0.85),
+    "truesight": lambda q, v: np.clip(1.0 - np.hypot(q[:, 0], q[:, 1] + 2.2) * 0.17, 0.2, 1) * 0.8 + 0.25 * (v - 0.25),
+    "honeyward": lambda q, v: v + 0.1 * np.sin(q[:, 1] * 1.5 + q[:, 0] * 0.4),
+    "bounce": lambda q, v: np.where(grain(q + 20, 1.25, 5) > 0.86, 0.95, v),
+    "umbral": lambda q, v: np.where(grain(q + 40, 0.72, 9) > 0.95, 1.0, v * 0.72),
+}
+
+
+@icon("throwing_flask", *[f"flask_{b}" for b in BREWS], shiny=True)
+def throwing_flask(name):
+    """Метательная колба: тонкий шар, горлышко обмотано бечёвкой, сургуч с хвостиком. Наклонена, будто уже летит."""
+    kind = name[6:] if name.startswith("flask_") else None
+    ball = melt(0.8, at(sphere(5.1), (0, -2.2, 0)), at(cyl(1.25, 2.0, 0.1), (0, 3.6, 0)))
+    if kind:
+        glass = brew_glass(kind, 0.4, FLASK_LIQUID[kind], dark=kind == "umbral")
+        wax = Mat(BREWS[kind], spec=0.5, gloss=10)
+    else:
+        glass = Mat(BREW_GLASS, spec=0.95, gloss=20, trans=0.45, amb=0.2, fn=lambda q, v, n: v * 0.8 + 0.28 * (1 - np.clip(n[:, 2], 0, 1)) ** 2)
+        wax = None
+    twine = Mat(LINEN, spec=0.05, fn=lambda q, v, n: v + 0.16 * np.sin(q[:, 1] * 9 + np.arctan2(q[:, 2], q[:, 0]) * 1.0))
+    objs = [O(ball, glass), O(cyl(1.75, 1.15, 0.4), twine, (0, 3.5, 0)), O(tube([(1.5, 3.2, 0.9), (2.9, 2.2, 1.6), (3.3, 0.6, 2.4)], 0.32, 0.24), twine)]
+    if wax:
+        objs.append(O(melt(0.6, at(ell(1.7, 1.0, 1.7), (0, 5.8, 0)), at(ell(0.55, 1.0, 0.6), (-0.9, 4.9, 1.3))), wax))
+    else:
+        objs.append(cork(5.0, 1.35))
+    for o in objs:
+        R = rot(0, 0, -24)
+        o.pos, o.R = R @ o.pos, R @ o.R
+    return dict(objs=objs)
+
+
+# ---------- кухня ----------
+
+CRUST = (0x3A1A08, 0x743A12, 0xA8602A, 0xCE8A46, 0xE8B474, 0xFCE2B4)
+HONEY = (0x6A2C02, 0xB05A06, 0xE48C14, 0xFFB62E, 0xFFDA70, 0xFFF8CC)
+
+
+def bowl(mat, pose):
+    return O(cut(lathe([(-3.6, 2.6), (-3.0, 3.0), (-1.6, 5.0), (0.4, 6.4), (1.2, 6.6)], 0.7), at(ell(5.7, 3.6, 5.7), (0, 1.5, 0))), mat, (0, -1.6, 0), pose)
+
+
+@icon("honey_gingerbread", shiny=False)
+def honey_gingerbread():
+    """Медовый пряник: пухлая пчёлка из теста, полоски и крылья — глазурью."""
+    dough = Mat(CRUST, spec=0.12, fn=lambda q, v, n: v + 0.1 * (grain(q, 0.55, 3) - 0.5))
+    ice = Mat((0xA08C78, 0xD8C8B4, 0xF0E6D8, 0xFFFAF0, 0xFFFFFF, 0xFFFFFF), spec=0.4)
+    body = at(ell(3.6, 5.2, 1.5), (0, -1.2, 0))
+    head = at(ell(2.6, 2.3, 1.4), (0, 4.4, 0))
+    wings = [at(ell(3.3, 2.0, 1.1), (s * 4.0, 1.4, -0.3), (0, 0, s * 24)) for s in (-1, 1)]
+    band = lambda y, w: tube([(-w, y + 0.25, 1.0), (-w * 0.4, y - 0.35, 1.55), (w * 0.4, y - 0.35, 1.55), (w, y + 0.25, 1.0)], 0.42)
+    rim = [torus(1.0, 0.3)]
+    objs = [O(melt(0.8, body, head, *wings), dough), O(union(band(0.7, 2.9), band(-1.8, 3.0), band(-4.2, 2.1)), ice)]
+    for s in (-1, 1):
+        objs.append(O(union(*[tube([(s * 2.6, 0.9, 0.9), (s * 5.2, 0.6, 0.7), (s * 6.4, 2.0, 0.6), (s * 5.2, 3.2, 0.7), (s * 3.2, 2.6, 0.9)], 0.3)]), ice))
+        objs.append(O(sphere(0.42), Mat(INK, spec=0.6), (s * 1.1, 5.2, 1.3)))
+    objs.append(O(tube([(-1.15, 3.95, 1.3), (-0.6, 3.25, 1.4), (0.6, 3.25, 1.4), (1.15, 3.95, 1.3)], 0.26), Mat(INK)))
+    return dict(objs=objs, r=(0, 0, -14)) if False else dict(objs=objs)
+
+
+@icon("glazed_salmon", shiny=True)
+def glazed_salmon():
+    """Рыба в меду: румяный кусок на листе, глазурь стекает каплями, сверху лепестки колокольчика."""
+    flesh = Mat((0x6E2410, 0xB04A20, 0xE07838, 0xF8A45C, 0xFFCC94, 0xFFF0D8), spec=0.3, fn=lambda q, v, n: v - 0.2 * (np.abs(((q[:, 0] + 0.5 * np.abs(q[:, 1])) % 2.1) - 1.05) < 0.22))
+    honey = Mat(HONEY, spec=0.95, gloss=14, trans=0.35, amb=0.28)
+    leaf = Mat(LEAF, spec=0.2, fn=lambda q, v, n: v + 0.18 * (np.abs(q[:, 1]) < 0.22))
+    fish = melt(0.6, at(ell(5.8, 2.7, 1.8), (-0.6, 0, 0)), at(ell(1.9, 1.4, 1.1), (5.0, 1.5, 0), (0, 0, 40)), at(ell(1.9, 1.4, 1.1), (5.0, -1.5, 0), (0, 0, -40)))
+    glaze = melt(0.7, at(ell(4.6, 1.5, 1.2), (-0.9, 1.0, 1.2)), at(ell(0.8, 1.7, 0.7), (-2.8, -0.9, 1.6)), at(ell(0.7, 2.3, 0.7), (0.6, -1.3, 1.6)))
+    pose = (0, 0, 26)
+    return dict(objs=[O(ell(7.6, 3.9, 0.7), leaf, (0, -0.8, -2.0), pose), O(fish, flesh, (0, 0, 0), pose), O(glaze, honey, (0, 0, 0), pose), O(sphere(0.75), Mat((0x7A3A00, 0xE08A10, 0xFFC840, 0xFFF0A0, 0xFFFFFF, 0xFFFFFF), glow=0.4), (-3.2, 0.9, 2.6))])
+
+
+@icon("forest_stew", shiny=False)
+def forest_stew():
+    """Лесное рагу: миска, грибные шляпки, морковь, зелень и блеск мёда."""
+    wood = Mat(WOOD, spec=0.15, fn=lambda q, v, n: v + 0.08 * np.sin(q[:, 1] * 4 + q[:, 0]))
+    broth = Mat((0x4A2408, 0x7E4412, 0xB06C22, 0xD8963A, 0xF0C06C, 0xFFEBB8), spec=0.7, gloss=12)
+    mush = Mat((0x4A2C1A, 0x7E5232, 0xAE7E54, 0xD2A87C, 0xEED0A8, 0xFFF4DC), spec=0.2)
+    car = Mat((0x7A2A04, 0xC4560C, 0xF08020, 0xFFA850, 0xFFD094, 0xFFF0D8), spec=0.3)
+    leaf = Mat(LEAF, spec=0.2)
+    pose = (34, 0, 0)
+    R = rot(*pose)
+    place = lambda x, z, y=0.6: tuple(R @ np.array((x, y, z)) + np.array((0, -1.6, 0)))
+    cap_ = melt(0.3, at(cut(ell(2.2, 1.7, 2.2), at(rbox(4, 2, 4), (0, -2.1, 0))), (0, 0.3, 0)), at(cyl(0.8, 0.9, 0.2), (0, -0.5, 0)))
+    return dict(objs=[bowl(wood, pose), O(ell(5.9, 0.7, 5.9), broth, place(0, 0, 0.3), pose), O(cap_, mush, place(-2.4, -0.8, 1.0), (40, 0, 22)), O(cap_, mush, place(2.2, -2.0, 1.0), (30, 0, -26), 0.8),
+                      O(cyl(1.25, 0.5, 0.2), car, place(1.3, 1.6, 1.0), (50, 0, 14)), O(cyl(1.05, 0.5, 0.2), car, place(-0.6, 2.9, 0.9), (62, 0, -20)), O(ell(1.5, 0.5, 0.7), leaf, place(3.6, 0.6, 1.0), (20, 0, 34)), O(ell(1.3, 0.45, 0.6), leaf, place(-3.4, 2.0, 0.9), (20, 0, -30))])
+
+
+@icon("glowcap_soup", shiny=True)
+def glowcap_soup():
+    """Суп из светошляпников: каменная чаша, бульон светится, в нём плавает шляпка."""
+    stone = Mat(STONE, spec=0.15, fn=lambda q, v, n: v + 0.12 * (grain(q, 0.8, 2) - 0.5))
+    broth = Mat((0x0A3A4A, 0x147A8C, 0x2CB4C0, 0x6CE4E0, 0xB8FBF4, 0xFFFFFF), glow=0.4, spec=0.6)
+    capm = Mat((0x123A6A, 0x2262A8, 0x4C98E0, 0x8CCCFF, 0xC8ECFF, 0xFFFFFF), glow=0.35, spec=0.6)
+    pose = (34, 0, 0)
+    R = rot(*pose)
+    place = lambda x, z, y=0.6: tuple(R @ np.array((x, y, z)) + np.array((0, -1.6, 0)))
+    cap_ = melt(0.3, at(cut(ell(2.5, 2.2, 2.5), at(rbox(4, 2, 4), (0, -2.1, 0))), (0, 0.3, 0)), at(cyl(0.8, 1.0, 0.2), (0, -0.6, 0)))
+    steam = [O(tube([(x, 3.4, -2), (x + 0.8, 4.8, -2), (x - 0.4, 6.2, -2), (x + 0.5, 7.6, -2)], 0.42, 0.18), Mat((0x5A9AA8, 0x8CCCD4, 0xB8EAEC, 0xDCFAF8, 0xFFFFFF, 0xFFFFFF), glow=0.55)) for x in (-1.8, 2.0)]
+    return dict(objs=[bowl(stone, pose), O(ell(5.9, 0.7, 5.9), broth, place(0, 0, 0.3), pose), O(cap_, capm, place(-1.7, 0.2, 1.0), (38, 0, 16)), O(cap_, capm, place(2.4, 1.0, 0.8), (38, 0, -24), 0.62)] + steam)
+
+
+@icon("jelly_treat", shiny=True)
+def jelly_treat():
+    """Лакомый студень: дрожащая горка на блюдце-листе, внутри ягода-огонёк."""
+    def jel(q, v, n):
+        d = np.hypot(q[:, 0] - 0.6, q[:, 1] + 0.6)
+        return np.where(d < 1.35, 0.85 - 0.2 * d, v), np.where(d < 1.35, 1, 0)
+    jelly = Mat(BREWS["bounce"], (0x7A1048, 0xC02A78, 0xF060A8, 0xFF9CCC, 0xFFD0E8, 0xFFFFFF), spec=0.95, gloss=12, trans=0.5, amb=0.3, fn=jel)
+    leaf = Mat(LEAF, spec=0.2, fn=lambda q, v, n: v + 0.16 * (np.abs(q[:, 0]) < 0.25))
+    base = lathe([(-3.4, 4.9), (-2.8, 5.2), (0.8, 4.2), (2.0, 3.5), (2.7, 2.2)], 0.7)
+
+    def dome(p):  # гранёная форма для желе: мягкие дольки по кругу
+        k = 1 - 0.05 * np.cos(np.arctan2(p[:, 2], p[:, 0]) * 9)
+        return base(p * np.stack([k, np.ones_like(k), k], 1))
+    cream = Mat((0x7A5A4A, 0xB89A84, 0xDCC6B0, 0xF4E6D4, 0xFFF8EC, 0xFFFFFF), spec=0.4)
+    berry = Mat((0x5A0A30, 0x9A1C54, 0xD83C80, 0xFF74AC, 0xFFB4D4, 0xFFFFFF), spec=0.9, gloss=14)
+    pose = (22, 8, 0)
+    return dict(objs=[O(ell(7.3, 0.75, 7.3), cream, (0, -4.4, 0), pose), O(ell(6.0, 0.6, 6.0), leaf, (0, -3.9, 0.1), pose), O(dome, jelly, (0, -0.2, 0), pose),
+                      O(sphere(1.45), berry, (0.2, 3.4, 1.0)), O(ell(1.2, 0.4, 0.7), Mat(LEAF), (1.5, 4.7, 0.9), (0, 0, 30))])
+
+
+@icon("caramel_comb", shiny=True)
+def caramel_comb():
+    """Соты в карамели: ломтик сот на палочке, карамель натекла снизу."""
+    a = [(math.cos(math.radians(t)), math.sin(math.radians(t)), 0) for t in range(30, 390, 60)]
+    cell = lambda x, y, r=1.75: at(hull([(p, r) for p in a] + [((0, 0, 1), 1.3), ((0, 0, -1), 1.3)]), (x, y, 0))
+    pts = [(0, 0)] + [(3.55 * math.cos(math.radians(t)), 3.55 * math.sin(math.radians(t))) for t in range(0, 360, 60)]
+    wax = Mat((0x5E2E04, 0xA05C0C, 0xD0881C, 0xF0B038, 0xFFD46A, 0xFFF4C0), spec=0.35, gloss=10)
+    honey = Mat(HONEY, spec=0.95, gloss=12, trans=0.35, amb=0.3)
+    full = union(*[cell(x, y, 1.85) for x, y in pts])
+    comb = cut(full, *[at(cell(0, 0, 1.32), (x, y, 1.5)) for x, y in pts])
+    fill = union(*[at(ell(1.35, 1.35, 0.75 if i % 3 else 0.3), (x, y, 0.45)) for i, (x, y) in enumerate(pts)])
+    car = Mat((0x3A1404, 0x74300A, 0xAE5614, 0xDC822A, 0xF8B45C, 0xFFE8B8), spec=0.9, gloss=12, trans=0.2)
+    drip = melt(0.8, at(ell(4.9, 1.7, 1.7), (0, -3.9, 0.2)), at(ell(0.8, 1.6, 0.9), (-3.0, -5.2, 0.6)), at(ell(0.7, 1.2, 0.8), (2.2, -5.4, 0.6)))
+    objs = [O(cap((0, -4.5, -0.2), (0, -11.0, -0.2), 0.55), Mat(WOOD)), O(comb, wax), O(fill, honey), O(drip, car)]
+    for o in objs:
+        R = rot(0, 0, -32)
+        o.pos, o.R = R @ (o.pos + np.array((0, 1.6, 0))), R @ o.R
+    return dict(objs=objs)
+
+
+@icon("evening_tea", shiny=True)
+def evening_tea():
+    """Вечерний настой: глиняная чашка с ручкой, янтарный чай, в нём цветок, пар завитком."""
+    clay = Mat((0x34140A, 0x6E3018, 0xA0522E, 0xC87C50, 0xE6AC82, 0xFCE0C4), spec=0.3, fn=lambda q, v, n: v + np.where(np.abs(q[:, 1] + 0.4) < 0.42, 0.2, 0))
+    tea = Mat(HONEY, spec=0.7, gloss=12, glow=0.18)
+    pose = (26, 0, 0)
+    R = rot(*pose)
+    cup = cut(lathe([(-3.8, 2.6), (-3.2, 3.6), (-1.0, 4.4), (2.2, 4.6), (2.6, 4.7)], 0.75), at(cyl(3.8, 3.4, 0.4), (0, 1.0, 0)))
+    ear = at(torus(1.9, 0.6), (5.2, -0.4, 0))
+    top = tuple(R @ np.array((0, 1.5, 0)) + np.array((-0.8, -1.8, 0)))
+    petal = [at(ell(1.05, 0.35, 0.55), (0.9 * math.cos(math.radians(t)), 0, 0.9 * math.sin(math.radians(t))), (0, -t, 0)) for t in range(0, 360, 72)]
+    steam = [O(tube([(x, 3.0, -2), (x + 0.9, 4.4, -2), (x - 0.3, 5.9, -2), (x + 0.6, 7.4, -2)], 0.45, 0.18), Mat((0x9A8C80, 0xC4B8AC, 0xE0D8CE, 0xF4EFE8, 0xFFFFFF, 0xFFFFFF), glow=0.55)) for x in (-2.4, 0.8)]
+    return dict(objs=[O(union(cup, ear), clay, (-0.8, -1.8, 0), pose), O(ell(3.95, 0.5, 3.95), tea, top, pose), O(union(*petal), Mat((0x4A2A6A, 0x7A4EA8, 0xA87CD8, 0xD0B0F4, 0xECDCFF, 0xFFFFFF)), (top[0] + 0.7, top[1] + 0.5, top[2] + 1.2), (40, 10, 0))] + steam)
+
+
+@icon("honey_cake", shiny=False)
+def honey_cake():
+    """Медовый пирог: круглый, корж и крем слоями, сверху мёд стекает по бокам, вырезан ломтик."""
+    def layers(q, v, n):
+        side = np.abs(n[:, 1]) < 0.7
+        s = np.where(np.abs(((q[:, 1] + 3.0) % 2.0) - 1.0) < 0.34, 1, 0)
+        return np.where(side & (s == 1), v + 0.12, v + 0.08 * (grain(q, 0.6, 2) - 0.5)), np.where(side, s, 0)
+    sponge = Mat(CRUST, (0xA8906C, 0xD8C8A4, 0xF2E8CE, 0xFFFBEE, 0xFFFFFF, 0xFFFFFF), spec=0.1, fn=layers)
+    honey = Mat(HONEY, spec=0.95, gloss=12, trans=0.3, amb=0.3)
+    wedge = lambda p: np.maximum(-p[:, 0] * math.cos(math.radians(8)) - p[:, 2] * 0.14, -(p[:, 2] * math.cos(math.radians(20)) - p[:, 0] * 0.34))
+    cake = cut(cyl(6.2, 2.7, 0.5), wedge)
+    lip = cut(melt(0.6, at(cyl(6.3, 0.6, 0.5), (0, 2.6, 0)), *[at(ell(0.9, 1.3 + 0.5 * (i % 3), 0.8), (6.1 * math.cos(math.radians(a)), 1.6 - 0.3 * (i % 3), 6.1 * math.sin(math.radians(a)))) for i, a in enumerate(range(96, 380, 32))]), wedge)
+    pose = (30, -10, 0)
+    R = rot(*pose)
+    objs = [O(cake, sponge, (0, -1.0, 0), pose), O(lip, honey, (0, -1.0, 0), pose)]
+    for a in (150, 210, 270):
+        objs.append(O(sphere(0.95), Mat((0x7A2A04, 0xC4560C, 0xF08020, 0xFFA850, 0xFFD094, 0xFFFFFF), spec=0.6, glow=0.2), tuple(R @ np.array((3.6 * math.cos(math.radians(a)), 3.4, 3.6 * math.sin(math.radians(a)))) + np.array((0, -1.0, 0)))))
+    return dict(objs=objs)
+
+
 # ---------- запуск ----------
 
 def draw(name):

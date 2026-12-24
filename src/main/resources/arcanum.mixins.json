@@ -9,6 +9,7 @@
   ],
   "client": [
     "ItemRendererMixin",
+    "MinecraftMixin",
     "SpriteContentsMixin"
   ],
   "injectors": {

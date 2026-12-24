@@ -1,0 +1,31 @@
+{
+  "tab": "arcanum:alchemy",
+  "position": [
+    6,
+    8
+  ],
+  "icon": {
+    "item": "arcanum:throwing_flask"
+  },
+  "parents": [
+    "arcanum:alchemy/brewing"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "item",
+          "item": "arcanum:elixir_honeyward",
+          "amount": 1
+        }
+      ],
+      "pages": [
+        "arcanum:alchemy/flasks/1",
+        {
+          "recipe": "arcanum:throwing_flask"
+        },
+        "arcanum:alchemy/flasks/2"
+      ]
+    }
+  ]
+}

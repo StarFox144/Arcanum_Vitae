@@ -1,0 +1,16 @@
+{
+  "type": "arcanum:crucible",
+  "research": "arcanum:alchemy/strong_brews",
+  "catalyst": {
+    "item": "arcanum:storm_quartz"
+  },
+  "essences": {
+    "arcanum:tempestas": 10,
+    "arcanum:potentia": 6,
+    "arcanum:aqua": 4
+  },
+  "result": {
+    "id": "arcanum:elixir_stormblood",
+    "count": 3
+  }
+}

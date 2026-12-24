@@ -1,0 +1,17 @@
+{
+  "kind": "bring",
+  "target": "arcanum:honey_cake",
+  "count": 1,
+  "weight": 7,
+  "rewards": [
+    {
+      "id": "minecraft:emerald",
+      "count": 7
+    },
+    {
+      "id": "arcanum:honey_bell",
+      "count": 3
+    }
+  ],
+  "observation": 1
+}

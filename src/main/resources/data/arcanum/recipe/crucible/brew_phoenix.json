@@ -1,0 +1,17 @@
+{
+  "type": "arcanum:crucible",
+  "research": "arcanum:alchemy/strong_brews",
+  "catalyst": {
+    "item": "arcanum:night_bloom"
+  },
+  "essences": {
+    "arcanum:ignis": 12,
+    "arcanum:vita": 10,
+    "arcanum:anima": 4,
+    "arcanum:aqua": 4
+  },
+  "result": {
+    "id": "arcanum:elixir_phoenix",
+    "count": 3
+  }
+}

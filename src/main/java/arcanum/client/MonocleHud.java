@@ -318,6 +318,11 @@ public final class MonocleHud {
             boolean boiling = be.water() > 0 && be.temperature() >= CrucibleBlockEntity.BOIL_TEMP;
             info.line(Component.translatable("hud.arcanum.crucible", be.water(), Math.round(be.temperature()))
                     .withStyle(boiling ? ChatFormatting.GOLD : ChatFormatting.GRAY));
+            if (be.brew() != null) {
+                info.gauge(be.portions(), arcanum.brew.logic.BrewMath.PORTIONS, 0xFF000000 | be.brew().color);
+                info.line(Component.translatable("hud.arcanum.brew", Component.translatable("brew.arcanum." + be.brew().id), be.portions()).withStyle(ChatFormatting.AQUA));
+                return info;
+            }
             info.gauge(be.total(), Config.CRUCIBLE_CAPACITY.get(), 0xFFB48CFF);
             info.line(Component.translatable("hud.arcanum.solution", be.total(), Config.CRUCIBLE_CAPACITY.get()).withStyle(ChatFormatting.GRAY));
             info.essences(mc, new EssenceList(be.solution()), 8);

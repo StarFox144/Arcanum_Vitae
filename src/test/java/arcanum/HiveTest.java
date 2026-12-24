@@ -156,8 +156,13 @@ class HiveTest {
         for (String s : new String[]{"entity.hive_queen.roar", "entity.hive_guard.doze", "block.royal_cell.hum", "item.swarm_scepter.call"})
             assertTrue(ru.has("subtitles.arcanum." + s) && en.has("subtitles.arcanum." + s), "нет подписи " + s);
         assertTrue(sounds.has("music.hive_queen") && Files.exists(RES.resolve("assets/arcanum/sounds/music/hive_queen.ogg")));
-        for (String t : new String[]{"block/hive_wax", "block/honeycomb_tiles", "block/honeycomb_lamp", "block/honey_film", "item/royal_jelly", "entity/hive_queen", "entity/hive_guard", "entity/hive_sting"})
+        for (String t : new String[]{"block/hive_wax", "block/honeycomb_tiles", "block/honeycomb_lamp", "item/royal_jelly", "entity/hive_queen", "entity/hive_guard", "entity/hive_sting"})
             assertTrue(Files.exists(RES.resolve("assets/arcanum/textures/" + t + ".png")), t);
+        // лужа мёда (п. 4.126): 16 сочетаний соседей и ещё три середины
+        for (int i = 0; i < 19; i++) {
+            assertTrue(Files.exists(RES.resolve("assets/arcanum/textures/block/honey_film_" + i + ".png")), "кусок лужи " + i);
+            assertTrue(Files.exists(RES.resolve("assets/arcanum/models/block/honey_film_" + i + ".json")), "модель куска " + i);
+        }
         for (String k : new String[]{"entity.arcanum.hive_queen", "entity.arcanum.hive_guard", "block.arcanum.royal_cell", "block.arcanum.hive_censer", "item.arcanum.royal_jelly", "message.arcanum.queen_shell",
                 "message.arcanum.cell.asleep", "message.arcanum.cell.wakes", "message.arcanum.scepter_idle", "message.arcanum.queen_defeated", "message.arcanum.censer_ash"})
             assertTrue(ru.has(k) && en.has(k), "нет строки " + k);

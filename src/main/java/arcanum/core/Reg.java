@@ -345,7 +345,8 @@ public final class Reg {
             "entity.hive_queen.ambient", "entity.hive_queen.hurt", "entity.hive_queen.death", "entity.hive_queen.arise", "entity.hive_queen.roar", "entity.hive_queen.wings", "entity.hive_queen.sting", "entity.hive_queen.sting_hit", "entity.hive_queen.shoot", "entity.hive_queen.spit",
             "entity.hive_queen.dive", "entity.hive_queen.mark", "entity.hive_queen.call", "entity.hive_queen.gale", "entity.hive_queen.comb", "entity.hive_queen.burst", "entity.hive_queen.storm", "entity.hive_queen.wax", "entity.hive_queen.melt", "entity.hive_queen.crack",
             "entity.hive_guard.ambient", "entity.hive_guard.hurt", "entity.hive_guard.death", "entity.hive_guard.sting", "entity.hive_guard.doze",
-            "block.royal_cell.hum", "block.royal_cell.seal", "block.hive_censer.light", "block.hive_censer.smoke", "item.swarm_scepter.call"))
+            "block.royal_cell.hum", "block.royal_cell.seal", "block.hive_censer.light", "block.hive_censer.smoke", "item.swarm_scepter.call",
+            "item.flask.throw", "item.flask.shatter", "item.flask.stoneskin", "item.flask.phoenix", "item.flask.stormblood", "item.flask.ether_tide", "item.flask.truesight", "item.flask.honeyward", "item.flask.bounce", "item.flask.umbral", "item.elixir.drink", "item.elixir.phoenix", "item.elixir.bounce", "block.crucible.brew"))
             SFX.put(name, SOUNDS.register(name, () -> net.minecraft.sounds.SoundEvent.createVariableRangeEvent(ArcanumMod.rl(name))));
     }
 
@@ -1604,6 +1605,47 @@ public final class Reg {
             STRUCTURE_PIECES.register("great_hive",
                     () -> (net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType.ContextlessType) arcanum.hive.GreatHive.HivePiece::new);
 
+    // ---------- зелья и кухня (п. 4.126) ----------
+    public static final java.util.Map<arcanum.brew.Brew, DeferredHolder<net.minecraft.world.effect.MobEffect, net.minecraft.world.effect.MobEffect>> BREW_EFFECTS =
+            new java.util.EnumMap<>(arcanum.brew.Brew.class);
+    public static final java.util.Map<arcanum.brew.Brew, DeferredItem<arcanum.brew.ElixirItem>> ELIXIRS = new java.util.EnumMap<>(arcanum.brew.Brew.class);
+    public static final java.util.Map<arcanum.brew.Brew, DeferredItem<arcanum.brew.FlaskItem>> FLASKS = new java.util.EnumMap<>(arcanum.brew.Brew.class);
+
+    static {
+        for (arcanum.brew.Brew b : arcanum.brew.Brew.ALL) {
+            BREW_EFFECTS.put(b, MOB_EFFECTS.register(b.id, () -> arcanum.brew.BrewEffects.create(b)));
+            ELIXIRS.put(b, ITEMS.register("elixir_" + b.id, () -> new arcanum.brew.ElixirItem(b, new Item.Properties().stacksTo(16))));
+            FLASKS.put(b, ITEMS.register("flask_" + b.id, () -> new arcanum.brew.FlaskItem(b, new Item.Properties().stacksTo(16))));
+        }
+    }
+
+    public static final DeferredHolder<net.minecraft.world.effect.MobEffect, net.minecraft.world.effect.MobEffect> COZY =
+            MOB_EFFECTS.register("cozy", arcanum.brew.BrewEffects.Cozy::new);
+    public static final DeferredItem<Item> THROWING_FLASK = ITEMS.register("throwing_flask", () -> new Item(new Item.Properties().stacksTo(16)) {
+        @Override
+        public void appendHoverText(net.minecraft.world.item.ItemStack stack, TooltipContext context, java.util.List<net.minecraft.network.chat.Component> tooltip,
+                                    net.minecraft.world.item.TooltipFlag flag) {
+            tooltip.add(net.minecraft.network.chat.Component.translatable("tooltip.arcanum.throwing_flask").withStyle(net.minecraft.ChatFormatting.GRAY));
+        }
+    });
+    public static final Supplier<EntityType<arcanum.brew.ThrownFlask>> THROWN_FLASK = ENTITIES.register("thrown_flask",
+            () -> EntityType.Builder.<arcanum.brew.ThrownFlask>of(arcanum.brew.ThrownFlask::new, net.minecraft.world.entity.MobCategory.MISC)
+                    .sized(0.3f, 0.3f).clientTrackingRange(6).updateInterval(5).build(ArcanumMod.ID + ":thrown_flask"));
+    public static final java.util.Map<arcanum.brew.Kitchen.Dish, DeferredItem<arcanum.brew.Kitchen.DishItem>> DISHES = new java.util.EnumMap<>(arcanum.brew.Kitchen.Dish.class);
+
+    static {
+        for (arcanum.brew.Kitchen.Dish d : arcanum.brew.Kitchen.Dish.values()) {
+            boolean bowl = d == arcanum.brew.Kitchen.Dish.STEW || d == arcanum.brew.Kitchen.Dish.SOUP;
+            DISHES.put(d, ITEMS.register(d.id, () -> new arcanum.brew.Kitchen.DishItem(d, new Item.Properties().stacksTo(bowl ? 16 : 64),
+                    bowl ? net.minecraft.world.item.Items.BOWL : null)));
+        }
+    }
+
+    public static final DeferredBlock<arcanum.brew.Kitchen.HoneyCake> HONEY_CAKE = BLOCKS.register("honey_cake",
+            () -> new arcanum.brew.Kitchen.HoneyCake(BlockBehaviour.Properties.of().mapColor(MapColor.GOLD).strength(0.5f).noOcclusion().forceSolidOn()
+                    .sound(net.minecraft.world.level.block.SoundType.WOOL).pushReaction(net.minecraft.world.level.material.PushReaction.DESTROY)));
+    public static final DeferredItem<BlockItem> HONEY_CAKE_ITEM = ITEMS.registerSimpleBlockItem(HONEY_CAKE, new Item.Properties().stacksTo(16));
+
     /** Врата, которые запомнила путевая руна. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<arcanum.gate.GateMark>> GATE_MARK =
             COMPONENTS.register("gate_mark", () -> DataComponentType.<arcanum.gate.GateMark>builder()
@@ -1906,6 +1948,11 @@ public final class Reg {
                 out.accept(PATH_RUNE.get());
                 for (var i : java.util.List.of(HIVE_WAX_ITEM, HIVE_WAX_STAIRS_ITEM, HIVE_WAX_SLAB_ITEM, HONEYCOMB_TILES_ITEM, HONEYCOMB_LAMP_ITEM, HIVE_CENSER_ITEM, ROYAL_CELL_ITEM,
                         ROYAL_JELLY)) out.accept(i.get());
+                ELIXIRS.values().forEach(i -> out.accept(i.get()));
+                out.accept(THROWING_FLASK.get());
+                FLASKS.values().forEach(i -> out.accept(i.get()));
+                DISHES.values().forEach(i -> out.accept(i.get()));
+                out.accept(HONEY_CAKE_ITEM.get());
                 out.accept(MAGE_LAMP_ITEM.get());
                 out.accept(ARCANE_SHINGLES_ITEM.get());
                 out.accept(ARCANE_SHINGLE_STAIRS_ITEM.get());

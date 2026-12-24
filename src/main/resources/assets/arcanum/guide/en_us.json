@@ -768,6 +768,64 @@
       ]
     },
     {
+      "id": "brews",
+      "icon": "arcanum:elixir_phoenix",
+      "title": "Brews and Kitchen",
+      "content": [
+        "A **brew** is cooked in the Crucible: heat the water, dissolve the essences and drop the herb last. The solution changes colour and starts to glow.",
+        {
+          "items": [
+            "arcanum:elixir_stoneskin",
+            "arcanum:elixir_honeyward",
+            "arcanum:elixir_bounce",
+            "arcanum:elixir_truesight",
+            "arcanum:elixir_phoenix",
+            "arcanum:elixir_stormblood",
+            "arcanum:elixir_ether_tide",
+            "arcanum:elixir_umbral"
+          ]
+        },
+        {
+          "h": "Filling bottles"
+        },
+        "A full Crucible holds **three portions**. A glass bottle takes an **elixir** to drink. A **throwing flask** takes a flask to throw. While a brew is inside, the Crucible is busy. To pour it out: Shift and an empty hand.",
+        {
+          "h": "Eight brews"
+        },
+        "**Stoneskin.** Drink: take 30% less damage and never get knocked back. You walk a little slower. Throw: turns nearby foes to stone for a moment.",
+        "**Honeyward.** Drink: heals a little. Whoever hits you gets stuck in honey and weakened. Throw: honey spills into sticky patches that slow foes.",
+        "**Bouncing Jelly.** Drink: falling does not hurt, it bounces you back up. Sneak to land softly. Throw: launches foes high into the air.",
+        "**Truesight.** Drink: see living things through walls up to 24 blocks away. Night vision. Throw: a flash blinds foes and makes them lose their target.",
+        "**Phoenix Spark.** Drink: a deadly blow brings you back with six hearts and burns the foes around. Throw: a burst of fire that sets every foe ablaze.",
+        "**Stormblood.** Drink: every melee hit arcs as lightning to two more foes. Throw: lightning strikes a foe and arcs to four more.",
+        "**Ether Tide.** Drink: staffs and batteries you carry refill with ether: 1 per second. Throw: a vortex drags foes into one spot.",
+        "**Umbral Cloak.** Drink: invisible until your first hit. Monsters lose sight of you. Throw: a cloud of gloom: foes go blind while you turn invisible in it.",
+        {
+          "tip": "Brews do not petrify or drag bosses: they only slow them and deal damage."
+        },
+        {
+          "h": "Honey kitchen"
+        },
+        {
+          "items": [
+            "arcanum:honey_gingerbread",
+            "arcanum:glazed_salmon",
+            "arcanum:forest_stew",
+            "arcanum:glowcap_soup",
+            "arcanum:jelly_treat",
+            "arcanum:caramel_comb",
+            "arcanum:evening_tea",
+            "arcanum:honey_cake"
+          ]
+        },
+        "**Gingerbread** gives Speed, **salmon** lets you breathe underwater, **glowcap soup** gives night vision, a **jelly treat** makes you bounce, a **caramel comb** adds extra hearts.",
+        "**Forest stew**, **evening tea** and **honey cake** make you **Cozy**: wounds close while nobody hits you. The tea also removes a little temporary Warp.",
+        {
+          "tip": "Honeycomb turns to caramel in a furnace, a smoker or on a campfire."
+        }
+      ]
+    },
+    {
       "id": "threshold",
       "icon": "arcanum:threshold_heart",
       "title": "Gates and the Guardian of the Threshold",

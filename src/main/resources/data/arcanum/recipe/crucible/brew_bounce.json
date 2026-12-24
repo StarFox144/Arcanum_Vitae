@@ -1,0 +1,16 @@
+{
+  "type": "arcanum:crucible",
+  "research": "arcanum:alchemy/brewing",
+  "catalyst": {
+    "item": "arcanum:jelly_bulb"
+  },
+  "essences": {
+    "arcanum:motus": 8,
+    "arcanum:ventus": 4,
+    "arcanum:aqua": 4
+  },
+  "result": {
+    "id": "arcanum:elixir_bounce",
+    "count": 3
+  }
+}

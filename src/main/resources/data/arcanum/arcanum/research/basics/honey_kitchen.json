@@ -1,0 +1,51 @@
+{
+  "tab": "arcanum:basics",
+  "position": [
+    0,
+    10
+  ],
+  "icon": {
+    "item": "arcanum:honey_cake"
+  },
+  "parents": [
+    "arcanum:basics/amber"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "item",
+          "item": "minecraft:honey_bottle",
+          "amount": 1
+        }
+      ],
+      "pages": [
+        "arcanum:basics/honey_kitchen/1",
+        {
+          "recipe": "arcanum:honey_gingerbread"
+        },
+        {
+          "recipe": "arcanum:glazed_salmon"
+        },
+        {
+          "recipe": "arcanum:forest_stew"
+        },
+        {
+          "recipe": "arcanum:glowcap_soup"
+        },
+        {
+          "recipe": "arcanum:jelly_treat"
+        },
+        {
+          "recipe": "arcanum:caramel_comb_smelting"
+        },
+        {
+          "recipe": "arcanum:evening_tea"
+        },
+        {
+          "recipe": "arcanum:honey_cake"
+        }
+      ]
+    }
+  ]
+}

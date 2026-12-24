@@ -24,14 +24,16 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 public class HoneyFilmBlock extends Block {
     public static final MapCodec<HoneyFilmBlock> CODEC = simpleCodec(HoneyFilmBlock::new);
     public static final int LIFE_MIN = 200, LIFE_MAX = 320;
-    /** Высота слоя: у соседних пятен разная — картинка шире клетки, и слои не спорят друг с другом. */
-    public static final net.minecraft.world.level.block.state.properties.IntegerProperty LAYER =
-            net.minecraft.world.level.block.state.properties.IntegerProperty.create("layer", 0, 3);
+    /** Есть ли пятно с этой стороны: соседние сливаются в одну лужу (п. 4.126). */
+    private static final java.util.Map<Direction, net.minecraft.world.level.block.state.properties.BooleanProperty> SIDES =
+            net.minecraft.world.level.block.PipeBlock.PROPERTY_BY_DIRECTION;
     private static final VoxelShape SHAPE = Block.box(0, 0, 0, 16, 1, 16);
 
     public HoneyFilmBlock(Properties properties) {
         super(properties);
-        registerDefaultState(stateDefinition.any().setValue(LAYER, 0));
+        BlockState s = stateDefinition.any();
+        for (Direction d : Direction.Plane.HORIZONTAL) s = s.setValue(SIDES.get(d), false);
+        registerDefaultState(s);
     }
 
     @Override
@@ -41,13 +43,15 @@ public class HoneyFilmBlock extends Block {
 
     @Override
     protected void createBlockStateDefinition(net.minecraft.world.level.block.state.StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(LAYER);
+        for (Direction d : Direction.Plane.HORIZONTAL) builder.add(SIDES.get(d));
     }
 
     /** Положить пятно: только в воздух на крепкий пол. */
     public static boolean place(Level level, BlockPos pos) {
         if (!level.getBlockState(pos).isAir() || !level.getBlockState(pos.below()).isFaceSturdy(level, pos.below(), Direction.UP)) return false;
-        return level.setBlockAndUpdate(pos, Reg.HONEY_FILM.get().defaultBlockState().setValue(LAYER, (pos.getX() & 1) + 2 * (pos.getZ() & 1)));
+        BlockState s = Reg.HONEY_FILM.get().defaultBlockState();
+        for (Direction d : Direction.Plane.HORIZONTAL) s = s.setValue(SIDES.get(d), level.getBlockState(pos.relative(d)).is(s.getBlock()));
+        return level.setBlockAndUpdate(pos, s);
     }
 
     @Override
@@ -78,6 +82,7 @@ public class HoneyFilmBlock extends Block {
 
     @Override
     protected BlockState updateShape(BlockState state, Direction dir, BlockState neighbor, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
+        if (dir.getAxis().isHorizontal()) return state.setValue(SIDES.get(dir), neighbor.is(this));
         return dir == Direction.DOWN && !canSurvive(state, level, pos) ? Blocks.AIR.defaultBlockState() : state;
     }
 }

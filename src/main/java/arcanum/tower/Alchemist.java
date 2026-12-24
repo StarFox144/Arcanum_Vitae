@@ -63,10 +63,10 @@ public final class Alchemist {
         if (event.getType() != ALCHEMIST.get()) return;
         var t = event.getTrades();
         t.get(1).addAll(List.of(buy(1, mod("salt"), 10, 16), buy(1, Items.GLASS_BOTTLE, 9, 12), sell(1, mod("quicksilver"), 1, 2, 12), sell(1, mod("essence_jar"), 1, 4, 8)));
-        t.get(2).addAll(List.of(buy(2, Items.AMETHYST_SHARD, 12, 12), buy(2, mod("quicksilver"), 3, 12), sell(2, mod("purifying_salt"), 2, 4, 12), sell(2, mod("insight_dust"), 1, 3, 12)));
-        t.get(3).addAll(List.of(buy(3, mod("amber"), 3, 12), sell(3, mod("essence_tube"), 4, 3, 12), sell(3, mod("mage_lamp"), 1, 2, 12), sell(3, mod("alchemical_fertilizer"), 4, 3, 12)));
-        t.get(4).addAll(List.of(buy(4, mod("living_page"), 3, 12), sell(4, mod("clear_mind_draught"), 1, 9, 6), sell(4, mod("night_bloom"), 2, 4, 8), ArcanistTrades.shard()));
-        t.get(5).addAll(List.of(sell(5, mod("starsilver_ingot"), 1, 8, 6), sell(5, mod("ether_battery"), 1, 14, 3), sell(5, mod("star_fragment"), 1, 16, 3)));
+        t.get(2).addAll(List.of(buy(2, Items.AMETHYST_SHARD, 12, 12), buy(2, mod("quicksilver"), 3, 12), sell(2, mod("purifying_salt"), 2, 4, 12), sell(2, mod("insight_dust"), 1, 3, 12), sell(2, mod("throwing_flask"), 4, 2, 12)));
+        t.get(3).addAll(List.of(buy(3, mod("amber"), 3, 12), sell(3, mod("essence_tube"), 4, 3, 12), sell(3, mod("mage_lamp"), 1, 2, 12), sell(3, mod("alchemical_fertilizer"), 4, 3, 12), sell(3, mod("elixir_honeyward"), 1, 5, 8), sell(3, mod("flask_bounce"), 2, 5, 8)));
+        t.get(4).addAll(List.of(buy(4, mod("living_page"), 3, 12), sell(4, mod("clear_mind_draught"), 1, 9, 6), sell(4, mod("night_bloom"), 2, 4, 8), sell(4, mod("elixir_truesight"), 1, 7, 6), ArcanistTrades.shard()));
+        t.get(5).addAll(List.of(sell(5, mod("starsilver_ingot"), 1, 8, 6), sell(5, mod("ether_battery"), 1, 14, 3), sell(5, mod("star_fragment"), 1, 16, 3), sell(5, mod("elixir_phoenix"), 1, 20, 2)));
     }
 
     /** Опыт жителя за сделку растёт с уровнем, как у ванильных мастеров. */

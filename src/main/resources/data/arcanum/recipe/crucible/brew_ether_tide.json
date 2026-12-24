@@ -1,0 +1,16 @@
+{
+  "type": "arcanum:crucible",
+  "research": "arcanum:alchemy/strong_brews",
+  "catalyst": {
+    "item": "arcanum:luminite"
+  },
+  "essences": {
+    "arcanum:magia": 10,
+    "arcanum:potentia": 4,
+    "arcanum:aqua": 6
+  },
+  "result": {
+    "id": "arcanum:elixir_ether_tide",
+    "count": 3
+  }
+}

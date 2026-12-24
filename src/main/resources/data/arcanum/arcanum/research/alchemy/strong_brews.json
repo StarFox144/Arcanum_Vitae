@@ -1,0 +1,42 @@
+{
+  "tab": "arcanum:alchemy",
+  "position": [
+    10,
+    8
+  ],
+  "icon": {
+    "item": "arcanum:elixir_phoenix"
+  },
+  "parents": [
+    "arcanum:alchemy/brewing"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "weave",
+          "anchors": [
+            "arcanum:ignis",
+            "arcanum:vita"
+          ],
+          "radius": 3
+        }
+      ],
+      "pages": [
+        "arcanum:alchemy/strong_brews/1",
+        {
+          "recipe": "arcanum:crucible/brew_phoenix"
+        },
+        {
+          "recipe": "arcanum:crucible/brew_stormblood"
+        },
+        {
+          "recipe": "arcanum:crucible/brew_ether_tide"
+        },
+        {
+          "recipe": "arcanum:crucible/brew_umbral"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "kind": "bring",
+  "target": "arcanum:elixir_phoenix",
+  "count": 1,
+  "weight": 5,
+  "renown": 2,
+  "research": "arcanum:alchemy/strong_brews",
+  "rewards": [
+    {
+      "id": "minecraft:emerald",
+      "count": 14
+    },
+    {
+      "id": "arcanum:star_fragment",
+      "count": 1
+    }
+  ],
+  "theory": 2
+}

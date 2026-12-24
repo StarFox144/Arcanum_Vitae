@@ -3310,7 +3310,104 @@ def s_scepter_call(rng):
     return finish(mix((piping(rng, (0.3, 0.14, 0.14), 74), 0, 0.7), (bees, 0.35, 0.8)), 0.72, 0.3)
 
 
+# ---------- зелья (п. 4.126): стекло, настой в Тигле и голос каждой колбы ----------
+
+@sfx("item.flask.throw", 2)
+def s_flask_throw(rng):
+    return finish(mix((whoosh(0.4, rng, 500, 2200), 0, 0.8), (glass(rng.uniform(2300, 2700), 0.25, rng, 0.12), 0.02, 0.18), (bubbles(0.35, rng, 4, 500, 1100), 0.05, 0.3)), 0.5, 0.12)
+
+
+@sfx("item.flask.shatter", 3)
+def s_flask_shatter(rng):
+    return finish(mix((shatter(0.6, rng, 16, 2200, 7500), 0, 0.8), (splash(0.5, rng, 400, 3600, 8), 0.02, 0.7), (thud(0.14, 260, 120), 0, 0.4)), 0.72, 0.2)
+
+
+@sfx("item.flask.stoneskin")
+def s_flask_stoneskin(rng):
+    """Камень нарастает: скрежет и глухой стук."""
+    return finish(mix((stone_grind(0.9, rng), 0, 0.9), (thud(0.4, 120, 48), 0.55, 1.0), (crackle(0.6, rng, 14, 600, 2600, 0.6), 0.3, 0.4)), 0.8, 0.25)
+
+
+@sfx("item.flask.phoenix")
+def s_flask_phoenix(rng):
+    return finish(mix((thud(0.4, 150, 45), 0, 0.9), (fire(1.3, rng, 1.0, 26), 0.02, 1.0), (whoosh(0.8, rng, 200, 1500), 0, 0.8)), 0.85, 0.3)
+
+
+@sfx("item.flask.stormblood")
+def s_flask_stormblood(rng):
+    zap = mix(*((crackle(0.22, rng, 26, 1800, 9000, 0.2), 0.13 * i, 1.0 - 0.13 * i) for i in range(5)))
+    return finish(mix((thud(0.3, 240, 60), 0, 0.8), (zap, 0, 0.9), (sweep_noise(0.7, 6000, 900, rng, 0.8), 0, 0.35)), 0.82, 0.3)
+
+
+@sfx("item.flask.ether_tide")
+def s_flask_ether_tide(rng):
+    """Воронка: вода закручивается всё быстрее, сверху поют капли."""
+    pull = mix((sweep_noise(2.2, 260, 1500, rng, 0.7), 0, 0.8), (tone_sweep(2.2, 90, 190), 0, 0.5))
+    return finish(mix((pull * smooth_env(len(pull), SR // 4, SR), 0, 0.9), (bubbles(2.0, rng, 18, 400, 1500), 0.1, 0.5), (fm_bell(midi(76), 1.2, 1.4), 0.3, 0.2), (fm_bell(midi(83), 1.2, 1.4), 0.8, 0.18)), 0.75, 0.35)
+
+
+@sfx("item.flask.truesight")
+def s_flask_truesight(rng):
+    return finish(mix((sweep_noise(0.5, 1500, 9000, rng, 0.8), 0, 0.4), (fm_bell(midi(84), 1.6, 2.0), 0.08, 0.5), (fm_bell(midi(91), 1.6, 1.6), 0.14, 0.4), (fm_bell(midi(96), 1.8, 1.2), 0.2, 0.3)), 0.7, 0.4)
+
+
+@sfx("item.flask.honeyward")
+def s_flask_honeyward(rng):
+    return finish(mix((squelch(0.7, rng, 120, 900), 0, 1.0), (splash(0.6, rng, 250, 1600, 6), 0.03, 0.6), (bubbles(0.8, rng, 6, 180, 420, (0.08, 0.16)), 0.2, 0.6)), 0.75, 0.18)
+
+
+@sfx("item.flask.bounce")
+def s_flask_bounce(rng):
+    return finish(mix((tone_sweep(0.35, 130, 520), 0, 0.7), (squelch(0.4, rng, 200, 1800), 0, 0.7), (whoosh(0.5, rng, 300, 2400), 0.05, 0.6)), 0.75, 0.2)
+
+
+@sfx("item.flask.umbral")
+def s_flask_umbral(rng):
+    """Мрак садится: глухой выдох и гаснущие голоса."""
+    return finish(mix((breath_noise(1.8, rng, 120, 900, [(0, 0), (0.12, 1), (1, 0)]), 0, 0.9), (chorus(1.8, rng, [38, 41, 45], [(0, "o"), (1, "u")], 1.2, env=[(0, 0), (0.2, 1), (1, 0)]), 0, 0.5)), 0.72, 0.45)
+
+
+@sfx("item.elixir.drink", 2)
+def s_elixir_drink(rng):
+    """Настой подействовал: тёплый подъём из четырёх колокольчиков."""
+    root = 67 + int(rng.integers(0, 3))
+    return finish(mix(*((fm_bell(midi(root + k), 0.9, 1.3), 0.07 * i, 0.4) for i, k in enumerate((0, 4, 7, 12))), (bubbles(0.6, rng, 7, 500, 1500), 0, 0.4), (whoosh(0.7, rng, 400, 1800), 0.05, 0.3)), 0.6, 0.35)
+
+
+@sfx("item.elixir.phoenix")
+def s_elixir_phoenix(rng):
+    """Феникс: вспышка, крик птицы и хор."""
+    cry = voice(0.9, rng, [(0, 620), (0.25, 1250), (0.6, 1100), (1, 760)], [(0, "i"), (0.4, "a"), (1, "e")], size=0.6, breath=0.25, env=[(0, 0), (0.08, 1), (0.6, 0.8), (1, 0)])
+    return finish(mix((thud(0.6, 140, 38), 0, 1.0), (fire(1.8, rng, 1.0, 30), 0, 0.9), (cry, 0.22, 0.4), (chorus(1.8, rng, [57, 61, 64, 69], [(0, "a"), (1, "o")], env=[(0, 0), (0.2, 1), (1, 0)]), 0.1, 0.6)), 0.88, 0.45)
+
+
+@sfx("item.elixir.bounce", 3)
+def s_elixir_bounce(rng):
+    f = rng.uniform(0.92, 1.1)
+    return finish(mix((tone_sweep(0.24, 150 * f, 380 * f), 0, 0.7), (squelch(0.25, rng, 260, 1700), 0, 0.6)), 0.6, 0.1)
+
+
+@sfx("block.crucible.brew")
+def s_crucible_brew(rng):
+    """Раствор стал настоем: густое бульканье, пар и мягкий аккорд."""
+    return finish(mix((bubbles(1.6, rng, 26, 220, 900, (0.05, 0.12)), 0, 0.9), (sweep_noise(1.4, 700, 3500, rng, 0.9), 0.1, 0.25), *((fm_bell(midi(k), 1.8, 1.2), 0.3 + 0.09 * i, 0.32) for i, k in enumerate((55, 62, 67, 71)))), 0.72, 0.35)
+
+
 SUBTITLES = {
+    "item.flask.throw": ("Колба летит", "Flask flies"),
+    "item.flask.shatter": ("Колба разбивается", "Flask shatters"),
+    "item.flask.stoneskin": ("Камень нарастает", "Stone grows"),
+    "item.flask.phoenix": ("Огонь вырывается", "Fire bursts out"),
+    "item.flask.stormblood": ("Бьёт молния", "Lightning strikes"),
+    "item.flask.ether_tide": ("Воронка закручивается", "A vortex spins up"),
+    "item.flask.truesight": ("Слепящая вспышка", "A blinding flash"),
+    "item.flask.honeyward": ("Мёд растекается", "Honey spills"),
+    "item.flask.bounce": ("Студень подбрасывает", "Jelly launches"),
+    "item.flask.umbral": ("Опускается мрак", "Gloom settles"),
+    "item.elixir.drink": ("Настой действует", "Brew takes effect"),
+    "item.elixir.phoenix": ("Феникс возрождает", "The Phoenix revives"),
+    "item.elixir.bounce": ("Мягкий отскок", "A soft bounce"),
+    "block.crucible.brew": ("Настой готов", "Brew is ready"),
     "entity.hive_queen.ambient": ("Королева Улья поёт", "Queen of the Hive pipes"),
     "entity.hive_queen.hurt": ("Королеве больно", "Queen of the Hive hurts"),
     "entity.hive_queen.death": ("Королева падает", "Queen of the Hive falls"),

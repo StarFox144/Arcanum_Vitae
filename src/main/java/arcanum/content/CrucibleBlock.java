@@ -99,6 +99,7 @@ public class CrucibleBlock extends BaseEntityBlock {
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
                                               Player player, InteractionHand hand, BlockHitResult hit) {
         if (!(level.getBlockEntity(pos) instanceof CrucibleBlockEntity be)) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        if (be.brew() != null) return drawBrew(stack, be, level, pos, player, hand);
         if (stack.is(Items.WATER_BUCKET)) {
             if (be.water() >= CrucibleBlockEntity.MAX_WATER) return ItemInteractionResult.CONSUME;
             if (!level.isClientSide) {
@@ -121,11 +122,30 @@ public class CrucibleBlock extends BaseEntityBlock {
         return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
     }
 
+    /** Настой (п. 4.126): склянкой — эликсир, метательной колбой — колба; всё прочее подождёт, пока Тигель не опустеет. */
+    private static ItemInteractionResult drawBrew(ItemStack stack, CrucibleBlockEntity be, Level level, BlockPos pos, Player player, InteractionHand hand) {
+        boolean bottle = stack.is(Items.GLASS_BOTTLE), flask = stack.is(arcanum.core.Reg.THROWING_FLASK.get());
+        if (!bottle && !flask) {
+            if (stack.is(Items.WATER_BUCKET) || stack.is(Items.POTION)) {
+                if (!level.isClientSide) player.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.arcanum.brew_busy"), true);
+                return ItemInteractionResult.CONSUME;
+            }
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        }
+        if (!level.isClientSide) {
+            arcanum.brew.Brew b = be.draw();
+            ItemStack full = new ItemStack(bottle ? arcanum.core.Reg.ELIXIRS.get(b).get() : arcanum.core.Reg.FLASKS.get(b).get());
+            player.setItemInHand(hand, ItemUtils.createFilledResult(stack, player, full));
+            level.playSound(null, pos, SoundEvents.BOTTLE_FILL, SoundSource.BLOCKS, 1f, bottle ? 1f : 0.85f);
+        }
+        return ItemInteractionResult.sidedSuccess(level.isClientSide);
+    }
+
     /** Shift + ПКМ пустой рукой — слить раствор: все эссенции превращаются в Скверну ×0.5 (раздел 9.5). */
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (!player.isShiftKeyDown() || !player.getMainHandItem().isEmpty()) return InteractionResult.PASS;
-        if (!(level.getBlockEntity(pos) instanceof CrucibleBlockEntity be) || be.total() == 0) return InteractionResult.PASS;
+        if (!(level.getBlockEntity(pos) instanceof CrucibleBlockEntity be) || be.total() == 0 && be.brew() == null) return InteractionResult.PASS;
         if (!level.isClientSide) be.dump(player);
         return InteractionResult.sidedSuccess(level.isClientSide);
     }

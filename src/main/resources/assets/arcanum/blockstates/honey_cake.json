@@ -1,0 +1,22 @@
+{
+  "variants": {
+    "eaten=0": {
+      "model": "arcanum:block/honey_cake"
+    },
+    "eaten=1": {
+      "model": "arcanum:block/honey_cake_1"
+    },
+    "eaten=2": {
+      "model": "arcanum:block/honey_cake_2"
+    },
+    "eaten=3": {
+      "model": "arcanum:block/honey_cake_3"
+    },
+    "eaten=4": {
+      "model": "arcanum:block/honey_cake_4"
+    },
+    "eaten=5": {
+      "model": "arcanum:block/honey_cake_5"
+    }
+  }
+}

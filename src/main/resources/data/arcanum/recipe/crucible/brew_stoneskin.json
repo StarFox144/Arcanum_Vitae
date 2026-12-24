@@ -1,0 +1,16 @@
+{
+  "type": "arcanum:crucible",
+  "research": "arcanum:alchemy/brewing",
+  "catalyst": {
+    "item": "arcanum:ash_thistle"
+  },
+  "essences": {
+    "arcanum:saxum": 8,
+    "arcanum:tutela": 6,
+    "arcanum:aqua": 4
+  },
+  "result": {
+    "id": "arcanum:elixir_stoneskin",
+    "count": 3
+  }
+}

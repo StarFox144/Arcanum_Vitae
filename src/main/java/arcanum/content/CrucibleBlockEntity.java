@@ -1,5 +1,8 @@
 package arcanum.content;
 
+import arcanum.brew.Brew;
+import arcanum.brew.ElixirItem;
+import arcanum.brew.logic.BrewMath;
 import arcanum.aura.ChunkAura;
 import arcanum.core.Config;
 import arcanum.core.Reg;
@@ -58,6 +61,10 @@ public class CrucibleBlockEntity extends BlockEntity {
     @Nullable
     private UUID owner;
     private int burnTimer;
+    /** Готовый настой (п. 4.126) и сколько порций осталось: пока он в Тигле, предметы не растворяются. */
+    @Nullable
+    private Brew brew;
+    private int portions;
     private float lastSyncedTemp;
 
     public CrucibleBlockEntity(BlockPos pos, BlockState state) {
@@ -82,6 +89,38 @@ public class CrucibleBlockEntity extends BlockEntity {
         int s = 0;
         for (int v : solution.values()) s += v;
         return s;
+    }
+
+    @Nullable
+    public Brew brew() {
+        return brew;
+    }
+
+    public int portions() {
+        return portions;
+    }
+
+    /** Раствор стал настоем: вода и остатки эссенций ушли в него. */
+    public void setBrew(Brew brew, int portions) {
+        this.brew = brew;
+        this.portions = portions;
+        solution.clear();
+        water = Math.max(1, MAX_WATER * portions / BrewMath.PORTIONS);
+        sync();
+    }
+
+    /** Зачерпнуть порцию; с последней Тигель пустеет. */
+    @Nullable
+    public Brew draw() {
+        Brew b = brew;
+        if (b == null) return null;
+        if (--portions <= 0) {
+            brew = null;
+            portions = 0;
+            water = 0;
+        } else water = Math.max(1, MAX_WATER * portions / BrewMath.PORTIONS);
+        sync();
+        return b;
     }
 
     public static int levelFor(int water) {
@@ -118,7 +157,17 @@ public class CrucibleBlockEntity extends BlockEntity {
     /** Слив раствора: эссенции → Скверна ×0.5. Осознанный штраф за неаккуратность. */
     public void dump(@Nullable Player player) {
         int total = total();
-        if (total == 0 || !(level instanceof ServerLevel server)) return;
+        if (!(level instanceof ServerLevel server)) return;
+        if (brew != null) { // настой выливают без вреда: вся магия уже связана
+            server.sendParticles(arcanum.core.Fx.puff(brew.color, 1.4f), worldPosition.getX() + 0.5, worldPosition.getY() + 1.0, worldPosition.getZ() + 0.5, 12, 0.3, 0.1, 0.3, 0.02);
+            server.playSound(null, worldPosition, SoundEvents.BUCKET_EMPTY, SoundSource.BLOCKS, 1f, 1.1f);
+            brew = null;
+            portions = water = 0;
+            if (player != null) player.displayClientMessage(Component.translatable("message.arcanum.brew_dumped"), true);
+            sync();
+            return;
+        }
+        if (total == 0) return;
         solution.clear();
         float added = ChunkAura.addCorruption(server, worldPosition, total * 0.5f);
         server.sendParticles(arcanum.core.Reg.CORRUPTION_PARTICLE.get(), worldPosition.getX() + 0.5, worldPosition.getY() + 1.0,
@@ -150,7 +199,7 @@ public class CrucibleBlockEntity extends BlockEntity {
         boolean boiling = be.water > 0 && be.temperature >= BOIL_TEMP;
         long time = level.getGameTime();
 
-        if (boiling && time % 4 == 0) be.processItems((ServerLevel) level);
+        if (boiling && time % 4 == 0 && be.brew == null) be.processItems((ServerLevel) level);
 
         // Тигель без воды на огне: раствор пригорает по 5 единиц каждые 5 секунд.
         if (be.water <= 0 && heat > 0 && !be.solution.isEmpty()) {
@@ -238,6 +287,15 @@ public class CrucibleBlockEntity extends BlockEntity {
             else solution.put(k, left);
         });
         ItemStack result = best.result().copy();
+        if (result.getItem() instanceof ElixirItem elixir) {
+            setBrew(elixir.brew, result.getCount());
+            net.minecraft.world.phys.Vec3 at = net.minecraft.world.phys.Vec3.atCenterOf(worldPosition).add(0, 0.45, 0);
+            arcanum.core.Fx.send(level, arcanum.core.Fx.Kind.CRAFT, at, brew.color, 1.3f);
+            arcanum.core.Fx.send(level, arcanum.core.Fx.Kind.BLOOM, at, brew.color, 1f);
+            level.playSound(null, worldPosition, arcanum.core.Reg.sfx("block.crucible.brew"), SoundSource.BLOCKS, 1f, 1f);
+            if (researcher != null) ServerEvents.markCrafted(researcher, BuiltInRegistries.ITEM.getKey(result.getItem()));
+            return Boolean.TRUE;
+        }
         ItemEntity out = new ItemEntity(level, worldPosition.getX() + 0.5, worldPosition.getY() + 1.2, worldPosition.getZ() + 0.5, result);
         out.setDeltaMovement(0, 0.2, 0);
         out.setDefaultPickUpDelay();
@@ -319,6 +377,10 @@ public class CrucibleBlockEntity extends BlockEntity {
         solution.forEach((k, v) -> sol.putInt(k.toString(), v));
         tag.put("solution", sol);
         if (owner != null) tag.putUUID("owner", owner);
+        if (brew != null) {
+            tag.putString("brew", brew.id);
+            tag.putInt("portions", portions);
+        }
     }
 
     @Override
@@ -333,6 +395,8 @@ public class CrucibleBlockEntity extends BlockEntity {
             if (id != null && sol.getInt(key) > 0) solution.put(id, sol.getInt(key));
         }
         owner = tag.hasUUID("owner") ? tag.getUUID("owner") : null;
+        portions = tag.getInt("portions");
+        brew = portions > 0 ? Brew.byId(tag.getString("brew")) : null;
     }
 
     @Override

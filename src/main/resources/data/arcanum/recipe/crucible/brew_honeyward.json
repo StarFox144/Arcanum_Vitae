@@ -1,0 +1,16 @@
+{
+  "type": "arcanum:crucible",
+  "research": "arcanum:alchemy/brewing",
+  "catalyst": {
+    "item": "arcanum:honey_bell"
+  },
+  "essences": {
+    "arcanum:vita": 8,
+    "arcanum:tutela": 4,
+    "arcanum:aqua": 4
+  },
+  "result": {
+    "id": "arcanum:elixir_honeyward",
+    "count": 3
+  }
+}

@@ -114,6 +114,9 @@ public final class ArcanumJeiPlugin implements IModPlugin {
         registration.addItemStackInfo(new ItemStack(Reg.SIPHON_ITEM.get()), Component.translatable("jei.arcanum.info.siphon"));
         registration.addItemStackInfo(List.of(new ItemStack(Reg.RESEARCH_TABLE_ITEM.get()), new ItemStack(Reg.PARCHMENT.get()),
                 new ItemStack(Reg.QUILL.get())), Component.translatable("jei.arcanum.info.research_table"));
+        // Колбы наливают из Тигля, рецепта у них нет.
+        registration.addItemStackInfo(Reg.FLASKS.values().stream().map(f -> new ItemStack(f.get())).toList(), Component.translatable("jei.arcanum.info.flask"));
+        registration.addItemStackInfo(Reg.ELIXIRS.values().stream().map(f -> new ItemStack(f.get())).toList(), Component.translatable("jei.arcanum.info.elixir"));
     }
 
     @Override

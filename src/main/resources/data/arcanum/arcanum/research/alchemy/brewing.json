@@ -1,0 +1,43 @@
+{
+  "tab": "arcanum:alchemy",
+  "position": [
+    8,
+    8
+  ],
+  "icon": {
+    "item": "arcanum:elixir_honeyward"
+  },
+  "parents": [
+    "arcanum:alchemy/clear_mind"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "item",
+          "item": "minecraft:glass_bottle",
+          "amount": 3
+        },
+        {
+          "type": "scan",
+          "target": "arcanum:honey_bell"
+        }
+      ],
+      "pages": [
+        "arcanum:alchemy/brewing/1",
+        {
+          "recipe": "arcanum:crucible/brew_stoneskin"
+        },
+        {
+          "recipe": "arcanum:crucible/brew_honeyward"
+        },
+        {
+          "recipe": "arcanum:crucible/brew_bounce"
+        },
+        {
+          "recipe": "arcanum:crucible/brew_truesight"
+        }
+      ]
+    }
+  ]
+}

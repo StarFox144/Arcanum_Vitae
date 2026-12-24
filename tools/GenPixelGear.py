@@ -507,7 +507,7 @@ def build_bow(name, a):
 
 
 # широкие навершия у самой камеры закрывают обзор: от первого лица такие — меньше (рукоять остаётся в кулаке)
-FIRST_PERSON = {"swarm_scepter": 0.7}
+FIRST_PERSON = {"swarm_scepter": 0.55}
 
 
 def item_json(name, display):

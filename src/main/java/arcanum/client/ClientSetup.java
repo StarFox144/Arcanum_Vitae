@@ -40,6 +40,7 @@ public final class ClientSetup {
         event.register((state, getter, pos, tintIndex) -> {
             if (getter == null || pos == null || Minecraft.getInstance().level == null) return Essences.WATER_COLOR;
             if (getter.getBlockEntity(pos) instanceof CrucibleBlockEntity be) {
+                if (be.brew() != null) return be.brew().color;
                 return Essences.mixColor(Minecraft.getInstance().level.registryAccess(), be.solution(), 40);
             }
             return Essences.WATER_COLOR;
@@ -242,6 +243,7 @@ public final class ClientSetup {
         event.registerEntityRenderer(Reg.HIVE_GUARD.get(), ctx -> new BossGeoRenderer<arcanum.boss.HiveGuard>(ctx, "hive_guard", "hive_guard", 1.05f, 0.35f)
                 .translucent(e -> -1).bank(18f).jitter(0.1f));
         event.registerEntityRenderer(Reg.HIVE_STING.get(), HiveStingRenderer::new);
+        event.registerEntityRenderer(Reg.THROWN_FLASK.get(), ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.1f, false));
         event.registerBlockEntityRenderer(Reg.AURAL_STAND_BE.get(), AuralStandRenderer::new);
         event.registerBlockEntityRenderer(Reg.GATE_BE.get(), ctx -> new GateRenderer());
         event.registerBlockEntityRenderer(Reg.PEDESTAL_BE.get(), PedestalRenderer::new);

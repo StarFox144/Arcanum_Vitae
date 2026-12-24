@@ -343,6 +343,15 @@ public final class DeviceFx {
         }
     }
 
+    /** То же цветными крупинками (п. 4.126): дымка настоя и раствора — их собственного цвета. */
+    static void spiral(F f, int rgb, float cx, float y0, float cz, float r, float h, int n, float period, float size) {
+        for (int i = 0; i < n; i++) {
+            float p = ((f.t / period + (float) i / n) % 1f + 1f) % 1f, a = p * 5f + i * Mth.TWO_PI / n;
+            float s = size * Mth.sin(p * Mth.PI);
+            f.tint(argb(0xC8, i % 2 == 0 ? rgb : mix(rgb, 0xFFFFFF, 0.45f)), cx + r * Mth.cos(a), y0 + p * h, cz + r * Mth.sin(a), s, s, s, 45f + f.t * 90f);
+        }
+    }
+
     /** Кольцо из n знаков на высоте y радиуса r, вращается (угловая скорость — оборотов в секунду). */
     static void glyphRing(F f, ResourceLocation sprite, float cx, float y, float cz, float r, int n, float rps, float size) {
         for (int i = 0; i < n; i++) {
@@ -362,6 +371,7 @@ public final class DeviceFx {
 
     /** Цвет раствора: смесь эссенций (как оттенок воды), чуть светлее — для свечения. */
     static int solutionColor(CrucibleBlockEntity be, F f) {
+        if (be.brew() != null) return mix(be.brew().color, 0xFFFFFF, 0.2f);
         if (be.total() <= 0) return 0x5AB0F0;
         return mix(Essences.mixColor(f.level.registryAccess(), be.solution(), 40), 0xFFFFFF, 0.25f);
     }
@@ -372,7 +382,7 @@ public final class DeviceFx {
         animateParts(f, "crucible", boiling ? 1.8f : 1f);
         int level = state.getValue(CrucibleBlock.LEVEL);
         float pulse = 0.5f + 0.5f * Mth.sin(f.t * (boiling ? 5f : 1.6f));
-        boolean essences = be.total() > 0;
+        boolean essences = be.total() > 0 || be.brew() != null;
         int col = solutionColor(be, f);
         // огоньки пояса дышат, при кипении — ярче и быстрее
         for (int i = 0; i < 8; i++) {
@@ -399,7 +409,7 @@ public final class DeviceFx {
                 f.tint(argb(0xC0, col), 8 + rr * Mth.cos(a), surface + 0.2f, 8 + rr * Mth.sin(a), sz, sz * 0.5f, sz, f.t * 90f);
             }
             // растворённые эссенции поднимаются над котлом дымкой их цвета
-            spiral(f, VIOLET, 8, surface, 8, 2.2f, 10, 4, boiling ? 1.6f : 2.6f, 0.8f);
+            spiral(f, col, 8, surface, 8, 2.2f, 10, 5, boiling ? 1.6f : 2.6f, 0.32f);
         }
         if (boiling) {
             // пузыри: вздуваются куполом и лопаются, на месте лопнувшего — маленькая рябь
@@ -420,7 +430,8 @@ public final class DeviceFx {
             if (essences) {
                 f.circle(col, 0.32f + 0.12f * pulse, 8, 0.15f, 8, 22f, f.t * 14f);
                 f.circle(mix(col, 0xFFFFFF, 0.5f), 0.2f, 8, 0.2f, 8, 13f, -f.t * 26f);
-                glyphRing(f, VIOLET, 8, surface + 6.5f, 8, 5.5f, 6, 0.12f, 0.55f);  // знаки над кипящим раствором
+                if (be.brew() == null) glyphRing(f, VIOLET, 8, surface + 6.5f, 8, 5.5f, 6, 0.12f, 0.55f);  // знаки над кипящим раствором
+                else spiral(f, col, 8, surface + 1, 8, 4.2f, 9, 6, 2.4f, 0.24f);
             }
         }
     }
@@ -438,6 +449,8 @@ public final class DeviceFx {
             if (rnd.nextInt(2) == 0) f.glow(mix(solutionColor(be, f), 0xFFFFFF, 0.6f), x, surface + 1.5f, z, 0, 0.04 + rnd.nextDouble() * 0.03, 0, 1.1f);
             if (rnd.nextInt(6) == 0) f.particle(ParticleTypes.SPLASH, x, surface + 0.4f, z, 0, 0.1, 0);
         }
+        if (be.brew() != null && rnd.nextInt(2) == 0)
+            f.glow(mix(be.brew().color, 0xFFFFFF, rnd.nextFloat() * 0.5f), x, surface + 1, z, 0, 0.03 + rnd.nextDouble() * 0.04, 0, 1.2f);
         if (be.total() <= 0 || rnd.nextInt(4) != 0) return;
         int col = solutionColor(be, f);
         f.particle(Reg.ESSENCE_PARTICLE.get(), x, surface + 0.5f, z, 0, 0.03, 0);

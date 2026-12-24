@@ -487,6 +487,57 @@ public final class FxParticles {
         }
     }
 
+    /**
+     * Вспышка света (п. 4.126) вместо ванильных FLASH и EXPLOSION: те рисовались белым квадратным куполом и серым пиксельным
+     * диском. Аддитивное мягкое пятно своего цвета разгорается за тик и гаснет; half — полуразмер в блоках.
+     */
+    public static final class Flare extends TextureSheetParticle {
+        private final float half;
+
+        Flare(ClientLevel level, double x, double y, double z, int rgb, float half, int life) {
+            super(level, x, y, z);
+            this.half = half;
+            lifetime = life;
+            gravity = 0f;
+            hasPhysics = false;
+            xd = yd = zd = 0;
+            setColor(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f);
+            var tex = net.minecraft.client.Minecraft.getInstance().getTextureManager()
+                    .getTexture(net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_PARTICLES);
+            setSprite(((net.minecraft.client.renderer.texture.TextureAtlas) tex).getSprite(arcanum.ArcanumMod.rl("flare_0")));
+        }
+
+        @Override
+        public float getQuadSize(float partial) {
+            float l = Mth.clamp((age + partial) / lifetime, 0f, 1f);
+            return half * (0.6f + 0.4f * Mth.sqrt(l));
+        }
+
+        @Override
+        public void render(VertexConsumer buffer, Camera camera, float partial) {
+            float l = Mth.clamp((age + partial) / lifetime, 0f, 1f), size = getQuadSize(partial);
+            alpha = (1f - l) * (1f - l) * nearFade(size, camera.getPosition().distanceTo(new net.minecraft.world.phys.Vec3(x, y, z)));
+            if (alpha > 0.01f) super.render(buffer, camera, partial);
+        }
+
+        @Override
+        public ParticleRenderType getRenderType() {
+            return ADDITIVE;
+        }
+
+        @Override
+        public int getLightColor(float partialTick) {
+            return 0xF000F0;
+        }
+    }
+
+    /** Цветной ореол и белое ядро; size — полуразмер ореола в блоках. */
+    static void flare(ClientLevel level, int rgb, double x, double y, double z, float size) {
+        var engine = net.minecraft.client.Minecraft.getInstance().particleEngine;
+        engine.add(new Flare(level, x, y, z, rgb, size, 9));
+        engine.add(new Flare(level, x, y, z, 0xFFFFFF, size * 0.45f, 6));
+    }
+
     /** Тонкий четырёхугольник a0-a1-b1-b0 (обе стороны) для лент частиц, своей шириной на каждом конце. */
     static void strip(VertexConsumer buf, net.minecraft.world.phys.Vec3 a0, net.minecraft.world.phys.Vec3 a1, net.minecraft.world.phys.Vec3 b1,
                       net.minecraft.world.phys.Vec3 b0, float u0, float u1, float v0, float v1, float r, float g, float b, float al) {

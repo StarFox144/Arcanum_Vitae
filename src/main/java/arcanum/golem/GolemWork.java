@@ -549,13 +549,13 @@ public final class GolemWork {
 
         @Nullable
         private CrucibleBlockEntity crucible(ServerLevel level) {
-            if (crucible != null && golem.inZone(crucible) && level.getBlockEntity(crucible) instanceof CrucibleBlockEntity be) return be;
+            if (crucible != null && golem.inZone(crucible) && level.getBlockEntity(crucible) instanceof CrucibleBlockEntity be && be.brew() == null) return be;
             crucible = null;
             var zone = golem.zone();
             CrucibleBlockEntity best = null;
             double bestDist = Double.MAX_VALUE;
             for (BlockPos p : BlockPos.betweenClosed(zone.minX(), zone.minY(), zone.minZ(), zone.maxX(), zone.maxY(), zone.maxZ())) {
-                if (!(level.getBlockEntity(p) instanceof CrucibleBlockEntity be) || !level.isPositionEntityTicking(p)) continue;
+                if (!(level.getBlockEntity(p) instanceof CrucibleBlockEntity be) || be.brew() != null || !level.isPositionEntityTicking(p)) continue;
                 double d = golem.distanceToSqr(Vec3.atCenterOf(p));
                 if (d < bestDist) {
                     bestDist = d;

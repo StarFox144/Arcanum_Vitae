@@ -1,0 +1,16 @@
+{
+  "type": "arcanum:crucible",
+  "research": "arcanum:alchemy/strong_brews",
+  "catalyst": {
+    "item": "arcanum:veil_silk"
+  },
+  "essences": {
+    "arcanum:umbra": 10,
+    "arcanum:pannus": 6,
+    "arcanum:aqua": 4
+  },
+  "result": {
+    "id": "arcanum:elixir_umbral",
+    "count": 3
+  }
+}

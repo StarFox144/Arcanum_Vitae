@@ -1732,5 +1732,95 @@
       "arcanum:sfx/item/swarm_scepter_call1",
       "arcanum:sfx/item/swarm_scepter_call2"
     ]
+  },
+  "item.flask.throw": {
+    "subtitle": "subtitles.arcanum.item.flask.throw",
+    "sounds": [
+      "arcanum:sfx/item/flask_throw1",
+      "arcanum:sfx/item/flask_throw2"
+    ]
+  },
+  "item.flask.shatter": {
+    "subtitle": "subtitles.arcanum.item.flask.shatter",
+    "sounds": [
+      "arcanum:sfx/item/flask_shatter1",
+      "arcanum:sfx/item/flask_shatter2",
+      "arcanum:sfx/item/flask_shatter3"
+    ]
+  },
+  "item.flask.stoneskin": {
+    "subtitle": "subtitles.arcanum.item.flask.stoneskin",
+    "sounds": [
+      "arcanum:sfx/item/flask_stoneskin1"
+    ]
+  },
+  "item.flask.phoenix": {
+    "subtitle": "subtitles.arcanum.item.flask.phoenix",
+    "sounds": [
+      "arcanum:sfx/item/flask_phoenix1"
+    ]
+  },
+  "item.flask.stormblood": {
+    "subtitle": "subtitles.arcanum.item.flask.stormblood",
+    "sounds": [
+      "arcanum:sfx/item/flask_stormblood1"
+    ]
+  },
+  "item.flask.ether_tide": {
+    "subtitle": "subtitles.arcanum.item.flask.ether_tide",
+    "sounds": [
+      "arcanum:sfx/item/flask_ether_tide1"
+    ]
+  },
+  "item.flask.truesight": {
+    "subtitle": "subtitles.arcanum.item.flask.truesight",
+    "sounds": [
+      "arcanum:sfx/item/flask_truesight1"
+    ]
+  },
+  "item.flask.honeyward": {
+    "subtitle": "subtitles.arcanum.item.flask.honeyward",
+    "sounds": [
+      "arcanum:sfx/item/flask_honeyward1"
+    ]
+  },
+  "item.flask.bounce": {
+    "subtitle": "subtitles.arcanum.item.flask.bounce",
+    "sounds": [
+      "arcanum:sfx/item/flask_bounce1"
+    ]
+  },
+  "item.flask.umbral": {
+    "subtitle": "subtitles.arcanum.item.flask.umbral",
+    "sounds": [
+      "arcanum:sfx/item/flask_umbral1"
+    ]
+  },
+  "item.elixir.drink": {
+    "subtitle": "subtitles.arcanum.item.elixir.drink",
+    "sounds": [
+      "arcanum:sfx/item/elixir_drink1",
+      "arcanum:sfx/item/elixir_drink2"
+    ]
+  },
+  "item.elixir.phoenix": {
+    "subtitle": "subtitles.arcanum.item.elixir.phoenix",
+    "sounds": [
+      "arcanum:sfx/item/elixir_phoenix1"
+    ]
+  },
+  "item.elixir.bounce": {
+    "subtitle": "subtitles.arcanum.item.elixir.bounce",
+    "sounds": [
+      "arcanum:sfx/item/elixir_bounce1",
+      "arcanum:sfx/item/elixir_bounce2",
+      "arcanum:sfx/item/elixir_bounce3"
+    ]
+  },
+  "block.crucible.brew": {
+    "subtitle": "subtitles.arcanum.block.crucible.brew",
+    "sounds": [
+      "arcanum:sfx/block/crucible_brew1"
+    ]
   }
 }

@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:smoking",
+  "category": "food",
+  "ingredient": {
+    "item": "minecraft:honeycomb"
+  },
+  "result": {
+    "id": "arcanum:caramel_comb"
+  },
+  "experience": 0.2,
+  "cookingtime": 100
+}

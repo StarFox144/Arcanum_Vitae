@@ -161,13 +161,15 @@ def blocks():
     G.write(BM / "hive_wax_slab_top.json", {"parent": "minecraft:block/slab_top", "textures": tex})
     G.write(st / "hive_wax_slab.json", {"variants": {"type=bottom": {"model": "arcanum:block/hive_wax_slab"}, "type=top": {"model": "arcanum:block/hive_wax_slab_top"},
                                                      "type=double": {"model": "arcanum:block/hive_wax"}}})
-    # пятно мёда шире клетки; у соседних пятен разная высота — слои не спорят друг с другом
-    for i in range(4):
-        y = 0.3 + 0.22 * i
-        G.write(BM / f"honey_film_{i}.json", {"render_type": "minecraft:translucent", "ambientocclusion": False,
-                                              "textures": {"film": "arcanum:block/honey_film", "particle": "arcanum:block/honey_film"},
-                                              "elements": [{"from": [-2, 0, -2], "to": [18, y, 18], "shade": False, "faces": {"up": {"uv": [0, 0, 10, 10], "texture": "#film"}}}]})
-    G.write(st / "honey_film.json", {"variants": {f"layer={i}": [{"model": f"arcanum:block/honey_film_{i}", **({"y": y} if y else {})} for y in (0, 90, 180, 270)] for i in range(4)}})
+    # пятно мёда: кусок лужи по соседям, две плёнки — край кажется толстым
+    for m in range(19):
+        G.write(BM / f"honey_film_{m}.json", {"render_type": "minecraft:translucent", "ambientocclusion": False,
+                                              "textures": {"film": f"arcanum:block/honey_film_{m}", "particle": f"arcanum:block/honey_film_{m}"},
+                                              "elements": [{"from": [0, 0, 0], "to": [16, y, 16], "shade": False, "faces": {"up": {"uv": [0, 0, 16, 16], "texture": "#film"}}} for y in (0.2, 0.8)]})
+    side = lambda m, bit: "true" if m & bit else "false"
+    G.write(st / "honey_film.json", {"variants": {f"east={side(m, 2)},north={side(m, 1)},south={side(m, 4)},west={side(m, 8)}": 
+        {"model": f"arcanum:block/honey_film_{m}"} if m < 15 else [{"model": f"arcanum:block/honey_film_{k}", **({"y": y} if y else {})} for k in (15, 16, 17, 18) for y in (0, 90, 180, 270)]
+        for m in range(16)}})
     for ph in ("ready", "smoking", "ash"):
         censer(ph)
     G.write(st / "hive_censer.json", {"variants": {"phase=ready": {"model": "arcanum:block/hive_censer"}, "phase=smoking": {"model": "arcanum:block/hive_censer_smoking"},

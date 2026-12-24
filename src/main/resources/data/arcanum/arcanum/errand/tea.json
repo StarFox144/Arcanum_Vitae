@@ -1,0 +1,17 @@
+{
+  "kind": "bring",
+  "target": "arcanum:evening_tea",
+  "count": 4,
+  "weight": 7,
+  "rewards": [
+    {
+      "id": "minecraft:emerald",
+      "count": 6
+    },
+    {
+      "id": "arcanum:insight_dust",
+      "count": 1
+    }
+  ],
+  "observation": 1
+}

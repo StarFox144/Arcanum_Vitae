@@ -77,6 +77,10 @@ public final class DebugShots {
             if (ticks >= 60) DebugGates.tick(mc, ticks - 60);
             return;
         }
+        if (SCREEN.equals("brews")) {
+            if (ticks >= 60) DebugBrews.tick(mc, ticks - 60);
+            return;
+        }
         if (SCREEN.equals("hive")) {
             if (ticks >= 60) DebugHive.tick(mc, ticks - 60);
             return;

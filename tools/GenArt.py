@@ -15582,25 +15582,33 @@ def hive_blocks():
                 cx, cy = [(2, 3), (10, 3), (6, 11), (14, 11)][i]
                 t.fput((cx + dx) % 16, (cy + dy) % 16, 0xFFF0B8)
         t.save("block/" + name)
-    # пятно мёда: круглая лужица с неровным краем, 20×20 на листе 32×32
-    img = np.zeros((32, 32, 4), np.uint8)
+    # пятно мёда: 16 кусков лужи по соседям (бит 1 — север, 2 — восток, 4 — юг, 8 — запад): соседние пятна сливаются в одну
+    # лужу с округлым краем (п. 4.126: раньше каждое было своей плиткой, и лужа читалась решёткой)
     pal = [0x9C5206, 0xC4740E, 0xE4961C, 0xF8B63A, 0xFFD676, 0xFFF6D0]
-    rr = random.Random(5253)
-    ph = [rr.uniform(0, 6.28) for _ in range(3)]
-    for y in range(20):
-        for x in range(20):
-            u, v = x + 0.5 - 10, y + 0.5 - 10
-            a, d = math.atan2(v, u), (abs(u) ** 2.2 + abs(v) ** 2.2) ** (1 / 2.2)
-            R = 9.2 + 0.4 * math.sin(3 * a + ph[0]) + 0.35 * math.sin(5 * a + ph[1]) + 0.2 * math.sin(8 * a + ph[2])
-            if d > R:
-                continue
-            e = R - d
-            k = 0.6 if e < 1.0 else (3.9 if e < 2.0 and u + v < 0 else 2.6 - 0.09 * (u + v))
-            c = pal[int(max(0, min(5, round(k))))]
-            img[y, x] = ((c >> 16) & 255, (c >> 8) & 255, c & 255, 236 if e < 1.0 else 205)
-    for x, y in ((6, 5), (7, 5), (5, 6), (13, 12), (14, 12)):
-        img[y, x] = (255, 246, 208, 240)
-    save_raw(img, "block/honey_film")
+    # середина лужи (15) — четырёх видов (16–18 — ещё три): крутятся по клеткам, и узора из бликов не видно
+    for piece in range(19):
+        mask = min(piece, 15)
+        flow = tile_noise(random.Random(5253 + piece), 16, 3, 3)
+        img = np.zeros((16, 16, 4), np.uint8)
+        x0, x1 = (-30 if mask & 8 else 1), (46 if mask & 2 else 15)
+        y0, y1 = (-30 if mask & 1 else 1), (46 if mask & 4 else 15)
+        for y in range(16):
+            for x in range(16):
+                u, v = x + 0.5, y + 0.5
+                wob = 0.7 * math.sin(math.pi * (x if y in (0, 1, 2, 13, 14, 15) else y) / 15) * math.sin(1.3 * (x - y) + mask)
+                hx, hy, r = (x1 - x0) / 2, (y1 - y0) / 2, 14.0 if mask in (3, 6, 12, 9) else 7.0 if mask else 5.5   # угол большой лужи — плавная дуга
+                qx, qy = abs(u - (x0 + x1) / 2) - hx + r, abs(v - (y0 + y1) / 2) - hy + r
+                e = r - math.hypot(max(qx, 0), max(qy, 0)) - min(max(qx, qy), 0) + 0.5 * wob
+                if e < 0:
+                    continue
+                lit = (not mask & 1 and v - y0 < e + 0.6) or (not mask & 8 and u - x0 < e + 0.6)
+                k = 0.6 if e < 1.0 else ((4.1 if lit else 1.6) if e < 2.0 else 2.4 + 2.6 * (float(flow[y, x]) - 0.5) * math.sin(math.pi * u / 16) * math.sin(math.pi * v / 16))
+                c = pal[int(max(0, min(5, round(k))))]
+                img[y, x] = ((c >> 16) & 255, (c >> 8) & 255, c & 255, 236 if e < 1.0 else 205)
+        for x, y in {0: ((5, 6), (6, 5), (7, 5)), 3: ((6, 9), (7, 9)), 9: ((8, 7), (9, 6)), 11: ((4, 9), (5, 9)), 14: ((9, 8), (10, 7), (11, 7)),
+                     16: ((4, 6), (5, 5), (6, 5)), 18: ((10, 9), (11, 9))}.get(piece, ()):
+            img[y, x] = (255, 246, 208, 240)
+        save_raw(img, f"block/honey_film_{piece}")
     # жало: лист ванильной стрелы 32×32 — бок 16×5 (остриё справа), торец 5×5
     img = np.zeros((32, 32, 4), np.uint8)
     horn = [0x2A1206, 0x56280C, 0x8E4A14, 0xC87A24, 0xF2B04A, 0xFFE6A4]

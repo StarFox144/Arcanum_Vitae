@@ -1148,6 +1148,12 @@ def particles():
         fr.append(cv)
     particle("circle", fr)
 
+    # вспышка (п. 4.126): большое пятно на несколько блоков — огонёк 16×16 на такой величине читался ступеньками
+    y, x = np.mgrid[0:64, 0:64]
+    d = np.clip(np.hypot(x - 31.5, y - 31.5) / 31, 0, 1)
+    a = np.rint(255 * (0.62 * (1 - d * d) ** 3 + 0.38 * np.exp(-(d / 0.24) ** 2) * (1 - d))).astype("uint8")
+    save(Image.fromarray(np.dstack([np.full_like(a, 255)] * 3 + [a]), "RGBA"), "particle/flare_0")
+
     # рунный круг под устройством: свет аддитивный, яркость — в самом цвете
     cv = Cv(128, 128, 1)
     X, Y = cv.X, cv.Y
