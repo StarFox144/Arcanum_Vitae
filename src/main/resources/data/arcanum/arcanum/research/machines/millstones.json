@@ -32,6 +32,9 @@
         {
           "build": "arcanum:rune_millstones"
         },
+        {
+          "recipe": "arcanum:moon_marble"
+        },
         "arcanum:machines/millstones/2",
         "arcanum:machines/millstones/3"
       ]

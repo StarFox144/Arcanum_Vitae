@@ -167,7 +167,7 @@ public final class BuildGameTests {
         helper.succeed();
     }
 
-    /** Годятся любые доски, брёвна, шерсть и окисленная медь; вещи из воронки не пропадают, а окна блоков молоток не открывает. */
+    /** Годятся любое волшебное дерево, любая шерсть, любая самоцветная глыба и окисленная медь, а обычное дерево — нет; вещи из воронки не пропадают, а окна блоков молоток не открывает. */
     @GameTest(template = "empty")
     public static void malletTakesVariants(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -175,8 +175,11 @@ public final class BuildGameTests {
         ServerPlayer p = builder(helper, at);
         Direction f = Direction.SOUTH;
         lay(level, at, f, MachineKind.ASSEMBLY);
-        swap(level, at, f, MachineKind.ASSEMBLY, Blocks.DARK_OAK_PLANKS, Blocks.CRIMSON_PLANKS);
-        swap(level, at, f, MachineKind.ASSEMBLY, Blocks.DARK_OAK_LOG, Blocks.STRIPPED_BIRCH_WOOD);
+        swap(level, at, f, MachineKind.ASSEMBLY, Reg.SILVERWOOD_PLANKS.get(), Blocks.OAK_PLANKS);
+        strike(p, at);
+        helper.assertTrue(Machines.at(level, at) == null, "стан сложился из обычных досок");
+        swap(level, at, f, MachineKind.ASSEMBLY, Blocks.OAK_PLANKS, Reg.HONEYWOOD_PLANKS.get());
+        swap(level, at, f, MachineKind.ASSEMBLY, Reg.SILVERWOOD_LOG.get(), Reg.VEILWOOD_LOG.get());
         swap(level, at, f, MachineKind.ASSEMBLY, Blocks.LIGHT_BLUE_WOOL, Blocks.RED_WOOL);
         swap(level, at, f, MachineKind.ASSEMBLY, Blocks.PISTON, Blocks.STICKY_PISTON);
         strike(p, at);
@@ -185,6 +188,7 @@ public final class BuildGameTests {
 
         lay(level, at, f, MachineKind.CALLER);
         swap(level, at, f, MachineKind.CALLER, Blocks.WATER_CAULDRON, Blocks.CAULDRON);
+        swap(level, at, f, MachineKind.CALLER, Reg.STORM_QUARTZ_BLOCK.get(), Reg.AMBER_BLOCK.get());
         strike(p, at);
         helper.assertTrue(Machines.at(level, at) != null, "зов с пустым котлом не сложился");
         level.destroyBlock(at, false);

@@ -808,7 +808,7 @@
             "arcanum:architect_mallet"
           ]
         },
-        "They need 3 by 3 blocks; the furnace is four blocks high, the others three. Break any part and the machine comes back as one item together with everything inside, so moving it does not mean building it again.",
+        "They need 3 by 3 blocks; the furnace is four blocks high, the others three. Break any part and the machine comes back as one item together with everything inside, so moving it does not mean building it again. Any magical wood will do, wool of any colour, copper of any age, and any gem block may hang over the Ore Caller's well: storm quartz, amber, luminite, prismatite, blightglass.",
         "**Feeding.** Put materials in through the window, throw them into the copper flower or the mouth, or bring a hopper to any side. The machine puts the results into a chest or another machine **right in front of it**.",
         {
           "h": "Ore Caller"

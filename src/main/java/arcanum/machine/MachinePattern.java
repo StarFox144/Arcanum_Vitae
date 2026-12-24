@@ -85,12 +85,12 @@ public final class MachinePattern {
                 Blocks.WAXED_CUT_COPPER, Blocks.WAXED_EXPOSED_CUT_COPPER, Blocks.WAXED_WEATHERED_CUT_COPPER, Blocks.WAXED_OXIDIZED_CUT_COPPER};
         switch (kind) {
             case MILLSTONES -> {
-                put('a', Blocks.POLISHED_ANDESITE);
-                put('b', Blocks.STONE_BRICKS);
-                put('s', Blocks.SMOOTH_STONE);
+                put('a', Reg.MOON_MARBLE_BRICKS.get());
+                put('b', Blocks.POLISHED_ANDESITE);
+                put('s', copper[0].defaultBlockState(), copper);
                 put('h', Blocks.HOPPER.defaultBlockState().setValue(HopperBlock.FACING, Direction.NORTH), Blocks.HOPPER);
                 put('g', Blocks.GRINDSTONE.defaultBlockState().setValue(BlockStateProperties.ATTACH_FACE, AttachFace.FLOOR), Blocks.GRINDSTONE);
-                put('c', copper[0].defaultBlockState(), copper);
+                put('c', Reg.MOON_MARBLE_PILLAR.get());
                 put('l', Reg.MAGE_LAMP.get());
             }
             case FURNACE -> {
@@ -99,30 +99,58 @@ public final class MachinePattern {
                 put('m', Blocks.MAGMA_BLOCK);
                 put('f', Blocks.BLAST_FURNACE);
                 put('k', Blocks.CAULDRON.defaultBlockState(), Blocks.CAULDRON, Blocks.WATER_CAULDRON, Blocks.LAVA_CAULDRON);
-                put('t', Blocks.BRICK_STAIRS.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.SOUTH), Blocks.BRICK_STAIRS);
+                put('r', Reg.ARCANE_SHINGLES.get());
+                put('t', Reg.ARCANE_SHINGLE_STAIRS.get().defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.SOUTH), Reg.ARCANE_SHINGLE_STAIRS.get());
                 put('c', copper[0].defaultBlockState(), copper);
-                put('p', Blocks.CAMPFIRE.defaultBlockState(), Blocks.CAMPFIRE, Blocks.SOUL_CAMPFIRE);
+                put('p', Reg.HIVE_CENSER.get());
             }
             case ASSEMBLY -> {
                 put('d', Blocks.POLISHED_DEEPSLATE);
-                key.put('w', new Cell(Blocks.DARK_OAK_PLANKS.defaultBlockState(), List.of(Blocks.DARK_OAK_PLANKS), BlockTags.PLANKS));
+                put('w', Reg.SILVERWOOD_PLANKS.get().defaultBlockState(), Reg.SILVERWOOD_PLANKS.get(), Reg.HONEYWOOD_PLANKS.get(), Reg.VEILWOOD_PLANKS.get()); // любое волшебное дерево
+                put('s', Reg.MOON_MARBLE.get());
                 put('n', Blocks.LECTERN);
-                key.put('o', new Cell(Blocks.DARK_OAK_LOG.defaultBlockState(), List.of(Blocks.DARK_OAK_LOG), BlockTags.LOGS));
+                put('o', Reg.SILVERWOOD_LOG.get().defaultBlockState(), Reg.SILVERWOOD_LOG.get(), Reg.HONEYWOOD_LOG.get(), Reg.VEILWOOD_LOG.get(),
+                        Reg.SILVERWOOD_WOOD.get(), Reg.STRIPPED_SILVERWOOD_LOG.get(), Reg.STRIPPED_SILVERWOOD_WOOD.get());
                 put('i', Blocks.PISTON.defaultBlockState().setValue(BlockStateProperties.FACING, Direction.UP), Blocks.PISTON, Blocks.STICKY_PISTON);
                 put('x', Blocks.CRAFTER);
                 key.put('y', new Cell(Blocks.LIGHT_BLUE_WOOL.defaultBlockState(), List.of(Blocks.LIGHT_BLUE_WOOL), BlockTags.WOOL));
             }
             case CALLER -> {
                 put('e', Blocks.MOSSY_STONE_BRICKS);
-                put('b', Blocks.STONE_BRICKS);
-                put('q', Blocks.CHISELED_STONE_BRICKS);
+                put('b', Reg.MOON_MARBLE_BRICKS.get());
+                put('q', Reg.CHISELED_MOON_MARBLE.get());
                 put('v', Blocks.WATER_CAULDRON.defaultBlockState().setValue(LayeredCauldronBlock.LEVEL, 3), Blocks.WATER_CAULDRON, Blocks.CAULDRON);
-                put('j', Blocks.MOSSY_STONE_BRICK_WALL);
+                put('p', Reg.MOON_MARBLE_PILLAR.get());
+                put('j', Reg.MOON_MARBLE_BRICK_WALL.get());
                 put('r', Blocks.POINTED_DRIPSTONE.defaultBlockState().setValue(PointedDripstoneBlock.TIP_DIRECTION, Direction.DOWN), Blocks.POINTED_DRIPSTONE);
                 put('u', Blocks.GOLD_BLOCK);
-                put('z', Blocks.AMETHYST_BLOCK);
+                put('z', Reg.STORM_QUARTZ_BLOCK.get().defaultBlockState(), Reg.STORM_QUARTZ_BLOCK.get(), Reg.AMBER_BLOCK.get(), Reg.LUMINITE_BLOCK.get(),
+                        Reg.PRISMATITE_BLOCK.get(), Reg.BLIGHTGLASS_BLOCK.get()); // любая самоцветная глыба мода
             }
         }
+    }
+
+    /** Клетки, куда годится не один блок: буква → чем её назвать в списке. */
+    @Nullable
+    private String any(char c) {
+        return switch (kind) {
+            case MILLSTONES -> c == 's' ? "copper" : null;
+            case FURNACE -> c == 'c' ? "copper" : null;
+            case ASSEMBLY -> switch (c) {
+                case 'w' -> "planks";
+                case 'o' -> "log";
+                case 'i' -> "piston";
+                case 'y' -> "wool";
+                default -> null;
+            };
+            case CALLER -> c == 'z' ? "gem" : null;
+        };
+    }
+
+    /** Имя клетки для списка: «Любая шерсть», а не «Голубая», если цвет не важен. */
+    public Component name(char c) {
+        String any = any(c);
+        return any == null ? key.get(c).item().getHoverName() : Component.translatable("hud.arcanum.build.any." + any);
     }
 
     private void put(char c, Block b) {

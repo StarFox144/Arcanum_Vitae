@@ -2482,10 +2482,17 @@
   "hud.arcanum.build.ready": "Strike with the mallet",
   "gui.arcanum.build.title": "Structure, blocks: %s",
   "jei.arcanum.build": "Building Machines",
-  "journal.arcanum.machines.millstones.mallet": "A thing this size cannot be lifted off a workbench, it has to be **built**. Strike the ground with the Architect's Mallet and a ghostly plan appears on it. Put blocks where it shows them; there is no need to turn them. Extra ones glow red. When everything is in place, strike the build once more, and the stones fold into a machine by themselves.",
+  "journal.arcanum.machines.millstones.mallet": "A thing this size cannot be lifted off a workbench, it has to be **built**. Strike the ground with the Architect's Mallet and a ghostly plan appears on it. Put blocks where it shows them; there is no need to turn them. Extra ones glow red. When everything is in place, strike the build once more, and the stones fold into a machine by themselves. Bricks, pillars and chiseled slabs are cut from **moon marble** on a stonecutter.",
 
   "subtitles.arcanum.item.mallet.strike": "Architect's mallet strikes",
   "subtitles.arcanum.item.mallet.dull": "Mallet thuds",
   "subtitles.arcanum.item.mallet.ghost": "Plan appears",
-  "subtitles.arcanum.item.mallet.ready": "Structure is complete"
+  "subtitles.arcanum.item.mallet.ready": "Structure is complete",
+
+  "hud.arcanum.build.any.copper": "Any cut copper",
+  "hud.arcanum.build.any.planks": "Magical wood planks",
+  "hud.arcanum.build.any.log": "Magical wood logs",
+  "hud.arcanum.build.any.piston": "Any piston",
+  "hud.arcanum.build.any.wool": "Any wool",
+  "hud.arcanum.build.any.gem": "Any gem block"
 }

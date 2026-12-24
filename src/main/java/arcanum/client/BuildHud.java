@@ -4,6 +4,7 @@ import arcanum.ArcanumMod;
 import arcanum.machine.MachinePattern;
 import arcanum.machine.logic.BuildPlan;
 import com.mojang.blaze3d.systems.RenderSystem;
+import net.minecraft.Util;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -38,8 +39,7 @@ final class BuildHud {
         List<List<FormattedCharSequence>> names = new ArrayList<>(); // длинное имя — в две строки, а не мельче соседних
         int w = Math.max(mc.font.width(title), mc.font.width(state)), room = Math.max(Math.min(138, g.guiWidth() / 2 - 50), g.guiWidth() / 3 - 40), rows = 0;
         for (var e : need.entrySet()) {
-            ItemStack s = p.materials().get(order.indexOf(e.getKey()));
-            Component c = Component.literal(e.getValue() + " × ").append(s.getHoverName());
+            Component c = Component.literal(e.getValue() + " × ").append(p.name(e.getKey()));
             List<FormattedCharSequence> lines = mc.font.split(c, room);
             if (lines.size() > 2) lines = lines.subList(0, 2);
             names.add(lines);
@@ -63,7 +63,8 @@ final class BuildHud {
             boolean have = mc.player.getAbilities().instabuild || carried(mc.player.getInventory(), p.choices(at)) >= e.getValue();
             List<FormattedCharSequence> lines = names.get(i++);
             int tall = lines.size() > 1 ? TALL : ROW;
-            g.renderItem(p.materials().get(at).copyWithCount(1), x + 6, ty + (tall - ROW) / 2);
+            List<ItemStack> all = p.choices(at); // годится не одно — значок перебирает замены
+            g.renderItem(all.get((int) (Util.getMillis() / 1200 % all.size())).copyWithCount(1), x + 6, ty + (tall - ROW) / 2);
             for (int l = 0; l < lines.size(); l++) g.drawString(mc.font, lines.get(l), x + 26, ty + (lines.size() > 1 ? 1 + l * 9 : 4), have ? 0xFFFFFFFF : 0xFFF0A8B0, true);
             ty += tall;
         }

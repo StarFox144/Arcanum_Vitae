@@ -27,6 +27,12 @@
         {
           "build": "arcanum:ether_furnace"
         },
+        {
+          "recipe": "arcanum:arcane_shingles"
+        },
+        {
+          "recipe": "arcanum:hive_censer"
+        },
         "arcanum:machines/ether_furnace/2"
       ]
     }
