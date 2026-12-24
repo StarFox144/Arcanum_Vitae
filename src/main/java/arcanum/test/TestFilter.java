@@ -32,16 +32,34 @@ final class TestFilter {
         }
     }
 
+    /**
+     * Тест начинается, когда вокруг его площадки всё уже обновляется (п. 4.138). Место прогона случайно, и край площадки
+     * часто оказывается краем чанка: сущность, отлетев на блок, застывала, если соседний чанк не успел загрузиться.
+     * Чанки грузятся в реальном времени, а такты тут идут без пауз, поэтому на быстрой машине GitHub не успевало чаще.
+     */
+    private static TestFunction settled(TestFunction t) {
+        return new TestFunction(t.batchName(), t.testName(), t.structureName(), t.rotation(), t.maxTicks(), t.setupTicks(), t.required(), t.manualOnly(),
+                t.maxAttempts(), t.requiredSuccesses(), t.skyAccess(), helper -> {
+            var box = helper.getBounds().inflate(12);
+            for (int cx = (int) Math.floor(box.minX) >> 4; cx <= (int) Math.floor(box.maxX) >> 4; cx++)
+                for (int cz = (int) Math.floor(box.minZ) >> 4; cz <= (int) Math.floor(box.maxZ) >> 4; cz++)
+                    ArcanumGameTests.hold(helper.getLevel(), cx, cz, true);
+            t.run(helper);
+        });
+    }
+
     /** Мир уже грузится, а пакеты тестов сервер ещё не собрал. */
     @SubscribeEvent
     @SuppressWarnings("unchecked")
     static void onLoad(LevelEvent.Load event) throws ReflectiveOperationException {
         String want = System.getProperty("arcanum.gameTests", "").toLowerCase(Locale.ROOT), part = System.getProperty("arcanum.gameTestsPart", "");
-        if (done || want.isBlank() && part.isBlank() || !(event.getLevel().getServer() instanceof GameTestServer server)) return;
+        if (done || !(event.getLevel().getServer() instanceof GameTestServer server)) return;
         done = true;
         var field = GameTestServer.class.getDeclaredField("testFunctions");
         field.setAccessible(true);
         List<TestFunction> all = (List<TestFunction>) field.get(server);
+        all.replaceAll(TestFilter::settled);
+        if (want.isBlank() && part.isBlank()) return;
         int before = all.size();
         if (!want.isBlank()) all.removeIf(t -> java.util.Arrays.stream(want.split(",")).noneMatch(w -> t.testName().toLowerCase(Locale.ROOT).contains(w) || t.batchName().toLowerCase(Locale.ROOT).contains(w)));
         if (!part.isBlank()) all.removeIf(t -> t.batchName().equals("defaultBatch") != part.equals("shared"));

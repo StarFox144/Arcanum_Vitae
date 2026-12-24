@@ -15,14 +15,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
 
       - name: Make gradlew executable
         run: chmod +x gradlew
@@ -31,11 +31,26 @@ jobs:
       - name: Build and unit tests
         run: ./gradlew build --console=plain
 
+      # shell: bash включает pipefail: без него tee спрятал бы ошибку Gradle
       - name: Game tests
-        run: ./gradlew runGameTestServer --console=plain
+        shell: bash
+        run: |
+          mkdir -p build/reports/gametest
+          ./gradlew runGameTestServer --console=plain 2>&1 | tee build/reports/gametest/console.log
+
+      # Имена упавших тестов и причины — прямо на странице запуска, без чтения журнала
+      - name: Name failed game tests
+        if: failure()
+        shell: bash
+        run: |
+          log=build/reports/gametest/console.log
+          [ -f "$log" ] || exit 0
+          grep -aE ' failed at .*! |Preparing crash report|Encountered an unexpected exception' "$log" \
+            | sed -E 's/^.*\/\]: //' | sort -u | head -9 \
+            | while IFS= read -r line; do echo "::error title=Game test::$line"; done || true
 
       - name: Upload mod jar
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: arcanum-jar
           path: build/libs/*.jar
@@ -43,7 +58,9 @@ jobs:
 
       - name: Upload test reports
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-reports
-          path: build/reports/
+          path: |
+            build/reports/
+            run/crash-reports/

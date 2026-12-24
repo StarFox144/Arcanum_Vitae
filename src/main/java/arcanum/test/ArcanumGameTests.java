@@ -4852,9 +4852,18 @@ public final class ArcanumGameTests {
     /**
      * Держит чанк, чтобы в нём всё обновлялось. Отпускать раньше времени нельзя (п. 4.132): счётчика у удержания нет,
      * и тест, закончившись, останавливал бы соседей в том же чанке. Всё отпускает сама игра, когда кончается пакет.
+     * Возвращается, только когда чанк уже обновляется (п. 4.138): пометка сама по себе лишь ставит его в очередь.
      */
     static void hold(ServerLevel level, int cx, int cz, boolean on) {
-        if (on) level.setChunkForced(cx, cz, true);
+        if (!on) return;
+        level.setChunkForced(cx, cz, true);
+        level.getChunkSource().pollTask(); // прошлый пакет мог только что отпустить этот чанк: сначала учесть это, иначе ответ старый
+        BlockPos at = new BlockPos(cx << 4, 0, cz << 4);
+        long until = System.nanoTime() + 20_000_000_000L;
+        while (!level.isPositionEntityTicking(at)) {
+            if (System.nanoTime() > until) throw new IllegalStateException("чанк " + cx + ", " + cz + " не начал обновляться за 20 с");
+            if (!level.getChunkSource().pollTask()) java.util.concurrent.locks.LockSupport.parkNanos(100_000);
+        }
     }
 
     /** Держит чанки в радиусе r блоков от точки: сущности обновляются лишь в помеченных чанках. */
