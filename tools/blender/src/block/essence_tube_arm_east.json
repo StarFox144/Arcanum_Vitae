@@ -3,7 +3,18 @@
   "textures": {
     "particle": "arcanum:block/essence_tube",
     "t": "arcanum:block/essence_tube",
-    "brass": "arcanum:block/crucible_brass"
+    "brass": "arcanum:block/device_brass"
+  },
+  "arcanum_px": 16,
+  "arcanum_edge": {
+    "brass": 0.2,
+    "iron": 0.16,
+    "side": 0.12,
+    "stone": 0.1,
+    "marble": 0.08,
+    "copper": 0.16,
+    "wood": 0.1,
+    "leg": 0.1
   },
   "elements": [
     {
@@ -172,12 +183,12 @@
     },
     {
       "from": [
-        15.02,
+        15,
         6.35,
         5.25
       ],
       "to": [
-        15.98,
+        16,
         9.65,
         10.75
       ],
@@ -241,12 +252,12 @@
     },
     {
       "from": [
-        15,
+        15.02,
         5.25,
         6.35
       ],
       "to": [
-        16,
+        15.98,
         10.75,
         9.65
       ],
@@ -310,12 +321,12 @@
     },
     {
       "from": [
-        12.92,
+        12.9,
         6.53,
         5.55
       ],
       "to": [
-        13.58,
+        13.6,
         9.47,
         10.45
       ],
@@ -378,12 +389,12 @@
     },
     {
       "from": [
-        12.9,
+        12.92,
         5.55,
         6.53
       ],
       "to": [
-        13.6,
+        13.58,
         10.45,
         9.47
       ],

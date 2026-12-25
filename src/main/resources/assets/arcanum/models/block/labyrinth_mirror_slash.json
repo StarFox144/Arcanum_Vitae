@@ -6,7 +6,6 @@
   "emissive_ambient": false,
   "textures": {
     "baked": "arcanum:block/baked/labyrinth_mirror_slash",
-    "particle": "arcanum:block/labyrinth_mirror"
-  },
-  "render_type": "minecraft:cutout"
+    "particle": "arcanum:block/labyrinth_stone"
+  }
 }

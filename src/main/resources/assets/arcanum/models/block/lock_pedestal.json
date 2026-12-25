@@ -3,9 +3,9 @@
   "loader": "neoforge:obj",
   "model": "arcanum:models/block/lock_pedestal.obj",
   "flip_v": true,
-  "emissive_ambient": true,
+  "emissive_ambient": false,
   "textures": {
     "baked": "arcanum:block/baked/lock_pedestal",
-    "particle": "arcanum:block/lock_pedestal_top"
+    "particle": "arcanum:block/labyrinth_stone"
   }
 }

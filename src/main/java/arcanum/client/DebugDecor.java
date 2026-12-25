@@ -33,7 +33,8 @@ import java.util.function.BiConsumer;
 /**
  * Сцена {@code -PdebugScreen=decor} (п. 4.128): кабинет мага из новой мебели и каждая вещь вблизи. {@code -PdebugArg=} — части
  * через «+»: {@code room} — кабинет днём и ночью; {@code seats} — кресло, скамья, цвета, поза сидящего; {@code light} — свечи и
- * люстра; {@code sky} — сфера и телескоп; {@code show} — витрина, полка, шкафы, мрамор; {@code icons} — значки в инвентаре.
+ * люстра; {@code sky} — сфера и телескоп; {@code show} — витрина, полка, шкафы, мрамор; {@code moves} — движения
+ * по кадрам (п. 4.139); {@code icons} — значки в инвентаре.
  */
 final class DebugDecor {
     private DebugDecor() {}
@@ -193,6 +194,40 @@ final class DebugDecor {
             });
             view(mc, "marble_close", -1.4, 1.8, 2.4, -2.4, 1.1, -1);
             run(mc, (sp, level) -> room(level), 1000);
+        }
+        if (part("moves")) { // п. 4.139: по кадрам — свечи и люстра гаснут и загораются, сферу раскрутили, к витрине подошли
+            run(mc, (sp, level) -> {
+                clear(level);
+                level.setDayTime(18000);
+                put(level, -1, 1, 0, Reg.FLOATING_CANDLES.get().defaultBlockState().setValue(MovingBlock.FloatingCandles.CANDLES, 4));
+                put(level, 1, 2, 0, Blocks.DARK_OAK_PLANKS.defaultBlockState());
+                put(level, 1, 1, 0, Reg.ETHER_CHANDELIER.get().defaultBlockState());
+                look(sp, 0, 1.7, 2.6, 0, 1.3, 0);
+            }, 2500);
+            for (boolean lit : new boolean[]{false, true}) {
+                run(mc, (sp, level) -> {
+                    for (int x = -1; x <= 1; x += 2) {
+                        BlockPos p = o.offset(x, 1, 0);
+                        level.setBlockAndUpdate(p, level.getBlockState(p).setValue(MovingBlock.LIT, lit));
+                    }
+                }, 100);
+                for (int k = 0; k < 3; k++) PLAN.add(new Step(() -> {}, 250, "light_" + (lit ? "on" : "off") + k));
+                client(() -> {}, 2500);
+            }
+            run(mc, (sp, level) -> {
+                clear(level);
+                level.setDayTime(5000);
+                put(level, 0, 0, 0, Reg.ARMILLARY_SPHERE.get().defaultBlockState());
+                look(sp, 0.6, 1.5, 1.5, 0, 0.6, 0);
+            }, 1500);
+            run(mc, (sp, level) -> level.blockEvent(o, Reg.ARMILLARY_SPHERE.get(), 1, 0), 100);
+            for (int k = 0; k < 3; k++) PLAN.add(new Step(() -> {}, 200, "spin" + k));
+            run(mc, (sp, level) -> {
+                show(level, 0, 0, 0, Reg.DISPLAY_CASE.get().defaultBlockState(), new ItemStack(Items.NETHER_STAR));
+                look(sp, 0, 1.4, 4.4, 0, 0.6, 0);
+            }, 1500);
+            view(mc, "case_far", 0, 1.4, 4.4, 0, 0.6, 0);
+            view(mc, "case_near", 0, 1.4, 1.7, 0, 0.6, 0);
         }
         if (part("icons")) {
             run(mc, (sp, level) -> {

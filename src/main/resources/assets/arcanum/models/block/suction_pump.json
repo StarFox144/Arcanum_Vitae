@@ -6,6 +6,6 @@
   "emissive_ambient": false,
   "textures": {
     "baked": "arcanum:block/baked/suction_pump",
-    "particle": "arcanum:block/suction_pump_side"
+    "particle": "arcanum:block/device_copper"
   }
 }

@@ -2571,7 +2571,7 @@ public final class DebugShots {
 
     // после смены предмета ванильная рука опущена, пока не восстановится удар (меч — 12.5 тиков, кирка — 17)
     private static final String[] DEVICES = {"crucible", "jar", "matrix", "pedestal", "aural", "table", "workbench", "forge",
-            "distiller", "filter", "ward", "totem", "lamp", "siphon"};
+            "distiller", "filter", "ward", "totem", "lamp", "siphon", "pump", "heart", "magelamp", "sigils", "labheart", "labpassed", "lock", "mirror", "emitter"};
     private static net.minecraft.core.BlockPos devicesBase;
 
     private static net.minecraft.core.BlockPos devicePos(int i) {
@@ -2888,7 +2888,7 @@ public final class DebugShots {
             level.setWeatherParameters(6000, 0, false, false);
             sp.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
             devicesBase = net.minecraft.core.BlockPos.containing(sp.getX() + 40, 240, sp.getZ() + 120);
-            for (int dx = -24; dx <= 24; dx++) for (int dz = -6; dz <= 8; dz++) {
+            for (int dx = -24; dx <= 50; dx++) for (int dz = -6; dz <= 8; dz++) {
                 level.setBlockAndUpdate(devicesBase.offset(dx, 0, dz), net.minecraft.world.level.block.Blocks.POLISHED_DEEPSLATE.defaultBlockState());
                 for (int dy = 1; dy <= 4; dy++) level.setBlockAndUpdate(devicesBase.offset(dx, dy, dz), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
             }
@@ -2896,11 +2896,19 @@ public final class DebugShots {
                     arcanum.core.Reg.RITUAL_MATRIX.get(), arcanum.core.Reg.PEDESTAL.get(), arcanum.core.Reg.AURAL_STAND.get(),
                     arcanum.core.Reg.RESEARCH_TABLE.get(), arcanum.core.Reg.RUNIC_WORKBENCH.get(), arcanum.core.Reg.FOCUS_FORGE.get(),
                     arcanum.core.Reg.DISTILLER.get(), arcanum.core.Reg.FILTER_COLUMN.get(), arcanum.core.Reg.PURITY_WARD.get(),
-                    arcanum.core.Reg.ABSORBER_TOTEM.get(), arcanum.core.Reg.ETHER_LAMP.get(), arcanum.core.Reg.SIPHON.get()};
+                    arcanum.core.Reg.ABSORBER_TOTEM.get(), arcanum.core.Reg.ETHER_LAMP.get(), arcanum.core.Reg.SIPHON.get(),
+                    arcanum.core.Reg.PUMP.get(), arcanum.core.Reg.TOWER_HEART.get(), arcanum.core.Reg.MAGE_LAMP.get(), arcanum.core.Reg.SIGIL_TABLE.get(),
+                    arcanum.core.Reg.LABYRINTH_HEART.get(), arcanum.core.Reg.LABYRINTH_HEART.get(), arcanum.core.Reg.LOCK_PEDESTAL.get(),
+                    arcanum.core.Reg.MIRROR.get(), arcanum.core.Reg.BEAM_EMITTER.get()};
             for (int i = 0; i < blocks.length; i++) {
                 var at = devicePos(i);
                 var state = blocks[i].defaultBlockState();
                 if (DEVICES[i].equals("crucible")) state = state.setValue(arcanum.content.CrucibleBlock.LEVEL, 2).setValue(arcanum.content.CrucibleBlock.BOILING, true);
+                if (DEVICES[i].equals("pump")) state = state.setValue(arcanum.logistics.PumpBlock.FACING, net.minecraft.core.Direction.SOUTH);
+                if (DEVICES[i].equals("heart")) state = state.setValue(arcanum.tower.TowerHeartBlock.LIT, true);
+                if (DEVICES[i].equals("magelamp")) state = state.setValue(arcanum.tower.MageLampBlock.LIT, true);
+                if (DEVICES[i].startsWith("lab")) state = state.setValue(arcanum.underside.LabyrinthHeartBlock.PHASE, DEVICES[i].equals("labheart")
+                        ? arcanum.underside.LabyrinthHeartBlock.Phase.AWAKE : arcanum.underside.LabyrinthHeartBlock.Phase.PASSED);
                 level.setBlockAndUpdate(at, state);
                 if (DEVICES[i].equals("table") || DEVICES[i].equals("workbench")) arcanum.content.WideTable.placeSide(level, at, state);
                 var be = level.getBlockEntity(at);
@@ -2916,6 +2924,13 @@ public final class DebugShots {
                 }
                 if (be instanceof arcanum.ward.AbsorberTotemBlockEntity tot) tot.setStored(300f, 0);
             }
+            // п. 4.139: за насосом — трубки с вентилем и банка, рядом с проснувшимся сердцем — спящее
+            var pump = devicePos(14);
+            level.setBlockAndUpdate(pump.south(4), arcanum.core.Reg.ESSENCE_JAR.get().defaultBlockState());
+            for (int k = 1; k <= 3; k++) level.setBlockAndUpdate(pump.south(k), (k == 2 ? arcanum.core.Reg.VALVE.get() : arcanum.core.Reg.TUBE.get()).defaultBlockState());
+            level.setBlockAndUpdate(pump.south(1).east(), arcanum.core.Reg.FILTER_TUBE.get().defaultBlockState());
+            level.setBlockAndUpdate(devicePos(15).south(2), arcanum.core.Reg.TOWER_HEART.get().defaultBlockState());
+            level.setBlockAndUpdate(devicePos(18).south(2), arcanum.core.Reg.LABYRINTH_HEART.get().defaultBlockState());
             // банки вокруг Матрицы — источники эссенций для нитей ритуала
             var m = devicePos(2);
             for (var off : new net.minecraft.core.BlockPos[]{m.offset(-1, 0, 3), m.offset(1, 0, 3), m.offset(0, 0, 4)}) {
@@ -2945,6 +2960,8 @@ public final class DebugShots {
             var level = sp.serverLevel();
             level.setDayTime(time);
             var at = devicePos(i);
+            if (DEVICES[i].equals("labheart")) level.setBlockAndUpdate(at, arcanum.core.Reg.LABYRINTH_HEART.get().defaultBlockState() // без игроков рядом Сердце засыпает
+                    .setValue(arcanum.underside.LabyrinthHeartBlock.PHASE, arcanum.underside.LabyrinthHeartBlock.Phase.AWAKE));
             boolean wide = DEVICES[i].equals("table") || DEVICES[i].equals("workbench");
             double tall = DEVICES[i].equals("aural") || DEVICES[i].equals("distiller") || DEVICES[i].equals("filter") ? 0.9 : 0.5;
             double cx = at.getX() + (wide ? 1.0 : 0.5), cy = at.getY() + tall, cz = at.getZ() + 0.5;
@@ -2972,6 +2989,14 @@ public final class DebugShots {
                     tag.putInt("duration", 100);
                 }
                 case "distiller", "siphon" -> tag.putString("status", "WORKING");
+                case "pump" -> {
+                    tag.putString("essence", "arcanum:aqua");
+                    tag.putInt("amount", 4);
+                }
+                case "heart" -> {
+                    tag.putBoolean("awake", true);
+                    tag.putInt("shards", 63);
+                }
                 case "crucible" -> {
                     var sol = new net.minecraft.nbt.CompoundTag();
                     sol.putInt("arcanum:ignis", 20);
@@ -2981,6 +3006,14 @@ public final class DebugShots {
                 default -> {}
             }
             be.loadWithComponents(tag, reg);
+        }
+        for (int k = 1; k <= 3; k++) if (mc.level.getBlockEntity(devicePos(14).south(k)) instanceof arcanum.logistics.TubeBlockEntity tube) {
+            var tag = tube.saveWithoutMetadata(reg);
+            tag.putString("essence", "arcanum:aqua");
+            tag.putInt("amount", 4);
+            tag.putString("top", "arcanum:aqua");
+            tag.putInt("top_value", 10 + k);
+            tube.loadWithComponents(tag, reg);
         }
         ArcanumMod.LOG.info("Arcanum debug: devices client states set");
     }

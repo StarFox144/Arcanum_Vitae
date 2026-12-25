@@ -25,7 +25,7 @@ import arcanum_blender as ab
 SRC = ab.ROOT / "tools" / "blender" / "src"
 CACHE = ab.ROOT / "tools" / "blender" / "cache"
 JAR = next((ab.ROOT / "build" / "moddev" / "artifacts").glob("neoforge-*-client-extra-aka-minecraft-resources.jar"), None)
-PX = 32
+PX_DEFAULT = 32
 SKIP_PREFIX = ("armor",)
 
 
@@ -58,7 +58,7 @@ def resolve(sub, name):
     out = {"parent": parent or "minecraft:block/block", "textures": {}}
     for d in reversed(chain):
         out["textures"].update(d.get("textures", {}))
-        for k in ("elements", "display", "render_type", "ambientocclusion", "gui_light"):
+        for k in ("elements", "display", "render_type", "ambientocclusion", "gui_light", "arcanum_px", "arcanum_edge"):
             if k in d:
                 out[k] = d[k]
     return out
@@ -164,6 +164,30 @@ class Face:
         self.corners, self.uvs, self.tex, self.size = corners, uvs, tex, size
 
 
+def _inside(quad, x, z):
+    """Точка внутри выпуклого четырёхугольника (x, z), обход любой."""
+    signs = [(b[0] - a[0]) * (z - a[1]) - (b[1] - a[1]) * (x - a[0]) for a, b in zip(quad, quad[1:] + quad[:1])]
+    return all(v >= -1e-9 for v in signs) or all(v <= 1e-9 for v in signs)
+
+
+def _lids(faces, fc):
+    """Горизонтальные грани, что лежат на волосок (до 0,06 пикселя) над этой и глядят туда же."""
+    def level(f):
+        ys = [c[2] / ab.U for c in f.corners]   # оси Blender: высота третья
+        return ys[0] if max(ys) - min(ys) < 1e-3 else None
+    y = level(fc)
+    if y is None:
+        return []
+    side = 1 if fc.dir == "up" else -1
+    out = []
+    for o in faces:
+        if o is not fc and o.dir == fc.dir:
+            h = level(o)
+            if h is not None and 2e-3 < (h - y) * side <= 0.06:
+                out.append([(c[0], c[1]) for c in o.corners])
+    return out
+
+
 def build(model, name):
     """Грани модели: запекаемые (свой остров) и сквозные (исходная текстура: оттенок, анимация)."""
     textures = model["textures"]
@@ -187,6 +211,7 @@ def build(model, name):
             tint = face.get("tintindex")
             fc = Face(corners, corner_uv, ref, (w, h))
             fc.glow, fc.tint, fc.anim = glow, tint, anim
+            fc.dir, fc.edge = d, 0 if glow else model.get("arcanum_edge", {}).get(face.get("texture", "").lstrip("#"), 0)
             (through if (tint is not None or anim) else baked).append(fc)
     return baked, through
 
@@ -216,6 +241,7 @@ def convert(sub, name):
         return f"{name}: нет исходника"
     ab._clear_scene()
     baked, through = build(model, name)
+    PX = model.get("arcanum_px", PX_DEFAULT)   # п. 4.139: приборы — 16 пикселей на блок, как ванильные блоки
     # Раскладка островов: размер грани в пикселях — по её размеру (32 пикселя на блок), минимум 1.
     m = ab.Model(name)
     m.px = PX
@@ -251,6 +277,10 @@ def convert(sub, name):
     else:
         W, H = 16, 16
     img = np.zeros((H, W, 4), dtype=np.uint8)
+    # Скосы восьмигранников лежат на 0,02 ниже прямых плит, их хвосты спрятаны (п. 4.139). Спрятанный пиксель запекался
+    # чёрным и торчал зубчиком из-под соседа: такие пиксели берут затенение у открытых, светлой кромки у таких граней нет.
+    lids = {i: _lids(baked, fc) for i, fc in enumerate(baked) if fc.dir in ("up", "down")}
+    hidden = {}
     # Пиксели исходных текстур в острова (билинейно по углам → ближайший пиксель источника).
     for i, part in enumerate(m.parts):
         fc = part.face
@@ -281,6 +311,20 @@ def convert(sub, name):
                 inside = x0 <= xx < max(x1, x0 + 1) and y0 <= yy < max(y1, y0 + 1)
                 if inside or img[yy, xx, 3] == 0:
                     img[yy, xx] = arr[sy, sx]
+                    if lids.get(i) and inside:
+                        ca, cb, cc, cd = (np.array(c, float) for c in fc.corners)
+                        pt = (ca + (cb - ca) * fx) * (1 - fy) + (cd + (cc - cd) * fx) * fy
+                        hidden.setdefault(i, ([], []))[0 if any(_inside(q4, pt[0], pt[1]) for q4 in lids[i]) else 1].append((yy, xx))
+                    if fc.edge and not lids.get(i):   # кромка детали: верх светлее, низ темнее (у горизонтальных граней — светлая рамка)
+                        cw, ch = max(1, round(fc.size[0] * PX)), max(1, round(fc.size[1] * PX))
+                        cx, cy, side = min(cw - 1, int(fx * cw)), min(ch - 1, int(fy * ch)), fc.dir not in ("up", "down")
+                        k = 0.0
+                        if ch >= 3 or side and ch == 2:
+                            k = fc.edge if cy == 0 else (-fc.edge if side else fc.edge) if cy == ch - 1 else 0.0
+                        if not k and cw >= 4:
+                            k = fc.edge * (0.5 if side else 1) if cx == 0 else fc.edge * (-0.5 if side else 1) if cx == cw - 1 else 0.0
+                        if k:
+                            img[yy, xx, :3] = np.clip(img[yy, xx, :3] * (1 + k), 0, 255).astype(np.uint8)
     # Меши: запекаемый и сквозной (оба участвуют в затенении).
     baked_mats = ["baked", "baked_glow"]
     me = make_mesh(name, baked, lambda fc: 1 if fc.glow else 0, lambda i, k: uv_store[(i, k)])
@@ -311,7 +355,12 @@ def convert(sub, name):
         m.size = (W, H)
         m.materials = baked_mats
         maps = ab.bake(m, floor=(sub == "block"))
-        ao = maps["ao"][..., 0]
+        ao = maps["ao"][..., 0].copy()
+        for under, free in hidden.values():
+            if under and free:
+                light = float(np.mean([ao[q] for q in free]))
+                for q in under:
+                    ao[q] = light
         shade = 1 - 0.55 * (1 - np.clip(ao, 0, 1))
         shade = np.round(shade * 8) / 8
         rgb = img[..., :3].astype(np.float32) * shade[..., None]

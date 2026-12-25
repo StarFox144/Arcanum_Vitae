@@ -248,6 +248,24 @@ public final class DecorGameTests {
         helper.succeed();
     }
 
+    /** Щелчок раскручивает сферу (п. 4.139): толчок длится 80 тактов, на показания и состояние блока не влияет. */
+    @GameTest(template = "empty")
+    public static void clickSpinsTheSphere(GameTestHelper helper) {
+        helper.setBlock(P, Reg.ARMILLARY_SPHERE.get());
+        var level = helper.getLevel();
+        BlockPos abs = helper.absolutePos(P);
+        BlockState before = helper.getBlockState(P);
+        var be = (arcanum.decor.DecorBlockEntity) level.getBlockEntity(abs);
+        long now = level.getGameTime();
+        helper.assertTrue(be.push(now) == 0, "нетронутая сфера уже крутится");
+        var used = before.useWithoutItem(level, player(helper, ItemStack.EMPTY), new net.minecraft.world.phys.BlockHitResult(abs.getCenter(), Direction.UP, abs, false));
+        helper.assertTrue(used.consumesAction(), "сфера не приняла щелчок");
+        helper.assertTrue(before.triggerEvent(level, abs, 1, 0), "событие не дошло до сферы");
+        helper.assertTrue(be.push(now) == 1 && be.push(now + 40) == 0.5f && be.push(now + 80) == 0, "толчок: " + be.push(now) + ", " + be.push(now + 40));
+        helper.assertTrue(helper.getBlockState(P) == before, "щелчок сменил состояние блока");
+        helper.succeed();
+    }
+
     /** Телескоп: днём, под сплошной крышей и в дождь звёзды молчат, ясной ночью отвечают раз за ночь. */
     @GameTest(template = "empty", batch = "arcanum_stars", timeoutTicks = 200)
     public static void telescopeReadsTheSky(GameTestHelper helper) {

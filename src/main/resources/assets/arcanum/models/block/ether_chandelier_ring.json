@@ -6,6 +6,6 @@
   "emissive_ambient": true,
   "textures": {
     "baked": "arcanum:block/baked/ether_chandelier_ring",
-    "particle": "arcanum:block/crucible_brass"
+    "particle": "arcanum:block/device_brass"
   }
 }

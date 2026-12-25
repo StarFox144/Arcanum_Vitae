@@ -6,6 +6,6 @@
   "emissive_ambient": false,
   "textures": {
     "baked": "arcanum:block/baked/armillary_equator",
-    "particle": "arcanum:block/crucible_brass"
+    "particle": "arcanum:block/device_brass"
   }
 }

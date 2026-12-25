@@ -105,7 +105,7 @@ public class ThreadReelBlockEntity extends BlockEntity implements GeoBlockEntity
 
     /** Глазок, через который уходит нить. */
     public static Vec3 eye(BlockPos pos, Direction facing) {
-        return Vec3.atCenterOf(pos).add(Vec3.atLowerCornerOf(facing.getNormal()).scale(12.6 / 16 - 0.5));
+        return Vec3.atCenterOf(pos).add(Vec3.atLowerCornerOf(facing.getNormal()).scale(13 / 16.0 - 0.5));
     }
 
     @Nullable

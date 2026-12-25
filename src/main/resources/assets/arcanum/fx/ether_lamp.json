@@ -5,14 +5,14 @@
    "kind": "spin",
    "sprite": "arcanum:block/ether_lamp_core",
    "from": [
-    7.4,
-    4.6,
-    7.4
+    7,
+    4,
+    7
    ],
    "to": [
-    8.6,
-    5.4,
-    8.6
+    9,
+    5,
+    9
    ],
    "rot45": true,
    "glow": true
@@ -21,14 +21,14 @@
    "kind": "spin",
    "sprite": "arcanum:block/ether_lamp_core",
    "from": [
-    6.85,
-    5.4,
-    6.85
+    6,
+    5,
+    6
    ],
    "to": [
-    9.15,
-    6.2,
-    9.15
+    10,
+    8,
+    10
    ],
    "rot45": true,
    "glow": true
@@ -37,46 +37,14 @@
    "kind": "spin",
    "sprite": "arcanum:block/ether_lamp_core",
    "from": [
-    6.45,
-    6.2,
-    6.45
+    7,
+    8,
+    7
    ],
    "to": [
-    9.55,
-    8.0,
-    9.55
-   ],
-   "rot45": true,
-   "glow": true
-  },
-  {
-   "kind": "spin",
-   "sprite": "arcanum:block/ether_lamp_core",
-   "from": [
-    6.85,
-    8.0,
-    6.85
-   ],
-   "to": [
-    9.15,
-    8.8,
-    9.15
-   ],
-   "rot45": true,
-   "glow": true
-  },
-  {
-   "kind": "spin",
-   "sprite": "arcanum:block/ether_lamp_core",
-   "from": [
-    7.4,
-    8.8,
-    7.4
-   ],
-   "to": [
-    8.6,
-    9.6,
-    8.6
+    9,
+    9,
+    9
    ],
    "rot45": true,
    "glow": true
@@ -85,14 +53,14 @@
    "kind": "mote",
    "sprite": "arcanum:block/arcane_cyan",
    "from": [
-    7.95,
-    15.46,
-    8.45
+    4.5,
+    16.25,
+    5.0
    ],
    "to": [
-    8.95,
-    16.46,
-    9.45
+    5.5,
+    17.25,
+    6.0
    ],
    "rot45": true
   },
@@ -100,14 +68,14 @@
    "kind": "mote",
    "sprite": "arcanum:block/arcane_cyan",
    "from": [
-    11.1,
-    16.46,
-    10.95
+    12.01,
+    17.25,
+    7.5
    ],
    "to": [
-    11.6,
-    16.96,
-    11.45
+    12.51,
+    17.75,
+    8.0
    ],
    "rot45": false
   }

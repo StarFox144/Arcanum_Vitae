@@ -38,7 +38,7 @@ public class DistillerBlock extends BaseEntityBlock {
     }
 
     /** Форма из модели (веха «Арт»): топка, котёл и горловина под фильтр-колонну. */
-    private static final VoxelShape SHAPE = Shapes.or(box(0, 0, 0, 16, 6, 16), box(1, 6, 1, 15, 14, 15), box(3, 14, 3, 13, 16, 13));
+    private static final VoxelShape SHAPE = Shapes.or(box(0, 0, 0, 16, 6, 16), box(2, 6, 2, 14, 12, 14), box(5, 12, 5, 11, 16, 11));
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext ctx) {

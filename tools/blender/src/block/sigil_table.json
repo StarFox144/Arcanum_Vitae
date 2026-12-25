@@ -7,7 +7,7 @@
     "wood": "arcanum:block/dark_planks",
     "leg": "arcanum:block/dark_planks_vertical",
     "stone": "arcanum:block/focus_forge_bottom",
-    "brass": "arcanum:block/crucible_brass",
+    "brass": "arcanum:block/device_brass",
     "parchment": "arcanum:block/parchment",
     "crystal": "arcanum:block/aural_crystal",
     "wax": "arcanum:block/candle_wax",
@@ -16,6 +16,17 @@
     "arc_violet": "arcanum:block/arcane_violet",
     "arc_cyan": "arcanum:block/arcane_cyan",
     "arc_gold": "arcanum:block/arcane_gold"
+  },
+  "arcanum_px": 16,
+  "arcanum_edge": {
+    "brass": 0.2,
+    "iron": 0.16,
+    "side": 0.12,
+    "stone": 0.1,
+    "marble": 0.08,
+    "copper": 0.16,
+    "wood": 0.1,
+    "leg": 0.1
   },
   "elements": [
     {

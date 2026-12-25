@@ -4,7 +4,7 @@
   {
    "kind": "ring",
    "sprite": "arcanum:block/arcane_gold",
-   "y": 10.8,
+   "y": 11.3,
    "r": 2.6,
    "t": 0.5,
    "c": [
@@ -16,14 +16,14 @@
    "kind": "spin",
    "sprite": "arcanum:block/arcane_gold",
    "from": [
-    7.792,
-    13.605,
-    7.792
+    7.5,
+    13.5,
+    7.5
    ],
    "to": [
-    8.208,
-    14.06,
-    8.208
+    8.5,
+    14.5,
+    8.5
    ],
    "rot45": true,
    "glow": true
@@ -32,14 +32,14 @@
    "kind": "spin",
    "sprite": "arcanum:block/arcane_gold",
    "from": [
-    7.558,
-    14.06,
-    7.558
+    7.0,
+    14.5,
+    7.0
    ],
    "to": [
-    8.442,
-    14.58,
-    8.442
+    9.0,
+    16.5,
+    9.0
    ],
    "rot45": true,
    "glow": true
@@ -48,46 +48,14 @@
    "kind": "spin",
    "sprite": "arcanum:block/arcane_gold",
    "from": [
-    7.324,
-    14.58,
-    7.324
+    7.5,
+    16.5,
+    7.5
    ],
    "to": [
-    8.676,
-    15.62,
-    8.676
-   ],
-   "rot45": true,
-   "glow": true
-  },
-  {
-   "kind": "spin",
-   "sprite": "arcanum:block/arcane_gold",
-   "from": [
-    7.558,
-    15.62,
-    7.558
-   ],
-   "to": [
-    8.442,
-    16.205,
-    8.442
-   ],
-   "rot45": true,
-   "glow": true
-  },
-  {
-   "kind": "spin",
-   "sprite": "arcanum:block/arcane_gold",
-   "from": [
-    7.792,
-    16.205,
-    7.792
-   ],
-   "to": [
-    8.208,
-    16.79,
-    8.208
+    8.5,
+    17.5,
+    8.5
    ],
    "rot45": true,
    "glow": true
@@ -96,14 +64,14 @@
    "kind": "mote",
    "sprite": "arcanum:block/arcane_gold",
    "from": [
-    -0.9,
-    17.29,
-    4.8
+    -0.5,
+    18.0,
+    3.0
    ],
    "to": [
-    0.1,
-    18.29,
-    5.8
+    0.5,
+    19.0,
+    4.0
    ],
    "rot45": true
   },
@@ -111,14 +79,14 @@
    "kind": "mote",
    "sprite": "arcanum:block/arcane_gold",
    "from": [
-    13.0,
-    18.29,
-    7.3
+    14.485,
+    19.0,
+    5.5
    ],
    "to": [
-    13.5,
-    18.79,
-    7.8
+    14.985,
+    19.5,
+    6.0
    ],
    "rot45": false
   },
@@ -126,14 +94,14 @@
    "kind": "mote",
    "sprite": "arcanum:block/arcane_gold",
    "from": [
-    6.3,
-    19.29,
-    10.5
+    7.242,
+    20.0,
+    13.0
    ],
    "to": [
-    7.3,
-    20.29,
-    11.5
+    8.242,
+    21.0,
+    14.0
    ],
    "rot45": true
   }

@@ -6,6 +6,6 @@
   "emissive_ambient": true,
   "textures": {
     "baked": "arcanum:block/baked/beam_emitter",
-    "particle": "arcanum:block/beam_emitter"
+    "particle": "arcanum:block/steadfast_masonry"
   }
 }

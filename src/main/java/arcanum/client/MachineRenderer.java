@@ -34,8 +34,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Большие машины (п. 4.132): кости двигаются по ходу работы, без ключевых кадров. У жерновов катки катятся по ложу без
- * проскальзывания; у горна дышат мехи, разгораются угли и поднимается расплав. Только что поставленная машина
+ * Большие машины (п. 4.132, вид и движения — п. 4.139): кости двигаются по ходу работы, без ключевых кадров. У жерновов
+ * катки катятся по ложу без проскальзывания и подскакивают на зерне, воронка трясётся, заслонка выпускает помол; у горна
+ * дышат мехи, пляшет пламя, кипит тигель, а колпак трубы парит над дымом; руки стана и без дела находят себе занятие;
+ * камни-зовы клонятся к колодцу, пока он тянет. Фонарь показывает, что с машиной. Только что поставленная машина
  * складывается снизу вверх, часть за частью (кости p_*).
  */
 public class MachineRenderer extends GeoBlockRenderer<MachineBlockEntity> {
@@ -45,8 +47,10 @@ public class MachineRenderer extends GeoBlockRenderer<MachineBlockEntity> {
             MachineKind.FURNACE, List.of("p_base", "p_mouth", "p_course_0", "p_course_1", "p_course_2", "p_course_3", "p_course_4", "p_course_5", "p_neck", "p_crown", "p_bellows", "stand"),
             MachineKind.ASSEMBLY, List.of("p_base", "p_table", "p_tray", "p_posts", "p_spool", "p_arms", "p_lectern", "stand"),
             MachineKind.CALLER, List.of("p_base", "p_well", "p_tray", "p_menhir_0", "p_menhir_1", "p_menhir_2", "p_sample", "stand", "p_bob"));
-    /** Каток катится по кругу радиуса 11, сам он радиуса 9,35. */
-    private static final float ROLL = 11f / 9.35f;
+    /** Каток катится по кругу радиуса 11, сам он радиуса 9. */
+    private static final float ROLL = 11f / 9f;
+    /** Плечи рук стана: x (по обе стороны), высота, глубина — как в GenArt. */
+    private static final double SHOULDER_X = 18, SHOULDER_Y = 24, SHOULDER_Z = 28;
 
     private float partial, power, turn;
     /** Стан: позы правой и левой руки, раскрытие пальцев 0…1 и точки запястий (px модели). */
@@ -145,7 +149,10 @@ public class MachineRenderer extends GeoBlockRenderer<MachineBlockEntity> {
         String name = bone.getName();
         boolean done = be.sinceDone < 12;
         switch (name) {
-            case "rotor" -> bone.setRotY(turn);
+            case "rotor" -> {
+                bone.setRotY(turn);
+                bone.setPosY(0.45f * Math.min(1, power * 1.6f) * Math.abs(Mth.sin(turn * 3.1f)) * (0.6f + 0.4f * Mth.sin(turn * 1.7f))); // катки переваливаются через зёрна
+            }
             case "roller_r" -> bone.setRotX(turn * ROLL);
             case "roller_l" -> bone.setRotX(-turn * ROLL);
             case "orb" -> {
@@ -154,6 +161,8 @@ public class MachineRenderer extends GeoBlockRenderer<MachineBlockEntity> {
                 if (be.help() == 0) return;
                 float s = 0.45f + 0.55f * k;
                 bone.updateScale(s, s * (1 + 0.05f * Mth.sin(time(be) * 0.09f)), s);
+                bone.setRotY(time(be) * (be.helped() ? 0.12f : 0.025f));
+                bone.setPosY(0.5f + 0.5f * Mth.sin(time(be) * 0.06f));
                 colour = 0xFF000000 | DeviceFx.mix(c, 0xFFFFFF, 0.12f);
                 light = DeviceFx.FULL;
             }
@@ -168,6 +177,55 @@ public class MachineRenderer extends GeoBlockRenderer<MachineBlockEntity> {
                 colour = 0xFF000000 | g << 16 | g << 8 | g;
                 if (k > 0.05f) light = DeviceFx.FULL;
             }
+            case "lamp" -> { // фонарь: работает — цвет машины, ждёт — тёплый огонёк, не хватает эфира — мигает красным
+                float t = time(be), k = 1;
+                int c;
+                switch (be.status()) {
+                    case WORKING -> c = DeviceFx.mix(be.kind().color, 0xFFFFFF, 0.25f + 0.15f * Mth.sin(t * 0.2f));
+                    case NO_ETHER -> {
+                        c = 0xFF5A4A;
+                        k = 0.45f + 0.55f * Math.max(0, Mth.sin(t * 0.2f));
+                    }
+                    case STOPPED -> {
+                        c = 0x5A6074;
+                        k = 0;
+                    }
+                    case IDLE, LISTENING -> {
+                        c = be.ether() > 0.5f ? 0xF2D8A2 : 0x5A6074;
+                        k = be.ether() > 0.5f ? 0.8f + 0.06f * Mth.sin(t * 0.07f) : 0;
+                    }
+                    default -> {
+                        c = 0xFFB24A;
+                        k = 0.6f + 0.4f * Mth.sin(t * 0.12f);
+                    }
+                }
+                if (done) c = DeviceFx.mix(c, 0xFFFFFF, 0.8f * (1 - be.sinceDone / 12f));
+                colour = 0xFF000000 | DeviceFx.mix(0x3A3E4C, c, Math.max(0.25f, k));
+                if (k > 0) light = DeviceFx.FULL;
+            }
+            case "hopper" -> { // воронку потряхивает, сырьё осыпается вниз
+                float k = Math.min(1, power * 1.6f), t = time(be);
+                bone.setRotZ(0.022f * k * Mth.sin(t * 2.1f));
+                bone.setRotX(0.018f * k * Mth.sin(t * 1.7f + 1));
+                bone.setPosY(0.25f * k * Math.abs(Mth.sin(t * 1.05f)));
+            }
+            case "gate" -> { // заслонка подскакивает, когда высыпается помол, и дребезжит на ходу
+                float k = (be.sinceDone + partial) / 16f;
+                bone.setPosY((k < 1 ? 3.6f * Mth.sin(Mth.PI * Mth.sqrt(k)) : 0) + 0.18f * power * Math.abs(Mth.sin(time(be) * 1.3f)));
+            }
+            case "pot" -> { // кипит: тигель подрагивает на углях
+                float k = be.working() ? Mth.clamp(be.done(partial) * 2, 0, 1) : 0, t = time(be);
+                bone.setPosY(0.22f * k * Math.abs(Mth.sin(t * 0.9f)));
+                bone.setRotZ(0.02f * k * Mth.sin(t * 1.1f));
+            }
+            case "lid" -> { // колпак: в покое закрывает трубу, в работе висит над дымом и вздрагивает от каждого толчка мехов
+                float k = Mth.clamp(power * 2.2f, 0, 1), t = time(be), lift = k * k * (3 - 2 * k);
+                bone.setPosY(lift * (4.2f + 0.5f * Mth.sin(t * 0.08f)) + 1.3f * press(be));
+                bone.setRotY(turn * 0.35f);
+                bone.setRotZ(0.05f * lift * Mth.sin(t * 0.11f));
+                bone.setRotX(0.05f * lift * Mth.sin(t * 0.09f + 2));
+            }
+            case "plate" -> bone.setRotY(-turn * 1.2f);
             case "melt" -> {
                 float rise = be.working() ? Mth.clamp(be.done(partial) * 3, 0, 1) : Mth.clamp(1 - be.sinceDone / 14f, 0, 1);
                 if (rise <= 0.02f) return;
@@ -176,7 +234,7 @@ public class MachineRenderer extends GeoBlockRenderer<MachineBlockEntity> {
                 light = DeviceFx.FULL;
             }
             case "fold" -> bone.setScaleY(1 - 0.42f * press(be));
-            case "board" -> bone.setPosY(-0.42f * 6.6f * press(be));
+            case "board" -> bone.setPosY(-0.42f * 6f * press(be));
             case "spool" -> bone.setRotX(-turn * 1.4f);
             case "thread" -> {
                 if (be.kind() == MachineKind.ASSEMBLY) {
@@ -203,6 +261,16 @@ public class MachineRenderer extends GeoBlockRenderer<MachineBlockEntity> {
             }
             default -> {
                 if (be.kind() == MachineKind.ASSEMBLY) arm(bone, name);
+                if (be.kind() == MachineKind.CALLER) stones(be, bone, name);
+                if (name.startsWith("flame_")) { // языки пламени: у каждого свой ритм, мехи раздувают их выше
+                    int i = name.charAt(6) - '0';
+                    float k = Mth.clamp(power * 1.5f, 0, 1), t = time(be);
+                    if (k < 0.04f) return;
+                    float h = k * (0.72f + 0.2f * Mth.sin(t * 0.47f + i * 2.1f) + 0.12f * Mth.sin(t * 1.13f + i * 1.3f) + 0.35f * press(be)), w = 0.75f + 0.25f * k + 0.08f * Mth.sin(t * 0.8f + i);
+                    bone.updateScale(w, h, w);
+                    bone.setRotZ(0.1f * Mth.sin(t * 0.33f + i * 1.7f));
+                    light = DeviceFx.FULL;
+                }
                 if (name.startsWith("mark_")) {
                     float k = mark(be, name.charAt(5) - '0');
                     int c = be.kind().color;
@@ -232,6 +300,27 @@ public class MachineRenderer extends GeoBlockRenderer<MachineBlockEntity> {
             }
         }
         super.renderRecursively(pose, be, bone, type, buffers, buffer, reRender, partialTick, light, overlay, colour);
+    }
+
+    // ---------- Рудный зов: камни ----------
+
+    /** Пока колодец тянет, камни-зовы клонятся к нему и гудят, а камешки у отвеса сбегаются ближе и вертятся. */
+    private void stones(MachineBlockEntity be, GeoBone bone, String name) {
+        boolean stone = name.startsWith("menhir_"), moon = name.startsWith("moon_");
+        if (!stone && !moon) return;
+        float t = time(be), k = be.working() ? pull(be.done(partial)) * Math.min(1, power * 2) : 0;
+        int i = name.charAt(stone ? 7 : 5) - '0';
+        if (stone) {
+            float base = bone.getInitialSnapshot().getRotX();
+            bone.setRotX(base * (1 + 0.45f * k) + 0.006f * Mth.sin(t * 0.045f + i * 2) + 0.006f * k * Mth.sin(t * 2.3f + i * 2));
+        } else {
+            float a = (72 * i + 20) * Mth.DEG_TO_RAD, d = 3.4f * k;
+            bone.setPosX(-d * Mth.sin(a));
+            bone.setPosZ(d * Mth.cos(a));
+            bone.setPosY(0.9f * Mth.sin(t * 0.06f + i * 1.3f));
+            bone.setRotY(bone.getInitialSnapshot().getRotY() + t * 0.012f * (i % 2 == 0 ? 1 : -1) + turn * 0.6f);
+            bone.setRotX(0.35f * Mth.sin(t * 0.021f + i));
+        }
     }
 
     // ---------- стан: руки ----------
@@ -291,10 +380,10 @@ public class MachineRenderer extends GeoBlockRenderer<MachineBlockEntity> {
             block(f, be.shown, 0, Mth.lerp(e, 19, 12) + 7 * Mth.sin(Mth.PI * e), Mth.lerp(e, 16, -3.6f), Mth.lerp(e, 8.6f, 5), t * 3.2f * (1 - e), 0, light);
             f.ripple(DeviceFx.mix(c, 0xFFFFFF, 0.4f), 0.6f * (1 - fly), 8, 14, 24, 9 + 9 * fly);
         } else item(be, f, first(be.output()), 0, 12.2f, -3.8f, 7.5f, 180, 0, light);
-        if (p > 0.02f) f.halo(c, 0.16f * p, 8, 33, 24, 15);
+        if (p > 0.02f) f.halo(c, 0.16f * p, 8, 31, 24, 15);
         List<ItemStack> samples = new java.util.ArrayList<>();
         for (int i = 0; i < be.input().getSlots(); i++) if (!be.input().getStackInSlot(i).isEmpty()) samples.add(be.input().getStackInSlot(i));
-        if (!samples.isEmpty()) item(be, f, samples.get((int) (t / 50) % samples.size()), 18.8f, 13.6f + 0.4f * Mth.sin(t * 0.07f), -3.2f, 5, t * 1.8f, 0, light);
+        if (!samples.isEmpty()) item(be, f, samples.get((int) (t / 50) % samples.size()), 19, 12.8f + 0.4f * Mth.sin(t * 0.07f), -3, 5, t * 1.8f, 0, light);
     }
 
     /** Блоки постройки вздрагивают от удара, срываются с места и по спирали уходят в растущую машину. */
@@ -346,7 +435,18 @@ public class MachineRenderer extends GeoBlockRenderer<MachineBlockEntity> {
         for (int h = 0; h < 2; h++) {
             double s = h == 0 ? 1 : -1;
             double[] rest = {s * 13.2, 26.2 + 0.35 * Math.sin(t * 0.05 + h * 2), 13.5}, up = {s * 9, 29.5, 13}, at = up;
-            float g = 1;
+            float g = 1, idle = 0.55f;
+            // без дела: то протрёт сукно, то заглянет в чертёж, то побарабанит пальцами
+            float u = (t + h * 150) % 300;
+            if (u < 80) {
+                double[] wipe = over(s * 5 + 3.4 * Math.cos(u * 0.22), 17.8, 13 + 3.4 * Math.sin(u * 0.22), 0);
+                rest = mix(rest, wipe, ArmMath.ease(u / 14) * ArmMath.ease((80 - u) / 14));
+                idle = Mth.lerp(ArmMath.ease(u / 14) * ArmMath.ease((80 - u) / 14), 0.55f, 0.95f);
+            } else if (u > 150 && u < 230 && h == 0 && be.print() != null) {
+                float k0 = ArmMath.ease((u - 150) / 16) * ArmMath.ease((230 - u) / 16);
+                rest = mix(rest, new double[]{17, 27 + 0.5 * Math.sin(u * 0.3), 2.5 + 1.2 * Math.sin(u * 0.13)}, k0);
+                idle = Mth.lerp(k0, 0.55f, 0.2f);
+            } else if (u > 170 && u < 215) idle = 0.55f + 0.35f * Mth.sin(u * 0.9f) * ArmMath.ease((u - 170) / 8) * ArmMath.ease((215 - u) / 8);
             if (k >= ArmMath.GATHER) { // шьют: кружат над серединой навстречу друг другу
                 float q = Math.min(1, (k - ArmMath.GATHER) / (ArmMath.SEW - ArmMath.GATHER));
                 double a = q * Math.PI * 5 + (h == 0 ? 0 : Math.PI);
@@ -378,8 +478,8 @@ public class MachineRenderer extends GeoBlockRenderer<MachineBlockEntity> {
                 if (!set) at = mix(from, over(0, 18, 16, s * 1.8), ArmMath.ease((k - left) / Math.max(1e-3f, ArmMath.GATHER - left)));
             }
             wrist[h] = mix(rest, at, blend);
-            grip[h] = Mth.lerp(blend, 0.55f, g);
-            arms[h] = ArmMath.solve(wrist[h][0] - s * 17.6, wrist[h][1] - 24, wrist[h][2] - 28);
+            grip[h] = Mth.lerp(blend, idle, g);
+            arms[h] = ArmMath.solve(wrist[h][0] - s * SHOULDER_X, wrist[h][1] - SHOULDER_Y, wrist[h][2] - SHOULDER_Z);
         }
     }
 
@@ -411,7 +511,7 @@ public class MachineRenderer extends GeoBlockRenderer<MachineBlockEntity> {
             float size = 5.6f * (u >= 1 ? 1 - Mth.clamp((k - end) / 0.12f, 0, 0.45f) - Mth.clamp((k - 0.66f) / 0.16f, 0, 0.6f) : 1);
             item(be, f, parts.get(i), (float) p[0], (float) p[1] + 0.05f * i, (float) p[2], size, i * 137f, 90, light);
         }
-        if (print != null) item(be, f, print.result(), 18.6f, 18.4f + 0.4f * Mth.sin(t * 0.07f), -1.4f, 4.6f, t * 1.8f, 0, DeviceFx.FULL); // образ над чертежом
+        if (print != null) item(be, f, print.result(), 19, 19.6f + 0.4f * Mth.sin(t * 0.07f), -1, 4.6f, t * 1.8f, 0, DeviceFx.FULL); // образ над чертежом
         int c = be.kind().color;
         if (work && k > ArmMath.GATHER) {
             float q = Mth.clamp((k - ArmMath.GATHER) / (ArmMath.SEW - ArmMath.GATHER), 0, 1), fade = Mth.clamp(q * 8, 0, 1) * Mth.clamp((1 - k) / 0.05f, 0, 1);
@@ -426,8 +526,8 @@ public class MachineRenderer extends GeoBlockRenderer<MachineBlockEntity> {
         float fly = (be.sinceDone + partial) / 11f;
         if (fly < 1 && print != null) { // готовое — дугой на лоток
             float e = ArmMath.ease(fly);
-            item(be, f, print.result(), 0, Mth.lerp(e, 21.2f, 10.4f) + 5 * Mth.sin(Mth.PI * e), Mth.lerp(e, 16, -3.4f), Mth.lerp(e, 7.4f, 6), 180, 73 * e, light);
-        } else item(be, f, first(be.output()), 0, 9.7f, -3.4f, 6f, 180, 73, light);
+            item(be, f, print.result(), 0, Mth.lerp(e, 21.2f, 8.4f) + 5 * Mth.sin(Mth.PI * e), Mth.lerp(e, 16, -4), Mth.lerp(e, 7.4f, 6), 180, 73 * e, light);
+        } else item(be, f, first(be.output()), 0, 7.8f, -4, 6f, 180, 73, light);
         if (fly < 1.3f) f.ripple(DeviceFx.mix(c, 0xFFFFFF, 0.4f), 0.5f * (1 - fly / 1.3f), 8, 17.6f, 24, 4 + 8 * fly);
         if (power > 0.02f) f.halo(c, 0.12f * power, 8, 35, 24 + 12, 15);
     }
@@ -451,11 +551,8 @@ public class MachineRenderer extends GeoBlockRenderer<MachineBlockEntity> {
     private float mark(MachineBlockEntity be, int i) {
         float rest = be.ether() > 0.5f ? 0.45f + 0.07f * Mth.sin(time(be) * 0.05f + i * 1.7f) : 0;
         if (power <= 0.01f) return rest;
-        float chase;
-        if (be.kind() == MachineKind.MILLSTONES) {
-            float a = new float[]{45, 90, 135, 225, 270, 315}[i] * Mth.DEG_TO_RAD;
-            chase = Math.abs(Mth.sin(turn - a));
-        } else chase = 0.5f + 0.5f * Mth.cos(turn * 0.9f - i * Mth.TWO_PI / 5);
+        float a = new float[]{45, 90, 135, 225, 270, 315}[i] * Mth.DEG_TO_RAD;   // по стенам, кроме передней
+        float chase = be.kind() == MachineKind.MILLSTONES ? Math.abs(Mth.sin(turn - a)) : 0.5f + 0.5f * Mth.cos(turn * 0.9f - a);
         return Math.max(rest, rest + (0.6f * chase * chase + 0.12f) * Math.min(1, power * 1.5f));
     }
 
@@ -482,13 +579,13 @@ public class MachineRenderer extends GeoBlockRenderer<MachineBlockEntity> {
         ItemStack in = first(be.input()), out = first(be.output());
         float t = time(be), k = be.done(partial);
         if (be.kind() == MachineKind.MILLSTONES) {
-            // сырьё кружит над цветком и к концу работы уходит в горловину
+            // сырьё кружит над воронкой и к концу работы уходит в горловину
             float sink = be.working() ? k * k : 0;
-            item(be, f, in, 0, 44.5f - 5.5f * sink + 0.5f * Mth.sin(t * 0.08f), 16, 9f * (1 - 0.75f * sink), t * 2.2f, 0, light);
-            item(be, f, out, 0, 10.9f, -4.6f, 6.2f, 180, 76, light);
+            item(be, f, in, 0, 48.5f - 6.5f * sink + 0.5f * Mth.sin(t * 0.08f), 16, 9f * (1 - 0.7f * sink), t * 2.2f, 0, light);
+            item(be, f, out, 0, 8.7f, -6, 6f, 180, 76, light);
         } else {
             if (be.working() && k < 0.34f) item(be, f, in, 0, 20.4f - 5.4f * k / 0.34f, 2.4f, 6.5f * Mth.clamp(1.5f - k * 2.6f, 0, 1), t * 1.6f, 0, DeviceFx.FULL); // опускается и тонет в расплаве
-            item(be, f, out, 0, 7.9f, -5.2f, 6.2f, 180, 88, light);
+            item(be, f, out, 0, 5.4f, -4.8f, 6.2f, 180, 90, light);
         }
     }
 
@@ -510,7 +607,7 @@ public class MachineRenderer extends GeoBlockRenderer<MachineBlockEntity> {
         f.halo(0xFF7A2C, 0.6f * k, 8, 15f, 8 + 6.5f, 17); // зарево за тиглем: сам он остаётся тёмным силуэтом
         f.halo(0xFFC46A, 0.34f * k, 8, 8.4f, 8 - 3.4f, 7);
         f.pool(0xFF7A2C, 0.3f * k, 8, 0.4f, 8 - 13, 24); // отсвет на полу перед устьем
-        f.halo(0xFF8A3C, 0.3f * k, 8, 59, 24, 9);
+        f.halo(0xFF8A3C, 0.3f * k, 8, 55, 24, 11);
         if (be.sinceDone < 14) {
             float d = (be.sinceDone + partial) / 14f;
             f.halo(0xFFE2A8, 0.8f * (1 - d), 8, 14, 8 - 5, 12 + 14 * d);
@@ -521,7 +618,7 @@ public class MachineRenderer extends GeoBlockRenderer<MachineBlockEntity> {
     private void drop(MachineBlockEntity be, DeviceFx.F f) {
         if (be.help() <= 0) return;
         float k = be.help() / (float) MachineMath.HELP_CAPACITY;
-        f.halo(Essences.color(be.getLevel().registryAccess(), be.helper()), 0.16f + 0.16f * k + (be.helped() ? 0.12f + 0.06f * Mth.sin(f.t * 5) : 0), 8 + 19.4f, 13.1f, 8 - 3.4f, 6 + 3 * k);
+        f.halo(Essences.color(be.getLevel().registryAccess(), be.helper()), 0.16f + 0.16f * k + (be.helped() ? 0.12f + 0.06f * Mth.sin(f.t * 5) : 0), 8 + 20, 13.5f, 8 - 4, 6 + 3 * k);
     }
 
     // ---------- видимость ----------

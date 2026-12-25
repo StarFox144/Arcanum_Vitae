@@ -1,0 +1,115 @@
+{
+ "_comment": "Движущиеся детали модели (п. 4.53): пишет tools/GenArt.py, рисует arcanum.client.DeviceFx. Координаты — пиксели модели.",
+ "fx": [
+  {
+   "kind": "mote",
+   "sprite": "arcanum:block/arcane_gold",
+   "from": [
+    2.5,
+    12.5,
+    3.0
+   ],
+   "to": [
+    3.5,
+    13.5,
+    4.0
+   ],
+   "rot45": true
+  },
+  {
+   "kind": "mote",
+   "sprite": "arcanum:block/arcane_gold",
+   "from": [
+    14.485,
+    13.5,
+    5.5
+   ],
+   "to": [
+    14.985,
+    14.0,
+    6.0
+   ],
+   "rot45": false
+  },
+  {
+   "kind": "gem",
+   "sprite": "arcanum:block/labyrinth_heart_passed",
+   "from": [
+    7,
+    4.5,
+    7
+   ],
+   "to": [
+    9,
+    5.5,
+    9
+   ],
+   "rot45": false,
+   "glow": true
+  },
+  {
+   "kind": "gem",
+   "sprite": "arcanum:block/labyrinth_heart_passed",
+   "from": [
+    6,
+    5.5,
+    6
+   ],
+   "to": [
+    10,
+    6.5,
+    10
+   ],
+   "rot45": false,
+   "glow": true
+  },
+  {
+   "kind": "gem",
+   "sprite": "arcanum:block/labyrinth_heart_passed",
+   "from": [
+    5,
+    6.5,
+    5
+   ],
+   "to": [
+    11,
+    11.5,
+    11
+   ],
+   "rot45": false,
+   "glow": true
+  },
+  {
+   "kind": "gem",
+   "sprite": "arcanum:block/labyrinth_heart_passed",
+   "from": [
+    6,
+    11.5,
+    6
+   ],
+   "to": [
+    10,
+    13.5,
+    10
+   ],
+   "rot45": false,
+   "glow": true
+  },
+  {
+   "kind": "gem",
+   "sprite": "arcanum:block/labyrinth_heart_passed",
+   "from": [
+    7,
+    13.5,
+    7
+   ],
+   "to": [
+    9,
+    14.5,
+    9
+   ],
+   "rot45": false,
+   "glow": true
+  }
+ ]
+}

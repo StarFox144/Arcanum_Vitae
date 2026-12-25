@@ -2,97 +2,81 @@
  "_comment": "Движущиеся детали модели (п. 4.53): пишет tools/GenArt.py, рисует arcanum.client.DeviceFx. Координаты — пиксели модели.",
  "fx": [
   {
-   "kind": "spin",
+   "kind": "gem",
    "sprite": "arcanum:block/tower_heart_core",
    "from": [
-    7.3,
-    6.0,
-    7.3
+    7,
+    5,
+    7
    ],
    "to": [
-    8.7,
-    7.0,
-    8.7
+    9,
+    6,
+    9
    ],
    "rot45": true,
    "glow": true
   },
   {
-   "kind": "spin",
+   "kind": "gem",
    "sprite": "arcanum:block/tower_heart_core",
    "from": [
-    6.65,
-    7.0,
-    6.65
+    6,
+    6,
+    6
    ],
    "to": [
-    9.35,
-    8.2,
-    9.35
+    10,
+    8,
+    10
    ],
    "rot45": true,
    "glow": true
   },
   {
-   "kind": "spin",
+   "kind": "gem",
    "sprite": "arcanum:block/tower_heart_core",
    "from": [
-    6.05,
-    8.2,
-    6.05
+    5,
+    8,
+    5
    ],
    "to": [
-    9.95,
-    10.4,
-    9.95
+    11,
+    11,
+    11
    ],
    "rot45": true,
    "glow": true
   },
   {
-   "kind": "spin",
+   "kind": "gem",
    "sprite": "arcanum:block/tower_heart_core",
    "from": [
-    6.5,
-    10.4,
-    6.5
+    6,
+    11,
+    6
    ],
    "to": [
-    9.5,
-    12.6,
-    9.5
+    10,
+    13,
+    10
    ],
    "rot45": true,
    "glow": true
   },
   {
-   "kind": "spin",
+   "kind": "gem",
    "sprite": "arcanum:block/tower_heart_core",
    "from": [
-    7.0,
-    12.6,
-    7.0
+    7,
+    13,
+    7
    ],
    "to": [
-    9.0,
-    14.2,
-    9.0
-   ],
-   "rot45": true,
-   "glow": true
-  },
-  {
-   "kind": "spin",
-   "sprite": "arcanum:block/tower_heart_core",
-   "from": [
-    7.55,
-    14.2,
-    7.55
-   ],
-   "to": [
-    8.45,
-    15.4,
-    8.45
+    9,
+    15,
+    9
    ],
    "rot45": true,
    "glow": true

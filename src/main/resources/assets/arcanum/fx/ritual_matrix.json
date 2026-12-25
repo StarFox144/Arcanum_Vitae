@@ -2,81 +2,49 @@
  "_comment": "Движущиеся детали модели (п. 4.53): пишет tools/GenArt.py, рисует arcanum.client.DeviceFx. Координаты — пиксели модели.",
  "fx": [
   {
-   "kind": "spin",
+   "kind": "gem",
    "sprite": "arcanum:block/ritual_matrix",
    "from": [
-    7.3,
-    4.2,
-    7.3
+    7,
+    4,
+    7
    ],
    "to": [
-    8.7,
-    5.2,
-    8.7
+    9,
+    5,
+    9
    ],
    "rot45": true,
    "glow": true
   },
   {
-   "kind": "spin",
+   "kind": "gem",
    "sprite": "arcanum:block/ritual_matrix",
    "from": [
-    6.6,
-    5.2,
-    6.6
+    6,
+    5,
+    6
    ],
    "to": [
-    9.4,
-    6.4,
-    9.4
+    10,
+    11,
+    10
    ],
    "rot45": true,
    "glow": true
   },
   {
-   "kind": "spin",
+   "kind": "gem",
    "sprite": "arcanum:block/ritual_matrix",
    "from": [
-    6.0,
-    6.4,
-    6.0
+    7,
+    11,
+    7
    ],
    "to": [
-    10.0,
-    9.6,
-    10.0
-   ],
-   "rot45": true,
-   "glow": true
-  },
-  {
-   "kind": "spin",
-   "sprite": "arcanum:block/ritual_matrix",
-   "from": [
-    6.6,
-    9.6,
-    6.6
-   ],
-   "to": [
-    9.4,
-    10.8,
-    9.4
-   ],
-   "rot45": true,
-   "glow": true
-  },
-  {
-   "kind": "spin",
-   "sprite": "arcanum:block/ritual_matrix",
-   "from": [
-    7.3,
-    10.8,
-    7.3
-   ],
-   "to": [
-    8.7,
-    11.8,
-    8.7
+    9,
+    12,
+    9
    ],
    "rot45": true,
    "glow": true
@@ -85,14 +53,14 @@
    "kind": "mote",
    "sprite": "arcanum:block/arcane_violet",
    "from": [
-    2.3,
-    14.2,
-    2.8
+    3.5,
+    15.0,
+    4.0
    ],
    "to": [
-    3.3,
-    15.2,
-    3.8
+    4.5,
+    16.0,
+    5.0
    ],
    "rot45": true
   },
@@ -100,14 +68,14 @@
    "kind": "mote",
    "sprite": "arcanum:block/arcane_violet",
    "from": [
-    13.2,
-    15.2,
-    5.3
+    13.071,
+    16.0,
+    6.5
    ],
    "to": [
-    13.7,
-    15.7,
-    5.8
+    13.571,
+    16.5,
+    7.0
    ],
    "rot45": false
   },
@@ -115,14 +83,14 @@
    "kind": "mote",
    "sprite": "arcanum:block/arcane_violet",
    "from": [
-    8.0,
-    16.2,
-    13.2
+    8.535,
+    17.0,
+    12.0
    ],
    "to": [
-    9.0,
-    17.2,
-    14.2
+    9.535,
+    18.0,
+    13.0
    ],
    "rot45": true
   },
@@ -130,14 +98,14 @@
    "kind": "mote",
    "sprite": "arcanum:block/arcane_violet",
    "from": [
-    3.8,
-    14.2,
-    11.7
+    5.0,
+    15.0,
+    10.5
    ],
    "to": [
-    4.3,
-    14.7,
-    12.2
+    5.5,
+    15.5,
+    11.0
    ],
    "rot45": false
   }

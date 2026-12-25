@@ -49,7 +49,7 @@ public final class MachineFx {
             case CALLER -> well(level, be, r, beat);
         }
         if (be.helped() && r.nextInt(5) == 0) { // помощница капля за каплей уходит в машину
-            Vec3 p = be.point(-19.4, 14.5, -3.4), to = be.point(0, be.kind() == MachineKind.FURNACE ? 24 : 32, 14).subtract(p).scale(0.05);
+            Vec3 p = be.point(-20, 14.5, -4), to = be.point(0, be.kind() == MachineKind.FURNACE ? 24 : 32, 14).subtract(p).scale(0.05);
             MagicLight.glow(level, arcanum.essence.Essences.color(level.registryAccess(), be.helper()), p.x, p.y, p.z, to.x, to.y + 0.02, to.z, 0.8f);
         }
     }
@@ -104,14 +104,15 @@ public final class MachineFx {
             Vec3 p = be.point(r.nextGaussian() * 3.6, 9 + r.nextDouble() * 5, -2), v = be.point(0, 0, -1).subtract(be.point(0, 0, 0)).scale(0.12 + r.nextDouble() * 0.25);
             MagicLight.glow(level, r.nextInt(3) == 0 ? 0xFFD48A : 0xFF8A3C, p.x, p.y, p.z, v.x + r.nextGaussian() * 0.004, 0.018 + r.nextDouble() * 0.02, v.z + r.nextGaussian() * 0.004, 0.75f);
         }
-        if (beat % 5 == 0) { // дымок из трубы, с искрой
-            Vec3 p = be.point(r.nextGaussian() * 1.6, 62, 16 + r.nextGaussian() * 1.6);
-            level.addParticle(Fx.puff(DeviceFx.mix(0x8A7A8C, 0xC9B6B0, r.nextFloat()), 0.7f), p.x, p.y, p.z, r.nextGaussian() * 0.004, 0.045, r.nextGaussian() * 0.004);
+        if (beat % 4 == 0) { // дымок выбивается из-под колпака во все стороны, с искрой
+            double a = r.nextDouble() * Mth.TWO_PI;
+            Vec3 p = be.point(7 * Math.cos(a), 55, 16 + 7 * Math.sin(a)), v = be.point(Math.cos(a), 0, Math.sin(a)).subtract(be.point(0, 0, 0)).scale(0.35);
+            level.addParticle(Fx.puff(DeviceFx.mix(0x8A7A8C, 0xC9B6B0, r.nextFloat()), 0.7f), p.x, p.y, p.z, v.x, 0.035, v.z);
             if (r.nextInt(3) == 0) MagicLight.glow(level, 0xFF9A4A, p.x, p.y, p.z, r.nextGaussian() * 0.008, 0.06, r.nextGaussian() * 0.008, 0.7f);
         }
         if (beat % 40 == 0) sound(level, be.point(0, 14, 2), "block.furnace.roar", 0.5f * Math.min(1, be.power * 1.4f), 0.95f + r.nextFloat() * 0.08f);
         boolean now = Mth.sin(be.angle * 0.17f) > 0.6f, was = Mth.sin(be.lastAngle * 0.17f) > 0.6f;
-        if (now && !was) sound(level, be.point(19, 6, -2.6), "block.furnace.bellows", 0.3f, 0.95f + r.nextFloat() * 0.1f);
+        if (now && !was) sound(level, be.point(19, 6, -3), "block.furnace.bellows", 0.3f, 0.95f + r.nextFloat() * 0.1f);
     }
 
     /** Стан: искорки стежков в середине стола, стрекот катушки. */

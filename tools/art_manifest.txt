@@ -27,12 +27,14 @@ block/ash_thistle
 block/ash_thistle_glow
 block/aural_crystal
 block/beam_emitter
+block/beam_lens
 block/beam_receiver
 block/beam_receiver_lit
 block/blightglass
 block/blightglass_block
 block/blightglass_cluster
 block/book_blue
+block/book_page
 block/book_red
 block/candle_flame
 block/candle_wax
@@ -59,6 +61,11 @@ block/dark_planks
 block/dark_planks_vertical
 block/dark_stone
 block/deepslate_salt_ore
+block/device_brass
+block/device_copper
+block/device_iron
+block/device_soot
+block/device_stone
 block/distiller_boiler
 block/distiller_bottom
 block/distiller_fire
@@ -140,6 +147,7 @@ block/labyrinth_heart_awake
 block/labyrinth_heart_dormant
 block/labyrinth_heart_passed
 block/labyrinth_mirror
+block/labyrinth_stone
 block/lock_pedestal_top
 block/loss_chest_side
 block/loss_chest_top
@@ -240,6 +248,8 @@ entity/ash_revenant
 entity/ash_revenant_bronze
 entity/ash_revenant_bronze_glow
 entity/ash_revenant_glow
+entity/assembly_stand
+entity/assembly_stand_glow
 entity/aura_node
 entity/choir_healer
 entity/choir_healer_glow
@@ -261,6 +271,8 @@ entity/corrupted_beast_blight_glow
 entity/corrupted_beast_glow
 entity/creeping_slime
 entity/creeping_slime_glow
+entity/ether_furnace
+entity/ether_furnace_glow
 entity/ether_moth
 entity/ether_moth_azure
 entity/ether_moth_azure_glow
@@ -326,6 +338,8 @@ entity/mossback_rust
 entity/mossback_rust_glow
 entity/mother_of_slime
 entity/mother_of_slime_glow
+entity/ore_caller
+entity/ore_caller_glow
 entity/path_gate
 entity/path_gate_glow
 entity/path_gate_old
@@ -334,6 +348,8 @@ entity/prism_jelly
 entity/prism_jelly_glow
 entity/prism_jelly_rose
 entity/prism_jelly_rose_glow
+entity/rune_millstones
+entity/rune_millstones_glow
 entity/shardback_aqua
 entity/shardback_aqua_glow
 entity/shardback_chaos
@@ -367,6 +383,7 @@ entity/sun_scarab_azure_glow
 entity/sun_scarab_glow
 entity/sun_scarab_ruby
 entity/sun_scarab_ruby_glow
+entity/thread_reel
 entity/tumor
 entity/tumor_glow
 entity/veil_stalker
@@ -525,9 +542,12 @@ item/ash_iron_hammer
 item/ash_iron_helmet
 item/ash_iron_ingot
 item/ash_iron_leggings
+item/assembly_stand
 item/balanced_core
 item/blightglass_scythe
 item/blightglass_shard
+item/blueprint
+item/blueprint_written
 item/bond_charm
 item/bond_charm_faded
 item/bottomless_bag
@@ -546,6 +566,10 @@ item/collector_core
 item/corruption_core
 item/corruption_slag
 item/crown_of_silence
+item/crushed_ash_iron
+item/crushed_copper
+item/crushed_gold
+item/crushed_iron
 item/elixir_bounce
 item/elixir_ether_tide
 item/elixir_honeyward
@@ -599,6 +623,7 @@ item/essence_badge_vita
 item/essence_badge_vitrum
 item/essence_crystal
 item/ether_battery
+item/ether_furnace
 item/ether_sigil_socket
 item/ether_steel_axe
 item/ether_steel_boots
@@ -667,6 +692,7 @@ item/music_disc_wanderer_song
 item/needle_rapier
 item/node_core
 item/ordo_shard
+item/ore_caller
 item/parchment
 item/path_gate
 item/path_rune
@@ -681,6 +707,7 @@ item/raw_ash_iron
 item/ray_harness
 item/reserve_amulet
 item/royal_jelly
+item/rune_millstones
 item/salt
 item/shepherd_core
 item/sigil_chain_lightning
@@ -766,6 +793,7 @@ item/storm_quartz
 item/storm_quartz_spear
 item/swarm_scepter
 item/terra_shard
+item/thread_reel
 item/threshold_heart
 item/threshold_spear
 item/throwing_flask
@@ -854,14 +882,6 @@ particle/rune_2
 particle/rune_3
 particle/rune_4
 particle/rune_5
-particle/spark_0
-particle/spark_1
-particle/spark_2
-particle/spark_3
-particle/spark_4
-particle/spark_5
-particle/spark_6
-particle/spark_7
 particle/sigil/ball_0
 particle/sigil/ball_1
 particle/sigil/ball_2
@@ -1057,6 +1077,14 @@ particle/sigil/tear_3
 particle/sigil/tear_4
 particle/sigil/tear_5
 particle/sigil/veil
+particle/spark_0
+particle/spark_1
+particle/spark_2
+particle/spark_3
+particle/spark_4
+particle/spark_5
+particle/spark_6
+particle/spark_7
 particle/strike/burst_amber_0
 particle/strike/burst_amber_1
 particle/strike/burst_amber_2

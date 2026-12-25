@@ -3,10 +3,9 @@
   "loader": "neoforge:obj",
   "model": "arcanum:models/block/labyrinth_heart_passed.obj",
   "flip_v": true,
-  "emissive_ambient": true,
+  "emissive_ambient": false,
   "textures": {
     "baked": "arcanum:block/baked/labyrinth_heart_passed",
-    "particle": "arcanum:block/labyrinth_heart_passed"
-  },
-  "render_type": "minecraft:cutout"
+    "particle": "arcanum:block/labyrinth_stone"
+  }
 }

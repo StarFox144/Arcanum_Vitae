@@ -14,7 +14,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).parent))
 import GenArt as A  # noqa: E402
 import GenTower as G  # noqa: E402
 
-BRASS = "arcanum:block/crucible_brass"
+BRASS = "arcanum:block/device_brass"
 SIDES = ("north", "south", "east", "west", "up", "down")
 WOOD = [0x24150F, 0x33201A, 0x452C22, 0x583A2C, 0x6C4A38, 0x826049]
 
@@ -50,11 +50,11 @@ def save(rgb, name, a=None):
 
 
 def furniture_textures():
-    n = 32
+    n = 16                                                                        # п. 4.139: пиксель мебели = пиксель блока
     y, x = np.mgrid[0:n, 0:n]
     # тёмный орех: волокно тянется вдоль v, плывёт, с редким сучком; без досочных швов — модели и так из частей
     flow = noise(1, n, 2, 2) * 4.2 + noise(2, n, 4, 2) * 1.8
-    grain = np.sin((x + flow) * 2 * math.pi / 10.667) * 0.42 + noise(3, n, 16, 4) * 0.62
+    grain = np.sin((x + flow * 0.5) * 2 * math.pi / 5.333) * 0.42 + noise(3, n, 16, 4) * 0.62
     save(shade(WOOD, 2.5 + grain), "block/decor_wood")
     # бархат: серый, цвет даёт краситель; мягкие заломы и ворс, ни строчек, ни клетки
     k = 0.80 + 0.07 * noise(4, n, 3, 3) + 0.05 * noise(5, n, 7, 6) + 0.035 * np.random.default_rng(6).uniform(-1, 1, (n, n))
@@ -65,26 +65,25 @@ def furniture_textures():
     k = 3.6 - 2.2 * y / n + noise(9, n, 5, 3) * 0.5
     save(shade([0xBFA98C, 0xD2BF9F, 0xE4D5B6, 0xF1E6CB, 0xFBF4DF, 0xFFFBEE], k), "block/decor_wax")
     # тёмная воронёная сталь трубы телескопа
-    save(shade([0x141A30, 0x1C2440, 0x263052, 0x324066, 0x43547E], 2 + noise(10, n, 6, 2) * 0.9 + 0.5 * np.sin(x * 2 * math.pi / 32)), "block/decor_tube")
+    save(shade([0x141A30, 0x1C2440, 0x263052, 0x324066, 0x43547E], 2 + noise(10, n, 6, 2) * 0.9 + 0.5 * np.sin(x * 2 * math.pi / n)), "block/decor_tube")
     # линза: глубокий синий с косым отсветом и парой звёзд
-    d = np.hypot(x - 15.5, y - 15.5)
-    k = 1.2 + 2.6 * np.clip(1 - np.hypot(x - 10, y - 10) / 14, 0, 1) - 0.8 * (d > 13)
+    k = 1.2 + 2.6 * np.clip(1 - np.hypot(x - 6.5, y - 6.5) / 5, 0, 1)
     c = shade([0x0A1238, 0x14246A, 0x2448A0, 0x4A86D8, 0x9ED0FF], k)
-    for px, py in ((21, 19), (18, 24), (24, 13)):
+    for px, py in ((9, 8), (8, 10)):
         c[py, px] = (235, 245, 255)
     save(c, "block/decor_lens")
     # шар земли внутри сферы: моря и суша
     land = noise(11, n, 4, 3) + 0.5 * noise(12, n, 8, 6)
     c = np.where((land > 0.12)[..., None], shade([0x2E5A2E, 0x427A3A, 0x5E9A48, 0x86B45A], 1.4 + land * 1.6), shade([0x15305E, 0x1E4680, 0x2C62A4, 0x4486C4], 1.6 + land * 1.5))
     save(c, "block/decor_earth")
-    A.crystal(12401, [0x1E6E9A, 0x3AA2CE, 0x72D0F0, 0xA8EAFC, 0xDCFAFF, 0xFFFFFF], "block/chandelier_crystal")
-    A.crystal(12402, [0x2C3A50, 0x3C4E68, 0x506684, 0x68809E, 0x869CB6, 0xA8BACE], "block/chandelier_crystal_dim")
-    for name, pal in (("armillary_sun", [0xD07A18, 0xF0A02C, 0xFFC850, 0xFFE68C, 0xFFF8D8]), ("armillary_moon", [0x7E8CB0, 0x9CAACC, 0xBCC8E4, 0xDCE6F8, 0xFFFFFF])):
+    A.save_tile(A.gem_tile([0x2E86B2, 0x4CAED6, 0x72CCEC, 0x98E2F8, 0xC8F4FF, 0xF6FEFF], 12401), "block/chandelier_crystal")
+    A.save_tile(A.gem_tile([0x2C3A50, 0x3C4E68, 0x506684, 0x68809E, 0x869CB6, 0xA8BACE], 12402), "block/chandelier_crystal_dim")
+    for name, pal in (("armillary_sun", [0xD07A18, 0xEC9A24, 0xFFB836, 0xFFCC54, 0xFFE080]), ("armillary_moon", [0x7E8CB0, 0x9CAACC, 0xBCC8E4, 0xDCE6F8, 0xFFFFFF])):
         save(shade(pal, 2.6 + noise(13 + len(name), n, 5, 5) * 1.3), f"block/{name}")
     # лента зодиака: тёмно-синяя эмаль, на ней звёзды разной величины (не знаки и не сетка)
     c = shade([0x14183E, 0x1C2252, 0x262E68, 0x323C80], 1.5 + noise(17, n, 5, 5))
     r = np.random.default_rng(18)
-    for _ in range(26):
+    for _ in range(12):
         px, py = r.integers(0, n, 2)
         c[py, px] = [(255, 240, 190), (190, 215, 255), (255, 255, 255)][r.integers(0, 3)]
     save(c, "block/armillary_band")
@@ -186,21 +185,21 @@ def thing(c, x, y1, kind):
 def rug_textures():
     """Ковёр: ворс красится, золотая кайма и звёзды — отдельным слоем. 16 кусков каймы по соседям (бит 1 — север, 2 — восток,
     4 — юг, 8 — запад) и четыре россыпи звёзд для середины."""
-    n = 32
+    n = 16
     y, x = np.mgrid[0:n, 0:n]
     k = 0.76 + 0.06 * noise(81, n, 4, 4) + 0.05 * np.random.default_rng(82).uniform(-1, 1, (n, n)) + 0.03 * ((x + y) % 2)
     gold = [0x8E6420, 0xB8862E, 0xDCAE4A, 0xF6D67E]
     for mask in range(16):
         rgb, a = np.zeros((n, n, 3)), np.zeros((n, n))
-        big = 60
+        big = 40
         x0, x1 = (-big if mask & 8 else 0), (n + big if mask & 2 else n)
         y0, y1 = (-big if mask & 1 else 0), (n + big if mask & 4 else n)
-        hx, hy, rad = (x1 - x0) / 2, (y1 - y0) / 2, 9.0
+        hx, hy, rad = (x1 - x0) / 2, (y1 - y0) / 2, 4.5
         qx, qy = np.abs(x + 0.5 - (x0 + x1) / 2) - hx + rad, np.abs(y + 0.5 - (y0 + y1) / 2) - hy + rad
         e = rad - np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) - np.minimum(np.maximum(qx, qy), 0)   # глубина от края
         cut = e < 0.0                                                             # скруглённый угол — нет ворса
-        band = (e >= 0) & (e < 2.2)
-        inner = (e >= 4.2) & (e < 5.2)
+        band = (e >= 0) & (e < 1.2)
+        inner = (e >= 2.2) & (e < 3.2)
         wave = np.sin((x + y) * 2 * math.pi / 8)
         g = shade(gold, 1.6 + 1.2 * wave)
         rgb[band] = g[band]
@@ -208,15 +207,15 @@ def rug_textures():
         a[band | inner] = 255
         # звёзды — только внутри каймы
         r = np.random.default_rng(90 + mask)
-        stars = [(int(r.integers(4, 28)), int(r.integers(4, 28))) for _ in range(5)]
+        stars = [(int(r.integers(2, 14)), int(r.integers(2, 14))) for _ in range(5)]
         done = []
         for i, (sx, sy) in enumerate(stars):
-            if e[sy, sx] < 7.5 or any(abs(sx - u) + abs(sy - v) < 9 for u, v in done):
+            if e[sy, sx] < 4.5 or any(abs(sx - u) + abs(sy - v) < 5 for u, v in done):
                 continue
             done.append((sx, sy))
             rgb[sy, sx], a[sy, sx] = (255, 240, 190), 255
             if i % 2 == 0:                                                        # звезда покрупнее — ромбик 2×2 с хвостиком
-                for u, v, c in ((1, 0, 3), (0, 1, 3), (1, 1, 2)):
+                for u, v, c in ((1, 0, 2),):
                     if 0 <= sx + u < n and 0 <= sy + v < n:
                         rgb[sy + v, sx + u], a[sy + v, sx + u] = shade(gold, np.full((1, 1), float(c)))[0, 0], 255
         save(rgb, f"block/starry_rug_gold_{mask}", a)
@@ -245,99 +244,74 @@ def scope_texture():
     save(rgb, "gui/scope", a)
 
 
-# ---------- модели мебели ----------
+# ---------- модели мебели (п. 4.139: по сетке блока, углы срезаны восьмигранником или ступенями) ----------
 
 PARTS = {}  # части подвижной мебели: из них item_models собирает предметы
 
-def rod(m, axis, a0, a1, u, v, r, tex, n=8, tint=None, ends=True, phase=0.0):
-    """Валик вдоль оси x или z: n плит вокруг неё. u, v — центр: (y, z) для x, (x, y) для z."""
-    hw = r * math.tan(math.pi / n) + 0.02
-    for k in range(n):
-        ang, odd = phase + 360 * k / n, 0.012 * (k % 2)
-        faces = {"south", "east", "west"} if axis == "x" else {"up", "north", "south"}
-        if not ends:
-            faces -= {"east", "west"} if axis == "x" else {"north", "south"}
-        if axis == "x":
-            m.box((a0 - odd, u - hw, v), (a1 + odd, u + hw, v + r), tex, faces=sorted(faces), tint=tint, rot=("x", ang, (a0, u, v)))
-        else:
-            m.box((u - hw, v, a0 - odd), (u + hw, v + r, a1 + odd), tex, faces=sorted(faces), tint=tint, rot=("z", ang, (u, v, a0)))
+
+def cut8(R):
+    """Срез угла, с которым восьмигранник правильный."""
+    return R * (1 - math.tan(math.pi / 8))
 
 
-def arc(m, cx, cy, r0, r1, z0, z1, a0, a1, n, tex, tint=None):
-    """Дуга в плоскости xy: n звеньев от угла a0 до a1 (0 — восток, 90 — вверх)."""
-    step = (a1 - a0) / n
-    hw = r1 * math.tan(math.radians(abs(step) / 2)) + 0.03
-    for k in range(n):
-        odd = 0.012 * (k % 2)
-        m.box((cx + r0, cy - hw, z0 - odd), (cx + r1, cy + hw, z1 + odd), tex, tint=tint, rot=("z", a0 + step * (k + 0.5), (cx, cy, z0)))
+def tinted(m, start, tint=0):
+    for e in m.elements[start:]:
+        for f in e["faces"].values():
+            f["tintindex"] = tint
 
 
-def plaque(m, cx, cy, r, z0, z1, tex, tint=None):
-    """Круглая подушка в плоскости xy: четыре пары плит через центр."""
-    start = len(m.elements)
-    A.disc16(m, (cx, cy), r, z0, z1, tex, axis="z")
-    if tint is not None:
-        for e in m.elements[start:]:
-            for f in e["faces"].values():
-                f["tintindex"] = tint
-
-
-def ball(m, x, y, z, r, tex, n=10, glow=False):
-    """Шарик: пять поясов, крупный — девять, чтобы не читался бочонком."""
-    start = len(m.elements)
-    k = 9 if r >= 0.95 else 5
-    edge = [-math.cos(math.pi * i / k) for i in range(k + 1)]                       # границы поясов по высоте
-    prof = [(a, b, math.sqrt(max(0.0, 1 - ((a + b) / 2) ** 2))) for a, b in zip(edge, edge[1:])]
-    A.lathe(m, [(y + r * a, y + r * b, r * w, 0.0, tex, None, tex if b > 0.99 else None, tex if a < -0.99 else None) for a, b, w in prof], n=n, c=(x, z))
-    if glow:
-        for e in m.elements[start:]:
-            e["shade"] = False
-            e["neoforge_data"] = dict(A.GLOW)
+def mirror(m, lo, hi, tex, **kw):
+    """Брусок и его отражение слева направо."""
+    m.box(lo, hi, tex, **kw)
+    m.box((16 - hi[0], lo[1], lo[2]), (16 - lo[0], hi[1], hi[2]), tex, **kw)
 
 
 def wood_model(**extra):
-    return A.Model({"particle": "arcanum:block/decor_wood", "wood": "arcanum:block/decor_wood", "brass": BRASS, "velvet": "arcanum:block/decor_velvet", **extra})
+    return A.pixeled(A.Model({"particle": "arcanum:block/decor_wood", "wood": "arcanum:block/decor_wood", "brass": BRASS, "velvet": "arcanum:block/decor_velvet", **extra}))
 
 
-def foot(m, x, z, y1=2.2):
-    A.lathe(m, [(0.0, 0.5, 0.75, 0.0, "brass", None, None, "brass"), (0.5, 1.3, 1.15, 0.0, "wood", None, None, None), (1.3, y1, 0.85, 0.0, "wood", None, None, None)], n=10, c=(x, z))
+def foot(m, x, z):
+    """Квадратная ножка в латунном башмаке, x и z — угол 2×2."""
+    m.box((x, 0, z), (x + 2, 1, z + 2), "brass", faces=("north", "south", "east", "west", "down"))
+    m.box((x + 0.25, 1, z + 0.25), (x + 1.75, 2, z + 1.75), "wood", faces=("north", "south", "east", "west"))
 
 
 def armchair():
     m = wood_model()
-    for x in (2.9, 13.1):
-        for z in (3.0, 13.2):
+    for x in (1.5, 12.5):
+        for z in (2.5, 12):
             foot(m, x, z)
-    # рама и подушка: углы скруглены уступами, перед подушки — валик
-    m.box((1.7, 2.1, 2.4), (14.3, 4.4, 14.2), "wood")
-    m.box((2.5, 2.3, 1.8), (13.5, 4.2, 2.4), "wood", faces=("north", "east", "west", "up", "down"))
-    m.box((3.2, 4.4, 2.6), (12.8, 7.3, 12.2), "velvet", tint=0)
-    m.box((3.7, 7.3, 3.0), (12.3, 7.95, 12.0), "velvet", faces=("north", "east", "west", "up"), tint=0)
-    rod(m, "x", 3.25, 12.75, 5.85, 2.75, 1.42, "velvet", n=10, tint=0)
-    # подлокотники: мягкая стенка, валик сверху, латунная розетка на торце
-    for s in (-1, 1):
-        cx = 8 + s * 5.75
-        lo, hi = sorted((8 + s * 4.75, 8 + s * 6.45))
-        m.box((lo, 4.4, 2.9), (hi, 10.6, 13.0), "velvet", tint=0)
-        rod(m, "z", 2.3, 13.0, cx, 10.9, 1.35, "velvet", n=10, tint=0)
-        ball(m, cx, 10.9, 2.35, 0.8, "brass")
-    # спинка: подушка с круглым верхом в ореховой дуге
-    m.box((3.0, 7.0, 12.0), (13.0, 15.6, 14.0), "velvet", tint=0)
-    plaque(m, 8, 15.6, 5.0, 12.02, 13.98, "velvet", tint=0)
-    m.box((3.8, 8.3, 11.5), (12.2, 15.4, 12.05), "velvet", faces=("north", "east", "west", "up", "down"), tint=0)
-    plaque(m, 8, 15.5, 4.15, 11.52, 12.2, "velvet", tint=0)
-    arc(m, 8, 15.6, 4.85, 6.0, 11.7, 14.6, 0, 180, 12, "wood")
-    for s in (-1, 1):
-        lo, hi = sorted((8 + s * 4.85, 8 + s * 6.0))
-        m.box((lo, 4.4, 11.72), (hi, 15.7, 14.58), "wood")
-    m.box((3.1, 4.4, 14.0), (12.9, 15.6, 14.5), "wood", faces=("south",))
-    plaque(m, 8, 15.6, 4.9, 13.9, 14.45, "wood")
-    # латунный месяц в изголовье: дуга толще посередине
-    for k in range(9):
-        a = 100 + k * 22.5
-        w = 0.28 + 0.62 * math.sin(math.pi * (k + 0.5) / 9)
-        m.box((8.4 + 1.55 - w / 2, 16.4 - 0.36, 11.2), (8.4 + 1.55 + w / 2, 16.4 + 0.36, 11.6), "brass", rot=("z", a, (8.4, 16.4, 11.2)))
-    ball(m, 8, 21.9, 13.15, 0.75, "brass")
+    m.box((1, 2, 2), (15, 4, 14), "wood")
+    # сиденье: подушка, передняя кромка ступенькой
+    m.box((4, 4, 2), (12, 7, 12), "velvet", tint=0)
+    m.box((4, 4, 1.5), (12, 6, 2), "velvet", faces=("north", "east", "west", "up", "down"), tint=0)
+    m.box((4.5, 7, 3), (11.5, 8, 12), "velvet", faces=("north", "east", "west", "up"), tint=0)
+    # подлокотники: восьмигранный валик, на торце латунная накладка
+    for x in (2, 14):
+        lo, hi = (1, 3) if x < 8 else (13, 15)
+        m.box((lo, 4, 3), (hi, 9, 12), "velvet", tint=0)
+        at = len(m.elements)
+        A.oct_solid(A.Laid(m), [(2, 12, 2, 0.8, "velvet")], c=(x, 10.5))
+        tinted(m, at)
+        m.box((x - 1, 9.5, 1.5), (x + 1, 11.5, 2), "brass", faces=("north", "east", "west", "up", "down"))
+    # спинка: ореховая рама, верх ступенями, внутри бархат
+    mirror(m, (1.5, 4, 12), (3, 18, 15), "wood")
+    mirror(m, (3, 18, 12), (4, 20, 15), "wood")
+    mirror(m, (4, 20, 12), (6, 21, 15), "wood")
+    m.box((6, 21, 12), (10, 22, 15), "wood")
+    mirror(m, (1.5, 18, 12.5), (3, 19, 14.5), "brass")
+    m.box((3, 4, 14), (13, 18, 14.75), "wood", faces=("south",))
+    m.box((4, 18, 14), (12, 20, 14.75), "wood", faces=("south",))
+    m.box((6, 20, 14), (10, 21, 14.75), "wood", faces=("south",))
+    m.box((3, 7, 12.5), (13, 18, 14), "velvet", faces=("north",), tint=0)
+    m.box((4, 18, 12.5), (12, 20, 14), "velvet", faces=("north",), tint=0)
+    m.box((6, 20, 12.5), (10, 21, 14), "velvet", faces=("north",), tint=0)
+    m.box((4, 8, 11.5), (12, 17, 12.5), "velvet", faces=("north", "east", "west", "up", "down"), tint=0)
+    m.box((5, 17, 11.5), (11, 19, 12.5), "velvet", faces=("north", "east", "west", "up"), tint=0)
+    # латунная восьмигранная накладка в изголовье: месяц из пяти пикселей читался цифрой, ромб — крестом
+    for y0, w in ((13, 1), (14, 2), (15, 2), (16, 2), (17, 1)):
+        m.box((8 - w, y0, 11), (8 + w, y0 + 1, 11.5), "brass", faces=("north", "east", "west", "up", "down"))
+    m.box((7, 22, 12.5), (9, 24, 14.5), "brass")
     m.write("mage_armchair")
 
 
@@ -346,32 +320,37 @@ def bench():
     for left in (False, True):
         for right in (False, True):
             m = wood_model()
-            x0, x1 = (0.0 if left else 1.2), (16.0 if right else 14.8)
-            ends = [(-1, not left), (1, not right)]
-            m.box((x0, 2.2, 3.0), (x1, 4.6, 14.2), "wood")
-            rod(m, "x", x0, x1, 3.4, 3.1, 1.15, "wood", n=8)
-            m.box((x0, 4.6, 3.2), (x1, 7.4, 12.6), "velvet", tint=0)
-            m.box((x0, 7.4, 3.8), (x1, 7.95, 12.6), "velvet", faces=("north", "east", "west", "up"), tint=0)
-            rod(m, "x", x0, x1, 6.05, 3.3, 1.35, "velvet", n=10, tint=0)
-            # спинка: мягкий вал и ореховая тяга над ним
-            m.box((x0, 7.4, 12.5), (x1, 13.6, 14.0), "velvet", tint=0)
-            rod(m, "x", x0, x1, 13.4, 13.1, 1.15, "velvet", n=10, tint=0)
-            m.box((x0, 4.6, 14.0), (x1, 13.6, 14.4), "wood", faces=("south", "east", "west", "up"))
-            rod(m, "x", x0, x1, 15.1, 13.4, 0.62, "wood", n=8)
-            for s, end in ends:
-                x = 1.5 if s < 0 else 14.5
+            x0, x1 = (0 if left else 1), (16 if right else 15)
+            m.box((x0, 2, 3), (x1, 4, 14), "wood")
+            v0, v1 = (0 if left else 3), (16 if right else 13)                    # обивка — между подлокотниками, не в одной плоскости с ними
+            m.box((v0, 4, 3), (v1, 7, 12), "velvet", tint=0)
+            m.box((v0, 4, 2.5), (v1, 6, 3), "velvet", faces=("north", "east", "west", "up", "down"), tint=0)
+            m.box((v0, 7, 4), (v1, 8, 12), "velvet", faces=("north", "east", "west", "up"), tint=0)
+            m.box((v0, 7, 12), (v1, 14, 14), "velvet", faces=("north", "east", "west", "up"), tint=0)
+            m.box((v0, 9, 11.5), (v1, 13, 12), "velvet", faces=("north", "east", "west", "up", "down"), tint=0)
+            m.box((x0, 4, 14), (x1, 14, 15), "wood")
+            m.box((x0, 14, 12.5), (x1, 15, 15), "wood")
+            for s, end in ((-1, not left), (1, not right)):
                 if end:
-                    for z in (4.2, 13.2):
-                        foot(m, x + (0.7 if s < 0 else -0.7), z)
-                    lo, hi = (0.7, 2.3) if s < 0 else (13.7, 15.3)
-                    m.box((lo, 2.4, 3.6), (hi, 9.6, 13.6), "wood")
-                    rod(m, "z", 2.6, 13.8, x, 9.9, 1.2, "wood", n=10)
-                    ball(m, x, 9.9, 2.65, 0.75, "brass")
-                    A.lathe(m, [(9.6, 14.2, 0.8, 0.0, "wood", None, None, None), (14.2, 14.9, 1.1, 0.0, "brass", None, "brass", "brass")], n=10, c=(x, 13.4))
-                    ball(m, x, 15.75, 13.4, 0.95, "brass")
-                else:                                                             # стык: тонкая ножка под швом
-                    if s > 0:
-                        foot(m, 16.0, 8.6)
+                    X = lambda a, b: (a, b) if s < 0 else (16 - b, 16 - a)
+                    a, b = X(1, 3)
+                    for z in (3.5, 12):
+                        foot(m, a, z)
+                    m.box((a, 4, 3), (b, 9, 12), "wood")
+                    c, d = X(0, 3)
+                    m.box((c, 9, 2), (d, 11, 12), "wood")                         # подлокотник, край снят ступенькой
+                    c, d = X(0.5, 3)
+                    m.box((c, 11, 2.5), (d, 11.5, 12), "wood", faces=("north", "east", "west", "up"))
+                    c, d = X(0.5, 2.5)
+                    m.box((c, 9.25, 1.5), (d, 10.75, 2), "brass", faces=("north", "east", "west", "up", "down"))
+                    c, d = X(0.5, 3)
+                    m.box((c, 4, 12), (d, 16, 15.25), "wood")                     # угловая стойка с латунной шишкой
+                    c, d = X(0.25, 3.25)
+                    m.box((c, 16, 11.75), (d, 17, 15.5), "brass")
+                    c, d = X(0.75, 2.75)
+                    m.box((c, 17, 12.5), (d, 19, 14.5), "brass")
+                elif s > 0:                                                       # стык: ножка под швом
+                    foot(m, 15, 7.5)
             m.write("mage_bench" + ("_l" if left else "") + ("_r" if right else ""))
 
 
@@ -379,75 +358,65 @@ def display_case():
     m = wood_model(dark="arcanum:block/decor_velvet_dark", glass="arcanum:block/essence_jar_glass", gleam="arcanum:block/essence_jar_gleam")
     m.data["render_type"] = "minecraft:translucent"
     W, B = "wood", "brass"
-    A.lathe(m, [(0.0, 0.9, 6.3, 0.0, W, None, None, W), (0.9, 1.8, 5.6, 0.0, W, None, None, None), (1.8, 2.5, 5.9, 0.0, B, None, None, None), (2.5, 3.3, 6.2, 5.2, W, W, W, None)], n=20)
-    A.lathe(m, [(3.3, 3.8, 5.75, 5.2, B, B, B, None)], n=20)
-    A.disc(m, 2.5, 3.0, 5.2, "dark")
-    A.lathe(m, [(3.0, 3.7, 3.2, 0.0, "dark", None, "dark", None), (3.7, 4.1, 2.6, 0.0, "dark", None, "dark", None)], n=16)
-    A.glass_lathe(m, [(3.8, 10.4, 5.45), (10.4, 11.5, 5.2), (11.5, 12.4, 4.7), (12.4, 13.1, 3.95), (13.1, 13.6, 3.1), (13.6, 14.0, 2.2)], "glass", gleam="gleam", n=20)
-    A.lathe(m, [(13.8, 14.2, 2.75, 0.0, B, None, B, B), (14.2, 14.7, 1.2, 0.0, B, None, None, None)], n=14)
-    ball(m, 8, 15.4, 8, 0.85, B)
+    A.oct_solid(m, [(0, 1, 7, 2.4, W), (1, 2, 6, 2, W), (2, 3, 7, 2.4, B)])
+    A.oct_wall(m, 3, 4, 6.5, 2.2, 1, W, W)
+    A.oct_sheet(m, 3, 3.3, 5.5, 1.6, "dark")
+    A.oct_solid(m, [(3.3, 4.3, 3, 1, "dark")])
+    A.oct_glass(m, [(3.4, 12, 5.25, 1.8), (12, 14, 4, 1.4)], "glass", gleam="gleam")
+    A.oct_solid(m, [(14, 15, 4.4, 1.6, B), (15, 16, 1, 0.3, B)])
     m.write("display_case")
 
 
 def wall_shelf():
     m = wood_model()
-    m.box((0.6, 5.0, 10.2), (15.4, 6.2, 16.0), "wood")
-    rod(m, "x", 0.6, 15.4, 5.6, 10.2, 0.62, "wood", n=8)
-    m.box((1.2, 6.2, 15.3), (14.8, 7.0, 16.0), "wood", faces=("north", "east", "west", "up"))
-    # латунные завитки под доской
-    for x in (3.2, 12.8):
-        for k in range(8):                                                        # четверть круга от стены к краю доски, внутри колечко
-            hw = 4.6 * math.tan(math.radians(90 / 16)) + 0.03
-            m.box((x - 0.42 - 0.01 * (k % 2), 5.0 - 4.6, 15.7 - hw), (x + 0.42 + 0.01 * (k % 2), 5.0 - 3.85, 15.7 + hw), "brass", rot=("x", 90 * (k + 0.5) / 8, (x, 5.0, 15.7)))
-        A.hoop(m, x, 3.35, 14.05, 0.95, 0.42, "brass", n=10)
-        ball(m, x, 0.8, 15.3, 0.62, "brass", n=8)
-        m.box((x - 0.7, 0.4, 15.7), (x + 0.7, 5.0, 16.0), "brass")
+    m.box((0, 5, 10), (16, 6, 16), "wood")
+    m.box((0, 6, 15), (16, 7, 16), "wood", faces=("north", "east", "west", "up"))
+    m.box((0, 5, 9.5), (16, 6, 10), "brass", faces=("north", "east", "west", "up", "down"))
+    for x in (2, 12):                                                             # латунные кронштейны ступенями
+        m.box((x, 0, 15), (x + 2, 5, 16), "brass")
+        for (y0, y1, z0) in ((1, 2, 14), (2, 3, 13), (3, 4, 12), (4, 5, 11)):
+            m.box((x, y0, z0), (x + 2, y1, 15), "brass", faces=("north", "east", "west", "down", "up"))
     m.write("wall_shelf")
 
 
 def candle():
-    m = A.Model({"particle": "arcanum:block/decor_wax", "wax": "arcanum:block/decor_wax", "wick": "arcanum:block/decor_wood"})
-    X = "wax"
-    A.lathe(m, [(-0.7, -0.3, 0.45, 0.0, X, None, None, X), (-0.3, 0.3, 0.95, 0.0, X, None, None, None), (0.3, 5.2, 1.25, 0.0, X, None, None, None),
-                (5.2, 5.6, 1.1, 0.72, X, X, X, None)], n=12)
-    A.disc(m, 5.2, 5.38, 0.8, X)
-    for a, y0, w in ((20, 2.9, 0.26), (130, 3.9, 0.3), (215, 1.9, 0.24), (300, 4.2, 0.26)):   # потёки разной длины
-        A.radial(m, a, (8 + 1.15, y0, 8 - w), (8 + 1.48, 5.3, 8 + w), X)
-        A.radial(m, a, (8 + 1.12, y0 - 0.42, 8 - w - 0.08), (8 + 1.6, y0 + 0.12, 8 + w + 0.08), X)
-    m.box((7.86, 5.3, 7.86), (8.14, 6.5, 8.14), "wick", rot=("y", 45, (8, 5, 8)))
+    m = A.pixeled(A.Model({"particle": "arcanum:block/decor_wax", "wax": "arcanum:block/decor_wax", "wick": "arcanum:block/decor_wood"}))
+    m.box((7, 0, 7), (9, 5, 9), "wax")
+    m.box((7.5, -1, 7.5), (8.5, 0, 8.5), "wax", faces=SIDES[:4] + ("down",))
+    for (x0, y0, z0, x1, z1) in ((6.5, 3, 7, 7, 8), (9, 2, 8, 9.5, 9), (7, 3.5, 9, 8, 9.5)):   # потёки разной длины
+        m.box((x0, y0, z0), (x1, 5, z1), "wax")
+    m.box((7.75, 5, 7.75), (8.25, 6.25, 8.25), "wick", faces=SIDES[:4] + ("up",))
     PARTS["candle"] = m
     m.write("floating_candle")
 
 
 def chandelier():
     m = wood_model()
-    B = "brass"
-    A.lathe(m, [(14.3, 14.9, 1.5, 0.0, B, None, None, B), (14.9, 16.0, 2.3, 0.0, B, None, B, B)], n=14)
-    for k, y in enumerate((13.7, 12.9, 12.1)):                                    # цепь: звенья поперёк друг друга
-        A.hoop(m, 8, y, 8, 0.55, 0.26, B, n=8, axis="x" if k % 2 else "z")
-    # колокол: чаша светильника
-    A.lathe(m, [(8.1, 8.7, 3.4, 2.4, B, B, B, B), (8.7, 9.3, 3.05, 0.0, "wood", None, "wood", None), (9.3, 9.9, 2.6, 0.0, "wood", None, "wood", None),
-                (9.9, 10.5, 1.95, 0.0, "wood", None, "wood", None), (10.5, 11.2, 1.3, 0.0, B, None, B, None), (11.2, 11.7, 0.7, 0.0, B, None, B, None)], n=16)
-    A.disc(m, 8.4, 8.9, 2.5, "wood", faces=("down",))
+    B, W = "brass", "wood"
+    A.oct_solid(m, [(15, 16, 3, 1, B), (14, 15, 2, 0.7, B)][::-1])
+    for k in range(3):                                                            # цепь: звенья поперёк друг друга
+        a, b = ((7, 7.5), (9, 8.5)) if k % 2 == 0 else ((7.5, 7), (8.5, 9))
+        m.box((a[0], 11 + k, a[1]), (b[0], 12 + k, b[1]), B)
+    A.oct_solid(m, [(8, 9, 3, 1, B), (9, 10, 2.5, 0.8, W), (10, 11, 1.5, 0.5, B)])   # чаша над кристаллом
     PARTS["chandelier"] = m
     m.write("ether_chandelier")
     for lit in (True, False):
-        m = A.Model({"particle": BRASS, "brass": BRASS, "gem": "arcanum:block/chandelier_crystal" + ("" if lit else "_dim")})
+        m = A.pixeled(A.Model({"particle": BRASS, "brass": BRASS, "gem": "arcanum:block/chandelier_crystal" + ("" if lit else "_dim")}))
+
         def gem(cx, cz, y, tiers, rot):
             for h, y0, y1 in tiers:
                 lo, hi = (cx - h, y + y0, cz - h), (cx + h, y + y1, cz + h)
                 if lit:
-                    A.glow_box(m, lo, hi, "gem", rot=("y", rot, (cx, y, cz)), full_uv=True)
+                    A.glow_box(m, lo, hi, "gem", rot=("y", rot, (cx, y, cz)))
                 else:
-                    m.box(lo, hi, "gem", rot=("y", rot, (cx, y, cz)), uv={f: [0, 0, 16, 16] for f in SIDES})
-        # средний кристалл — остриём вниз
-        gem(8, 8, 5.2, ((0.35, -2.4, -1.7), (0.8, -1.7, -0.7), (1.25, -0.7, 1.1), (0.85, 1.1, 1.9), (0.4, 1.9, 2.5)), 45)
-        A.lathe(m, [(7.0, 7.7, 5.9, 5.35, B, B, B, B)], n=24)
+                    m.box(lo, hi, "gem", rot=("y", rot, (cx, y, cz)))
+        gem(8, 8, 5, ((0.5, -2, -1), (1, -1, 0), (1.5, 0, 2), (1, 2, 2.6)), 45)   # средний кристалл — остриём вниз
+        A.oct_wall(m, 7, 8, 6, cut8(6), 1, B, B)
         for k in range(6):                                                        # подвески разной длины
             a = math.radians(60 * k)
-            cx, cz, long = 8 + 5.6 * math.cos(a), 8 + 5.6 * math.sin(a), 0.5 * (k % 2)
-            A.lathe(m, [(6.5, 7.05, 0.5, 0.0, B, None, None, B)], n=8, c=(cx, cz))
-            gem(cx, cz, 5.0 - long, ((0.22, -1.9, -1.3), (0.5, -1.3, -0.3), (0.72, -0.3, 0.7), (0.42, 0.7, 1.45 + long)), 45 - 60 * k)
+            cx, cz, long = 8 + 5.55 * math.cos(a), 8 + 5.55 * math.sin(a), k % 2
+            m.box((cx - 0.5, 6.5 - long, cz - 0.5), (cx + 0.5, 7, cz + 0.5), B, rot=("y", -60 * k, (cx, 7, cz)))
+            gem(cx, cz, 5.5 - long, ((0.4, -2, -1), (0.8, -1, 1)), 45 - 60 * k)
         if lit:
             PARTS["ring"] = m
         m.write("ether_chandelier_ring" + ("" if lit else "_dim"))
@@ -456,24 +425,25 @@ def chandelier():
 def armillary():
     m = wood_model(earth="arcanum:block/decor_earth", band="arcanum:block/armillary_band")
     W, B = "wood", "brass"
-    A.lathe(m, [(0.0, 0.7, 4.4, 0.0, W, None, None, W), (0.7, 1.3, 3.7, 0.0, B, None, None, None), (1.3, 2.0, 2.6, 0.0, W, None, None, None), (2.0, 2.8, 1.3, 0.0, W, None, None, None),
-                (2.8, 3.3, 1.0, 0.0, B, None, None, None)], n=18)
-    arc(m, 8, 9.6, 6.05, 6.75, 7.55, 8.45, 200, 340, 12, B)                       # рогатка, что держит кольца
-    for s in (-1, 1):
-        a = math.radians(270 + s * 70)
-        ball(m, 8 + 6.4 * math.cos(a), 9.6 + 6.4 * math.sin(a), 8, 0.7, B)
-    ball(m, 8, 9.6, 8, 1.75, "earth", n=14)
-    A.lathe(m, [(6.6, 7.95, 0.2, 0.0, B, None, None, None), (11.25, 12.4, 0.2, 0.0, B, None, B, None)], n=6)
+    A.oct_solid(m, [(0, 1, 5, 1.7, W), (1, 2, 4, 1.4, B), (2, 3, 2, 0.7, W)])
+    m.box((3, 3, 7), (13, 4, 9), B)                                               # рогатка, что держит кольца: ступенями
+    mirror(m, (2, 3.5, 7), (3, 6, 9), B)
+    mirror(m, (1, 5.5, 7), (2, 8, 9), B)
+    mirror(m, (0.5, 8, 6.5), (2, 10, 9.5), B)
+    for lo, hi in (((7, 8, 7), (9, 12, 9)), ((6, 9, 7), (10, 11, 9)), ((7, 9, 6), (9, 11, 10)), ((6.5, 8.5, 6.5), (9.5, 11.5, 9.5))):   # земля
+        m.box(lo, hi, "earth")
+    m.box((7.75, 5, 7.75), (8.25, 8, 8.25), B)
+    m.box((7.75, 12, 7.75), (8.25, 15, 8.25), B)
     PARTS["armillary"] = m
     m.write("armillary_sphere")
-    for name, ro, ri, h, tex in (("equator", 5.35, 4.95, 0.34, B), ("meridian", 5.85, 5.45, 0.34, B), ("ecliptic", 4.5, 4.2, 0.5, "band")):
-        m = A.Model({"particle": BRASS, "brass": BRASS, "band": "arcanum:block/armillary_band"})
-        A.lathe(m, [(8 - h, 8 + h, ro, ri, tex, tex, B, B)], n=28)
+    for name, R, th, h, tex in (("equator", 4.7, 0.5, 0.5, B), ("meridian", 5.5, 0.5, 0.5, B), ("ecliptic", 3.9, 0.25, 0.5, "band")):
+        m = A.pixeled(A.Model({"particle": BRASS, "brass": BRASS, "band": "arcanum:block/armillary_band"}))
+        A.oct_wall(m, 8 - h, 8 + h, R, cut8(R), th, tex, tex, top=B, bottom=B)
         PARTS[name] = m
         m.write("armillary_" + name)
-    for name, r in (("sun", 1.0), ("moon", 0.78)):
-        m = A.Model({"particle": f"arcanum:block/armillary_{name}", "orb": f"arcanum:block/armillary_{name}"})
-        ball(m, 8, 8, 8, r, "orb", n=12, glow=True)
+    for name, h in (("sun", 1.0), ("moon", 0.75)):                                # светила квадратные, как на небе
+        m = A.pixeled(A.Model({"particle": f"arcanum:block/armillary_{name}", name: f"arcanum:block/armillary_{name}"}))
+        A.glow_box(m, (8 - h, 8 - h, 8 - h), (8 + h, 8 + h, 8 + h), name)
         PARTS[name] = m
         m.write("armillary_" + name)
 
@@ -481,29 +451,28 @@ def armillary():
 def telescope():
     m = wood_model()
     W, B = "wood", "brass"
-    A.lathe(m, [(9.0, 9.8, 1.6, 0.0, B, None, None, B), (9.8, 10.8, 1.1, 0.0, W, None, None, None), (10.8, 11.3, 1.5, 0.0, B, None, B, B)], n=14)
-    ball(m, 8, 12.0, 8, 1.15, B, n=12)
-    for a in (90, 210, 330):                                                      # тренога: точёная нога наклонена от оси
-        for r, y0, y1, tex in ((0.62, -10.4, 0.2, W), (0.85, -6.4, -5.7, B), (0.8, -11.0, -10.3, B)):
-            for k in range(8):
-                hw = r * math.tan(math.pi / 8) + 0.02
-                m.box((8 + 1.0, 9.6 + y0, 8 - hw), (8 + 1.0 + r, 9.6 + y1 + 0.01 * (k % 2), 8 + hw), tex, faces=("east", "up", "down"),
-                      rot=[("y", 45 * k, (9.0, 9.6, 8)), ("z", 26, (9.0, 9.6, 8)), ("y", a, (8, 9.6, 8))])
-    A.lathe(m, [(3.9, 4.35, 0.75, 0.0, B, None, B, B)], n=10)                     # распорка: шайба и три прута
-    for a in (90, 210, 330):
-        A.radial(m, a, (8.4, 3.98, 7.82), (8 + 3.7, 4.27, 8.18), B)
+    A.oct_solid(m, [(9, 10, 2, 0.7, B), (10, 11, 1.5, 0.5, W)])
+    m.box((7, 11, 7), (9, 13, 9), B)
+    for a in (90, 210, 330):                                                      # тренога: квадратная нога наклонена от оси
+        turn = [("z", 26, (9.0, 9.6, 8)), ("y", a, (8, 9.6, 8))]
+        m.box((8.5, -1, 7.5), (9.5, 9.8, 8.5), W, rot=turn)
+        m.box((8.25, -1.5, 7.25), (9.75, 0.5, 8.75), B, rot=turn)
+        A.radial(m, a, (8.5, 4, 7.75), (11.6, 4.5, 8.25), B)
+    m.box((7.25, 3.75, 7.25), (8.75, 4.75, 8.75), B)
     PARTS["telescope"] = m
     m.write("telescope")
-    m = A.Model({"particle": BRASS, "brass": BRASS, "tube": "arcanum:block/decor_tube", "lens": "arcanum:block/decor_lens"})
+    m = A.pixeled(A.Model({"particle": BRASS, "brass": BRASS, "tube": "arcanum:block/decor_tube", "lens": "arcanum:block/decor_lens"}))
     T = "tube"
-    A.lathe(m, [(-1.6, -0.9, 1.25, 0.0, B, None, None, B), (-0.9, 0.4, 0.85, 0.0, T, None, None, None), (0.4, 1.0, 1.35, 0.0, B, None, None, None), (1.0, 5.6, 1.25, 0.0, T, None, None, None),
-                (5.6, 6.3, 1.95, 0.0, B, None, None, None), (6.3, 11.2, 1.75, 0.0, T, None, None, None), (11.2, 11.9, 2.45, 0.0, B, None, None, None), (11.9, 16.2, 2.25, 0.0, T, None, None, None),
-                (16.2, 17.1, 2.75, 2.2, B, B, B, None)], n=18)
-    A.disc(m, 16.0, 16.5, 2.25, "lens")
+    A.oct_solid(m, [(y0, y1, R, cut8(R), t) for y0, y1, R, t in ((-2, -1, 1.5, B), (-1, 0, 1, T), (0, 1, 2, B), (1, 6, 1.5, T), (6, 7, 2.5, B), (7, 11, 2, T),
+                                                                  (11, 12, 3, B), (12, 16, 2.5, T))])
+    A.oct_wall(m, 16, 17, 3, cut8(3), 0.5, B, B)
+    A.oct_sheet(m, 16, 16.4, 2.5, cut8(2.5), "lens")
     # искатель — тонкая трубка сверху (сторона −z смотрит в небо)
-    A.lathe(m, [(3.2, 3.7, 0.62, 0.0, B, None, B, B), (3.7, 9.0, 0.48, 0.0, T, None, None, None), (9.0, 9.6, 0.68, 0.0, B, None, B, B)], n=10, c=(8, 5.4))
-    for y0 in (4.4, 7.6):
-        m.box((7.75, y0, 5.6), (8.25, y0 + 0.6, 7.2), B)
+    m.box((7.5, 2, 4), (8.5, 9, 5), T)
+    for y0 in (1.5, 8.5):
+        m.box((7.25, y0, 3.75), (8.75, y0 + 1, 5.25), B)
+    for y0 in (3, 7.5):
+        m.box((7.75, y0, 5), (8.25, y0 + 0.75, 6.75), B)
     PARTS["tube"] = m
     m.write("telescope_tube")
 
@@ -539,7 +508,7 @@ def item_models():
     m = A.Model({"particle": "arcanum:block/decor_wax", "fire": "arcanum:block/armillary_sun"})
     for x, y, z in ((-3.6, 3.2, 1.0), (0.4, 6.4, -2.6), (3.4, 1.4, 1.8)):
         merge(m, c["candle"], (x, y, z))
-        for h, y0, y1 in ((0.42, 6.3, 6.8), (0.68, 6.8, 7.7), (0.45, 7.7, 8.4), (0.2, 8.4, 9.1)):
+        for h, y0, y1 in ((0.4, 6, 6.5), (0.8, 6.5, 8), (0.4, 8, 9)):
             A.glow_box(m, (8 + x - h, y + y0, 8 + z - h), (8 + x + h, y + y1, 8 + z + h), "fire", rot=("y", 45, (8 + x, y, 8 + z)), full_uv=True)
     m.write("floating_candles_item")
     m = wood_model()
@@ -547,14 +516,14 @@ def item_models():
     merge(m, c["ring"])
     m.write("ether_chandelier_item")
     m = wood_model()
-    at = (0, 1.6, 0)
-    mid = (8, 9.6, 8)
+    at = (0, 2, 0)
+    mid = (8, 10, 8)
     merge(m, c["armillary"])
     merge(m, c["meridian"], at, [("z", 90, mid), ("y", 25, mid)])
     merge(m, c["equator"], at, [("y", 25, mid)])
     merge(m, c["ecliptic"], at, [("z", 23.5, mid), ("y", 60, mid)])
-    merge(m, c["sun"], (3.4, 1.6 + 3.5, 0))
-    merge(m, c["moon"], (-3.4, 1.6 - 3.5, 0))
+    merge(m, c["sun"], (3.4, 2 + 3.5, 0))
+    merge(m, c["moon"], (-3.4, 2 - 3.5, 0))
     m.write("armillary_sphere_item")
     m = wood_model()
     merge(m, c["telescope"])
@@ -834,7 +803,7 @@ GUIDE = {
         "В **витрину** входит одна вещь, на **полку** — три. Забрать — пустой рукой.",
         {"h": "Звёзды"},
         "**Телескоп** приближает, отойти — Shift. Ясной ночью под открытым небом или с балкона он раз за ночь подсказывает сторону и расстояние до ближайшей башни, улья или руин.",
-        "**Армиллярная сфера** показывает солнце и луну; компаратор читает по ней час.",
+        "**Армиллярная сфера** показывает солнце и луну; компаратор читает по ней час. Щелчок раскручивает кольца.",
         {"h": "Камень и дерево"},
         {"items": ["arcanum:moon_marble", "arcanum:moon_marble_bricks", "arcanum:moon_marble_pillar", "arcanum:chiseled_moon_marble", *(f"arcanum:{w}_bookshelf" for w in WOODS)]},
         {"tip": "Шкафы мода усиливают стол зачарований, как обычные."}]},
@@ -849,7 +818,7 @@ GUIDE = {
         "The **display case** holds one item, the **shelf** holds three. Take them back with an empty hand.",
         {"h": "Stars"},
         "The **telescope** zooms in, press Shift to step away. On a clear night under the open sky or from a balcony, once a night, it tells the direction and distance to the nearest tower, hive or ruin.",
-        "The **armillary sphere** shows the sun and the moon, and a comparator reads the hour from it.",
+        "The **armillary sphere** shows the sun and the moon, and a comparator reads the hour from it. Click to spin the rings.",
         {"h": "Stone and wood"},
         {"items": ["arcanum:moon_marble", "arcanum:moon_marble_bricks", "arcanum:moon_marble_pillar", "arcanum:chiseled_moon_marble", *(f"arcanum:{w}_bookshelf" for w in WOODS)]},
         {"tip": "The mod's bookshelves boost the enchanting table like ordinary ones."}]},
@@ -873,7 +842,7 @@ def texts():
 
 def art():
     A.shift_palettes()
-    A.scale(2)
+    A.scale(1)
     furniture_textures()
     marble_textures()
     shelf_textures()

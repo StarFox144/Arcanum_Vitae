@@ -2,330 +2,10 @@
  "_comment": "Движущиеся детали модели (п. 4.53): пишет tools/GenArt.py, рисует arcanum.client.DeviceFx. Координаты — пиксели модели.",
  "fx": [
   {
-   "kind": "spin",
-   "sprite": "arcanum:block/arcane_cyan",
-   "from": [
-    1.614,
-    12.923,
-    1.614
-   ],
-   "to": [
-    1.886,
-    13.22,
-    1.886
-   ],
-   "rot45": true,
-   "glow": true
-  },
-  {
-   "kind": "spin",
-   "sprite": "arcanum:block/arcane_cyan",
-   "from": [
-    1.461,
-    13.22,
-    1.461
-   ],
-   "to": [
-    2.039,
-    13.56,
-    2.039
-   ],
-   "rot45": true,
-   "glow": true
-  },
-  {
-   "kind": "spin",
-   "sprite": "arcanum:block/arcane_cyan",
-   "from": [
-    1.308,
-    13.56,
-    1.308
-   ],
-   "to": [
-    2.192,
-    14.24,
-    2.192
-   ],
-   "rot45": true,
-   "glow": true
-  },
-  {
-   "kind": "spin",
-   "sprite": "arcanum:block/arcane_cyan",
-   "from": [
-    1.461,
-    14.24,
-    1.461
-   ],
-   "to": [
-    2.039,
-    14.623,
-    2.039
-   ],
-   "rot45": true,
-   "glow": true
-  },
-  {
-   "kind": "spin",
-   "sprite": "arcanum:block/arcane_cyan",
-   "from": [
-    1.614,
-    14.623,
-    1.614
-   ],
-   "to": [
-    1.886,
-    15.005,
-    1.886
-   ],
-   "rot45": true,
-   "glow": true
-  },
-  {
-   "kind": "spin",
-   "sprite": "arcanum:block/arcane_cyan",
-   "from": [
-    14.114,
-    12.923,
-    1.614
-   ],
-   "to": [
-    14.386,
-    13.22,
-    1.886
-   ],
-   "rot45": true,
-   "glow": true
-  },
-  {
-   "kind": "spin",
-   "sprite": "arcanum:block/arcane_cyan",
-   "from": [
-    13.961,
-    13.22,
-    1.461
-   ],
-   "to": [
-    14.539,
-    13.56,
-    2.039
-   ],
-   "rot45": true,
-   "glow": true
-  },
-  {
-   "kind": "spin",
-   "sprite": "arcanum:block/arcane_cyan",
-   "from": [
-    13.808,
-    13.56,
-    1.308
-   ],
-   "to": [
-    14.692,
-    14.24,
-    2.192
-   ],
-   "rot45": true,
-   "glow": true
-  },
-  {
-   "kind": "spin",
-   "sprite": "arcanum:block/arcane_cyan",
-   "from": [
-    13.961,
-    14.24,
-    1.461
-   ],
-   "to": [
-    14.539,
-    14.623,
-    2.039
-   ],
-   "rot45": true,
-   "glow": true
-  },
-  {
-   "kind": "spin",
-   "sprite": "arcanum:block/arcane_cyan",
-   "from": [
-    14.114,
-    14.623,
-    1.614
-   ],
-   "to": [
-    14.386,
-    15.005,
-    1.886
-   ],
-   "rot45": true,
-   "glow": true
-  },
-  {
-   "kind": "spin",
-   "sprite": "arcanum:block/arcane_cyan",
-   "from": [
-    1.614,
-    12.923,
-    14.114
-   ],
-   "to": [
-    1.886,
-    13.22,
-    14.386
-   ],
-   "rot45": true,
-   "glow": true
-  },
-  {
-   "kind": "spin",
-   "sprite": "arcanum:block/arcane_cyan",
-   "from": [
-    1.461,
-    13.22,
-    13.961
-   ],
-   "to": [
-    2.039,
-    13.56,
-    14.539
-   ],
-   "rot45": true,
-   "glow": true
-  },
-  {
-   "kind": "spin",
-   "sprite": "arcanum:block/arcane_cyan",
-   "from": [
-    1.308,
-    13.56,
-    13.808
-   ],
-   "to": [
-    2.192,
-    14.24,
-    14.692
-   ],
-   "rot45": true,
-   "glow": true
-  },
-  {
-   "kind": "spin",
-   "sprite": "arcanum:block/arcane_cyan",
-   "from": [
-    1.461,
-    14.24,
-    13.961
-   ],
-   "to": [
-    2.039,
-    14.623,
-    14.539
-   ],
-   "rot45": true,
-   "glow": true
-  },
-  {
-   "kind": "spin",
-   "sprite": "arcanum:block/arcane_cyan",
-   "from": [
-    1.614,
-    14.623,
-    14.114
-   ],
-   "to": [
-    1.886,
-    15.005,
-    14.386
-   ],
-   "rot45": true,
-   "glow": true
-  },
-  {
-   "kind": "spin",
-   "sprite": "arcanum:block/arcane_cyan",
-   "from": [
-    14.114,
-    12.923,
-    14.114
-   ],
-   "to": [
-    14.386,
-    13.22,
-    14.386
-   ],
-   "rot45": true,
-   "glow": true
-  },
-  {
-   "kind": "spin",
-   "sprite": "arcanum:block/arcane_cyan",
-   "from": [
-    13.961,
-    13.22,
-    13.961
-   ],
-   "to": [
-    14.539,
-    13.56,
-    14.539
-   ],
-   "rot45": true,
-   "glow": true
-  },
-  {
-   "kind": "spin",
-   "sprite": "arcanum:block/arcane_cyan",
-   "from": [
-    13.808,
-    13.56,
-    13.808
-   ],
-   "to": [
-    14.692,
-    14.24,
-    14.692
-   ],
-   "rot45": true,
-   "glow": true
-  },
-  {
-   "kind": "spin",
-   "sprite": "arcanum:block/arcane_cyan",
-   "from": [
-    13.961,
-    14.24,
-    13.961
-   ],
-   "to": [
-    14.539,
-    14.623,
-    14.539
-   ],
-   "rot45": true,
-   "glow": true
-  },
-  {
-   "kind": "spin",
-   "sprite": "arcanum:block/arcane_cyan",
-   "from": [
-    14.114,
-    14.623,
-    14.114
-   ],
-   "to": [
-    14.386,
-    15.005,
-    14.386
-   ],
-   "rot45": true,
-   "glow": true
-  },
-  {
    "kind": "ring",
    "sprite": "arcanum:block/arcane_cyan",
    "y": 7.25,
-   "r": 5.6,
+   "r": 6.2,
    "t": 0.5,
    "c": [
     8,
@@ -336,14 +16,14 @@
    "kind": "mote",
    "sprite": "arcanum:block/arcane_cyan",
    "from": [
-    2.808,
-    16.02,
-    3.2
+    2.5,
+    16.0,
+    2.0
    ],
    "to": [
-    3.808,
-    17.02,
-    4.2
+    3.5,
+    17.0,
+    3.0
    ],
    "rot45": true
   },
@@ -351,14 +31,14 @@
    "kind": "mote",
    "sprite": "arcanum:block/arcane_cyan",
    "from": [
-    13.6,
-    17.02,
-    5.7
+    14.485,
+    17.0,
+    4.5
    ],
    "to": [
-    14.1,
-    17.52,
-    6.2
+    14.985,
+    17.5,
+    5.0
    ],
    "rot45": false
   }

@@ -3,10 +3,9 @@
   "loader": "neoforge:obj",
   "model": "arcanum:models/block/labyrinth_heart_dormant.obj",
   "flip_v": true,
-  "emissive_ambient": true,
+  "emissive_ambient": false,
   "textures": {
     "baked": "arcanum:block/baked/labyrinth_heart_dormant",
-    "particle": "arcanum:block/labyrinth_heart_dormant"
-  },
-  "render_type": "minecraft:cutout"
+    "particle": "arcanum:block/labyrinth_stone"
+  }
 }

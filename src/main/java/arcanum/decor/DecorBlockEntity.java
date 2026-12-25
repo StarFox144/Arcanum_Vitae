@@ -19,9 +19,24 @@ public class DecorBlockEntity extends BlockEntity {
     private float aim = Float.NaN;
     /** Плавный поворот трубы — только у клиента. */
     public float shownAim = Float.NaN;
+    /** Когда сферу раскрутили рукой (такт мира) — только у клиента. */
+    private long pushed = Long.MIN_VALUE / 2;
 
     public DecorBlockEntity(BlockPos pos, BlockState state) {
         super(Reg.DECOR_BE.get(), pos, state);
+    }
+
+    /** Сферу толкнули: 1 — только что, 0 — прошло четыре секунды. */
+    public float push(long now) {
+        long gone = now - pushed;
+        return gone < 0 || gone >= 80 ? 0 : 1 - gone / 80f;
+    }
+
+    @Override
+    public boolean triggerEvent(int id, int param) {
+        if (id != 1) return super.triggerEvent(id, param);
+        if (level != null) pushed = level.getGameTime();
+        return true;
     }
 
     public float aim() {

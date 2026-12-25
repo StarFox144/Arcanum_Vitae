@@ -28,7 +28,7 @@ import javax.annotation.Nullable;
  */
 public class PurityWardBlock extends BaseEntityBlock {
     public static final MapCodec<PurityWardBlock> CODEC = simpleCodec(PurityWardBlock::new);
-    private static final VoxelShape SHAPE = Block.box(4, 0, 4, 12, 15, 12);
+    private static final VoxelShape SHAPE = Block.box(3, 0, 3, 13, 16, 13);
 
     public PurityWardBlock(Properties properties) {
         super(properties);

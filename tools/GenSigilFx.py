@@ -817,13 +817,13 @@ def everything():
 
 
 def write():
-    """Записать всё; вернуть список путей для GenArt (OWNED)."""
+    """Записать всё; вернуть имена текстур для GenArt (OWNED)."""
     OUT.mkdir(parents=True, exist_ok=True)
     out = []
     for name, make in everything():
         p = OUT / f"{name}.png"
         make().save(p)
-        out.append(p)
+        out.append(p.relative_to(OUT.parent.parent).with_suffix("").as_posix())
     return out
 
 

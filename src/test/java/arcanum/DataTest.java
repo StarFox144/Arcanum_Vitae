@@ -1490,14 +1490,20 @@ class DataTest {
     void deviceFxFilesAreValid() throws IOException {
         for (String model : new String[]{"crucible", "altar_pedestal", "ritual_matrix", "focus_forge", "filter_column",
                 "research_table", "runic_workbench", "ether_lamp", "distiller", "aural_stand", "purity_ward", "absorber_totem"}) {
-            Path p = ASSETS.resolve("fx/" + model + ".json");
-            assertTrue(Files.exists(p), "нет fx/" + model + ".json");
+            assertTrue(Files.exists(ASSETS.resolve("fx/" + model + ".json")), "нет fx/" + model + ".json");
+        }
+        List<Path> files;
+        try (Stream<Path> all = Files.list(ASSETS.resolve("fx"))) {
+            files = all.filter(f -> f.toString().endsWith(".json")).sorted().toList();
+        }
+        for (Path p : files) {
+            String model = p.getFileName().toString().replace(".json", "");
             var fx = json(p).getAsJsonArray("fx");
             assertTrue(fx.size() > 0, model + ": пусто");
             for (JsonElement el : fx) {
                 JsonObject o = el.getAsJsonObject();
                 String kind = o.get("kind").getAsString();
-                assertTrue(Set.of("mote", "ring", "spin").contains(kind), model + ": тип " + kind);
+                assertTrue(Set.of("mote", "ring", "spin", "gem").contains(kind), model + ": тип " + kind);
                 String sprite = o.get("sprite").getAsString();
                 assertTrue(sprite.startsWith("arcanum:block/"), model + ": " + sprite);
                 assertTrue(Files.exists(ASSETS.resolve("textures/" + sprite.substring("arcanum:".length()) + ".png")), model + ": нет " + sprite);

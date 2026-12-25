@@ -20,7 +20,7 @@ import javax.annotation.Nullable;
 /** Сифон (12.2): ставится вплотную к Тиглю и Дистиллятору и переливает раствор из первого во второй. */
 public class SiphonBlock extends BaseEntityBlock {
     public static final MapCodec<SiphonBlock> CODEC = simpleCodec(SiphonBlock::new);
-    private static final VoxelShape SHAPE = Block.box(3, 0, 3, 13, 12, 13);
+    private static final VoxelShape SHAPE = Block.box(3, 0, 3, 13, 14, 13);
 
     public SiphonBlock(Properties properties) {
         super(properties);

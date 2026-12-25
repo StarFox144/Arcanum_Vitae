@@ -3,7 +3,7 @@
   "loader": "neoforge:obj",
   "model": "arcanum:models/block/altar_pedestal.obj",
   "flip_v": true,
-  "emissive_ambient": true,
+  "emissive_ambient": false,
   "textures": {
     "baked": "arcanum:block/baked/altar_pedestal",
     "particle": "arcanum:block/altar_pedestal_side"

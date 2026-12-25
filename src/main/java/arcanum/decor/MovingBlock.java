@@ -160,6 +160,16 @@ public abstract class MovingBlock extends BaseEntityBlock {
             return SHAPE;
         }
 
+        /** Щелчок раскручивает кольца (п. 4.139): просто красиво, солнце и луна остаются на своих местах. */
+        @Override
+        protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+            if (!level.isClientSide) {
+                level.blockEvent(pos, this, 1, 0);
+                level.playSound(null, pos, arcanum.core.Reg.sfx("block.mirror.turn"), SoundSource.BLOCKS, 0.5f, 0.95f + level.random.nextFloat() * 0.1f);
+            }
+            return InteractionResult.sidedSuccess(level.isClientSide);
+        }
+
         /** 0 — рассвет, 7–8 — закат, 15 — перед рассветом. */
         public static int hour(long dayTime) {
             return (int) (Math.floorMod(dayTime, 24000L) * 16 / 24000);

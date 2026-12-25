@@ -28,7 +28,7 @@ public class FocusForgeBlock extends BaseEntityBlock {
     }
 
     /** Форма из модели (веха «Арт»): каменное основание, шейка и наковальня с гнездом. */
-    private static final VoxelShape SHAPE = Shapes.or(box(1, 0, 1, 15, 4, 15), box(4, 4, 3, 12, 9, 13), box(2, 9, 1, 14, 13, 15));
+    private static final VoxelShape SHAPE = Shapes.or(box(1, 0, 1, 15, 3, 15), box(5, 3, 5, 11, 7, 11), box(1, 7, 4, 15, 10, 12), box(5, 10, 5, 11, 11, 11));
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext ctx) {

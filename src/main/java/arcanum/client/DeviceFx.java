@@ -73,7 +73,8 @@ public final class DeviceFx {
 
     static final ResourceLocation WHITE = ResourceLocation.withDefaultNamespace("textures/misc/white.png");
     static final ResourceLocation VIOLET = ArcanumMod.rl("block/arcane_violet"), CYAN = ArcanumMod.rl("block/arcane_cyan"),
-            GOLD = ArcanumMod.rl("block/arcane_gold"), BRASS = ArcanumMod.rl("block/crucible_brass");
+            GOLD = ArcanumMod.rl("block/arcane_gold"), BRASS = ArcanumMod.rl("block/device_brass"), IRON = ArcanumMod.rl("block/device_iron"),
+            COPPER = ArcanumMod.rl("block/distiller_boiler"), WOOD = ArcanumMod.rl("block/essence_jar_lid");
     static final int FULL = 0xF000F0;
     /** п. 4.76: ореол (мягкий свет) и рунный круг — свои текстуры, рисуются аддитивно (RenderType.eyes). */
     static final ResourceLocation HALO = ArcanumMod.rl("textures/fx/halo.png"), RUNE_CIRCLE = ArcanumMod.rl("textures/fx/rune_circle.png"),
@@ -133,6 +134,8 @@ public final class DeviceFx {
         final int light;
         /** Секунды (с долей тика) и сдвиг фазы, чтобы соседние устройства не двигались в такт. */
         final float t;
+        /** Те же секунды без сдвига: общий такт для соседей (эссенция в трубках). */
+        final float clock;
         final Level level;
         final BlockPos pos;
         /** Поворот модели по горизонтали (градусы, как y в blockstate). */
@@ -145,7 +148,9 @@ public final class DeviceFx {
             this.level = level;
             this.pos = pos;
             this.yRot = yRot;
-            this.t = (level.getGameTime() + partial) / 20f + (Mth.murmurHash3Mixer((int) pos.asLong()) & 1023) / 97f;
+            // остаток, а не всё время мира: у float на миллионах тиков не хватает точности — детали двигались бы рывками
+            this.clock = (level.getGameTime() % 720000L + partial) / 20f;
+            this.t = clock + (Mth.murmurHash3Mixer((int) pos.asLong()) & 1023) / 97f;
         }
 
         static TextureAtlasSprite sprite(ResourceLocation id) {
@@ -164,6 +169,48 @@ public final class DeviceFx {
             pose.popPose();
         }
 
+        /**
+         * Брусок от (x0, y0, z0) до (x1, y1, z1) в пиксельной сетке блока (п. 4.139): пиксель текстуры — пиксель модели, каждая
+         * грань берёт свой кусок текстуры, а не всю картинку, сжатую до размера грани.
+         */
+        void solid(ResourceLocation sprite, float x0, float y0, float z0, float x1, float y1, float z1) {
+            solid(sprite, x0, y0, z0, x1, y1, z1, light);
+        }
+
+        void solid(ResourceLocation sprite, float x0, float y0, float z0, float x1, float y1, float z1, int light) {
+            TextureAtlasSprite s = sprite(sprite);
+            VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS));
+            PoseStack.Pose p = pose.last();
+            float w = x1 - x0, h = y1 - y0, d = z1 - z0;
+            float ux = fit(x0, w), uz = fit(z0, d), vy = fit(-y1, h), vz = fit(z0, d);
+            quad(p, vc, -1, light, 0, 1, 0, s.getU(ux), s.getV(vz), s.getU(ux + w / 16), s.getV(vz + d / 16), x0, y1, z0, x0, y1, z1, x1, y1, z1, x1, y1, z0);
+            quad(p, vc, -1, light, 0, -1, 0, s.getU(ux), s.getV(vz), s.getU(ux + w / 16), s.getV(vz + d / 16), x0, y0, z1, x0, y0, z0, x1, y0, z0, x1, y0, z1);
+            quad(p, vc, -1, light, 0, 0, -1, s.getU(ux), s.getV(vy), s.getU(ux + w / 16), s.getV(vy + h / 16), x1, y1, z0, x1, y0, z0, x0, y0, z0, x0, y1, z0);
+            quad(p, vc, -1, light, 0, 0, 1, s.getU(ux), s.getV(vy), s.getU(ux + w / 16), s.getV(vy + h / 16), x0, y1, z1, x0, y0, z1, x1, y0, z1, x1, y1, z1);
+            quad(p, vc, -1, light, -1, 0, 0, s.getU(uz), s.getV(vy), s.getU(uz + d / 16), s.getV(vy + h / 16), x0, y1, z0, x0, y0, z0, x0, y0, z1, x0, y1, z1);
+            quad(p, vc, -1, light, 1, 0, 0, s.getU(uz), s.getV(vy), s.getU(uz + d / 16), s.getV(vy + h / 16), x1, y1, z1, x1, y0, z1, x1, y0, z0, x1, y1, z0);
+        }
+
+        /** Начало куска длиной len (пиксели) в текстуре 16×16: по месту бруска, но целиком внутри картинки. */
+        private static float fit(float at, float len) {
+            float a = Mth.positiveModulo(at, 16f);
+            return Math.max(0f, Math.min(a, 16f - len)) / 16f;
+        }
+
+        /** Восьмигранная плита вокруг (8, 8): R — до прямой грани, cut — сколько снято с угла (как oct_solid в GenArt). */
+        void octagon(ResourceLocation sprite, float y0, float y1, float r, float cut) {
+            float w = r - cut, d = (2 * r - cut) * 0.70711f, h = cut * 0.70711f;
+            solid(sprite, 8 - r, y0, 8 - w, 8 + r, y1, 8 + w);
+            solid(sprite, 8 - w, y0 + 0.01f, 8 - r, 8 + w, y1 - 0.01f, 8 + r);
+            for (int k = 0; k < 2; k++) {
+                pose.pushPose();
+                pose.translate(8, 0, 8);
+                pose.mulPose(Axis.YP.rotationDegrees(45 + 90 * k));
+                solid(sprite, -d, y0 + 0.02f, -h, d, y1 - 0.02f, h);
+                pose.popPose();
+            }
+        }
+
         /** Светящийся полупрозрачный брусок цвета argb (эссенция, ореол, пар). */
         void tint(int argb, float cx, float cy, float cz, float hx, float hy, float hz, float spinY) {
             if (hx <= 0.01f || hy <= 0.01f || (argb >>> 24) == 0) return;
@@ -179,9 +226,9 @@ public final class DeviceFx {
             box(sprite, x, y, z, size / 2, size / 2, size / 2, 45f + t * 90f, true);
         }
 
-        /** п. 4.106: круглое кольцо из звеньев в плоскости xz вокруг текущего начала координат (вместо квадратной рамки). */
+        /** Восьмигранное кольцо (п. 4.139) в плоскости xz вокруг текущего начала координат. */
         void roundRing(ResourceLocation sprite, float r, float th, boolean glow) {
-            int n = Math.max(12, (int) (r * 2.6f));
+            int n = 8;
             float h = th / 2, seg = r * (float) Math.tan(Math.PI / n) + 0.04f;
             for (int k = 0; k < n; k++) {
                 float a = k * Mth.TWO_PI / n;
@@ -338,6 +385,15 @@ public final class DeviceFx {
                     float bob = Mth.sin(f.t * 1.1f * speed + cx * 0.7f + cz * 1.3f) * 0.45f;
                     f.box(p.sprite(), cx, cy + bob, cz, hx, hy, hz, (p.rot45() ? 45f : 0f) + f.t * 28f * speed, p.glow());
                 }
+                case "gem" -> { // п. 4.139: кристалл — текстура пиксель в пиксель, грани затенены, но светятся сами
+                    float cx = (p.from()[0] + p.to()[0]) / 2, cy = (p.from()[1] + p.to()[1]) / 2, cz = (p.from()[2] + p.to()[2]) / 2;
+                    float hx = (p.to()[0] - p.from()[0]) / 2, hy = (p.to()[1] - p.from()[1]) / 2, hz = (p.to()[2] - p.from()[2]) / 2;
+                    f.pose.pushPose();
+                    f.pose.translate(cx, cy + Mth.sin(f.t * 1.1f * speed + cx * 0.7f + cz * 1.3f) * 0.45f, cz);
+                    f.pose.mulPose(Axis.YP.rotationDegrees((p.rot45() ? 45f : 0f) + f.t * 28f * speed));
+                    f.solid(p.sprite(), -hx, -hy, -hz, hx, hy, hz, FULL);
+                    f.pose.popPose();
+                }
                 default -> {}
             }
         }
@@ -377,7 +433,7 @@ public final class DeviceFx {
     // ---------- устройства ----------
 
     /** п. 4.106: высота жидкости в круглом котле по уровню (как в GenArt) и радиус её зеркала. */
-    static final float[] CRUCIBLE_SURFACE = {0f, 8f, 10.5f, 13.5f}, CRUCIBLE_RADIUS = {0f, 6.2f, 6.2f, 4.7f};
+    static final float[] CRUCIBLE_SURFACE = {0f, 8f, 10.5f, 13.5f}, CRUCIBLE_RADIUS = {0f, 5.8f, 5.8f, 4.6f};
 
     /** Цвет раствора: смесь эссенций (как оттенок воды), чуть светлее — для свечения. */
     static int solutionColor(CrucibleBlockEntity be, F f) {
@@ -395,11 +451,13 @@ public final class DeviceFx {
         boolean essences = be.total() > 0 || be.brew() != null;
         int col = solutionColor(be, f);
         // огоньки пояса дышат, при кипении — ярче и быстрее
-        for (int i = 0; i < 8; i++) {
-            float a = (i * 45 + 22.5f) * Mth.DEG_TO_RAD;
-            float k = (boiling ? 0.16f : 0.07f) * (0.6f + 0.4f * Mth.sin(f.t * (boiling ? 4f : 1.4f) + i * 0.8f));
-            f.halo(essences ? col : 0xB070F0, k, 8 + 8.1f * Mth.cos(a), 8.8f, 8 - 8.1f * Mth.sin(a), 1.8f);
+        for (int i = 0; i < 4; i++) {
+            float a = (i * 90 + 45) * Mth.DEG_TO_RAD;
+            float k = (boiling ? 0.34f : 0.14f) * (0.6f + 0.4f * Mth.sin(f.t * (boiling ? 4f : 1.4f) + i * 1.6f));
+            f.halo(essences ? col : 0xB070F0, k, 8 + 10.1f * Mth.cos(a), 8f, 8 - 10.1f * Mth.sin(a), 2.6f);
         }
+        crucibleHandles(f, boiling);
+        paddle(f, !boiling || level == 0 ? 0f : essences ? 1f : 0.5f);
         if (boiling) f.halo(0xFF8A3A, 0.22f + 0.08f * pulse, 8, 2.2f, 8, 7f);   // жар под днищем
         if (level == 0) return;
         float surface = CRUCIBLE_SURFACE[level], r = CRUCIBLE_RADIUS[level];
@@ -446,6 +504,42 @@ public final class DeviceFx {
         }
     }
 
+    /** Ручки-кольца на ушках (п. 4.139): висят, при кипении постукивают о стенку. */
+    private static void crucibleHandles(F f, boolean boiling) {
+        for (int k = 0; k < 2; k++) {
+            float rattle = boiling ? Math.abs(Mth.sin(f.t * 7f + k * 1.3f)) * (0.55f + 0.45f * Mth.sin(f.t * 1.7f + k * 2f)) * 13f
+                    : 2f + 2f * Mth.sin(f.t * 0.8f + k * 2f);
+            f.pose.pushPose();
+            f.pose.translate(8, 11, 8);
+            if (k == 1) f.pose.mulPose(Axis.YP.rotationDegrees(180));
+            f.pose.translate(-8.5f, 0, 0);
+            f.pose.mulPose(Axis.ZP.rotationDegrees(-Math.max(0f, rattle)));
+            f.solid(BRASS, -0.5f, -0.5f, -2.5f, 0.5f, 0.5f, 2.5f);
+            f.solid(BRASS, -0.5f, -3.5f, -2.5f, 0.5f, -0.5f, -1.5f);
+            f.solid(BRASS, -0.5f, -3.5f, 1.5f, 0.5f, -0.5f, 2.5f);
+            f.solid(BRASS, -0.5f, -4.5f, -2.0f, 0.5f, -3.5f, 2.0f);
+            f.pose.popPose();
+        }
+    }
+
+    /**
+     * Деревянная мешалка (п. 4.139). k — сила помешивания: 0 — стоит, прислонившись к венцу; 1 — ходит по кругу, как в руке.
+     * Угол — от времени и без скачков: темп один, от силы зависит только размах.
+     */
+    private static void paddle(F f, float k) {
+        float turn = k <= 0 ? 40f : f.t * 75f % 360f, tilt = k <= 0 ? 34f : 9f + 6f * k;
+        f.pose.pushPose();
+        f.pose.translate(8, 4.6f, 8);
+        f.pose.mulPose(Axis.YP.rotationDegrees(turn));
+        f.pose.translate(k <= 0 ? -2.5f : 1.6f + k, 0, 0);
+        f.pose.mulPose(Axis.ZP.rotationDegrees(k <= 0 ? -tilt : tilt * 0.8f));
+        f.pose.mulPose(Axis.XP.rotationDegrees(k <= 0 ? 0 : -6f * k));
+        f.solid(WOOD, -0.5f, 3f, -0.5f, 0.5f, 14.5f, 0.5f);
+        f.solid(WOOD, -1.5f, 0f, -0.4f, 1.5f, 3f, 0.4f);
+        f.solid(BRASS, -0.75f, 13.5f, -0.75f, 0.75f, 15f, 0.75f);
+        f.pose.popPose();
+    }
+
     static void crucibleTick(CrucibleBlockEntity be, F f, RandomSource rnd) {
         BlockState state = be.getBlockState();
         int level = state.getValue(CrucibleBlock.LEVEL);
@@ -473,6 +567,7 @@ public final class DeviceFx {
         int fill = be.getBlockState().getValue(EssenceJarBlock.FILL);
         float top = 1.2f + fill * 0.95f;   // п. 4.106: как уровень жидкости в GenArt
         f.halo(color, 0.2f + 0.03f * fill + 0.06f * Mth.sin(f.t * 1.4f), 8, top * 0.6f + 1.5f, 8, 8f);
+        label(f, be.essence());
         // по зеркалу расходится рябь, со дна поднимаются пузырьки цвета эссенции
         float p0 = ((f.t / 2.8f) % 1f + 1f) % 1f;
         f.ripple(mix(color, 0xFFFFFF, 0.35f), 0.35f * (1 - p0), 8, top + 0.05f, 8, 0.4f + p0 * 4.3f);
@@ -490,6 +585,15 @@ public final class DeviceFx {
             f.halo(color, 0.55f, x, y, z, 1.5f);   // капля — мягкий огонёк, а не кубик в кубике
             f.tint(argb(0xF0, mix(color, 0xFFFFFF, 0.5f)), x, y, z, 0.18f, 0.18f, 0.18f, f.t * 120f);
         }
+    }
+
+    /** Знак эссенции на ярлыке банки (п. 4.139): видно, что внутри, без Монокля. */
+    private static void label(F f, ResourceLocation essence) {
+        TextureAtlasSprite s = F.sprite(ResourceLocation.fromNamespaceAndPath(essence.getNamespace(), "item/essence_badge_" + essence.getPath()));
+        if (s.contents().name().equals(net.minecraft.client.renderer.texture.MissingTextureAtlasSprite.getLocation())) return;
+        VertexConsumer vc = f.buffers.getBuffer(RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS));
+        float x0 = 6f, x1 = 10f, y0 = 3f, y1 = 7f, z = 2.57f;   // знак занимает правую нижнюю четверть картинки 32×32
+        quad(f.pose.last(), vc, -1, f.light, 0, 0, -1, s.getU(17 / 32f), s.getV(17 / 32f), s.getU(31 / 32f), s.getV(31 / 32f), x1, y1, z, x1, y0, z, x0, y0, z, x0, y1, z);
     }
 
     static void pedestal(PedestalBlockEntity be, F f) {
@@ -528,14 +632,14 @@ public final class DeviceFx {
                 f.pose.mulPose(Axis.XP.rotationDegrees(f.t * 55f * speed));
                 f.pose.mulPose(Axis.ZP.rotationDegrees(90));
             }
-            f.roundRing(BRASS, k == 0 ? 4.6f : 3.9f, 0.45f, false);   // п. 4.106: кольца гироскопа круглые
+            f.roundRing(BRASS, k == 0 ? 3.95f : 3.3f, 0.5f, false);
             f.pose.popPose();
         }
         // ореол кристалла дышит; во время ритуала — ярче и чаще
         float pulse = 0.5f + 0.5f * Mth.sin(f.t * (running ? 6f : 2f));
         // (прежний полупрозрачный брусок-ореол читался фиолетовой коробкой вокруг кристалла — теперь мягкий свет)
         f.halo(0xE6D8FF, (running ? 0.45f : 0.22f) + 0.15f * pulse, 8, 8, 8, 4f);
-        f.halo(0xC49CFF, (running ? 0.5f + 0.3f * be.progress() : 0.22f) + 0.12f * pulse, 8, 8, 8, running ? 13f : 9f);
+        f.halo(0xC49CFF, running ? 0.4f + 0.3f * be.progress() + 0.12f * pulse : 0.12f + 0.06f * pulse, 8, 8, 8, running ? 13f : 9f);
         if (running || waiting) { // п. 4.76: рунный круг вокруг матрицы — ярче и быстрее с ходом ритуала
             float k = running ? 0.4f + 0.45f * be.progress() : 0.22f;
             f.circle(0xC49CFF, k, 8, 0.15f, 8, 34f, f.t * (running ? 24f : 8f));
@@ -543,8 +647,8 @@ public final class DeviceFx {
         }
         // круг ритуала на плите: знаки бегут по краю
         if (running || waiting) {
-            glyphRing(f, VIOLET, 8, 1.9f, 8, 4.4f, 8, running ? 0.35f : 0.12f, 0.6f);
-            glyphRing(f, GOLD, 8, 2.1f, 8, 2.7f, 4, running ? -0.5f : -0.18f, 0.45f);
+            glyphRing(f, VIOLET, 8, 1.6f, 8, 5.2f, 8, running ? 0.35f : 0.12f, 0.6f);
+            glyphRing(f, GOLD, 8, 2.5f, 8, 2.4f, 4, running ? -0.5f : -0.18f, 0.45f);
         }
     }
 
@@ -574,50 +678,104 @@ public final class DeviceFx {
         animateParts(f, "focus_forge", 1f);
         // линза на кронштейне светится и дышит
         float pulse = 0.5f + 0.5f * Mth.sin(f.t * 2.2f);
-        f.halo(0xF0CC5A, 0.32f + 0.14f * pulse, 8, 15, 8, 8f);
-        // п. 4.106: из линзы в гнездо бьёт тонкий луч, по гнезду бегут золотые круги, над наковальней — искры
-        f.tint(argb((int) (70 + 60 * pulse), 0xFFE08A), 8, 12.6f, 8, 0.14f, 2.2f, 0.14f, f.t * 40f);
+        f.halo(0xF0CC5A, 0.32f + 0.14f * pulse, 8, 15.5f, 8, 8f);
+        // из линзы в гнездо бьёт тонкий луч, по гнезду бегут золотые круги, над наковальней — искры
+        f.tint(argb((int) (70 + 60 * pulse), 0xFFE08A), 8, 12.4f, 8, 0.14f, 2f, 0.14f, f.t * 40f);
         for (int i = 0; i < 2; i++) {
             float p = ((f.t / 1.6f + i * 0.5f) % 1f + 1f) % 1f;
-            f.ripple(0xF0CC5A, 0.5f * (1 - p), 8, 10.55f, 8, 0.6f + p * 3.2f);
+            f.ripple(0xF0CC5A, 0.5f * (1 - p), 8, 10.06f, 8, 0.5f + p * 1.6f);
         }
         for (int i = 0; i < 4; i++) {
             float p = ((f.t / 1.2f + i / 4f) % 1f + 1f) % 1f, a = i * 1.57f + f.t * 0.6f;
             float r = 0.8f + 2.6f * p, s = 0.12f * (1 - p) + 0.03f;
-            f.tint(argb((int) (230 * (1 - p)), 0xFFD870), 8 + r * Mth.cos(a), 10.6f + p * 2.4f - p * p * 2.2f, 8 + r * Mth.sin(a), s, s, s, 0);
+            f.tint(argb((int) (230 * (1 - p)), 0xFFD870), 8 + r * Mth.cos(a), 11.1f + p * 2.4f - p * p * 2.2f, 8 + r * Mth.sin(a), s, s, s, 0);
+        }
+        hammer(f);
+    }
+
+    /** Высота молотка над рогом: три удара подряд, потом отдых. 1 — замах, 0 — удар; time — доли удара. */
+    static float hammerLift(float t) {
+        float q = Mth.positiveModulo(t, HAMMER_PERIOD) / 0.62f;
+        if (q >= 3f) return Mth.sin(Math.min(1f, (q - 3f) * 0.35f) * Mth.HALF_PI) * 0.75f;   // отдыхает приподнятым
+        float p = q - (float) Math.floor(q);
+        float from = q < 1f ? 0.75f : 0f;
+        if (p < 0.62f) return Mth.lerp(Mth.sin(p / 0.62f * Mth.HALF_PI), from, 1f);
+        float d = (p - 0.62f) / 0.22f;
+        return d < 1f ? 1f - d * d : 0.12f * Mth.sin(Math.min(1f, (d - 1f) / 0.7f) * Mth.PI);
+    }
+
+    static final float HAMMER_PERIOD = 5.2f;
+
+    /** Молоточек сам постукивает по рогу наковальни (п. 4.139): удар — искры и круг по металлу. */
+    private static void hammer(F f) {
+        float lift = hammerLift(f.t), q = Mth.positiveModulo(f.t, HAMMER_PERIOD) / 0.62f;
+        f.pose.pushPose();
+        f.pose.translate(0.5f, 11.5f + lift * 0.6f, 15f);
+        f.pose.mulPose(Axis.XP.rotationDegrees(lift * 42f));
+        f.solid(WOOD, -0.5f, -0.5f, -8f, 0.5f, 0.5f, 0f);
+        f.solid(BRASS, -0.75f, -0.75f, -1f, 0.75f, 0.75f, 0.5f);
+        f.solid(IRON, -1f, -1.5f, -8.5f, 1f, 1.5f, -5.5f);
+        f.pose.popPose();
+        int n = (int) Math.floor(q - 0.84f);                       // какой по счёту удар был последним
+        float hit = n < 0 || n > 2 ? 1f : (q - 0.84f - n) / 0.5f;  // сколько прошло после него
+        if (hit >= 1f) return;
+        f.ripple(0xFFD870, 0.7f * (1 - hit), 0.5f, 10.06f, 8, 0.5f + hit * 2.2f);
+        f.halo(0xFFE0A0, 0.6f * (1 - hit) * (1 - hit), 0.5f, 10.4f, 8, 3f);
+        for (int i = 0; i < 6; i++) {
+            float a = i * 1.047f + n * 0.5f, r = 0.4f + hit * (2.2f + i % 3), y = 10.2f + hit * (3.2f + i % 2) - hit * hit * 5f;
+            float s = 0.2f * (1 - hit) + 0.04f;
+            f.tint(argb((int) (240 * (1 - hit)), i % 2 == 0 ? 0xFFE8B0 : 0xFFB850), 0.5f + r * Mth.cos(a), y, 8 + r * Mth.sin(a), s, s, s, f.t * 120f);
         }
     }
 
     static void forgeTick(F f, RandomSource rnd) {
         if (rnd.nextInt(8) != 0) return;
-        f.particle(Reg.RUNE_PARTICLE.get(), 8, 11, 8, (rnd.nextDouble() - 0.5) * 0.8, rnd.nextDouble() * 0.4 + 0.2, (rnd.nextDouble() - 0.5) * 0.8);
+        f.particle(Reg.RUNE_PARTICLE.get(), 8, 11.5f, 8, (rnd.nextDouble() - 0.5) * 0.8, rnd.nextDouble() * 0.4 + 0.2, (rnd.nextDouble() - 0.5) * 0.8);
         f.glow(0xF0CC5A, 6 + rnd.nextFloat() * 4, 15, 6 + rnd.nextFloat() * 4, 0, 0.015, 0, 0.6f);
+    }
+
+    /** Барашек крана (п. 4.139): при работе открыт поперёк трубы и чуть подрагивает, без работы стоит вдоль. */
+    private static void tap(F f, boolean open) {
+        f.pose.pushPose();
+        f.pose.translate(8, 4, 1.5f);
+        f.pose.mulPose(Axis.YP.rotationDegrees(open ? 90 + 4 * Mth.sin(f.t * 6f) : 0));
+        f.solid(IRON, -0.5f, 0, -0.5f, 0.5f, 0.75f, 0.5f);
+        f.solid(BRASS, -0.5f, 0.75f, -1.75f, 0.5f, 1.5f, 1.75f);
+        f.pose.popPose();
     }
 
     static void filter(FilterColumnBlockEntity be, F f) {
         float fill = (float) Math.min(1.0, Math.max(0.0, be.fill()));
         animateParts(f, "filter_column", 0.8f + 1.4f * fill);
         f.halo(0x7FE0FF, 0.08f + 0.22f * fill, 8, 8, 8, 7f);
+        tap(f, be.filters());
         if (!be.filters()) return;
         // п. 4.106: капли спиралью стекают в воронку, сито мерцает
         for (int i = 0; i < 6; i++) {
             float p = ((f.t / 2.4f + i / 6f) % 1f + 1f) % 1f;
-            float a = i * 1.05f + p * 5f, r = 0.8f + 5.4f * (1 - p);
+            float a = i * 1.05f + p * 5f, r = 0.8f + 4.4f * (1 - p);
             float s = 0.16f + 0.1f * Mth.sin(p * Mth.PI);
             f.tint(argb((int) (210 * Mth.sin(p * Mth.PI)), 0x9CF0FF), 8 + r * Mth.cos(a), 15.3f - p * 3.4f, 8 + r * Mth.sin(a), s, s, s, f.t * 90f);
         }
-        f.ripple(0x9CF0FF, 0.3f + 0.1f * Mth.sin(f.t * 2f), 8, 11.75f, 8, 3.6f + 0.4f * Mth.sin(f.t * 1.3f));
+        f.ripple(0x9CF0FF, 0.3f + 0.1f * Mth.sin(f.t * 2f), 8, 11.96f, 8, 3.2f + 0.4f * Mth.sin(f.t * 1.3f));
+        // засыпка дышит: по слоям сверху вниз проходит светлая волна
+        float wave = ((f.t / 2.6f) % 1f + 1f) % 1f;
+        for (int k = 0; k < 4; k++) {
+            float a = k * Mth.HALF_PI;
+            f.tint(argb((int) (70 * Mth.sin(wave * Mth.PI)), 0x9CF0FF), 8 + 5.03f * Mth.cos(a), 10.6f - wave * 7.2f, 8 + 5.03f * Mth.sin(a),
+                    k % 2 == 0 ? 0.02f : 2.9f, 0.3f, k % 2 == 0 ? 2.9f : 0.02f, 0);
+        }
         // из крана капает: капля набухает на носике, срывается, на полу расходится кружок
         float q = ((f.t / 1.3f) % 1f + 1f) % 1f;
         if (q < 0.65f) {
             float s = 0.12f + 0.22f * q / 0.65f;
-            f.tint(argb(0xE0, 0xB8F4FF), 8, 0.75f - s, 0.95f, s, s * 1.3f, s, 0);
+            f.tint(argb(0xE0, 0xB8F4FF), 8, 1f - s, 0.5f, s, s * 1.3f, s, 0);
         } else {
             float d = (q - 0.65f) / 0.35f;
-            f.tint(argb(0xE0, 0xB8F4FF), 8, 0.4f - d * 0.4f, 0.95f, 0.3f, 0.4f, 0.3f, 0);
+            f.tint(argb(0xE0, 0xB8F4FF), 8, 0.6f - d * 0.5f, 0.5f, 0.3f, 0.4f, 0.3f, 0);
         }
         float w = ((f.t / 1.3f + 0.4f) % 1f + 1f) % 1f;
-        f.ripple(0x9CF0FF, 0.45f * (1 - w), 8, 0.06f, 0.95f, 0.3f + w * 1.8f);
+        f.ripple(0x9CF0FF, 0.45f * (1 - w), 8, 0.06f, 0.4f, 0.3f + w * 1.8f);
     }
 
     static void filterTick(FilterColumnBlockEntity be, F f, RandomSource rnd) {
@@ -628,18 +786,18 @@ public final class DeviceFx {
     static void ward(F f) {
         animateParts(f, "purity_ward", 1f);
         f.pose.pushPose();
-        f.pose.translate(8, 14.2f + Mth.sin(f.t * 1.3f) * 0.4f, 8);
+        f.pose.translate(8, 15.4f + Mth.sin(f.t * 1.3f) * 0.4f, 8);
         f.pose.mulPose(Axis.YP.rotationDegrees(-f.t * 30f + 45f));
-        f.roundRing(CYAN, 4.6f, 0.4f, true);   // п. 4.106: кольцо над чашей круглое
+        f.roundRing(CYAN, 6.4f, 0.4f, true);
         f.pose.popPose();
         float pulse = 0.5f + 0.5f * Mth.sin(f.t * 1.5f);
-        f.halo(0x9CF0FF, 0.24f + 0.1f * pulse, 8, 14, 8, 8f);
+        f.halo(0x9CF0FF, 0.24f + 0.1f * pulse, 8, 14.5f, 8, 8f);
         // снизу вверх по колонне поднимаются светлые кольца-волны, у кристаллов — искры
         float p = ((f.t / 2.2f) % 1f + 1f) % 1f;
         f.ripple(0x9CF0FF, 0.4f * (1 - p), 8, 0.06f, 8, 6.5f + p * 8f);
         for (int i = 0; i < 3; i++) {
             float q = ((f.t / 1.7f + i / 3f) % 1f + 1f) % 1f, a = i * 2.1f + f.t;
-            f.tint(argb((int) (220 * Mth.sin(q * Mth.PI)), 0xD8F8FF), 8 + 2.2f * Mth.cos(a), 12.6f + q * 4.5f, 8 + 2.2f * Mth.sin(a),
+            f.tint(argb((int) (220 * Mth.sin(q * Mth.PI)), 0xD8F8FF), 8 + 2.9f * Mth.cos(a), 13.2f + q * 4.5f, 8 + 2.9f * Mth.sin(a),
                     0.12f, 0.12f, 0.12f, f.t * 90f);
         }
         f.circle(0x9CF0FF, 0.13f + 0.05f * pulse, 8, 0.15f, 8, 24f, -f.t * 10f);
@@ -691,12 +849,12 @@ public final class DeviceFx {
     static void lamp(F f) {
         animateParts(f, "ether_lamp", 1f);
         float pulse = 0.5f + 0.5f * Mth.sin(f.t * 1.8f);
-        f.halo(0x66D4E4, 0.45f + 0.15f * pulse, 8, 7.1f, 8, 12f);
-        f.halo(0xC0F4FF, 0.3f + 0.12f * pulse, 8, 7.1f, 8, 4.5f);
-        // п. 4.106: внутри шара кружат три светлячка, на полу лежит круг света
+        f.halo(0x66D4E4, 0.45f + 0.15f * pulse, 8, 6.5f, 8, 12f);
+        f.halo(0xC0F4FF, 0.3f + 0.12f * pulse, 8, 6.5f, 8, 4.5f);
+        // п. 4.106: внутри фонаря кружат три светлячка, на полу лежит круг света
         for (int i = 0; i < 3; i++) {
-            float a = f.t * 1.3f + i * 2.094f, y = 7.1f + 1.5f * Mth.sin(f.t * 0.9f + i * 1.7f);
-            f.tint(argb(0xE0, 0xD8FAFF), 8 + 2.7f * Mth.cos(a), y, 8 + 2.7f * Mth.sin(a), 0.16f, 0.16f, 0.16f, f.t * 90f);
+            float a = f.t * 1.3f + i * 2.094f, y = 6.5f + 1.8f * Mth.sin(f.t * 0.9f + i * 1.7f);
+            f.tint(argb(0xE0, 0xD8FAFF), 8 + 3.3f * Mth.cos(a), y, 8 + 3.3f * Mth.sin(a), 0.16f, 0.16f, 0.16f, f.t * 90f);
         }
         f.ripple(0x66D4E4, 0.22f + 0.08f * pulse, 8, 0.05f, 8, 7.5f + pulse);
     }
@@ -717,7 +875,7 @@ public final class DeviceFx {
         float wake = be.waking() > 0 ? 1f : 0f;
         for (int i = 0; i < SHARD_RGB.length; i++) {
             if ((be.shards() & 1 << i) == 0) continue;
-            float a = (60 * i + 30) * Mth.DEG_TO_RAD, r = 5.35f, y = 4.6f, size = 0.62f;
+            float a = (60 * i + 30) * Mth.DEG_TO_RAD, r = 5.35f, y = 5.0f, size = 0.62f;
             if (awake || wake > 0) { // осколки поднялись из гнёзд и кружат вокруг кристалла
                 a += f.t * (awake ? 0.7f : 2.4f);
                 r = awake ? 6.4f : 5.4f - 0.8f * Mth.sin(f.t * 2f);
@@ -764,24 +922,82 @@ public final class DeviceFx {
         if (be.awake() && rnd.nextInt(24) == 0) f.particle(Reg.RUNE_PARTICLE.get(), 8, 12, 8, (rnd.nextDouble() - 0.5) * 1.2, 0.4, (rnd.nextDouble() - 0.5) * 1.2);
     }
 
+    /** Сердце лабиринта (п. 4.139): спит — едва дышит; в бою колотится, под ним бежит волна; пройдено — ровный золотой свет. */
+    static void labyrinthHeart(arcanum.underside.LabyrinthHeartBlockEntity be, F f) {
+        switch (be.getBlockState().getValue(arcanum.underside.LabyrinthHeartBlock.PHASE)) {
+            case DORMANT -> f.halo(0x9A78C8, 0.12f + 0.06f * Mth.sin(f.t * 0.7f), 8, 8, 8, 11f);
+            case AWAKE -> {
+                animateParts(f, "labyrinth_heart_awake", 1.6f);
+                float beat = (f.t * 1.15f) % 1f, k = Math.max(0, 1 - Math.abs(beat - 0.1f) * 10) + 0.7f * Math.max(0, 1 - Math.abs(beat - 0.32f) * 10);
+                f.halo(0xD04CE8, 0.4f + 0.4f * k, 8, 8.5f, 8, 14f + 5f * k);
+                f.halo(0xFFD8FF, 0.25f + 0.35f * k, 8, 8.5f, 8, 6f);
+                f.ripple(0xC860E8, 0.45f * (1 - beat), 8, 0.1f, 8, 7f + 30f * beat);
+            }
+            case PASSED -> {
+                animateParts(f, "labyrinth_heart_passed", 0.6f);
+                f.halo(0xFFC858, 0.42f + 0.08f * Mth.sin(f.t * 1.2f), 8, 8.5f, 8, 14f);
+                f.halo(0xFFF0C8, 0.3f, 8, 8.5f, 8, 6f);
+            }
+        }
+    }
+
+    static void labyrinthHeartTick(arcanum.underside.LabyrinthHeartBlockEntity be, F f, RandomSource rnd) {
+        var phase = be.getBlockState().getValue(arcanum.underside.LabyrinthHeartBlock.PHASE);
+        if (phase == arcanum.underside.LabyrinthHeartBlock.Phase.DORMANT || rnd.nextInt(phase == arcanum.underside.LabyrinthHeartBlock.Phase.AWAKE ? 3 : 8) != 0) return;
+        float a = rnd.nextFloat() * Mth.TWO_PI, r = 7;
+        f.glow(phase == arcanum.underside.LabyrinthHeartBlock.Phase.AWAKE ? 0xD070F0 : 0xFFD070, 8 + r * Mth.cos(a), 4 + rnd.nextFloat() * 6, 8 + r * Mth.sin(a),
+                0, 0.025, 0, 0.7f);
+    }
+
+    /** Вздутие на трубе: брусок вокруг точки (r, y), полуразмеры hr вдоль трубы и hy по высоте. */
+    private static void bulge(F f, float r, float y, float hr, float hy) {
+        float g = Math.max(hr, hy);
+        f.pose.pushPose();
+        f.pose.translate(r, y, 0);
+        f.solid(COPPER, -hr, -hy, -g, hr, hy, g);
+        f.pose.popPose();
+    }
+
+    /** Клапан на шлеме: пар накапливается и подбрасывает крышку. Возвращает высоту подскока, 0 — лежит. */
+    static float lidHop(float t) {
+        float p = Mth.positiveModulo(t, 1.35f) / 1.35f;
+        return p < 0.62f ? 0.12f * Math.abs(Mth.sin(p * 40f)) * p : Mth.sin((p - 0.62f) / 0.38f * Mth.PI);
+    }
+
     static void distiller(DistillerBlockEntity be, F f) {
         boolean working = be.status() == DistillerBlockEntity.Status.WORKING;
         animateParts(f, "distiller", working ? 1.8f : 1f);
         f.halo(0xFF8A3A, (working ? 0.3f : 0.12f) + 0.1f * Mth.sin(f.t * 9f) * Mth.sin(f.t * 3.1f), 8, 2.4f, 0.3f, 6f); // отсвет топки
-        if (working) {
-            // п. 4.106: колба-приёмник светится и дышит, по «лебединой шее» бегут светящиеся капли дистиллята
-            float pulse = 0.5f + 0.5f * Mth.sin(f.t * 4f);
-            f.halo(0xC49CFF, 0.22f + 0.14f * pulse, FLASK_X, 2.6f, FLASK_Z, 6f);
-            f.ripple(0xC49CFF, 0.4f * (1 - pulse), FLASK_X, 3.15f, FLASK_Z, 0.4f + 1.0f * pulse);
-            for (int i = 0; i < 3; i++) {
-                float u = ((f.t / 1.8f + i / 3f) % 1f + 1f) % 1f;
-                float a = (1 - u) * (1 - u) * (1 - u), b = 3 * u * (1 - u) * (1 - u), c = 3 * u * u * (1 - u), d = u * u * u;
-                float s = a * 2.5f + b * 5.8f + c * 9.4f + d * 9.5f, y = a * 15f + b * 16.8f + c * 14.2f + d * 7.9f;
-                float x = 8 + s * 0.7071f, z = 8 - s * 0.7071f;
-                f.halo(0xC49CFF, 0.5f, x, y, z, 1.4f);
-                f.tint(argb(0xF0, 0xE6D8FF), x, y, z, 0.2f, 0.2f, 0.2f, f.t * 100f);
+        // крышка-клапан: в работе дрожит, потом подпрыгивает и выпускает пар
+        float hop = working ? lidHop(f.t) : 0f;
+        f.pose.pushPose();
+        f.pose.translate(8, 17f + hop * 1.3f, 8);
+        f.pose.mulPose(Axis.ZP.rotationDegrees(hop * 9f * Mth.sin(f.t * 2f)));
+        f.pose.mulPose(Axis.XP.rotationDegrees(hop * 7f * Mth.cos(f.t * 2.7f)));
+        f.solid(BRASS, -2f, 0f, -2f, 2f, 1f, 2f);
+        f.solid(BRASS, -0.5f, 1f, -0.5f, 0.5f, 2f, 0.5f);
+        f.pose.popPose();
+        if (!working) return;
+        // колба-приёмник светится и дышит, по трубе бегут вздутия, из носика в колбу падают капли
+        float pulse = 0.5f + 0.5f * Mth.sin(f.t * 4f);
+        f.halo(0xC49CFF, 0.22f + 0.14f * pulse, FLASK_X, 3.4f, FLASK_Z, 6f);
+        f.pose.pushPose();
+        f.pose.translate(8, 0, 8);
+        f.pose.mulPose(Axis.YP.rotationDegrees(45));   // ось x — вдоль трубы, от шлема к колбе
+        for (int i = 0; i < 2; i++) {
+            float u = ((f.t / 1.6f + i / 2f) % 1f + 1f) % 1f, g = 1.02f + 0.38f * Mth.sin(u * Mth.PI);
+            if (u < 0.55f) {
+                float r = 3.6f + u / 0.55f * 4.2f;
+                bulge(f, r, 15, 0.8f, g);
+            } else if (u < 0.95f) {
+                float y = 12.7f - (u - 0.55f) / 0.4f * 2.9f;
+                bulge(f, 9.5f, y, g, 0.8f);
             }
         }
+        f.pose.popPose();
+        float d = ((f.t / 0.8f) % 1f + 1f) % 1f, y = 7.8f - 3.2f * Math.min(1f, d / 0.7f) * Math.min(1f, d / 0.7f);
+        if (d < 0.7f) f.tint(argb(0xF0, 0xE6D8FF), FLASK_X, y, FLASK_Z, 0.28f, 0.42f, 0.28f, 45f);
+        else f.ripple(0xE6D8FF, 0.6f * (1 - d) / 0.3f, FLASK_X, 4.55f, FLASK_Z, 0.3f + (d - 0.7f) * 4f);
     }
 
     static final float FLASK_X = 14.718f, FLASK_Z = 1.282f;
@@ -789,30 +1005,131 @@ public final class DeviceFx {
     static void distillerTick(DistillerBlockEntity be, F f, RandomSource rnd) {
         if (be.status() != DistillerBlockEntity.Status.WORKING) return;
         // пар — мягкие светлые клубы (ванильный белый дым вблизи читался пиксельной кляксой)
-        if (rnd.nextInt(3) == 0) f.glow(0xEEF0F6, 7.4f + rnd.nextFloat() * 1.2f, 18.0f, 7.4f + rnd.nextFloat() * 1.2f, 0, 0.035, 0, 0.9f);
-        if (rnd.nextInt(9) == 0) f.glow(0xEEF0F6, 3.9f, 14.2f, 8, -0.02, 0.04, 0, 0.7f);   // клапан стравливает пар
-        if (rnd.nextInt(3) == 0) f.particle(ParticleTypes.SMALL_FLAME, 6.6f + rnd.nextFloat() * 2.8f, 1.2f + rnd.nextFloat() * 1.6f, 0.3f, 0, 0.005, 0);
+        if (lidHop(f.t) > 0.35f) for (int i = 0; i < 2; i++) {   // крышка подпрыгнула — из-под неё вырывается пар
+            float a = rnd.nextFloat() * Mth.TWO_PI;
+            f.glow(0xEEF0F6, 8 + 2.2f * Mth.cos(a), 17.6f, 8 + 2.2f * Mth.sin(a), Mth.cos(a) * 0.03, 0.03, Mth.sin(a) * 0.03, 0.8f);
+        }
+        if (rnd.nextInt(3) == 0) f.particle(ParticleTypes.SMALL_FLAME, 6.6f + rnd.nextFloat() * 2.8f, 1.4f + rnd.nextFloat() * 1.6f, 0.5f, 0, 0.005, 0);
         if (rnd.nextInt(5) == 0) f.glow(0xFF9A4A, 6.6f + rnd.nextFloat() * 2.8f, 1.5f, 0.2f, 0, 0.02, -0.01, 0.5f);
-        if (rnd.nextInt(6) == 0) f.particle(ParticleTypes.BUBBLE_POP, FLASK_X, 7.6f, FLASK_Z, 0, 0.01, 0);
+        if (rnd.nextInt(6) == 0) f.particle(ParticleTypes.BUBBLE_POP, FLASK_X, 4.6f, FLASK_Z, 0, 0.01, 0);
+    }
+
+    /** Ход поршня 0…1: быстрый вдох вверх, медленный выдох вниз; без работы еле дышит. */
+    static float piston(float t, boolean working) {
+        if (!working) return 0.12f + 0.06f * Mth.sin(t * 1.1f);
+        float p = Mth.positiveModulo(t, 1.5f) / 1.5f;
+        return p < 0.35f ? Mth.sin(p / 0.35f * Mth.HALF_PI) : 0.5f + 0.5f * Mth.cos((p - 0.35f) / 0.65f * Mth.PI);
     }
 
     static void siphon(SiphonBlockEntity be, F f) {
         boolean working = be.status() == SiphonBlockEntity.Status.WORKING;
-        float period = working ? 1.4f : 3.5f;
-        f.halo(working ? 0xE0D0FF : 0xC8C8D8, working ? 0.26f : 0.1f, 8, 8, 8, 6f);
-        // пар клубится в колбе: светлые клочья поднимаются по спирали
-        for (int i = 0; i < 5; i++) {
-            float p = ((f.t / period + i / 5f) % 1f + 1f) % 1f;
-            float a = p * 6f + i * 1.3f, r = 2.6f - 1.2f * p;
-            float s = 0.55f * Mth.sin(p * Mth.PI) + 0.1f;
-            f.tint(argb((int) (150 * Mth.sin(p * Mth.PI)), working ? 0xE0D0FF : 0xC8C8D8), 8 + r * Mth.cos(a), 3.6f + p * 6.4f,
-                    8 + r * Mth.sin(a), s, s, s, f.t * 60f);
+        int col = working ? 0xE0D0FF : 0xC8C8D8;
+        f.halo(col, working ? 0.26f : 0.1f, 8, 7, 8, 6f);
+        // поршень в колбе (п. 4.139): латунная тарелка на железном штоке
+        float y = 3.3f + 4.2f * piston(f.t, working);
+        f.pose.pushPose();
+        f.pose.translate(0, y, 0);
+        f.octagon(BRASS, 0f, 1f, 3.5f, 1.3f);
+        f.pose.popPose();
+        f.solid(IRON, 7.4f, y + 1f, 7.4f, 8.6f, 9f, 8.6f);
+        // под поршнем собирается набранная аура, над воронкой к горловине стягиваются кольца
+        if (y > 3.6f) for (int i = 0; i < 5; i++) {
+            float a = i * 1.257f + f.t * 1.1f, r = 1.1f + (i % 2) * 1.3f, up = ((f.t * 0.6f + i * 0.21f) % 1f + 1f) % 1f, s = 0.34f * Mth.sin(up * Mth.PI) + 0.06f;
+            f.tint(argb(0xA0, col), 8 + r * Mth.cos(a), 3.2f + up * Math.max(0f, y - 3.6f), 8 + r * Mth.sin(a), s, s, s, f.t * 60f);
+        }
+        if (!working) return;
+        for (int i = 0; i < 2; i++) {
+            float p = ((f.t / 1.5f + i / 2f) % 1f + 1f) % 1f;
+            f.ripple(0xC49CFF, 0.45f * Mth.sin(p * Mth.PI), 8, 14.2f + (1 - p) * 3.5f, 8, 1.2f + (1 - p) * 4.5f);
         }
     }
 
     static void siphonTick(SiphonBlockEntity be, F f, RandomSource rnd) {
         if (be.status() != SiphonBlockEntity.Status.WORKING || rnd.nextInt(5) != 0) return;
-        f.particle(ParticleTypes.WHITE_SMOKE, 8, 14.0f, 8, 0, 0.02, 0);
+        f.glow(0xE0D0FF, 5 + rnd.nextFloat() * 6, 17 + rnd.nextFloat() * 3, 5 + rnd.nextFloat() * 6, 0, -0.03, 0, 0.7f);
+    }
+
+    /** Поворот к стороне d: север модели смотрит на d (как в blockstates насоса). */
+    private static void face(F f, net.minecraft.core.Direction d) {
+        f.pose.translate(8, 8, 8);
+        switch (d) {
+            case UP -> f.pose.mulPose(Axis.XP.rotationDegrees(90));
+            case DOWN -> f.pose.mulPose(Axis.XP.rotationDegrees(-90));
+            default -> f.pose.mulPose(Axis.YP.rotationDegrees(180 - d.toYRot()));
+        }
+        f.pose.translate(-8, -8, -8);
+    }
+
+    /** Что течёт в трубке или насосе. Единицы проходят поштучно, и узел то пуст, то полон — поток гаснет не сразу, а с задержкой. */
+    private static final class Flow {
+        ResourceLocation essence;
+        float seen = -99f;
+    }
+
+    private static final Map<BlockEntity, Flow> FLOWS = new WeakHashMap<>();
+
+    /** Сила потока 0…1; эссенция — в возвращаемом Flow. */
+    private static float flow(F f, Flow flow, ResourceLocation now) {
+        if (now != null) {
+            flow.essence = now;
+            flow.seen = f.clock;
+        }
+        return flow.essence == null || f.clock < flow.seen ? 0f : Mth.clamp(1f - (f.clock - flow.seen - 0.8f) / 0.7f, 0f, 1f);
+    }
+
+    /** Насос (п. 4.139): в раструбе входа крутятся три лопасти; пока качает — внутрь летят капли эссенции. */
+    static void pump(arcanum.logistics.PumpBlockEntity be, F f) {
+        Flow flow = FLOWS.computeIfAbsent(be, b -> new Flow());
+        float busy = flow(f, flow, be.essence());
+        f.pose.pushPose();
+        face(f, be.front());
+        f.pose.pushPose();
+        f.pose.translate(8, 8, 14);
+        f.pose.mulPose(Axis.ZP.rotationDegrees(f.t * 200f % 360f));
+        f.solid(BRASS, -1.25f, -1.25f, -1.6f, 1.25f, 1.25f, 1.2f);
+        for (int k = 0; k < 3; k++) {
+            f.pose.pushPose();
+            f.pose.mulPose(Axis.ZP.rotationDegrees(120f * k));
+            f.pose.translate(0, 3.1f, 0);
+            f.pose.mulPose(Axis.YP.rotationDegrees(32));
+            f.solid(IRON, -1.5f, -2.2f, -0.3f, 1.5f, 2.2f, 0.3f);
+            f.pose.popPose();
+        }
+        f.pose.popPose();
+        if (busy > 0f) {
+            int col = Essences.color(f.level.registryAccess(), flow.essence);
+            for (int i = 0; i < 6; i++) {
+                float p = ((f.t / 0.9f + i / 6f) % 1f + 1f) % 1f, a = i * 1.047f + p * 3f, r = 4.6f - 2.4f * p, s = 0.35f * Mth.sin(p * Mth.PI);
+                f.tint(argb((int) (208 * busy), mix(col, 0xFFFFFF, 0.3f)), 8 + r * Mth.cos(a), 8 + r * Mth.sin(a), 18.5f - 4f * p, s, s, s, f.t * 90f);
+            }
+        }
+        f.pose.popPose();
+    }
+
+    /**
+     * Трубка (п. 4.139): внутри стекла течёт эссенция своего цвета. Куда — по тяге соседей, как на сервере: к тому, у кого
+     * она сильнее; от остальных — сюда.
+     */
+    static void tube(arcanum.logistics.TubeBlockEntity be, F f) {
+        Flow flow = FLOWS.computeIfAbsent(be, b -> new Flow());
+        float k = flow(f, flow, be.essence());
+        if (k <= 0f) return;
+        BlockState state = be.getBlockState();
+        int col = Essences.color(f.level.registryAccess(), flow.essence);
+        for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
+            if (!arcanum.logistics.TubeBlock.connected(state, d)) continue;
+            boolean out = f.level.getBlockEntity(f.pos.relative(d)) instanceof arcanum.logistics.TubeBlockEntity n ? n.topValue() > be.topValue()
+                    : !(f.level.getBlockEntity(f.pos.relative(d)) instanceof arcanum.logistics.PumpBlockEntity p) || p.front() != d.getOpposite();
+            f.pose.pushPose();
+            face(f, d);
+            // струя вдоль плеча (z от 5 к 0) и две бегущие капли
+            f.tint(argb((int) (144 * k), col), 8, 8, 2.5f, 0.9f, 0.9f, 2.5f, 0);
+            for (int i = 0; i < 2; i++) {
+                float p = (f.clock * 1.1f + i / 2f) % 1f, z = out ? 5f - 5f * p : 5f * p;
+                f.tint(argb((int) (224 * k), mix(col, 0xFFFFFF, 0.45f)), 8, 8, z, 1.25f, 1.25f, 0.6f, 0);
+            }
+            f.pose.popPose();
+        }
     }
 
     /** Стол исследований: шар на карнизе крутится, над раскрытой книгой поднимаются знаки, по пергаменту пишет руна. */
@@ -945,8 +1262,11 @@ public final class DeviceFx {
         reg(event, Reg.ABSORBER_TOTEM_BE, DeviceFx::totem, DeviceFx::totemTick);
         reg(event, Reg.ETHER_LAMP_BE, (be, f) -> lamp(f), (be, f, rnd) -> lampTick(f, rnd));
         reg(event, Reg.TOWER_HEART_BE, DeviceFx::heart, DeviceFx::heartTick);
+        reg(event, Reg.LABYRINTH_HEART_BE, DeviceFx::labyrinthHeart, DeviceFx::labyrinthHeartTick);
         reg(event, Reg.DISTILLER_BE, DeviceFx::distiller, DeviceFx::distillerTick);
         reg(event, Reg.SIPHON_BE, DeviceFx::siphon, DeviceFx::siphonTick);
+        reg(event, Reg.PUMP_BE, DeviceFx::pump, null);
+        reg(event, Reg.TUBE_BE, DeviceFx::tube, null);
         reg(event, Reg.RESEARCH_TABLE_BE, DeviceFx::researchTable, DeviceFx::researchTableTick);
         reg(event, Reg.RUNIC_WORKBENCH_BE, (be, f) -> workbench(f), (be, f, rnd) -> workbenchTick(f, rnd));
     }

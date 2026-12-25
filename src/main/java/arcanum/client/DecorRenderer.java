@@ -31,7 +31,7 @@ import net.neoforged.neoforge.client.RenderTypeHelper;
 import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.model.data.ModelData;
 
-/** Подвижные части мебели (п. 4.128): свечи с огоньками, кольцо люстры, сфера, труба телескопа, вещи на витрине и полке. */
+/** Подвижные части мебели (п. 4.128, движения — п. 4.139): свечи с огоньками, кольцо люстры, сфера, труба телескопа, вещи на витрине и полке. */
 final class DecorRenderer {
     private DecorRenderer() {}
 
@@ -45,6 +45,47 @@ final class DecorRenderer {
 
     private static ModelResourceLocation id(String name) {
         return ModelResourceLocation.standalone(ArcanumMod.rl("block/" + name));
+    }
+
+    /** Плавные переходы одной мебели (п. 4.139): насколько разгорелась, на сколько повернулась, когда переключили. */
+    private static final class Motion {
+        /** 0 — погашена, 1 — горит вовсю. */
+        float power;
+        /** Накопленный поворот, градусы. */
+        float turn;
+        /** Тактов с последнего переключения. */
+        float since = 1000;
+        private boolean on;
+        private double seen;
+
+        /** Шаг к состоянию on; возвращает, сколько тактов прошло с прошлого кадра. */
+        float step(double now, boolean on, float ticks) {
+            float dt = (float) Mth.clamp(now - seen, 0, 5);
+            seen = now;
+            if (on != this.on) since = 0;
+            else since = Math.min(1000, since + dt);
+            this.on = on;
+            power = Mth.clamp(power + (on ? dt : -dt) / ticks, 0, 1);
+            return dt;
+        }
+    }
+
+    private static final java.util.Map<net.minecraft.world.level.block.entity.BlockEntity, Motion> MOTION = new java.util.WeakHashMap<>();
+
+    /** Мебель, которую видят впервые, уже стоит в своём состоянии: разгорается только то, что переключили на глазах. */
+    private static Motion motion(net.minecraft.world.level.block.entity.BlockEntity be, double now, boolean on) {
+        return MOTION.computeIfAbsent(be, k -> {
+            Motion m = new Motion();
+            m.power = on ? 1 : 0;
+            m.on = on;
+            m.seen = now;
+            return m;
+        });
+    }
+
+    private static float smooth(float k) {
+        k = Mth.clamp(k, 0, 1);
+        return k * k * (3 - 2 * k);
     }
 
     /** Мягкий свет: нормали тянутся вверх, и боковые грани не сереют — воск просвечивает. */
@@ -108,9 +149,14 @@ final class DecorRenderer {
     static void candles(DecorBlockEntity be, DeviceFx.F f) {
         BlockState s = be.getBlockState();
         float[][] places = CANDLES[s.getValue(MovingBlock.FloatingCandles.CANDLES) - 1];
+        boolean lit = s.getValue(MovingBlock.LIT);
+        double now = f.clock * 20.0;
+        Motion m = motion(be, now, lit);
+        m.step(now, lit, 22);
         for (int i = 0; i < places.length; i++) {
             float[] p = places[i];
-            float bob = Mth.sin(f.t * 0.9f + i * 1.9f) * 0.55f, x = 8 + p[0], y = p[1] + bob, z = 8 + p[2];
+            float on = smooth(m.power * 2.2f - i * 0.4f);   // загораются одна за другой, погасшие опускаются
+            float bob = Mth.sin(f.t * 0.9f + i * 1.9f) * (0.25f + 0.3f * on) - 0.9f * (1 - on), x = 8 + p[0], y = p[1] + bob, z = 8 + p[2];
             f.pose.pushPose();
             f.pose.translate(x, y, z);
             f.pose.mulPose(Axis.YP.rotationDegrees(i * 67 + Mth.sin(f.t * 0.5f + i) * 8));
@@ -118,10 +164,11 @@ final class DecorRenderer {
             f.pose.scale(16, 16, 16);
             part("floating_candle", s, f.pose, t -> new Soft(f.buffers.getBuffer(t)), f.light);
             f.pose.popPose();
-            if (!s.getValue(MovingBlock.LIT)) continue;
-            float flick = 1 + 0.10f * Mth.sin(f.t * 11 + i * 2.3f) + 0.06f * Mth.sin(f.t * 17.3f + i);
-            flame(f, x, y + 6.35f, z, 1.15f, 1.5f * flick);
-            f.halo(0xFFB45A, 0.34f * flick, x, y + 6.6f, z, 5.2f);
+            if (on < 0.03f) continue;
+            float flare = lit ? 0.45f * Mth.sin(Mth.PI * Mth.clamp((m.since - i * 4) / 12f, 0, 1)) : 0;   // вспыхивает чуть выше обычного
+            float flick = 1 + 0.10f * Mth.sin(f.t * 11 + i * 2.3f) + 0.06f * Mth.sin(f.t * 17.3f + i) + flare;
+            flame(f, x, y + 6.35f, z, 1.15f * (0.4f + 0.6f * on), 1.5f * flick * on);
+            f.halo(0xFFB45A, 0.34f * flick * on, x, y + 6.6f, z, 5.2f);
         }
     }
 
@@ -145,24 +192,32 @@ final class DecorRenderer {
     static void chandelier(DecorBlockEntity be, DeviceFx.F f) {
         BlockState s = be.getBlockState();
         boolean lit = s.getValue(MovingBlock.LIT);
-        float deg = lit ? f.t * 14 : 0, bob = lit ? Mth.sin(f.t * 0.8f) * 0.35f : -0.6f;
+        double now = f.clock * 20.0;
+        Motion m = motion(be, now, lit);
+        float dt = m.step(now, lit, 34), k = smooth(m.power);
+        m.turn = (m.turn + dt * 0.7f * k) % 360f;
+        // щелчок качнул кольцо; разгораясь, оно всплывает и раскручивается, погаснув — оседает
+        float sway = 7f * (float) Math.exp(-m.since * 0.045f) * Mth.sin(m.since * 0.28f), bob = Mth.lerp(k, -0.6f, Mth.sin(f.t * 0.8f) * 0.35f);
         f.pose.pushPose();
-        f.pose.translate(8, bob, 8);
-        f.pose.mulPose(Axis.YP.rotationDegrees(deg));
+        f.pose.translate(8, 14, 8);
+        f.pose.mulPose(Axis.ZP.rotationDegrees(sway));
+        f.pose.translate(0, bob - 14, 0);
+        f.pose.mulPose(Axis.YP.rotationDegrees(m.turn));
         f.pose.translate(-8, 0, -8);
-        if (lit) for (int i = 0; i < 6; i++) {
+        if (k > 0.02f) for (int i = 0; i < 6; i++) {
             float a = i * Mth.TWO_PI / 6;
-            f.halo(0x9ADFFF, 0.30f + 0.06f * Mth.sin(f.t * 2 + i), 8 + 5.6f * Mth.cos(a), 5.2f, 8 + 5.6f * Mth.sin(a), 4.2f);
+            f.halo(0x9ADFFF, (0.30f + 0.06f * Mth.sin(f.t * 2 + i)) * k, 8 + 5.55f * Mth.cos(a), 5.0f, 8 + 5.55f * Mth.sin(a), 4.2f);
         }
         f.pose.scale(16, 16, 16);
-        part(lit ? "ether_chandelier_ring" : "ether_chandelier_ring_dim", s, f.pose, f.buffers, lit ? LightTexture.FULL_BRIGHT : f.light);
+        boolean bright = k > 0.35f;
+        part(bright ? "ether_chandelier_ring" : "ether_chandelier_ring_dim", s, f.pose, f.buffers, bright ? LightTexture.FULL_BRIGHT : f.light);
         f.pose.popPose();
-        if (lit) f.halo(0xBFEFFF, 0.42f, 8, 6.4f, 8, 7.5f);
+        if (k > 0.02f) f.halo(0xBFEFFF, 0.42f * k + (lit ? 0.35f * Mth.sin(Mth.PI * Mth.clamp((m.since - 14) / 20f, 0, 1)) : 0), 8, 6.4f, 8, 7.5f);
     }
 
     // ---------- армиллярная сфера ----------
 
-    private static final float CY = 9.6f;
+    private static final float CY = 10f;
 
     private static void ring(DeviceFx.F f, BlockState s, String name, float yaw, float tilt, float spin, int light) {
         f.pose.pushPose();
@@ -178,7 +233,12 @@ final class DecorRenderer {
 
     static void sphere(DecorBlockEntity be, DeviceFx.F f) {
         BlockState s = be.getBlockState();
-        float slow = f.t * 6;
+        // раскрученная рукой сфера летит быстро и плавно возвращается к своему ходу
+        double now = f.clock * 20.0;
+        Motion m = motion(be, now, false);
+        float dt = m.step(now, false, 60), push = be.push(f.level.getGameTime());
+        m.turn = (m.turn + dt * 14f * push * push) % 3600f;   // 3600 делится на оба хода колец без скачка
+        float slow = f.t * 6 + m.turn;
         ring(f, s, "armillary_meridian", slow, 90, 0, f.light);
         ring(f, s, "armillary_equator", slow, 0, 0, f.light);
         ring(f, s, "armillary_ecliptic", slow * 1.7f, 23.5f, slow * 2, f.light);
@@ -198,7 +258,7 @@ final class DecorRenderer {
         f.pose.mulPose(Axis.YP.rotationDegrees(f.t * 30));
         f.pose.translate(-8, -8, -8);
         f.pose.scale(16, 16, 16);
-        part(name, s, f.pose, f.buffers, LightTexture.FULL_BRIGHT);
+        part(name, s, f.pose, t -> new Soft(f.buffers.getBuffer(t)), LightTexture.FULL_BRIGHT); // светится сам: боковые грани не сереют
         f.pose.popPose();
     }
 
@@ -209,10 +269,16 @@ final class DecorRenderer {
         float want = Float.isNaN(be.aim()) ? s.getValue(TelescopeBlock.FACING).toYRot() : be.aim();
         if (Float.isNaN(be.shownAim)) be.shownAim = want;
         be.shownAim += Mth.wrapDegrees(want - be.shownAim) * 0.03f;
+        // ночью труба медленно водит по небу, днём стоит
+        double now = f.clock * 20.0;
+        boolean night = f.level.getTimeOfDay(0) > 0.27f && f.level.getTimeOfDay(0) < 0.73f;
+        Motion m = motion(be, now, night);
+        m.step(now, night, 60);
+        float look = smooth(m.power), yaw = 5f * look * Mth.sin(f.t * 0.23f), pitch = 4f * look * Mth.sin(f.t * 0.17f + 1);
         f.pose.pushPose();
         f.pose.translate(8, 12.2f, 8);
-        f.pose.mulPose(Axis.YP.rotationDegrees(f.yRot - be.shownAim)); // поворот блока DeviceFx уже сделал — снять
-        f.pose.mulPose(Axis.XP.rotationDegrees(58));
+        f.pose.mulPose(Axis.YP.rotationDegrees(f.yRot - be.shownAim + yaw)); // поворот блока DeviceFx уже сделал — снять
+        f.pose.mulPose(Axis.XP.rotationDegrees(58 + pitch));
         f.pose.translate(-8, -8, -8);
         f.pose.scale(16, 16, 16);
         part("telescope_tube", s, f.pose, f.buffers, f.light);
@@ -230,6 +296,12 @@ final class DecorRenderer {
 
     static void movingTick(DecorBlockEntity be, DeviceFx.F f, RandomSource rnd) {
         BlockState s = be.getBlockState();
+        Motion m = MOTION.get(be);
+        if (m != null && !m.on && m.since < 16 && s.getBlock() instanceof MovingBlock.FloatingCandles) { // погасили — над фитилями тянется дымок
+            float[][] places = CANDLES[s.getValue(MovingBlock.FloatingCandles.CANDLES) - 1];
+            float[] p = places[rnd.nextInt(places.length)];
+            f.particle(net.minecraft.core.particles.ParticleTypes.SMOKE, 8 + p[0], p[1] + 6.4f, 8 + p[2], 0, 0.012, 0);
+        }
         if (s.getBlock() instanceof MovingBlock.Chandelier && s.getValue(MovingBlock.LIT) && rnd.nextInt(26) == 0) {
             double a = rnd.nextDouble() * Math.PI * 2;
             f.glow(0x9ADFFF, 8 + (float) Math.cos(a) * 5.6f, 3.6f, 8 + (float) Math.sin(a) * 5.6f, 0, -0.012, 0, 0.5f);
@@ -255,13 +327,18 @@ final class DecorRenderer {
                     pose.mulPose(Axis.YP.rotationDegrees(180 - d.toYRot()));
                     boolean solid = Minecraft.getInstance().getItemRenderer().getModel(item, be.getLevel(), null, 0).isGui3d();
                     // вещь стоит на доске: объёмный блок ниже плоского значка
-                    pose.translate(0.5 - (i + 0.5) / 3, solid ? 0.475 : 0.52, 0.27);
+                    pose.translate(0.5 - (i + 0.5) / 3, solid ? 0.4625 : 0.5075, 0.27);
                     if (!solid) pose.mulPose(Axis.XP.rotationDegrees(-8));
                     pose.scale(solid ? 0.42f : 0.3f, solid ? 0.42f : 0.3f, solid ? 0.42f : 0.3f);
-                } else {
-                    pose.translate(0.5, 0.60 + Mth.sin(t / 14) * 0.02, 0.5);
-                    pose.mulPose(Axis.YP.rotationDegrees(t * 1.4f));
-                    pose.scale(0.46f, 0.46f, 0.46f);
+                } else { // подойдёшь ближе — вещь приподнимется и закружится быстрее
+                    double now = be.getLevel().getGameTime() % 720000L + partial;
+                    boolean near = be.getLevel().hasNearbyAlivePlayer(be.getBlockPos().getX() + 0.5, be.getBlockPos().getY() + 0.5, be.getBlockPos().getZ() + 0.5, 2.6);
+                    Motion m = motion(be, now, near);
+                    float dt = m.step(now, near, 18), k = smooth(m.power), size = 0.46f + 0.05f * k;
+                    m.turn = (m.turn + dt * (1.4f + 2f * k)) % 360f;
+                    pose.translate(0.5, 0.60 + 0.03 * k + Mth.sin(t / 14) * 0.02, 0.5);
+                    pose.mulPose(Axis.YP.rotationDegrees(m.turn));
+                    pose.scale(size, size, size);
                 }
                 Minecraft.getInstance().getItemRenderer().renderStatic(item, ItemDisplayContext.FIXED, light, overlay, pose, buffers, be.getLevel(), i);
                 pose.popPose();
