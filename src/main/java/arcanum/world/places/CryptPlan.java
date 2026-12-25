@@ -1,5 +1,7 @@
 package arcanum.world.places;
 
+import static arcanum.world.places.Site.*;
+
 import arcanum.core.Reg;
 import arcanum.decor.MovingBlock;
 import arcanum.decor.SeatBlock;
@@ -11,13 +13,8 @@ import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.DyeColor;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.CandleBlock;
 import net.minecraft.world.level.block.LanternBlock;
-import net.minecraft.world.level.block.PipeBlock;
-import net.minecraft.world.level.block.SkullBlock;
-import net.minecraft.world.level.block.VineBlock;
 import net.minecraft.world.level.block.entity.SpawnerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.loot.LootTable;
@@ -32,7 +29,6 @@ public final class CryptPlan {
     private CryptPlan() {}
 
     private static final int F = -CryptMath.DEPTH, HZ = CryptMath.HALL_Z;
-    private static final BlockState AIR = Blocks.AIR.defaultBlockState();
     private static final ResourceKey<LootTable> LOOT = PlacesOfPower.Kind.CRYPT.loot();
 
     public static void build(Kit k, RandomSource loot) {
@@ -45,10 +41,6 @@ public final class CryptPlan {
         lab(k, loot);
         hall(k, loot);
         graves(k);
-    }
-
-    private static BlockState d(Block b) {
-        return b.defaultBlockState();
     }
 
     // ---------- Кладка ----------
@@ -67,29 +59,8 @@ public final class CryptPlan {
         return d(n < 0.12 ? Blocks.CRACKED_DEEPSLATE_BRICKS : n < 0.2 ? Blocks.DEEPSLATE_TILES : Blocks.DEEPSLATE_BRICKS);
     }
 
-    private static BlockState candles(int count) {
-        return Reg.FLOATING_CANDLES.get().defaultBlockState().setValue(MovingBlock.FloatingCandles.CANDLES, count).setValue(MovingBlock.LIT, true);
-    }
-
-    private static BlockState wax(Block candle, int count) {
-        return candle.defaultBlockState().setValue(CandleBlock.CANDLES, count).setValue(CandleBlock.LIT, true);
-    }
-
-    private static BlockState skull(int turn) {
-        return Blocks.SKELETON_SKULL.defaultBlockState().setValue(SkullBlock.ROTATION, Math.floorMod(turn, 16));
-    }
-
     private static BlockState shelf(double n) {
         return d(n < 0.05 ? Blocks.COBWEB : n < 0.4 ? Reg.VEILWOOD_BOOKSHELF.get() : n < 0.55 ? Blocks.CHISELED_BOOKSHELF : Blocks.BOOKSHELF);
-    }
-
-    private static double dist(double x, double z) {
-        return Math.sqrt(x * x + z * z);
-    }
-
-    /** Сторона, в которую смотрит внутренняя грань клетки (x, z) круга с серединой (0, 0). */
-    private static Direction inward(int x, int z) {
-        return Math.abs(x) >= Math.abs(z) ? (x > 0 ? Direction.WEST : Direction.EAST) : (z > 0 ? Direction.NORTH : Direction.SOUTH);
     }
 
     // ---------- Над землёй ----------
@@ -145,7 +116,7 @@ public final class CryptPlan {
         // обломки купола снаружи, под проломом
         for (int[] b : new int[][]{{9, 6, 1}, {10, 7, 0}, {8, 8, 0}, {11, 5, 0}, {10, 4, 1}}) {
             int y = ground(k, b[0], b[1]);
-            if (y == Integer.MIN_VALUE) continue;
+            if (y == NONE) continue;
             k.set(b[0], y + 1, b[1], b[2] == 1 ? d(Reg.ARCANE_SHINGLES.get()) : Kit.stairs(Reg.ARCANE_SHINGLE_STAIRS.get(), Direction.from2DDataValue(b[0] + b[1]), false));
         }
         // плющ в проломе и на задней стене
@@ -162,17 +133,6 @@ public final class CryptPlan {
         for (int x = -4; x <= 4; x++)
             for (int z = -4; z <= 4; z++)
                 if (Math.max(Math.abs(x), Math.abs(z)) == 4 && !(x <= -2 && z == -4) && !(z <= -2 && x == -4)) k.set(x, 1, z, Reg.MOON_MARBLE_BRICK_WALL.get());
-    }
-
-    /** Лозы вниз по стене: клетка (x, z) — снаружи, блок — с противоположной стороны от facing. */
-    private static void vines(Kit k, int x, int z, int top, int length, Direction facing) {
-        for (int i = 0; i < length; i++) {
-            int y = top - i;
-            if (!k.inside(x, y, z) || !k.get(x, y, z).isAir()) return;
-            Direction at = facing.getOpposite();
-            if (!k.near(x + at.getStepX(), y, z + at.getStepZ(), 0) || k.get(x + at.getStepX(), y, z + at.getStepZ()).isAir()) return;
-            k.set(x, y, z, Blocks.VINE.defaultBlockState().setValue(VineBlock.getPropertyForFace(at), true));
-        }
     }
 
     /** Портик: четыре колонны, одна сломана, и треугольный фронтон. */
@@ -205,22 +165,12 @@ public final class CryptPlan {
         k.set(0, 5, -10, Reg.MAGE_LAMP.get().defaultBlockState().setValue(LanternBlock.HANGING, true));
     }
 
-    /** Верх земли у клетки: первый твёрдый блок от y 5 вниз; {@code MIN_VALUE} — вне своего чанка или обрыв. */
-    private static int ground(Kit k, int x, int z) {
-        if (!k.inside(x, 0, z)) return Integer.MIN_VALUE;
-        for (int y = 5; y >= -5; y--) {
-            BlockState s = k.get(x, y, z);
-            if (!s.isAir() && !s.canBeReplaced() && !s.is(net.minecraft.tags.BlockTags.LEAVES)) return s.getFluidState().isEmpty() ? y : Integer.MIN_VALUE;
-        }
-        return Integer.MIN_VALUE;
-    }
-
     /** Старые могилы: камень и холмик; каждая клетка сама находит свою землю. */
     private static void graves(Kit k) {
         int[][] at = {{-11, -8, 0}, {-13, -3, 1}, {-11, 2, 2}, {11, -9, 3}, {13, -4, 1}, {12, 1, 0}, {-9, 8, 3}, {3, 12, 2}};
         for (int[] g : at) {
             int y = ground(k, g[0], g[1]);
-            if (y != Integer.MIN_VALUE) {
+            if (y != NONE) {
                 if (g[2] == 0) {
                     k.set(g[0], y + 1, g[1], Reg.CHISELED_MOON_MARBLE.get());
                     k.set(g[0], y + 2, g[1], Kit.slab(Reg.MOON_MARBLE_SLAB.get(), false));
@@ -233,7 +183,7 @@ public final class CryptPlan {
             }
             for (int i = 1; i <= 2; i++) {
                 int m = ground(k, g[0], g[1] - i);
-                if (m == Integer.MIN_VALUE) continue;
+                if (m == NONE) continue;
                 k.set(g[0], m, g[1] - i, i == 1 ? Blocks.PODZOL : Blocks.COARSE_DIRT);
                 if (i == 2 && g[2] % 2 == 0) k.set(g[0], m + 1, g[1] - i, g[2] == 0 ? wax(Blocks.PURPLE_CANDLE, 1) : d(Blocks.WITHER_ROSE));
             }
@@ -322,14 +272,7 @@ public final class CryptPlan {
         room(k, -1);
         for (int z = 6; z <= 11; z++) for (int y = F + 1; y <= F + 4; y++) k.set(-7, y, z, shelf(k.noise(-7, y, z)));
         for (int x = -6; x <= -5; x++) for (int y = F + 1; y <= F + 3; y++) k.set(x, y, 11, shelf(k.noise(x, y, 11)));
-        for (int x = -5; x <= -4; x++) for (int z = 8; z <= 9; z++) {
-            BlockState s = Reg.STARRY_RUG.get().defaultBlockState().setValue(SeatBlock.COLOR, DyeColor.PURPLE);
-            for (Direction dir : Direction.Plane.HORIZONTAL) {
-                int nx = x + dir.getStepX(), nz = z + dir.getStepZ();
-                s = s.setValue(PipeBlock.PROPERTY_BY_DIRECTION.get(dir), nx >= -5 && nx <= -4 && nz >= 8 && nz <= 9);
-            }
-            k.set(x, F + 1, z, s);
-        }
+        rug(k, -5, 8, -4, 9, F + 1, DyeColor.PURPLE);
         k.set(-3, F + 1, 11, Kit.facing(Reg.MAGE_ARMCHAIR.get(), Direction.NORTH).setValue(SeatBlock.COLOR, DyeColor.PURPLE));
         k.chest(-6, F + 1, 6, Direction.SOUTH, LOOT, loot);
         k.set(-5, F + 1, 6, Kit.facing(Blocks.LECTERN, Direction.SOUTH));

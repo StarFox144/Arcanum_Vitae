@@ -67,6 +67,22 @@ class DecorTest {
             assertTrue(Files.exists(ASSETS.resolve("models/block/" + part + ".json")), "нет части " + part);
     }
 
+    /** Золото ковра лежит выше ворса: разводка совпадающих граней однажды утопила кайму, и её не было видно (п. 4.141). */
+    @Test
+    void rugTrimLiesOnTop() throws IOException {
+        for (int mask = 0; mask < 16; mask++) {
+            double pile = -1, gold = -1;
+            for (JsonElement e : json(ASSETS.resolve("models/block/starry_rug_" + mask + ".json")).getAsJsonArray("elements")) {
+                JsonObject up = e.getAsJsonObject().getAsJsonObject("faces").getAsJsonObject("up");
+                if (up == null) continue;
+                double top = e.getAsJsonObject().getAsJsonArray("to").get(1).getAsDouble();
+                if (up.get("texture").getAsString().equals("#gold")) gold = top;
+                else pile = top;
+            }
+            assertTrue(pile > 0 && gold > pile + 0.005, "ковёр " + mask + ": ворс " + pile + ", золото " + gold);
+        }
+    }
+
     @Test
     void starSignsAreRealStructures() throws IOException {
         var values = json(DATA.resolve("arcanum/tags/worldgen/structure/star_signs.json")).getAsJsonArray("values");

@@ -5702,31 +5702,23 @@ public final class ArcanumGameTests {
             var s = reg.get(e(kind.id));
             helper.assertTrue(s instanceof arcanum.world.PlacesOfPower.MagicStructure m && m.kind() == kind, "структура " + kind.id);
             helper.assertTrue(level.registryAccess().registryOrThrow(Registries.STRUCTURE_SET).get(e(kind.id)) != null, "набор " + kind.id);
-            BlockPos c = helper.absolutePos(BlockPos.ZERO).offset(9000 + 80 * i++, 0, -9000).atY(kind == arcanum.world.PlacesOfPower.Kind.CRYPT ? -20 : -61); // Склеп уходит вниз на 27
+            BlockPos c = helper.absolutePos(BlockPos.ZERO).offset(9000 + 80 * i++, 0, -9000).atY(kind == arcanum.world.PlacesOfPower.Kind.GATE ? -61 : -20); // Склеп уходит вниз на 27
             var piece = new arcanum.world.PlacesOfPower.MagicPiece(kind, c, 1717L + i);
             piece.build(level, piece.getBoundingBox(), level.random);
             helper.assertTrue(piece.getBeardifierBox().minY() + piece.getGroundLevelDelta() == c.getY() + 1, "рельеф подводится к полу, а не к низу фундамента");
             switch (kind) {
+                // п. 4.141; проходимость — в PlacesGameTests
                 case HUT -> {
-                    helper.assertTrue(level.getBlockState(c.offset(-2, 1, -2)).is(Reg.CRUCIBLE.get()), "в хижине — тигель");
-                    helper.assertTrue(level.getBlockEntity(c.offset(2, 1, -2)) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity ch
+                    helper.assertTrue(level.getBlockState(piece.at(-2, 1, 3)).is(Reg.CRUCIBLE.get()), "в хижине — тигель");
+                    helper.assertTrue(level.getBlockEntity(piece.at(1, 6, 3)) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity ch
                             && kind.loot().equals(ch.getLootTable()), "и сундук отшельника");
-                    helper.assertTrue(level.getBlockState(c.offset(0, 1, 3)).isAir(), "дверной проём");
+                    helper.assertTrue(level.getBlockState(piece.at(0, 1, -3)).is(Blocks.SPRUCE_DOOR), "дверь");
                 }
-                case CIRCLE -> {
-                    helper.assertTrue(level.getBlockState(c).is(Reg.NODE_STONE.get()), "в центре круга — Узловой камень");
-                    int stones = 0;
-                    for (int k = 0; k < 8; k++) {
-                        double a = Math.PI * 2 * k / 8;
-                        if (!level.getBlockState(c.offset((int) Math.round(Math.cos(a) * 5), 1, (int) Math.round(Math.sin(a) * 5))).isAir()) stones++;
-                    }
-                    helper.assertTrue(stones == 8, "8 камней по кругу: " + stones);
-                }
+                case CIRCLE -> helper.assertTrue(level.getBlockState(piece.at(0, 1, 0)).is(Reg.NODE_STONE.get()), "на алтаре круга — Узловой камень");
                 case OBSERVATORY -> {
-                    var chest = level.getBlockState(c.offset(2, 1, -2));
-                    helper.assertTrue(chest.is(Blocks.CHEST) && chest.getValue(net.minecraft.world.level.block.ChestBlock.WATERLOGGED), "сундук под водой");
-                    helper.assertTrue(level.getBlockState(c.offset(0, 2, 0)).is(Blocks.LIGHTNING_ROD), "телескоп");
-                    helper.assertTrue(level.getBlockState(c.offset(0, 8, 2)).is(Blocks.GLASS) || level.getBlockState(c.offset(3, 7, 0)).is(Blocks.GLASS), "купол");
+                    helper.assertTrue(level.getBlockEntity(piece.at(-5, arcanum.world.places.ObservatoryPlan.DRY + 1, 1)) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity ch
+                            && kind.loot().equals(ch.getLootTable()), "сундук звездочёта в сухом кабинете");
+                    helper.assertTrue(level.getBlockState(piece.at(0, arcanum.world.places.ObservatoryPlan.DRY + 2, 0)).is(Blocks.CHISELED_DEEPSLATE), "станина телескопа");
                 }
                 case CRYPT -> {
                     // п. 4.140; проходимость и бой — в MageGameTests

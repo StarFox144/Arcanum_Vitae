@@ -101,6 +101,10 @@ public final class DebugShots {
             if (ticks >= 60) DebugMage.tick(mc, ticks - 60);
             return;
         }
+        if (SCREEN.equals("sites")) {
+            if (ticks >= 60) DebugPlaces.tick(mc, ticks - 60);
+            return;
+        }
         if (SCREEN.equals("hive")) {
             if (ticks >= 60) DebugHive.tick(mc, ticks - 60);
             return;
@@ -1968,7 +1972,7 @@ public final class DebugShots {
                 case GATE -> arcanum.core.Reg.GATE.get();
             };
             net.minecraft.core.BlockPos hit = null;
-            int far = kind == arcanum.world.PlacesOfPower.Kind.CRYPT ? 48 : 8; // зал Склепа — в стороне от входа
+            int far = kind == arcanum.world.PlacesOfPower.Kind.CRYPT ? 48 : 16; // зал Склепа — в стороне от входа
             for (var p : net.minecraft.core.BlockPos.betweenClosed(placeAt.getX() - far, level.getMinBuildHeight(), placeAt.getZ() - far,
                     placeAt.getX() + far, level.getMaxBuildHeight() - 1, placeAt.getZ() + far)) {
                 if (level.getBlockState(p).is(key)) {

@@ -7,7 +7,10 @@ import arcanum.core.Reg;
 import arcanum.tower.MageTower;
 import arcanum.underside.build.Kit;
 import arcanum.underside.logic.BuildMath;
+import arcanum.world.places.CirclePlan;
 import arcanum.world.places.CryptPlan;
+import arcanum.world.places.HermitPlan;
+import arcanum.world.places.ObservatoryPlan;
 import arcanum.world.places.logic.CryptMath;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
@@ -28,13 +31,11 @@ import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ChestBlock;
-import net.minecraft.world.level.block.LanternBlock;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
@@ -50,7 +51,7 @@ import java.util.Random;
 
 /**
  * Места силы обычного мира (17.3): Хижина отшельника, Каменный круг, Затонувшая обсерватория, Склеп безумного мага,
- * а с п. 4.124 — и разрушенные Врата.
+ * а с п. 4.124 — и разрушенные Врата. Планы — в {@code arcanum.world.places} (п. 4.140, 4.141).
  * Один тип структуры с видом в JSON ({@code "kind"}); комнату строит код — как комнаты лабиринта (п. 4.27), без
  * NBT-шаблонов. Где и как часто — data-pack ({@code worldgen/structure}, {@code structure_set}, теги биомов).
  */
@@ -58,7 +59,8 @@ public final class PlacesOfPower {
     private PlacesOfPower() {}
 
     public enum Kind {
-        HUT("hermit_hut", 4, 7, 4), CIRCLE("stone_circle", 6, 5, 6), OBSERVATORY("sunken_observatory", 5, 11, 5), CRYPT("mad_mage_crypt", 9, CryptMath.TOP, 6),
+        HUT("hermit_hut", HermitPlan.HALF - 1, HermitPlan.TOP, HermitPlan.BELOW), CIRCLE("stone_circle", CirclePlan.HALF - 1, CirclePlan.TOP, CirclePlan.BELOW),
+        OBSERVATORY("sunken_observatory", ObservatoryPlan.HALF - 1, ObservatoryPlan.TOP, ObservatoryPlan.BELOW), CRYPT("mad_mage_crypt", 9, CryptMath.TOP, 6),
         GATE("broken_gate", 6, 7, 5);
 
         public final String id;
@@ -101,46 +103,58 @@ public final class PlacesOfPower {
 
         @Override
         protected Optional<GenerationStub> findGenerationPoint(GenerationContext ctx) {
+            return switch (kind) {
+                case GATE -> gate(ctx);
+                case OBSERVATORY -> spot(ctx, 7, (x, z) -> seabed(ctx, x, z));
+                // Склеп: под ровной сушей должно хватить глубины на зал
+                case CRYPT -> spot(ctx, 12, (x, z) -> MageTower.ground(ctx, x, z, 5, 4));
+                case HUT, CIRCLE -> spot(ctx, 7, (x, z) -> MageTower.ground(ctx, x, z, 5, 3));
+            };
+        }
+
+        /** Врата (п. 4.124) стоят где придётся: середина чанка, лишь бы не вода и не обрыв. */
+        private Optional<GenerationStub> gate(GenerationContext ctx) {
             ChunkPos c = ctx.chunkPos();
-            int x = c.getMiddleBlockX(), z = c.getMiddleBlockZ();
-            ChunkGenerator gen = ctx.chunkGenerator();
-            int surface = gen.getFirstOccupiedHeight(x, z, Heightmap.Types.WORLD_SURFACE_WG, ctx.heightAccessor(), ctx.randomState());
-            int floor = gen.getFirstOccupiedHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, ctx.heightAccessor(), ctx.randomState());
-            int y;
-            switch (kind) {
-                case OBSERVATORY -> {
-                    if (surface - floor < 8) return Optional.empty(); // нужна глубина хотя бы в 8 блоков
-                    y = floor;
-                }
-                case CRYPT -> {
-                    return crypt(ctx);
-                }
-                default -> {
-                    if (surface != floor || surface <= gen.getSeaLevel()) return Optional.empty(); // не в воде
-                    int h = kind.half;
-                    int min = surface, max = surface;
-                    for (int[] d : new int[][]{{-h, -h}, {h, -h}, {-h, h}, {h, h}}) {
-                        int s = gen.getFirstOccupiedHeight(x + d[0], z + d[1], Heightmap.Types.WORLD_SURFACE_WG, ctx.heightAccessor(), ctx.randomState());
-                        min = Math.min(min, s);
-                        max = Math.max(max, s);
-                    }
-                    if (max - min > 4) return Optional.empty(); // на обрыве не строим
-                    y = surface;
-                }
+            int x = c.getMiddleBlockX(), z = c.getMiddleBlockZ(), h = kind.half;
+            int surface = height(ctx, x, z, Heightmap.Types.WORLD_SURFACE_WG), min = surface, max = surface;
+            if (surface != height(ctx, x, z, Heightmap.Types.OCEAN_FLOOR_WG) || surface <= ctx.chunkGenerator().getSeaLevel()) return Optional.empty();
+            for (int[] d : new int[][]{{-h, -h}, {h, -h}, {-h, h}, {h, h}}) {
+                int s = height(ctx, x + d[0], z + d[1], Heightmap.Types.WORLD_SURFACE_WG);
+                min = Math.min(min, s);
+                max = Math.max(max, s);
             }
-            BlockPos center = new BlockPos(x, y, z);
+            if (max - min > 4) return Optional.empty();
+            BlockPos center = new BlockPos(x, surface, z);
             long seed = ctx.seed() ^ c.toLong() * 0x9E3779B97F4A7C15L;
             return Optional.of(new GenerationStub(center, b -> b.addPiece(new MagicPiece(kind, center, seed))));
         }
 
-        /** Склеп (п. 4.140): ровная суша под ротонду — в самом чанке или рядом; под ней должно хватить глубины на зал. */
-        private Optional<GenerationStub> crypt(GenerationContext ctx) {
+        private static int height(GenerationContext ctx, int x, int z, Heightmap.Types map) {
+            return ctx.chunkGenerator().getFirstOccupiedHeight(x, z, map, ctx.heightAccessor(), ctx.randomState());
+        }
+
+        /** Дно под обсерваторию: пологое, и воды над ним столько, чтобы купол не торчал целиком. */
+        private static int seabed(GenerationContext ctx, int x, int z) {
+            int lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE, sum = 0, n = 0;
+            for (int dx = -8; dx <= 8; dx += 8)
+                for (int dz = -8; dz <= 8; dz += 8) {
+                    int f = height(ctx, x + dx, z + dz, Heightmap.Types.OCEAN_FLOOR_WG);
+                    lo = Math.min(lo, f);
+                    hi = Math.max(hi, f);
+                    sum += f;
+                    n++;
+                    if (hi - lo > 5 || ctx.chunkGenerator().getSeaLevel() - 1 - hi < ObservatoryPlan.DEPTH) return BuildMath.NO_GROUND;
+                }
+            return Math.round(sum / (float) n);
+        }
+
+        /** Подходящее место в чанке или рядом с ним; поворот и зерно — случайные. */
+        private Optional<GenerationStub> spot(GenerationContext ctx, int step, java.util.function.IntBinaryOperator ground) {
             ChunkPos c = ctx.chunkPos();
             for (int i = -1; i < BuildMath.SPIRAL.length; i++) {
-                int x = c.getMiddleBlockX() + (i < 0 ? 0 : BuildMath.SPIRAL[i][0] * 12), z = c.getMiddleBlockZ() + (i < 0 ? 0 : BuildMath.SPIRAL[i][1] * 12);
-                int y = MageTower.ground(ctx, x, z, 5, 4);
-                if (y == BuildMath.NO_GROUND || y - CryptMath.BELOW <= ctx.heightAccessor().getMinBuildHeight() + 4
-                        || y + CryptMath.TOP >= ctx.heightAccessor().getMaxBuildHeight()) continue;
+                int x = c.getMiddleBlockX() + (i < 0 ? 0 : BuildMath.SPIRAL[i][0] * step), z = c.getMiddleBlockZ() + (i < 0 ? 0 : BuildMath.SPIRAL[i][1] * step);
+                int y = ground.applyAsInt(x, z), deep = kind == Kind.CRYPT ? CryptMath.BELOW : kind.below;
+                if (y == BuildMath.NO_GROUND || y - deep <= ctx.heightAccessor().getMinBuildHeight() + 4 || y + kind.height >= ctx.heightAccessor().getMaxBuildHeight()) continue;
                 BlockPos center = new BlockPos(x, y, z);
                 int rot = ctx.random().nextInt(4);
                 long seed = ctx.random().nextLong();
@@ -162,7 +176,7 @@ public final class PlacesOfPower {
         private final BlockPos center;
         private final long seed;
         private final int rot;
-        /** Склеп, начатый до п. 4.140 (комната на дне шахты): его чанки уже стоят, новый план к ним не подходит. */
+        /** Место, начатое до п. 4.140–4.141: часть его чанков уже стоит по-старому, новый план к ним не подходит. */
         private final boolean outdated;
 
         public MagicPiece(Kind kind, BlockPos center, long seed) {
@@ -180,7 +194,7 @@ public final class PlacesOfPower {
 
         private static BoundingBox bounds(Kind kind, BlockPos c, int rot) {
             if (kind == Kind.CRYPT) return turned(c, rot, -CryptMath.HALF_X, CryptMath.FRONT, CryptMath.HALF_X, CryptMath.BACK, -CryptMath.BELOW, CryptMath.TOP);
-            return turned(c, 0, -kind.half - 1, -kind.half - 1, kind.half + 1, kind.half + 1, -kind.below, kind.height);
+            return turned(c, rot, -kind.half - 1, -kind.half - 1, kind.half + 1, kind.half + 1, -kind.below, kind.height);
         }
 
         /** Коробка плана, повёрнутая вместе с ним. */
@@ -196,7 +210,7 @@ public final class PlacesOfPower {
             center = new BlockPos(tag.getInt("CX"), tag.getInt("CY"), tag.getInt("CZ"));
             seed = tag.getLong("Seed");
             rot = tag.getInt("Rot");
-            outdated = kind == Kind.CRYPT && !tag.contains("Rot");
+            outdated = kind != Kind.GATE && !tag.contains("Rot");
         }
 
         /** Мировая точка клетки плана. */
@@ -248,15 +262,14 @@ public final class PlacesOfPower {
 
         /** Построить место в пределах box (в тестах — целиком). */
         public void build(WorldGenLevel level, BoundingBox box, RandomSource random) {
-            Random rnd = new Random(seed);
+            if (outdated) return;
+            Kit kit = new Kit(level, box, center, rot, seed);
             switch (kind) {
-                case HUT -> hut(level, box, random);
-                case CIRCLE -> circle(level, box, rnd);
-                case OBSERVATORY -> observatory(level, box, random);
-                case CRYPT -> {
-                    if (!outdated) CryptPlan.build(new Kit(level, box, center, rot, seed), random);
-                }
-                case GATE -> gate(level, box, random, rnd);
+                case HUT -> HermitPlan.build(kit, random);
+                case CIRCLE -> CirclePlan.build(kit);
+                case OBSERVATORY -> ObservatoryPlan.build(kit, random);
+                case CRYPT -> CryptPlan.build(kit, random);
+                case GATE -> gate(level, box, random, new Random(seed));
             }
         }
 
@@ -338,78 +351,6 @@ public final class PlacesOfPower {
                 BlockPos p = arcanum.gate.GateShape.cell(sill, facing, c[0], c[1]);
                 if (box.isInside(p)) level.setBlock(p, arcanum.gate.GatePartBlock.state(c[0], c[1], facing), 2);
             }
-        }
-
-        /** Хижина отшельника: домик 7×7 из дуба, внутри тигель, полка книг и сундук с Шардитом и обрывками журнала. */
-        private void hut(WorldGenLevel level, BoundingBox box, RandomSource random) {
-            BlockState planks = Blocks.SPRUCE_PLANKS.defaultBlockState(), log = Blocks.OAK_LOG.defaultBlockState(), air = Blocks.AIR.defaultBlockState();
-            for (int dx = -3; dx <= 3; dx++) for (int dz = -3; dz <= 3; dz++) {
-                foundation(level, box, dx, dz, Blocks.COBBLESTONE.defaultBlockState());
-                set(level, box, dx, 0, dz, planks);
-                boolean edge = Math.abs(dx) == 3 || Math.abs(dz) == 3, corner = Math.abs(dx) == 3 && Math.abs(dz) == 3;
-                for (int dy = 1; dy <= 3; dy++) set(level, box, dx, dy, dz, corner ? log : edge ? planks : air);
-            }
-            // Ступенчатая крыша и свободный воздух над ней.
-            for (int layer = 0; layer < 3; layer++) {
-                int r = 4 - layer;
-                for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) set(level, box, dx, 4 + layer, dz, Blocks.DARK_OAK_PLANKS.defaultBlockState());
-            }
-            set(level, box, 0, 1, 3, air);
-            set(level, box, 0, 2, 3, air);
-            for (int[] w : new int[][]{{3, 0}, {-3, 0}, {0, -3}}) set(level, box, w[0], 2, w[1], Blocks.GLASS_PANE.defaultBlockState());
-            set(level, box, -2, 1, -2, Reg.CRUCIBLE.get().defaultBlockState());
-            chest(level, box, random, 2, 1, -2, false);
-            set(level, box, -2, 1, 2, Blocks.BOOKSHELF.defaultBlockState());
-            set(level, box, -2, 2, 2, Blocks.BOOKSHELF.defaultBlockState());
-            set(level, box, 2, 1, 2, Blocks.CRAFTING_TABLE.defaultBlockState());
-            set(level, box, 0, 3, 0, Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true));
-        }
-
-        /** Каменный круг: ровная площадка, 8 камней по кругу радиуса 5, в центре — Узловой камень (рождает узел силы). */
-        private void circle(WorldGenLevel level, BoundingBox box, Random rnd) {
-            for (int dx = -6; dx <= 6; dx++) for (int dz = -6; dz <= 6; dz++) {
-                if (dx * dx + dz * dz > 40) continue;
-                foundation(level, box, dx, dz, Blocks.DIRT.defaultBlockState());
-                if (!get(level, dx, 0, dz).is(Blocks.GRASS_BLOCK)) set(level, box, dx, 0, dz, Blocks.GRASS_BLOCK.defaultBlockState());
-                for (int dy = 1; dy <= 4; dy++) set(level, box, dx, dy, dz, Blocks.AIR.defaultBlockState());
-            }
-            for (int i = 0; i < 8; i++) {
-                double a = Math.PI * 2 * i / 8;
-                int dx = (int) Math.round(Math.cos(a) * 5), dz = (int) Math.round(Math.sin(a) * 5);
-                int h = 2 + rnd.nextInt(2);
-                for (int dy = 1; dy <= h; dy++) {
-                    set(level, box, dx, dy, dz, (rnd.nextInt(3) == 0 ? Blocks.MOSSY_STONE_BRICKS : Blocks.STONE_BRICKS).defaultBlockState());
-                }
-                if (rnd.nextBoolean()) set(level, box, dx, h + 1, dz, Blocks.MOSSY_COBBLESTONE_SLAB.defaultBlockState());
-            }
-            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) set(level, box, dx, 0, dz, Blocks.MOSSY_STONE_BRICKS.defaultBlockState());
-            set(level, box, 0, 0, 0, Reg.NODE_STONE.get().defaultBlockState());
-        }
-
-        /** Затонувшая обсерватория: башня из призмарина на дне с куполом из стекла; внутри — вода, сундук со звёздными картами. */
-        private void observatory(WorldGenLevel level, BoundingBox box, RandomSource random) {
-            BlockState wall = Blocks.PRISMARINE_BRICKS.defaultBlockState(), glass = Blocks.GLASS.defaultBlockState();
-            for (int dx = -5; dx <= 5; dx++) for (int dz = -5; dz <= 5; dz++) {
-                double d = Math.sqrt(dx * dx + dz * dz);
-                if (d > 5.3) continue;
-                foundation(level, box, dx, dz, Blocks.PRISMARINE.defaultBlockState());
-                set(level, box, dx, 0, dz, Blocks.DARK_PRISMARINE.defaultBlockState());
-                if (d > 4.3) for (int dy = 1; dy <= 6; dy++) set(level, box, dx, dy, dz, dy == 3 || dy == 4 ? glass : wall);
-                // Внутри башни — только вода: склон дна не должен влезать в зал.
-                else for (int dy = 1; dy <= 9; dy++) set(level, box, dx, dy, dz, Blocks.WATER.defaultBlockState());
-            }
-            for (int layer = 0; layer < 4; layer++) {
-                double r = 4.6 - layer * 1.3;
-                for (int dx = -5; dx <= 5; dx++) for (int dz = -5; dz <= 5; dz++) {
-                    double d = Math.sqrt(dx * dx + dz * dz);
-                    if (d <= r && d > r - 1.3) set(level, box, dx, 7 + layer, dz, glass);
-                }
-            }
-            for (int[] l : new int[][]{{3, 0}, {-3, 0}, {0, 3}, {0, -3}}) set(level, box, l[0], 0, l[1], Blocks.SEA_LANTERN.defaultBlockState());
-            // «Телескоп»: медный блок с громоотводом, смотрит в купол.
-            set(level, box, 0, 1, 0, Blocks.WAXED_COPPER_BLOCK.defaultBlockState());
-            set(level, box, 0, 2, 0, Blocks.LIGHTNING_ROD.defaultBlockState().setValue(BlockStateProperties.WATERLOGGED, true));
-            chest(level, box, random, 2, 1, -2, true);
         }
 
     }

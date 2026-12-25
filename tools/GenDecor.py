@@ -587,7 +587,7 @@ def states():
         G.write(mb / f"starry_rug_{mask}.json", {"parent": "minecraft:block/thin_block", "render_type": "minecraft:cutout", "textures": {
             "particle": b(f"starry_rug_{mask}"), "pile": b(f"starry_rug_{mask}"), "gold": b(f"starry_rug_gold_{mask}"), "rim": b("starry_rug_rim")}, "elements": [
             {"from": [0, 0, 0], "to": [16, 0.8, 16], "faces": base},
-            {"from": [0, 0, 0], "to": [16, 0.8, 16], "faces": {"up": {**up, "texture": "#gold"}}}, *rims]})
+            {"from": [0, 0, 0], "to": [16, 0.82, 16], "faces": {"up": {**up, "texture": "#gold"}}}, *rims]})  # чуть выше ворса: в одной плоскости его утопит разводка граней
         key = ",".join(f"{d}={'true' if mask & bit else 'false'}" for d, bit in (("east", 2), ("north", 1), ("south", 4), ("west", 8)))
         rug[key] = variant(f"starry_rug_{mask}") if mask < 15 else [variant("starry_rug_15", y) for y in (0, 90, 180, 270)]
     G.write(st / "starry_rug.json", {"variants": rug})
