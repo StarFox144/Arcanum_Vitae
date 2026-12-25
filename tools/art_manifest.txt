@@ -318,6 +318,10 @@ entity/living_tome
 entity/living_tome_glow
 entity/living_tome_teal
 entity/living_tome_teal_glow
+entity/mad_mage
+entity/mad_mage_glow
+entity/mage_double
+entity/mage_double_glow
 entity/mire_lurker
 entity/mire_lurker_bog
 entity/mire_lurker_bog_glow
@@ -682,6 +686,7 @@ item/luminite
 item/luminite_dagger
 item/lynx_hood
 item/lynx_pelt
+item/madman_grimoire
 item/mire_knot
 item/monocle
 item/music_disc_ash_remembers

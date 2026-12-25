@@ -82,6 +82,13 @@ public final class Casting {
             castFx(player, staff, false);
             return false;
         }
+        // Безумный маг держит эту печать у себя (п. 4.140): другие печати посоха работают
+        if (arcanum.boss.SigilTheft.locked(player, sigil)) {
+            player.displayClientMessage(Component.translatable("message.arcanum.sigil_locked", arcanum.boss.SigilTheft.name(sigil)), true);
+            player.level().playSound(null, player.blockPosition(), arcanum.core.Reg.sfx("staff.fizzle"), SoundSource.PLAYERS, 0.4f, 0.8f);
+            castFx(player, staff, false);
+            return false;
+        }
         // Мантия арканиста (п. 4.110): −5 % цены за каждую надетую часть
         float cost = data.cost(sigil) * arcanum.gear.ArcanistGear.costFactor(player);
         float missing = cost - data.ether();

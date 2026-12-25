@@ -289,12 +289,7 @@ public final class ElementSigils {
             double x = Mth.clamp(at.x, p.getX() + 0.2, p.getX() + 0.8), z = Mth.clamp(at.z, p.getZ() + 0.2, p.getZ() + 0.8);
             float size = 0.85f + r.nextFloat() * 0.3f + Math.min(0.3f, step * 0.03f);
             Quaternionf lean = new Quaternionf().rotateY(r.nextFloat() * Mth.TWO_PI).rotateX((r.nextFloat() - 0.5f) * 0.45f);
-            for (int seg = 0; seg < SpikeDisplay.SEGMENTS.length; seg++) {
-                level.addFreshEntity(new SpikeDisplay(level, x, p.getY(), z, lean, size, seg, r.nextFloat() * 0.6f - 0.3f));
-            }
-            BlockState floor = level.getBlockState(p.below());
-            level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, floor), x, p.getY() + 0.1, z, 14, 0.35, 0.05, 0.35, 0.15);
-            arcanum.core.Fx.sigil(level, StaffParts.Sigil.STONE_SPIKES, arcanum.core.SigilArt.ACT, new Vec3(x, p.getY() + 0.02, z), Vec3.ZERO, size);
+            raiseSpike(level, p, x, z, size, lean);
             DamageSource src = source(level, owner, mods);
             AABB box = new AABB(p.getX() - 0.3, p.getY(), p.getZ() - 0.3, p.getX() + 1.3, p.getY() + 1.8, p.getZ() + 1.3);
             for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box, e -> foe(owner, e) && !hit.contains(e))) {
@@ -309,6 +304,21 @@ public final class ElementSigils {
                 level.playSound(null, p, SoundEvents.BASALT_BREAK, SoundSource.PLAYERS, 0.7f, 0.6f);
             }
         }
+    }
+
+    /** Шип, вырастающий из пола клетки {@code p}, без урона: им же бьёт Безумный маг (п. 4.140). */
+    public static void raiseSpike(ServerLevel level, BlockPos p, double x, double z, float size) {
+        RandomSource r = level.random;
+        raiseSpike(level, p, x, z, size, new Quaternionf().rotateY(r.nextFloat() * Mth.TWO_PI).rotateX((r.nextFloat() - 0.5f) * 0.45f));
+    }
+
+    private static void raiseSpike(ServerLevel level, BlockPos p, double x, double z, float size, Quaternionf lean) {
+        for (int seg = 0; seg < SpikeDisplay.SEGMENTS.length; seg++) {
+            level.addFreshEntity(new SpikeDisplay(level, x, p.getY(), z, lean, size, seg, level.random.nextFloat() * 0.6f - 0.3f));
+        }
+        BlockState floor = level.getBlockState(p.below());
+        level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, floor), x, p.getY() + 0.1, z, 14, 0.35, 0.05, 0.35, 0.15);
+        arcanum.core.Fx.sigil(level, StaffParts.Sigil.STONE_SPIKES, arcanum.core.SigilArt.ACT, new Vec3(x, p.getY() + 0.02, z), Vec3.ZERO, size);
     }
 
     /**

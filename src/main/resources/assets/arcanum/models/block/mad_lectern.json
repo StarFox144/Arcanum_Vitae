@@ -1,0 +1,11 @@
+{
+  "parent": "minecraft:block/block",
+  "loader": "neoforge:obj",
+  "model": "arcanum:models/block/mad_lectern.obj",
+  "flip_v": true,
+  "emissive_ambient": true,
+  "textures": {
+    "baked": "arcanum:block/baked/mad_lectern",
+    "particle": "arcanum:block/decor_wood"
+  }
+}

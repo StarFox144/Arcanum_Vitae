@@ -14,6 +14,7 @@
     "arcanum:vault_seal",
     "arcanum:weave_anchor",
     "arcanum:weave_node",
-    "arcanum:royal_cell"
+    "arcanum:royal_cell",
+    "arcanum:mad_lectern"
   ]
 }

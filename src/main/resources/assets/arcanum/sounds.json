@@ -62,6 +62,14 @@
       }
     ]
   },
+  "music.mad_mage": {
+    "sounds": [
+      {
+        "name": "arcanum:music/mad_mage",
+        "stream": true
+      }
+    ]
+  },
   "block.crucible.bubble": {
     "subtitle": "subtitles.arcanum.block.crucible.bubble",
     "sounds": [
@@ -2112,6 +2120,161 @@
     "subtitle": "subtitles.arcanum.item.mallet.ready",
     "sounds": [
       "arcanum:sfx/item/mallet_ready1"
+    ]
+  },
+  "entity.mad_mage.ambient": {
+    "subtitle": "subtitles.arcanum.entity.mad_mage.ambient",
+    "sounds": [
+      "arcanum:sfx/entity/mad_mage_ambient1",
+      "arcanum:sfx/entity/mad_mage_ambient2",
+      "arcanum:sfx/entity/mad_mage_ambient3",
+      "arcanum:sfx/entity/mad_mage_ambient4"
+    ]
+  },
+  "entity.mad_mage.hurt": {
+    "subtitle": "subtitles.arcanum.entity.mad_mage.hurt",
+    "sounds": [
+      "arcanum:sfx/entity/mad_mage_hurt1",
+      "arcanum:sfx/entity/mad_mage_hurt2",
+      "arcanum:sfx/entity/mad_mage_hurt3"
+    ]
+  },
+  "entity.mad_mage.death": {
+    "subtitle": "subtitles.arcanum.entity.mad_mage.death",
+    "sounds": [
+      "arcanum:sfx/entity/mad_mage_death1"
+    ]
+  },
+  "entity.mad_mage.arise": {
+    "subtitle": "subtitles.arcanum.entity.mad_mage.arise",
+    "sounds": [
+      "arcanum:sfx/entity/mad_mage_arise1"
+    ]
+  },
+  "entity.mad_mage.laugh": {
+    "subtitle": "subtitles.arcanum.entity.mad_mage.laugh",
+    "sounds": [
+      "arcanum:sfx/entity/mad_mage_laugh1",
+      "arcanum:sfx/entity/mad_mage_laugh2"
+    ]
+  },
+  "entity.mad_mage.pages": {
+    "subtitle": "subtitles.arcanum.entity.mad_mage.pages",
+    "sounds": [
+      "arcanum:sfx/entity/mad_mage_pages1",
+      "arcanum:sfx/entity/mad_mage_pages2"
+    ]
+  },
+  "entity.mad_mage.page_hit": {
+    "subtitle": "subtitles.arcanum.entity.mad_mage.page_hit",
+    "sounds": [
+      "arcanum:sfx/entity/mad_mage_page_hit1",
+      "arcanum:sfx/entity/mad_mage_page_hit2",
+      "arcanum:sfx/entity/mad_mage_page_hit3"
+    ]
+  },
+  "entity.mad_mage.thread": {
+    "subtitle": "subtitles.arcanum.entity.mad_mage.thread",
+    "sounds": [
+      "arcanum:sfx/entity/mad_mage_thread1"
+    ]
+  },
+  "entity.mad_mage.stolen": {
+    "subtitle": "subtitles.arcanum.entity.mad_mage.stolen",
+    "sounds": [
+      "arcanum:sfx/entity/mad_mage_stolen1"
+    ]
+  },
+  "entity.mad_mage.returned": {
+    "subtitle": "subtitles.arcanum.entity.mad_mage.returned",
+    "sounds": [
+      "arcanum:sfx/entity/mad_mage_returned1"
+    ]
+  },
+  "entity.mad_mage.cast": {
+    "subtitle": "subtitles.arcanum.entity.mad_mage.cast",
+    "sounds": [
+      "arcanum:sfx/entity/mad_mage_cast1",
+      "arcanum:sfx/entity/mad_mage_cast2"
+    ]
+  },
+  "entity.mad_mage.blink": {
+    "subtitle": "subtitles.arcanum.entity.mad_mage.blink",
+    "sounds": [
+      "arcanum:sfx/entity/mad_mage_blink1",
+      "arcanum:sfx/entity/mad_mage_blink2"
+    ]
+  },
+  "entity.mad_mage.rune": {
+    "subtitle": "subtitles.arcanum.entity.mad_mage.rune",
+    "sounds": [
+      "arcanum:sfx/entity/mad_mage_rune1",
+      "arcanum:sfx/entity/mad_mage_rune2"
+    ]
+  },
+  "entity.mad_mage.rune_burst": {
+    "subtitle": "subtitles.arcanum.entity.mad_mage.rune_burst",
+    "sounds": [
+      "arcanum:sfx/entity/mad_mage_rune_burst1",
+      "arcanum:sfx/entity/mad_mage_rune_burst2"
+    ]
+  },
+  "entity.mad_mage.doubles": {
+    "subtitle": "subtitles.arcanum.entity.mad_mage.doubles",
+    "sounds": [
+      "arcanum:sfx/entity/mad_mage_doubles1"
+    ]
+  },
+  "entity.mad_mage.shatter": {
+    "subtitle": "subtitles.arcanum.entity.mad_mage.shatter",
+    "sounds": [
+      "arcanum:sfx/entity/mad_mage_shatter1",
+      "arcanum:sfx/entity/mad_mage_shatter2"
+    ]
+  },
+  "entity.mad_mage.round": {
+    "subtitle": "subtitles.arcanum.entity.mad_mage.round",
+    "sounds": [
+      "arcanum:sfx/entity/mad_mage_round1"
+    ]
+  },
+  "entity.mad_mage.note": {
+    "subtitle": "subtitles.arcanum.entity.mad_mage.note",
+    "sounds": [
+      "arcanum:sfx/entity/mad_mage_note1"
+    ]
+  },
+  "entity.mad_mage.round_burst": {
+    "subtitle": "subtitles.arcanum.entity.mad_mage.round_burst",
+    "sounds": [
+      "arcanum:sfx/entity/mad_mage_round_burst1"
+    ]
+  },
+  "entity.mad_mage.stagger": {
+    "subtitle": "subtitles.arcanum.entity.mad_mage.stagger",
+    "sounds": [
+      "arcanum:sfx/entity/mad_mage_stagger1"
+    ]
+  },
+  "block.mad_lectern.whisper": {
+    "subtitle": "subtitles.arcanum.block.mad_lectern.whisper",
+    "sounds": [
+      "arcanum:sfx/block/mad_lectern_whisper1",
+      "arcanum:sfx/block/mad_lectern_whisper2",
+      "arcanum:sfx/block/mad_lectern_whisper3"
+    ]
+  },
+  "block.mad_lectern.bind": {
+    "subtitle": "subtitles.arcanum.block.mad_lectern.bind",
+    "sounds": [
+      "arcanum:sfx/block/mad_lectern_bind1"
+    ]
+  },
+  "item.madman_grimoire.read": {
+    "subtitle": "subtitles.arcanum.item.madman_grimoire.read",
+    "sounds": [
+      "arcanum:sfx/item/madman_grimoire_read1",
+      "arcanum:sfx/item/madman_grimoire_read2"
     ]
   }
 }

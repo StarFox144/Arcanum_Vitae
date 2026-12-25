@@ -4,6 +4,11 @@ import arcanum.ArcanumMod;
 import arcanum.aura.AuraNode;
 import arcanum.aura.NodeType;
 import arcanum.core.Reg;
+import arcanum.tower.MageTower;
+import arcanum.underside.build.Kit;
+import arcanum.underside.logic.BuildMath;
+import arcanum.world.places.CryptPlan;
+import arcanum.world.places.logic.CryptMath;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -28,7 +33,6 @@ import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
-import net.minecraft.world.level.block.entity.SpawnerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.chunk.ChunkGenerator;
@@ -54,7 +58,7 @@ public final class PlacesOfPower {
     private PlacesOfPower() {}
 
     public enum Kind {
-        HUT("hermit_hut", 4, 7, 4), CIRCLE("stone_circle", 6, 5, 6), OBSERVATORY("sunken_observatory", 5, 11, 5), CRYPT("mad_mage_crypt", 6, 6, 6),
+        HUT("hermit_hut", 4, 7, 4), CIRCLE("stone_circle", 6, 5, 6), OBSERVATORY("sunken_observatory", 5, 11, 5), CRYPT("mad_mage_crypt", 9, CryptMath.TOP, 6),
         GATE("broken_gate", 6, 7, 5);
 
         public final String id;
@@ -109,8 +113,7 @@ public final class PlacesOfPower {
                     y = floor;
                 }
                 case CRYPT -> {
-                    if (surface - floor > 0) return Optional.empty();
-                    y = Math.max(ctx.heightAccessor().getMinBuildHeight() + 12, Math.min(30, surface - 24));
+                    return crypt(ctx);
                 }
                 default -> {
                     if (surface != floor || surface <= gen.getSeaLevel()) return Optional.empty(); // не в воде
@@ -130,6 +133,22 @@ public final class PlacesOfPower {
             return Optional.of(new GenerationStub(center, b -> b.addPiece(new MagicPiece(kind, center, seed))));
         }
 
+        /** Склеп (п. 4.140): ровная суша под ротонду — в самом чанке или рядом; под ней должно хватить глубины на зал. */
+        private Optional<GenerationStub> crypt(GenerationContext ctx) {
+            ChunkPos c = ctx.chunkPos();
+            for (int i = -1; i < BuildMath.SPIRAL.length; i++) {
+                int x = c.getMiddleBlockX() + (i < 0 ? 0 : BuildMath.SPIRAL[i][0] * 12), z = c.getMiddleBlockZ() + (i < 0 ? 0 : BuildMath.SPIRAL[i][1] * 12);
+                int y = MageTower.ground(ctx, x, z, 5, 4);
+                if (y == BuildMath.NO_GROUND || y - CryptMath.BELOW <= ctx.heightAccessor().getMinBuildHeight() + 4
+                        || y + CryptMath.TOP >= ctx.heightAccessor().getMaxBuildHeight()) continue;
+                BlockPos center = new BlockPos(x, y, z);
+                int rot = ctx.random().nextInt(4);
+                long seed = ctx.random().nextLong();
+                return Optional.of(new GenerationStub(center, b -> b.addPiece(new MagicPiece(kind, center, rot, seed))));
+            }
+            return Optional.empty();
+        }
+
         @Override
         public net.minecraft.world.level.levelgen.structure.StructureType<?> type() {
             return Reg.MAGIC_STRUCTURE.get();
@@ -142,13 +161,33 @@ public final class PlacesOfPower {
         private final Kind kind;
         private final BlockPos center;
         private final long seed;
+        private final int rot;
+        /** Склеп, начатый до п. 4.140 (комната на дне шахты): его чанки уже стоят, новый план к ним не подходит. */
+        private final boolean outdated;
 
         public MagicPiece(Kind kind, BlockPos center, long seed) {
-            super(Reg.MAGIC_PIECE.get(), 0, new BoundingBox(center.getX() - kind.half - 1, center.getY() - kind.below, center.getZ() - kind.half - 1,
-                    center.getX() + kind.half + 1, center.getY() + kind.height, center.getZ() + kind.half + 1));
+            this(kind, center, 0, seed);
+        }
+
+        public MagicPiece(Kind kind, BlockPos center, int rot, long seed) {
+            super(Reg.MAGIC_PIECE.get(), 0, bounds(kind, center, rot));
             this.kind = kind;
             this.center = center;
+            this.rot = rot;
             this.seed = seed;
+            this.outdated = false;
+        }
+
+        private static BoundingBox bounds(Kind kind, BlockPos c, int rot) {
+            if (kind == Kind.CRYPT) return turned(c, rot, -CryptMath.HALF_X, CryptMath.FRONT, CryptMath.HALF_X, CryptMath.BACK, -CryptMath.BELOW, CryptMath.TOP);
+            return turned(c, 0, -kind.half - 1, -kind.half - 1, kind.half + 1, kind.half + 1, -kind.below, kind.height);
+        }
+
+        /** Коробка плана, повёрнутая вместе с ним. */
+        private static BoundingBox turned(BlockPos c, int rot, int x0, int z0, int x1, int z1, int y0, int y1) {
+            int[] a = BuildMath.rotate(x0, z0, rot), b = BuildMath.rotate(x1, z1, rot);
+            return new BoundingBox(c.getX() + Math.min(a[0], b[0]), c.getY() + y0, c.getZ() + Math.min(a[1], b[1]),
+                    c.getX() + Math.max(a[0], b[0]), c.getY() + y1, c.getZ() + Math.max(a[1], b[1]));
         }
 
         public MagicPiece(CompoundTag tag) {
@@ -156,6 +195,14 @@ public final class PlacesOfPower {
             kind = Kind.byId(tag.getString("Kind"));
             center = new BlockPos(tag.getInt("CX"), tag.getInt("CY"), tag.getInt("CZ"));
             seed = tag.getLong("Seed");
+            rot = tag.getInt("Rot");
+            outdated = kind == Kind.CRYPT && !tag.contains("Rot");
+        }
+
+        /** Мировая точка клетки плана. */
+        public BlockPos at(int x, int y, int z) {
+            int[] r = BuildMath.rotate(x, z, rot);
+            return center.offset(r[0], y, r[1]);
         }
 
         public Kind kind() {
@@ -169,12 +216,13 @@ public final class PlacesOfPower {
         // п. 4.124: рельеф подводится к полу. Без этого игра равняла его на низ фундамента — место стояло на земляном пеньке
         @Override
         public BoundingBox getBeardifierBox() {
-            return getBoundingBox();
+            // у Склепа земля подводится только к ротонде: зал лежит глубоко под рельефом
+            return kind == Kind.CRYPT ? turned(center, rot, -kind.half, CryptMath.FRONT, kind.half, kind.half, -kind.below, kind.height) : getBoundingBox();
         }
 
         @Override
         public net.minecraft.world.level.levelgen.structure.TerrainAdjustment getTerrainAdjustment() {
-            return net.minecraft.world.level.levelgen.structure.TerrainAdjustment.BEARD_THIN; // у мест без подгонки (склеп, обсерватория) сюда не доходит
+            return outdated ? net.minecraft.world.level.levelgen.structure.TerrainAdjustment.NONE : net.minecraft.world.level.levelgen.structure.TerrainAdjustment.BEARD_THIN; // у обсерватории (без подгонки) сюда не доходит
         }
 
         @Override
@@ -189,6 +237,7 @@ public final class PlacesOfPower {
             tag.putInt("CY", center.getY());
             tag.putInt("CZ", center.getZ());
             tag.putLong("Seed", seed);
+            if (!outdated) tag.putInt("Rot", rot);
         }
 
         @Override
@@ -204,7 +253,9 @@ public final class PlacesOfPower {
                 case HUT -> hut(level, box, random);
                 case CIRCLE -> circle(level, box, rnd);
                 case OBSERVATORY -> observatory(level, box, random);
-                case CRYPT -> crypt(level, box, random, rnd);
+                case CRYPT -> {
+                    if (!outdated) CryptPlan.build(new Kit(level, box, center, rot, seed), random);
+                }
                 case GATE -> gate(level, box, random, rnd);
             }
         }
@@ -361,31 +412,6 @@ public final class PlacesOfPower {
             chest(level, box, random, 2, 1, -2, true);
         }
 
-        /** Склеп безумного мага: зал 11×11 из глубинного кирпича, руны-ловушки в полу, рассадник Шепчущих, два сундука. */
-        private void crypt(WorldGenLevel level, BoundingBox box, RandomSource random, Random rnd) {
-            for (int dx = -6; dx <= 6; dx++) for (int dz = -6; dz <= 6; dz++) {
-                boolean edge = Math.abs(dx) == 6 || Math.abs(dz) == 6;
-                for (int dy = 0; dy <= 5; dy++) {
-                    BlockState s;
-                    if (dy == 0 || dy == 5 || edge) s = (rnd.nextInt(4) == 0 ? Blocks.CRACKED_DEEPSLATE_BRICKS : Blocks.DEEPSLATE_BRICKS).defaultBlockState();
-                    else s = Blocks.AIR.defaultBlockState();
-                    set(level, box, dx, dy, dz, s);
-                }
-            }
-            for (int i = 0; i < 7; i++) set(level, box, -4 + rnd.nextInt(9), 0, -4 + rnd.nextInt(9), Reg.TRAP_RUNE.get().defaultBlockState());
-            BlockPos spawner = center.above();
-            if (box.isInside(spawner)) {
-                level.setBlock(spawner, Blocks.SPAWNER.defaultBlockState(), 2);
-                if (level.getBlockEntity(spawner) instanceof SpawnerBlockEntity sp) sp.setEntityId(Reg.WHISPERER.get(), random);
-            }
-            chest(level, box, random, -4, 1, 4, false);
-            chest(level, box, random, 4, 1, -4, false);
-            for (int[] c : new int[][]{{-5, -5}, {5, 5}, {-5, 5}, {5, -5}}) set(level, box, c[0], 1, c[1], Blocks.SOUL_LANTERN.defaultBlockState());
-            for (int i = 0; i < 6; i++) set(level, box, -5 + rnd.nextInt(11), 4, -5 + rnd.nextInt(11), Blocks.COBWEB.defaultBlockState());
-            set(level, box, 0, 1, -5, Blocks.SKELETON_SKULL.defaultBlockState());
-            set(level, box, -5, 1, 0, Blocks.CANDLE.defaultBlockState());
-            set(level, box, 5, 1, 0, Blocks.CANDLE.defaultBlockState());
-        }
     }
 
     // ---------- Узловой камень: сердце Каменного круга ----------

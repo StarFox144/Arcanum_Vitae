@@ -9,7 +9,7 @@
 EASE = {"q": "easeInQuad", "o": "easeOutQuad", "b": "easeOutBack", "c": "easeInCubic", "l": "linear"}
 ONE = (1, 1, 1)
 # у кого есть выход на арену (BossStage.ARISE)
-ARISE = {"hive_queen", "threshold_guardian", "mother_of_slime", "slime_daughter_caustic", "slime_daughter_mire", "slime_daughter_brood",
+ARISE = {"hive_queen", "mad_mage", "threshold_guardian", "mother_of_slime", "slime_daughter_caustic", "slime_daughter_mire", "slime_daughter_brood",
          "choir_silencer", "choir_herald", "choir_healer", "world_weaver"}
 
 

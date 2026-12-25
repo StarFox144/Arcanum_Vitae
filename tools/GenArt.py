@@ -9557,6 +9557,7 @@ def mobs():
     scale(2)
     hive_queen()
     hive_guard()
+    mad_mage()
 
 
 # ---------- Детали к моделям устройств (веха «Арт», п. 4.38: объёмнее и детальнее) ----------
@@ -15796,6 +15797,240 @@ def hive_blocks():
                 c = horn[int(max(1, min(5, round(4.2 - 0.8 * q))))]
                 img[5 + y, x] = ((c >> 16) & 255, (c >> 8) & 255, c & 255, 255)
     save_raw(img, "entity/hive_sting")
+
+
+# ---------- Безумный маг (п. 4.140) ----------
+INKROBE = [0x100A1A, 0x1E1232, 0x311E4C, 0x452C68, 0x5C3E86, 0x7856A4, 0x9A7AC4]          # выцветшая чернильная мантия
+LINING_OLD = [0x2A0F10, 0x4A1A1A, 0x6A2826, 0x883A32, 0xA45242, 0xBC7058, 0xD49478]             # подклад
+WILDHAIR = [0x6E6C7C, 0x8E8C9C, 0xAEACBA, 0xCAC8D4, 0xE0DEE8, 0xF0EFF6, 0xFFFFFF]
+PALLID = [0x6A5850, 0x8A7468, 0xA88E80, 0xC4AA9A, 0xD8C2B2, 0xE8D6C8, 0xF6EAE0]
+OLDGOLD = [0x2E2010, 0x4E3A1C, 0x745A2C, 0x9A7C40, 0xBC9C58, 0xDABE7C]
+MADPAGE = [0x8C7650, 0xB09A6C, 0xCDB98A, 0xE2D2A8, 0xF0E4C2, 0xFAF2DA, 0xFFFBEE]
+
+
+def mage_skin(glow=0xB07CFF):
+    ink = 0x1C1230
+    sunken = mix(PALLID[2], 0x6A4A78, 0.45)
+    def face_marks(X, Y, Z):
+        ax = np.abs(X)
+        return [((Z < -1.6) & (np.hypot((ax - 1.2) / 0.98, (Y - 28.2) / 0.86) < 1), mix(PALLID[3], sunken, 0.62), 0),      # запавшие глазницы
+                ((Z < -0.8) & (np.hypot((ax - 2.35) / 0.62, (Y - 26.6) / 0.95) < 1), mix(PALLID[3], sunken, 0.45), 0)]     # впалые щёки
+    def spill(X, Y, Z):
+        """Чернила на подоле и груди: редкие кляксы."""
+        out = []
+        for cx, cy, r, front in ((-2.6, 7.2, 0.95, 1), (3.1, 9.6, 0.7, 1), (1.4, 5.6, 0.6, 1), (-3.4, 10.4, 0.6, 0), (2.0, 6.6, 1.0, 0)):
+            side_ = Z < 0 if front else Z > 0
+            out.append((side_ & (np.hypot(X - cx, (Y - cy) / 1.15) < r), mix(INKROBE[1], INKROBE[2], 0.35), 0))
+        return out
+    def scrawl(X, Y, Z):
+        """Наброски безумца на листах: пятно-рисунок и пара обрывков строк — не сплошной текст."""
+        u, v = np.mod(X * 1.7 + Z * 1.9, 4.1) - 2.05, np.mod(Y * 1.0 + 0.35 * X, 4.6) - 2.3
+        blot = np.abs(np.hypot(u, v * 1.1) - 0.95) < 0.2
+        word = (np.abs(v - 1.7) < 0.17) & (np.abs(u) < 1.15) & (np.sin(u * 7.0 + Y) > -0.35)
+        return [(blot, mix(MADPAGE[2], MADPAGE[1], 0.4), 0), (word, MADPAGE[2], 0)]
+    inky = lambda X, Y, Z: [((Y < 8.35 + 0.2 * np.sin(X * 5)), ink, 0)]
+    return Skin({
+        "*": cloth3d(INKROBE, 2.8, (0, 0), 9, 0.45, 2, 25, 0.8), "coat": cloth3d(INKROBE, 3.0, (0, 0), 9, 0.4, 3, 25, 0.8, seed=1.0),
+        "skirt": layered(cloth3d(INKROBE, 3.0, (0, 0), 11, 0.55, 2, 15, 0.9, seed=1.0), mark3d(spill)),
+        "rag": layered(cloth3d(INKROBE, 2.5, (0, 0), 11, 0.6, -2, 9, 1.1, seed=1.0), ragged3d(2)),
+        "under": layered(cloth3d(LINING_OLD, 2.4, (0, 0), 13, 0.5, 0, 6, 0.9, seed=2.0), ragged3d(2)),
+        "sleeve": cloth3d(INKROBE, 3.1, (5.8, 0), 6, 0.45, 8, 24, 0.8, seed=2.0), "cuff_in": cloth3d(LINING_OLD, 1.8, (5.9, 0), 6, 0.2, 8, 13, 0.3),
+        "cowl": cloth3d(INKROBE, 3.5, (0, 1.5), 10, 0.5, 18, 27, 0.7, seed=3.0), "cowl_in": cloth3d(LINING_OLD, 2.2, (0, 1.5), 10, 0.3, 20, 27, 0.4),
+        "trim": flat_metal(OLDGOLD, 2), "rope": flat_metal([0x3A2A18, 0x5A4428, 0x7C623C, 0x9E8252, 0xBCA26E, 0xD8C28E], 3),
+        "skin": layered(metal3d(PALLID, (0, 28.4, 0), (3.1, 4.8, 3.3), 2.6, 5.2, 0.2, 0.25), mark3d(face_marks)),
+        "nose": solid(mix(PALLID[4], 0xC07060, 0.22)), "nose_lo": solid(PALLID[2]), "neck": metal3d(PALLID, (0, 25, 0), (1.6, 2.6, 1.6), 1.8, 3.8, 0.2),
+        "hand": layered(metal3d(PALLID, (5.9, 11, 0), (1.3, 3.2, 1.3), 2.6, 4.8, 0.2), mark3d(inky)), "ankle": metal3d(PALLID, (1.6, 4, 0), (0.9, 3.0, 0.9), 2.2, 4.4, 0.2),
+        "slipper": metal3d(LINING_OLD, (1.6, -2.0, -0.4), (1.4, 2.0, 2.4), 1.2, 3.6, 0.3),
+        "hair": fur3d(WILDHAIR, 3.4, (0, 0.3), 14, 1.7, 0.8, 1.0, 23, 34, 0.7), "lock": metal3d(WILDHAIR, (0, 27.5, 1.2), (6.5, 7.5, 6.0), 2.4, 5.2, 0.2, 0.25),
+        "beard": fur3d(WILDHAIR, 3.7, (0, -2.4), 10, 2.0, 0.8, 4.0, 10, 28, 0.8),
+        "page": layered(flat_metal(MADPAGE, 4), mark3d(scrawl, faces=("front", "back", "left", "right"))), "page_edge": flat_metal(MADPAGE, 3), "sheet": flat_metal(MADPAGE, 5),
+        "cover": metal3d(WINE, (0, 0, 0), (40, 40, 40), 2.6, 3.4, 0.2), "clasp": flat_metal(OLDGOLD, 3), "wax": flat_metal([0x3A0A2A, 0x5E1440, 0x84205A, 0xA83274, 0xC84E90, 0xE07CB0], 3),
+        "seal": moon_gem_brush(glow, 0.7), "bottle": metal3d([0x120C22, 0x1E1638, 0x2C2250, 0x3E3270, 0x584A94, 0x8276BC], (3.9, 11.2, -1.8), (1.2, 1.4, 1.2), 1.8, 4.6, 0.6), "cork": flat_metal(HANDLE, 4),
+        "quill": flat_metal([0x2A2438, 0x403858, 0x5A5078, 0x786E9A, 0x9A90BC, 0xC0B8DC], 3), "shaft": solid(0xE8E0D0),
+        "wood": metal3d([0x17101A, 0x2A1E2C, 0x413040, 0x5A4456, 0x765C70, 0x96788E], (5.9, 12, -1.15), (1.6, 26, 1.6), 2.0, 4.4, 0.3),
+        "crystal": moon_gem_brush(glow, 0.62), "crystal_hi": moon_gem_brush(mix(glow, 0xFFFFFF, 0.45), 0.8), "vein": glow_fill(mix(glow, 0xFFFFFF, 0.55), 0xFFFFFF),
+        "metal": flat_metal(OLDGOLD, 3),
+        **eye_skin(glow, white=0xF4EEDC, lash=0x3A2A3C, brow=WILDHAIR[4], lower=mix(PALLID[2], 0x6A4A78, 0.5), glow=True, pupil=0x140A1E)})
+
+
+def smooth_chain(name, pts, r0, r1, role, n=5, floating=False):
+    """Прядь, ус, корень (п. 4.140): гладкая кривая через точки pts — прямые суживающиеся звенья-кости вдоль касательной,
+    в стыках шары. Бусины tube при изгибе вбок давали ступени-полоски (в игре верх граней светлее боков). Возвращает
+    кость name без поворота (её качает Sway), звенья — дети <name>s<k>."""
+    def at(t):                                                              # Катмулл—Ром
+        k = min(int(t), len(pts) - 2)
+        f, q = t - k, [pts[max(0, k - 1)], pts[k], pts[k + 1], pts[min(len(pts) - 1, k + 2)]]
+        return tuple(0.5 * (2 * b + (c - a) * f + (2 * a - 5 * b + 4 * c - d) * f * f + (3 * b - a - 3 * c + d) * f ** 3) for a, b, c, d in zip(*q))
+    line = [at(i * (len(pts) - 1) / n) for i in range(n + 1)]
+    kids = []
+    for k, (a, b) in enumerate(zip(line, line[1:])):
+        L = math.dist(a, b)
+        dx, dy, dz = ((q - p) / L for p, q in zip(a, b))
+        ra, rb = r0 + (r1 - r0) * k / n, r0 + (r1 - r0) * (k + 1) / n
+        x, y, z = a
+        st = [(y, x, z, ra, ra), (y + L * 0.5, x, z, (ra + rb) / 2 * 1.01, (ra + rb) / 2 * 1.01), (y + L, x, z, rb, rb)]
+        body = loft_rd(st, role) + (ball(x, y, z, ra * 1.03, role) if k and ra > 0.4 else [])
+        kids.append(GP(f"{name}s{k}", a, body, rot=(-math.degrees(math.asin(max(-1, min(1, dz)))), 0, math.degrees(math.atan2(dx, dy))), floating=floating))
+    return GP(name, pts[0], children=kids, floating=floating)
+
+
+def mage_parts():
+    """Безумный маг (п. 4.140): иссохший старик, что висит над своим пюпитром. Дикая грива назад и длинная раздвоенная
+    борода, запавшие глаза с тлеющей радужкой; откинутый капюшон, мантия книзу рвётся на лоскуты, из-под неё — босые
+    щиколотки и стоптанные туфли носками вниз. На плечах вместо пелерины — вырванные страницы внахлёст, пояс из верёвки
+    с чернильницей и свитком. В правой руке посох-корень с треснувшим кристаллом, у левого бока раскрытый гримуар,
+    вокруг кружат листы. card_0..2 — украденные печати (рендерер показывает только занятые)."""
+    # ---------- ноги: висят носками вниз ----------
+    d = -3.4
+    foot = loft_rd([(3.0 + d, -1.6, 0.0, 0.95, 1.0), (2.2 + d, -1.6, -0.15, 1.15, 1.35), (1.3 + d, -1.6, -0.5, 1.15, 1.7), (0.5 + d, -1.6, -0.9, 0.95, 1.4), (-0.1 + d, -1.6, -1.35, 0.6, 0.8)], "slipper")
+    foot += tube([(-1.6, 0.2 + d, -1.6), (-1.6, 0.1 + d, -2.3), (-1.6, 0.6 + d, -2.7)], 0.42, 0.26, "slipper", step=0.3, seed=2)       # загнутый носок
+    leg = GP("leg_r", (-1.6, 8.0, 0), loft_rd([(7.4, -1.6, 0, 0.95, 1.0), (2.6, -1.6, 0, 0.78, 0.85), (2.8 + d, -1.6, 0, 0.82, 0.9)], "ankle") + foot, rot=(12, 0, 3))
+    # ---------- стан ----------
+    trunk = loft_rd([(12.4, 0, 0, 3.6, 2.5), (14.6, 0, 0, 3.35, 2.3), (17.0, 0, 0.05, 3.7, 2.5), (19.8, 0, 0.15, 4.2, 2.7), (21.8, 0, 0.2, 4.0, 2.6), (23.4, 0, 0.1, 2.5, 2.1)], "coat")
+    ring = [(3.72 * math.sin(math.radians(a)), 13.5 + 0.18 * math.sin(math.radians(a * 4)), -2.64 * math.cos(math.radians(a))) for a in range(0, 361, 20)]
+    trunk += tube(ring, 0.38, 0.38, "rope", step=0.42, seed=3) + sphere(1.5, 13.4, -2.62, 0.62, "rope")
+    trunk += tube([(1.4, 13.2, -2.7), (1.1, 11.8, -3.1), (1.3, 10.2, -3.5)], 0.26, 0.3, "rope", step=0.3, seed=4) + sphere(1.3, 9.8, -3.55, 0.46, "rope")
+    trunk += tube([(1.7, 13.2, -2.7), (2.2, 12.2, -3.0), (2.3, 11.2, -3.3)], 0.26, 0.3, "rope", step=0.3, seed=5) + sphere(2.32, 10.8, -3.35, 0.42, "rope")
+    ink = GP("ink", (4.05, 13.3, -1.2), [gbox((3.95, 12.4, -1.75), (4.15, 13.5, -1.2), "rope")] + sphere(4.2, 11.0, -1.8, 1.05, "bottle")
+             + loft_rd([(11.9, 4.2, -1.8, 0.45, 0.45), (12.5, 4.2, -1.8, 0.5, 0.5)], "bottle") + loft_rd([(12.45, 4.2, -1.8, 0.4, 0.4), (12.95, 4.2, -1.8, 0.36, 0.36)], "cork"), floating=True)
+    scroll = GP("scroll", (-3.9, 13.4, -0.6), rod_z(-3.2, 2.2, -4.3, 12.2, 0.8, "sheet") + rod_z(-3.3, 2.3, -4.3, 12.2, 0.42, "page_edge") + rod_z(-0.9, 0.0, -4.3, 12.2, 0.9, "wax"), rot=(-16, 0, 0), floating=True)
+    # подол: колокол, ниже — девять лоскутов с острыми концами, под ними выцветший подклад
+    skirt = loft_rd([(4.8, 0, 0.3, 5.0, 4.4), (6.6, 0, 0.24, 4.85, 4.15), (8.8, 0, 0.14, 4.5, 3.7), (11.0, 0, 0.06, 4.05, 3.1), (13.0, 0, 0, 3.62, 2.52)], "skirt", sub=2)
+    skirt += arc_band(lambda a: 2.6 + 0.9 * math.sin(math.radians(a * 5 + 20)), 5.4, 4.7, 4.1, 0.3, 0, 360, 34, "under", th=0.35)
+    rags = []
+    for i in range(9):
+        a = i * 40 + (7 if i % 2 else -5)
+        ln = (5.6, 3.6, 5.0, 4.2, 6.2, 3.9, 6.0, 4.6, 3.4)[i]
+        w = 17 + (3 if i % 3 == 0 else 0)
+        tip_at = a + (-5, 6, -3, 7, 0, -6, 4, -4, 5)[i]
+        low = lambda q, tip_at=tip_at, ln=ln, w=w: 5.2 - ln * max(0.0, 1 - (abs(q - tip_at) / (w + 4)) ** 1.15)
+        rad = math.radians(a)
+        rags.append(GP(f"rag_{i}", (4.95 * math.sin(rad), 5.6, 0.3 - 4.35 * math.cos(rad)), arc_band(low, 6.0, 5.12, 4.52, 0.3, a - w, a + w, 8, "rag", th=0.4)))
+    skirt_bone = GP("skirt", (0, 12.8, 0), skirt, children=rags)
+    # ---------- капюшон откинут на спину, ворот стоит ----------
+    hood = loft_rd([(17.4, 0, 3.3, 1.5, 0.9), (18.8, 0, 3.75, 2.7, 1.55), (20.8, 0, 4.0, 3.5, 2.0), (22.8, 0, 3.7, 3.8, 2.1), (24.2, 0, 3.1, 3.5, 1.9), (25.0, 0, 2.7, 3.0, 1.5)], "cowl")
+    hood += loft_rd([(24.6, 0, 2.6, 2.7, 1.3), (25.3, 0, 2.5, 2.75, 1.25)], "cowl_in")
+    hood += arc_band(lambda a: 21.4 + 1.4 * abs(math.sin(math.radians(a / 2))), lambda a: 23.6 + 1.9 * abs(math.sin(math.radians(a / 2))), 3.9, 3.4, 0.5, 38, 322, 26, "cowl", th=0.9)
+    hood_bone = GP("hood", (0, 23.6, 1.6), hood)
+    # ---------- страницы на плечах: два ряда внахлёст ----------
+    sheets = []
+    for row, (n, y, r, tilt, ln) in enumerate(((9, 21.7, 1.12, 30, 4.4), (8, 23.2, 1.0, 44, 3.9))):
+        for i in range(n):
+            a = 42 + (276 / (n - 1)) * i + (4 if i % 2 else -3)
+            if 158 < a < 202 and row:
+                continue
+            rad = math.radians(a)
+            px, pz = 4.7 * r * math.sin(rad), 0.2 - 3.2 * r * math.cos(rad)
+            hw, cut = 1.45 + 0.12 * ((i * 5) % 3), 0.5 + 0.35 * ((i * 7) % 3) / 2
+            body = [gbox((px - hw, y - ln, pz - 0.09), (px + hw - cut, y, pz + 0.09), "page"), gbox((px + hw - cut - 0.02, y - ln + cut, pz - 0.085), (px + hw, y - 0.01, pz + 0.085), "page"),
+                    gbox((px - hw + 0.3, y - ln - 0.45, pz - 0.08), (px + hw * 0.35, y - ln + 0.02, pz + 0.08), "page")]
+            sheets.append(GP(f"page_{row}{i}", (px, y, pz), body, rot=(-tilt + 5 * (i % 2), -a, (-5, 4, 7, -3)[i % 4])))
+    # ---------- голова ----------
+    face = loft_rd([(24.6, 0, -0.7, 1.15, 1.3), (25.4, 0, -0.55, 1.9, 2.1), (26.6, 0, -0.2, 2.4, 2.7), (28.0, 0, 0.0, 2.75, 2.95), (29.6, 0, 0.1, 2.85, 3.0), (31.2, 0, 0.2, 2.75, 2.95),
+                    (32.4, 0, 0.32, 2.45, 2.65), (33.2, 0, 0.42, 1.95, 2.1), (33.7, 0, 0.5, 1.2, 1.35), (33.95, 0, 0.5, 0.6, 0.7)], "skin")
+    nose = loft_z([(-4.05, 26.6, 0.42, 0.45), (-3.6, 27.0, 0.52, 0.55), (-3.0, 27.7, 0.42, 0.55), (-2.6, 28.4, 0.32, 0.5)], "nose", k=0.03) + [gbox((-0.4, 26.1, -3.7), (0.4, 26.28, -2.8), "nose_lo")]
+    ears = [b for s in (-1, 1) for b in rod_x(s * 2.55, s * 3.05, 27.6, 0.35, 0.72, "nose_lo")]
+    mane = arc_band(lambda a: 24.0 + 1.6 * abs(math.cos(math.radians(a))) + 0.4 * math.sin(math.radians(a * 7)), lambda a: 31.0 + 0.9 * abs(math.sin(math.radians(a / 2))), 3.2, 3.45, 0.35, 70, 290, 24, "hair", th=0.8)
+    mane += arc_band(lambda a: 25.4 + 0.5 * math.sin(math.radians(a * 9)), 31.4, 3.65, 3.95, 0.45, 92, 268, 20, "hair", th=0.6)
+    locks = []
+    for i, (p, r0) in enumerate((([(-2.9, 30.4, 0.4), (-4.4, 31.2, 1.2), (-5.7, 30.6, 2.6), (-6.4, 29.0, 3.6)], 1.0),
+                                 ([(2.9, 30.6, 0.5), (4.5, 31.0, 1.3), (5.6, 30.0, 2.4), (6.0, 28.4, 3.0)], 0.95),
+                                 ([(-3.0, 28.4, 1.2), (-4.7, 28.3, 2.2), (-5.7, 26.8, 3.2), (-5.8, 24.9, 3.9)], 1.05),
+                                 ([(3.0, 28.4, 1.2), (4.8, 28.0, 2.0), (6.0, 26.6, 2.6), (6.5, 25.0, 3.2)], 1.05),
+                                 ([(-1.4, 31.0, 2.8), (-2.2, 31.8, 4.4), (-2.9, 30.8, 6.0), (-3.2, 28.8, 6.9)], 1.1),
+                                 ([(1.4, 31.0, 2.8), (2.0, 32.2, 4.0), (3.0, 31.8, 5.6), (3.6, 30.0, 6.6)], 1.05),
+                                 ([(0.0, 28.8, 3.4), (0.3, 28.6, 5.0), (0.0, 26.8, 6.2), (-0.4, 24.6, 6.6)], 1.2),
+                                 ([(-2.4, 26.6, 2.6), (-3.4, 25.6, 3.9), (-3.4, 23.8, 4.9), (-3.0, 22.0, 5.4)], 1.0),
+                                 ([(2.4, 26.6, 2.6), (3.2, 25.4, 4.0), (3.4, 23.6, 5.0), (3.4, 21.6, 5.3)], 1.0))):
+        locks.append(smooth_chain(f"hair_{i}", p, r0, 0.28, "lock"))
+    beard = loft_rd([(26.2, 0, -1.4, 2.35, 1.7), (24.8, 0, -1.95, 2.3, 1.75), (23.0, 0, -2.6, 2.05, 1.55), (21.0, 0, -3.1, 1.75, 1.3), (19.4, 0, -3.35, 1.5, 1.1)], "beard")
+    burn = arc_band(24.8, lambda a: 28.6 - 0.02 * abs(a - 62), 2.98, 3.08, 0.05, 44, 82, 6, "beard", th=0.6)
+    beard += burn + mirror_x(burn)
+    whisk = smooth_chain("whisk_r", [(-0.15, 26.05, -3.35), (-1.3, 25.9, -3.45), (-2.5, 24.9, -3.25), (-3.2, 23.4, -3.1), (-3.3, 21.8, -3.3)], 0.6, 0.16, "beard", n=5)
+    fork = [smooth_chain("fork_r", [(-0.6, 20.0, -3.35), (-1.05, 17.6, -3.6), (-1.35, 15.4, -3.75), (-1.0, 13.2, -4.1)], 1.0, 0.2, "beard", n=4),
+            smooth_chain("fork_l", [(0.6, 20.0, -3.35), (1.05, 18.0, -3.65), (1.2, 16.4, -3.95), (1.7, 14.6, -4.15)], 0.98, 0.2, "beard", n=4)]
+    beard_bone = GP("beard", (0, 25.8, -1.8), beard, children=[whisk, mirror_gp(whisk, "whisk_l"), GP("beard_tip", (0, 19.9, -3.3), children=fork)], floating=True)
+    kit = eye_pair((-1.2, 28.2, -2.92), 1.12, 1.0, iris=0.7, pupil=(0.4, 0.6), lash=0.24, flick=False, arch=0.06)
+    kit += brow_pair((-1.35, 29.35, -3.02), 1.75, h=0.55, tilt=6, arch=0.16)
+    tufts = [GP(f"tuft_{s}", (k * 2.0, 29.4, -2.9), tube([(k * 1.9, 29.4, -3.0), (k * 2.7, 30.0, -2.9), (k * 3.3, 30.3, -2.3)], 0.3, 0.12, "lock", step=0.24, seed=20)) for s, k in (("r", -1), ("l", 1))]
+    head = GP("head", (0, 24.8, 0), face + nose + ears + mane, children=locks + [beard_bone] + kit + tufts)
+    neck = GP("neck", (0, 23.8, 0.1), loft_rd([(22.8, 0, 0.1, 1.35, 1.4), (25.4, 0, 0, 1.25, 1.3)], "neck"), children=[head])
+
+    # ---------- руки ----------
+    def staff_bone():
+        sx, sz = -5.9, -1.2
+        pole = tube([(sx, -4.4, sz), (sx + 0.25, 1.0, sz + 0.15), (sx - 0.22, 7.0, sz), (sx + 0.1, 13.0, sz - 0.1), (sx - 0.2, 19.0, sz), (sx + 0.05, 25.6, sz)], 0.32, 0.56, "wood", step=0.42, seed=4)
+        pole += tube([(sx - 0.6, 14.6, sz), (sx, 16.0, sz - 0.65), (sx + 0.6, 17.4, sz), (sx, 18.8, sz + 0.65), (sx - 0.6, 20.2, sz), (sx, 21.6, sz - 0.65), (sx + 0.55, 23.0, sz)], 0.22, 0.24, "wood", step=0.3, seed=8)
+        pole += loft_rd([(8.7, sx - 0.1, sz, 0.62, 0.62), (12.4, sx, sz, 0.62, 0.62)], "rope")
+        pole += loft_rd([(24.6, sx, sz, 0.8, 0.8), (25.8, sx, sz, 1.35, 1.35), (26.6, sx, sz, 1.5, 1.5), (27.1, sx, sz, 1.1, 1.1)], "wood")            # узел-корневище
+        for k, (a, h, out) in enumerate(((20, 30.6, 1.0), (140, 29.0, 0.8), (255, 32.2, 1.15))):                                                      # корни-пальцы разной длины
+            c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
+            pole += tube([(sx + 1.0 * c, 26.4, sz + 1.0 * s), (sx + (1.7 + out) * c, 27.8, sz + (1.7 + out) * s), (sx + (1.6 + out) * c, h - 0.8, sz + (1.6 + out) * s), (sx + (1.1 + out) * c, h, sz + (1.1 + out) * s)], 0.42, 0.16, "wood", step=0.34, seed=40 + k)
+        gem = loft_rd([(26.6, sx, sz, 0.7, 0.7), (28.0, sx, sz, 1.35, 1.35), (30.2, sx, sz, 1.5, 1.5), (31.6, sx - 0.2, sz, 1.15, 1.15), (32.7, sx - 0.35, sz, 0.55, 0.55), (33.3, sx - 0.4, sz, 0.25, 0.25)], "crystal")
+        chips = [GP(f"chip_{k}", (sx + dx, y, sz + dz), loft_rd([(y - h, sx + dx, sz + dz, 0.12, 0.12), (y - h * 0.2, sx + dx, sz + dz, r, r), (y + h * 0.35, sx + dx, sz + dz, r * 0.85, r * 0.85), (y + h, sx + dx, sz + dz, 0.12, 0.12)], "crystal_hi"), rot=(0, 0, tilt), floating=True)
+                 for k, (dx, y, dz, r, h, tilt) in enumerate(((2.1, 32.8, -0.4, 0.46, 1.1, -24), (-1.9, 33.6, 0.9, 0.38, 0.9, 20), (0.7, 35.0, 0.3, 0.42, 1.0, 8)))]
+        return GP("staff", (sx, 10.6, sz), pole, children=[GP("gem", (sx, 29.6, sz), gem, children=chips, floating=True)])
+
+    def arm(staff):
+        x = -5.9
+        palm = loft_rd([(9.9, x, 0, 0.88, 0.75), (10.9, x, 0, 1.0, 0.85), (12.6, x, 0, 0.72, 0.7)], "hand")
+        if staff:
+            fingers = [gbox((-7.05, 9.6 + 0.62 * k, -1.62 + 0.03 * k), (-6.3, 10.12 + 0.62 * k, 0.5), "hand") for k in range(4)] + [gbox((-6.9, 9.62 + 0.62 * k, -1.78), (-5.5, 10.1 + 0.62 * k, -1.5), "hand") for k in range(4)]
+        else:                                                              # костлявая кисть: длинные пальцы веером
+            fingers = [b for k in range(4) for b in tube([(x - 0.72 + 0.48 * k, 10.1, -0.1), (x - 1.05 + 0.7 * k, 8.7, -0.35), (x - 0.98 + 0.66 * k, 7.5 + (0.35 if k in (0, 3) else 0.0), -1.0)], 0.27, 0.17, "hand", step=0.26, seed=60 + k)]
+        thumb = tube([(-5.3, 11.4, -0.5), (-4.9, 10.5, -1.05), (-5.1, 9.7, -1.45)], 0.3, 0.2, "hand", step=0.28, seed=1)
+        hand = GP("hand_r", (x, 12.4, 0), palm + fingers + thumb, children=[staff_bone()] if staff else [])
+        drop = arc_band(lambda a: 7.6 + 0.058 * abs(a - 185) + 0.3 * math.sin(math.radians(a * 8)), 13.0, 2.75, 3.05, 0.35, 88, 282, 16, "sleeve", th=0.4, cx=x)
+        cuff = GP("cuff_r", (x, 13.6, 0.6), drop)
+        fore = GP("forearm_r", (-5.8, 17.8, 0), loft_rd([(18.7, -5.7, 0, 1.6, 1.65), (16.6, -5.8, 0, 1.75, 1.8), (14.6, -5.85, 0.15, 2.2, 2.3), (13.0, x, 0.28, 2.7, 2.9), (12.2, x, 0.33, 2.85, 3.1)], "sleeve", sub=2)
+                  + loft_rd([(12.05, x, 0.33, 2.45, 2.7), (12.4, x, 0.33, 2.45, 2.7)], "cuff_in"), children=[hand, cuff])
+        return GP("arm_r", (-4.6, 22.4, 0.1), loft_rd([(23.4, -4.7, 0.1, 1.2, 1.25), (22.6, -4.95, 0.1, 1.65, 1.7), (20.6, -5.4, 0.05, 1.7, 1.75), (17.6, -5.72, 0, 1.6, 1.65)], "sleeve"), children=[fore])
+    arm_r, arm_l = arm(True), mirror_gp(arm(False), "arm_l")
+    torso = GP("torso", (0, 13.0, 0), trunk, children=[neck, skirt_bone, hood_bone, ink, scroll, arm_r, arm_l] + sheets)
+
+    # ---------- гримуар у левого бока: раскрыт к хозяину, листы дугой ----------
+    bx, by, bz = 9.6, 17.0, -4.6
+    def leaf_side(s):
+        out = [gbox(*(sorted_box((bx + s * 0.25, by - 3.0, bz + 0.55), (bx + s * 3.9, by + 3.0, bz + 0.95))), "cover")]
+        for i in range(7):
+            t0, t1 = i / 7, (i + 1) / 7
+            z = bz + 0.5 - 0.75 * math.sin(math.pi * min(1.0, (t0 + t1) / 2 * 1.1 + 0.1)) ** 0.7
+            out.append(gbox(*(sorted_box((bx + s * (0.1 + 3.5 * t0), by - 2.75 + 0.004 * i, z), (bx + s * (0.12 + 3.5 * t1), by + 2.75 - 0.004 * i, bz + 0.6))), "page"))
+        out += [gbox(*(sorted_box((bx + s * 3.3, by + v - 0.45, bz + 0.5), (bx + s * 4.0, by + v + 0.45, bz + 1.02))), "clasp") for v in (-2.65, 2.65)]
+        return out
+    book = GP("tome", (bx, by, bz + 0.8), loft_rd([(by - 3.1, bx, bz + 0.85, 0.5, 0.42), (by + 3.1, bx, bz + 0.85, 0.5, 0.42)], "cover")
+              + [gbox((bx + 0.5, by - 4.6, bz + 0.3), (bx + 0.95, by - 2.6, bz + 0.42), "wax")], rot=(-38, 24, 0), floating=True,
+              children=[GP("cover_a", (bx, by, bz + 0.8), leaf_side(-1), floating=True), GP("cover_b", (bx, by, bz + 0.8), leaf_side(1), floating=True), GP("riffle", (bx, by, bz + 0.3), [gbox((bx, by - 2.65, bz - 0.35), (bx + 3.3, by + 2.65, bz - 0.27), "page")], floating=True)])
+    # ---------- листы по кругу и украденные печати ----------
+    loose = []
+    for i, (a, y, r, rx, rz) in enumerate(((40, 10.5, 10.6, 24, 14), (128, 21.0, 11.4, -18, -20), (214, 14.5, 11.0, 30, 8), (302, 25.0, 10.4, -26, 18))):
+        px, pz = r * math.sin(math.radians(a)), -r * math.cos(math.radians(a))
+        loose.append(GP(f"loose_{i}", (px, y, pz), [gbox((px - 1.4, y - 1.9, pz - 0.07), (px + 1.0, y + 1.9, pz + 0.07), "page"), gbox((px + 0.98, y - 1.5, pz - 0.065), (px + 1.4, y + 1.89, pz + 0.065), "page")], rot=(rx, -a, rz), floating=True))
+    cards = []
+    for i, (cx, cy, cz, tilt) in enumerate(((-8.6, 33.2, 4.6, 16), (0.0, 40.2, 4.0, 0), (8.6, 33.2, 4.6, -16))):
+        c = [gbox((cx - 2.0, cy - 2.6, cz - 0.16), (cx + 2.0, cy + 2.6, cz + 0.16), "sheet"), gbox((cx - 1.6, cy - 2.95, cz - 0.15), (cx + 1.6, cy + 2.95, cz + 0.15), "sheet"),
+             gbox((cx - 2.25, cy - 2.2, cz - 0.1), (cx + 2.25, cy + 2.2, cz + 0.1), "clasp")]
+        drop = strips_y(cy - 1.15, cy + 2.05, 0.2, lambda y, cy=cy: 1.15 * math.sqrt(max(0.0, 1 - ((y - cy + 0.05) / 1.12) ** 2)) if y < cy + 0.35 else max(0.0, 1.08 * (1 - (y - cy - 0.3) / 1.8)), 0.4, "seal")
+        c += [gbox((x0 + cx, y0, z0 + cz), (x1 + cx, y1, z1 + cz), q) for (x0, y0, z0), (x1, y1, z1), q, *_ in drop]
+        c += rod_z(cz - 0.36, cz + 0.36, cx + 0.85, cy - 2.05, 0.72, "wax")
+        cards.append(GP(f"card_{i}", (cx, cy, cz), c, rot=(0, 0, tilt), floating=True))
+    return [GP("root", (0, 0, 0), children=[torso, GP("legs", (0, 8.0, 0), children=side(leg)), GP("shelf", (bx, by, bz + 0.8), children=[book], floating=True), GP("orbit", (0, 0, 0), children=loose), GP("cards", (0, 24, 2), children=cards)])]
+
+
+def sorted_box(a, b):
+    return tuple(min(p, q) for p, q in zip(a, b)), tuple(max(p, q) for p, q in zip(a, b))
+
+
+def mirror_side(gp):
+    """Зеркальная копия всей модели: стороны меняются именами (двойник из зеркала держит посох в левой руке)."""
+    name = gp.name[:-1] + {"r": "l", "l": "r"}[gp.name[-1]] if gp.name[-2:] in ("_r", "_l") else gp.name
+    return GP(name, (-gp.pivot[0], gp.pivot[1], gp.pivot[2]), mirror_x(gp.boxes), [mirror_side(c) for c in gp.children],
+              rot=(gp.rot[0], -gp.rot[1], -gp.rot[2]), floating=gp.floating)
+
+
+def mad_mage():
+    entity_model("mad_mage", [p.epart() for p in mage_parts()], {"mad_mage": mage_skin()}, 512, 512)
+    entity_model("mage_double", [mirror_side(p).epart() for p in mage_parts()], {"mage_double": mage_skin()}, 512, 512)
 
 
 def hive_queen():

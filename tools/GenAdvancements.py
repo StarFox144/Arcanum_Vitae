@@ -129,6 +129,8 @@ add("honey_forest", "root", "honey_bell", place("biomes", "honey_forest"), ("П�
     ("Smells Like Honey", "Find the honey forest"))
 add("hive_queen", "honey_forest", "swarm_scepter", code(), ("Да здравствует королева", "Победите Королеву Улья"),
     ("Long Live the Queen", "Defeat the Hive Queen"), "goal", xp=50)
+add("mad_mage", "root", "madman_grimoire", code(), ("Последняя страница", "Победите Безумного мага в его Склепе"),
+    ("The Last Page", "Defeat the Mad Mage in his Crypt"), "goal", xp=50)
 add("tame", "root", "bond_charm", code(), ("Друг человека", "Приручите фамильяра"), ("A Mage's Best Friend", "Tame a familiar"))
 add("all_beasts", "tame", "bond_charm_filled", code(*BEASTS), ("Ковчег", "Приручите всех пятерых: рысь, мотылька, цаплю, оленя и ската"),
     ("The Ark", "Tame all five: lynx, moth, heron, stag and ray"), "goal", xp=50)

@@ -1,0 +1,23 @@
+{
+  "parent": "arcanum:root",
+  "display": {
+    "icon": {
+      "id": "arcanum:madman_grimoire"
+    },
+    "title": {
+      "translate": "advancements.arcanum.mad_mage.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.mad_mage.description"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "rewards": {
+    "experience": 50
+  }
+}

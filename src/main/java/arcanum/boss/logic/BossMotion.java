@@ -13,10 +13,10 @@ public final class BossMotion {
 
     /** Сколько тиков длится гибель; ключ — имя в анимациях (у трёх дочерей и трёх голосов оно общее). */
     public static final Map<String, Integer> DEATH = Map.of("threshold_guardian", 74, "threshold_sentinel", 32, "mother_of_slime", 68,
-            "slime_daughter", 42, "choir_singer", 48, "world_weaver", 86, "hive_queen", 80);
+            "slime_daughter", 42, "choir_singer", 48, "world_weaver", 86, "hive_queen", 80, "mad_mage", 72);
     /** Сколько тиков длится появление. Привратники появляются сразу. */
     public static final Map<String, Integer> ARISE = Map.of("threshold_guardian", 66, "mother_of_slime", 60, "slime_daughter", 36,
-            "choir_singer", 44, "world_weaver", 70, "hive_queen", 66);
+            "choir_singer", 44, "world_weaver", 70, "hive_queen", 66, "mad_mage", 58);
     /** Переход контроллера к первому кадру гибели (см. BossAnims.register). */
     public static final int BLEND = 5;
 
@@ -25,7 +25,7 @@ public final class BossMotion {
      * в файле своей модели. Контроллеры тогда не зависят от вида дочери (вид приходит с данными сущности позже).
      */
     public static final Map<String, String> ANIM_PREFIX = Map.ofEntries(Map.entry("slime_daughter_caustic", "slime_daughter"),
-            Map.entry("slime_daughter_mire", "slime_daughter"), Map.entry("slime_daughter_brood", "slime_daughter"),
+            Map.entry("mage_double", "mad_mage"), Map.entry("slime_daughter_mire", "slime_daughter"), Map.entry("slime_daughter_brood", "slime_daughter"),
             Map.entry("choir_silencer", "choir_singer"), Map.entry("choir_herald", "choir_singer"), Map.entry("choir_healer", "choir_singer"),
             Map.entry("golem_straw", "golem"), Map.entry("golem_clay", "golem"), Map.entry("golem_wood", "golem"), Map.entry("golem_stone", "golem"),
             Map.entry("golem_iron", "golem"), Map.entry("golem_starsilver", "golem"), Map.entry("golem_ether_steel", "golem"));
@@ -77,14 +77,22 @@ public final class BossMotion {
             new Part("hood_back", 0.45, 0.4, 16, 0.2), new Part("hair_\\d+", 0.42, 0.34, 30, 0.6), new Part("hairtip_\\d+", 0.38, 0.3, 36, 0.3),
             new Part("banner", 0.42, 0.26, 46, 0.9), new Part("wing2?_[rl]", 0.42, 0.5, 9, 0), new Part("wingtip_[rl]", 0.36, 0.42, 16, 0));
     /** Мягкие части по модели. */
-    public static final Map<String, List<Part>> PARTS = Map.of(
+    public static final Map<String, List<Part>> PARTS = with(List.of("mad_mage", "mage_double"), List.of(
+                    new Part("skirt", 0.5, 0.45, 9, 0), new Part("rag_\\d+", 0.38, 0.32, 26, 0.15), new Part("beard|beard_tip", 0.42, 0.34, 22, 0.5),
+                    new Part("hair_\\d+", 0.42, 0.34, 26, 0.35), new Part("hood", 0.45, 0.4, 14, 0.2), new Part("cuff_[rl]", 0.46, 0.34, 20, 0.4)), Map.of(
             "mother_of_slime", MAIDEN, "slime_daughter_caustic", MAIDEN, "slime_daughter_mire", MAIDEN, "slime_daughter_brood", MAIDEN,
             "choir_silencer", VOICE, "choir_herald", VOICE, "choir_healer", VOICE,
             "world_weaver", List.of(new Part("skirt", 0.5, 0.45, 8, 0), new Part("hem_\\d+", 0.4, 0.34, 18, 0.1), new Part("strand_\\d+", 0.36, 0.36, 17, 0.4, 0.92),
                     new Part("strandtip_\\d+", 0.34, 0.34, 22, 0.3, 0.92), new Part("sash_tail", 0.42, 0.32, 34, 0.7), new Part("loom", 0.6, 0.35, 5, 0)),
             "threshold_guardian", List.of(new Part("chain_[rl]", 0.42, 0.2, 50, 0.92), new Part("pcrys_[abc]_[rl]", 1.0, 0.25, 4, 0)),
             "hive_queen", List.of(new Part("abd1", 0.5, 0.42, 9, 0), new Part("abd2", 0.42, 0.38, 13, 0), new Part("abd3", 0.38, 0.34, 17, 0),
-                    new Part("antenna2_[rl]", 0.55, 0.24, 20, 0), new Part("collar", 0.7, 0.4, 6, 0)));
+                    new Part("antenna2_[rl]", 0.55, 0.24, 20, 0), new Part("collar", 0.7, 0.4, 6, 0))));
+
+    private static Map<String, List<Part>> with(List<String> models, List<Part> parts, Map<String, List<Part>> rest) {
+        Map<String, List<Part>> all = new java.util.HashMap<>(rest);
+        for (String m : models) all.put(m, parts);
+        return Map.copyOf(all);
+    }
 
     public static Part part(String model, String bone) {
         for (Part p : PARTS.getOrDefault(model, List.of())) if (p.bones().matcher(bone).matches()) return p;

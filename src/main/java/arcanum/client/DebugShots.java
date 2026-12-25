@@ -97,6 +97,10 @@ public final class DebugShots {
             if (ticks >= 60) DebugMilestones.tick(mc, ticks - 60);
             return;
         }
+        if (SCREEN.equals("mage")) {
+            if (ticks >= 60) DebugMage.tick(mc, ticks - 60);
+            return;
+        }
         if (SCREEN.equals("hive")) {
             if (ticks >= 60) DebugHive.tick(mc, ticks - 60);
             return;
@@ -1960,12 +1964,13 @@ public final class DebugShots {
                 case HUT -> arcanum.core.Reg.CRUCIBLE.get();
                 case CIRCLE -> arcanum.core.Reg.NODE_STONE.get();
                 case OBSERVATORY -> net.minecraft.world.level.block.Blocks.LIGHTNING_ROD;
-                case CRYPT -> net.minecraft.world.level.block.Blocks.SPAWNER;
+                case CRYPT -> arcanum.core.Reg.MAD_LECTERN.get();
                 case GATE -> arcanum.core.Reg.GATE.get();
             };
             net.minecraft.core.BlockPos hit = null;
-            for (var p : net.minecraft.core.BlockPos.betweenClosed(placeAt.getX() - 8, level.getMinBuildHeight(), placeAt.getZ() - 8,
-                    placeAt.getX() + 8, level.getMaxBuildHeight() - 1, placeAt.getZ() + 8)) {
+            int far = kind == arcanum.world.PlacesOfPower.Kind.CRYPT ? 48 : 8; // зал Склепа — в стороне от входа
+            for (var p : net.minecraft.core.BlockPos.betweenClosed(placeAt.getX() - far, level.getMinBuildHeight(), placeAt.getZ() - far,
+                    placeAt.getX() + far, level.getMaxBuildHeight() - 1, placeAt.getZ() + far)) {
                 if (level.getBlockState(p).is(key)) {
                     hit = p.immutable();
                     break;

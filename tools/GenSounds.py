@@ -475,6 +475,82 @@ def hive_music():
     return normalize(out, 0.6)
 
 
+def mage_music():
+    """Тема Безумного мага (п. 4.140): вальс на 3/4, ре минор с пониженной второй ступенью. Расстроенная шарманка-орган
+    ведёт хромоногий мотив, бас и щипки — «ум-па-па», третья часть быстрее дышит и сбивается на лишнюю долю."""
+    q = 60 / 148
+    bar, bars = q * 3, 96
+    dur = bar * bars
+    n = int(dur * SR)
+    out = np.zeros((n, 2))
+    rng = np.random.default_rng(4140)
+    k = kick(int(0.45 * SR), 0.7)
+    cache = {}
+
+    def put(x, at, amp, pan=0.5):
+        a = int(at * SR)
+        end = min(n, a + len(x))
+        if a >= 0 and end > a:
+            out[a:end, 0] += x[:end - a] * amp * (1 - pan) * 2
+            out[a:end, 1] += x[:end - a] * amp * pan * 2
+
+    def pipe(note, length, bright=6):
+        """Труба шарманки: нечётные гармоники, лёгкая расстройка и дрожь мехов."""
+        key = (note, round(length, 3), bright)
+        if key not in cache:
+            m = int(length * SR)
+            t = np.arange(m) / SR
+            f = midi(note)
+            ph = 2 * np.pi * f * t + 0.35 * np.sin(2 * np.pi * 5.1 * t)
+            x = sum(np.sin(ph * h) / h ** 1.6 for h in range(1, bright + 1)) + 0.5 * sum(np.sin(ph * 1.007 * h) / h ** 1.6 for h in range(1, bright, 2))
+            cache[key] = x * smooth_env(m, int(0.02 * SR), int(0.06 * SR))
+        return cache[key]
+
+    def pick(note):
+        if note not in cache:
+            cache[note] = pluck(midi(note), 0.9, rng, 0.7, 0.32)
+        return cache[note]
+    # ре минор — ми-бемоль — ре минор — ля: чужая вторая ступень и делает вальс кривым
+    prog = [(38, (57, 62, 65)), (39, (58, 63, 67)), (38, (57, 62, 65)), (33, (57, 61, 64)), (43, (58, 62, 67)), (39, (58, 63, 67)), (33, (55, 61, 64)), (38, (57, 62, 65))]
+    # мотив: доля в такте, длина, нота
+    tune_a = [[(0, 2, 74), (2, 1, 77)], [(0, 1.5, 75), (1.5, 0.5, 74), (2, 1, 70)], [(0, 1, 69), (1, 1, 74), (2, 1, 73)], [(0, 3, 69)],
+              [(0, 1, 70), (1, 1, 74), (2, 1, 79)], [(0, 1.5, 78), (1.5, 0.5, 79), (2, 1, 75)], [(0, 1, 73), (1, 1, 76), (2, 1, 73)], [(0, 2.5, 74)]]
+    tune_b = [[(0, 0.5, 74), (0.5, 0.5, 77), (1, 0.5, 81), (1.5, 0.5, 77), (2, 1, 74)], [(0, 0.5, 75), (0.5, 0.5, 79), (1, 0.5, 82), (1.5, 0.5, 79), (2, 1, 75)],
+              [(0, 1, 81), (1, 0.5, 80), (1.5, 0.5, 81), (2, 1, 77)], [(0, 1, 76), (1, 1, 73), (2, 1, 69)],
+              [(0, 0.5, 70), (0.5, 0.5, 74), (1, 0.5, 79), (1.5, 0.5, 74), (2, 1, 70)], [(0, 1.5, 75), (1.5, 1.5, 78)], [(0, 1, 76), (1, 0.5, 79), (1.5, 0.5, 76), (2, 1, 73)], [(0, 2.5, 74)]]
+    for b in range(bars):
+        sect, t0 = b // 24 % 4, b * bar                              # 0 — тема, 1 — с ударными, 2 — тихая середина, 3 — полный ход
+        root, notes = prog[b % 8]
+        put(pipe(root, q * (2.6 if sect == 2 else 0.95), 5), t0, 0.15 if sect != 2 else 0.1)
+        if sect != 2 and b % 8 in (3, 7):
+            put(pipe(root + 7, q * 0.9, 5), t0 + 2 * q, 0.10)
+        for i in (1, 2):                                             # «па-па»
+            at = t0 + i * q + (0.05 if b % 4 == 2 and i == 2 else 0)  # хромает
+            for j, m in enumerate(notes):
+                put(pick(m), at + 0.012 * j, 0.10 if sect != 2 else 0.06, 0.3 + 0.2 * j)
+        if sect in (1, 3):
+            put(k, t0, 0.8)
+            put(snare(int(0.2 * SR), 0.2, rng), t0 + q, 0.7, 0.6)
+            put(snare(int(0.2 * SR), 0.16, rng), t0 + 2 * q, 0.7, 0.6)
+            if b % 8 == 7:
+                for i in range(3):
+                    put(k, t0 + (1.5 + 0.5 * i) * q, 0.5 + 0.1 * i)
+        line = (tune_b if sect == 3 or sect == 1 and b % 16 >= 8 else tune_a)[b % 8]
+        for at, length, m in line:
+            if sect == 2:
+                put(fm_bell(midi(m), 2.0, 1.3, 2.0, 0.8), t0 + at * q, 0.075, 0.62)
+            else:
+                put(pipe(m, length * q * 0.96, 7), t0 + at * q, 0.062 if sect != 3 else 0.075, 0.44)
+                if sect == 3:
+                    put(pipe(m - 12, length * q * 0.96, 4), t0 + at * q, 0.05, 0.58)
+        if b % 4 == 0:
+            chord(out, [x - 12 for x in notes], t0, bar * 4 + 0.4, 0.10 if sect != 2 else 0.17, 4300 + b)
+    for side in (0, 1):
+        out[:, side] = reverb(out[:, side], 2.2, 0.24, 4150 + side)
+    out *= smooth_env(n, int(0.02 * SR), int(0.8 * SR))[:, None]
+    return normalize(out, 0.6)
+
+
 # ---------- Звуки мобов (моно: позиционные звуки Minecraft должны быть моно) ----------
 
 
@@ -895,12 +971,12 @@ def finish(x, peak=0.8, verb=0.25, seed=1, room=0.6):
 # Потолки, дБА в самом громком месте: вся громкость, полоса 2–6,5 кГц, шипение выше 6,5 кГц, отдельный свист; пик ВЧ-щелчка
 CEILING = {"quiet": (-24, -34, -44, -37, 0.05), "calm": (-19.5, -29, -40, -32, 0.08),
            "fight": (-16.5, -25, -36, -28, 0.14), "big": (-13.5, -23, -34, -26, 0.18)}
-QUIET = (".step", ".wade", ".hum", ".drip", ".bubble", ".graze", ".sniff", ".climb", ".doze", ".smoke", ".sleep", ".lick", ".purr", "ui.",
+QUIET = (".step", ".wade", ".hum", ".drip", "lectern.whisper", ".bubble", ".graze", ".sniff", ".climb", ".doze", ".smoke", ".sleep", ".lick", ".purr", "ui.",
          "weave.place", "corruption.spread", "mirror.turn", "weapon.")
 CALM = (".ambient", ".content", ".yes", ".no", ".page", ".buzz", "familiar.", "monocle", "warp.", "whisperer.whisper", "tumor.pulse", ".takeoff",
         ".fish", ".bless", ".shear", "research.", "weave.", ".veil", ".snort", ".charge", "elixir", "staff.", ".rune", ".travel", "fx.impact",
         "crucible", "flask.throw")
-BIG = (".arise", "threshold_guardian.death", "mother_of_slime.death", "world_weaver.death", "hive_queen.death", "fx.boss_death", ".roar", "fx.slam", ".wail",
+BIG = (".arise", "threshold_guardian.death", "mother_of_slime.death", "world_weaver.death", "hive_queen.death", "mad_mage.death", "fx.boss_death", ".roar", "fx.slam", ".wail",
        ".collapse", "tower_heart.wake", "corruption.breach", ".storm", ".gale")
 
 
@@ -3716,6 +3792,217 @@ def s_tome_death(rng):
     return finish(mix(*parts), 0.75, 0.25, room=1.0)
 
 
+# ---------- Безумный маг (п. 4.140): старческая хрипотца с лёгким смешком, шелест страниц, стекло и орган в глубине ----------
+
+def mage_voice(dur, rng, f0, vowels, env=None, breath=0.22, growl=0.15, jitter=0.02):
+    """Старый голос: дыхание в связках, дрожь; второй голос чуть позже и ниже — он говорит сам с собой."""
+    a = voice(dur, rng, f0, vowels, size=1.06, oq=0.5, jitter=jitter, shimmer=0.13, growl=growl, breath=breath, nasal=0.35, env=env, vib=(5.8, 0.018))
+    b = voice(dur, rng, [(t, v * 0.5) for t, v in f0], vowels, size=1.25, oq=0.5, jitter=0.02, growl=0.3, breath=0.3, env=env)
+    return mix((a, 0, 1.0), (b, 0.045, 0.28))
+
+
+def giggle(rng, base, count, step=0.13, fall=0.94):
+    """Смешок: короткие «хе» друг за другом, каждый чуть ниже."""
+    parts, at = [], 0.0
+    for i in range(count):
+        d = rng.uniform(0.09, 0.125)
+        f = base * fall ** i * rng.uniform(0.96, 1.05)
+        parts.append((mage_voice(d, rng, [(0, f * 1.12), (0.4, f), (1, f * 0.82)], [(0, "e"), (1, "a")], env=[(0, 0), (0.15, 1), (1, 0)], breath=0.4), at, 0.95 - 0.05 * i))
+        at += step * rng.uniform(0.86, 1.2)
+    return mix(*parts)
+
+
+def drone(dur, rng, notes, bright=5, env=((0, 0), (0.3, 1), (0.7, 0.9), (1, 0))):
+    """Глухой орган: чистые гармоники с медленным биением."""
+    t = tl(dur)
+    out = np.zeros_like(t)
+    for m in notes:
+        for det in (0.997, 1.0, 1.004):
+            for h in range(1, bright + 1):
+                out += np.sin(2 * np.pi * midi(m) * det * h * t + rng.random() * 6) / h ** 1.5
+    return normalize(out, 1) * curve(len(t), list(env))
+
+
+@sfx("entity.mad_mage.ambient", 4)
+def s_mage_ambient(rng):
+    """Бормочет себе под нос и иногда хихикает."""
+    base = rng.uniform(112, 128)
+    talk = mutter(rng, (base, base * 1.35, base * 0.9), int(rng.integers(4, 7)), size=1.08, gap=0.02)
+    return finish(mix((talk, 0, 0.8), (giggle(rng, base * 1.5, int(rng.integers(2, 4))), len(talk) / SR + 0.05, 0.6)), 0.55, 0.35, room=1.6)
+
+
+@sfx("entity.mad_mage.hurt", 3)
+def s_mage_hurt(rng):
+    x = mage_voice(0.38, rng, [(0, 190), (0.2, rng.uniform(250, 285)), (1, 140)], [(0, "e"), (0.4, "a"), (1, "o")], env=[(0, 0), (0.06, 1), (0.6, 0.6), (1, 0)], breath=0.4)
+    return finish(mix((x, 0, 0.95), (pages(0.25, rng, 26), 0.02, 0.4)), 0.72, 0.25, room=1.2)
+
+
+@sfx("entity.mad_mage.death")
+def s_mage_death(rng):
+    """Самоцвет посоха лопается, листы кружат вихрем, крик уходит в книгу — и она захлопывается."""
+    cry = mage_voice(1.5, rng, [(0, 210), (0.2, 320), (0.6, 260), (1, 90)], [(0, "a"), (0.5, "o"), (1, "u")], env=[(0, 0), (0.08, 1), (0.6, 0.8), (1, 0)], breath=0.4, growl=0.3)
+    storm = pages(2.1, rng, 34) * 1.0
+    storm = storm * curve(len(storm), [(0, 0.3), (0.7, 1), (0.95, 1), (1, 0)])
+    parts = [(shatter(0.9, rng, 18, 500, 2400), 0.45, 0.8), (cry, 0.55, 0.85), (storm, 0.6, 0.7), (whoosh(1.2, rng, 260, 1500, 0.9, ((0, 0), (0.9, 1), (1, 0))), 1.5, 0.45),
+             (cover(rng, 110), 2.7, 1.3), (thud(0.7, 90, 34), 2.7, 1.0), (drone(1.4, rng, (38, 45), 4, ((0, 0), (0.1, 1), (1, 0))), 2.72, 0.4), (cover(rng, 130), 3.05, 0.5)]
+    return finish(mix(*parts), 0.92, 0.4, room=2.2)
+
+
+@sfx("entity.mad_mage.arise")
+def s_mage_arise(rng):
+    """Гримуар стучит изнутри, распахивается, страницы вздымаются столбом, из них — смех."""
+    parts = [(cover(rng, 120), t, a) for t, a in ((0.05, 0.6), (0.28, 0.8), (0.6, 1.2))]
+    parts += [(pages(1.5, rng, 30), 0.62, 0.8), (whoosh(1.1, rng, 240, 1300, 0.9), 0.65, 0.4), (drone(2.6, rng, (38, 45, 50, 53), 5), 0.3, 0.45),
+              (giggle(rng, 215, 7, 0.15, 0.96), 1.75, 1.0)]
+    return finish(mix(*parts), 0.9, 0.45, room=2.4)
+
+
+@sfx("entity.mad_mage.laugh", 2)
+def s_mage_laugh(rng):
+    n = int(rng.integers(6, 9))
+    return finish(mix((giggle(rng, rng.uniform(205, 235), n, 0.14, 0.955), 0, 1.0), (drone(1.6, rng, (45, 52), 3), 0, 0.2)), 0.8, 0.45, room=2.2)
+
+
+@sfx("entity.mad_mage.pages", 2)
+def s_mage_pages(rng):
+    """Листы срываются с книги веером."""
+    return finish(mix((whoosh(0.5, rng, 500, 1700, 0.9), 0, 0.6), (pages(0.5, rng, 40), 0.03, 0.9), (whoosh(0.35, rng, 1500, 700, 0.7), 0.2, 0.35)), 0.72, 0.25, room=1.4)
+
+
+@sfx("entity.mad_mage.page_hit", 3)
+def s_mage_page_hit(rng):
+    """Лист режет: сухой чиркающий удар."""
+    n = int(0.14 * SR)
+    cut = normalize(band(noise(n, rng), 900, 4200), 1) * curve(n, [(0, 0), (0.05, 1), (0.3, 0.35), (1, 0)])
+    return finish(mix((cut, 0, 0.7), (thud(0.14, 190, 90), 0, 0.7)), 0.55, 0.15)
+
+
+@sfx("entity.mad_mage.thread")
+def s_mage_thread(rng):
+    """Нить кражи натягивается: струна ползёт вверх, под ней чужой шёпот."""
+    d = 2.1
+    t = tl(d)
+    f = np.interp(t, [0, d], [midi(50), midi(62)])
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    string = sum(np.sin(ph * h) / h ** 1.4 for h in range(1, 7)) * (0.72 + 0.28 * np.sin(2 * np.pi * np.interp(t, [0, d], [5, 13]) * t))
+    string = normalize(string, 1) * curve(len(t), [(0, 0), (0.15, 0.6), (0.92, 1), (1, 0)])
+    hush = breath_noise(d, rng, 600, 2800, [(0, 0), (0.3, 0.6), (0.9, 1), (1, 0)]) * (0.5 + 0.5 * np.abs(lowpass(noise(len(t), rng), 9) * 9).clip(0, 1))
+    return finish(mix((string, 0, 0.6), (hush, 0, 0.3)), 0.62, 0.35, room=1.6)
+
+
+@sfx("entity.mad_mage.stolen")
+def s_mage_stolen(rng):
+    """Печать вырвана: щелчок сургуча, три ноты вниз, смешок."""
+    parts = [(thud(0.2, 210, 90), 0, 0.9), (shatter(0.4, rng, 7, 500, 1800), 0, 0.6)]
+    parts += [(fm_bell(midi(m), 0.9, 1.8, 1.41, 0.4), 0.06 + 0.13 * i, 0.4) for i, m in enumerate((69, 65, 62))]
+    parts.append((giggle(rng, 230, 4, 0.13), 0.45, 0.8))
+    return finish(mix(*parts), 0.8, 0.4, room=1.8)
+
+
+@sfx("entity.mad_mage.returned")
+def s_mage_returned(rng):
+    """Печать вернулась: те же три ноты вверх, тёплый щипок."""
+    parts = [(pluck(midi(m), 1.1, rng, 0.8, 0.5), 0.1 * i, 0.55) for i, m in enumerate((62, 65, 69, 74))]
+    return finish(mix(*parts, (whoosh(0.5, rng, 400, 1200, 0.8), 0, 0.25)), 0.66, 0.35, room=1.4)
+
+
+@sfx("entity.mad_mage.cast", 2)
+def s_mage_cast(rng):
+    """Чужое заклинание: короткий выкрик и гул посоха."""
+    f = rng.uniform(150, 172)
+    word = mage_voice(0.42, rng, [(0, f), (0.35, f * 1.5), (1, f * 1.1)], [(0, "o"), (0.4, "a"), (1, "u")], env=[(0, 0), (0.1, 1), (0.7, 0.8), (1, 0)], growl=0.35)
+    return finish(mix((word, 0, 0.8), (drone(0.9, rng, (50, 57), 5, ((0, 0), (0.25, 1), (1, 0))), 0, 0.5), (fm_bell(midi(62), 0.9, 1.6, 1.41, 0.4), 0.3, 0.3)), 0.78, 0.35, room=1.8)
+
+
+@sfx("entity.mad_mage.blink", 2)
+def s_mage_blink(rng):
+    """Скрывается в вихре листов и выныривает в другом месте."""
+    return finish(mix((whoosh(0.4, rng, 1700, 320, 0.9), 0, 0.7), (pages(0.4, rng, 36), 0, 0.6), (thud(0.25, 120, 55), 0.3, 0.6), (whoosh(0.3, rng, 380, 1200, 0.9), 0.36, 0.45)), 0.68, 0.3, room=1.4)
+
+
+@sfx("entity.mad_mage.rune", 2)
+def s_mage_rune(rng):
+    """Руна проступает на полу: мел по камню и низкая нота."""
+    n = int(0.4 * SR)
+    chalk = normalize(band(noise(n, rng), 700, 2600), 1) * (0.5 + 0.5 * np.abs(np.sin(2 * np.pi * 9 * np.arange(n) / SR))) * curve(n, [(0, 0), (0.1, 1), (0.8, 0.7), (1, 0)])
+    return finish(mix((chalk, 0, 0.35), (fm_bell(midi(50), 1.0, 1.4, 1.41, 0.5), 0.12, 0.5)), 0.5, 0.35, room=1.4)
+
+
+@sfx("entity.mad_mage.rune_burst", 2)
+def s_mage_rune_burst(rng):
+    return finish(mix((thud(0.6, 140, 40), 0, 1.0), (fire(0.6, rng, 0.8, 8) * curve(int(0.6 * SR), [(0, 1), (0.3, 0.6), (1, 0)]), 0, 0.5), (fm_bell(midi(45), 0.9, 2.2, 1.41, 0.35), 0, 0.4)), 0.86, 0.3, room=1.6)
+
+
+@sfx("entity.mad_mage.doubles")
+def s_mage_doubles(rng):
+    """Маг расслаивается: один смех, потом три вразнобой; под ними стеклянный гул."""
+    parts = [(whoosh(0.9, rng, 300, 1400, 0.9), 0, 0.5), (drone(2.2, rng, (45, 51, 57), 4), 0, 0.35)]
+    parts += [(giggle(rng, b, 5, 0.14, 0.96), at, a) for b, at, a in ((220, 0.35, 0.9), (247, 0.6, 0.6), (196, 0.8, 0.6))]
+    parts += [(glass(midi(m), 1.2, rng, 0.5), 0.2 + 0.1 * i, 0.16) for i, m in enumerate((74, 77, 81))]
+    return finish(mix(*parts), 0.8, 0.45, room=2.2)
+
+
+@sfx("entity.mad_mage.shatter", 2)
+def s_mage_shatter(rng):
+    """Двойник рассыпается бумагой и стеклом."""
+    return finish(mix((shatter(0.9, rng, 18, 450, 2000), 0, 0.8), (pages(0.7, rng, 26), 0.05, 0.6), (thud(0.3, 170, 70), 0, 0.6)), 0.74, 0.35, room=1.6)
+
+
+@sfx("entity.mad_mage.round")
+def s_mage_round(rng):
+    """Хоровод: удар в пол, орган берёт аккорд, маг тянет «а-а»."""
+    d = 2.6
+    sing = mage_voice(1.7, rng, [(0, midi(50)), (0.2, midi(57)), (0.8, midi(57)), (1, midi(53))], [(0, "o"), (0.3, "a"), (1, "a")], env=[(0, 0), (0.12, 1), (0.8, 0.9), (1, 0)])
+    return finish(mix((thud(0.8, 100, 34), 0, 1.0), (drone(d, rng, (38, 45, 50, 53, 57), 6), 0.05, 0.7), (sing, 0.3, 0.6)), 0.9, 0.45, room=2.6)
+
+
+@sfx("entity.mad_mage.note")
+def s_mage_note(rng):
+    """Сектор показан: колокольная нота; высоту задаёт бой — у каждого сектора своя."""
+    return finish(mix((fm_bell(midi(69), 1.3, 1.5, 2.0, 0.55), 0, 0.8), (pluck(midi(57), 1.0, rng, 0.7, 0.5), 0, 0.5)), 0.7, 0.35, room=1.8)
+
+
+@sfx("entity.mad_mage.round_burst")
+def s_mage_round_burst(rng):
+    """Удар Хоровода: пол вспыхивает везде, кроме одного сектора."""
+    boom = fire(1.0, rng, 0.9, 10)
+    return finish(mix((thud(0.9, 120, 32), 0, 1.0), (boom * curve(len(boom), [(0, 1), (0.25, 0.6), (1, 0)]), 0, 0.5), (drone(1.3, rng, (38, 44, 50), 6, ((0, 0), (0.03, 1), (1, 0))), 0, 0.5)), 0.92, 0.4, room=2.2)
+
+
+@sfx("entity.mad_mage.stagger")
+def s_mage_stagger(rng):
+    """Нить оборвалась: струна лопается, маг охает и роняет листы."""
+    snap = pluck(midi(50), 0.8, rng, 1.0, 0.25, 0.004)
+    groan = mage_voice(0.9, rng, [(0, 240), (0.25, 190), (1, 110)], [(0, "a"), (0.5, "o"), (1, "u")], env=[(0, 0), (0.08, 1), (0.6, 0.6), (1, 0)], breath=0.4)
+    return finish(mix((snap, 0, 0.9), (thud(0.25, 180, 80), 0, 0.6), (groan, 0.1, 0.85), (pages(0.9, rng, 18), 0.3, 0.5)), 0.8, 0.35, room=1.6)
+
+
+@sfx("block.mad_lectern.whisper", 3)
+def s_lectern_whisper(rng):
+    """Книга шепчет: слоги без голоса."""
+    parts, at = [], 0.0
+    for _ in range(int(rng.integers(4, 7))):
+        d = rng.uniform(0.1, 0.22)
+        lo = rng.uniform(500, 1100)
+        parts.append((breath_noise(d, rng, lo, lo * 2.6, [(0, 0), (0.3, 1), (1, 0)]), at, rng.uniform(0.5, 1.0)))
+        at += d * rng.uniform(0.7, 1.2)
+    return finish(mix(*parts, (pages(0.5, rng, 9), at * 0.4, 0.3)), 0.35, 0.45, room=1.8)
+
+
+@sfx("block.mad_lectern.bind")
+def s_lectern_bind(rng):
+    """Книга легла на пюпитр: перо скребёт, обложка хлопает, гул."""
+    n = int(0.6 * SR)
+    quill = normalize(band(noise(n, rng), 900, 3000), 1) * np.abs(np.sin(2 * np.pi * 7 * np.arange(n) / SR)) * curve(n, [(0, 0), (0.1, 1), (0.9, 0.8), (1, 0)])
+    return finish(mix((quill, 0, 0.35), (cover(rng, 130), 0.62, 1.0), (drone(1.4, rng, (38, 45), 4, ((0, 0), (0.1, 1), (1, 0))), 0.65, 0.45)), 0.72, 0.35, room=1.6)
+
+
+@sfx("item.madman_grimoire.read", 2)
+def s_grimoire_read(rng):
+    """Книга читает сама себя: ремень щёлкает, листы бегут, чужой смешок."""
+    return finish(mix((cover(rng, 170), 0, 0.6), (pages(0.55, rng, 34), 0.05, 0.8), (giggle(rng, rng.uniform(220, 250), 2, 0.13), 0.45, 0.4)), 0.62, 0.3, room=1.4)
+
+
 # ---------- Королева Улья (п. 4.125): гул крыльев, «пение» матки (протяжная нота и короткие вслед) и властный голос ----------
 
 def queen_voice(dur, rng, f0, vowels, env=None, breath=0.2, growl=0.25, buzz=0.35):
@@ -4046,6 +4333,29 @@ SUBTITLES = {
     "item.elixir.phoenix": ("Феникс возрождает", "The Phoenix revives"),
     "item.elixir.bounce": ("Мягкий отскок", "A soft bounce"),
     "block.crucible.brew": ("Настой готов", "Brew is ready"),
+    "entity.mad_mage.ambient": ("Безумный маг бормочет", "Mad Mage mutters"),
+    "entity.mad_mage.hurt": ("Безумному магу больно", "Mad Mage hurts"),
+    "entity.mad_mage.death": ("Книга забирает мага", "The book takes the mage"),
+    "entity.mad_mage.arise": ("Гримуар распахивается", "Grimoire bursts open"),
+    "entity.mad_mage.laugh": ("Безумный маг хохочет", "Mad Mage laughs"),
+    "entity.mad_mage.pages": ("Летят страницы", "Pages fly"),
+    "entity.mad_mage.page_hit": ("Страница режет", "A page cuts"),
+    "entity.mad_mage.thread": ("Маг тянется к печати", "The mage reaches for a sigil"),
+    "entity.mad_mage.stolen": ("Печать украдена", "Sigil stolen"),
+    "entity.mad_mage.returned": ("Печать вернулась", "Sigil returned"),
+    "entity.mad_mage.cast": ("Маг колдует", "Mad Mage casts"),
+    "entity.mad_mage.blink": ("Маг исчезает в листах", "Mad Mage vanishes in pages"),
+    "entity.mad_mage.rune": ("Руна проступает на полу", "A rune appears on the floor"),
+    "entity.mad_mage.rune_burst": ("Руна взрывается", "Rune bursts"),
+    "entity.mad_mage.doubles": ("Маг двоится", "Mad Mage splits"),
+    "entity.mad_mage.shatter": ("Двойник рассыпается", "Double falls apart"),
+    "entity.mad_mage.round": ("Начинается Хоровод", "The Round begins"),
+    "entity.mad_mage.note": ("Звучит нота пола", "A floor note rings"),
+    "entity.mad_mage.round_burst": ("Пол вспыхивает", "The floor flares"),
+    "entity.mad_mage.stagger": ("Нить лопается", "The thread snaps"),
+    "block.mad_lectern.whisper": ("Книга шепчет", "The book whispers"),
+    "block.mad_lectern.bind": ("Книга ложится на пюпитр", "A book settles on the lectern"),
+    "item.madman_grimoire.read": ("Гримуар читает сам себя", "Grimoire reads itself"),
     "entity.hive_queen.ambient": ("Королева Улья поёт", "Queen of the Hive pipes"),
     "entity.hive_queen.hurt": ("Королеве больно", "Queen of the Hive hurts"),
     "entity.hive_queen.death": ("Королева падает", "Queen of the Hive falls"),
@@ -4380,6 +4690,7 @@ def main():
     encode(ffmpeg, choir_music(), OUT / "music" / "silent_choir.ogg", 4)
     encode(ffmpeg, weaver_music(), OUT / "music" / "world_weaver.ogg", 4)
     encode(ffmpeg, hive_music(), OUT / "music" / "hive_queen.ogg", 4)
+    encode(ffmpeg, mage_music(), OUT / "music" / "mad_mage.ogg", 4)
     songs(ffmpeg)
     for i in range(3):
         encode(ffmpeg, master(whisper(1740 + i * 7), "entity.whisperer.whisper"), OUT / "entity" / "whisperer" / f"whisper{i + 1}.ogg", 5)

@@ -91,6 +91,7 @@ public final class Commands {
                 .then(literal("boss").then(literal("threshold").executes(Commands::spawnGuardian))
                         .then(literal("mother").executes(Commands::spawnMother))
                         .then(literal("hive").executes(Commands::spawnHiveQueen))
+                        .then(literal("mage").executes(Commands::spawnMadMage))
                         .then(literal("daughter").executes(c -> spawnDaughter(c, -1))
                                 .then(literal("caustic").executes(c -> spawnDaughter(c, 0)))
                                 .then(literal("mire").executes(c -> spawnDaughter(c, 1)))
@@ -388,6 +389,21 @@ public final class Commands {
         level.addFreshEntity(g);
         g.arise();
         ctx.getSource().sendSuccess(() -> Component.translatable("entity.arcanum.threshold_guardian"), true);
+        return 1;
+    }
+
+    /** Безумный маг на месте игрока (п. 4.140). */
+    private static int spawnMadMage(com.mojang.brigadier.context.CommandContext<CommandSourceStack> ctx)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        var player = ctx.getSource().getPlayerOrException();
+        var level = player.serverLevel();
+        var m = Reg.MAD_MAGE.get().create(level);
+        if (m == null) return 0;
+        m.moveTo(player.getX(), player.getY(), player.getZ(), player.getYRot() + 180f, 0f);
+        m.setArena(player.blockPosition(), null);
+        level.addFreshEntity(m);
+        m.arise();
+        ctx.getSource().sendSuccess(() -> Component.translatable("entity.arcanum.mad_mage"), true);
         return 1;
     }
 

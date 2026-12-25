@@ -1,0 +1,31 @@
+{
+  "tab": "arcanum:basics",
+  "position": [
+    4,
+    8
+  ],
+  "icon": {
+    "item": "arcanum:madman_grimoire"
+  },
+  "parents": [
+    "arcanum:basics/mad_crypt"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "item",
+          "item": "arcanum:madman_grimoire",
+          "amount": 1
+        }
+      ],
+      "pages": [
+        "arcanum:basics/mad_mage/1",
+        {
+          "entity": "arcanum:mad_mage"
+        },
+        "arcanum:basics/mad_mage/2"
+      ]
+    }
+  ]
+}

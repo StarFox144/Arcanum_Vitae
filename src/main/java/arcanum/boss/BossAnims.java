@@ -94,6 +94,11 @@ public final class BossAnims {
             // п. 4.125: Королева Улья и её стражи; страж в дыму спит
             Map.entry("hive_queen", new Spec(true, List.of("attack", "volley", "spit", "dive", "call", "gale", "wax", "stagger", "comb", "storm", "roar"),
                     List.of("preen", "hum"))),
+            // п. 4.140: Безумный маг; зеркальные двойники берут ту же модель и те же движения
+            Map.entry("mad_mage", new Spec(false, List.of("pages", "cast", "blink", "runes", "doubles", "roar", "snatch"),
+                    List.of("mutter", "leaf", "twitch"), List.of("steal", "dance", "dazed"))),
+            Map.entry("mage_double", new Spec(false, List.of("pages", "cast", "blink", "runes", "doubles", "roar", "snatch"),
+                    List.of("mutter", "leaf", "twitch"), List.of("steal", "dance", "dazed"))),
             Map.entry("hive_guard", new Spec(true, List.of("attack"), List.of("hum"), List.of("sleep"))),
             Map.entry("corrupted_beast", new Spec(true, List.of("attack", "pounce", "claw"), List.of("howl", "sniff", "snarl", "scratch"))),
             Map.entry("whisperer", new Spec(true, List.of("attack", "rake", "curse", "appear"), List.of("whisper", "beckon", "twitch"))),
@@ -149,7 +154,7 @@ public final class BossAnims {
             Map.entry("golem_ether_steel", new Gait(0.68)));
 
     /** Летуны: причуды и на лету, взмахи чаще на подъёме и реже на снижении. */
-    public static final java.util.Set<String> FLYERS = java.util.Set.of("ether_moth", "void_ray", "storm_wisp", "prism_jelly", "mist_heron", "living_tome", "hive_queen", "hive_guard");
+    public static final java.util.Set<String> FLYERS = java.util.Set.of("ether_moth", "void_ray", "storm_wisp", "prism_jelly", "mist_heron", "living_tome", "hive_queen", "hive_guard", "mad_mage", "mage_double");
     /** Отладочная сцена motion: у всех существ вместо покоя — «walk» или «run» на месте; null — как обычно. */
     @org.jetbrains.annotations.Nullable
     public static String debugMain;

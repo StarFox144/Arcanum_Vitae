@@ -8,7 +8,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.WorldGenRegion;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.level.StructureManager;
+import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.levelgen.placement.PlacementContext;
 import net.minecraft.world.level.levelgen.placement.PlacementFilter;
 import net.minecraft.world.level.levelgen.placement.PlacementModifierType;
@@ -27,11 +27,14 @@ public class OutsideBuildsFilter extends PlacementFilter {
 
     @Override
     protected boolean shouldPlace(PlacementContext ctx, RandomSource random, BlockPos pos) {
-        if (!(ctx.getLevel() instanceof WorldGenRegion region)) return true;
-        StructureManager structures = region.getLevel().structureManager().forWorldGenRegion(region);
-        for (int[] o : AROUND)
-            if (structures.getStructureWithPieceAt(pos.offset(o[0], 0, o[1]), BUILDS).isValid()) return false;
+        for (int[] o : AROUND) if (inside(ctx.getLevel(), pos.offset(o[0], 0, o[1]), BUILDS)) return false;
         return true;
+    }
+
+    /** Занята ли точка постройкой из тега. Знает это только генерация: в готовом мире — всегда нет. */
+    public static boolean inside(WorldGenLevel level, BlockPos pos, TagKey<Structure> builds) {
+        return level instanceof WorldGenRegion region
+                && region.getLevel().structureManager().forWorldGenRegion(region).getStructureWithPieceAt(pos, builds).isValid();
     }
 
     @Override

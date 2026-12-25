@@ -269,6 +269,13 @@ public final class ClientSetup {
         event.registerEntityRenderer(Reg.HIVE_GUARD.get(), ctx -> new BossGeoRenderer<arcanum.boss.HiveGuard>(ctx, "hive_guard", "hive_guard", 1.05f, 0.35f)
                 .translucent(e -> -1).bank(18f).jitter(0.1f));
         event.registerEntityRenderer(Reg.HIVE_STING.get(), HiveStingRenderer::new);
+        // п. 4.140: Безумный маг — посох в правой руке, украденные печати картами вокруг; у зеркального двойника посох в левой
+        event.registerEntityRenderer(Reg.MAD_MAGE.get(), ctx -> new BossGeoRenderer<arcanum.boss.MadMage>(ctx, "mad_mage", "mad_mage", 1.12f, 0.5f)
+                .hideWhen(e -> e.card(0) == null, "card_0").hideWhen(e -> e.card(1) == null, "card_1")
+                .hideWhen(e -> e.card(2) == null, "card_2").minLight(9).lean(9));
+        event.registerEntityRenderer(Reg.MAGE_DOUBLE.get(), ctx -> new BossGeoRenderer<arcanum.boss.MageDouble>(ctx, "mage_double", "mage_double", 1.12f, 0.5f)
+                .hideWhen(e -> true, "cards").minLight(9).lean(9));
+        event.registerEntityRenderer(Reg.PAGE_BLADE.get(), PageBladeRenderer::new);
         event.registerEntityRenderer(Reg.THROWN_FLASK.get(), ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.1f, false));
         event.registerBlockEntityRenderer(Reg.AURAL_STAND_BE.get(), AuralStandRenderer::new);
         event.registerBlockEntityRenderer(Reg.GATE_BE.get(), ctx -> new GateRenderer());

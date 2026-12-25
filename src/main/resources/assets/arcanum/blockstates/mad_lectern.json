@@ -1,0 +1,34 @@
+{
+  "variants": {
+    "book=true,facing=north": {
+      "model": "arcanum:block/mad_lectern"
+    },
+    "book=true,facing=east": {
+      "model": "arcanum:block/mad_lectern",
+      "y": 90
+    },
+    "book=true,facing=south": {
+      "model": "arcanum:block/mad_lectern",
+      "y": 180
+    },
+    "book=true,facing=west": {
+      "model": "arcanum:block/mad_lectern",
+      "y": 270
+    },
+    "book=false,facing=north": {
+      "model": "arcanum:block/mad_lectern_empty"
+    },
+    "book=false,facing=east": {
+      "model": "arcanum:block/mad_lectern_empty",
+      "y": 90
+    },
+    "book=false,facing=south": {
+      "model": "arcanum:block/mad_lectern_empty",
+      "y": 180
+    },
+    "book=false,facing=west": {
+      "model": "arcanum:block/mad_lectern_empty",
+      "y": 270
+    }
+  }
+}

@@ -96,3 +96,6 @@ armillary_sphere_item
 telescope_item
 # посохи: staff3d_<древко>_<навершие> (все 35)
 staff3d
+# Склеп безумного мага (п. 4.140, tools/GenMage.py)
+mad_lectern
+mad_lectern_empty

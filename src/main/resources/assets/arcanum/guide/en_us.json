@@ -539,7 +539,7 @@
         {
           "h": "Places of Power"
         },
-        "**Hermit's Hut** — a crucible and scraps of someone's journal. **Stone Circle** — a node of power in the middle. **Sunken Observatory** — star charts. **Mad Mage's Crypt** — rune traps, Whisperers and forbidden scrolls."
+        "**Hermit's Hut** — a crucible and scraps of someone's journal. **Stone Circle** — a node of power in the middle. **Sunken Observatory** — star charts. **The Madman's Crypt** — a broken rotunda on the plains, and beneath it the hall where the Mad Mage sleeps."
       ]
     },
     {
@@ -894,6 +894,40 @@
         "The **Scepter of the Swarm** and two or three portions of **royal jelly**: Regeneration and Absorption. A portion poured into the empty cell seals it, and the Queen can be woken again.",
         {
           "tip": "The Map of Visions shows hives too. More players make the Queen tougher."
+        }
+      ]
+    },
+    {
+      "id": "mad_crypt",
+      "icon": "arcanum:madman_grimoire",
+      "title": "The Madman's Crypt",
+      "content": [
+        "A broken rotunda of moon marble with a dungeon below. Its master, the **Mad Mage**, is the boss halfway to the Underside: tougher than the Queen of the Hive, weaker than the Threshold Guardian.",
+        {
+          "items": [
+            "arcanum:mad_lectern",
+            "arcanum:insight_dust",
+            "arcanum:madman_grimoire",
+            "arcanum:forbidden_scroll"
+          ]
+        },
+        "**The way down.** The staircase winds along the walls of the well. There are **trap runes** in the corridor floor: walk around the patterned slabs. The right cell holds a Whisperer spawner, both cells have chests, and one more stands in the niche of the hall opposite the entrance.",
+        "**Starting the fight.** Pour **insight dust** on the open book in the middle of the hall. Bring a staff with at least two sigils.",
+        {
+          "h": "Sigil theft"
+        },
+        "The mage stretches a violet **thread** to you. In two seconds the sigil is his: for twenty seconds you cannot cast it, but he can: a burning stone from the ceiling, a lance, chain lightning, a gust, spikes or a vortex. The thread snaps if you hide behind a **pillar**, run farther than 16 blocks or deal 12 damage to him. Then he is stunned and your hits are half again as strong.",
+        {
+          "h": "The rest"
+        },
+        "**Pages** fly in a fan, and you can knock them back. **Runes** on the floor burst in a second. Below 60% health **doubles** appear: they hold the staff in the other hand, and the stolen cards circle only around the real mage.",
+        "**The Round** (below 30%). Parts of the floor light up one by one, each with its own colour and note. Then the whole floor flares in the same order, except for one part: stand where you were shown. The ring that runs from the mage to the edge arrives exactly with the strike. The row grows longer every time.",
+        {
+          "h": "Reward"
+        },
+        "The **Madman's Grimoire** reads a random sigil from your staff without ether but adds temporary Warp. And a **forbidden scroll**. A **book and quill** laid on the empty lectern brings the mage back.",
+        {
+          "tip": "The Map of Visions shows Crypts too. More players make the mage tougher."
         }
       ]
     },

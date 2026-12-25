@@ -1170,7 +1170,7 @@ class DataTest {
                 models++;
             }
         }
-        assertEquals(48, models, "исходников существ на GeckoLib (рудный зов — п. 4.134, стан и нитевод — п. 4.133, жернова и горн — п. 4.132, Королева Улья и страж улья — п. 4.125, врата — п. 4.124, арканист и живой том — п. 4.123, семь тел голема — п. 4.113, боссы, порченые мобы — п. 4.54, существа мира — п. 4.75, три дочери Матери — п. 4.83, три голоса Хора — п. 4.85, привратник — п. 4.86, пузырь и щупальце Матери — п. 4.88, пять обитателей Изнанки — п. 4.101, пять зверей дальних земель — п. 4.102)");
+        assertEquals(50, models, "исходников существ на GeckoLib (маг и двойник — п. 4.140, рудный зов — п. 4.134, стан и нитевод — п. 4.133, жернова и горн — п. 4.132, Королева Улья и страж улья — п. 4.125, врата — п. 4.124, арканист и живой том — п. 4.123, семь тел голема — п. 4.113, боссы, порченые мобы — п. 4.54, существа мира — п. 4.75, три дочери Матери — п. 4.83, три голоса Хора — п. 4.85, привратник — п. 4.86, пузырь и щупальце Матери — п. 4.88, пять обитателей Изнанки — п. 4.101, пять зверей дальних земель — п. 4.102)");
     }
 
     /**
@@ -1257,6 +1257,7 @@ class DataTest {
                 "slime_daughter_brood", new String[]{"slime_daughter_brood"},
                 "world_weaver", new String[]{"world_weaver"},
                 "hive_queen", new String[]{"hive_queen"}, "hive_guard", new String[]{"hive_guard"}, // п. 4.125
+                "mad_mage", new String[]{"mad_mage"}, "mage_double", new String[]{"mage_double"}, // п. 4.140
                 "corrupted_beast", new String[]{"corrupted_beast", "corrupted_beast_ash", "corrupted_beast_blight"},
                 "whisperer", new String[]{"whisperer", "whisperer_violet"}, "tumor", new String[]{"tumor"},
                 "creeping_slime", new String[]{"creeping_slime"},
@@ -1329,7 +1330,7 @@ class DataTest {
     @Test
     void bossStagesMatchTicks() throws IOException {
         for (String boss : List.of("threshold_guardian", "threshold_sentinel", "mother_of_slime", "slime_daughter_caustic", "slime_daughter_mire",
-                "slime_daughter_brood", "choir_silencer", "choir_herald", "choir_healer", "world_weaver", "hive_queen")) {
+                "slime_daughter_brood", "choir_silencer", "choir_herald", "choir_healer", "world_weaver", "hive_queen", "mad_mage")) {
             JsonObject anims = json(ASSETS.resolve("animations/entity/" + boss + ".animation.json")).getAsJsonObject("animations");
             String prefix = "animation." + arcanum.boss.BossAnims.animName(boss) + ".";
             double death = anims.getAsJsonObject(prefix + "death").get("animation_length").getAsDouble();

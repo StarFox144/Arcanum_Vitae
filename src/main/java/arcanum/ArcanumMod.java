@@ -61,6 +61,8 @@ public final class ArcanumMod {
             e.put(arcanum.core.Reg.WORLD_WEAVER.get(), arcanum.boss.WorldWeaver.attributes().build());
             e.put(arcanum.core.Reg.HIVE_QUEEN.get(), arcanum.boss.HiveQueen.attributes().build());
             e.put(arcanum.core.Reg.HIVE_GUARD.get(), arcanum.boss.HiveGuard.attributes().build());
+            e.put(arcanum.core.Reg.MAD_MAGE.get(), arcanum.boss.MadMage.attributes().build());
+            e.put(arcanum.core.Reg.MAGE_DOUBLE.get(), arcanum.boss.MageDouble.attributes().build());
         });
         // Естественный спавн в «Пустоши Скверны» (13.2): правила места и конфиг corruption.mobs.
         modBus.addListener((net.neoforged.neoforge.event.entity.RegisterSpawnPlacementsEvent e) -> {

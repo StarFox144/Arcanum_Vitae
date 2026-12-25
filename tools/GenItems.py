@@ -975,6 +975,24 @@ def forbidden_scroll():
     return dict(objs=roll_scroll((0x100C16, 0x241C2E, 0x3A3048, 0x544864, 0x746684, 0x9A8CAC), None, SILVER, (0x3A0A3E, 0x741A72, 0xAC30A4, 0xD85CCC, 0xF498E8, 0xFFE0FA)), dots=dots)
 
 
+@icon("madman_grimoire", shiny=True)
+def madman_grimoire():
+    """Гримуар безумца (п. 4.140): толстая книга в лиловой коже, серебряные углы, кривые листы торчат из обреза; ремень держит её закрытой, самоцвет в пряжке не спит."""
+    skin, pages = Mat((0x12081C, 0x2E1440, 0x4A2064, 0x6A3288, 0x9250B0, 0xC48CDC), spec=0.18, amb=0.24, fn=lambda q, v, n: v - 0.05 + 0.13 * wave(q, 0.8, 2.0)), Mat(PAPER, spec=0.02, amb=0.34)
+    silver, ink = Mat(SILVER, metal=True, spec=0.5), Mat((0x3A0A3E, 0x741A72, 0xAC30A4, 0xD85CCC, 0xF498E8, 0xFFE0FA), glow=0.62)
+    tilt = (14, -28, -9)
+    R = rot(*tilt)
+    put = lambda f, m, p, r=(0, 0, 0): O(f, m, tuple(R @ np.array(p, float)), tuple(a + b for a, b in zip(tilt, r)))
+    objs = [put(rbox(4.6, 5.8, 0.42, 0.3), skin, (0, 0, 1.75)), put(rbox(4.6, 5.8, 0.42, 0.3), skin, (0, 0, -1.75)), put(rbox(0.5, 5.8, 2.1, 0.45), skin, (-4.4, 0, 0)),
+            put(rbox(4.1, 5.2, 1.4, 0.1), pages, (0, 0, 0))]
+    objs += [put(rbox(1.5, 1.2, 0.12, 0.05), pages, (4.0, y, z), (0, 0, a)) for y, z, a in ((2.6, 0.7, 16), (-2.6, 0.2, -14), (-4.4, 0.9, 10))]
+    objs += [put(rbox(1.15, 1.15, 0.55, 0.3), silver, (3.6, y, 1.78)) for y in (4.8, -4.8)]
+    strap = Mat((0x0C0810, 0x1E1420, 0x32242E, 0x4A3640, 0x685058, 0x8E7078), spec=0.12, amb=0.22)
+    objs += [put(rbox(4.75, 0.85, 0.28, 0.2), strap, (0.05, -0.3, 2.1)), put(rbox(0.3, 0.85, 2.3, 0.2), strap, (4.75, -0.3, 0))]
+    objs += [put(cyl(1.75, 0.35, 0.15), silver, (0.6, -0.3, 2.45), (90, 0, 0)), put(ell(1.15, 1.15, 0.85), ink, (0.6, -0.3, 2.75))]
+    return dict(objs=objs)
+
+
 @icon("star_chart", shiny=True)
 def star_chart():
     chart = ["...........h..", "..S.......hSh.", "...l.....l.h..", "....l..sl.....", ".....Sl..l....", ".....l....l...", "....l......S..", "...S......l...", "....l....l....", ".s...lllS...s.", "........h....."]

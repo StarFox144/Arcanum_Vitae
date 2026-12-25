@@ -1,0 +1,27 @@
+{
+  "tab": "arcanum:basics",
+  "position": [
+    6,
+    8
+  ],
+  "icon": {
+    "item": "arcanum:mad_lectern"
+  },
+  "parents": [
+    "arcanum:basics/warp"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "scan",
+          "target": "arcanum:mad_lectern"
+        }
+      ],
+      "pages": [
+        "arcanum:basics/mad_crypt/1",
+        "arcanum:basics/mad_crypt/2"
+      ]
+    }
+  ]
+}

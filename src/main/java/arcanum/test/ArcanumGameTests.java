@@ -5702,7 +5702,7 @@ public final class ArcanumGameTests {
             var s = reg.get(e(kind.id));
             helper.assertTrue(s instanceof arcanum.world.PlacesOfPower.MagicStructure m && m.kind() == kind, "структура " + kind.id);
             helper.assertTrue(level.registryAccess().registryOrThrow(Registries.STRUCTURE_SET).get(e(kind.id)) != null, "набор " + kind.id);
-            BlockPos c = helper.absolutePos(BlockPos.ZERO).offset(9000 + 40 * i++, 0, -9000).atY(-61);
+            BlockPos c = helper.absolutePos(BlockPos.ZERO).offset(9000 + 80 * i++, 0, -9000).atY(kind == arcanum.world.PlacesOfPower.Kind.CRYPT ? -20 : -61); // Склеп уходит вниз на 27
             var piece = new arcanum.world.PlacesOfPower.MagicPiece(kind, c, 1717L + i);
             piece.build(level, piece.getBoundingBox(), level.random);
             helper.assertTrue(piece.getBeardifierBox().minY() + piece.getGroundLevelDelta() == c.getY() + 1, "рельеф подводится к полу, а не к низу фундамента");
@@ -5729,12 +5729,15 @@ public final class ArcanumGameTests {
                     helper.assertTrue(level.getBlockState(c.offset(0, 8, 2)).is(Blocks.GLASS) || level.getBlockState(c.offset(3, 7, 0)).is(Blocks.GLASS), "купол");
                 }
                 case CRYPT -> {
-                    helper.assertTrue(level.getBlockEntity(c.above()) instanceof net.minecraft.world.level.block.entity.SpawnerBlockEntity, "рассадник Шепчущих");
-                    int runes = 0;
-                    for (BlockPos p : BlockPos.betweenClosed(c.offset(-5, 0, -5), c.offset(5, 0, 5))) if (level.getBlockState(p).is(Reg.TRAP_RUNE.get())) runes++;
-                    helper.assertTrue(runes >= 3, "руны-ловушки в полу: " + runes);
-                    helper.assertTrue(level.getBlockEntity(c.offset(-4, 1, 4)) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity
-                            && level.getBlockEntity(c.offset(4, 1, -4)) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity, "два сундука");
+                    // п. 4.140; проходимость и бой — в MageGameTests
+                    int f = -arcanum.world.places.logic.CryptMath.DEPTH + 1, runes = 0, chests = 0, spawners = 0;
+                    helper.assertTrue(level.getBlockState(piece.at(0, f, arcanum.world.places.logic.CryptMath.HALL_Z)).is(Reg.MAD_LECTERN.get()), "пюпитр посреди зала");
+                    for (BlockPos p : BlockPos.betweenClosed(piece.at(-16, f - 1, -14), piece.at(16, f + 2, 43))) {
+                        if (level.getBlockState(p).is(Reg.TRAP_RUNE.get())) runes++;
+                        if (level.getBlockEntity(p) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity ch && kind.loot().equals(ch.getLootTable())) chests++;
+                        if (level.getBlockEntity(p) instanceof net.minecraft.world.level.block.entity.SpawnerBlockEntity) spawners++;
+                    }
+                    helper.assertTrue(runes >= 4 && chests == 3 && spawners == 1, "ловушек " + runes + ", сундуков " + chests + ", рассадников Шепчущих " + spawners);
                 }
                 case GATE -> {
                     var gate = level.getBlockState(c.above());

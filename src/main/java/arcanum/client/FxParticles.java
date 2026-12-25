@@ -1288,6 +1288,124 @@ public final class FxParticles {
     }
 
     /**
+     * «Хоровод печатей» (п. 4.140): клин пола цвета своей стихии. Показ — клин наливается от середины и гаснет; отсчёт —
+     * кольцо бежит от мага к краю; удар — вспыхивает весь круг, кроме одного клина. Границы — по {@link arcanum.boss.logic.MageMath#sector}, те же, что у сервера.
+     */
+    public static final class Sector extends TextureSheetParticle {
+        private static final int ARCS = 6;
+        private final int sector;
+        private final boolean blast, count;
+        private final double radius;
+
+        public Sector(ClientLevel level, net.minecraft.world.phys.Vec3 c, int sector, int mode, int ticks, double radius) {
+            super(level, c.x, c.y, c.z);
+            this.sector = sector;
+            blast = mode == 1;
+            count = mode == 2;
+            this.radius = radius;
+            lifetime = Math.max(6, ticks);
+            gravity = 0f;
+            hasPhysics = false;
+            xd = yd = zd = 0;
+            setSprite(Slash.sprite());
+            setBoundingBox(new net.minecraft.world.phys.AABB(c, c).inflate(radius + 1, 2, radius + 1));
+        }
+
+        @Override
+        public void tick() {
+            xo = x;
+            yo = y;
+            zo = z;
+            if (age == 1 && blast) burst();
+            if (age++ >= lifetime) {
+                remove();
+                return;
+            }
+            if (blast || count) return;
+            int rgb = arcanum.boss.logic.MageMath.COLORS[sector];
+            for (int i = 0; i < 3; i++) {
+                double[] p = spot(sector);
+                MagicLight.glow(level, rgb, x + p[0], y + 0.1, z + p[1], 0, 0.04 + random.nextDouble() * 0.05, 0, 0.9f);
+            }
+        }
+
+        /** Случайная точка клина. */
+        private double[] spot(int s) {
+            double a = (s + 0.04 + random.nextDouble() * 0.92) * Math.PI * 2 / arcanum.boss.logic.MageMath.SECTORS;
+            double d = arcanum.boss.logic.MageMath.HUB + Math.sqrt(random.nextDouble()) * (radius - arcanum.boss.logic.MageMath.HUB);
+            return new double[]{Math.cos(a) * d, Math.sin(a) * d};
+        }
+
+        private void burst() {
+            for (int s = 0; s < arcanum.boss.logic.MageMath.SECTORS; s++) {
+                if (s == sector) continue;
+                for (int i = 0; i < 16; i++) {
+                    double[] p = spot(s);
+                    net.minecraft.world.phys.Vec3 at = new net.minecraft.world.phys.Vec3(x + p[0], y + 0.1, z + p[1]);
+                    WorldFx.spawn(level, arcanum.core.Reg.SPARK_FX.get(), i % 3 == 0 ? 0xFFFFFF : arcanum.boss.MadMage.VIOLET, at, new net.minecraft.world.phys.Vec3(0, 0.25 + random.nextDouble() * 0.4, 0), 1f);
+                }
+            }
+            WorldFx.shake(new net.minecraft.world.phys.Vec3(x, y, z), 0.5f, 9, 24);
+        }
+
+        /** Клин s от радиуса r0 до r1. */
+        private void wedge(VertexConsumer buf, net.minecraft.world.phys.Vec3 o, int s, double r0, double r1, float uu, float vv, float r, float g, float b, float a0) {
+            wedge(buf, o, s, r0, r1, uu, vv, r, g, b, a0, 0.02);
+        }
+
+        private void wedge(VertexConsumer buf, net.minecraft.world.phys.Vec3 o, int s, double r0, double r1, float uu, float vv, float r, float g, float b, float a0, double gap) {
+            double step = Math.PI * 2 / arcanum.boss.logic.MageMath.SECTORS;
+            for (int i = 0; i < ARCS; i++) {
+                double a = (s + gap + (1 - 2 * gap) * i / ARCS) * step, c = (s + gap + (1 - 2 * gap) * (i + 1) / ARCS) * step;
+                strip(buf, o.add(Math.cos(a) * r0, 0, Math.sin(a) * r0), o.add(Math.cos(a) * r1, 0, Math.sin(a) * r1),
+                        o.add(Math.cos(c) * r1, 0, Math.sin(c) * r1), o.add(Math.cos(c) * r0, 0, Math.sin(c) * r0), uu, uu, vv, vv, r, g, b, a0);
+            }
+        }
+
+        @Override
+        public void render(VertexConsumer buf, Camera camera, float partial) {
+            float t = age + partial, in = Mth.clamp(t / 4f, 0f, 1f), out = Mth.clamp((lifetime - t) / 5f, 0f, 1f);
+            net.minecraft.world.phys.Vec3 cam = camera.getPosition(), o = new net.minecraft.world.phys.Vec3(x - cam.x, y - cam.y + 0.05, z - cam.z);
+            float uu = (getU0() + getU1()) * 0.5f, vv = (getV0() + getV1()) * 0.5f;
+            double hub = arcanum.boss.logic.MageMath.HUB, reach = hub + (radius - hub) * (1 - (1 - in) * (1 - in));
+            if (count) {
+                double at = hub + (radius - hub) * Math.min(1, t / lifetime), tail = Math.max(hub, at - 1.6);
+                for (int s = 0; s < arcanum.boss.logic.MageMath.SECTORS; s++) {
+                    wedge(buf, o, s, tail, at, uu, vv, 0.62f, 0.4f, 0.95f, 0.22f * in, 0);
+                    wedge(buf, o.add(0, 0.01, 0), s, Math.max(hub, at - 0.22), at, uu, vv, 0.93f, 0.85f, 1f, 0.75f * in, 0);
+                }
+                return;
+            }
+            int rgb = arcanum.boss.logic.MageMath.COLORS[sector];
+            float r = (rgb >> 16 & 255) / 255f, g = (rgb >> 8 & 255) / 255f, b = (rgb & 255) / 255f;
+            if (blast) {
+                int v = arcanum.boss.MadMage.VIOLET;
+                float k = in * out;
+                for (int s = 0; s < arcanum.boss.logic.MageMath.SECTORS; s++)
+                    if (s != sector) wedge(buf, o, s, 0, reach, uu, vv, (v >> 16 & 255) / 255f, (v >> 8 & 255) / 255f, (v & 255) / 255f, 0.62f * k);
+            }
+            wedge(buf, o.add(0, 0.01, 0), sector, hub, reach, uu, vv, r, g, b, (blast ? 0.3f : 0.55f) * in * out);
+            // к краю ярче: видно, где клин кончается
+            wedge(buf, o.add(0, 0.02, 0), sector, Math.max(hub, reach - 0.35), reach, uu, vv, 1f, 1f, 1f, 0.5f * in * out);
+        }
+
+        @Override
+        public ParticleRenderType getRenderType() {
+            return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
+        }
+
+        @Override
+        public int getLightColor(float partialTick) {
+            return 0xF000F0;
+        }
+
+        @Override
+        public net.minecraft.world.phys.AABB getRenderBoundingBox(float partialTicks) {
+            return getBoundingBox();
+        }
+    }
+
+    /**
      * «Танец сот» (п. 4.125): большие шестиугольники пола наливаются мёдом от середины к краю и, налившись, выстреливают
      * воском. Какие ячейки горят — {@link arcanum.boss.logic.HiveMath#burns}, по тем же числам, что у сервера.
      */

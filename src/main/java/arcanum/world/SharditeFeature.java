@@ -29,6 +29,12 @@ public class SharditeFeature extends Feature<NoneFeatureConfiguration> {
     /** Насколько далеко от точки placed_feature ищется пустота у камня. */
     private static final int SEARCH = 6;
     private static final int SEARCH_TRIES = 32;
+    /**
+     * Подземелья, где дикие друзы не растут (п. 4.140): чанк, украшенный раньше соседнего, сажал друзу в готовый зал на
+     * камень, который сосед потом вынимал, — и она оставалась висеть в воздухе.
+     */
+    private static final TagKey<net.minecraft.world.level.levelgen.structure.Structure> HALLS =
+            TagKey.create(net.minecraft.core.registries.Registries.STRUCTURE, arcanum.ArcanumMod.rl("no_wild_shardite"));
 
     public SharditeFeature(Codec<NoneFeatureConfiguration> codec) {
         super(codec);
@@ -52,7 +58,7 @@ public class SharditeFeature extends Feature<NoneFeatureConfiguration> {
             BlockPos p = i == 0 ? spot : spot.offset(rnd.nextInt(5) - 2, rnd.nextInt(5) - 2, rnd.nextInt(5) - 2);
             if (!isOpen(level.getBlockState(p))) continue;
             Direction face = supportFace(level, p, rnd);
-            if (face == null) continue;
+            if (face == null || arcanum.underside.gen.OutsideBuildsFilter.inside(level, p, HALLS)) continue;
             boolean water = level.getFluidState(p).is(Fluids.WATER);
             BlockState state = block.defaultBlockState()
                     .setValue(AmethystClusterBlock.FACING, face)

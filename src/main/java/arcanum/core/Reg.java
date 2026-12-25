@@ -137,6 +137,8 @@ public final class Reg {
             () -> net.minecraft.sounds.SoundEvent.createVariableRangeEvent(ArcanumMod.rl("music.world_weaver")));
     public static final DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> MUSIC_HIVE = SOUNDS.register("music.hive_queen",
             () -> net.minecraft.sounds.SoundEvent.createVariableRangeEvent(ArcanumMod.rl("music.hive_queen")));
+    public static final DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> MUSIC_MAGE = SOUNDS.register("music.mad_mage",
+            () -> net.minecraft.sounds.SoundEvent.createVariableRangeEvent(ArcanumMod.rl("music.mad_mage")));
     /** Музыка краёв (п. 4.127) — её называют биомы. */
     static {
         for (String s : java.util.List.of("honey_forest", "underside_isles", "underside_spires", "underside_ash"))
@@ -365,6 +367,9 @@ public final class Reg {
             "block.machine.raise", "block.mill.roll", "block.mill.done", "block.furnace.roar", "block.furnace.done", "block.furnace.bellows",
             "item.mallet.strike", "item.mallet.dull", "item.mallet.ghost", "item.mallet.ready",
             "block.stand.work", "block.stand.done", "block.reel.pull", "block.reel.link", "block.caller.hum", "block.caller.done",
+            // Безумный маг (п. 4.140)
+            "entity.mad_mage.ambient", "entity.mad_mage.hurt", "entity.mad_mage.death", "entity.mad_mage.arise", "entity.mad_mage.laugh", "entity.mad_mage.pages", "entity.mad_mage.page_hit", "entity.mad_mage.thread", "entity.mad_mage.stolen", "entity.mad_mage.returned", "entity.mad_mage.cast", "entity.mad_mage.blink", "entity.mad_mage.rune", "entity.mad_mage.rune_burst", "entity.mad_mage.doubles", "entity.mad_mage.shatter", "entity.mad_mage.round", "entity.mad_mage.note", "entity.mad_mage.round_burst", "entity.mad_mage.stagger",
+            "block.mad_lectern.whisper", "block.mad_lectern.bind", "item.madman_grimoire.read",
             // Королева Улья (п. 4.125)
             "entity.hive_queen.ambient", "entity.hive_queen.hurt", "entity.hive_queen.death", "entity.hive_queen.arise", "entity.hive_queen.roar", "entity.hive_queen.wings", "entity.hive_queen.sting", "entity.hive_queen.sting_hit", "entity.hive_queen.shoot", "entity.hive_queen.spit",
             "entity.hive_queen.dive", "entity.hive_queen.mark", "entity.hive_queen.call", "entity.hive_queen.gale", "entity.hive_queen.comb", "entity.hive_queen.burst", "entity.hive_queen.storm", "entity.hive_queen.wax", "entity.hive_queen.melt", "entity.hive_queen.crack",
@@ -1695,6 +1700,27 @@ public final class Reg {
     /** Молотый металл: из руды и сырого металла его выходит больше, чем слитков из печи. */
     public static final DeferredItem<Item> CRUSHED_IRON = ITEMS.registerSimpleItem("crushed_iron"), CRUSHED_GOLD = ITEMS.registerSimpleItem("crushed_gold"),
             CRUSHED_COPPER = ITEMS.registerSimpleItem("crushed_copper"), CRUSHED_ASH_IRON = ITEMS.registerSimpleItem("crushed_ash_iron");
+    // ---------- Склеп и Безумный маг (п. 4.140) ----------
+    public static final Supplier<EntityType<arcanum.boss.MadMage>> MAD_MAGE = ENTITIES.register("mad_mage",
+            () -> EntityType.Builder.<arcanum.boss.MadMage>of(arcanum.boss.MadMage::new, MobCategory.MONSTER)
+                    .sized(0.9f, 2.3f).eyeHeight(1.95f).clientTrackingRange(12).fireImmune().build(ArcanumMod.ID + ":mad_mage"));
+    public static final Supplier<EntityType<arcanum.boss.MageDouble>> MAGE_DOUBLE = ENTITIES.register("mage_double",
+            () -> EntityType.Builder.<arcanum.boss.MageDouble>of(arcanum.boss.MageDouble::new, MobCategory.MONSTER)
+                    .sized(0.9f, 2.3f).eyeHeight(1.95f).clientTrackingRange(12).fireImmune().noSummon().build(ArcanumMod.ID + ":mage_double"));
+    public static final Supplier<EntityType<arcanum.boss.PageBlade>> PAGE_BLADE = ENTITIES.register("page_blade",
+            () -> EntityType.Builder.<arcanum.boss.PageBlade>of(arcanum.boss.PageBlade::new, MobCategory.MISC)
+                    .sized(0.45f, 0.45f).clientTrackingRange(6).updateInterval(2).build(ArcanumMod.ID + ":page_blade"));
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> MAD_MAGE_EGG = ITEMS.register("mad_mage_spawn_egg",
+            () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(MAD_MAGE, 0x2A1E3C, 0xB07CFF, new Item.Properties()));
+    public static final DeferredBlock<arcanum.world.places.MadLecternBlock> MAD_LECTERN = BLOCKS.register("mad_lectern",
+            () -> new arcanum.world.places.MadLecternBlock(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_PURPLE).strength(-1f, 3600000f).noLootTable().noOcclusion()
+                    .sound(net.minecraft.world.level.block.SoundType.WOOD).lightLevel(s -> s.getValue(arcanum.world.places.MadLecternBlock.BOOK) ? 9 : 3)));
+    public static final Supplier<BlockEntityType<arcanum.world.places.MadLecternBlockEntity>> MAD_LECTERN_BE = BLOCK_ENTITIES.register("mad_lectern",
+            () -> BlockEntityType.Builder.of(arcanum.world.places.MadLecternBlockEntity::new, MAD_LECTERN.get()).build(null));
+    public static final DeferredItem<BlockItem> MAD_LECTERN_ITEM = ITEMS.registerSimpleBlockItem(MAD_LECTERN);
+    public static final DeferredItem<arcanum.gear.MadGrimoireItem> MADMAN_GRIMOIRE = ITEMS.register("madman_grimoire",
+            () -> new arcanum.gear.MadGrimoireItem(new Item.Properties().stacksTo(1).fireResistant().rarity(net.minecraft.world.item.Rarity.EPIC)));
+
     // ---------- Великий улей (п. 4.125) ----------
     public static final Supplier<EntityType<arcanum.boss.HiveQueen>> HIVE_QUEEN = ENTITIES.register("hive_queen",
             () -> EntityType.Builder.<arcanum.boss.HiveQueen>of(arcanum.boss.HiveQueen::new, MobCategory.MONSTER)
@@ -2142,6 +2168,9 @@ public final class Reg {
                 out.accept(StaffItem.assemble(StaffParts.Shaft.WEAVER, StaffParts.Cap.SILENT, StaffParts.BALANCED, 1000f));
                 out.accept(THRESHOLD_GUARDIAN_EGG.get());
                 out.accept(THRESHOLD_SENTINEL_EGG.get());
+                out.accept(MAD_LECTERN_ITEM.get());
+                out.accept(MADMAN_GRIMOIRE.get());
+                out.accept(MAD_MAGE_EGG.get());
                 out.accept(HIVE_QUEEN_EGG.get());
                 out.accept(HIVE_GUARD_EGG.get());
                 out.accept(PURITY_FLOWER_ITEM.get());

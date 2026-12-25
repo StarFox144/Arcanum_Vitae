@@ -2,7 +2,12 @@
   "type": "arcanum:place_of_power",
   "kind": "mad_mage_crypt",
   "biomes": "#arcanum:has_mad_mage_crypt",
-  "step": "underground_structures",
-  "spawn_overrides": {},
-  "terrain_adaptation": "none"
+  "step": "surface_structures",
+  "terrain_adaptation": "beard_thin",
+  "spawn_overrides": {
+    "monster": {
+      "bounding_box": "full",
+      "spawns": []
+    }
+  }
 }

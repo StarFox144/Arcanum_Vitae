@@ -1,4 +1,8 @@
 {
   "replace": false,
-  "values": ["arcanum:choir_note", "arcanum:weaver_shuttle"]
+  "values": [
+    "arcanum:choir_note",
+    "arcanum:weaver_shuttle",
+    "arcanum:page_blade"
+  ]
 }
