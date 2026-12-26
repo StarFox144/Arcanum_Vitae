@@ -1,0 +1,31 @@
+{
+  "tab": "arcanum:basics",
+  "position": [
+    -6,
+    0
+  ],
+  "icon": {
+    "item": "arcanum:crimson_tear"
+  },
+  "parents": [
+    "arcanum:basics/starfall"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "item",
+          "item": "arcanum:crimson_tear",
+          "amount": 1
+        }
+      ],
+      "pages": [
+        "arcanum:basics/crimson_night/1",
+        "arcanum:basics/crimson_night/2",
+        {
+          "recipe": "arcanum:runic/crimson_horn"
+        }
+      ]
+    }
+  ]
+}

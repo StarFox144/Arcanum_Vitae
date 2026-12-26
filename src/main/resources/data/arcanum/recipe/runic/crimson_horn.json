@@ -1,0 +1,31 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:basics/crimson_night",
+  "ether": 40,
+  "crystals": {
+    "arcanum:corruptio": 2,
+    "arcanum:telum": 1
+  },
+  "pattern": [
+    "TB ",
+    "GSB",
+    " TB"
+  ],
+  "key": {
+    "T": {
+      "item": "arcanum:crimson_tear"
+    },
+    "B": {
+      "item": "minecraft:bone"
+    },
+    "G": {
+      "item": "minecraft:gold_ingot"
+    },
+    "S": {
+      "item": "arcanum:starsilver_ingot"
+    }
+  },
+  "result": {
+    "id": "arcanum:crimson_horn"
+  }
+}

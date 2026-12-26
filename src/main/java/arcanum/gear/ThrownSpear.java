@@ -92,7 +92,7 @@ public class ThrownSpear extends AbstractArrow {
             if (target.getType() == EntityType.ENDERMAN) return;
             if (level() instanceof ServerLevel level) {
                 EnchantmentHelper.doPostAttackEffectsWithItemSource(level, target, src, getWeaponItem());
-                boolean storm = level.isThundering() && level.canSeeSky(target.blockPosition());
+                boolean storm = arcanum.event.WorldEvents.stormy(level) && level.canSeeSky(target.blockPosition());
                 chain(level, target, owner, this, storm ? STORM_ARCS : ARCS, ARC_DAMAGE, ARC_RANGE);
                 Vec3 at = target.position().add(0, target.getBbHeight() * 0.6, 0);
                 arcanum.core.FxEvents.strike(level, at, getDeltaMovement(), arcanum.core.WeaponStyle.STORM, false, true, true, 1.3f);

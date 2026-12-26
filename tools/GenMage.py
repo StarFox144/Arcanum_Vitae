@@ -94,7 +94,7 @@ def lectern(book):
         m.box((3.5, 13.5, 5), (7.5, 14, 12), {"up": "page", "north": "edge", "south": "edge", "east": "edge", "west": "edge"}, rot=tilt,
               faces=("up", "north", "south", "east", "west"), uv={"up": [1, 1, 7, 15]})      # приподнятый лист
         m.box((8.5, 14 - 0.5, 1.5), (9.5, 14, 4), "hide", rot=tilt)                         # ляссе свисает через бортик
-    G.separate_coplanar_elements("mad_lectern", m.elements)  # совпавшие грани мерцали бы
+    A.separate_coplanar_elements("mad_lectern", m.elements)  # совпавшие грани мерцали бы
     m.write("mad_lectern" if book else "mad_lectern_empty")
 
 

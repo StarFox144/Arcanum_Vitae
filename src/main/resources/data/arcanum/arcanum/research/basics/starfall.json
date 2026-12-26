@@ -1,0 +1,26 @@
+{
+  "tab": "arcanum:basics",
+  "position": [
+    -4,
+    0
+  ],
+  "icon": {
+    "item": "arcanum:fallen_star"
+  },
+  "parents": [
+    "arcanum:basics/ether_storm"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "scan",
+          "target": "arcanum:fallen_star"
+        }
+      ],
+      "pages": [
+        "arcanum:basics/starfall/1"
+      ]
+    }
+  ]
+}

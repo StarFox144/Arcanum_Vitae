@@ -110,7 +110,7 @@ public final class AuraTicker {
         float before = aura.ether();
         double cap = aura.capacity();
         double ether = AuraMath.regen(aura.ether(), cap, aura.corruption(),
-                Config.AURA_REGEN_MULTIPLIER.get() * arcanum.underside.Underside.regenFactor(level), cycles);
+                Config.AURA_REGEN_MULTIPLIER.get() * arcanum.underside.Underside.regenFactor(level) * arcanum.event.WorldEvents.regenFactor(level), cycles);
 
         ChunkPos pos = chunk.getPos();
         ether = exchangeWith(level, pos.x + 1, pos.z, ether, cycles);

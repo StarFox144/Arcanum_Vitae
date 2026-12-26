@@ -38,8 +38,8 @@ public class GlowingOreBlock extends DropExperienceBlock {
 
     @Override
     public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
-        int n = sparks(mode, level.isRaining(), level.isThundering());
-        int odds = mode == Mode.STORM && !level.isThundering() ? chance * 4 : chance;
+        int n = sparks(mode, level.isRaining(), arcanum.event.WorldEvents.stormy(level));
+        int odds = mode == Mode.STORM && !arcanum.event.WorldEvents.stormy(level) ? chance * 4 : chance;
         for (int i = 0; i < n; i++) {
             if (random.nextInt(odds) != 0) continue;
             Direction d = Direction.getRandom(random);

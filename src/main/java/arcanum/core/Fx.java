@@ -151,6 +151,10 @@ public final class Fx {
          * удара, dir — откуда он пришёл; вспышка, осколки, отдача и звук — в миг касания (StrikeFx)
          */
         STRIKE,
+        /** п. 4.142: молния эфирной бури с неба в точку (strength — толщина и тряска); видна издалека и освещает небо */
+        SKY_BOLT,
+        /** п. 4.142: звезда ударилась о землю: вспышка, два кольца, комья земли, столб искр, тряска; видна издалека */
+        STAR_FALL,
         /** п. 4.131: печать посоха — цвет: номер печати и что с ней ({@link SigilArt}); остальное — у каждой своё ({@link #sigil}) */
         SIGIL
     }
@@ -167,6 +171,8 @@ public final class Fx {
 
     /** Радиус, в котором игроки видят отклик. */
     public static final double RANGE = 48;
+    /** То же для того, что падает с неба. */
+    public static final double FAR = 160;
 
     /** Искра своего рисунка (п. 4.120): ванильные electric_spark и glow — крестики, вблизи крупные. size 1 — обычная. */
     public static net.minecraft.core.particles.ColorParticleOption spark(int rgb, float size) {
@@ -201,8 +207,9 @@ public final class Fx {
     /** Всем игрокам рядом — только тем, у кого есть канал мода (у ванильных клиентов и тестовых игроков его нет). */
     public static void send(ServerLevel level, Kind kind, Vec3 at, Vec3 dir, int rgb, float strength) {
         Net.WorldFx payload = new Net.WorldFx(kind.ordinal(), at.x, at.y, at.z, (float) dir.x, (float) dir.y, (float) dir.z, rgb & 0xFFFFFF, strength);
+        double range = kind == Kind.SKY_BOLT || kind == Kind.STAR_FALL ? FAR : RANGE;
         for (ServerPlayer player : level.players()) {
-            if (player.distanceToSqr(at) <= RANGE * RANGE) Net.send(player, payload);
+            if (player.distanceToSqr(at) <= range * range) Net.send(player, payload);
         }
     }
 

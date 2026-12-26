@@ -26,6 +26,8 @@ block/ash_iron_ore
 block/ash_thistle
 block/ash_thistle_glow
 block/aural_crystal
+block/baked/fallen_star
+block/baked/fallen_star_cool
 block/beam_emitter
 block/beam_lens
 block/beam_receiver
@@ -85,6 +87,11 @@ block/ether_lamp_core
 block/ether_lamp_glass
 block/ether_stone
 block/ether_stone_glow
+block/fallen_star
+block/fallen_star_cool
+block/fallen_star_cool_crystal
+block/fallen_star_crust
+block/fallen_star_crystal
 block/filter_column_side
 block/filter_column_side_clogged
 block/filter_column_top
@@ -408,6 +415,7 @@ entity/whisperer_violet
 entity/whisperer_violet_glow
 entity/world_weaver
 entity/world_weaver_glow
+environment/crimson_moon
 font/essences
 fx/gate_film
 fx/gate_film_hi
@@ -569,6 +577,8 @@ item/clear_mind_draught
 item/collector_core
 item/corruption_core
 item/corruption_slag
+item/crimson_horn
+item/crimson_tear
 item/crown_of_silence
 item/crushed_ash_iron
 item/crushed_copper
@@ -794,6 +804,7 @@ item/starsilver_pickaxe
 item/starsilver_shovel
 item/starsilver_sword
 item/step_ring
+item/storm_bottle
 item/storm_quartz
 item/storm_quartz_spear
 item/swarm_scepter

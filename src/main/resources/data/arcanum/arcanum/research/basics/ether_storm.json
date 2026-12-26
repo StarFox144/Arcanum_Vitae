@@ -1,0 +1,28 @@
+{
+  "tab": "arcanum:basics",
+  "position": [
+    -2,
+    0
+  ],
+  "icon": {
+    "item": "arcanum:storm_bottle"
+  },
+  "parents": [
+    "arcanum:basics/awakening"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "item",
+          "item": "arcanum:storm_bottle",
+          "amount": 1
+        }
+      ],
+      "pages": [
+        "arcanum:basics/ether_storm/1",
+        "arcanum:basics/ether_storm/2"
+      ]
+    }
+  ]
+}

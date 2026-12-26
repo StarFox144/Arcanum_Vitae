@@ -69,6 +69,7 @@
     "arcanum:machine_part",
     "arcanum:thread_reel",
     "arcanum:assembly_stand",
-    "arcanum:ore_caller"
+    "arcanum:ore_caller",
+    "arcanum:fallen_star"
   ]
 }

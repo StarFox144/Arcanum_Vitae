@@ -162,6 +162,23 @@ public final class Reg {
 
     static {
         for (String name : java.util.List.of(
+            "block.fallen_star.cool",
+            "event.crimson_night",
+            "event.crimson_night.drain",
+            "event.crimson_night.loop",
+            "event.crimson_night.lost",
+            "event.crimson_night.wave",
+            "event.crimson_night.wave_done",
+            "event.crimson_night.won",
+            "event.ether_storm",
+            "event.ether_storm.bolt",
+            "event.ether_storm.loop",
+            "event.starfall",
+            "event.starfall.impact",
+            "event.starfall.whistle",
+            "item.crimson_horn.blow",
+            "item.storm_bottle.fill",
+            "item.storm_bottle.open",
             "block.crucible.bubble",
             "block.crucible.craft",
             "block.crucible.flux",
@@ -1721,6 +1738,26 @@ public final class Reg {
     public static final DeferredItem<arcanum.gear.MadGrimoireItem> MADMAN_GRIMOIRE = ITEMS.register("madman_grimoire",
             () -> new arcanum.gear.MadGrimoireItem(new Item.Properties().stacksTo(1).fireResistant().rarity(net.minecraft.world.item.Rarity.EPIC)));
 
+    // ---------- События мира (п. 4.142) ----------
+    public static final Supplier<EntityType<arcanum.event.FallingStar>> FALLING_STAR = ENTITIES.register("falling_star",
+            () -> EntityType.Builder.<arcanum.event.FallingStar>of(arcanum.event.FallingStar::new, MobCategory.MISC)
+                    .sized(0.6f, 0.6f).clientTrackingRange(12).updateInterval(200).fireImmune().noSave().build(ArcanumMod.ID + ":falling_star"));
+    public static final DeferredBlock<arcanum.event.FallenStarBlock> FALLEN_STAR = BLOCKS.register("fallen_star",
+            () -> new arcanum.event.FallenStarBlock(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_LIGHT_BLUE).strength(3f, 1200f).requiresCorrectToolForDrops().noOcclusion()
+                    .sound(net.minecraft.world.level.block.SoundType.AMETHYST_CLUSTER).lightLevel(s -> s.getValue(arcanum.event.FallenStarBlock.HOT) ? 14 : 5)
+                    .pushReaction(net.minecraft.world.level.material.PushReaction.DESTROY)));
+    public static final DeferredItem<BlockItem> FALLEN_STAR_ITEM = ITEMS.registerSimpleBlockItem(FALLEN_STAR);
+    public static final DeferredItem<arcanum.event.StormBottleItem> STORM_BOTTLE = ITEMS.register("storm_bottle",
+            () -> new arcanum.event.StormBottleItem(new Item.Properties().stacksTo(16).rarity(net.minecraft.world.item.Rarity.UNCOMMON)));
+    public static final DeferredItem<arcanum.event.CrimsonHornItem> CRIMSON_HORN = ITEMS.register("crimson_horn",
+            () -> new arcanum.event.CrimsonHornItem(new Item.Properties().durability(4).rarity(net.minecraft.world.item.Rarity.RARE)));
+    public static final DeferredItem<Item> CRIMSON_TEAR = ITEMS.register("crimson_tear", () -> new Item(new Item.Properties().rarity(net.minecraft.world.item.Rarity.UNCOMMON)) {
+        @Override
+        public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<net.minecraft.network.chat.Component> tooltip, net.minecraft.world.item.TooltipFlag flag) {
+            tooltip.add(net.minecraft.network.chat.Component.translatable("tooltip.arcanum.crimson_tear").withStyle(net.minecraft.ChatFormatting.GRAY));
+        }
+    });
+
     // ---------- Великий улей (п. 4.125) ----------
     public static final Supplier<EntityType<arcanum.boss.HiveQueen>> HIVE_QUEEN = ENTITIES.register("hive_queen",
             () -> EntityType.Builder.<arcanum.boss.HiveQueen>of(arcanum.boss.HiveQueen::new, MobCategory.MONSTER)
@@ -2170,6 +2207,10 @@ public final class Reg {
                 out.accept(THRESHOLD_SENTINEL_EGG.get());
                 out.accept(MAD_LECTERN_ITEM.get());
                 out.accept(MADMAN_GRIMOIRE.get());
+                out.accept(FALLEN_STAR_ITEM.get());
+                out.accept(STORM_BOTTLE.get());
+                out.accept(CRIMSON_TEAR.get());
+                out.accept(CRIMSON_HORN.get());
                 out.accept(MAD_MAGE_EGG.get());
                 out.accept(HIVE_QUEEN_EGG.get());
                 out.accept(HIVE_GUARD_EGG.get());

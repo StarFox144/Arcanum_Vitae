@@ -1,0 +1,38 @@
+{
+  "variants": {
+    "lit=true": [
+      {
+        "model": "arcanum:block/fallen_star"
+      },
+      {
+        "model": "arcanum:block/fallen_star",
+        "y": 90
+      },
+      {
+        "model": "arcanum:block/fallen_star",
+        "y": 180
+      },
+      {
+        "model": "arcanum:block/fallen_star",
+        "y": 270
+      }
+    ],
+    "lit=false": [
+      {
+        "model": "arcanum:block/fallen_star_cool"
+      },
+      {
+        "model": "arcanum:block/fallen_star_cool",
+        "y": 90
+      },
+      {
+        "model": "arcanum:block/fallen_star_cool",
+        "y": 180
+      },
+      {
+        "model": "arcanum:block/fallen_star_cool",
+        "y": 270
+      }
+    ]
+  }
+}

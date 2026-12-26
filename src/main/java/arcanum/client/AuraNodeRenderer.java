@@ -32,7 +32,7 @@ public class AuraNodeRenderer extends EntityRenderer<AuraNode> {
 
     @Override
     public boolean shouldRender(AuraNode node, Frustum frustum, double x, double y, double z) {
-        return AuraNode.clientCanSee.getAsBoolean() && super.shouldRender(node, frustum, x, y, z);
+        return (AuraNode.clientCanSee.getAsBoolean() || node.charged()) && super.shouldRender(node, frustum, x, y, z);
     }
 
     @Override
@@ -46,7 +46,14 @@ public class AuraNodeRenderer extends EntityRenderer<AuraNode> {
             default -> 1.0f;
         };
         float intensity = node.nodeType() == NodeType.SILENT ? 0.35f : node.nodeType() == NodeType.DIM && !node.isFed() ? 0.45f : 1f;
-        float time = node.tickCount + partialTick;
+        if (node.charged()) { // п. 4.142: после молнии ярче и крупнее
+            size *= 1.3f;
+            intensity = 1f;
+            r = Math.min(1, r + 0.2f);
+            g = Math.min(1, g + 0.2f);
+            b = Math.min(1, b + 0.25f);
+        }
+        float time = (node.tickCount + partialTick) * (node.charged() ? 2.2f : 1f);
         float pulse = 1f + 0.06f * (float) Math.sin(time * 0.15f);
 
         pose.pushPose();

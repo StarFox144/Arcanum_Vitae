@@ -157,6 +157,18 @@ public final class Net {
         }
     }
 
+    /** S→C: событие мира (п. 4.142): номер {@link arcanum.event.logic.EventMath.Kind} или −1 — небо спокойно; сколько тактов оно уже идёт. */
+    public record WorldEvent(int kind, int age) implements CustomPacketPayload {
+        public static final Type<WorldEvent> TYPE = id("world_event");
+        public static final StreamCodec<ByteBuf, WorldEvent> CODEC = StreamCodec.composite(
+                ByteBufCodecs.INT, WorldEvent::kind, ByteBufCodecs.VAR_INT, WorldEvent::age, WorldEvent::new);
+
+        @Override
+        public Type<WorldEvent> type() {
+            return TYPE;
+        }
+    }
+
     /** S→C: отклик мира (п. 4.55) — род эффекта ({@link Fx.Kind}), точка, направление, цвет, сила; рисует клиент. */
     public record WorldFx(int kind, double x, double y, double z, float dx, float dy, float dz, int color, float strength)
             implements CustomPacketPayload {
@@ -331,6 +343,7 @@ public final class Net {
         r.playToClient(AuraInfo.TYPE, AuraInfo.CODEC, (p, ctx) -> ctx.enqueueWork(() -> ClientHooks.onAura(p)));
         r.playToClient(WarpVisual.TYPE, WarpVisual.CODEC, (p, ctx) -> ctx.enqueueWork(() -> arcanum.client.WarpClient.onVisual(p)));
         r.playToClient(OreReveal.TYPE, OreReveal.CODEC, (p, ctx) -> ctx.enqueueWork(() -> arcanum.client.OreRevealClient.reveal(p)));
+        r.playToClient(WorldEvent.TYPE, WorldEvent.CODEC, (p, ctx) -> ctx.enqueueWork(() -> arcanum.client.EventSky.on(p)));
         r.playToClient(WorldFx.TYPE, WorldFx.CODEC, (p, ctx) -> ctx.enqueueWork(() -> arcanum.client.WorldFx.play(p)));
         r.playToClient(AccessorySync.TYPE, AccessorySync.CODEC, (p, ctx) -> ctx.enqueueWork(() -> ClientHooks.onAccessories(p)));
         r.playToServer(OpenAccessories.TYPE, OpenAccessories.CODEC, (p, ctx) -> ctx.enqueueWork(() -> {

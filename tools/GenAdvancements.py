@@ -145,6 +145,10 @@ add("stargazer", "rest", "telescope", code(), ("Что говорят звёзд
     ("What the Stars Say", "On a clear night, ask the stars the way through a telescope"), "goal")
 add("tower_awake", "mage_tower", "tower_heart", code(), ("Дом, который ждал", "Пробудите сердце башни"),
     ("The House That Waited", "Awaken a tower heart"), "goal", xp=50)
+add("storm_bottle", "root", "storm_bottle", items("storm_bottle"), ("Гром на вынос", "Наберите эфирную бурю в бутылку: поднесите её к узлу, в который ударила молния"),
+    ("Thunder to Go", "Bottle an ether storm: hold an empty bottle to a node struck by lightning"))
+add("crimson_dawn", "tower_awake", "crimson_tear", code(), ("Багровый рассвет", "Удержите сердце башни до конца багровой ночи"),
+    ("Crimson Dawn", "Keep the tower heart beating through a crimson night"), "challenge", xp=100)
 add("errand", "root", "path_rune", code(), ("Мелкое поручение", "Выполните поручение странствующего арканиста"),
     ("A Small Favour", "Complete an errand for the wandering arcanist"))
 add("renown", "errand", "forbidden_scroll", code(), ("Имя, которое знают", "Заслужите у арканистов высшее доверие"),

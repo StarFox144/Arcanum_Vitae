@@ -48,6 +48,9 @@ public class AuraNode extends Entity {
     private static final EntityDataAccessor<Integer> BRIGHTNESS = SynchedEntityData.defineId(AuraNode.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<CompoundTag> ESSENCES = SynchedEntityData.defineId(AuraNode.class, EntityDataSerializers.COMPOUND_TAG);
     private static final EntityDataAccessor<Boolean> FED = SynchedEntityData.defineId(AuraNode.class, EntityDataSerializers.BOOLEAN);
+    /** В узел ударила молния эфирной бури (п. 4.142): он искрит, виден без Монокля, и бурю можно набрать в бутылку. */
+    private static final EntityDataAccessor<Boolean> CHARGED = SynchedEntityData.defineId(AuraNode.class, EntityDataSerializers.BOOLEAN);
+    public static final int CHARGE_TICKS = 2400;
 
     /** Подкормка одним кристаллом: +20 эссенции и 5 минут восстановления у Тусклого. */
     public static final int FEED_AMOUNT = 20;
@@ -59,7 +62,7 @@ public class AuraNode extends Entity {
     public static BooleanSupplier clientCanSee = () -> false;
 
     private final Map<ResourceLocation, Integer> max = new LinkedHashMap<>();
-    private int fedTicks;
+    private int fedTicks, chargedTicks;
     private int regenTimer;
 
     public AuraNode(EntityType<? extends AuraNode> type, Level level) {
@@ -165,6 +168,25 @@ public class AuraNode extends Entity {
         if (isFed() != fedTicks > 0) entityData.set(FED, fedTicks > 0);
     }
 
+    /** Узел искрит после молнии. */
+    public boolean charged() {
+        return entityData.get(CHARGED);
+    }
+
+    private void setCharged(int ticks) {
+        chargedTicks = Math.max(0, ticks);
+        if (charged() != chargedTicks > 0) entityData.set(CHARGED, chargedTicks > 0);
+    }
+
+    /** Молния попала в узел: запас полон, 2–3 кристалла его эссенций выпадают, и две минуты он искрит. */
+    public void charge() {
+        if (!(level() instanceof ServerLevel) || nodeType() == NodeType.SILENT) return;
+        setStock(max);
+        List<ResourceLocation> kinds = new ArrayList<>(max.keySet());
+        for (int i = 0, n = 2 + random.nextInt(2); i < n && !kinds.isEmpty(); i++) spawnAtLocation(EssenceCrystalItem.of(kinds.get(random.nextInt(kinds.size()))), 0.4f);
+        setCharged(CHARGE_TICKS);
+    }
+
     /** Ключ для изучения Моноклем: у каждого типа узла своё «первое знакомство» (раздел 4.2). */
     public ResourceLocation scanId() {
         return ArcanumMod.rl("aura_node/" + nodeType().id);
@@ -182,6 +204,7 @@ public class AuraNode extends Entity {
         builder.define(BRIGHTNESS, NodeType.Brightness.NORMAL.ordinal());
         builder.define(ESSENCES, new CompoundTag());
         builder.define(FED, false);
+        builder.define(CHARGED, false);
     }
 
     @Override
@@ -196,6 +219,7 @@ public class AuraNode extends Entity {
             if (id != null) max.put(id, maxTag.getInt(key));
         }
         setFedTicks(tag.getInt("fed"));
+        setCharged(tag.getInt("charged"));
         regenTimer = tag.getInt("regen_timer");
     }
 
@@ -208,6 +232,7 @@ public class AuraNode extends Entity {
         max.forEach((k, v) -> maxTag.putInt(k.toString(), v));
         tag.put("max", maxTag);
         tag.putInt("fed", fedTicks);
+        tag.putInt("charged", chargedTicks);
         tag.putInt("regen_timer", regenTimer);
     }
 
@@ -216,9 +241,17 @@ public class AuraNode extends Entity {
     @Override
     public void tick() {
         super.tick();
-        if (!(level() instanceof ServerLevel server)) return;
+        if (!(level() instanceof ServerLevel server)) {
+            if (charged() && random.nextInt(3) == 0) {
+                double a = random.nextDouble() * Math.PI * 2, up = random.nextDouble() - 0.3;
+                level().addParticle(arcanum.core.Fx.spark(random.nextBoolean() ? 0xFFFFFF : arcanum.event.EtherStorm.COLOR, 1.1f), getX() + Math.cos(a) * 0.35, getY() + 0.5 + up * 0.5,
+                        getZ() + Math.sin(a) * 0.35, Math.cos(a) * 0.09, up * 0.07, Math.sin(a) * 0.09);
+            }
+            return;
+        }
         if (tickCount % BOOST_CHECK_TICKS == 1) applyBoost(server);
         if (fedTicks > 0) setFedTicks(fedTicks - 1);
+        if (chargedTicks > 0) setCharged(chargedTicks - 1);
         int interval = nodeType().regenInterval > 0 ? nodeType().regenInterval
                 : fedTicks > 0 ? NodeType.ORDINARY.regenInterval : 0;
         if (interval > 0 && ++regenTimer >= interval) {
@@ -255,6 +288,13 @@ public class AuraNode extends Entity {
     @Override
     public InteractionResult interact(Player player, InteractionHand hand) {
         ItemStack held = player.getItemInHand(hand);
+        if (charged() && held.is(net.minecraft.world.item.Items.GLASS_BOTTLE)) { // п. 4.142: буря в бутылке
+            if (level().isClientSide) return InteractionResult.SUCCESS;
+            setCharged(0);
+            player.setItemInHand(hand, net.minecraft.world.item.ItemUtils.createFilledResult(held, player, new ItemStack(Reg.STORM_BOTTLE.get())));
+            level().playSound(null, blockPosition(), Reg.sfx("item.storm_bottle.fill"), SoundSource.PLAYERS, 1f, 1f);
+            return InteractionResult.CONSUME;
+        }
         ResourceLocation essence = held.is(Reg.ESSENCE_CRYSTAL.get()) ? EssenceCrystalItem.essenceOf(held) : null;
         if (essence == null) return InteractionResult.PASS;
         if (level().isClientSide) return InteractionResult.SUCCESS;
@@ -353,7 +393,7 @@ public class AuraNode extends Entity {
 
     @Override
     public boolean isPickable() {
-        return level().isClientSide && clientCanSee.getAsBoolean();
+        return level().isClientSide && (clientCanSee.getAsBoolean() || charged());
     }
 
     @Override

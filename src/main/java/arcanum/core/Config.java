@@ -23,6 +23,8 @@ public final class Config {
     public static final ModConfigSpec.DoubleValue AURA_TICK_BUDGET_MS;
     public static final ModConfigSpec.DoubleValue AUTOCALC_LOSS;
     public static final ModConfigSpec.BooleanValue WARP_EVENTS;
+    public static final ModConfigSpec.BooleanValue WORLD_EVENTS, CRIMSON_NIGHT, STAR_CRATERS;
+    public static final ModConfigSpec.DoubleValue WORLD_EVENT_FREQUENCY;
     public static final ModConfigSpec.BooleanValue STAFF_AURA_DRAW;
     public static final ModConfigSpec.IntValue GOLEM_MAX_PER_PLAYER;
     public static final ModConfigSpec.DoubleValue BOSS_HEALTH_MULTIPLIER;
@@ -73,6 +75,17 @@ public final class Config {
         B.push("warp");
         WARP_EVENTS = B.comment("События Помутнения (шёпот, тени, видения…). Выключение не убирает само Помутнение")
                 .define("events", true);
+        B.pop();
+
+        B.push("worldEvents");
+        WORLD_EVENTS = B.comment("События мира (п. 4.142): эфирная буря, звездопад, багровая ночь. Идут, только если включено и правило игры doWeatherCycle")
+                .define("enabled", true);
+        WORLD_EVENT_FREQUENCY = B.comment("Множитель частоты событий; при 1 событие случается в среднем раз в 3–4 дня")
+                .defineInRange("frequency", 1.0, 0.0, 10.0);
+        CRIMSON_NIGHT = B.comment("Багровая ночь: порченые осаждают проснувшуюся башню. Выключите, чтобы оставить бурю и звездопад")
+                .define("crimsonNight", true);
+        STAR_CRATERS = B.comment("Упавшая звезда выбивает кратер в природной земле (ещё нужно правило игры mobGriefing); иначе просто ложится сверху")
+                .define("starCraters", true);
         B.pop();
 
         B.push("staff");

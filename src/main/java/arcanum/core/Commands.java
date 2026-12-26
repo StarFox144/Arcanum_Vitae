@@ -102,6 +102,10 @@ public final class Commands {
                                 .then(literal("herald").executes(c -> spawnVoice(c, 1)))
                                 .then(literal("healer").executes(c -> spawnVoice(c, 2))))
                         .then(literal("weaver").executes(Commands::spawnWeaver)))
+                .then(literal("event").then(literal("storm").executes(c -> worldEvent(c, arcanum.event.logic.EventMath.Kind.STORM)))
+                        .then(literal("starfall").executes(c -> worldEvent(c, arcanum.event.logic.EventMath.Kind.STARFALL)))
+                        .then(literal("crimson").executes(c -> worldEvent(c, arcanum.event.logic.EventMath.Kind.CRIMSON)))
+                        .then(literal("stop").executes(c -> worldEvent(c, null))))
                 .then(literal("node")
                         .then(argument("type", StringArgumentType.word())
                                 .suggests((c, b) -> {
@@ -389,6 +393,16 @@ public final class Commands {
         level.addFreshEntity(g);
         g.arise();
         ctx.getSource().sendSuccess(() -> Component.translatable("entity.arcanum.threshold_guardian"), true);
+        return 1;
+    }
+
+    /** Начать событие мира (п. 4.142); null — прервать нынешнее. */
+    private static int worldEvent(com.mojang.brigadier.context.CommandContext<CommandSourceStack> ctx, arcanum.event.logic.EventMath.Kind kind) {
+        var level = ctx.getSource().getServer().overworld();
+        var events = arcanum.event.WorldEvents.of(level);
+        if (kind == null) events.end(level, true);
+        else events.begin(level, kind);
+        ctx.getSource().sendSuccess(() -> Component.translatable(kind == null ? "commands.arcanum.event.stop" : "message.arcanum.event." + kind.id + ".begin"), true);
         return 1;
     }
 

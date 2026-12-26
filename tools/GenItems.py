@@ -2279,6 +2279,77 @@ def _draw(name):
     return GenItems.draw(name)
 
 
+# ---------- события мира (п. 4.142) ----------
+
+BLOOD = (0x2A0408, 0x64101A, 0xA81E2A, 0xE0404A, 0xFF8A82, 0xFFE8E0)
+
+
+@icon("storm_bottle", shiny=True)
+def storm_bottle():
+    """Буря в бутылке: пузатая склянка, под горлом клубится лиловая туча, из неё в донышко бьёт молния; горло в медной проволоке."""
+    bolt = np.array([(2.2, 0.8), (-0.9, -2.3), (1.3, -2.5), (-1.6, -6.0)])
+    storm = ramp(0x120A2C, 0x221248, 0x3C2478, 0x6446B0, 0x9A80E4, 0xD8CCFF)
+    blaze = ramp(0x3C6CC8, 0x7CC4FF, 0xC8F0FF, 0xFFFFFF)
+
+    def seg(p, a, b):
+        e, w = b - a, p - a
+        return ln(w - np.clip((w @ e) / (e @ e), 0, 1)[:, None] * e)
+
+    def fn(q, v, n):
+        xy = q[:, :2]
+        d = np.minimum(np.minimum(seg(xy, bolt[0], bolt[1]), seg(xy, bolt[1], bolt[2])), seg(xy, bolt[2], bolt[3]))
+        puffs = np.min(np.stack([np.hypot(q[:, 0] - x, q[:, 1] - y) - r for x, y, r in ((-2.6, 0.9, 1.6), (-0.4, 1.5, 1.9), (2.3, 1.0, 1.7), (0.9, 0.2, 1.3), (-1.4, 0.0, 1.2))]), axis=0)
+        cloud = 0.5 + 0.2 * np.clip(-puffs, 0, 2) + 0.12 * np.sin(q[:, 0] * 2.6 + 0.6) + 0.12 * (q[:, 1] - 0.8)
+        air = 0.12 + 0.22 * v + 0.42 * np.clip(1.5 - d, 0, 1)
+        out = np.where(d < 0.36, 1.0, np.where(puffs < 0, cloud, air))
+        glass = q[:, 1] > 3.4
+        return np.where(glass, v * 0.8 + 0.2, out), np.where(glass, 0, np.where((d < 0.55) & (puffs > -0.5), 2, 1))
+    body = melt(0.9, at(ell(5.0, 4.6, 4.6), (0, -2.2, 0)), at(cyl(1.5, 2.4, 0.2), (0, 4.0, 0)))
+    wire = Mat((0x4A1E0C, 0x8A3E1C, 0xC46A38, 0xE89A64, 0xFFCCA0, 0xFFF4E4), metal=True, spec=0.5)
+    pose = (8, 0, -9)
+    return dict(objs=[O(body, Mat(BREW_GLASS, storm, blaze, spec=0.55, gloss=30, trans=0.0, fn=fn, amb=0.28), (0, 0, 0), pose), O(torus_y(1.75, 0.42), wire, (0.45, 3.4, 0), (8, 0, -3)),
+                      O(torus_y(1.75, 0.42), wire, (0.6, 4.5, 0), (8, 0, -15)), O(tube([(1.9, 3.6, 0.8), (3.3, 4.6, 1.0), (3.4, 6.2, 0.6), (4.5, 7.4, 0.2)], 0.36, 0.26), wire),
+                      O(lathe([(5.2, 1.2), (5.9, 1.5), (7.2, 1.65), (7.6, 1.2)], 0.8), Mat(CORK, spec=0.05), (0, 0, 0), pose)])
+
+
+@icon("crimson_horn")
+def crimson_horn():
+    """Багровый рог: изогнутый, от светлой кости к багровому острию; раструб и мундштук в золоте, на обуху — багровая слеза."""
+    pts = [(-4.2, -4.4, 1.6), (-2.6, -4.6, 1.0), (-0.6, -4.2, 0.4), (1.6, -2.9, 0), (3.5, -0.8, -0.2), (4.7, 1.9, -0.2), (4.9, 4.7, 0), (4.0, 7.2, 0.2)]
+    n = len(pts) - 1
+    rad = [3.3, 2.75, 2.45, 2.15, 1.8, 1.4, 1.0, 0.6]
+    mouth, face = np.array([-5.4, -4.3, 2.3]), (0, -56, 6)
+    tube_ = melt(0.5, *[cap(pts[i], pts[i + 1], rad[i], rad[i + 1]) for i in range(n)])
+    horn = cut(tube_, at(rbox(9, 9, 6, 0.1), mouth + rot(*face) @ np.array([0, 0, 6.0]), face))
+    dark = ramp(0x1C060A, 0x4E0E18, 0x8C1C28, 0xC63A40, 0xF07A70, 0xFFD8C8)
+
+    def fn(q, v, nn):
+        along = q[:, 0] + q[:, 1] * 0.9  # от раструба к острию
+        k = along + 0.9 * np.sin(q[:, 1] * 1.7 + q[:, 0]) + 0.5 * np.sin(q[:, 0] * 3.1)
+        return v + 0.05 * np.sin(along * 3.2 + 0.8 * np.sin(q[:, 1] * 2)), np.where(k > 2.6, 1, 0)
+    bone = Mat((0x3E2A20, 0x7C5E46, 0xB2916E, 0xD8BE98, 0xF0E0C2, 0xFFFBF0), dark, spec=0.45, gloss=14, fn=fn, amb=0.22)
+    gold = Mat(GOLD, metal=True, spec=0.5)
+    hollow = Mat((0x14060A, 0x2C0A10, 0x54121A, 0x8A2026, 0xC23A38, 0xFF8A70), spec=0.0, amb=0.3)
+    return dict(objs=[O(horn, bone), O(at(torus(3.1, 0.62), (0, 0, 0)), gold, mouth, face), O(ell(2.7, 2.7, 0.35), hollow, mouth, face),
+                      O(torus(1.75, 0.45), gold, (4.15, 0.35, -0.2), (62, 24, 0)), O(sphere(0.95), gold, (3.75, 7.7, 0.25)),
+                      O(crystal(5, 0.85, 1.5, 1.0, 20, back=0.8), Mat(BLOOD, spec=0.8, gloss=12, trans=0.5, amb=0.3), (0.4, -1.7, 1.4), (0, 0, -32))])
+
+
+@icon("crimson_tear", shiny=True)
+def crimson_tear():
+    """Багровая слеза: застывшая гранёная капля с тёмной коркой у острия; внутри тлеет светлая искра."""
+    drop = lathe([(-6.4, 0.4), (-6.0, 2.2), (-4.9, 3.7), (-3.2, 4.6), (-1.2, 4.5), (1.0, 3.4), (3.2, 2.1), (5.2, 1.1), (7.4, 0.25)], 0.62)
+    ring = [(math.cos(math.radians(a)), math.sin(math.radians(a))) for a in range(14, 374, 51)]
+    cuts = hull([((c, 0.42, z), 3.45) for c, z in ring] + [((c, -0.5, z), 5.0) for c, z in ring] + [((0, -1, 0), 6.1)])
+
+    def fn(q, v, n):
+        d = np.hypot(q[:, 0] + 0.6, (q[:, 1] + 2.6) * 0.8)
+        return v + 0.42 * np.clip(1 - d / 2.7, 0, 1), np.where(q[:, 1] > 4.0 + 0.7 * np.sin(q[:, 0] * 3 + 1), 1, 0)
+    m = Mat(BLOOD, (0x120A10, 0x2A161E, 0x48262E, 0x6E3E44, 0x9A6464, 0xD8A8A0), spec=0.85, gloss=14, trans=0.5, fn=fn, amb=0.22)
+    chip = Mat(BLOOD, spec=0.8, gloss=12, trans=0.5, amb=0.26)
+    return dict(objs=[O(inter(drop, cuts), m, (0.2, 0.2, 0), (0, 0, -10)), O(crystal(4, 0.9, 1.7, 1.2, 20, back=0.9), chip, (-5.2, -5.0, 1), (0, 0, 26)), O(crystal(4, 0.6, 1.0, 0.9, 40, back=0.6), chip, (5.0, -5.6, 1), (0, 0, -40))])
+
+
 def write(names=None):
     """Пишет значки в textures/item. Возвращает имена для манифеста."""
     names = list(names or ICONS)

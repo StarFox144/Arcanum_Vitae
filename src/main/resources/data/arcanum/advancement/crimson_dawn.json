@@ -1,0 +1,23 @@
+{
+  "parent": "arcanum:tower_awake",
+  "display": {
+    "icon": {
+      "id": "arcanum:crimson_tear"
+    },
+    "title": {
+      "translate": "advancements.arcanum.crimson_dawn.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.crimson_dawn.description"
+    },
+    "frame": "challenge"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "rewards": {
+    "experience": 100
+  }
+}

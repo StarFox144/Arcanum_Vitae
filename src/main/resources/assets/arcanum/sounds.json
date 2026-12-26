@@ -2276,5 +2276,112 @@
       "arcanum:sfx/item/madman_grimoire_read1",
       "arcanum:sfx/item/madman_grimoire_read2"
     ]
+  },
+  "event.ether_storm": {
+    "subtitle": "subtitles.arcanum.event.ether_storm",
+    "sounds": [
+      "arcanum:sfx/event/ether_storm1"
+    ]
+  },
+  "event.ether_storm.loop": {
+    "sounds": [
+      "arcanum:sfx/event/ether_storm_loop1"
+    ]
+  },
+  "event.ether_storm.bolt": {
+    "subtitle": "subtitles.arcanum.event.ether_storm.bolt",
+    "sounds": [
+      "arcanum:sfx/event/ether_storm_bolt1",
+      "arcanum:sfx/event/ether_storm_bolt2",
+      "arcanum:sfx/event/ether_storm_bolt3"
+    ]
+  },
+  "event.starfall": {
+    "subtitle": "subtitles.arcanum.event.starfall",
+    "sounds": [
+      "arcanum:sfx/event/starfall1"
+    ]
+  },
+  "event.starfall.whistle": {
+    "subtitle": "subtitles.arcanum.event.starfall.whistle",
+    "sounds": [
+      "arcanum:sfx/event/starfall_whistle1",
+      "arcanum:sfx/event/starfall_whistle2"
+    ]
+  },
+  "event.starfall.impact": {
+    "subtitle": "subtitles.arcanum.event.starfall.impact",
+    "sounds": [
+      "arcanum:sfx/event/starfall_impact1",
+      "arcanum:sfx/event/starfall_impact2"
+    ]
+  },
+  "event.crimson_night": {
+    "subtitle": "subtitles.arcanum.event.crimson_night",
+    "sounds": [
+      "arcanum:sfx/event/crimson_night1"
+    ]
+  },
+  "event.crimson_night.loop": {
+    "sounds": [
+      "arcanum:sfx/event/crimson_night_loop1"
+    ]
+  },
+  "event.crimson_night.wave": {
+    "subtitle": "subtitles.arcanum.event.crimson_night.wave",
+    "sounds": [
+      "arcanum:sfx/event/crimson_night_wave1",
+      "arcanum:sfx/event/crimson_night_wave2"
+    ]
+  },
+  "event.crimson_night.wave_done": {
+    "subtitle": "subtitles.arcanum.event.crimson_night.wave_done",
+    "sounds": [
+      "arcanum:sfx/event/crimson_night_wave_done1"
+    ]
+  },
+  "event.crimson_night.drain": {
+    "subtitle": "subtitles.arcanum.event.crimson_night.drain",
+    "sounds": [
+      "arcanum:sfx/event/crimson_night_drain1",
+      "arcanum:sfx/event/crimson_night_drain2",
+      "arcanum:sfx/event/crimson_night_drain3"
+    ]
+  },
+  "event.crimson_night.lost": {
+    "subtitle": "subtitles.arcanum.event.crimson_night.lost",
+    "sounds": [
+      "arcanum:sfx/event/crimson_night_lost1"
+    ]
+  },
+  "event.crimson_night.won": {
+    "subtitle": "subtitles.arcanum.event.crimson_night.won",
+    "sounds": [
+      "arcanum:sfx/event/crimson_night_won1"
+    ]
+  },
+  "block.fallen_star.cool": {
+    "subtitle": "subtitles.arcanum.block.fallen_star.cool",
+    "sounds": [
+      "arcanum:sfx/block/fallen_star_cool1"
+    ]
+  },
+  "item.storm_bottle.fill": {
+    "subtitle": "subtitles.arcanum.item.storm_bottle.fill",
+    "sounds": [
+      "arcanum:sfx/item/storm_bottle_fill1"
+    ]
+  },
+  "item.storm_bottle.open": {
+    "subtitle": "subtitles.arcanum.item.storm_bottle.open",
+    "sounds": [
+      "arcanum:sfx/item/storm_bottle_open1"
+    ]
+  },
+  "item.crimson_horn.blow": {
+    "subtitle": "subtitles.arcanum.item.crimson_horn.blow",
+    "sounds": [
+      "arcanum:sfx/item/crimson_horn_blow1"
+    ]
   }
 }

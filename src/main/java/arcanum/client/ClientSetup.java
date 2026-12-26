@@ -276,6 +276,8 @@ public final class ClientSetup {
         event.registerEntityRenderer(Reg.MAGE_DOUBLE.get(), ctx -> new BossGeoRenderer<arcanum.boss.MageDouble>(ctx, "mage_double", "mage_double", 1.12f, 0.5f)
                 .hideWhen(e -> true, "cards").minLight(9).lean(9));
         event.registerEntityRenderer(Reg.PAGE_BLADE.get(), PageBladeRenderer::new);
+        event.registerEntityRenderer(Reg.FALLING_STAR.get(), net.minecraft.client.renderer.entity.NoopRenderer::new); // п. 4.142: след рисует EventSky
+        arcanum.event.FallingStar.trail = EventSky::trail;
         event.registerEntityRenderer(Reg.THROWN_FLASK.get(), ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.1f, false));
         event.registerBlockEntityRenderer(Reg.AURAL_STAND_BE.get(), AuralStandRenderer::new);
         event.registerBlockEntityRenderer(Reg.GATE_BE.get(), ctx -> new GateRenderer());

@@ -972,12 +972,12 @@ def finish(x, peak=0.8, verb=0.25, seed=1, room=0.6):
 CEILING = {"quiet": (-24, -34, -44, -37, 0.05), "calm": (-19.5, -29, -40, -32, 0.08),
            "fight": (-16.5, -25, -36, -28, 0.14), "big": (-13.5, -23, -34, -26, 0.18)}
 QUIET = (".step", ".wade", ".hum", ".drip", "lectern.whisper", ".bubble", ".graze", ".sniff", ".climb", ".doze", ".smoke", ".sleep", ".lick", ".purr", "ui.",
-         "weave.place", "corruption.spread", "mirror.turn", "weapon.")
+         "weave.place", "corruption.spread", "mirror.turn", "weapon.", ".loop")
 CALM = (".ambient", ".content", ".yes", ".no", ".page", ".buzz", "familiar.", "monocle", "warp.", "whisperer.whisper", "tumor.pulse", ".takeoff",
         ".fish", ".bless", ".shear", "research.", "weave.", ".veil", ".snort", ".charge", "elixir", "staff.", ".rune", ".travel", "fx.impact",
-        "crucible", "flask.throw")
+        "crucible", "flask.throw", "event.starfall", "storm_bottle.fill", "fallen_star")
 BIG = (".arise", "threshold_guardian.death", "mother_of_slime.death", "world_weaver.death", "hive_queen.death", "mad_mage.death", "fx.boss_death", ".roar", "fx.slam", ".wail",
-       ".collapse", "tower_heart.wake", "corruption.breach", ".storm", ".gale")
+       ".collapse", "tower_heart.wake", "corruption.breach", ".storm", ".gale", "ether_storm.bolt", "starfall.impact", "crimson_horn.blow")
 
 
 def kind(name):
@@ -4318,6 +4318,189 @@ def s_crucible_brew(rng):
     return finish(mix((bubbles(1.6, rng, 26, 220, 900, (0.05, 0.12)), 0, 0.9), (sweep_noise(1.4, 700, 3500, rng, 0.9), 0.1, 0.25), *((fm_bell(midi(k), 1.8, 1.2), 0.3 + 0.09 * i, 0.32) for i, k in enumerate((55, 62, 67, 71)))), 0.72, 0.35)
 
 
+# ---------- События мира (п. 4.142): буря гудит стеклянным хором, звезда свистит вниз, красная луна дышит низким рогом ----------
+
+def seamless(x, fade=1.5):
+    """Кольцо без стыка: хвост длиной fade перетекает в начало."""
+    f = int(fade * SR)
+    n = len(x) - f
+    out, k = x[:n].copy(), np.linspace(0, np.pi / 2, f)
+    out[:f] = out[:f] * np.sin(k) + x[n:] * np.cos(k)
+    return out
+
+
+def far_thunder(dur, rng, f0=70):
+    """Гром эфирной бури: сухой разрыв и рокот, который перекатывается несколько раз."""
+    n = int(dur * SR)
+    roll = normalize(lowpass(noise(n, rng), 150), 1) * (0.35 + 0.65 * np.clip(normalize(band(noise(n, rng), 0.8, 5), 1) + 0.4, 0, 1))
+    return mix((thud(min(1.2, dur), f0 * 1.7, f0 * 0.5), 0, 0.9), (roll * curve(n, [(0, 0.5), (0.08, 1), (0.45, 0.55), (1, 0)]), 0, 0.9))
+
+
+def war_horn(dur, rng, note, bend=0.04):
+    """Рог: гармоники раскрываются к середине ноты, высота подъезжает снизу, в начале слышен выдох."""
+    t = tl(dur)
+    f = midi(note) * np.interp(t / dur, [0, 0.12, 0.85, 1], [1 - bend, 1, 1, 1 - bend * 1.4]) * (1 + 0.004 * np.sin(2 * np.pi * 4.6 * t))
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    open_ = np.interp(t / dur, [0, 0.2, 0.6, 1], [0.35, 0.85, 1, 0.3])
+    out = sum(np.sin(ph * h + rng.random() * 6) * open_ ** (h * 0.55) / h ** 1.15 for h in range(1, 13))
+    out = normalize(lowpass(out, 1500), 1) * curve(len(t), [(0, 0), (0.09, 1), (0.8, 0.9), (1, 0)])
+    air = breath_noise(dur, rng, 300, 1300, [(0, 0), (0.05, 1), (0.3, 0.25), (1, 0)])
+    return mix((out, 0, 0.95), (air, 0, 0.16))
+
+
+@sfx("event.ether_storm")
+def s_storm_begin(rng):
+    """Буря приходит: гром вдали, над ним раскрывается стеклянный аккорд."""
+    d = 5.0
+    parts = [(far_thunder(3.6, rng, 62), 0, 0.9), (drone(d, rng, (45, 52, 57, 64), 4, ((0, 0), (0.35, 1), (0.6, 0.8), (1, 0))), 0.3, 0.5), (whoosh(3.0, rng, 180, 900, 1.0), 0.2, 0.35)]
+    parts += [(glass(midi(m), 2.6, rng, 1.2, 0.7), 1.0 + 0.28 * i, 0.14) for i, m in enumerate((69, 76, 72, 81))]
+    return finish(mix(*parts), 0.85, 0.5, room=3.0)
+
+
+@sfx("event.ether_storm.loop")
+def s_storm_loop(rng):
+    d = 13.5
+    n = int(d * SR)
+    wind = normalize(band(noise(n, rng), 110, 520), 1) * (0.45 + 0.55 * np.clip(normalize(lowpass(noise(n, rng), 0.35), 1) * 0.5 + 0.5, 0, 1))
+    choir = drone(d, rng, (45, 52, 57), 3, ((0, 1), (1, 1))) * (0.7 + 0.3 * np.sin(2 * np.pi * 0.11 * np.arange(n) / SR))
+    parts = [(wind, 0, 0.5), (choir, 0, 0.42)]
+    parts += [(far_thunder(3.0, rng, 48), at, 0.3) for at in (2.4, 7.8)]
+    return normalize(seamless(mix(*parts)[:n]), 0.6)
+
+
+@sfx("event.ether_storm.bolt", 3)
+def s_storm_bolt(rng):
+    """Молния эфира: треск разрыва, удар и звон, который уходит вверх."""
+    n = int(0.16 * SR)
+    rip = normalize(band(noise(n, rng), 500, 2600), 1) * np.clip(normalize(band(noise(n, rng), 40, 160), 1) + 0.3, 0, 1) * curve(n, [(0, 0.4), (0.3, 1), (1, 0)])
+    parts = [(rip, 0, 0.7), (thud(0.9, rng.uniform(150, 175), 34), 0.05, 1.1), (far_thunder(2.6, rng, rng.uniform(66, 80)), 0.08, 0.9)]
+    parts += [(glass(midi(m), 1.2, rng, 0.5, 0.6), 0.1 + 0.07 * i, 0.16) for i, m in enumerate((69, 74, 81))]
+    return finish(mix(*parts), 0.95, 0.45, room=2.6)
+
+
+@sfx("event.starfall")
+def s_starfall_begin(rng):
+    """Звездопад: редкие колокольцы сыплются сверху вниз поверх мягкого аккорда."""
+    parts = [(drone(4.6, rng, (50, 57, 62, 66), 3), 0, 0.4)]
+    parts += [(fm_bell(midi(m), 1.8, 1.1, 2.0, 0.7), 0.25 + 0.27 * i + rng.uniform(0, 0.07), 0.3 - 0.018 * i) for i, m in enumerate((86, 83, 81, 78, 74, 76, 71, 69, 66))]
+    return finish(mix(*parts), 0.7, 0.55, room=3.0)
+
+
+@sfx("event.starfall.whistle", 2)
+def s_starfall_whistle(rng):
+    """Звезда летит два с половиной секунды: свист ползёт вниз, под ним нарастает рёв пламени."""
+    d = 2.55
+    t = tl(d)
+    f = np.interp(t / d, [0, 0.5, 1], [1250, 900, 420]) * rng.uniform(0.95, 1.05) * (1 + 0.012 * np.sin(2 * np.pi * 7 * t))
+    tone = np.sin(2 * np.pi * np.cumsum(f) / SR) * curve(len(t), [(0, 0), (0.3, 0.35), (0.9, 0.8), (1, 0.2)])
+    roar = fire(d, rng, 1.0, 14) * curve(len(t), [(0, 0), (0.5, 0.25), (0.95, 1), (1, 0.4)])
+    return finish(mix((tone, 0, 0.35), (roar, 0, 0.7), (whoosh(d, rng, 900, 260, 0.9, ((0, 0), (0.9, 1), (1, 0.3))), 0, 0.6)), 0.8, 0.3, room=1.8)
+
+
+@sfx("event.starfall.impact", 2)
+def s_starfall_impact(rng):
+    """Удар: земля проседает, комья сыплются, остаётся звон."""
+    boom = fire(1.3, rng, 1.0, 16)
+    parts = [(thud(1.4, 120, 28), 0, 1.2), (boom * curve(len(boom), [(0, 1), (0.2, 0.6), (1, 0)]), 0, 0.6), (crackle(1.6, rng, 60, 500, 2200, 0.6), 0.12, 0.7), (shatter(1.0, rng, 14, 500, 1900), 0.1, 0.4)]
+    parts += [(glass(midi(m), 2.2, rng, 1.0, 0.7), 0.2 + 0.06 * i, 0.16) for i, m in enumerate((62, 69, 74))]
+    return finish(mix(*parts), 0.95, 0.45, room=2.6)
+
+
+@sfx("event.crimson_night")
+def s_crimson_begin(rng):
+    """Красная луна восходит: далёкий рог, под ним малая секунда и удар сердца."""
+    parts = [(war_horn(3.4, rng, 38), 0.3, 0.8), (war_horn(2.4, rng, 39), 1.6, 0.35), (drone(5.4, rng, (26, 33, 34), 5), 0, 0.6)]
+    parts += [(thud(0.5, 85, 34), at, a) for at, a in ((0.0, 0.8), (0.28, 0.55), (2.6, 0.8), (2.88, 0.55), (4.2, 0.6), (4.48, 0.4))]
+    return finish(mix(*parts), 0.9, 0.5, room=3.2)
+
+
+@sfx("event.crimson_night.loop")
+def s_crimson_loop(rng):
+    """Ночь дышит: низкий гул, ветер и сердце раз в три секунды."""
+    d = 13.5
+    n = int(d * SR)
+    wind = normalize(band(noise(n, rng), 80, 380), 1) * (0.4 + 0.6 * np.clip(normalize(lowpass(noise(n, rng), 0.3), 1) * 0.5 + 0.5, 0, 1))
+    parts = [(wind, 0, 0.5), (drone(d, rng, (26, 33, 34), 4, ((0, 1), (1, 1))), 0, 0.5)]
+    for k in range(4):
+        parts += [(thud(0.5, 78, 32), 1.6 + 3.0 * k, 0.7), (thud(0.45, 70, 30), 1.9 + 3.0 * k, 0.45)]
+    return normalize(seamless(mix(*parts)[:n]), 0.6)
+
+
+@sfx("event.crimson_night.wave", 2)
+def s_crimson_wave(rng):
+    """Волна пошла: два рога в квинту и дробь по земле."""
+    parts = [(war_horn(1.9, rng, 43), 0, 0.8), (war_horn(1.7, rng, 50), 0.22, 0.5)]
+    parts += [(thud(0.4, rng.uniform(95, 120), 40), 0.12 * i + rng.uniform(0, 0.03), 0.35 + 0.05 * i) for i in range(10)]
+    return finish(mix(*parts), 0.9, 0.4, room=2.4)
+
+
+@sfx("event.crimson_night.wave_done")
+def s_crimson_wave_done(rng):
+    """Волна отбита: рог отступает вниз, сверху чистый колокол."""
+    return finish(mix((war_horn(1.4, rng, 45, 0.12), 0, 0.5), (fm_bell(midi(62), 2.0, 1.2, 2.0, 0.8), 0.25, 0.55), (fm_bell(midi(69), 2.0, 1.1, 2.0, 0.8), 0.5, 0.45)), 0.75, 0.45, room=2.4)
+
+
+@sfx("event.crimson_night.drain", 3)
+def s_crimson_drain(rng):
+    """Из сердца тянут силу: стеклянный стон и глоток."""
+    d = 0.8
+    t = tl(d)
+    f = midi(rng.uniform(66, 69)) * np.interp(t / d, [0, 1], [1, 0.8])
+    moan = np.sin(2 * np.pi * np.cumsum(f) / SR) * (0.6 + 0.4 * np.sin(2 * np.pi * 9 * t)) * curve(len(t), [(0, 0), (0.1, 1), (0.6, 0.6), (1, 0)])
+    return finish(mix((moan, 0, 0.45), (thud(0.4, 110, 45), 0, 0.8), (whoosh(0.6, rng, 700, 240, 0.9), 0.05, 0.45)), 0.7, 0.35, room=1.6)
+
+
+@sfx("event.crimson_night.lost")
+def s_crimson_lost(rng):
+    """Сердце погасло: стекло трескается, аккорд сползает вниз и гаснет."""
+    d = 3.0
+    t = tl(d)
+    slide = np.zeros_like(t)
+    for m in (57, 60, 64):
+        f = midi(m) * np.interp(t / d, [0, 0.15, 1], [1, 1, 0.5])
+        slide += np.sin(2 * np.pi * np.cumsum(f) / SR + rng.random() * 6)
+    slide = normalize(slide, 1) * curve(len(t), [(0, 0), (0.04, 1), (0.6, 0.5), (1, 0)])
+    return finish(mix((shatter(1.2, rng, 22, 420, 1800), 0, 0.8), (slide, 0.1, 0.5), (thud(1.2, 100, 28), 0, 1.0), (war_horn(2.0, rng, 38), 0.9, 0.35)), 0.88, 0.5, room=3.0)
+
+
+@sfx("event.crimson_night.won")
+def s_crimson_won(rng):
+    """Башня выстояла: мажорный перебор колоколов, под ним тёплый рог."""
+    parts = [(war_horn(2.6, rng, 50, 0.02), 0, 0.5), (drone(3.6, rng, (38, 45, 50, 54), 4), 0, 0.4)]
+    parts += [(fm_bell(midi(m), 2.4, 1.2, 2.0, 0.9), 0.14 * i, 0.4) for i, m in enumerate((62, 66, 69, 74, 78))]
+    return finish(mix(*parts), 0.85, 0.5, room=2.8)
+
+
+@sfx("block.fallen_star.cool")
+def s_star_cool(rng):
+    """Звезда остыла: шипит и потрескивает, как окалина."""
+    n = int(1.3 * SR)
+    hiss = normalize(band(noise(n, rng), 700, 2400), 1) * curve(n, [(0, 0), (0.08, 1), (0.4, 0.4), (1, 0)])
+    return finish(mix((hiss, 0, 0.35), (crackle(1.2, rng, 16, 700, 2600, 0.7), 0, 0.6), (glass(midi(64), 1.4, rng, 0.6, 0.6), 0.1, 0.2)), 0.5, 0.25, room=1.2)
+
+
+@sfx("item.storm_bottle.fill")
+def s_bottle_fill(rng):
+    """Бурю затянуло в бутылку: вихрь сужается вверх, хлопает пробка, внутри ворчит гром."""
+    return finish(mix((whoosh(0.8, rng, 260, 1300, 0.8), 0, 0.7), (glass(midi(76), 1.0, rng, 0.4, 0.7), 0.1, 0.2), (thud(0.12, 420, 190), 0.78, 0.8), (far_thunder(1.2, rng, 90) * 0.6, 0.85, 0.4)), 0.7, 0.25, room=1.2)
+
+
+@sfx("item.storm_bottle.open")
+def s_bottle_open(rng):
+    """Пробка вылетает, буря вырывается: порыв и разряды."""
+    parts = [(thud(0.14, 460, 160), 0, 0.9), (whoosh(1.1, rng, 1200, 280, 0.9, ((0, 0), (0.12, 1), (1, 0))), 0.04, 0.8), (far_thunder(2.0, rng, 80), 0.08, 0.8)]
+    for at in (0.12, 0.3, 0.52):
+        n = int(0.12 * SR)
+        parts.append((normalize(band(noise(n, rng), 450, 2300), 1) * curve(n, [(0, 0.5), (0.3, 1), (1, 0)]), at, 0.4))
+    return finish(mix(*parts), 0.85, 0.35, room=1.8)
+
+
+@sfx("item.crimson_horn.blow")
+def s_horn_blow(rng):
+    """Багровый рог: одна долгая нота, к концу в неё вплетается вторая, на полтона выше."""
+    return finish(mix((war_horn(3.0, rng, 41, 0.07), 0, 0.95), (war_horn(1.7, rng, 42, 0.02), 1.3, 0.4), (drone(3.4, rng, (29, 36), 4), 0, 0.35)), 0.9, 0.5, room=3.0)
+
+
 SUBTITLES = {
     "item.flask.throw": ("Колба летит", "Flask flies"),
     "item.flask.shatter": ("Колба разбивается", "Flask shatters"),
@@ -4621,6 +4804,23 @@ SUBTITLES = {
     "entity.living_tome.bite": ("Том захлопывается", "Living Tome snaps shut"),
     "entity.living_tome.hurt": ("Рвётся бумага", "Paper tears"),
     "entity.living_tome.death": ("Том рассыпается", "Living Tome falls apart"),
+    "event.ether_storm": ("Небо гудит", "The sky hums"),
+    "event.ether_storm.loop": None,
+    "event.ether_storm.bolt": ("Бьёт эфирная молния", "Ether lightning strikes"),
+    "event.starfall": ("Звёзды срываются с неба", "Stars tear loose"),
+    "event.starfall.whistle": ("Звезда падает", "A star falls"),
+    "event.starfall.impact": ("Звезда бьёт о землю", "A star hits the ground"),
+    "event.crimson_night": ("Восходит красная луна", "A red moon rises"),
+    "event.crimson_night.loop": None,
+    "event.crimson_night.wave": ("Трубят порченые", "The corrupted sound their horns"),
+    "event.crimson_night.wave_done": ("Волна отбита", "The wave is broken"),
+    "event.crimson_night.drain": ("Из сердца тянут силу", "The heart is being drained"),
+    "event.crimson_night.lost": ("Сердце башни гаснет", "The tower heart goes dark"),
+    "event.crimson_night.won": ("Башня выстояла", "The tower stands"),
+    "block.fallen_star.cool": ("Звезда остывает", "A star cools down"),
+    "item.storm_bottle.fill": ("Бурю ловят в бутылку", "A storm is bottled"),
+    "item.storm_bottle.open": ("Буря вырывается", "A storm breaks free"),
+    "item.crimson_horn.blow": ("Трубит Багровый рог", "The Crimson Horn sounds"),
     # звуки интерфейса — без субтитров, как и у ванильных кнопок
     "ui.click": None,
     "ui.page": None,
@@ -4636,7 +4836,12 @@ def bake(job):
     """Один вариант одного звука (в отдельном процессе): синтез, мастеринг, кодирование."""
     ffmpeg, name, v = job
     rng = np.random.default_rng(sum(map(ord, name)) * 7 + v * 131)
-    encode(ffmpeg, master(SFX[name][0](rng), name), OUT / (sfx_file(name, v) + ".ogg"), 5)
+    x = SFX[name][0](rng)
+    if name.endswith(".loop"):  # п. 4.142: кольцо без стыка — мастеринг трёх оборотов подряд, берём средний
+        y = master(np.tile(x, 3), name)[len(x):2 * len(x)]
+    else:
+        y = master(x, name)
+    encode(ffmpeg, y, OUT / (sfx_file(name, v) + ".ogg"), 5)
 
 
 def sfx_sounds(ffmpeg, only=()):

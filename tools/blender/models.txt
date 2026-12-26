@@ -99,3 +99,5 @@ staff3d
 # Склеп безумного мага (п. 4.140, tools/GenMage.py)
 mad_lectern
 mad_lectern_empty
+fallen_star
+fallen_star_cool

@@ -932,6 +932,39 @@
       ]
     },
     {
+      "id": "world_events",
+      "icon": "arcanum:storm_bottle",
+      "title": "World Events",
+      "content": [
+        "Once the world has at least one arcanist, the sky changes every few days. Events happen only in the Overworld, not before the third day, and the same one never comes twice in a row.",
+        {
+          "items": [
+            "arcanum:storm_bottle",
+            "arcanum:fallen_star",
+            "arcanum:crimson_tear",
+            "arcanum:crimson_horn"
+          ]
+        },
+        {
+          "h": "Ether storm"
+        },
+        "By day, about four minutes. Aura returns **four times faster**, and staffs under the open sky charge by themselves. Lightning strikes **aura nodes**: the node fills up, drops crystals and sparks for two minutes. Hold out an **empty bottle** to get a storm in a bottle: ether for your staffs, lightning for monsters.",
+        "Place a **lightning rod** and, within five blocks below it, an aural stand with a staff: the caught bolt will charge it.",
+        {
+          "h": "Starfall"
+        },
+        "By night, five minutes. Stars fall near you: first a whistle, then the impact and a crater. A hot star holds **2–4 star fragments**, a cooled one just one. Bring a pickaxe, and mind that standing on a hot star hurts. Stars never fall near buildings or awakened towers.",
+        {
+          "h": "Crimson night"
+        },
+        "Comes once someone has awakened a tower or studied Corruption. There is no sleep, and the corrupted wander around. If you are near an **awakened tower**, **four waves** march on it. The bar at the top shows the strength of its heart: those who reach the tower drain it.",
+        "Hold out, and every defender gets a reward while the Corruption around recedes. If the heart goes dark, pour ether into it again; the shards are safe. The corrupted drop **crimson tears**, which make the **Crimson Horn**: it calls the red moon when you are ready.",
+        {
+          "tip": "The frequency of events and the crimson night itself can be changed in the mod settings, section worldEvents."
+        }
+      ]
+    },
+    {
       "id": "brews",
       "icon": "arcanum:elixir_phoenix",
       "title": "Brews and Kitchen",

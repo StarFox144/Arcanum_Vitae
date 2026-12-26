@@ -1,0 +1,26 @@
+{
+  "parent": "arcanum:root",
+  "display": {
+    "icon": {
+      "id": "arcanum:storm_bottle"
+    },
+    "title": {
+      "translate": "advancements.arcanum.storm_bottle.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.storm_bottle.description"
+    }
+  },
+  "criteria": {
+    "storm_bottle": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "arcanum:storm_bottle"
+          }
+        ]
+      }
+    }
+  }
+}

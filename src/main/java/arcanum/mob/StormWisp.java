@@ -275,7 +275,7 @@ public class StormWisp extends Monster implements GeoEntity {
     public static boolean checkSpawn(EntityType<StormWisp> type, ServerLevelAccessor level, MobSpawnType reason, BlockPos pos, RandomSource rnd) {
         if (!Monster.checkMonsterSpawnRules(type, level, reason, pos, rnd)) return false;
         if (reason != MobSpawnType.NATURAL && reason != MobSpawnType.CHUNK_GENERATION) return true;
-        return level.canSeeSky(pos) && (level.getLevel().isThundering() || pos.getY() >= 100);
+        return level.canSeeSky(pos) && (arcanum.event.WorldEvents.stormy(level.getLevel()) || pos.getY() >= 100);
     }
 
     @Override

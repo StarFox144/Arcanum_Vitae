@@ -62,6 +62,8 @@ final class SpellFx {
             case NEEDLE -> needle(level, at, dir, c, s, r);
             case COMB -> net.minecraft.client.Minecraft.getInstance().particleEngine.add(dir.y < 0 ? new FxParticles.Comb(level, at, (int) Math.round(dir.z), s, c)
                     : new FxParticles.Comb(level, at, (int) Math.round(dir.x), (int) Math.round(dir.y), (int) Math.round(dir.z), s, c));
+            case SKY_BOLT -> EventSky.bolt(level, at, c, s, r);
+            case STAR_FALL -> EventSky.landed(level, at, c, s, r);
             case SECTOR -> net.minecraft.client.Minecraft.getInstance().particleEngine.add(new FxParticles.Sector(level, at, (int) Math.round(dir.x), (int) Math.round(dir.y),
                     (int) Math.round(dir.z), s));
             case SWARM -> swarm(level, at, dir, c, r);

@@ -57,6 +57,16 @@ public class AuralStandBlockEntity extends BlockEntity {
         if (rounded != be.lastSyncedEther) be.sync();
     }
 
+    /** Влить эфир разом — молния через громоотвод (п. 4.142); false — посоха нет или он полон. */
+    public boolean infuse(float amount) {
+        if (staff.isEmpty()) return false;
+        float ether = EtherStore.ether(staff), add = Math.min(amount, EtherStore.capacity(staff) - ether);
+        if (add <= 0) return false;
+        EtherStore.set(staff, ether + add);
+        sync();
+        return true;
+    }
+
     private void sync() {
         setChanged();
         lastSyncedEther = staff.isEmpty() ? -1 : Math.round(EtherStore.ether(staff));

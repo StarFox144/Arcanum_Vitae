@@ -188,6 +188,16 @@ public class TowerHeartBlockEntity extends BlockEntity {
         player.displayClientMessage(text, true);
     }
 
+    /** Багровая ночь одолела (п. 4.142): сердце засыпает. Осколки при нём, но эфир нужно влить заново. */
+    public void overcome() {
+        if (level == null || level.isClientSide || !awake) return;
+        awake = false;
+        poured = 0;
+        remember(false);
+        level.setBlock(worldPosition, getBlockState().setValue(TowerHeartBlock.LIT, false), Block.UPDATE_ALL);
+        sync();
+    }
+
     /** Сердце сняли: осколки остаются владельцу, проснувшееся засыпает. */
     void dropShards() {
         if (level == null) return;
