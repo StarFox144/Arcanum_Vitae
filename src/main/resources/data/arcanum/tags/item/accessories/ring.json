@@ -1,5 +1,9 @@
 {
   "values": [
-    "arcanum:step_ring"
+    "arcanum:step_ring",
+    "arcanum:threshold_band",
+    "arcanum:choir_fork",
+    "arcanum:queen_signet",
+    "arcanum:madman_loop"
   ]
 }

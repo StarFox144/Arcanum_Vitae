@@ -397,6 +397,8 @@ final class SigilShapes {
         private final float half, speed, repeat;
         private final int n;
         private final boolean glow;
+        /** Свой рисунок вместо потока стихии (золотой шнур Узлов судьбы). */
+        String art;
 
         /** repeat — сколько раз рисунок уложен на весь путь; speed — повторов за такт (к концу пути). */
         Flow(ClientLevel level, Place box, float reach, int life, Element el, Path path, int n, float half, float repeat, float speed,
@@ -432,7 +434,7 @@ final class SigilShapes {
                 w[i] = s.lengthSqr() < 1e-9 ? Vec3.ZERO : s.normalize().scale(half * taper * (glow ? 2.1 : 1));
                 if (i > 0 && w[i].dot(w[i - 1]) < 0 && tan.dot(p[Math.max(0, i - 1)]) != 0) w[i] = w[i].scale(-1);
             }
-            TextureAtlasSprite s = StrikeFx.sprite(glow ? "bolt_0" : "sigil/flow_" + el.id() + "_" + (int) (t / 3) % 2);
+            TextureAtlasSprite s = StrikeFx.sprite(glow ? "bolt_0" : art != null ? art : "sigil/flow_" + el.id() + "_" + (int) (t / 3) % 2);
             float u0 = s.getU0(), du = s.getU1() - u0, v0 = s.getV0(), v1 = s.getV1();
             for (int i = 0; i < m; i++) {
                 float fa = a * (float) Mth.clamp((p[i].add(p[i + 1]).scale(0.5).length() - 0.45) / 0.9, 0, 1);

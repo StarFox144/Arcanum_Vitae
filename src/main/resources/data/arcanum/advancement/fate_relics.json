@@ -1,0 +1,80 @@
+{
+  "parent": "arcanum:fate_first",
+  "display": {
+    "icon": {
+      "id": "arcanum:choir_fork"
+    },
+    "title": {
+      "translate": "advancements.arcanum.fate_relics.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.fate_relics.description"
+    },
+    "frame": "challenge"
+  },
+  "criteria": {
+    "threshold_band": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "arcanum:threshold_band"
+          }
+        ]
+      }
+    },
+    "mother_tear": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "arcanum:mother_tear"
+          }
+        ]
+      }
+    },
+    "choir_fork": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "arcanum:choir_fork"
+          }
+        ]
+      }
+    },
+    "weaver_spindle": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "arcanum:weaver_spindle"
+          }
+        ]
+      }
+    },
+    "queen_signet": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "arcanum:queen_signet"
+          }
+        ]
+      }
+    },
+    "madman_loop": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "arcanum:madman_loop"
+          }
+        ]
+      }
+    }
+  },
+  "rewards": {
+    "experience": 150
+  }
+}

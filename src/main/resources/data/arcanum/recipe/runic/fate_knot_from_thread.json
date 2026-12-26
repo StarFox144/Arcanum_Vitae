@@ -1,0 +1,24 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:underside/fate_knot",
+  "ether": 15,
+  "crystals": {
+    "arcanum:tempus": 1
+  },
+  "pattern": [
+    " D ",
+    "DTD",
+    " D "
+  ],
+  "key": {
+    "D": {
+      "item": "arcanum:void_dust"
+    },
+    "T": {
+      "item": "arcanum:fate_thread"
+    }
+  },
+  "result": {
+    "id": "arcanum:fate_knot"
+  }
+}

@@ -975,7 +975,7 @@ QUIET = (".step", ".wade", ".hum", ".drip", "lectern.whisper", ".bubble", ".graz
          "weave.place", "corruption.spread", "mirror.turn", "weapon.", ".loop")
 CALM = (".ambient", ".content", ".yes", ".no", ".page", ".buzz", "familiar.", "monocle", "warp.", "whisperer.whisper", "tumor.pulse", ".takeoff",
         ".fish", ".bless", ".shear", "research.", "weave.", ".veil", ".snort", ".charge", "elixir", "staff.", ".rune", ".travel", "fx.impact",
-        "crucible", "flask.throw", "event.starfall", "storm_bottle.fill", "fallen_star")
+        "crucible", "flask.throw", "relic.", "fate.sew", "fate.glance", "fate.snap", "event.starfall", "storm_bottle.fill", "fallen_star")
 BIG = (".arise", "threshold_guardian.death", "mother_of_slime.death", "world_weaver.death", "hive_queen.death", "mad_mage.death", "fx.boss_death", ".roar", "fx.slam", ".wail",
        ".collapse", "tower_heart.wake", "corruption.breach", ".storm", ".gale", "ether_storm.bolt", "starfall.impact", "crimson_horn.blow")
 
@@ -4582,6 +4582,137 @@ def s_horn_blow(rng):
     return finish(mix((war_horn(3.0, rng, 41, 0.07), 0, 0.95), (war_horn(1.7, rng, 42, 0.02), 1.3, 0.4), (drone(3.4, rng, (29, 36), 4), 0, 0.35)), 0.9, 0.5, room=3.0)
 
 
+# ---------- Узлы судьбы (п. 4.144): нить — щипок струны, реликвии — голоса своих боссов ----------
+
+@sfx("fate.weave")
+def s_fate_weave(rng):
+    """Судьбу перевязали: петли затягиваются щипками вверх, последняя — туго, и гудит вся струна."""
+    parts = [(pluck(midi(m), 1.4, rng, 0.8, 0.5), 0.11 * k, 0.3 + 0.05 * k) for k, m in enumerate((50, 57, 62, 65, 69))]
+    parts += [(whoosh(0.8, rng, 200, 1800, env=((0, 0), (0.7, 1), (1, 0))), 0.0, 0.25), (thud(0.5, 95, 40), 0.62, 0.8), (pluck(midi(38), 2.6, rng, 0.7, 1.3), 0.62, 0.9),
+              (drone(1.8, rng, (50, 57), 4, ((0, 0), (0.2, 1), (1, 0))), 0.62, 0.3)]
+    return finish(mix(*parts), 0.9, 0.45, room=2.0)
+
+
+@sfx("fate.needle", 2)
+def s_fate_needle(rng):
+    """Игла входит в пол: свист сверху вниз, стук и дрожь стержня."""
+    return finish(mix((whoosh(0.2, rng, 2200, 500, env=((0, 0), (0.8, 1), (1, 0))), 0, 0.4), (thud(0.3, 130, 50), 0.18, 0.9), (metal(420 * rng.uniform(0.95, 1.06), 0.7, rng, 0.22), 0.18, 0.4),
+                      (crackle(0.25, rng, 8, 700, 3000, 0.1), 0.19, 0.3)), 0.8, 0.25, room=1.0)
+
+
+@sfx("fate.tether")
+def s_fate_tether(rng):
+    """Нить нашла вас: хлёст и натянутая струна, что ползёт вверх, — предупреждение."""
+    d = 1.5
+    taut = (tone_sweep(d, 130, 235) + 0.5 * tone_sweep(d, 262, 472)) * curve(int(d * SR), [(0, 0), (0.15, 0.5), (0.9, 1), (1, 0)])
+    parts = [(whoosh(0.22, rng, 400, 2200), 0, 0.45), (pluck(midi(57), 0.9, rng, 0.9, 0.4), 0.12, 0.7), (taut, 0.2, 0.28)]
+    parts += [(pluck(midi(57 + 2 * k), 0.3, rng, 0.8, 0.14), 0.5 + 0.25 * k - 0.02 * k * k, 0.35) for k in range(4)]
+    return finish(mix(*parts), 0.75, 0.3, room=1.3)
+
+
+@sfx("fate.pull")
+def s_fate_pull(rng):
+    """Рывок: струна срывается вниз, вас проносит по воздуху."""
+    return finish(mix((pluck(midi(45), 1.0, rng, 1.0, 0.35), 0, 0.9), (whoosh(0.5, rng, 300, 1500, env=((0, 0), (0.2, 1), (1, 0))), 0.02, 0.6), (thud(0.4, 120, 42), 0, 0.9)), 0.85, 0.3, room=1.2)
+
+
+@sfx("fate.snap", 2)
+def s_fate_snap(rng):
+    """Нить лопнула сама: короткий щелчок и опавшая струна."""
+    f = midi(int(rng.integers(60, 64)))
+    return finish(mix((pluck(f, 0.4, rng, 0.9, 0.12), 0, 0.8), (tone_sweep(0.3, f, f * 0.55) * np.exp(-tl(0.3) / 0.08), 0.01, 0.4), (crackle(0.12, rng, 4, 700, 2600, 0.05), 0, 0.3)), 0.6, 0.25, room=0.9)
+
+
+@sfx("fate.glance", 3)
+def s_fate_glance(rng):
+    """Удар увяз в коконе: глухая тетива и мягкий звон."""
+    return finish(mix((thud(0.25, 170, 80), 0, 0.6), (pluck(midi(int(rng.integers(50, 55))), 0.5, rng, 0.6, 0.16), 0, 0.8), (glass(520 * rng.uniform(0.94, 1.06), 0.5, rng, 0.16, 0.6), 0.01, 0.2)), 0.65, 0.2, room=0.8)
+
+
+@sfx("fate.cocoon")
+def s_fate_cocoon(rng):
+    """Кокон: нить наматывается всё быстрее и смыкается."""
+    parts, t = [], 0.0
+    for k in range(12):
+        parts.append((pluck(midi(50 + (0, 3, 7, 10)[k % 4] + k // 4 * 2), 0.6, rng, 0.7, 0.22), t, 0.25 + 0.03 * k))
+        t += 0.15 * 0.88 ** k
+    parts += [(whoosh(1.1, rng, 250, 1400, env=((0, 0), (0.85, 1), (1, 0))), 0, 0.35), (thud(0.5, 100, 44), t, 0.9), (drone(1.4, rng, (50, 62), 4, ((0, 0), (0.1, 1), (1, 0))), t, 0.4)]
+    return finish(mix(*parts), 0.85, 0.4, room=1.6)
+
+
+@sfx("fate.break")
+def s_fate_break(rng):
+    """Кокон лопнул: разом рвутся все нити, осыпаются обрывки."""
+    parts = [(thud(0.6, 130, 38), 0, 1.0), (whoosh(0.5, rng, 1600, 260, env=((0, 0), (0.08, 1), (1, 0))), 0, 0.5), (shatter(0.9, rng, 14, 500, 1300), 0.02, 0.4)]
+    parts += [(pluck(midi(69 - 3 * k), 0.7, rng, 1.0, 0.2), 0.02 + 0.045 * k, 0.45) for k in range(8)]
+    return finish(mix(*parts), 0.9, 0.35, room=1.6)
+
+
+@sfx("fate.echo", 2)
+def s_fate_echo(rng):
+    """Эхо удара: тот же удар, но словно задом наперёд — втянулся и ударил."""
+    blow = mix((thud(0.5, 120, 40), 0, 1.0), (pluck(midi(46), 0.6, rng, 0.8, 0.2), 0, 0.5), (crackle(0.3, rng, 10, 600, 2600, 0.12), 0, 0.35))
+    back = blow[::-1][-int(0.3 * SR):]
+    return finish(mix((back * curve(len(back), [(0, 0), (1, 1)]), 0, 0.5), (blow, 0.3, 1.0)), 0.8, 0.3, room=1.3)
+
+
+@sfx("fate.win")
+def s_fate_win(rng):
+    """Виток пройден: узел распускается — арфа вверх, и ровный светлый аккорд."""
+    parts = [(pluck(midi(m), 2.0, rng, 0.75, 0.9), 0.09 * k, 0.42) for k, m in enumerate((50, 54, 57, 62, 66, 69, 74))]
+    parts += [(drone(2.6, rng, (50, 57, 62, 66), 4, ((0, 0), (0.25, 1), (0.6, 0.8), (1, 0))), 0.5, 0.45), (fm_bell(midi(62), 2.6, 1.4, 2.0, 1.1), 0.72, 0.4)]
+    return finish(mix(*parts), 0.9, 0.5, room=2.4)
+
+
+@sfx("fate.sew", 2)
+def s_fate_sew(rng):
+    """Стежок: игла прошла, нить протянулась и затянута."""
+    m = int(rng.integers(0, 2)) * 2
+    return finish(mix((whoosh(0.3, rng, 500, 1700), 0, 0.3), (pluck(midi(62 + m), 0.7, rng, 0.7, 0.3), 0.2, 0.6), (pluck(midi(69 + m), 0.9, rng, 0.7, 0.4), 0.34, 0.5), (thud(0.15, 180, 90), 0.34, 0.3)), 0.6, 0.3, room=1.1)
+
+
+@sfx("relic.band")
+def s_relic_band(rng):
+    """Кольцо Порога: удар проваливается во врата — камень сошёлся и загудел."""
+    return finish(mix((thud(0.6, 100, 36), 0, 1.0), (fm_bell(110, 1.6, 1.8, 1.5, 0.6), 0.02, 0.6), (stone_grind(0.4, rng, 80, 700) * curve(int(0.4 * SR), [(0, 1), (1, 0)]), 0, 0.3)), 0.8, 0.35, room=1.5)
+
+
+@sfx("relic.tear")
+def s_relic_tear(rng):
+    """Слеза Матери: всплеск и три тёплых ноты колыбельной."""
+    hum = jelly_voice(1.2, rng, melody((64, 67, 72), [0.3, 0.3, 0.4]), [(0, "u"), (1, "o")], env=[(0, 0), (0.2, 0.8), (0.8, 1), (1, 0)])
+    return finish(mix((squelch(0.5, rng, 160, 1300, 1.0), 0, 0.5), (bubbles(0.9, rng, 10, 220, 620), 0.1, 0.35), (hum, 0.15, 0.6)), 0.7, 0.4, room=1.6)
+
+
+@sfx("relic.spindle")
+def s_relic_spindle(rng):
+    """Веретено Ткача: время сматывается назад — щипки сверху вниз ускоряются, и сердце бьётся снова."""
+    parts, t = [], 0.0
+    for k in range(13):
+        parts.append((pluck(midi(81 - 2 * k), 0.5, rng, 0.8, 0.2)[::-1] * 0.8, t, 0.32))
+        t += 0.13 * 0.93 ** k
+    at = t + 0.35
+    parts += [(whoosh(1.4, rng, 1500, 200, env=((0, 0), (0.8, 1), (1, 0))), 0, 0.3), (thud(0.4, 80, 40), at, 1.0), (thud(0.4, 72, 38), at + 0.24, 0.8),
+              (drone(2.0, rng, (50, 57, 66), 4, ((0, 0), (0.2, 1), (1, 0))), at, 0.45), (pluck(midi(62), 1.8, rng, 0.7, 0.9), at, 0.4)]
+    return finish(mix(*parts), 0.85, 0.45, room=2.0)
+
+
+@sfx("relic.fork")
+def s_relic_fork(rng):
+    """Камертон Хора: чистая нота камертона и квинта к ней."""
+    return finish(mix((fm_bell(midi(69), 2.2, 0.5, 2.0, 1.0), 0, 0.7), (fm_bell(midi(76), 2.0, 0.4, 2.0, 0.9), 0.09, 0.45), (thud(0.1, 240, 140), 0, 0.2)), 0.6, 0.45, room=1.8)
+
+
+@sfx("relic.twist")
+def s_relic_twist(rng):
+    """Петля Безумца: звук накручивается сам на себя и хихикает."""
+    n = int(0.7 * SR)
+    t = tl(0.7)
+    f = 330 + 120 * np.sin(2 * np.pi * (2 + 5 * t) * t)
+    swirl = np.sin(2 * np.pi * np.cumsum(f) / SR) * curve(n, [(0, 0), (0.5, 1), (1, 0)])
+    return finish(mix((swirl, 0, 0.4), (whoosh(0.6, rng, 300, 1400), 0, 0.4), (giggle(rng, 230, 3, 0.12, 0.92), 0.3, 0.35), (fm_bell(midi(63), 0.9, 1.6, 1.41, 0.3), 0.42, 0.4)), 0.65, 0.35, room=1.3)
+
+
 SUBTITLES = {
     "item.flask.throw": ("Колба летит", "Flask flies"),
     "item.flask.shatter": ("Колба разбивается", "Flask shatters"),
@@ -4911,6 +5042,22 @@ SUBTITLES = {
     "item.storm_bottle.fill": ("Бурю ловят в бутылку", "A storm is bottled"),
     "item.storm_bottle.open": ("Буря вырывается", "A storm breaks free"),
     "item.crimson_horn.blow": ("Трубит Багровый рог", "The Crimson Horn sounds"),
+    "fate.weave": ("Судьбу перевязывают", "Fate is tied anew"),
+    "fate.needle": ("Игла бьёт в пол", "A needle strikes"),
+    "fate.tether": ("Натягивается нить", "A thread draws taut"),
+    "fate.pull": ("Нить дёргает", "The thread yanks"),
+    "fate.snap": ("Нить лопается", "The thread snaps"),
+    "fate.glance": ("Удар вязнет в коконе", "A blow sinks into the cocoon"),
+    "fate.cocoon": ("Сматывается кокон", "A cocoon winds shut"),
+    "fate.break": ("Кокон рвётся", "The cocoon tears"),
+    "fate.echo": ("Удар повторяется", "The blow echoes"),
+    "fate.win": ("Узел распускается", "The knot comes undone"),
+    "fate.sew": ("Нить вшивают", "A thread is sewn"),
+    "relic.band": ("Кольцо гасит удар", "The band swallows a blow"),
+    "relic.tear": ("Слеза лечит", "The tear heals"),
+    "relic.spindle": ("Веретено сматывает смерть", "The spindle winds death back"),
+    "relic.fork": ("Поёт камертон", "The tuning fork sings"),
+    "relic.twist": ("Печать повторяется", "The sigil repeats"),
     # звуки интерфейса — без субтитров, как и у ванильных кнопок
     "ui.click": None,
     "ui.page": None,

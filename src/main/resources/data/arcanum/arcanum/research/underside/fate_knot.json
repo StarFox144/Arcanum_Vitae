@@ -1,0 +1,36 @@
+{
+  "tab": "arcanum:underside",
+  "position": [
+    26,
+    0
+  ],
+  "icon": {
+    "item": "arcanum:fate_knot"
+  },
+  "parents": [
+    "arcanum:underside/world_thread"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "item",
+          "item": "arcanum:fate_knot",
+          "amount": 1
+        }
+      ],
+      "pages": [
+        "arcanum:underside/fate_knot/1",
+        "arcanum:underside/fate_knot/2",
+        "arcanum:underside/fate_knot/3",
+        {
+          "recipe": "arcanum:runic/fate_knot"
+        },
+        {
+          "recipe": "arcanum:runic/fate_knot_from_thread"
+        },
+        "arcanum:underside/fate_knot/4"
+      ]
+    }
+  ]
+}

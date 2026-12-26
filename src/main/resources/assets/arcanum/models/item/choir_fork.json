@@ -1,0 +1,18 @@
+{
+  "loader": "neoforge:separate_transforms",
+  "gui_light": "front",
+  "base": {
+    "parent": "minecraft:item/generated",
+    "textures": {
+      "layer0": "arcanum:item/choir_fork"
+    }
+  },
+  "perspectives": {
+    "head": {
+      "parent": "arcanum:item/choir_fork_worn"
+    },
+    "none": {
+      "parent": "arcanum:item/choir_fork_worn_left"
+    }
+  }
+}

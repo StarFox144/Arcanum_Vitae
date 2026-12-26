@@ -2451,5 +2451,107 @@
       "arcanum:sfx/block/reaper_sow2",
       "arcanum:sfx/block/reaper_sow3"
     ]
+  },
+  "fate.weave": {
+    "subtitle": "subtitles.arcanum.fate.weave",
+    "sounds": [
+      "arcanum:sfx/fate/weave1"
+    ]
+  },
+  "fate.needle": {
+    "subtitle": "subtitles.arcanum.fate.needle",
+    "sounds": [
+      "arcanum:sfx/fate/needle1",
+      "arcanum:sfx/fate/needle2"
+    ]
+  },
+  "fate.tether": {
+    "subtitle": "subtitles.arcanum.fate.tether",
+    "sounds": [
+      "arcanum:sfx/fate/tether1"
+    ]
+  },
+  "fate.pull": {
+    "subtitle": "subtitles.arcanum.fate.pull",
+    "sounds": [
+      "arcanum:sfx/fate/pull1"
+    ]
+  },
+  "fate.snap": {
+    "subtitle": "subtitles.arcanum.fate.snap",
+    "sounds": [
+      "arcanum:sfx/fate/snap1",
+      "arcanum:sfx/fate/snap2"
+    ]
+  },
+  "fate.glance": {
+    "subtitle": "subtitles.arcanum.fate.glance",
+    "sounds": [
+      "arcanum:sfx/fate/glance1",
+      "arcanum:sfx/fate/glance2",
+      "arcanum:sfx/fate/glance3"
+    ]
+  },
+  "fate.cocoon": {
+    "subtitle": "subtitles.arcanum.fate.cocoon",
+    "sounds": [
+      "arcanum:sfx/fate/cocoon1"
+    ]
+  },
+  "fate.break": {
+    "subtitle": "subtitles.arcanum.fate.break",
+    "sounds": [
+      "arcanum:sfx/fate/break1"
+    ]
+  },
+  "fate.echo": {
+    "subtitle": "subtitles.arcanum.fate.echo",
+    "sounds": [
+      "arcanum:sfx/fate/echo1",
+      "arcanum:sfx/fate/echo2"
+    ]
+  },
+  "fate.win": {
+    "subtitle": "subtitles.arcanum.fate.win",
+    "sounds": [
+      "arcanum:sfx/fate/win1"
+    ]
+  },
+  "fate.sew": {
+    "subtitle": "subtitles.arcanum.fate.sew",
+    "sounds": [
+      "arcanum:sfx/fate/sew1",
+      "arcanum:sfx/fate/sew2"
+    ]
+  },
+  "relic.band": {
+    "subtitle": "subtitles.arcanum.relic.band",
+    "sounds": [
+      "arcanum:sfx/relic/band1"
+    ]
+  },
+  "relic.tear": {
+    "subtitle": "subtitles.arcanum.relic.tear",
+    "sounds": [
+      "arcanum:sfx/relic/tear1"
+    ]
+  },
+  "relic.spindle": {
+    "subtitle": "subtitles.arcanum.relic.spindle",
+    "sounds": [
+      "arcanum:sfx/relic/spindle1"
+    ]
+  },
+  "relic.fork": {
+    "subtitle": "subtitles.arcanum.relic.fork",
+    "sounds": [
+      "arcanum:sfx/relic/fork1"
+    ]
+  },
+  "relic.twist": {
+    "subtitle": "subtitles.arcanum.relic.twist",
+    "sounds": [
+      "arcanum:sfx/relic/twist1"
+    ]
   }
 }

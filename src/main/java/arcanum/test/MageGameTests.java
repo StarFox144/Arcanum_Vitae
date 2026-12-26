@@ -66,7 +66,7 @@ public final class MageGameTests {
     }
 
     /** Ровная каменная арена радиуса 17 в небе. */
-    private static BlockPos yard(GameTestHelper helper) {
+    static BlockPos yard(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos c = helper.absolutePos(new BlockPos(2, 1, 2)).above(UP);
         force(level, c, 2);
@@ -78,12 +78,12 @@ public final class MageGameTests {
         return c;
     }
 
-    private static void clear(ServerLevel level, BlockPos c) {
+    static void clear(ServerLevel level, BlockPos c) {
         level.getEntitiesOfClass(Entity.class, new AABB(c).inflate(50), e -> !(e instanceof ServerPlayer)).forEach(Entity::discard);
     }
 
     /** Свежие чанки оживают не сразу: тест — когда вся площадка уже «тикает» (см. HiveGameTests). */
-    private static void whenReady(GameTestHelper helper, BlockPos c, Runnable run) {
+    static void whenReady(GameTestHelper helper, BlockPos c, Runnable run) {
         helper.runAfterDelay(10, () -> awake(helper, c, run));
     }
 
@@ -97,7 +97,7 @@ public final class MageGameTests {
     }
 
     /** Маг без ИИ: удары начинает тест, а {@code tick} их доводит. */
-    private static MadMage mage(ServerLevel level, BlockPos c, double x, double z) {
+    static MadMage mage(ServerLevel level, BlockPos c, double x, double z) {
         MadMage m = Reg.MAD_MAGE.get().create(level);
         m.setNoAi(true);
         m.moveTo(c.getX() + 0.5 + x, c.getY() + 0.35, c.getZ() + 0.5 + z, 0, 0);
@@ -107,7 +107,7 @@ public final class MageGameTests {
         return m;
     }
 
-    private static Mob husk(ServerLevel level, BlockPos c, double x, double z) {
+    static Mob husk(ServerLevel level, BlockPos c, double x, double z) {
         Mob m = EntityType.HUSK.create(level);
         m.setNoAi(true);
         m.setPersistenceRequired();
@@ -119,11 +119,11 @@ public final class MageGameTests {
         return m;
     }
 
-    private static float lost(LivingEntity e) {
+    static float lost(LivingEntity e) {
         return e.getMaxHealth() - e.getHealth();
     }
 
-    private static ServerPlayer player(GameTestHelper helper, Vec3 at, Sigil sigil) {
+    static ServerPlayer player(GameTestHelper helper, Vec3 at, Sigil sigil) {
         ServerPlayer p = helper.makeMockServerPlayerInLevel();
         p.setGameMode(GameType.SURVIVAL);
         p.getAbilities().invulnerable = true; // бой проверяется на кадаврах — игрок не должен погибнуть
@@ -133,14 +133,14 @@ public final class MageGameTests {
     }
 
     /** Стальной посох с одной печатью и полным запасом. */
-    private static ItemStack staff(Sigil sigil) {
+    static ItemStack staff(Sigil sigil) {
         ItemStack s = new ItemStack(Reg.STAFF.get());
         StaffData d = StaffItem.data(s).withSigil(sigil);
         StaffItem.setData(s, d.withEther(d.capacity()));
         return s;
     }
 
-    private static void finish(GameTestHelper helper, BlockPos c, ServerPlayer... players) {
+    static void finish(GameTestHelper helper, BlockPos c, ServerPlayer... players) {
         clear(helper.getLevel(), c);
         for (ServerPlayer p : players) p.teleportTo(p.getX() + 4000, 300, p.getZ() + 4000);
         helper.succeed();

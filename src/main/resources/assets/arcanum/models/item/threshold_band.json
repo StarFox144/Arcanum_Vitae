@@ -1,0 +1,18 @@
+{
+  "loader": "neoforge:separate_transforms",
+  "gui_light": "front",
+  "base": {
+    "parent": "minecraft:item/generated",
+    "textures": {
+      "layer0": "arcanum:item/threshold_band"
+    }
+  },
+  "perspectives": {
+    "head": {
+      "parent": "arcanum:item/threshold_band_worn"
+    },
+    "none": {
+      "parent": "arcanum:item/threshold_band_worn_left"
+    }
+  }
+}

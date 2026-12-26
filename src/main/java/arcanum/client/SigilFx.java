@@ -132,7 +132,7 @@ final class SigilFx {
     // ---------- кисти ----------
 
     /** Мир, стихия и случай — чтобы не таскать их через каждый вызов. */
-    private record Show(ClientLevel level, Element el, RandomSource r) {
+    record Show(ClientLevel level, Element el, RandomSource r) {
         <P extends Particle> P add(P p) {
             Minecraft.getInstance().particleEngine.add(p);
             return p;
@@ -199,7 +199,7 @@ final class SigilFx {
         }
     }
 
-    private static Entity entity(ClientLevel level, double id) {
+    static Entity entity(ClientLevel level, double id) {
         return level.getEntity((int) Math.round(id));
     }
 

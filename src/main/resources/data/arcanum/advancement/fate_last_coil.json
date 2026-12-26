@@ -1,0 +1,23 @@
+{
+  "parent": "arcanum:fate_first",
+  "display": {
+    "icon": {
+      "id": "arcanum:weaver_spindle"
+    },
+    "title": {
+      "translate": "advancements.arcanum.fate_last_coil.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.fate_last_coil.description"
+    },
+    "frame": "challenge"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "rewards": {
+    "experience": 200
+  }
+}

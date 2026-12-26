@@ -65,6 +65,7 @@ final class SpellFx {
             case SKY_BOLT -> EventSky.bolt(level, at, c, s, r);
             case STAR_FALL -> EventSky.landed(level, at, c, s, r);
             case POLLEN -> GardenFx.pollen(level, at, dir, c, r);
+            case FATE -> FateArt.play(level, c, at, dir, s);
             case SECTOR -> net.minecraft.client.Minecraft.getInstance().particleEngine.add(new FxParticles.Sector(level, at, (int) Math.round(dir.x), (int) Math.round(dir.y),
                     (int) Math.round(dir.z), s));
             case SWARM -> swarm(level, at, dir, c, r);
@@ -537,7 +538,8 @@ final class SpellFx {
         spawn(level, Reg.RING_FX.get(), c, at.add(0, 0.05, 0), new Vec3(s, 0, 0));
         spawn(level, Reg.RING_FX.get(), lighter(c), at.add(0, 0.07, 0), new Vec3(s * 0.45, 0, 0));
         var dust = new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.FALLING_DUST, net.minecraft.world.level.block.Blocks.DEEPSLATE.defaultBlockState());
-        for (int i = 0; i < 3 + s; i++) {
+        boolean roof = !level.canSeeSky(net.minecraft.core.BlockPos.containing(at.x, at.y + 1, at.z)); // под открытым небом сыпаться нечему
+        for (int i = 0; roof && i < 3 + s; i++) {
             double a = r.nextDouble() * Mth.TWO_PI, d = Math.sqrt(r.nextDouble()) * s;
             level.addParticle(dust, at.x + Math.cos(a) * d, at.y + 4 + r.nextDouble() * 2, at.z + Math.sin(a) * d, 0, 0, 0);
         }

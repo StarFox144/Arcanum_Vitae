@@ -134,7 +134,7 @@ public final class BossTrophies {
 
     private static final List<Task> TASKS = new ArrayList<>();
 
-    static void later(ServerLevel level, int delay, Runnable run) {
+    public static void later(ServerLevel level, int delay, Runnable run) {
         if (delay <= 0) run.run();
         else TASKS.add(new Task(level, level.getGameTime() + delay, run));
     }
@@ -624,14 +624,18 @@ public final class BossTrophies {
 
     /** Три пчелы вылетают из скипетра к цели; каждая жалит раз и пропадает, самое позднее через {@link #BEE_LIFE} тиков. */
     public static List<net.minecraft.world.entity.animal.Bee> swarm(ServerLevel level, Player p) {
-        List<net.minecraft.world.entity.animal.Bee> out = new ArrayList<>();
         LivingEntity target = prey(level, p);
-        if (target == null) return out;
+        return target == null ? new ArrayList<>() : swarm(level, p, target, BEES);
+    }
+
+    /** count пчёл — к названной цели (Перстень Королевы, п. 4.144). */
+    public static List<net.minecraft.world.entity.animal.Bee> swarm(ServerLevel level, Player p, LivingEntity target, int count) {
+        List<net.minecraft.world.entity.animal.Bee> out = new ArrayList<>();
         Vec3 from = p.getEyePosition().add(p.getLookAngle().scale(1.1));
-        for (int i = 0; i < BEES; i++) {
+        for (int i = 0; i < count; i++) {
             net.minecraft.world.entity.animal.Bee bee = net.minecraft.world.entity.EntityType.BEE.create(level);
             if (bee == null) break;
-            double a = Mth.TWO_PI * i / BEES;
+            double a = Mth.TWO_PI * i / count;
             bee.moveTo(from.x + Math.cos(a) * 0.5, from.y + 0.2 * i, from.z + Math.sin(a) * 0.5, p.getYRot(), 0);
             bee.addTag(SWARM_TAG);
             bee.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(BEE_STING);

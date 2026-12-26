@@ -473,6 +473,27 @@ def mark(name, f):
             x, y = pol(c, r.uniform(40, 57), r.uniform(0, 6.283))
             dot(c, x, y, (e, l, a)[i % 3])
         return c
+    if name == "loop":  # петля Узла судьбы: витой золотой шнур по кругу, от него тонкие ворсинки
+        c = Canvas(128, 128)
+        e, l, a, d, k = EL["gold"]
+        R, A = polar(c)
+        mid, amp, turns = 57.5, 2.1, 26
+        c.put(np.abs(R - mid) < 4.6, k, 70)
+        for q, (al, col) in enumerate(((255, (d, a)), (255, (a, l)))):  # две пряди: задняя темнее
+            s = np.sin(A * turns + q * math.pi)
+            off = np.abs(R - mid - amp * s)
+            c.put(off < 2.0, col[0], al)
+            c.put(off < 1.0, col[1], al)
+        front = np.cos(A * turns)
+        c.put((np.abs(R - mid - amp * np.sin(A * turns)) < 1.2) & (front > 0.2), e, 255)
+        r = np.random.RandomState(144)
+        for i in range(34):  # ворс наружу и внутрь
+            t = r.uniform(0, 6.283)
+            s = 1 if i % 3 else -1
+            for j in range(int(r.uniform(2, 5))):
+                x, y = pol(c, mid + s * (4 + j), t + 0.03 * j)
+                dot(c, x, y, a if j < 2 else d, 210 - 40 * j)
+        return c
     if name == "bound":  # граница Оберега: три ряда бегущих мазков, неровных
         c = Canvas(128, 128)
         e, l, a, d, k = EL["ether"]
@@ -512,7 +533,7 @@ def mark(name, f):
     raise KeyError(name)
 
 
-MARKS = {"scorch": 4, "warn": 4, "frost": 3, "fork": 3, "crack": 4, "meadow": 3, "whirl": 1, "ring": 1, "gale": 1, "pulse": 1, "bound": 1, "fold": 3, "dust": 1}
+MARKS = {"scorch": 4, "warn": 4, "frost": 3, "fork": 3, "crack": 4, "meadow": 3, "whirl": 1, "ring": 1, "gale": 1, "pulse": 1, "bound": 1, "loop": 1, "fold": 3, "dust": 1}
 
 
 # ---------- потоки ----------
@@ -797,6 +818,25 @@ def veil():
 
 # ---------- запись ----------
 
+def cord():
+    """Витой золотой шнур: две пряди обвивают друг друга, рисунок бесшовен вдоль ленты (64×16)."""
+    c = Canvas(64, 16)
+    e, l, a, d, k = EL["gold"]
+    w = c.x * 2 * math.pi / 32
+    a1, a2 = 8 + 3.1 * np.sin(w), 8 - 3.1 * np.sin(w)
+    front = np.cos(w) > 0                                             # какая прядь сейчас сверху
+    for back in (True, False):
+        for y0, top in ((a1, front), (a2, ~front)):
+            m = (top != back)
+            off = np.abs(c.y - y0)
+            c.put(m & (off < 3.7), k, 235)
+            c.put(m & (off < 3.0), d, 255)
+            c.put(m & (off < 2.3), a, 255)
+            c.put(m & (c.y - y0 < 0.4) & (c.y - y0 > -1.7), l, 255)
+            c.put(m & (c.y - y0 < -0.4) & (c.y - y0 > -1.4) & ((c.x + 2 * y0) % 8 < 4), e, 255)
+    return c.image()
+
+
 def everything():
     for st in ELEMENTS:
         for f in range(7):
@@ -814,6 +854,7 @@ def everything():
         for f in range(count):
             yield f"{n}_{f}", lambda fn=fn, f=f: fn(f)
     yield "veil", veil
+    yield "cord", cord
 
 
 def write():

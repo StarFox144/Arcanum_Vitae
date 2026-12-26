@@ -1,0 +1,29 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:underside/fate_knot",
+  "ether": 40,
+  "crystals": {
+    "arcanum:tempus": 2,
+    "arcanum:ordo": 2
+  },
+  "pattern": [
+    " V ",
+    "ETE",
+    " V "
+  ],
+  "key": {
+    "V": {
+      "item": "arcanum:void_matter_ingot"
+    },
+    "E": {
+      "item": "arcanum:ether_steel_ingot"
+    },
+    "T": {
+      "item": "arcanum:world_thread"
+    }
+  },
+  "result": {
+    "id": "arcanum:fate_knot",
+    "count": 3
+  }
+}

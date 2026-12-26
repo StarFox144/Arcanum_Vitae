@@ -1,0 +1,29 @@
+{
+  "tab": "arcanum:underside",
+  "position": [
+    29,
+    0
+  ],
+  "icon": {
+    "item": "arcanum:fate_thread"
+  },
+  "parents": [
+    "arcanum:underside/fate_knot"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "item",
+          "item": "arcanum:fate_thread",
+          "amount": 1
+        }
+      ],
+      "pages": [
+        "arcanum:underside/fate_threads/1",
+        "arcanum:underside/fate_threads/2",
+        "arcanum:underside/fate_threads/3"
+      ]
+    }
+  ]
+}

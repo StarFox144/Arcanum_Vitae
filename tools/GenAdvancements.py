@@ -187,6 +187,14 @@ add("silent_choir", "choir_voice", "choir_bell", code(), ("Тишина в за�
     ("Silence in the Hall", "Defeat the Silent Choir"), "goal", xp=50)
 add("trophies", "world_weaver", "needle_rapier", items("threshold_spear", "swarm_scepter", "jelly_whip", "toll_flail", "needle_rapier"),
     ("Стена трофеев", "Соберите оружие всех пяти великих противников"), ("Trophy Wall", "Collect the weapons of all five great foes"), "challenge", xp=100)
+add("fate_first", "world_weaver", "fate_knot", code(), ("Судьбу перевязали", "Победите босса, чью судьбу вы перевязали узлом"),
+    ("Fate, Tied Anew", "Defeat a boss whose fate you tied with a knot"), "goal", xp=50)
+add("fate_sewn", "fate_first", "fate_thread", code(), ("По живой стали", "Вшейте нить судьбы в своё снаряжение"),
+    ("Needlework on Steel", "Sew a thread of fate into your gear"))
+add("fate_relics", "fate_first", "choir_fork", items("threshold_band", "mother_tear", "choir_fork", "weaver_spindle", "queen_signet", "madman_loop"),
+    ("Шесть памятных вещиц", "Соберите реликвии всех шести боссов"), ("Six Keepsakes", "Collect the relics of all six bosses"), "challenge", xp=150)
+add("fate_last_coil", "fate_first", "weaver_spindle", code(), ("Последний виток", "Победите босса на пятом витке"),
+    ("The Last Coil", "Defeat a boss on the fifth coil"), "challenge", xp=200)
 add("lapse", "enter_underside", "silent_dust", code(), ("Моргнул — и не там", "Провалитесь в сон, вызванный Помутнением"),
     ("Blinked and Gone", "Fall into a dream brought on by Warp"), hidden=True)
 

@@ -1,0 +1,18 @@
+{
+  "loader": "neoforge:separate_transforms",
+  "gui_light": "front",
+  "base": {
+    "parent": "minecraft:item/generated",
+    "textures": {
+      "layer0": "arcanum:item/madman_loop"
+    }
+  },
+  "perspectives": {
+    "head": {
+      "parent": "arcanum:item/madman_loop_worn"
+    },
+    "none": {
+      "parent": "arcanum:item/madman_loop_worn_left"
+    }
+  }
+}

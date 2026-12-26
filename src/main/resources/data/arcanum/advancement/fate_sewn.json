@@ -1,0 +1,19 @@
+{
+  "parent": "arcanum:fate_first",
+  "display": {
+    "icon": {
+      "id": "arcanum:fate_thread"
+    },
+    "title": {
+      "translate": "advancements.arcanum.fate_sewn.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.fate_sewn.description"
+    }
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

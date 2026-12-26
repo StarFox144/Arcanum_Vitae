@@ -420,6 +420,27 @@ public final class MonocleHud {
         return id == null ? Component.literal(key) : Essences.name(id);
     }
 
+    /** Полосы боссов (п. 4.144): левый край самой широкой и низ последней. Плашка ауры, что наехала бы на них, встаёт ниже. */
+    private static int barsLeft, barsBottom, plateWidth;
+    private static long barsAt;
+    private static final UiShapes.Glide SHIFT = new UiShapes.Glide();
+
+    @SubscribeEvent
+    static void onBossBar(net.neoforged.neoforge.client.event.CustomizeGuiOverlayEvent.BossEventProgress event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) return;
+        int left = event.getX() + 91 - Math.max(91, mc.font.width(event.getBossEvent().getName()) / 2);
+        boolean first = event.getY() <= 12;
+        barsLeft = first ? left : Math.min(barsLeft, left);
+        barsBottom = event.getY() + 7;
+        barsAt = mc.level.getGameTime();
+    }
+
+    private static int shift(Minecraft mc) {
+        SHIFT.to(Math.abs(mc.level.getGameTime() - barsAt) < 10 && plateWidth + 8 > barsLeft ? barsBottom : 0);
+        return Math.round(SHIFT.value);
+    }
+
     private static void renderAura(GuiGraphics g, Minecraft mc) {
         float ether = ClientHooks.auraEther, base = ClientHooks.auraBase, corruption = ClientHooks.auraCorruption;
         CorruptionMath.Stage stage = CorruptionMath.stage(corruption, base);
@@ -446,6 +467,9 @@ public final class MonocleHud {
         int pw = Math.max(mc.font.width(text), 96) + 16;
         Component mind = warp.total() <= 0 ? null : warpLine(mc, warp.total(), warp.temporary, warp.sticky, warp.permanent, g.guiWidth() * 0.6f - 30);
         if (mind != null) pw = Math.max(pw, mc.font.width(mind) + 30);
+        plateWidth = pw;
+        g.pose().pushPose();
+        g.pose().translate(0, shift(mc), 0);
         RenderSystem.enableBlend();
         g.blitSprite(ArcanumMod.rl("hud_plate"), 3, 3, pw, mind == null ? 28 : 41);
         RenderSystem.disableBlend();
@@ -462,6 +486,7 @@ public final class MonocleHud {
             RenderSystem.disableBlend();
             g.drawString(mc.font, mind, 24, 30, 0xFFD0A8F8, true);
         }
+        g.pose().popPose();
     }
 
     /** Помутнение и из чего оно (п. 4.120): только то, что есть; не помещается — одно число, подробности есть в журнале. */
@@ -485,6 +510,6 @@ public final class MonocleHud {
     /** Нижний край плашки ауры — ниже неё встаёт сфера посоха; без Монокля 0. */
     static int bottom(Minecraft mc) {
         if (mc.level == null || !wearing(mc) || !auraShown(mc)) return 0;
-        return ClientHooks.knowledge.warp.total() > 0 ? 44 : 31;
+        return shift(mc) + (ClientHooks.knowledge.warp.total() > 0 ? 44 : 31);
     }
 }

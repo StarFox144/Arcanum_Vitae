@@ -1,0 +1,23 @@
+{
+  "parent": "arcanum:world_weaver",
+  "display": {
+    "icon": {
+      "id": "arcanum:fate_knot"
+    },
+    "title": {
+      "translate": "advancements.arcanum.fate_first.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.fate_first.description"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "rewards": {
+    "experience": 50
+  }
+}

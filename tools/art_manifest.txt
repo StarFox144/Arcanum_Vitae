@@ -600,6 +600,7 @@ item/caramel_comb
 item/caustic_drop
 item/chaos_shard
 item/choir_bell
+item/choir_fork
 item/cleaner_core
 item/clear_mind_draught
 item/collector_core
@@ -679,6 +680,8 @@ item/ether_steel_pickaxe
 item/ether_steel_shovel
 item/ether_steel_sword
 item/evening_tea
+item/fate_knot
+item/fate_thread
 item/flask_bounce
 item/flask_ether_tide
 item/flask_honeyward
@@ -727,8 +730,10 @@ item/luminite_dagger
 item/lynx_hood
 item/lynx_pelt
 item/madman_grimoire
+item/madman_loop
 item/mire_knot
 item/monocle
+item/mother_tear
 item/music_disc_ash_remembers
 item/music_disc_honey_noon
 item/music_disc_singing_spires
@@ -746,6 +751,7 @@ item/porter_core
 item/prismatite
 item/prismatite_bow
 item/purifying_salt
+item/queen_signet
 item/quicksilver
 item/quill
 item/raw_ash_iron
@@ -841,6 +847,7 @@ item/storm_quartz_spear
 item/swarm_scepter
 item/terra_shard
 item/thread_reel
+item/threshold_band
 item/threshold_heart
 item/threshold_spear
 item/throwing_flask
@@ -859,6 +866,7 @@ item/void_matter_ingot
 item/void_matter_pickaxe
 item/void_matter_shovel
 item/void_matter_sword
+item/weaver_spindle
 item/whisper_echo
 item/world_thread
 item/worn_amber
@@ -867,8 +875,15 @@ item/worn_gem_blue
 item/worn_gem_dark
 item/worn_gem_green
 item/worn_gem_grey
+item/worn_gem_honey
+item/worn_gem_pearl
+item/worn_gem_rose
+item/worn_gem_violet
 item/worn_gold
+item/worn_ivory
+item/worn_mauve
 item/worn_silver
+item/worn_stone
 models/armor/arcanist_layer_1
 models/armor/arcanist_layer_2
 models/armor/ash_iron_layer_1
@@ -968,6 +983,7 @@ particle/sigil/bit_wind_1
 particle/sigil/bit_wind_2
 particle/sigil/blade_0
 particle/sigil/blade_1
+particle/sigil/cord
 particle/sigil/facet_ether
 particle/sigil/facet_frost
 particle/sigil/facet_void
@@ -1016,6 +1032,7 @@ particle/sigil/mark_frost_0
 particle/sigil/mark_frost_1
 particle/sigil/mark_frost_2
 particle/sigil/mark_gale_0
+particle/sigil/mark_loop_0
 particle/sigil/mark_meadow_0
 particle/sigil/mark_meadow_1
 particle/sigil/mark_meadow_2

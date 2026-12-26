@@ -402,7 +402,10 @@ public final class Reg {
             "entity.hive_queen.dive", "entity.hive_queen.mark", "entity.hive_queen.call", "entity.hive_queen.gale", "entity.hive_queen.comb", "entity.hive_queen.burst", "entity.hive_queen.storm", "entity.hive_queen.wax", "entity.hive_queen.melt", "entity.hive_queen.crack",
             "entity.hive_guard.ambient", "entity.hive_guard.hurt", "entity.hive_guard.death", "entity.hive_guard.sting", "entity.hive_guard.doze",
             "block.royal_cell.hum", "block.royal_cell.seal", "block.hive_censer.light", "block.hive_censer.smoke", "item.swarm_scepter.call",
-            "item.flask.throw", "item.flask.shatter", "item.flask.stoneskin", "item.flask.phoenix", "item.flask.stormblood", "item.flask.ether_tide", "item.flask.truesight", "item.flask.honeyward", "item.flask.bounce", "item.flask.umbral", "item.elixir.drink", "item.elixir.phoenix", "item.elixir.bounce", "block.crucible.brew"))
+            "item.flask.throw", "item.flask.shatter", "item.flask.stoneskin", "item.flask.phoenix", "item.flask.stormblood", "item.flask.ether_tide", "item.flask.truesight", "item.flask.honeyward", "item.flask.bounce", "item.flask.umbral", "item.elixir.drink", "item.elixir.phoenix", "item.elixir.bounce", "block.crucible.brew",
+            // Узлы судьбы (п. 4.144)
+            "fate.weave", "fate.needle", "fate.tether", "fate.pull", "fate.snap", "fate.glance", "fate.cocoon", "fate.break", "fate.echo", "fate.win", "fate.sew",
+            "relic.band", "relic.tear", "relic.spindle", "relic.fork", "relic.twist"))
             SFX.put(name, SOUNDS.register(name, () -> net.minecraft.sounds.SoundEvent.createVariableRangeEvent(ArcanumMod.rl(name))));
     }
 
@@ -731,6 +734,20 @@ public final class Reg {
             () -> BlockEntityType.Builder.of(arcanum.underside.BeamEmitterBlockEntity::new, BEAM_EMITTER.get()).build(null));
     public static final Supplier<BlockEntityType<arcanum.underside.LockPedestalBlockEntity>> LOCK_PEDESTAL_BE = BLOCK_ENTITIES.register("lock_pedestal",
             () -> BlockEntityType.Builder.of(arcanum.underside.LockPedestalBlockEntity::new, LOCK_PEDESTAL.get()).build(null));
+    // ---------- Узлы судьбы (п. 4.144) ----------
+    public static final DeferredItem<arcanum.fate.FateItems.Knot> FATE_KNOT = ITEMS.register("fate_knot",
+            () -> new arcanum.fate.FateItems.Knot(new Item.Properties().stacksTo(16).rarity(net.minecraft.world.item.Rarity.EPIC).fireResistant()));
+    public static final DeferredItem<arcanum.fate.FateItems.Thread> FATE_THREAD = ITEMS.register("fate_thread",
+            () -> new arcanum.fate.FateItems.Thread(new Item.Properties().rarity(net.minecraft.world.item.Rarity.RARE).fireResistant()));
+    /** Реликвия каждого перевязанного босса: четыре кольца и два амулета. */
+    public static final java.util.Map<arcanum.fate.logic.FateMath.Boss, DeferredItem<arcanum.fate.Relics.Relic>> RELICS = new java.util.EnumMap<>(arcanum.fate.logic.FateMath.Boss.class);
+
+    static {
+        for (arcanum.fate.logic.FateMath.Boss b : arcanum.fate.logic.FateMath.Boss.values()) {
+            RELICS.put(b, ITEMS.register(b.relic, () -> new arcanum.fate.Relics.Relic(b.relic, new Item.Properties())));
+        }
+    }
+
     /** Дроп боссов (19.2–19.3) и Безмолвный амулет (15, 20.3). */
     public static final DeferredItem<Item> CORRUPTION_CORE = ITEMS.register("corruption_core",
             () -> new Item(new Item.Properties().rarity(net.minecraft.world.item.Rarity.EPIC).fireResistant()));
@@ -2063,6 +2080,12 @@ public final class Reg {
     /** Поручения странствующего арканиста и известность у них (п. 4.123) — переживают смерть. */
     public static final Supplier<AttachmentType<arcanum.tower.errand.ErrandLog>> ERRAND_LOG = ATTACHMENTS.register("errand_log",
             () -> AttachmentType.builder(() -> arcanum.tower.errand.ErrandLog.EMPTY).serialize(arcanum.tower.errand.ErrandLog.CODEC).copyOnDeath().build());
+    /** Перевязанная судьба босса (п. 4.144). */
+    public static final Supplier<AttachmentType<arcanum.fate.Weave>> WEAVE = ATTACHMENTS.register("weave",
+            () -> AttachmentType.<arcanum.fate.Weave>builder(() -> { throw new IllegalStateException("судьба босса не перевязана"); }).serialize(arcanum.fate.Weave.CODEC).build());
+    /** Лучшие витки игрока по боссам. */
+    public static final Supplier<AttachmentType<arcanum.fate.FateRecord>> FATE_RECORD = ATTACHMENTS.register("fate_record",
+            () -> AttachmentType.builder(() -> arcanum.fate.FateRecord.EMPTY).serialize(arcanum.fate.FateRecord.CODEC).copyOnDeath().build());
     public static final Supplier<AttachmentType<ChunkAura>> CHUNK_AURA = ATTACHMENTS.register("chunk_aura",
             () -> AttachmentType.builder(() -> ChunkAura.DEFAULT).serialize(ChunkAura.CODEC).build());
 
@@ -2074,6 +2097,10 @@ public final class Reg {
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> QUALITY =
             COMPONENTS.register("quality", () -> DataComponentType.<Integer>builder()
                     .persistent(com.mojang.serialization.Codec.intRange(1, 3)).networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.VAR_INT).build());
+    /** Ступень судьбы, вшитой в вещь, 1…5 (п. 4.144). */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> FATED =
+            COMPONENTS.register("fated", () -> DataComponentType.<Integer>builder()
+                    .persistent(com.mojang.serialization.Codec.intRange(0, 5)).networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.VAR_INT).build());
     /** Пыльца на кисти. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<arcanum.garden.Garden.Pollen>> POLLEN =
             COMPONENTS.register("pollen", () -> DataComponentType.<arcanum.garden.Garden.Pollen>builder()
@@ -2199,6 +2226,9 @@ public final class Reg {
                 out.accept(WEAVE_ANCHOR_ITEM.get());
                 out.accept(WEAVE_NODE_ITEM.get());
                 out.accept(WORLD_THREAD.get());
+                out.accept(FATE_KNOT.get());
+                out.accept(FATE_THREAD.get());
+                RELICS.values().forEach(r -> out.accept(r.get()));
                 out.accept(CROWN_OF_SILENCE.get());
                 out.accept(VOID_MATTER_INGOT.get());
                 out.accept(VOID_SHAFT.get());

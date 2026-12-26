@@ -1218,6 +1218,47 @@
       ]
     },
     {
+      "id": "fate",
+      "icon": "arcanum:fate_knot",
+      "title": "Knots of Fate",
+      "content": [
+        "The Weaver of Worlds is beaten, but the fighting is not over. Along with the World Thread it drops a **Knot of Fate**: with it any great boss can be called to a harder fight.",
+        {
+          "items": [
+            "arcanum:fate_knot",
+            "arcanum:fate_thread"
+          ]
+        },
+        {
+          "h": "Tying the Knot"
+        },
+        "Look at a boss and use the knot while it still has nine tenths of its health. The first **coil** begins, and victory opens the next, up to the fifth. Sneak for one coil lower. If you die or leave, the knot waits in the middle of the arena.",
+        "With each coil the boss is tougher and hits harder, and **patterns** are woven into the fight: their names are shown under the boss's own.",
+        {
+          "h": "Patterns"
+        },
+        "**Needles**: step off the golden mark. **Thorns**: close blows hurt you too, so use a staff or a bow. **Thirst**: the boss heals from your wounds. **Echo**: leave the spot where you were hit. **Tether**: get within eight steps of the boss before the thread yanks. **Cocoon**: three times a fight, break through it.",
+        {
+          "h": "Rewards"
+        },
+        {
+          "items": [
+            "arcanum:threshold_band",
+            "arcanum:mother_tear",
+            "arcanum:choir_fork",
+            "arcanum:weaver_spindle",
+            "arcanum:queen_signet",
+            "arcanum:madman_loop"
+          ]
+        },
+        "Every victor receives **threads of fate**, and for the first win over that boss its **relic** as well: a ring or an amulet for the accessory slots.",
+        "Threads are sewn into a weapon, bow, armor or staff: pick them up in the inventory and right-click the item. There are five steps, fifteen threads in all.",
+        {
+          "tip": "One thread of fate and four pinches of void dust make a new knot, so victories pay for themselves."
+        }
+      ]
+    },
+    {
       "id": "forbidden",
       "icon": "arcanum:forbidden_scroll",
       "title": "The Forbidden",

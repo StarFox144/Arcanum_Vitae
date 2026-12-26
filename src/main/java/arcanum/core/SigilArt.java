@@ -34,7 +34,7 @@ public final class SigilArt {
     /** Рисунки на земле и на стенах: имя → сколько кадров. */
     public static final Map<String, Integer> MARKS = new TreeMap<>(Map.ofEntries(
             Map.entry("scorch", 4), Map.entry("warn", 4), Map.entry("frost", 3), Map.entry("fork", 3), Map.entry("crack", 4),
-            Map.entry("meadow", 3), Map.entry("whirl", 1), Map.entry("ring", 1), Map.entry("gale", 1), Map.entry("pulse", 1), Map.entry("bound", 1),
+            Map.entry("meadow", 3), Map.entry("whirl", 1), Map.entry("ring", 1), Map.entry("gale", 1), Map.entry("pulse", 1), Map.entry("bound", 1), Map.entry("loop", 1),
             Map.entry("fold", 3), Map.entry("dust", 1)));
 
     /** Прочие мультики: имя → сколько кадров. */

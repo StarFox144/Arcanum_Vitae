@@ -2421,6 +2421,168 @@ def rune_reaper():
     return dict(objs=objs, box=(-7.6, -8.6, 7.6, 9.0), size=15.4)
 
 
+# ---------- Узлы судьбы (п. 4.144) ----------
+
+FATE_THREAD = (0x5A3E08, 0xB08418, 0xE8BC30, 0xFFE06A, 0xFFF6B4, 0xFFFFFF)
+
+
+def rope_mat(pts, pitch=1.5, glow=0.16):
+    """Витой шнур: полосы прядей идут наискось вдоль пути pts."""
+    P = np.array(pts, float)
+    run = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))])
+
+    def fn(q, v, n):
+        i = np.argmin(((q[:, None, :] - P[None]) ** 2).sum(axis=2), axis=1)
+        j = np.minimum(i + 1, len(P) - 1)
+        tan = P[j] - P[np.maximum(i - 1, 0)]
+        tan /= np.linalg.norm(tan, axis=1)[:, None] + 1e-9
+        d = q - P[i]
+        side = np.cross(tan, np.array([0, 0, 1.0]))
+        ang = np.arctan2((d * side).sum(axis=1), d[:, 2])
+        k = (run[i] + (d * tan).sum(axis=1)) / pitch + ang / (2 * math.pi) * 2
+        return v + 0.17 * np.cos(k * 2 * math.pi)
+    return Mat(FATE_THREAD, glow=glow, spec=0.45, gloss=9, fn=fn)
+
+
+@icon("fate_knot", shiny=True)
+def fate_knot():
+    """Узел судьбы: золотой шнур завязан трилистником, в середине держит фиолетовую искру."""
+    pts = []
+    for i in range(97):
+        t = 2 * math.pi * i / 96
+        pts.append((2.35 * (math.sin(t) + 2 * math.sin(2 * t)) * 0.98, 2.35 * (math.cos(t) - 2 * math.cos(2 * t)) * 0.98, -2.1 * math.sin(3 * t)))
+    gem = Mat((0x2A0E4A, 0x5A2A96, 0x8E54D8, 0xBE8CFA, 0xE6CEFF, 0xFFFFFF), spec=0.9, gloss=14, glow=0.35, trans=0.4)
+    return dict(objs=[O(tube(pts, 0.98), rope_mat(pts, 1.7)), O(hull([((a, b, 0.75), 1.75) for a, b in ((1, 0.6), (-1, 0.6), (0, -1.15), (0.9, -0.7), (-0.9, -0.7), (0, 1.1))] + [((0, 0, 1), 1.5), ((0, 0, -1), 1.5)]), gem, (0, -0.1, 2.4))], box=(-7.6, -7.4, 7.6, 7.0), size=15.4)
+
+
+@icon("fate_thread", shiny=True)
+def fate_thread():
+    """Нить судьбы: моток золотой нити, перехваченный фиолетовой лентой, один конец выбился."""
+    objs = []
+    for k, (a, b, z, r) in enumerate(((3.9, 6.3, -0.9, 0.62), (3.2, 5.9, 0.0, 0.62), (2.5, 5.4, 0.9, 0.62), (4.5, 6.5, 0.4, 0.5))):
+        pts = []
+        for i in range(61):
+            t = 2 * math.pi * i / 60
+            pinch = 0.34 + 0.66 * abs(math.sin(t)) ** 1.15                    # у ленты моток стянут
+            pts.append((a * math.cos(t) * pinch * (1 + 0.06 * math.sin(3 * t + k)), b * math.sin(t), z + 0.5 * math.sin(2 * t + k)))
+        objs.append(O(tube(pts, r), rope_mat(pts, 1.1, 0.12)))
+    band = Mat((0x24104A, 0x4C2A8C, 0x7A50C8, 0xA880EC, 0xD4BCFF, 0xFFFFFF), spec=0.5)
+    objs += [O(at(rbox(2.0, 1.15, 1.9, 0.6), (0, 0, 0)), band)]
+    tail = bezier((0.6, -5.8, 1.6), (3.4, -7.6, 1.6), (5.2, -5.4, 1.6)) + bezier((5.2, -5.4, 1.6), (6.4, -3.8, 1.6), (5.0, -2.6, 1.6))[1:]
+    return dict(objs=objs + [O(tube(tail, 0.46, 0.3), rope_mat(tail, 1.0))], tilt=(0, 14, -24), size=15.0)
+
+
+def relic_ring(mat, crest, R=4.7, r=0.95, y=-1.7, squash=1.0, extra=()):
+    """Кольцо стоя, чуть повёрнуто; crest — навершие на верхней точке ободка."""
+    pose = (14, -26, 0)
+    return dict(objs=[O(torus(R, r), mat, (0, y, 0), pose)] + [O(f, m, (p[0], p[1] + y, p[2]), pose) for f, m, p in crest] + list(extra), size=15.0)
+
+
+@icon("threshold_band", shiny=True)
+def threshold_band():
+    """Кольцо Порога: каменный ободок из клиньев арки, наверху между двумя зубцами горит портал."""
+    glow = ramp(0x4A0C5C, 0x8420AC, 0xB04CE4, 0xD48CFF, 0xF0C8FF, 0xFFFFFF)
+
+    def fn(q, v, n):
+        a = np.degrees(np.arctan2(q[:, 1], q[:, 0])) % 30
+        seam = np.minimum(a, 30 - a) < 1.6
+        return np.where(seam, 0.62, v), np.where(seam, 1, 0)
+    stone = Mat((0x1A1622, 0x3A3448, 0x5E566E, 0x887F98, 0xB6AEC4, 0xEAE4F2), glow, spec=0.35, fn=fn)
+    rock = Mat((0x1A1622, 0x3A3448, 0x5E566E, 0x887F98, 0xB6AEC4, 0xEAE4F2), spec=0.35)
+    gem = Mat((0x3A0A5C, 0x7A24B8, 0xB054F0, 0xD694FF, 0xF2D4FF, 0xFFFFFF), glow=0.5, spec=0.8, gloss=14, trans=0.4)
+    horn = lambda s: hull([((s, 0.12, 0), 2.6), ((-s, 0.1, 0), -1.35), ((0, 1, 0), 2.9), ((0, -1, 0), 1.2), ((0, 0, 1), 1.0), ((0, 0, -1), 1.0), ((s * 0.8, 0.6, 0), 2.6)])
+    return relic_ring(stone, [(horn(1), rock, (0.5, 5.6, 0)), (horn(-1), rock, (-0.5, 5.6, 0)), (rbox(2.6, 0.7, 1.2, 0.2), rock, (0, 4.8, 0)), (ell(1.75, 2.3, 0.9), gem, (0, 7.0, 0.3))], R=4.3, y=-3.0)
+
+
+@icon("choir_fork", shiny=True)
+def choir_fork():
+    """Камертон Хора: разомкнутое кольцо бледного золота, как согнутый камертон; между зубцами дрожит молочная жемчужина."""
+    bell = Mat((0x5C4A22, 0x9C8446, 0xCDB678, 0xECDCA6, 0xFCF4D2, 0xFFFFFF), metal=True, spec=0.65, gloss=16)
+    milk = Mat((0x6A5E9C, 0xA89CD8, 0xD4CAF6, 0xF0EAFF, 0xFFFFFF, 0xFFFFFF), spec=0.9, gloss=14, trans=0.35, glow=0.15)
+    pose, at_ = (10, -18, 0), lambda a: (5.0 * math.cos(math.radians(a)), 5.0 * math.sin(math.radians(a)), 0.0)
+    band = tube([at_(a) for a in range(128, 413, 12)], 0.95)
+    objs = [O(band, bell, (0, -0.9, 0), pose), O(sphere(1.7), milk, (0, 5.4, 1.4))]
+    for a, b in ((128, 118), (52, 62)):
+        objs += [O(cap(at_(a), tuple(v * 1.18 for v in at_(b)), 1.05, 1.35), bell, (0, -0.9, 0), pose)]
+    objs += [O(lathe([(-1.2, 0.5), (-0.6, 1.25), (0.5, 1.25), (1.0, 0.6)], 0.7), bell, (0.2, -6.6, 0.4), pose)]
+    return dict(objs=objs, size=15.2)
+
+
+@icon("queen_signet", shiny=True)
+def queen_signet():
+    """Перстень Королевы: золото, шестигранная печатка из тёмного мёда, по плечам кольца — два восковых крылышка."""
+    gold = Mat(GOLD, metal=True, spec=0.6, gloss=18)
+    honey = Mat((0x4A1C04, 0x7E3A08, 0xB25E0E, 0xDC8A20, 0xFFC050, 0xFFF0C0), spec=0.9, gloss=16, trans=0.4, amb=0.16)
+    six = lambda r, h: hull([((math.cos(math.radians(a)), math.sin(math.radians(a)), 0), r) for a in range(30, 390, 60)] + [((0, 0, 1), h), ((0, 0, -1), h)])
+    pose = (12, -16, 0)
+    objs = [O(torus(5.2, 0.95), gold, (0, -1.6, 0), pose), O(six(3.0, 1.1), gold, (0, 3.9, 1.0), (4, -10, 0)), O(lambda p: six(1.95, 1.3)(p) - 0.3, honey, (0, 3.9, 1.6), (4, -10, 0))]
+    for s in (1, -1):
+        objs.append(O(puff(poly2([(s * 2.2, 0.2), (s * 4.6, 1.6), (s * 6.2, 1.2), (s * 6.0, -0.4), (s * 4.2, -1.6), (s * 2.4, -1.6)]), 0.7, 1.0), gold, (0, 3.4, 0.3), (4, -10, 0)))
+    return dict(objs=objs, size=15.2)
+
+
+@icon("madman_loop", shiny=True)
+def madman_loop():
+    """Петля Безумца: ободок перекручен сам в себя и нигде не кончается; по ребру бежит розовый огонь."""
+    glow = ramp(0x5A0A3A, 0xA0206C, 0xE048A0, 0xFF86C8, 0xFFC6E6, 0xFFFFFF)
+
+    def twist(p):
+        a = np.arctan2(p[:, 1], p[:, 0])
+        x, z = np.hypot(p[:, 0], p[:, 1]) - 4.9, p[:, 2]
+        c, s = np.cos(a * 1.5 + 0.7), np.sin(a * 1.5 + 0.7)
+        u, w = x * c + z * s, -x * s + z * c
+        d = np.stack([np.abs(u) - 1.75, np.abs(w) - 0.42], axis=1)
+        return (np.linalg.norm(np.maximum(d, 0), axis=1) + np.minimum(d.max(axis=1), 0) - 0.3) * 0.72
+
+    def fn(q, v, n):
+        a = np.arctan2(q[:, 1], q[:, 0])
+        x, z = np.hypot(q[:, 0], q[:, 1]) - 4.9, q[:, 2]
+        u = x * np.cos(a * 1.5 + 0.7) + z * np.sin(a * 1.5 + 0.7)
+        edge = np.abs(u) > 1.5
+        return np.where(edge, np.maximum(v, 0.66), v), np.where(edge, 1, 0)
+    dark = Mat((0x140A1E, 0x2E1A40, 0x4C3066, 0x704C90, 0x9C76BC, 0xD8BCF0), glow, spec=0.7, gloss=16, fn=fn)
+    return dict(objs=[O(twist, dark, (0, 0, 0), (22, -30, 0))], size=15.2)
+
+
+def pendant_chain(mat, w=5.6, top=7.2, low=1.2, bead=0.62):
+    """Цепочка ожерелья: дуга из звеньев от верхних углов к подвеске."""
+    out = []
+    for i in range(15):
+        t = i / 14
+        x = -w + 2 * w * t
+        y = low + (top - low) * abs(2 * t - 1) ** 1.7
+        out.append(O(ell(bead * (1.0 if i % 2 else 0.8), bead * (0.8 if i % 2 else 1.0), 0.5), mat, (x, y, -0.4)))
+    return out
+
+
+@icon("mother_tear", shiny=True)
+def mother_tear():
+    """Слеза Матери: крупная капля розового студня в серебряных лепестках, внутри светлый пузырёк."""
+    silver = Mat((0x34384C, 0x666E88, 0x98A2BC, 0xC4CCE0, 0xE8EEF8, 0xFFFFFF), metal=True, spec=0.65)
+    jelly = Mat((0x6E1A4C, 0xB43C84, 0xE468B0, 0xFF9CD2, 0xFFD0EA, 0xFFFFFF), spec=0.95, gloss=14, trans=0.55, amb=0.24, glow=0.1)
+    drop = lathe([(-4.3, 0.1), (-4.0, 1.5), (-3.0, 2.8), (-1.5, 3.4), (0.2, 3.0), (2.0, 1.7), (3.4, 0.7), (4.4, 0.1)], 0.72)
+    petal = lambda s: puff(poly2([(0, 2.6), (s * 1.0, 1.9), (s * 2.5, 0.2), (s * 3.0, -1.7), (s * 1.7, -0.5), (0, 0.8)]), 0.5, 0.8)
+    return dict(objs=pendant_chain(silver) + [O(drop, jelly, (0, -2.6, 0.4)), O(petal(1), silver, (0, 0.4, 2.2)), O(petal(-1), silver, (0, 0.4, 2.2)), O(sphere(0.75), silver, (0, 2.3, 1.0)),
+                O(sphere(0.62), Mat((0xFFC0E0, 0xFFE0F0, 0xFFFFFF), glow=0.6), (-1.0, -3.4, 3.5))], size=15.4)
+
+
+@icon("weaver_spindle", shiny=True)
+def weaver_spindle():
+    """Веретено Ткача: точёное веретено с намотанной золотой нитью на фиолетовом шнурке."""
+    cord = Mat((0x20103C, 0x44287A, 0x6C48AE, 0x9870D8, 0xC4A6F4, 0xF0E4FF), spec=0.3)
+    wood = Mat((0x1E1230, 0x3C2A5C, 0x5E4688, 0x866AB4, 0xB49ADC, 0xE8DAFF), spec=0.5)
+    gold = Mat(GOLD, metal=True, spec=0.6)
+
+    def fn(q, v, n):
+        k = (q[:, 1] + 0.3 * np.arctan2(q[:, 0], np.abs(q[:, 2]) + 1e-6)) % 0.95
+        return v + 0.17 * np.cos(k / 0.95 * 2 * math.pi)
+    th = Mat(FATE_THREAD, glow=0.25, spec=0.5, gloss=8, fn=fn)
+    body = lathe([(-7.2, 0.12), (-5.0, 0.7), (-3.6, 0.85), (2.4, 0.85), (3.0, 1.0), (3.6, 0.7)], 0.72)
+    cop = lathe([(-3.2, 0.8), (-2.2, 2.1), (-0.4, 2.75), (1.2, 2.2), (2.0, 0.9)], 0.72)
+    whorl = lathe([(-4.4, 1.0), (-4.1, 2.3), (-3.6, 2.4), (-3.2, 1.0)], 0.72)
+    return dict(objs=pendant_chain(cord, bead=0.5, low=2.6) + [O(body, wood, (0, -0.2, 0.6)), O(cop, th, (0, -0.2, 0.6)), O(whorl, gold, (0, -0.2, 0.6)), O(sphere(0.85), gold, (0, 3.7, 0.7))], size=15.6)
+
+
 def write(names=None):
     """Пишет значки в textures/item. Возвращает имена для манифеста."""
     names = list(names or ICONS)

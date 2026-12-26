@@ -3742,7 +3742,8 @@ def monocle_worn():
 def worn_textures():
     """Текстуры мелких деталей надетых аксессуаров (п. 4.115). Металл — перелив сверху вниз с бликом (кладётся целиком
     на каждую грань — full_uv), камень — от светлого ядра к тёмному краю с бликом (от центра — disc16)."""
-    for name, pal in {"worn_gold": GOLD, "worn_silver": SILVERY}.items():
+    for name, pal in {"worn_gold": GOLD, "worn_silver": SILVERY, "worn_stone": ramp_of(0x7A7488), "worn_ivory": ramp_of(0xCDB878),
+                      "worn_mauve": ramp_of(0x6A4A90)}.items():
         t = Tex(seed_of(name), 16, 16, k=1)
         tone = [4.4, 4.9, 4.7, 4.3, 4.0, 3.8, 3.5, 3.3, 3.1, 2.9, 2.7, 2.5, 2.3, 2.1, 1.8, 1.5]
         for y in range(16):
@@ -3750,7 +3751,8 @@ def worn_textures():
             for x in range(16):
                 t.fput(x, y, mix(pal[i], pal[min(5, i + 1)], tone[y] - i))
         t.save(f"item/{name}")
-    for name, col in {"worn_gem_blue": 0x3A8FD8, "worn_gem_grey": 0x8A8A9C, "worn_gem_green": 0x3EA83A, "worn_gem_dark": 0x4A3A72}.items():
+    for name, col in {"worn_gem_blue": 0x3A8FD8, "worn_gem_grey": 0x8A8A9C, "worn_gem_green": 0x3EA83A, "worn_gem_dark": 0x4A3A72,
+                      "worn_gem_violet": 0xA860F0, "worn_gem_pearl": 0xC4C4EC, "worn_gem_honey": 0xE08C22, "worn_gem_rose": 0xF48CC0}.items():
         pal = ramp_of(col)
         t = Tex(seed_of(name), 16, 16, k=1)
         for y in range(16):
@@ -3850,6 +3852,134 @@ def ring_worn(left):
     return build
 
 
+def relic_ring(crest):
+    """Кольца-реликвии (п. 4.144): ободок — как у Кольца шагов, а навершие у каждого своё и крупнее: видно, чьё кольцо."""
+    def side(left):
+        def build(m):
+            S = -1 if left else 1
+            X = lambda v: 9 + S * v
+            y0, y1 = 7.95, 8.6
+            yc, zc = 16 - (y0 + y1) / 2, 8 - 1.3
+
+            def B(v0, v1, ya, yb, z0, z1, tex, glow=False):
+                a, b = sorted((X(v0), X(v1)))
+                m.box((a, 16 - yb, 8 + z0), (b, 16 - ya, 8 + z1), tex)
+                full_uv(m.elements[-1])
+                if glow:
+                    glow_last(m)
+
+            def D(r, out, tex, glow=False, dy=0.0, dz=0.0):
+                a, b = sorted((X(1.9), X(out)))
+                disc16(m, (yc + dy, zc + dz), r, a, b, tex, axis="x")
+                if glow:
+                    glow_last(m, 8)
+            B(0.55, 2.24, y0, y1, -2.26, -1.98, "metal")
+            B(1.98, 2.25, y0 + 0.004, y1 - 0.004, -2.255, -0.4, "metal")
+            B(0.5, 0.62, y0 + 0.05, y1 - 0.05, -2.2, -1.9, "metal")
+            crest(B, D)
+        return build
+    return side
+
+
+def crest_arch(B, D):
+    """Кольцо Порога: маленькие врата — два каменных столбика и перемычка, в проёме лиловый кристалл."""
+    D(0.86, 2.4, "metal")
+    for s in (-1, 1):
+        B(1.95, 2.72, 7.35, 8.75, -1.3 + s * 0.62 - 0.17, -1.3 + s * 0.62 + 0.17, "metal")
+    B(1.95, 2.78, 7.08, 7.42, -1.86, -0.74, "metal")
+    B(1.95, 2.62, 7.44, 8.7, -1.68, -0.92, "gem", True)
+    B(1.95, 2.86, 7.62, 8.45, -1.52, -1.08, "gem", True)
+
+
+def crest_pearl(B, D):
+    """Камертон Хора: два рожка обнимают жемчужину-ноту."""
+    for s in (-1, 1):
+        B(1.95, 2.55, 7.5, 8.3, -1.3 + s * 0.68 - 0.16, -1.3 + s * 0.68 + 0.16, "metal")
+        B(1.95, 2.7, 7.22, 7.6, -1.3 + s * 0.56 - 0.17, -1.3 + s * 0.56 + 0.17, "metal")
+    D(0.62, 2.48, "gem", True, dy=0.18)
+    D(0.48, 2.68, "gem", True, dy=0.18)
+    D(0.28, 2.82, "gem", True, dy=0.18)
+
+
+def crest_comb(B, D):
+    """Перстень Королевы: шестигранная сота с мёдом в золотой оправе, по бокам сложенные крылышки."""
+    for i, (h, w) in enumerate(((0.5, 1.0), (0.76, 0.82), (0.98, 0.52))):
+        B(1.95, 2.46 + 0.012 * i, 8.275 - w, 8.275 + w, -1.3 - h, -1.3 + h, "metal")
+    for i, (h, w) in enumerate(((0.34, 0.74), (0.54, 0.6), (0.72, 0.36))):
+        B(1.95, 2.62 + 0.012 * i, 8.275 - w, 8.275 + w, -1.3 - h, -1.3 + h, "gem", True)
+
+
+def crest_loop(B, D):
+    """Петля Безумца: лента, что переходит сама в себя, — розовая кромка наискось и тёмная пустота в середине."""
+    D(0.92, 2.36, "gem")
+    D(0.74, 2.5, "metal")
+    D(0.4, 2.56, "gem", True, dy=0.1, dz=0.1)
+    D(0.27, 2.62, "metal", dy=0.1, dz=0.1)
+
+
+def mother_tear_worn(m):
+    """Слеза Матери: серебряная цепочка, когтистый колпачок и крупная розовая капля, светлая внутри."""
+    neck_chain(m, 2.95, 3.0, "metal")
+    m.box((7.6, 12.6, 5.2), (8.4, 13.2, 5.75), "metal")
+    full_uv(m.elements[-1])
+    for x, y, h in ((0, 3.3, 0.75), (-0.6, 3.6, 0.6), (0.6, 3.6, 0.6)):
+        m.box((8 + x - 0.26, 16 - y - h, 4.82), (8 + x + 0.26, 16 - y, 5.6), "metal")
+        full_uv(m.elements[-1])
+    body_oval(m, 5.5, 1.4, 1.75, -2.9, -2.34, "gem", n=11, taper=0.72)
+    glow_last(m, 11)
+
+    def same_light(n):                                                       # выпуклость светится продолжением капли, а не своим кругом
+        for e in m.elements[-n:]:
+            for f, face in e["faces"].items():
+                x0, x1 = e["from"][0], e["to"][0]
+                y0, y1 = 16 - e["to"][1] - 5.35, 16 - e["from"][1] - 5.35
+                face["uv"] = [8 + (x0 - 8) * 5, 8 + y0 * 4, 8 + (x1 - 8) * 5, 8 + y1 * 4] if f in ("north", "south") else [5, 5, 11, 8]
+    body_oval(m, 5.68, 1.02, 1.3, -3.14, -2.5, "gem", n=9, taper=0.66)
+    same_light(9)
+    glow_last(m, 9)
+    body_oval(m, 5.8, 0.6, 0.8, -3.28, -2.6, "gem", n=5, taper=0.5)
+    same_light(5)
+    glow_last(m, 5)
+    m.box((7.42, 10.75, 4.62), (7.72, 11.1, 5.3), "metal")                   # блик
+    m.elements[-1]["faces"] = {f: {**v, "uv": [3, 0, 6, 2]} for f, v in m.elements[-1]["faces"].items()}
+    glow_last(m, 1)
+
+
+def weaver_spindle_worn(m):
+    """Веретено Ткача: лиловый шнур, стержень с пряслицем внизу и пузатый моток золотой нити."""
+    neck_chain(m, 2.95, 3.1, "gem", n=8, w=0.42, plain=True)
+    cz = 8 - 2.9
+
+    def turn(y0, y1, r, tex, glow=False):                                     # точёная деталь: восьмигранник из двух брусков
+        for a, b in ((r, r * 0.42), (r * 0.42, r), (r * 0.76, r * 0.76)):
+            e = 0.008 * (a > b)
+            m.box((8 - a, 16 - y1 - e, cz - b), (8 + a, 16 - y0 + e, cz + b), tex)
+            full_uv(m.elements[-1])
+        if glow:
+            glow_last(m, 3)
+    turn(3.1, 3.55, 0.34, "metal")
+    turn(3.5, 8.0, 0.2, "gem")
+    for i, r in enumerate((0.5, 0.78, 0.95, 1.0, 0.92, 0.74, 0.48)):           # моток
+        turn(3.85 + 0.36 * i, 3.85 + 0.36 * (i + 1), r, "metal", True)
+    turn(6.55, 6.9, 0.98, "metal")
+    turn(7.9, 8.25, 0.14, "gem")
+
+
+RELIC_RINGS = {"threshold_band": ("worn_stone", "worn_gem_violet", crest_arch), "choir_fork": ("worn_ivory", "worn_gem_pearl", crest_pearl),
+               "queen_signet": ("worn_gold", "worn_gem_honey", crest_comb), "madman_loop": ("worn_mauve", "worn_gem_rose", crest_loop)}
+
+
+def relic_worn_models():
+    for name, (metal, gem, crest) in RELIC_RINGS.items():
+        worn_model(f"{name}_worn", {"metal": metal, "gem": gem}, relic_ring(crest)(False))
+        worn_model(f"{name}_worn_left", {"metal": metal, "gem": gem}, relic_ring(crest)(True))
+        worn_item(name, name, f"{name}_worn", left=f"{name}_worn_left")
+    worn_model("mother_tear_worn", {"metal": "worn_silver", "gem": "worn_gem_rose"}, mother_tear_worn)
+    worn_item("mother_tear", "mother_tear", "mother_tear_worn")
+    worn_model("weaver_spindle_worn", {"metal": "worn_gold", "gem": "worn_mauve"}, weaver_spindle_worn)
+    worn_item("weaver_spindle", "weaver_spindle", "weaver_spindle_worn")
+
+
 def accessory_worn_models():
     worn_textures()
     worn_model("crown_of_silence_worn", {"metal": "worn_silver", "gem": "worn_gem_dark"}, crown_worn)
@@ -3861,6 +3991,7 @@ def accessory_worn_models():
     worn_model("step_ring_worn", {"metal": "worn_gold", "gem": "worn_gem_green"}, ring_worn(False))
     worn_model("step_ring_worn_left", {"metal": "worn_gold", "gem": "worn_gem_green"}, ring_worn(True))
     worn_item("step_ring", "step_ring", "step_ring_worn", left="step_ring_worn_left")
+    relic_worn_models()
 
 
 MONOCLE_EYE = (11.2, 7.2)

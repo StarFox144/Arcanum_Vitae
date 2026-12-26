@@ -1,0 +1,15 @@
+{
+  "loader": "neoforge:separate_transforms",
+  "gui_light": "front",
+  "base": {
+    "parent": "minecraft:item/generated",
+    "textures": {
+      "layer0": "arcanum:item/mother_tear"
+    }
+  },
+  "perspectives": {
+    "head": {
+      "parent": "arcanum:item/mother_tear_worn"
+    }
+  }
+}

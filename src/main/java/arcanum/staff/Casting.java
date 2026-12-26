@@ -90,7 +90,9 @@ public final class Casting {
             return false;
         }
         // Мантия арканиста (п. 4.110): −5 % цены за каждую надетую часть
-        float cost = data.cost(sigil) * arcanum.gear.ArcanistGear.costFactor(player);
+        // Судьба, вшитая в посох, и Камертон Хора (п. 4.144)
+        boolean free = arcanum.fate.Relics.free(player, sigil);
+        float cost = free ? 0f : data.cost(sigil) * arcanum.gear.ArcanistGear.costFactor(player) * arcanum.fate.Fated.costFactor(staff);
         float missing = cost - data.ether();
         boolean fromAura = false;
         if (missing > 1e-4f) {
@@ -116,11 +118,35 @@ public final class Casting {
             }
             fromAura = true;
         }
-        float power = data.power(sigil) * powerFactor(player);
+        float power = data.power(sigil) * powerFactor(player) * arcanum.fate.Fated.powerFactor(staff);
         java.util.List<SigilMod> mods = data.modsFor(sigil);
         // «За блок» (8.3: «1 / блок»): сколько блоков оплатит эфир посоха; при подсосе из ауры — один.
         int limit = sigil.mode == StaffParts.Mode.PER_BLOCK && !fromAura ? Math.max(1, (int) Math.floor(data.ether() / cost + 1e-4)) : 1;
-        int units = switch (sigil) {
+        int units = perform(player, sigil, power, mods, limit);
+        if (units <= 0) return false;
+        cost *= units;
+        if (fromAura) {
+            float got = arcanum.aura.ChunkAura.drain(player.level(), player.blockPosition(), missing);
+            // Безмолвное навершие (8.1): «печати не дают Скверну».
+            if (data.capType() != StaffParts.Cap.SILENT) {
+                arcanum.aura.ChunkAura.addCorruption(player.level(), player.blockPosition(), (float) (got * arcanum.warp.logic.WarpMath.AURA_DRAW_CORRUPTION));
+            }
+            StaffItem.setData(staff, data.withEther(0f));
+            player.displayClientMessage(Component.translatable("message.arcanum.staff_aura_draw", String.format("%.1f", got)), true);
+        } else {
+            StaffItem.setData(staff, data.withEther(data.ether() - cost));
+        }
+        player.level().playSound(null, player.blockPosition(), arcanum.core.Reg.sfx("staff.cast"), net.minecraft.sounds.SoundSource.PLAYERS, 0.5f, 0.9f + player.getRandom().nextFloat() * 0.2f);
+        castFx(player, staff, true);
+        arcanum.core.Milestones.award(player, "first_cast");
+        if (data.shaft().equals(StaffParts.Shaft.WEAVER.id)) arcanum.core.Milestones.award(player, "weaver_staff");
+        arcanum.fate.Relics.afterCast(player, staff, sigil, power, free);
+        return true;
+    }
+
+    /** Само действие печати, без цены; сколько раз сработала (0 — применить некуда). */
+    public static int perform(ServerPlayer player, Sigil sigil, float power, java.util.List<SigilMod> mods, int limit) {
+        return switch (sigil) {
             case SPARK -> spark(player, power, mods) ? 1 : 0;
             case RIFT -> rift(player, power, mods) ? 1 : 0;
             case GUST -> gust(player, power, mods) ? 1 : 0;
@@ -145,24 +171,12 @@ public final class Casting {
             case LEVITATE -> UtilitySigils.levitate(player, power, mods);
             case ETHER_BRIDGE -> UtilitySigils.etherBridge(player, power, mods, limit);
         };
-        if (units <= 0) return false;
-        cost *= units;
-        if (fromAura) {
-            float got = arcanum.aura.ChunkAura.drain(player.level(), player.blockPosition(), missing);
-            // Безмолвное навершие (8.1): «печати не дают Скверну».
-            if (data.capType() != StaffParts.Cap.SILENT) {
-                arcanum.aura.ChunkAura.addCorruption(player.level(), player.blockPosition(), (float) (got * arcanum.warp.logic.WarpMath.AURA_DRAW_CORRUPTION));
-            }
-            StaffItem.setData(staff, data.withEther(0f));
-            player.displayClientMessage(Component.translatable("message.arcanum.staff_aura_draw", String.format("%.1f", got)), true);
-        } else {
-            StaffItem.setData(staff, data.withEther(data.ether() - cost));
-        }
-        player.level().playSound(null, player.blockPosition(), arcanum.core.Reg.sfx("staff.cast"), net.minecraft.sounds.SoundSource.PLAYERS, 0.5f, 0.9f + player.getRandom().nextFloat() * 0.2f);
+    }
+
+    /** Печать повторилась сама (Петля Безумца, п. 4.144): вспышка у навершия, как при касте. */
+    public static void echoFx(ServerPlayer player, ItemStack staff, Sigil sigil) {
         castFx(player, staff, true);
-        arcanum.core.Milestones.award(player, "first_cast");
-        if (data.shaft().equals(StaffParts.Shaft.WEAVER.id)) arcanum.core.Milestones.award(player, "weaver_staff");
-        return true;
+        arcanum.core.Fx.send(player.serverLevel(), arcanum.core.Fx.Kind.CIRCLE, tip(player), player.getLookAngle(), 0xC060E8, 0.7f);
     }
 
     /** Отклик мира (п. 4.55): искры цвета сердечника летят по взгляду от навершия; осечка — серый пшик. */
