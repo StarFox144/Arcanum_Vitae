@@ -1,0 +1,31 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:basics/flying_carpet",
+  "ether": 40,
+  "crystals": {
+    "arcanum:ventus": 3,
+    "arcanum:motus": 2
+  },
+  "pattern": [
+    "P P",
+    "RRR",
+    "SFS"
+  ],
+  "key": {
+    "P": {
+      "item": "minecraft:phantom_membrane"
+    },
+    "R": {
+      "item": "arcanum:starry_rug"
+    },
+    "S": {
+      "item": "arcanum:starsilver_ingot"
+    },
+    "F": {
+      "item": "arcanum:star_fragment"
+    }
+  },
+  "result": {
+    "id": "arcanum:flying_carpet"
+  }
+}

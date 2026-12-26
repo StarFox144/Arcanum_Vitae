@@ -1,0 +1,19 @@
+{
+  "parent": "arcanum:rest",
+  "display": {
+    "icon": {
+      "id": "arcanum:flying_carpet"
+    },
+    "title": {
+      "translate": "advancements.arcanum.carpet_first.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.carpet_first.description"
+    }
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

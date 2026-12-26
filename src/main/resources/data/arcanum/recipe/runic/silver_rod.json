@@ -1,0 +1,27 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:basics/angling",
+  "ether": 10,
+  "crystals": {
+    "arcanum:aqua": 1
+  },
+  "pattern": [
+    "  S",
+    " ST",
+    "W T"
+  ],
+  "key": {
+    "S": {
+      "item": "arcanum:starsilver_ingot"
+    },
+    "T": {
+      "item": "minecraft:string"
+    },
+    "W": {
+      "item": "minecraft:stick"
+    }
+  },
+  "result": {
+    "id": "arcanum:silver_rod"
+  }
+}

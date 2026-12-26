@@ -1,0 +1,19 @@
+{
+  "parent": "arcanum:fish_first",
+  "display": {
+    "icon": {
+      "id": "arcanum:veiltail"
+    },
+    "title": {
+      "translate": "advancements.arcanum.fish_void.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.fish_void.description"
+    }
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

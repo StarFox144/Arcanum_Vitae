@@ -1,0 +1,23 @@
+{
+  "parent": "arcanum:carpet_first",
+  "display": {
+    "icon": {
+      "id": "arcanum:flying_carpet"
+    },
+    "title": {
+      "translate": "advancements.arcanum.carpet_far.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.carpet_far.description"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "rewards": {
+    "experience": 50
+  }
+}

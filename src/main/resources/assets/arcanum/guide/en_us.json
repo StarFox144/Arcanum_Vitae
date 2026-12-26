@@ -1059,6 +1059,41 @@
       ]
     },
     {
+      "id": "angling",
+      "icon": "arcanum:silver_rod",
+      "title": "Flight and Angling",
+      "content": [
+        "The flying carpet carries you above the Overworld, and the Silver Rod catches twelve wondrous fish.",
+        {
+          "items": [
+            "arcanum:flying_carpet",
+            "arcanum:silver_rod",
+            "arcanum:aquarium",
+            "arcanum:star_pike"
+          ]
+        },
+        {
+          "h": "Flying Carpet"
+        },
+        "Made on the Runic Workbench from three starry rugs. Unroll it with a right click and sit down. **W** flies where you look, **Space** climbs, **Shift** steps off. Two can ride.",
+        "The carpet sips ether from the aura. Where the aura is empty it flies slowly. It does not work in the Abyss or near bosses.",
+        "Falling? Unroll the carpet in mid-air and it will catch you. Sneak and click to roll it up.",
+        {
+          "h": "How to Fish"
+        },
+        "Cast the rod with a right click. When the float **dives**, click again and **hold**. The fish lunges: let go during a lunge, then reel again. If the line turns red, it is about to snap.",
+        "In the Underside, cast off the edge of an isle **into the void**: that is where the local fish roam.",
+        {
+          "h": "What to Catch"
+        },
+        "In ordinary water wondrous fish bite **at night** and **in the rain**. In the Honey Forest and the Blight Wasteland, always. The **catch book** shows whom you have caught and where to look for the rest: sneak and click with the rod.",
+        "Fish can be eaten, fried, made into chowder, broken down into essences or let into an **aquarium**. Aquariums side by side grow into one.",
+        {
+          "tip": "Sometimes the hook brings a find instead of a fish: an enchanted book, a star fragment, and from the void, prismatite or a diamond."
+        }
+      ]
+    },
+    {
       "id": "threshold",
       "icon": "arcanum:threshold_heart",
       "title": "Gates and the Guardian of the Threshold",

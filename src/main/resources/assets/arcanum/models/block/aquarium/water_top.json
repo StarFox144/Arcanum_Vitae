@@ -1,0 +1,49 @@
+{
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:translucent",
+  "textures": {
+    "particle": "arcanum:block/decor_wood",
+    "wood": "arcanum:block/decor_wood",
+    "brass": "arcanum:block/device_brass",
+    "wall": "arcanum:block/aquarium_wall",
+    "water": "arcanum:block/aquarium_water",
+    "sand": "arcanum:block/aquarium_sand",
+    "stone": "arcanum:block/aquarium_stone",
+    "weed": "arcanum:block/aquarium_weed"
+  },
+  "elements": [
+    {
+      "from": [
+        0.5,
+        12.95,
+        0
+      ],
+      "to": [
+        15.5,
+        12.95,
+        0.5
+      ],
+      "faces": {
+        "up": {
+          "texture": "#water",
+          "uv": [
+            0.5,
+            0.0,
+            15.5,
+            0.5
+          ]
+        },
+        "down": {
+          "texture": "#water",
+          "uv": [
+            0.5,
+            0.0,
+            15.5,
+            0.5
+          ]
+        }
+      },
+      "shade": false
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "tab": "arcanum:basics",
+  "position": [
+    -6,
+    4
+  ],
+  "icon": {
+    "item": "arcanum:flying_carpet"
+  },
+  "parents": [
+    "arcanum:basics/furniture"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "item",
+          "item": "minecraft:phantom_membrane",
+          "amount": 1
+        }
+      ],
+      "pages": [
+        "arcanum:basics/flying_carpet/1",
+        {
+          "recipe": "arcanum:runic/flying_carpet"
+        },
+        "arcanum:basics/flying_carpet/2"
+      ]
+    }
+  ]
+}

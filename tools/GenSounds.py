@@ -972,11 +972,11 @@ def finish(x, peak=0.8, verb=0.25, seed=1, room=0.6):
 CEILING = {"quiet": (-24, -34, -44, -37, 0.05), "calm": (-19.5, -29, -40, -32, 0.08),
            "fight": (-16.5, -25, -36, -28, 0.14), "big": (-13.5, -23, -34, -26, 0.18)}
 QUIET = (".step", ".wade", ".hum", ".drip", "lectern.whisper", ".bubble", ".graze", ".sniff", ".climb", ".doze", ".smoke", ".sleep", ".lick", ".purr", "ui.",
-         "weave.place", "corruption.spread", "mirror.turn", "weapon.", ".loop")
+         "weave.place", "corruption.spread", "mirror.turn", "weapon.", ".loop", "carpet.wind", "rod.reel")
 CALM = (".ambient", ".content", ".yes", ".no", ".page", ".buzz", "familiar.", "monocle", "warp.", "whisperer.whisper", "tumor.pulse", ".takeoff",
         ".fish", ".bless", ".shear", "research.", "weave.", ".veil", ".snort", ".charge", "elixir", "staff.", ".rune", ".travel", "fx.impact",
         "crucible", "flask.throw", "relic.", "fate.sew", "fate.glance", "fate.snap", "event.starfall", "storm_bottle.fill", "fallen_star",
-        "abyss.turn", "abyss.home", "abyss.thread", "abyss.gate_open", "abyss.boon", "abyss.fall")
+        "abyss.turn", "abyss.home", "abyss.thread", "abyss.gate_open", "abyss.boon", "abyss.fall", "carpet.", "rod.")
 BIG = (".arise", "threshold_guardian.death", "mother_of_slime.death", "world_weaver.death", "hive_queen.death", "mad_mage.death", "fx.boss_death", ".roar", "fx.slam", ".wail",
        ".collapse", "tower_heart.wake", "corruption.breach", ".storm", ".gale", "ether_storm.bolt", "starfall.impact", "crimson_horn.blow", "abyss.hatch", "abyss.seal_break")
 
@@ -4827,7 +4827,104 @@ def s_abyss_loop(rng):
     return normalize(seamless(x, 2.0), 0.6)
 
 
+# --- Ковёр-самолёт и рыбалка (п. 4.146) ---
+
+def cloth(dur, rng, period=0.07, lo=140, hi=1500, env=((0, 0), (0.15, 1), (1, 0))):
+    """Ткань хлопает на ветру: мягкие шлепки вразнобой поверх шороха."""
+    n = int(dur * SR)
+    out = normalize(band(noise(n, rng), 300, hi), 1) * 0.25 * (0.6 + 0.4 * normalize(lowpass(noise(n, rng), 18), 1))
+    at = 0.01
+    while at < dur - 0.08:
+        m = int(0.075 * SR)
+        place(out, normalize(band(noise(m, rng), lo, hi * rng.uniform(0.5, 1)), 1) * curve(m, [(0, 0), (0.18, 1), (1, 0)]) * rng.uniform(0.5, 1), at)
+        at += period * rng.uniform(0.75, 1.35)
+    return out * curve(n, list(env))
+
+
+@sfx("carpet.unroll")
+def s_carpet_unroll(rng):
+    """Ковёр расстелили: рулон катится, хлопок ткани, и её подхватывает воздух."""
+    parts = [(pluck(midi(m), 1.3, rng, 0.6, 0.6), 0.42 + 0.09 * k, 0.22) for k, m in enumerate((57, 62, 64))]
+    return finish(mix((cloth(0.5, rng, 0.055), 0, 0.6), (thud(0.22, 150, 70), 0.4, 0.55), (whoosh(0.8, rng, 240, 900, env=((0, 0), (0.4, 1), (1, 0))), 0.35, 0.45), *parts), 0.7, 0.25, room=1.0)
+
+
+@sfx("carpet.roll")
+def s_carpet_roll(rng):
+    """Ковёр свернули: шорох ткани всё чаще, хлопок ладонью по рулону."""
+    return finish(mix((cloth(0.42, rng, 0.045, env=((0, 0.3), (0.8, 1), (1, 0))), 0, 0.6), (thud(0.2, 130, 62), 0.4, 0.7), (cloth(0.16, rng, 0.05, 120, 700), 0.4, 0.5)), 0.65, 0.12)
+
+
+@sfx("carpet.wind")
+def s_carpet_wind(rng):
+    """Ветер под ковром: ровный поток, в нём редко хлопает край ткани."""
+    d = 9.0
+    n = int(d * SR)
+    t = tl(d)
+    wind = normalize(band(noise(n, rng), 110, 620), 1) * (0.72 + 0.28 * np.sin(2 * np.pi * t / 4.5) * np.sin(2 * np.pi * t / 3.0 + 1))
+    x = mix((wind, 0, 0.6), (cloth(d, rng, 0.31, 110, 900, ((0, 1), (1, 1))), 0, 0.28))[:n]
+    return normalize(seamless(x, 1.2), 0.6)
+
+
+@sfx("rod.cast")
+def s_rod_cast(rng):
+    """Заброс: взмах удилища и леска, сбегающая с катушки."""
+    run = mix(*[(thud(0.03, 420 - 7 * k, 260) * 0.8, 0.02 + 0.021 * k + 0.0007 * k * k, 1 - k / 22) for k in range(20)])
+    return finish(mix((whoosh(0.32, rng, 420, 1500, env=((0, 0), (0.55, 1), (1, 0))), 0, 0.7), (run, 0.16, 0.3), (glass(660, 0.7, rng, 0.35, 0.3), 0.2, 0.12)), 0.6, 0.15)
+
+
+@sfx("rod.bite", 2)
+def s_rod_bite(rng):
+    """Клюнуло: звезда ныряет с «бульк», и звенит колокольчик."""
+    return finish(mix((bubble(330 * rng.uniform(0.92, 1.08), 0.16, 0.8, rng), 0, 0.8), (splash(0.35, rng, 500, 3200, 5), 0.02, 0.45), (fm_bell(587, 0.9, 1.2, 1.5, 0.35), 0.05, 0.3), (fm_bell(784, 0.9, 1.0, 1.5, 0.35), 0.17, 0.3)), 0.7, 0.2)
+
+
+@sfx("rod.hook")
+def s_rod_hook(rng):
+    """Подсечка: удилище согнулось, леска натянулась струной."""
+    return finish(mix((whoosh(0.22, rng, 500, 1300), 0, 0.5), (pluck(midi(45), 0.9, rng, 0.75, 0.45), 0.08, 0.8), (pluck(midi(52), 0.7, rng, 0.7, 0.35), 0.1, 0.4), (splash(0.4, rng, 500, 3200, 5), 0.1, 0.35)), 0.7, 0.15)
+
+
+@sfx("rod.burst", 3)
+def s_rod_burst(rng):
+    """Рыба рванула: всплеск хвостом и стон лески."""
+    d = 0.6
+    groan = tone_sweep(d, 150 * rng.uniform(0.9, 1.1), 235) * curve(int(d * SR), [(0, 0), (0.25, 1), (1, 0)])
+    return finish(mix((splash(0.6, rng, 350, 3000, 9), 0, 0.8), (thud(0.25, 160, 60), 0, 0.6), (groan, 0.04, 0.3)), 0.7, 0.2)
+
+
+@sfx("rod.reel", 2)
+def s_rod_reel(rng):
+    """Подмотка: мягкие щелчки трещотки."""
+    parts = [(thud(0.035, 380 * rng.uniform(0.95, 1.05), 210), 0.045 * k, 0.8 - 0.08 * k) for k in range(5)]
+    return finish(mix(*parts, (band(noise(int(0.25 * SR), rng), 500, 2000) * curve(int(0.25 * SR), [(0, 0), (0.2, 1), (1, 0)]), 0, 0.05)), 0.5, 0.05)
+
+
+@sfx("rod.snap")
+def s_rod_snap(rng):
+    """Леска лопнула: тугой хлопок струны и сбегающий вниз отзвук."""
+    d = 0.5
+    return finish(mix((pluck(midi(57), 0.35, rng, 0.9, 0.12), 0, 0.9), (crackle(0.08, rng, 6, 600, 2200, 0.03), 0, 0.5), (tone_sweep(d, 330, 90) * curve(int(d * SR), [(0, 1), (1, 0)]), 0.02, 0.3),
+                      (splash(0.4, rng, 400, 2800, 4), 0.22, 0.3)), 0.7, 0.2)
+
+
+@sfx("rod.land")
+def s_rod_land(rng):
+    """Поймал: рыба вылетает из воды, капли, и три светлые ноты вверх."""
+    parts = [(pluck(midi(m), 1.4, rng, 0.75, 0.7), 0.22 + 0.11 * k, 0.4) for k, m in enumerate((57, 62, 66, 69))]
+    return finish(mix((splash(0.7, rng, 400, 3200, 12), 0, 0.7), (whoosh(0.7, rng, 300, 1200, env=((0, 0), (0.5, 1), (1, 0))), 0, 0.35), *parts), 0.75, 0.3, room=1.2)
+
+
 SUBTITLES = {
+    "carpet.unroll": ("Ковёр расстилается", "A carpet unrolls"),
+    "carpet.roll": ("Ковёр сворачивают", "A carpet is rolled up"),
+    "carpet.wind": None,
+    "rod.cast": ("Леску забрасывают", "A line is cast"),
+    "rod.bite": ("Клюнуло", "A bite"),
+    "rod.hook": ("Подсечка", "A strike"),
+    "rod.burst": ("Рыба рвётся", "A fish lunges"),
+    "rod.reel": ("Трещит катушка", "A reel clicks"),
+    "rod.snap": ("Леска лопается", "A line snaps"),
+    "rod.land": ("Рыба поймана", "A fish is landed"),
     "item.flask.throw": ("Колба летит", "Flask flies"),
     "item.flask.shatter": ("Колба разбивается", "Flask shatters"),
     "item.flask.stoneskin": ("Камень нарастает", "Stone grows"),

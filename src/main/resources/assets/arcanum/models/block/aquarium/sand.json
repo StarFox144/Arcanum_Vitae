@@ -1,0 +1,75 @@
+{
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "particle": "arcanum:block/decor_wood",
+    "wood": "arcanum:block/decor_wood",
+    "brass": "arcanum:block/device_brass",
+    "wall": "arcanum:block/aquarium_wall",
+    "water": "arcanum:block/aquarium_water",
+    "sand": "arcanum:block/aquarium_sand",
+    "stone": "arcanum:block/aquarium_stone",
+    "weed": "arcanum:block/aquarium_weed"
+  },
+  "elements": [
+    {
+      "from": [
+        1,
+        3,
+        1
+      ],
+      "to": [
+        15,
+        4,
+        15
+      ],
+      "faces": {
+        "up": {
+          "texture": "#sand",
+          "uv": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        "north": {
+          "texture": "#sand",
+          "uv": [
+            1,
+            12,
+            15,
+            13
+          ]
+        },
+        "south": {
+          "texture": "#sand",
+          "uv": [
+            1,
+            12,
+            15,
+            13
+          ]
+        },
+        "east": {
+          "texture": "#sand",
+          "uv": [
+            1,
+            12,
+            15,
+            13
+          ]
+        },
+        "west": {
+          "texture": "#sand",
+          "uv": [
+            1,
+            12,
+            15,
+            13
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -2637,5 +2637,68 @@
     "sounds": [
       "arcanum:sfx/abyss/loop1"
     ]
+  },
+  "carpet.unroll": {
+    "subtitle": "subtitles.arcanum.carpet.unroll",
+    "sounds": [
+      "arcanum:sfx/carpet/unroll1"
+    ]
+  },
+  "carpet.roll": {
+    "subtitle": "subtitles.arcanum.carpet.roll",
+    "sounds": [
+      "arcanum:sfx/carpet/roll1"
+    ]
+  },
+  "carpet.wind": {
+    "sounds": [
+      "arcanum:sfx/carpet/wind1"
+    ]
+  },
+  "rod.cast": {
+    "subtitle": "subtitles.arcanum.rod.cast",
+    "sounds": [
+      "arcanum:sfx/rod/cast1"
+    ]
+  },
+  "rod.bite": {
+    "subtitle": "subtitles.arcanum.rod.bite",
+    "sounds": [
+      "arcanum:sfx/rod/bite1",
+      "arcanum:sfx/rod/bite2"
+    ]
+  },
+  "rod.hook": {
+    "subtitle": "subtitles.arcanum.rod.hook",
+    "sounds": [
+      "arcanum:sfx/rod/hook1"
+    ]
+  },
+  "rod.burst": {
+    "subtitle": "subtitles.arcanum.rod.burst",
+    "sounds": [
+      "arcanum:sfx/rod/burst1",
+      "arcanum:sfx/rod/burst2",
+      "arcanum:sfx/rod/burst3"
+    ]
+  },
+  "rod.reel": {
+    "subtitle": "subtitles.arcanum.rod.reel",
+    "sounds": [
+      "arcanum:sfx/rod/reel1",
+      "arcanum:sfx/rod/reel2"
+    ]
+  },
+  "rod.snap": {
+    "subtitle": "subtitles.arcanum.rod.snap",
+    "sounds": [
+      "arcanum:sfx/rod/snap1"
+    ]
+  },
+  "rod.land": {
+    "subtitle": "subtitles.arcanum.rod.land",
+    "sounds": [
+      "arcanum:sfx/rod/land1"
+    ]
   }
 }

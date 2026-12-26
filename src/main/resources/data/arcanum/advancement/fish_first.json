@@ -1,0 +1,19 @@
+{
+  "parent": "arcanum:crucible",
+  "display": {
+    "icon": {
+      "id": "arcanum:silver_rod"
+    },
+    "title": {
+      "translate": "advancements.arcanum.fish_first.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.fish_first.description"
+    }
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

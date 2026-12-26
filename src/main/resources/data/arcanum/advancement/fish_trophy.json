@@ -1,0 +1,23 @@
+{
+  "parent": "arcanum:fish_first",
+  "display": {
+    "icon": {
+      "id": "arcanum:star_pike"
+    },
+    "title": {
+      "translate": "advancements.arcanum.fish_trophy.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.fish_trophy.description"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "rewards": {
+    "experience": 30
+  }
+}

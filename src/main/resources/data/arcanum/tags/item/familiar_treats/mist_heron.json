@@ -4,6 +4,9 @@
     "minecraft:cooked_cod",
     "minecraft:salmon",
     "minecraft:cooked_salmon",
-    "minecraft:tropical_fish"
+    "minecraft:tropical_fish",
+    "arcanum:honey_carp",
+    "arcanum:moon_minnow",
+    "arcanum:moss_tench"
   ]
 }

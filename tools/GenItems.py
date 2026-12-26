@@ -1914,6 +1914,38 @@ def glazed_salmon():
     return dict(objs=[O(ell(7.6, 3.9, 0.7), leaf, (0, -0.8, -2.0), pose), O(fish, flesh, (0, 0, 0), pose), O(glaze, honey, (0, 0, 0), pose), O(sphere(0.75), Mat((0x7A3A00, 0xE08A10, 0xFFC840, 0xFFF0A0, 0xFFFFFF, 0xFFFFFF), glow=0.4), (-3.2, 0.9, 2.6))])
 
 
+@icon("fried_wonder_fish", shiny=True)
+def fried_wonder_fish():
+    """Жареная дивная рыба (п. 4.146): целая, с корочкой и надрезами, хвост кверху, рядом долька лимонного цвета и зелень."""
+    crust = Mat((0x4A1C08, 0x8A4416, 0xC07828, 0xE4A446, 0xF8CC7C, 0xFFF0C8), spec=0.4, gloss=10,
+                fn=lambda q, v, n: v - 0.42 * sum(((np.abs(q[:, 0] + 0.5 * q[:, 1] - c) < 0.30) & (np.abs(q[:, 1] - 0.2) < 1.5)) for c in (-2.0, 0.3, 2.4)) - 0.12 * np.clip(-q[:, 1] - 1.2, 0, 1))
+    fin = Mat((0x5A2A0C, 0x9A5A1C, 0xCC8A34, 0xECB862, 0xFCE0A0, 0xFFF4D4), spec=0.2, fn=lambda q, v, n: v + 0.12 * np.sin(q[:, 1] * 5))
+    lemon = Mat((0xA87E10, 0xDCB024, 0xF4D444, 0xFFEC84, 0xFFF9C8, 0xFFFFFF), spec=0.3, fn=lambda q, v, n: np.where(np.hypot(q[:, 0], q[:, 2]) > 1.9, 0.42, 0.72) + 0.22 * (np.hypot(q[:, 0], q[:, 2]) < 0.5))
+    leaf = Mat(LEAF, spec=0.2)
+    pose = (0, 0, 24)
+    body = melt(0.7, at(ell(5.6, 3.0, 2.0), (-0.9, 0, 0)), at(ell(2.2, 1.5, 1.2), (3.9, 0.2, 0)))
+    tail = melt(0.4, at(ell(2.3, 1.1, 0.6), (6.4, 1.6, 0), (0, 0, 46)), at(ell(2.3, 1.1, 0.6), (6.4, -1.3, 0), (0, 0, -40)))
+    return dict(objs=[O(ell(3.2, 1.2, 0.5), leaf, (-4.6, -4.4, -1.6), (0, 0, 18)), O(ell(2.8, 1.0, 0.5), leaf, (0.4, -5.0, -1.6), (0, 0, -10)), O(cyl(2.4, 0.5, 0.2), lemon, (3.6, -4.0, 0.6), (78, 0, 14)),
+                      O(tail, fin, (0, 0, 0), pose), O(at(ell(2.4, 1.2, 0.5), (-0.4, 3.0, -0.2), (0, 0, -12)), fin, (0, 0, 0), pose), O(body, crust, (0, 0, 0), pose),
+                      O(sphere(0.62), Mat((0x2A1408, 0x4A2A14, 0x7A4A26, 0xE8D8B0, 0xFFF8E8, 0xFFFFFF)), (-4.9, -1.2, 1.9))])
+
+
+@icon("fisher_chowder", shiny=True)
+def fisher_chowder():
+    """Рыбацкая похлёбка (п. 4.146): миска, светлый бульон, из него торчит хвост, картошка и зелень."""
+    wood = Mat(WOOD, spec=0.15, fn=lambda q, v, n: v + 0.08 * np.sin(q[:, 1] * 4 + q[:, 0]))
+    broth = Mat((0x7A5A34, 0xB08A56, 0xDCBE8A, 0xF2DEB4, 0xFFF2D8, 0xFFFFFF), spec=0.7, gloss=12)
+    fish = Mat((0x1C3A66, 0x2E62A0, 0x5494D0, 0x8CC4EE, 0xC8E8FF, 0xFFFFFF), spec=0.6, fn=lambda q, v, n: v + 0.10 * np.sin(q[:, 1] * 4))
+    pot = Mat((0x8A6A1C, 0xC09A34, 0xE8C85C, 0xF8E290, 0xFFF4C4, 0xFFFFFF), spec=0.25)
+    leaf = Mat(LEAF, spec=0.2)
+    pose = (34, 0, 0)
+    R = rot(*pose)
+    place = lambda x, z, y=0.6: tuple(R @ np.array((x, y, z)) + np.array((0, -1.6, 0)))
+    tail = melt(0.45, at(ell(0.9, 2.2, 0.8), (0, 0, 0)), at(ell(2.0, 0.95, 0.5), (1.3, 2.7, 0), (0, 0, 42)), at(ell(2.0, 0.95, 0.5), (-1.3, 2.7, 0), (0, 0, -42)))
+    return dict(objs=[bowl(wood, pose), O(ell(5.9, 0.7, 5.9), broth, place(0, 0, 0.3), pose), O(tail, fish, (-1.4, 2.8, 0.4), (0, 0, 14)), O(rbox(1.3, 0.9, 1.2, 0.35), pot, place(2.6, 0.2, 1.0), (30, 24, 8)),
+                      O(rbox(1.1, 0.8, 1.0, 0.35), pot, place(0.6, 2.8, 0.9), (34, -30, 0)), O(ell(1.5, 0.5, 0.7), leaf, place(3.4, 2.4, 0.9), (20, 0, 30)), O(ell(1.3, 0.45, 0.6), leaf, place(-3.0, 2.6, 0.9), (20, 0, -26))])
+
+
 @icon("forest_stew", shiny=False)
 def forest_stew():
     """Лесное рагу: миска, грибные шляпки, морковь, зелень и блеск мёда."""

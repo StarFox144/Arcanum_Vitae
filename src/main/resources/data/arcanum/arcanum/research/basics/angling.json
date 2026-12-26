@@ -1,0 +1,41 @@
+{
+  "tab": "arcanum:basics",
+  "position": [
+    2,
+    10
+  ],
+  "icon": {
+    "item": "arcanum:silver_rod"
+  },
+  "parents": [
+    "arcanum:basics/honey_kitchen"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "item",
+          "item": "minecraft:fishing_rod",
+          "amount": 1
+        }
+      ],
+      "pages": [
+        "arcanum:basics/angling/1",
+        {
+          "recipe": "arcanum:runic/silver_rod"
+        },
+        "arcanum:basics/angling/2",
+        "arcanum:basics/angling/3",
+        {
+          "recipe": "arcanum:aquarium"
+        },
+        {
+          "recipe": "arcanum:fried_wonder_fish_smelting"
+        },
+        {
+          "recipe": "arcanum:fisher_chowder"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "parent": "arcanum:fish_trophy",
+  "display": {
+    "icon": {
+      "id": "arcanum:void_sturgeon"
+    },
+    "title": {
+      "translate": "advancements.arcanum.fish_all.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.fish_all.description"
+    },
+    "frame": "challenge"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "rewards": {
+    "experience": 150
+  }
+}

@@ -104,6 +104,8 @@ public final class ClientSetup {
                     .get(arcanum.decor.SeatBlock.COLOR);
             return 0xFF000000 | (own != null ? own : item.getBlock().defaultBlockState().getValue(arcanum.decor.SeatBlock.COLOR)).getTextureDiffuseColor();
         }, Reg.MAGE_ARMCHAIR.get(), Reg.MAGE_BENCH.get(), Reg.STARRY_RUG.get());
+        // Ковёр-самолёт (п. 4.146): ткань — в цвет краски, золотая вышивка — своя.
+        event.register((stack, tintIndex) -> tintIndex == 0 ? 0xFF000000 | arcanum.angling.CarpetItem.color(stack).getTextureDiffuseColor() : 0xFFFFFFFF, Reg.FLYING_CARPET_ITEM.get());
         // Кристалл эссенции: камень (слой 0) — в цвет эссенции, метка-знак (слой 1, п. 4.62) — своими цветами.
         event.register((stack, tintIndex) -> {
             ResourceLocation essence = EssenceCrystalItem.essenceOf(stack);
@@ -287,6 +289,10 @@ public final class ClientSetup {
         event.registerEntityRenderer(Reg.PAGE_BLADE.get(), PageBladeRenderer::new);
         event.registerEntityRenderer(Reg.FALLING_STAR.get(), net.minecraft.client.renderer.entity.NoopRenderer::new); // п. 4.142: след рисует EventSky
         arcanum.event.FallingStar.trail = EventSky::trail;
+        // п. 4.146: ковёр-самолёт и звёздный поплавок
+        event.registerEntityRenderer(Reg.FLYING_CARPET.get(), CarpetRenderer::new);
+        event.registerEntityRenderer(Reg.STAR_HOOK.get(), HookRenderer::new);
+        AnglingFx.init();
         event.registerEntityRenderer(Reg.THROWN_FLASK.get(), ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.1f, false));
         event.registerBlockEntityRenderer(Reg.AURAL_STAND_BE.get(), AuralStandRenderer::new);
         event.registerBlockEntityRenderer(Reg.GATE_BE.get(), ctx -> new GateRenderer());
@@ -342,6 +348,12 @@ public final class ClientSetup {
                     arcanum.familiar.BondCharmItem.kind(stack) == null ? 0f : arcanum.familiar.BondCharmItem.faded(stack) ? 0.5f : 1f);
             // Чертёж (п. 4.133): записанный лист не похож на чистый
             ItemProperties.register(Reg.BLUEPRINT.get(), ArcanumMod.rl("written"), (stack, level, entity, seed) -> arcanum.machine.BlueprintItem.of(stack) == null ? 0f : 1f);
+            // Серебряная удочка (п. 4.146): 0 — поплавок на вершинке, 0.5 — заброшена, 1 — гнётся под рыбой
+            ItemProperties.register(Reg.SILVER_ROD.get(), ArcanumMod.rl("cast"), (stack, level, entity, seed) -> {
+                if (!(entity instanceof net.minecraft.world.entity.player.Player p) || p.getMainHandItem() != stack && p.getOffhandItem() != stack) return 0f;
+                var hook = arcanum.angling.StarHook.of(p);
+                return hook == null ? 0f : hook.state() == arcanum.angling.StarHook.BITE || hook.state() == arcanum.angling.StarHook.FIGHT ? 1f : 0.5f;
+            });
             // Банка в инвентаре показывает уровень содержимого: ступень 0–8, как у блока.
             ItemProperties.register(Reg.ESSENCE_JAR_ITEM.get(), ArcanumMod.rl("fill"),
                     (stack, level, entity, seed) -> arcanum.logistics.EssenceJarItem.fillStep(stack));
@@ -357,5 +369,6 @@ public final class ClientSetup {
         event.registerAboveAll(ArcanumMod.rl("staff_hud"), StaffHud::render);
         event.registerAboveAll(ArcanumMod.rl("familiar_hud"), FamiliarHud::render);
         event.registerAboveAll(ArcanumMod.rl("build_hud"), BuildHud::render);
+        event.registerAboveAll(ArcanumMod.rl("angling_hud"), AnglingHud::render);
     }
 }

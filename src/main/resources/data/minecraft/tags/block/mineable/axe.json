@@ -20,6 +20,7 @@
     "arcanum:telescope",
     "arcanum:display_case",
     "arcanum:wall_shelf",
-    "arcanum:armillary_sphere"
+    "arcanum:armillary_sphere",
+    "arcanum:aquarium"
   ]
 }

@@ -1,0 +1,20 @@
+{
+  "parent": "minecraft:item/handheld_rod",
+  "textures": {
+    "layer0": "arcanum:item/silver_rod"
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "arcanum:cast": 0.5
+      },
+      "model": "arcanum:item/silver_rod_cast"
+    },
+    {
+      "predicate": {
+        "arcanum:cast": 1.0
+      },
+      "model": "arcanum:item/silver_rod_bent"
+    }
+  ]
+}

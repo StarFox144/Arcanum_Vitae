@@ -41,6 +41,7 @@ final class DecorRenderer {
 
     static void registerModels(ModelEvent.RegisterAdditional event) {
         for (String s : PARTS) event.register(id(s));
+        event.register(HookRenderer.FLOAT);
     }
 
     private static ModelResourceLocation id(String name) {
@@ -315,6 +316,10 @@ final class DecorRenderer {
         public void render(ShowBlockEntity be, float partial, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
             if (be.getLevel() == null) return;
             BlockState s = be.getBlockState();
+            if (s.getBlock() instanceof arcanum.angling.AquariumBlock) {
+                tank(be, s, partial, pose, buffers, light);
+                return;
+            }
             boolean shelf = s.getBlock() instanceof ShowBlock.WallShelf;
             float t = be.getLevel().getGameTime() + partial;
             for (int i = 0; i < be.items().size(); i++) {
@@ -345,9 +350,37 @@ final class DecorRenderer {
             }
         }
 
+        /** Аквариум (п. 4.146): каждая рыба ходит по своему кругу на своей глубине; где аквариумы срослись — заплывает к соседям. */
+        private static void tank(ShowBlockEntity be, BlockState s, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
+            float t = be.getLevel().getGameTime() % 720000L + partial;
+            long seed = be.getBlockPos().asLong() * 31;
+            for (int i = 0; i < be.items().size(); i++) {
+                if (!(be.item(i).getItem() instanceof arcanum.angling.FishItem f)) continue;
+                float len = Math.min(0.62f, FishArt.length(arcanum.angling.FishItem.size(be.item(i))) * 0.52f), room = 0.40f - len * 0.30f, own = (seed >> i * 5 & 31) / 31f;
+                float x0 = 0.5f - room, x1 = 0.5f + room, z0 = x0, z1 = x1;
+                for (Direction d : Direction.Plane.HORIZONTAL)
+                    if (s.getValue(arcanum.angling.AquariumBlock.JOINED.get(d))) switch (d) {
+                        case WEST -> x0 -= 0.45f;
+                        case EAST -> x1 += 0.45f;
+                        case NORTH -> z0 -= 0.45f;
+                        default -> z1 += 0.45f;
+                    }
+                float rx = (x1 - x0) / 2, rz = (z1 - z0) / 2, dir = (seed >> i * 7 & 1) == 0 ? 1 : -1;
+                // то быстрее, то медленнее: фаза бежит неровно
+                float a = own * Mth.TWO_PI + dir * (t * 0.018f / (0.6f + rx + rz) + 0.55f * Mth.sin(t * 0.011f + own * 9)), v = dir * (0.018f / (0.6f + rx + rz) + 0.55f * 0.011f * Mth.cos(t * 0.011f + own * 9));
+                float x = (x0 + x1) / 2 + rx * Mth.cos(a), z = (z0 + z1) / 2 + rz * Mth.sin(a), y = 0.40f + 0.13f * i + 0.03f * Mth.sin(t * 0.04f + i * 2 + own * 5);
+                float go = Math.signum(v) == 0 ? 1 : Math.signum(v), yaw = (float) (Mth.atan2(-rx * Mth.sin(a) * go, rz * Mth.cos(a) * go) * Mth.RAD_TO_DEG);
+                pose.pushPose();
+                pose.translate(x, y, z);
+                pose.mulPose(Axis.YP.rotationDegrees(yaw));
+                FishArt.draw(pose, buffers, f.fish, len, t * 0.32f + i * 2, 0.55f + 14 * Math.abs(v), go * 0.28f, FishArt.lit(light));
+                pose.popPose();
+            }
+        }
+
         @Override
         public AABB getRenderBoundingBox(ShowBlockEntity be) {
-            return new AABB(be.getBlockPos()).inflate(0.4);
+            return new AABB(be.getBlockPos()).inflate(0.8);
         }
     }
 

@@ -331,6 +331,17 @@ public final class Net {
         }
     }
 
+    /** S→C: открыть книгу улова (п. 4.146). */
+    public record CatchBook(arcanum.angling.CatchLog log) implements CustomPacketPayload {
+        public static final Type<CatchBook> TYPE = id("catch_book");
+        public static final StreamCodec<ByteBuf, CatchBook> CODEC = ByteBufCodecs.fromCodec(arcanum.angling.CatchLog.CODEC).map(CatchBook::new, CatchBook::log);
+
+        @Override
+        public Type<CatchBook> type() {
+            return TYPE;
+        }
+    }
+
     // ---------- Регистрация ----------
 
     public static void register(RegisterPayloadHandlersEvent event) {
@@ -345,6 +356,7 @@ public final class Net {
         r.playToClient(OreReveal.TYPE, OreReveal.CODEC, (p, ctx) -> ctx.enqueueWork(() -> arcanum.client.OreRevealClient.reveal(p)));
         r.playToClient(WorldEvent.TYPE, WorldEvent.CODEC, (p, ctx) -> ctx.enqueueWork(() -> arcanum.client.EventSky.on(p)));
         r.playToClient(WorldFx.TYPE, WorldFx.CODEC, (p, ctx) -> ctx.enqueueWork(() -> arcanum.client.WorldFx.play(p)));
+        r.playToClient(CatchBook.TYPE, CatchBook.CODEC, (p, ctx) -> ctx.enqueueWork(() -> arcanum.client.CatchBookScreen.open(p.log())));
         r.playToClient(AccessorySync.TYPE, AccessorySync.CODEC, (p, ctx) -> ctx.enqueueWork(() -> ClientHooks.onAccessories(p)));
         r.playToServer(OpenAccessories.TYPE, OpenAccessories.CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
             if (ctx.player() instanceof ServerPlayer sp) arcanum.accessory.Accessories.open(sp);

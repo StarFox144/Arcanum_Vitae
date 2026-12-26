@@ -407,7 +407,9 @@ public final class Reg {
             "fate.weave", "fate.needle", "fate.tether", "fate.pull", "fate.snap", "fate.glance", "fate.cocoon", "fate.break", "fate.echo", "fate.win", "fate.sew",
             "relic.band", "relic.tear", "relic.spindle", "relic.fork", "relic.twist",
             // Бездонный лабиринт (п. 4.145)
-            "abyss.pull", "abyss.fall", "abyss.turn", "abyss.home", "abyss.thread", "abyss.rise", "abyss.seal_wake", "abyss.seal_break", "abyss.gate_shut", "abyss.gate_open", "abyss.hatch", "abyss.boon", "abyss.bolt", "abyss.loop"))
+            "abyss.pull", "abyss.fall", "abyss.turn", "abyss.home", "abyss.thread", "abyss.rise", "abyss.seal_wake", "abyss.seal_break", "abyss.gate_shut", "abyss.gate_open", "abyss.hatch", "abyss.boon", "abyss.bolt", "abyss.loop",
+            // Ковёр-самолёт и рыбалка (п. 4.146)
+            "carpet.unroll", "carpet.roll", "carpet.wind", "rod.cast", "rod.bite", "rod.hook", "rod.burst", "rod.reel", "rod.snap", "rod.land"))
             SFX.put(name, SOUNDS.register(name, () -> net.minecraft.sounds.SoundEvent.createVariableRangeEvent(ArcanumMod.rl(name))));
     }
 
@@ -1701,7 +1703,7 @@ public final class Reg {
     public static final Supplier<BlockEntityType<arcanum.decor.DecorBlockEntity>> DECOR_BE = BLOCK_ENTITIES.register("decor",
             () -> BlockEntityType.Builder.of(arcanum.decor.DecorBlockEntity::new, FLOATING_CANDLES.get(), ETHER_CHANDELIER.get(), ARMILLARY_SPHERE.get(), TELESCOPE.get()).build(null));
     public static final Supplier<BlockEntityType<arcanum.decor.ShowBlockEntity>> SHOW_BE = BLOCK_ENTITIES.register("show",
-            () -> BlockEntityType.Builder.of(arcanum.decor.ShowBlockEntity::new, DISPLAY_CASE.get(), WALL_SHELF.get()).build(null));
+            () -> BlockEntityType.Builder.of(arcanum.decor.ShowBlockEntity::new, DISPLAY_CASE.get(), WALL_SHELF.get(), Reg.AQUARIUM.get()).build(null));
 
     // ---------- Врата (п. 4.124) ----------
     public static final DeferredBlock<arcanum.gate.GateBlock> GATE = BLOCKS.register("path_gate",
@@ -1929,7 +1931,7 @@ public final class Reg {
 
     static {
         for (arcanum.brew.Kitchen.Dish d : arcanum.brew.Kitchen.Dish.values()) {
-            boolean bowl = d == arcanum.brew.Kitchen.Dish.STEW || d == arcanum.brew.Kitchen.Dish.SOUP;
+            boolean bowl = d == arcanum.brew.Kitchen.Dish.STEW || d == arcanum.brew.Kitchen.Dish.SOUP || d == arcanum.brew.Kitchen.Dish.CHOWDER;
             DISHES.put(d, ITEMS.register(d.id, () -> new arcanum.brew.Kitchen.DishItem(d, new Item.Properties().stacksTo(bowl ? 16 : 64),
                     bowl ? net.minecraft.world.item.Items.BOWL : null)));
         }
@@ -1939,6 +1941,34 @@ public final class Reg {
             () -> new arcanum.brew.Kitchen.HoneyCake(BlockBehaviour.Properties.of().mapColor(MapColor.GOLD).strength(0.5f).noOcclusion().forceSolidOn()
                     .sound(net.minecraft.world.level.block.SoundType.WOOL).pushReaction(net.minecraft.world.level.material.PushReaction.DESTROY)));
     public static final DeferredItem<BlockItem> HONEY_CAKE_ITEM = ITEMS.registerSimpleBlockItem(HONEY_CAKE, new Item.Properties().stacksTo(16));
+
+    // ---------- Полёт и рыбалка (п. 4.146) ----------
+    public static final Supplier<EntityType<arcanum.angling.FlyingCarpet>> FLYING_CARPET = ENTITIES.register("flying_carpet",
+            () -> EntityType.Builder.<arcanum.angling.FlyingCarpet>of(arcanum.angling.FlyingCarpet::new, net.minecraft.world.entity.MobCategory.MISC)
+                    .sized(1.6f, 0.25f).clientTrackingRange(10).build(ArcanumMod.ID + ":flying_carpet"));
+    public static final DeferredItem<arcanum.angling.CarpetItem> FLYING_CARPET_ITEM = ITEMS.register("flying_carpet",
+            () -> new arcanum.angling.CarpetItem(new Item.Properties().stacksTo(1).rarity(net.minecraft.world.item.Rarity.RARE)));
+    public static final Supplier<EntityType<arcanum.angling.StarHook>> STAR_HOOK = ENTITIES.register("star_hook",
+            () -> EntityType.Builder.<arcanum.angling.StarHook>of(arcanum.angling.StarHook::new, net.minecraft.world.entity.MobCategory.MISC)
+                    .sized(0.25f, 0.25f).noSave().noSummon().clientTrackingRange(5).updateInterval(1).setShouldReceiveVelocityUpdates(false).build(ArcanumMod.ID + ":star_hook"));
+    public static final DeferredItem<arcanum.angling.SilverRod> SILVER_ROD = ITEMS.register("silver_rod",
+            () -> new arcanum.angling.SilverRod(new Item.Properties().durability(320)));
+    /** Размер трофейной рыбы, сантиметры. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> FISH_SIZE =
+            COMPONENTS.register("fish_size", () -> DataComponentType.<Integer>builder()
+                    .persistent(com.mojang.serialization.Codec.INT).networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.VAR_INT).build());
+    public static final Map<arcanum.angling.logic.FishMath.Fish, DeferredItem<arcanum.angling.FishItem>> FISH = new java.util.EnumMap<>(arcanum.angling.logic.FishMath.Fish.class);
+
+    static {
+        for (arcanum.angling.logic.FishMath.Fish f : arcanum.angling.logic.FishMath.Fish.values())
+            FISH.put(f, ITEMS.register(f.id, () -> new arcanum.angling.FishItem(f, new Item.Properties()
+                    .rarity(f == arcanum.angling.logic.FishMath.Fish.VOID_STURGEON ? net.minecraft.world.item.Rarity.RARE : net.minecraft.world.item.Rarity.COMMON))));
+    }
+
+    public static final DeferredBlock<arcanum.angling.AquariumBlock> AQUARIUM = BLOCKS.register("aquarium",
+            () -> new arcanum.angling.AquariumBlock(BlockBehaviour.Properties.of().mapColor(MapColor.WATER).strength(0.6f).noOcclusion().lightLevel(s -> 7)
+                    .sound(net.minecraft.world.level.block.SoundType.GLASS).isViewBlocking((s, l, p) -> false).isSuffocating((s, l, p) -> false)));
+    public static final DeferredItem<BlockItem> AQUARIUM_ITEM = ITEMS.registerSimpleBlockItem(AQUARIUM);
 
     /** Врата, которые запомнила путевая руна. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<arcanum.gate.GateMark>> GATE_MARK =
@@ -2119,6 +2149,9 @@ public final class Reg {
     public static final Supplier<AttachmentType<net.minecraft.core.GlobalPos>> ABYSS_RETURN = ATTACHMENTS.register("abyss_return",
             () -> AttachmentType.builder(() -> net.minecraft.core.GlobalPos.of(net.minecraft.world.level.Level.OVERWORLD, net.minecraft.core.BlockPos.ZERO))
                     .serialize(net.minecraft.core.GlobalPos.CODEC).build());
+    /** Книга улова (п. 4.146). */
+    public static final Supplier<AttachmentType<arcanum.angling.CatchLog>> CATCH_LOG = ATTACHMENTS.register("catch_log",
+            () -> AttachmentType.builder(() -> arcanum.angling.CatchLog.EMPTY).serialize(arcanum.angling.CatchLog.CODEC).copyOnDeath().build());
     public static final Supplier<AttachmentType<ChunkAura>> CHUNK_AURA = ATTACHMENTS.register("chunk_aura",
             () -> AttachmentType.builder(() -> ChunkAura.DEFAULT).serialize(ChunkAura.CODEC).build());
 
@@ -2291,6 +2324,10 @@ public final class Reg {
                 DISHES.values().forEach(i -> out.accept(i.get()));
                 DISCS.values().forEach(i -> out.accept(i.get()));
                 out.accept(HONEY_CAKE_ITEM.get());
+                out.accept(FLYING_CARPET_ITEM.get());
+                out.accept(SILVER_ROD.get());
+                FISH.values().forEach(i -> out.accept(i.get()));
+                out.accept(AQUARIUM_ITEM.get());
                 out.accept(MAGE_LAMP_ITEM.get());
                 out.accept(ARCANE_SHINGLES_ITEM.get());
                 out.accept(ARCANE_SHINGLE_STAIRS_ITEM.get());

@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "arcanum:item/flying_carpet",
+    "layer1": "arcanum:item/flying_carpet_trim"
+  }
+}

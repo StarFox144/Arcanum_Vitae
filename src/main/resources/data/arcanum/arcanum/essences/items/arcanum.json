@@ -569,6 +569,106 @@
         "arcanum:metallum": 2,
         "arcanum:cinis": 1
       }
+    },
+    {
+      "target": "arcanum:honey_carp",
+      "essences": {
+        "arcanum:bestia": 1,
+        "arcanum:aqua": 2,
+        "arcanum:vita": 2
+      }
+    },
+    {
+      "target": "arcanum:amber_perch",
+      "essences": {
+        "arcanum:bestia": 1,
+        "arcanum:aqua": 2,
+        "arcanum:ignis": 1,
+        "arcanum:vitrum": 1
+      }
+    },
+    {
+      "target": "arcanum:moon_minnow",
+      "essences": {
+        "arcanum:bestia": 1,
+        "arcanum:aqua": 2,
+        "arcanum:lux": 2
+      }
+    },
+    {
+      "target": "arcanum:storm_eel",
+      "essences": {
+        "arcanum:bestia": 1,
+        "arcanum:aqua": 2,
+        "arcanum:tempestas": 3
+      }
+    },
+    {
+      "target": "arcanum:star_pike",
+      "essences": {
+        "arcanum:bestia": 1,
+        "arcanum:aqua": 2,
+        "arcanum:lux": 2,
+        "arcanum:magia": 2
+      }
+    },
+    {
+      "target": "arcanum:blight_barb",
+      "essences": {
+        "arcanum:bestia": 1,
+        "arcanum:aqua": 2,
+        "arcanum:corruptio": 2
+      }
+    },
+    {
+      "target": "arcanum:moss_tench",
+      "essences": {
+        "arcanum:bestia": 1,
+        "arcanum:aqua": 2,
+        "arcanum:herba": 2
+      }
+    },
+    {
+      "target": "arcanum:veiltail",
+      "essences": {
+        "arcanum:bestia": 1,
+        "arcanum:aqua": 2,
+        "arcanum:umbra": 2
+      }
+    },
+    {
+      "target": "arcanum:jelly_goby",
+      "essences": {
+        "arcanum:bestia": 1,
+        "arcanum:aqua": 2,
+        "arcanum:larva": 2
+      }
+    },
+    {
+      "target": "arcanum:prism_crucian",
+      "essences": {
+        "arcanum:bestia": 1,
+        "arcanum:aqua": 2,
+        "arcanum:vitrum": 3
+      }
+    },
+    {
+      "target": "arcanum:ash_angler",
+      "essences": {
+        "arcanum:bestia": 1,
+        "arcanum:aqua": 2,
+        "arcanum:cinis": 2,
+        "arcanum:ignis": 1
+      }
+    },
+    {
+      "target": "arcanum:void_sturgeon",
+      "essences": {
+        "arcanum:bestia": 1,
+        "arcanum:aqua": 2,
+        "arcanum:vacuum": 4,
+        "arcanum:magia": 2
+      }
     }
   ]
 }

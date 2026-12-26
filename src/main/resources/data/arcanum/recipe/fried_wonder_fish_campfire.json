@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:campfire_cooking",
+  "category": "food",
+  "ingredient": {
+    "tag": "arcanum:fish"
+  },
+  "result": {
+    "id": "arcanum:fried_wonder_fish"
+  },
+  "experience": 0.5,
+  "cookingtime": 600
+}

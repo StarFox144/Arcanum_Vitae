@@ -1,0 +1,18 @@
+{
+  "kind": "bring",
+  "target": "#arcanum:fish",
+  "count": 4,
+  "weight": 8,
+  "research": "arcanum:basics/angling",
+  "rewards": [
+    {
+      "id": "minecraft:emerald",
+      "count": 7
+    },
+    {
+      "id": "arcanum:star_fragment",
+      "count": 1
+    }
+  ],
+  "observation": 1
+}

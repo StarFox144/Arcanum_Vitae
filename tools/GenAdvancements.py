@@ -206,6 +206,15 @@ add("abyss_grand", "abyss_master", "abyss_eye", code(), ("Бездна морг�
     ("The Abyss Blinked", "Defeat a grand master on the tenth floor or deeper"), "challenge", xp=150)
 add("abyss_deep", "abyss_grand", "abyss_well", code(), ("Ниже дна", "Дойдите до двадцать пятого этажа"),
     ("Below the Bottom", "Reach the twenty-fifth floor"), "challenge", xp=250)
+add("carpet_first", "rest", "flying_carpet", code(), ("Выше крыш", "Поднимитесь в воздух на ковре-самолёте"),
+    ("Above the Rooftops", "Take to the air on a flying carpet"))
+add("carpet_far", "carpet_first", "flying_carpet", code(), ("За тридевять земель", "Пролетите на ковре тысячу блоков, не вставая"),
+    ("Over the Hills and Far Away", "Fly a thousand blocks on the carpet without getting up"), "goal", xp=50)
+add("fish_first", "crucible", "silver_rod", code(), ("Тише, клюёт", "Поймайте дивную рыбу"), ("Hush, a Bite", "Catch a wondrous fish"))
+add("fish_void", "fish_first", "veiltail", code(), ("Рыбалка без воды", "Поймайте рыбу в пустоте Изнанки"), ("Angling Without Water", "Catch a fish in the void of the Underside"))
+add("fish_trophy", "fish_first", "star_pike", code(), ("Вот такая!", "Поймайте трофейную рыбу"), ("This Big!", "Catch a trophy fish"), "goal", xp=30)
+add("fish_all", "fish_trophy", "void_sturgeon", code(), ("Полная дюжина", "Поймайте все двенадцать дивных рыб"),
+    ("The Full Dozen", "Catch all twelve wondrous fish"), "challenge", xp=150)
 add("lapse", "enter_underside", "silent_dust", code(), ("Моргнул — и не там", "Провалитесь в сон, вызванный Помутнением"),
     ("Blinked and Gone", "Fall into a dream brought on by Warp"), hidden=True)
 

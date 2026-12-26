@@ -51,7 +51,9 @@ public final class Kitchen {
         SOUP("glowcap_soup", 7, 0.7f),
         JELLY("jelly_treat", 4, 0.3f),
         COMB("caramel_comb", 4, 0.5f),
-        TEA("evening_tea", 2, 0.4f);
+        TEA("evening_tea", 2, 0.4f),
+        FRIED("fried_wonder_fish", 7, 0.9f),
+        CHOWDER("fisher_chowder", 11, 0.9f);
 
         public final String id;
         final int nutrition;
@@ -73,6 +75,8 @@ public final class Kitchen {
                 case JELLY -> List.of(fx(BrewEffects.effect(Brew.BOUNCE), 30, 0));
                 case COMB -> List.of(fx(MobEffects.ABSORPTION, 90, 0));
                 case TEA -> List.of(fx(Reg.COZY, 120, 0));
+                case FRIED -> List.of(fx(MobEffects.LUCK, 90, 0));
+                case CHOWDER -> List.of(fx(Reg.COZY, 180, 0), fx(MobEffects.LUCK, 240, 1));
             };
         }
 
