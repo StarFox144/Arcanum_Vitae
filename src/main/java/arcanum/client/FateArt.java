@@ -71,8 +71,10 @@ final class FateArt {
     }
 
     /** Шнур и его свет: рисунок — витая нить, а не поток стихии. */
-    private static void cord(SigilFx.Show f, Place box, float reach, int life, SigilShapes.Path path, int n, float half, float repeat, float speed, Fn head, Fn tail, Fn alpha) {
-        f.flow(box, reach, life, path, n, half, repeat, speed, head, tail, alpha).art = "sigil/cord";
+    static SigilShapes.Flow cord(SigilFx.Show f, Place box, float reach, int life, SigilShapes.Path path, int n, float half, float repeat, float speed, Fn head, Fn tail, Fn alpha) {
+        SigilShapes.Flow cord = f.flow(box, reach, life, path, n, half, repeat, speed, head, tail, alpha);
+        cord.art = "sigil/cord";
+        return cord;
     }
 
     /** Затвор: прежние витки гаснут, как только пришли новые, — больше двух обмоток разом не бывает и при рывках связи. */

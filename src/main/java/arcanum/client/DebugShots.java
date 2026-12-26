@@ -105,6 +105,10 @@ public final class DebugShots {
             if (ticks >= 60) DebugFate.tick(mc, ticks - 60);
             return;
         }
+        if (SCREEN.equals("abyss")) { // п. 4.145: Бездонный лабиринт
+            if (ticks >= 60) DebugAbyss.tick(mc, ticks - 60);
+            return;
+        }
         if (SCREEN.equals("garden")) { // п. 4.143: магический сад
             if (ticks >= 60) DebugGarden.tick(mc, ticks - 60);
             return;

@@ -15,6 +15,11 @@
     "arcanum:weave_anchor",
     "arcanum:weave_node",
     "arcanum:royal_cell",
-    "arcanum:mad_lectern"
+    "arcanum:mad_lectern",
+    "arcanum:abyss_rift",
+    "arcanum:abyss_thread",
+    "arcanum:abyss_seal",
+    "arcanum:abyss_altar",
+    "arcanum:abyss_veil"
   ]
 }

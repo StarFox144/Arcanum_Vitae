@@ -975,9 +975,10 @@ QUIET = (".step", ".wade", ".hum", ".drip", "lectern.whisper", ".bubble", ".graz
          "weave.place", "corruption.spread", "mirror.turn", "weapon.", ".loop")
 CALM = (".ambient", ".content", ".yes", ".no", ".page", ".buzz", "familiar.", "monocle", "warp.", "whisperer.whisper", "tumor.pulse", ".takeoff",
         ".fish", ".bless", ".shear", "research.", "weave.", ".veil", ".snort", ".charge", "elixir", "staff.", ".rune", ".travel", "fx.impact",
-        "crucible", "flask.throw", "relic.", "fate.sew", "fate.glance", "fate.snap", "event.starfall", "storm_bottle.fill", "fallen_star")
+        "crucible", "flask.throw", "relic.", "fate.sew", "fate.glance", "fate.snap", "event.starfall", "storm_bottle.fill", "fallen_star",
+        "abyss.turn", "abyss.home", "abyss.thread", "abyss.gate_open", "abyss.boon", "abyss.fall")
 BIG = (".arise", "threshold_guardian.death", "mother_of_slime.death", "world_weaver.death", "hive_queen.death", "mad_mage.death", "fx.boss_death", ".roar", "fx.slam", ".wail",
-       ".collapse", "tower_heart.wake", "corruption.breach", ".storm", ".gale", "ether_storm.bolt", "starfall.impact", "crimson_horn.blow")
+       ".collapse", "tower_heart.wake", "corruption.breach", ".storm", ".gale", "ether_storm.bolt", "starfall.impact", "crimson_horn.blow", "abyss.hatch", "abyss.seal_break")
 
 
 def kind(name):
@@ -4713,6 +4714,119 @@ def s_relic_twist(rng):
     return finish(mix((swirl, 0, 0.4), (whoosh(0.6, rng, 300, 1400), 0, 0.4), (giggle(rng, 230, 3, 0.12, 0.92), 0.3, 0.35), (fm_bell(midi(63), 0.9, 1.6, 1.41, 0.3), 0.42, 0.4)), 0.65, 0.35, room=1.3)
 
 
+# ---------- Бездонный лабиринт (п. 4.145): низкий ветер колодца, камень печатей, тёплая струна нити домой ----------
+
+@sfx("abyss.pull")
+def s_abyss_pull(rng):
+    """Колодец затягивает: ветер кружит всё быстрее и уходит вниз, под ним растёт гул."""
+    d = 1.7
+    n = int(d * SR)
+    spin = 0.6 + 0.4 * np.sin(2 * np.pi * np.cumsum(np.linspace(2, 9, n)) / SR)
+    wind = whoosh(d, rng, 900, 180, env=((0, 0), (0.7, 1), (1, 0))) * spin
+    return finish(mix((wind, 0, 0.7), (drone(d, rng, (33, 40), 3, ((0, 0), (0.85, 1), (1, 0))), 0, 0.5), (tone_sweep(d, 160, 48) * curve(n, [(0, 0), (0.6, 0.6), (0.95, 1), (1, 0)]), 0, 0.35)),
+                  0.8, 0.4, room=2.0)
+
+
+@sfx("abyss.fall")
+def s_abyss_fall(rng):
+    """Упали на этаж: воздух несётся навстречу, мягкий удар ногами и эхо пустого зала."""
+    return finish(mix((whoosh(1.1, rng, 1100, 260, env=((0, 0.3), (0.5, 1), (1, 0))), 0, 0.5), (thud(0.6, 95, 36), 0.95, 1.0), (crackle(0.4, rng, 9, 600, 2200, 0.15), 0.98, 0.25),
+                      (drone(1.6, rng, (38, 45), 3, ((0, 0), (0.1, 1), (1, 0))), 1.0, 0.25)), 0.8, 0.5, room=2.4)
+
+
+@sfx("abyss.turn")
+def s_abyss_turn(rng):
+    """Поворот обода колодца: каменное кольцо проворачивается и встаёт на место."""
+    return finish(mix((stone_grind(0.42, rng, 70, 600) * curve(int(0.42 * SR), [(0, 0), (0.3, 1), (1, 0.2)]), 0, 0.5), (thud(0.25, 150, 70), 0.38, 0.8),
+                      (glass(330, 0.8, rng, 0.3, 0.5), 0.4, 0.2)), 0.65, 0.3, room=1.2)
+
+
+@sfx("abyss.home")
+def s_abyss_home(rng):
+    """Вернулись домой: воздух поднимает, три тёплых щипка — и тишина."""
+    parts = [(pluck(midi(m), 1.6, rng, 0.7, 0.7), 0.25 + 0.13 * k, 0.45) for k, m in enumerate((50, 57, 62))]
+    return finish(mix((whoosh(0.8, rng, 260, 1100, env=((0, 0), (0.6, 1), (1, 0))), 0, 0.45), *parts), 0.75, 0.4, room=1.6)
+
+
+@sfx("abyss.thread")
+def s_abyss_thread(rng):
+    """Взялись за нить: золотая струна натянулась и гудит, пока держите."""
+    d = 1.9
+    hum = (tone_sweep(d, 147, 220) + 0.4 * tone_sweep(d, 294, 440)) * curve(int(d * SR), [(0, 0), (0.2, 0.4), (0.9, 1), (1, 0)])
+    return finish(mix((pluck(midi(50), 1.5, rng, 0.8, 0.8), 0, 0.7), (hum, 0.05, 0.22), (pluck(midi(62), 1.0, rng, 0.7, 0.5), 0.9, 0.35)), 0.7, 0.35, room=1.4)
+
+
+@sfx("abyss.rise", 2)
+def s_abyss_rise(rng):
+    """Сквозь пол лезет враг: камень крошится, снизу тянет холодом."""
+    d = 1.1
+    return finish(mix((stone_grind(d, rng, 55, 420) * curve(int(d * SR), [(0, 0), (0.8, 1), (1, 0)]), 0, 0.45), (tone_sweep(d, 46, 92 * rng.uniform(0.94, 1.06)) * curve(int(d * SR), [(0, 0), (0.9, 1), (1, 0)]), 0, 0.55),
+                      (thud(0.35, 120, 45), d - 0.08, 0.8), (crackle(0.4, rng, 12, 600, 2400, 0.15), d - 0.08, 0.35)), 0.75, 0.3, room=1.4)
+
+
+@sfx("abyss.seal_wake")
+def s_abyss_seal_wake(rng):
+    """Печать проснулась: далёкий колокол под полом и нарастающий гул."""
+    return finish(mix((fm_bell(110, 2.6, 1.8, 1.41, 1.1), 0, 0.7), (thud(0.6, 90, 38), 0, 0.8), (drone(2.2, rng, (33, 34, 40), 4, ((0, 0), (0.6, 1), (1, 0))), 0.1, 0.45),
+                      (whoosh(1.4, rng, 200, 900, env=((0, 0), (0.8, 1), (1, 0))), 0.1, 0.25)), 0.85, 0.45, room=2.2)
+
+
+@sfx("abyss.seal_break")
+def s_abyss_seal_break(rng):
+    """Печать сломана: треснул большой кристалл, осыпался, а из-под него вышел светлый аккорд."""
+    parts = [(thud(0.7, 120, 36), 0, 1.0), (shatter(1.0, rng, 16, 420, 1100), 0.02, 0.45), (crackle(0.7, rng, 20, 600, 2400, 0.25), 0.03, 0.35)]
+    parts += [(glass(midi(m), 1.8, rng, 0.7, 0.6), 0.12 + 0.05 * k, 0.22) for k, m in enumerate((57, 62, 66, 69))]
+    return finish(mix(*parts), 0.9, 0.45, room=2.2)
+
+
+@sfx("abyss.gate_shut")
+def s_abyss_gate_shut(rng):
+    """Проёмы закрылись: плита съезжает и глухо встаёт в паз."""
+    return finish(mix((stone_grind(0.5, rng, 55, 500), 0, 0.5), (thud(0.6, 110, 36), 0.44, 1.0), (crackle(0.3, rng, 8, 600, 2200, 0.1), 0.46, 0.3)), 0.8, 0.4, room=1.8)
+
+
+@sfx("abyss.gate_open")
+def s_abyss_gate_open(rng):
+    """Проёмы открылись: паз отпустил, плита ушла, потянуло воздухом."""
+    return finish(mix((thud(0.25, 130, 60), 0, 0.6), (stone_grind(0.7, rng, 60, 520) * curve(int(0.7 * SR), [(0, 0.6), (0.3, 1), (1, 0)]), 0.05, 0.45),
+                      (whoosh(0.9, rng, 220, 800, env=((0, 0), (0.4, 1), (1, 0))), 0.2, 0.35)), 0.7, 0.4, room=1.8)
+
+
+@sfx("abyss.hatch")
+def s_abyss_hatch(rng):
+    """Открылся люк вниз: пол проваливается кусками, из глубины отвечает эхо."""
+    parts = [(stone_grind(1.2, rng, 45, 420), 0, 0.5), (drone(2.6, rng, (28, 35), 4, ((0, 0), (0.4, 1), (1, 0))), 0.4, 0.55), (whoosh(1.8, rng, 700, 160, env=((0, 0), (0.35, 1), (1, 0))), 0.5, 0.35)]
+    parts += [(thud(0.5, 110 - 9 * k, 36), 0.18 * k + 0.05 * k * k, 0.8 - 0.1 * k) for k in range(5)]
+    return finish(mix(*parts), 0.9, 0.5, room=2.6)
+
+
+@sfx("abyss.boon")
+def s_abyss_boon(rng):
+    """Дар принят: чаша поёт, арфа поднимается к светлому аккорду."""
+    parts = [(pluck(midi(m), 1.8, rng, 0.7, 0.8), 0.1 * k, 0.4) for k, m in enumerate((50, 57, 61, 64, 69))]
+    return finish(mix((glass(294, 2.4, rng, 1.0, 0.5), 0, 0.35), (whoosh(0.9, rng, 260, 1300, env=((0, 0), (0.6, 1), (1, 0))), 0, 0.25), *parts), 0.8, 0.45, room=1.8)
+
+
+@sfx("abyss.bolt")
+def s_abyss_bolt(rng):
+    """Молния со свода: сухой треск и короткий раскат в зале."""
+    return finish(mix((crackle(0.25, rng, 22, 700, 2800, 0.06), 0, 0.6), (thud(0.7, 140, 34), 0.02, 1.0), (far_thunder(1.4, rng, 60), 0.04, 0.4)), 0.8, 0.4, room=1.8)
+
+
+@sfx("abyss.loop")
+def s_abyss_loop(rng):
+    """Голос Бездны: ровный низкий гул, далёкий ветер и редкие отзвуки камня."""
+    d = 18.0
+    n = int(d * SR)
+    t = tl(d)
+    wind = normalize(band(noise(n, rng), 90, 420), 1) * (0.55 + 0.45 * np.sin(2 * np.pi * t / 9.0 + 1.0) * np.sin(2 * np.pi * t / 5.3))
+    parts = [(drone(d, rng, (28, 35, 40), 3, ((0, 1), (1, 1))), 0, 0.5), (wind, 0, 0.28)]
+    for at, m in ((3.2, 45), (8.7, 40), (13.4, 47)):
+        parts.append((fm_bell(midi(m), 3.0, 0.8, 1.5, 1.2), at, 0.1))
+    x = mix(*parts)[:n]
+    return normalize(seamless(x, 2.0), 0.6)
+
+
 SUBTITLES = {
     "item.flask.throw": ("Колба летит", "Flask flies"),
     "item.flask.shatter": ("Колба разбивается", "Flask shatters"),
@@ -5053,6 +5167,20 @@ SUBTITLES = {
     "fate.echo": ("Удар повторяется", "The blow echoes"),
     "fate.win": ("Узел распускается", "The knot comes undone"),
     "fate.sew": ("Нить вшивают", "A thread is sewn"),
+    "abyss.pull": ("Бездна затягивает", "The abyss pulls"),
+    "abyss.fall": ("Падение на этаж", "Landing on a floor"),
+    "abyss.turn": ("Обод колодца поворачивается", "The well's rim turns"),
+    "abyss.home": ("Нить выводит домой", "The thread leads home"),
+    "abyss.thread": ("Натягивается нить домой", "The thread home draws taut"),
+    "abyss.rise": ("Кто-то лезет из-под пола", "Something climbs through the floor"),
+    "abyss.seal_wake": ("Просыпается печать", "A seal wakes"),
+    "abyss.seal_break": ("Печать ломается", "A seal breaks"),
+    "abyss.gate_shut": ("Проёмы закрываются", "The doorways shut"),
+    "abyss.gate_open": ("Проёмы открываются", "The doorways open"),
+    "abyss.hatch": ("Открывается люк", "A hatch opens"),
+    "abyss.boon": ("Дар принят", "A boon is taken"),
+    "abyss.bolt": ("Молния бьёт со свода", "Lightning strikes from the vault"),
+    "abyss.loop": None,
     "relic.band": ("Кольцо гасит удар", "The band swallows a blow"),
     "relic.tear": ("Слеза лечит", "The tear heals"),
     "relic.spindle": ("Веретено сматывает смерть", "The spindle winds death back"),

@@ -1,0 +1,19 @@
+{
+  "parent": "arcanum:abyss_first",
+  "display": {
+    "icon": {
+      "id": "arcanum:abyss_shard"
+    },
+    "title": {
+      "translate": "advancements.arcanum.abyss_seal.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.abyss_seal.description"
+    }
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

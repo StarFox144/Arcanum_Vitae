@@ -204,7 +204,7 @@ final class SigilFx {
     }
 
     /** Держащаяся печать: продлить, что уже есть; false — рисовать заново. */
-    private static boolean keep(String key, int ticks) {
+    static boolean keep(String key, int ticks) {
         List<Shape> old = HELD.get(key);
         if (old == null) return false;
         boolean any = false;
@@ -217,7 +217,7 @@ final class SigilFx {
         return any;
     }
 
-    private static void hold(String key, Shape... shapes) {
+    static void hold(String key, Shape... shapes) {
         HELD.values().removeIf(l -> l.stream().noneMatch(p -> p.in(Minecraft.getInstance().level)));
         HELD.put(key, List.of(shapes));
     }

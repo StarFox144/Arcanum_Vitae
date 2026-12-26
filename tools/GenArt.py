@@ -3969,7 +3969,25 @@ RELIC_RINGS = {"threshold_band": ("worn_stone", "worn_gem_violet", crest_arch), 
                "queen_signet": ("worn_gold", "worn_gem_honey", crest_comb), "madman_loop": ("worn_mauve", "worn_gem_rose", crest_loop)}
 
 
+def abyss_eye_worn(m):
+    """Око Бездны (п. 4.145): тёмная цепь, лиловый камень в двух золотых веках, снизу капля."""
+    neck_chain(m, 2.95, 3.0, "chain")
+    m.box((7.6, 12.6, 5.2), (8.4, 13.2, 5.75), "metal")
+    full_uv(m.elements[-1])
+    for sg in (1, -1):                                                       # веки — ступенчатые дуги над и под камнем
+        for x, h, w in ((0, 1.45, 0.75), (-1.05, 1.1, 0.45), (1.05, 1.1, 0.45), (-1.75, 0.55, 0.35), (1.75, 0.55, 0.35)):
+            y = 5.1 + sg * h
+            m.box((8 + x - w, 16 - y - 0.22, 4.78), (8 + x + w, 16 - y + 0.22, 5.6), "metal")
+            full_uv(m.elements[-1])
+    body_oval(m, 5.1, 1.35, 1.2, -3.0, -2.34, "gem", n=9, taper=0.8)
+    glow_last(m, 9)
+    m.box((7.75, 8.35, 4.95), (8.25, 9.1, 5.5), "gem")
+    glow_last(m, 1)
+
+
 def relic_worn_models():
+    worn_model("abyss_eye_worn", {"metal": "worn_gold", "gem": "worn_mauve", "chain": "worn_silver"}, abyss_eye_worn)
+    worn_item("abyss_eye", "abyss_eye", "abyss_eye_worn")
     for name, (metal, gem, crest) in RELIC_RINGS.items():
         worn_model(f"{name}_worn", {"metal": metal, "gem": gem}, relic_ring(crest)(False))
         worn_model(f"{name}_worn_left", {"metal": metal, "gem": gem}, relic_ring(crest)(True))

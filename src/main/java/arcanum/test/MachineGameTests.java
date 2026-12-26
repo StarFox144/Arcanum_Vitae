@@ -53,6 +53,14 @@ public final class MachineGameTests {
     }
 
     /** Площадка 13×13 в небе над тестом; возвращает место хозяина машины, лицом на юг. */
+    /** Земля без эфира: шаги теста идут в одном такте игры, и попади он на такт зарядки, машина пила бы из чанка на каждом шаге. */
+    private static void dry(ServerLevel level, BlockPos c) {
+        for (int x = -6; x <= 6; x += 6) for (int z = -6; z <= 6; z += 6) {
+            BlockPos p = c.offset(x, 0, z);
+            arcanum.aura.ChunkAura.set(level, p, arcanum.aura.ChunkAura.get(level, p).withEther(0));
+        }
+    }
+
     static BlockPos yard(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos c = helper.absolutePos(new BlockPos(2, 1, 2)).offset(0, UP, 0);
@@ -61,6 +69,7 @@ public final class MachineGameTests {
             level.setBlock(c.offset(x, -1, z), Blocks.SMOOTH_STONE.defaultBlockState(), 2);
             for (int y = 0; y <= 6; y++) level.setBlock(c.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
         }
+        dry(level, c);
         return c;
     }
 

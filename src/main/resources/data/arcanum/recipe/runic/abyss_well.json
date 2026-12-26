@@ -1,0 +1,31 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:underside/abyss",
+  "ether": 50,
+  "crystals": {
+    "arcanum:iter": 3,
+    "arcanum:vacuum": 3
+  },
+  "pattern": [
+    "PTP",
+    "VDV",
+    "PPP"
+  ],
+  "key": {
+    "P": {
+      "item": "arcanum:polished_underside_stone"
+    },
+    "T": {
+      "item": "arcanum:fate_thread"
+    },
+    "V": {
+      "item": "arcanum:void_matter_ingot"
+    },
+    "D": {
+      "item": "arcanum:void_dust"
+    }
+  },
+  "result": {
+    "id": "arcanum:abyss_well"
+  }
+}

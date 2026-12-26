@@ -1,0 +1,19 @@
+{
+  "parent": "arcanum:abyss_first",
+  "display": {
+    "icon": {
+      "id": "arcanum:fate_thread"
+    },
+    "title": {
+      "translate": "advancements.arcanum.abyss_boon.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.abyss_boon.description"
+    }
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

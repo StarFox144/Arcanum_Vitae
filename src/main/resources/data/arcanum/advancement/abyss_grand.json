@@ -1,0 +1,23 @@
+{
+  "parent": "arcanum:abyss_master",
+  "display": {
+    "icon": {
+      "id": "arcanum:abyss_eye"
+    },
+    "title": {
+      "translate": "advancements.arcanum.abyss_grand.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.abyss_grand.description"
+    },
+    "frame": "challenge"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "rewards": {
+    "experience": 150
+  }
+}

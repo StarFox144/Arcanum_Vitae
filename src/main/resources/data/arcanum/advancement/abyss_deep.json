@@ -1,0 +1,23 @@
+{
+  "parent": "arcanum:abyss_grand",
+  "display": {
+    "icon": {
+      "id": "arcanum:abyss_well"
+    },
+    "title": {
+      "translate": "advancements.arcanum.abyss_deep.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.abyss_deep.description"
+    },
+    "frame": "challenge"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "rewards": {
+    "experience": 250
+  }
+}

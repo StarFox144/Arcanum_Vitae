@@ -92,7 +92,8 @@ public final class Casting {
         // Мантия арканиста (п. 4.110): −5 % цены за каждую надетую часть
         // Судьба, вшитая в посох, и Камертон Хора (п. 4.144)
         boolean free = arcanum.fate.Relics.free(player, sigil);
-        float cost = free ? 0f : data.cost(sigil) * arcanum.gear.ArcanistGear.costFactor(player) * arcanum.fate.Fated.costFactor(staff);
+        float cost = free ? 0f : data.cost(sigil) * arcanum.gear.ArcanistGear.costFactor(player) * arcanum.fate.Fated.costFactor(staff)
+                * arcanum.abyss.Abyss.costFactor(player); // дары и проклятия Бездны (п. 4.145)
         float missing = cost - data.ether();
         boolean fromAura = false;
         if (missing > 1e-4f) {

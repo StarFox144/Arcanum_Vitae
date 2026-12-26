@@ -405,7 +405,9 @@ public final class Reg {
             "item.flask.throw", "item.flask.shatter", "item.flask.stoneskin", "item.flask.phoenix", "item.flask.stormblood", "item.flask.ether_tide", "item.flask.truesight", "item.flask.honeyward", "item.flask.bounce", "item.flask.umbral", "item.elixir.drink", "item.elixir.phoenix", "item.elixir.bounce", "block.crucible.brew",
             // Узлы судьбы (п. 4.144)
             "fate.weave", "fate.needle", "fate.tether", "fate.pull", "fate.snap", "fate.glance", "fate.cocoon", "fate.break", "fate.echo", "fate.win", "fate.sew",
-            "relic.band", "relic.tear", "relic.spindle", "relic.fork", "relic.twist"))
+            "relic.band", "relic.tear", "relic.spindle", "relic.fork", "relic.twist",
+            // Бездонный лабиринт (п. 4.145)
+            "abyss.pull", "abyss.fall", "abyss.turn", "abyss.home", "abyss.thread", "abyss.rise", "abyss.seal_wake", "abyss.seal_break", "abyss.gate_shut", "abyss.gate_open", "abyss.hatch", "abyss.boon", "abyss.bolt", "abyss.loop"))
             SFX.put(name, SOUNDS.register(name, () -> net.minecraft.sounds.SoundEvent.createVariableRangeEvent(ArcanumMod.rl(name))));
     }
 
@@ -747,6 +749,31 @@ public final class Reg {
             RELICS.put(b, ITEMS.register(b.relic, () -> new arcanum.fate.Relics.Relic(b.relic, new Item.Properties())));
         }
     }
+
+    // ---------- Бездонный лабиринт (п. 4.145) ----------
+    private static BlockBehaviour.Properties abyssMark(int light) {
+        return BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_BLACK).strength(-1f, 3600000f).noLootTable().noOcclusion().lightLevel(s -> light)
+                .sound(net.minecraft.world.level.block.SoundType.AMETHYST).pushReaction(net.minecraft.world.level.material.PushReaction.BLOCK);
+    }
+
+    public static final DeferredBlock<arcanum.abyss.AbyssWellBlock> ABYSS_WELL = BLOCKS.register("abyss_well",
+            () -> new arcanum.abyss.AbyssWellBlock(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_BLACK).strength(4f, 1200f).requiresCorrectToolForDrops().noOcclusion()
+                    .lightLevel(s -> 6).sound(net.minecraft.world.level.block.SoundType.DEEPSLATE_BRICKS).pushReaction(net.minecraft.world.level.material.PushReaction.BLOCK)));
+    public static final DeferredItem<BlockItem> ABYSS_WELL_ITEM = ITEMS.registerSimpleBlockItem(ABYSS_WELL, new Item.Properties().rarity(net.minecraft.world.item.Rarity.EPIC));
+    /** Воронка на дне люка: одна на весь колодец 4×4. */
+    public static final DeferredBlock<arcanum.abyss.AbyssMarkBlock> ABYSS_RIFT = BLOCKS.register("abyss_rift", () -> new arcanum.abyss.AbyssMarkBlock(abyssMark(9).noCollission()));
+    public static final DeferredBlock<arcanum.abyss.AbyssThreadBlock> ABYSS_THREAD = BLOCKS.register("abyss_thread", () -> new arcanum.abyss.AbyssThreadBlock(abyssMark(11)));
+    public static final DeferredBlock<arcanum.abyss.AbyssSealBlock> ABYSS_SEAL = BLOCKS.register("abyss_seal", () -> new arcanum.abyss.AbyssSealBlock(abyssMark(8)
+            .lightLevel(s -> s.getValue(arcanum.abyss.AbyssSealBlock.MOOD) == arcanum.abyss.AbyssSealBlock.Mood.BROKEN ? 3 : 10)));
+    public static final DeferredBlock<arcanum.abyss.AbyssVeilBlock> ABYSS_VEIL = BLOCKS.register("abyss_veil", () -> new arcanum.abyss.AbyssVeilBlock(abyssMark(6)));
+    public static final DeferredBlock<arcanum.abyss.AbyssAltarBlock> ABYSS_ALTAR = BLOCKS.register("abyss_altar", () -> new arcanum.abyss.AbyssAltarBlock(abyssMark(9)));
+    public static final Supplier<BlockEntityType<arcanum.abyss.AbyssWellBlockEntity>> ABYSS_WELL_BE = BLOCK_ENTITIES.register("abyss_well",
+            () -> BlockEntityType.Builder.of(arcanum.abyss.AbyssWellBlockEntity::new, ABYSS_WELL.get()).build(null));
+    public static final Supplier<BlockEntityType<arcanum.abyss.AbyssMarkBlockEntity>> ABYSS_MARK_BE = BLOCK_ENTITIES.register("abyss_mark",
+            () -> BlockEntityType.Builder.of(arcanum.abyss.AbyssMarkBlockEntity::new, ABYSS_RIFT.get(), ABYSS_THREAD.get(), ABYSS_SEAL.get(), ABYSS_ALTAR.get()).build(null));
+    /** Осколок Бездны: плата за сломанные печати и побеждённых хозяев. */
+    public static final DeferredItem<Item> ABYSS_SHARD = ITEMS.register("abyss_shard", () -> new Item(new Item.Properties().rarity(net.minecraft.world.item.Rarity.UNCOMMON).fireResistant()));
+    public static final DeferredItem<arcanum.abyss.AbyssEye> ABYSS_EYE = ITEMS.register("abyss_eye", () -> new arcanum.abyss.AbyssEye(new Item.Properties()));
 
     /** Дроп боссов (19.2–19.3) и Безмолвный амулет (15, 20.3). */
     public static final DeferredItem<Item> CORRUPTION_CORE = ITEMS.register("corruption_core",
@@ -2086,6 +2113,12 @@ public final class Reg {
     /** Лучшие витки игрока по боссам. */
     public static final Supplier<AttachmentType<arcanum.fate.FateRecord>> FATE_RECORD = ATTACHMENTS.register("fate_record",
             () -> AttachmentType.builder(() -> arcanum.fate.FateRecord.EMPTY).serialize(arcanum.fate.FateRecord.CODEC).copyOnDeath().build());
+    /** Бездонный лабиринт (п. 4.145): самый глубокий этаж и последний побеждённый хозяин; колодец, в который игрок упал. */
+    public static final Supplier<AttachmentType<arcanum.abyss.AbyssRecord>> ABYSS_RECORD = ATTACHMENTS.register("abyss_record",
+            () -> AttachmentType.builder(() -> arcanum.abyss.AbyssRecord.EMPTY).serialize(arcanum.abyss.AbyssRecord.CODEC).copyOnDeath().build());
+    public static final Supplier<AttachmentType<net.minecraft.core.GlobalPos>> ABYSS_RETURN = ATTACHMENTS.register("abyss_return",
+            () -> AttachmentType.builder(() -> net.minecraft.core.GlobalPos.of(net.minecraft.world.level.Level.OVERWORLD, net.minecraft.core.BlockPos.ZERO))
+                    .serialize(net.minecraft.core.GlobalPos.CODEC).build());
     public static final Supplier<AttachmentType<ChunkAura>> CHUNK_AURA = ATTACHMENTS.register("chunk_aura",
             () -> AttachmentType.builder(() -> ChunkAura.DEFAULT).serialize(ChunkAura.CODEC).build());
 
@@ -2229,6 +2262,9 @@ public final class Reg {
                 out.accept(FATE_KNOT.get());
                 out.accept(FATE_THREAD.get());
                 RELICS.values().forEach(r -> out.accept(r.get()));
+                out.accept(ABYSS_WELL_ITEM.get());
+                out.accept(ABYSS_SHARD.get());
+                out.accept(ABYSS_EYE.get());
                 out.accept(CROWN_OF_SILENCE.get());
                 out.accept(VOID_MATTER_INGOT.get());
                 out.accept(VOID_SHAFT.get());

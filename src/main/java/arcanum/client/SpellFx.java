@@ -66,6 +66,7 @@ final class SpellFx {
             case STAR_FALL -> EventSky.landed(level, at, c, s, r);
             case POLLEN -> GardenFx.pollen(level, at, dir, c, r);
             case FATE -> FateArt.play(level, c, at, dir, s);
+            case ABYSS -> AbyssArt.play(level, c, at, dir, s);
             case SECTOR -> net.minecraft.client.Minecraft.getInstance().particleEngine.add(new FxParticles.Sector(level, at, (int) Math.round(dir.x), (int) Math.round(dir.y),
                     (int) Math.round(dir.z), s));
             case SWARM -> swarm(level, at, dir, c, r);

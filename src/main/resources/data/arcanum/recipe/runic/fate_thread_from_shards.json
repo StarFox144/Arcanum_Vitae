@@ -1,0 +1,24 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:underside/abyss",
+  "ether": 20,
+  "crystals": {
+    "arcanum:tempus": 2
+  },
+  "pattern": [
+    "SSS",
+    "SDS",
+    "SSS"
+  ],
+  "key": {
+    "S": {
+      "item": "arcanum:abyss_shard"
+    },
+    "D": {
+      "item": "arcanum:void_dust"
+    }
+  },
+  "result": {
+    "id": "arcanum:fate_thread"
+  }
+}

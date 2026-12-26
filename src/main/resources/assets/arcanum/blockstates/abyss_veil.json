@@ -1,0 +1,100 @@
+{
+  "variants": {
+    "axis=z,part=0": {
+      "model": "arcanum:block/abyss_veil/z0"
+    },
+    "axis=x,part=0": {
+      "model": "arcanum:block/abyss_veil/x0"
+    },
+    "axis=z,part=1": {
+      "model": "arcanum:block/abyss_veil/z1"
+    },
+    "axis=x,part=1": {
+      "model": "arcanum:block/abyss_veil/x1"
+    },
+    "axis=z,part=2": {
+      "model": "arcanum:block/abyss_veil/z2"
+    },
+    "axis=x,part=2": {
+      "model": "arcanum:block/abyss_veil/x2"
+    },
+    "axis=z,part=3": {
+      "model": "arcanum:block/abyss_veil/z3"
+    },
+    "axis=x,part=3": {
+      "model": "arcanum:block/abyss_veil/x3"
+    },
+    "axis=z,part=4": {
+      "model": "arcanum:block/abyss_veil/z4"
+    },
+    "axis=x,part=4": {
+      "model": "arcanum:block/abyss_veil/x4"
+    },
+    "axis=z,part=5": {
+      "model": "arcanum:block/abyss_veil/z5"
+    },
+    "axis=x,part=5": {
+      "model": "arcanum:block/abyss_veil/x5"
+    },
+    "axis=z,part=6": {
+      "model": "arcanum:block/abyss_veil/z6"
+    },
+    "axis=x,part=6": {
+      "model": "arcanum:block/abyss_veil/x6"
+    },
+    "axis=z,part=7": {
+      "model": "arcanum:block/abyss_veil/z7"
+    },
+    "axis=x,part=7": {
+      "model": "arcanum:block/abyss_veil/x7"
+    },
+    "axis=z,part=8": {
+      "model": "arcanum:block/abyss_veil/z8"
+    },
+    "axis=x,part=8": {
+      "model": "arcanum:block/abyss_veil/x8"
+    },
+    "axis=z,part=9": {
+      "model": "arcanum:block/abyss_veil/z9"
+    },
+    "axis=x,part=9": {
+      "model": "arcanum:block/abyss_veil/x9"
+    },
+    "axis=z,part=10": {
+      "model": "arcanum:block/abyss_veil/z10"
+    },
+    "axis=x,part=10": {
+      "model": "arcanum:block/abyss_veil/x10"
+    },
+    "axis=z,part=11": {
+      "model": "arcanum:block/abyss_veil/z11"
+    },
+    "axis=x,part=11": {
+      "model": "arcanum:block/abyss_veil/x11"
+    },
+    "axis=z,part=12": {
+      "model": "arcanum:block/abyss_veil/z12"
+    },
+    "axis=x,part=12": {
+      "model": "arcanum:block/abyss_veil/x12"
+    },
+    "axis=z,part=13": {
+      "model": "arcanum:block/abyss_veil/z13"
+    },
+    "axis=x,part=13": {
+      "model": "arcanum:block/abyss_veil/x13"
+    },
+    "axis=z,part=14": {
+      "model": "arcanum:block/abyss_veil/z14"
+    },
+    "axis=x,part=14": {
+      "model": "arcanum:block/abyss_veil/x14"
+    },
+    "axis=z,part=15": {
+      "model": "arcanum:block/abyss_veil/z15"
+    },
+    "axis=x,part=15": {
+      "model": "arcanum:block/abyss_veil/x15"
+    }
+  }
+}

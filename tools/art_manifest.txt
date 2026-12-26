@@ -6,6 +6,11 @@ block/absorber_totem_side_full
 block/absorber_totem_top
 block/absorber_vein
 block/absorber_vein_full
+block/abyss_deep
+block/abyss_seal
+block/abyss_seal_awake
+block/abyss_seal_broken
+block/abyss_veil
 block/altar_pedestal_side
 block/altar_pedestal_top
 block/amber_block
@@ -450,6 +455,7 @@ fx/gate_film_hi
 fx/halo
 fx/ripple
 fx/rune_circle
+fx/whirl
 geo/amber_axe
 geo/amber_axe_glow
 geo/amber_pickaxe
@@ -564,6 +570,16 @@ gui/sprites/warp_eye
 gui/sprites/wax_seal
 gui/weave_hex
 gui/weave_hex_ring
+item/abyss_boon_greed
+item/abyss_boon_haste
+item/abyss_boon_might
+item/abyss_boon_skin
+item/abyss_boon_spring
+item/abyss_boon_thirst
+item/abyss_boon_thrift
+item/abyss_boon_vigor
+item/abyss_eye
+item/abyss_shard
 item/alchemical_fertilizer
 item/alchemist_core
 item/amber

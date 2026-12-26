@@ -195,6 +195,17 @@ add("fate_relics", "fate_first", "choir_fork", items("threshold_band", "mother_t
     ("Шесть памятных вещиц", "Соберите реликвии всех шести боссов"), ("Six Keepsakes", "Collect the relics of all six bosses"), "challenge", xp=150)
 add("fate_last_coil", "fate_first", "weaver_spindle", code(), ("Последний виток", "Победите босса на пятом витке"),
     ("The Last Coil", "Defeat a boss on the fifth coil"), "challenge", xp=200)
+add("abyss_first", "world_weaver", "abyss_well", code(), ("Дна не видно", "Спуститесь в Бездонный лабиринт"),
+    ("No Bottom in Sight", "Descend into the Bottomless Labyrinth"))
+add("abyss_seal", "abyss_first", "abyss_shard", code(), ("Первая печать", "Сломайте печать в Бездне"), ("The First Seal", "Break a seal in the Abyss"))
+add("abyss_boon", "abyss_first", "fate_thread", code(), ("Дарёному не отказывают", "Примите дар у алтаря Бездны"),
+    ("Never Refuse a Gift", "Accept a boon at an altar of the Abyss"))
+add("abyss_master", "abyss_seal", "hush_echo", code(), ("Хозяин этажа", "Победите хозяина на пятом этаже или глубже"),
+    ("Master of the Floor", "Defeat a floor master on the fifth floor or deeper"), "goal", xp=50)
+add("abyss_grand", "abyss_master", "abyss_eye", code(), ("Бездна моргнула", "Победите великого хозяина на десятом этаже или глубже"),
+    ("The Abyss Blinked", "Defeat a grand master on the tenth floor or deeper"), "challenge", xp=150)
+add("abyss_deep", "abyss_grand", "abyss_well", code(), ("Ниже дна", "Дойдите до двадцать пятого этажа"),
+    ("Below the Bottom", "Reach the twenty-fifth floor"), "challenge", xp=250)
 add("lapse", "enter_underside", "silent_dust", code(), ("Моргнул — и не там", "Провалитесь в сон, вызванный Помутнением"),
     ("Blinked and Gone", "Fall into a dream brought on by Warp"), hidden=True)
 

@@ -1,0 +1,13 @@
+{
+  "type": "arcanum:abyss",
+  "generator": {
+    "type": "minecraft:flat",
+    "settings": {
+      "biome": "arcanum:abyss",
+      "lakes": false,
+      "features": false,
+      "layers": [],
+      "structure_overrides": []
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "parent": "arcanum:world_weaver",
+  "display": {
+    "icon": {
+      "id": "arcanum:abyss_well"
+    },
+    "title": {
+      "translate": "advancements.arcanum.abyss_first.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.abyss_first.description"
+    }
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "tab": "arcanum:underside",
+  "position": [
+    32,
+    0
+  ],
+  "icon": {
+    "item": "arcanum:abyss_well"
+  },
+  "parents": [
+    "arcanum:underside/fate_threads"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "item",
+          "item": "arcanum:fate_thread",
+          "amount": 1
+        }
+      ],
+      "pages": [
+        "arcanum:underside/abyss/1",
+        {
+          "recipe": "arcanum:runic/abyss_well"
+        },
+        "arcanum:underside/abyss/2",
+        "arcanum:underside/abyss/3",
+        "arcanum:underside/abyss/4",
+        "arcanum:underside/abyss/5",
+        {
+          "recipe": "arcanum:runic/fate_thread_from_shards"
+        },
+        {
+          "recipe": "arcanum:runic/brood_heart_from_shards"
+        },
+        {
+          "recipe": "arcanum:runic/choir_bell_from_shards"
+        }
+      ]
+    }
+  ]
+}

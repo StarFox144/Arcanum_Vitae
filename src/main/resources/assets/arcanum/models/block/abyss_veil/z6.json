@@ -1,0 +1,42 @@
+{
+  "render_type": "minecraft:translucent",
+  "textures": {
+    "particle": "arcanum:block/abyss_deep",
+    "veil": "arcanum:block/abyss_veil"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        6
+      ],
+      "to": [
+        16,
+        16,
+        10
+      ],
+      "shade": false,
+      "faces": {
+        "south": {
+          "uv": [
+            8,
+            8,
+            12,
+            12
+          ],
+          "texture": "#veil"
+        },
+        "north": {
+          "uv": [
+            12,
+            8,
+            8,
+            12
+          ],
+          "texture": "#veil"
+        }
+      }
+    }
+  ]
+}

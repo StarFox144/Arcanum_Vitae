@@ -2553,5 +2553,89 @@
     "sounds": [
       "arcanum:sfx/relic/twist1"
     ]
+  },
+  "abyss.pull": {
+    "subtitle": "subtitles.arcanum.abyss.pull",
+    "sounds": [
+      "arcanum:sfx/abyss/pull1"
+    ]
+  },
+  "abyss.fall": {
+    "subtitle": "subtitles.arcanum.abyss.fall",
+    "sounds": [
+      "arcanum:sfx/abyss/fall1"
+    ]
+  },
+  "abyss.turn": {
+    "subtitle": "subtitles.arcanum.abyss.turn",
+    "sounds": [
+      "arcanum:sfx/abyss/turn1"
+    ]
+  },
+  "abyss.home": {
+    "subtitle": "subtitles.arcanum.abyss.home",
+    "sounds": [
+      "arcanum:sfx/abyss/home1"
+    ]
+  },
+  "abyss.thread": {
+    "subtitle": "subtitles.arcanum.abyss.thread",
+    "sounds": [
+      "arcanum:sfx/abyss/thread1"
+    ]
+  },
+  "abyss.rise": {
+    "subtitle": "subtitles.arcanum.abyss.rise",
+    "sounds": [
+      "arcanum:sfx/abyss/rise1",
+      "arcanum:sfx/abyss/rise2"
+    ]
+  },
+  "abyss.seal_wake": {
+    "subtitle": "subtitles.arcanum.abyss.seal_wake",
+    "sounds": [
+      "arcanum:sfx/abyss/seal_wake1"
+    ]
+  },
+  "abyss.seal_break": {
+    "subtitle": "subtitles.arcanum.abyss.seal_break",
+    "sounds": [
+      "arcanum:sfx/abyss/seal_break1"
+    ]
+  },
+  "abyss.gate_shut": {
+    "subtitle": "subtitles.arcanum.abyss.gate_shut",
+    "sounds": [
+      "arcanum:sfx/abyss/gate_shut1"
+    ]
+  },
+  "abyss.gate_open": {
+    "subtitle": "subtitles.arcanum.abyss.gate_open",
+    "sounds": [
+      "arcanum:sfx/abyss/gate_open1"
+    ]
+  },
+  "abyss.hatch": {
+    "subtitle": "subtitles.arcanum.abyss.hatch",
+    "sounds": [
+      "arcanum:sfx/abyss/hatch1"
+    ]
+  },
+  "abyss.boon": {
+    "subtitle": "subtitles.arcanum.abyss.boon",
+    "sounds": [
+      "arcanum:sfx/abyss/boon1"
+    ]
+  },
+  "abyss.bolt": {
+    "subtitle": "subtitles.arcanum.abyss.bolt",
+    "sounds": [
+      "arcanum:sfx/abyss/bolt1"
+    ]
+  },
+  "abyss.loop": {
+    "sounds": [
+      "arcanum:sfx/abyss/loop1"
+    ]
   }
 }

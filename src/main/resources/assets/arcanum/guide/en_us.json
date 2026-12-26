@@ -1259,6 +1259,43 @@
       ]
     },
     {
+      "id": "abyss",
+      "icon": "arcanum:abyss_well",
+      "title": "The Bottomless Labyrinth",
+      "content": [
+        "A labyrinth without a bottom: every next floor is harder. Descend alone or with friends.",
+        {
+          "items": [
+            "arcanum:abyss_well",
+            "arcanum:abyss_shard",
+            "arcanum:abyss_eye"
+          ]
+        },
+        {
+          "h": "The Descent"
+        },
+        "Craft the **Well of the Abyss** on the Runic Workbench, place it anywhere and stand on it for two seconds. The journal entry opens for a thread of fate.",
+        "Find the rooms with **seals**. Near a seal the doorways close, and you must slay its guards. Break every seal and a **whirl** opens in the hatch room: jump in. The next floor will be ready.",
+        {
+          "h": "Boons and Curses"
+        },
+        "The first and third floor of every five have three altars with **boons**: damage, protection, health, healing, speed, cheaper sigils or extra shards. You may take one, and it works for everyone until the descent ends.",
+        "From the third floor on, floors may carry **curses**, more of them the deeper you go. They are written in red under the floor number and on the bar at the top of the screen.",
+        {
+          "h": "Masters"
+        },
+        "Every fifth floor holds a daughter of the Mother or a voice of the Choir; every tenth, the Threshold Guardian, the Hive Queen or the Mad Mage with its fate tied anew. For the first great master you receive the **Eye of the Abyss**, an amulet that lets you see in the dark.",
+        "Having beaten a master, you may start your next descent right below. Choose the floor by right-clicking the well. For every five floors skipped the Abyss grants a boon at once, up to four.",
+        {
+          "h": "Coming Back"
+        },
+        "Take hold of the golden **thread**: it hangs at the entrance of every floor and beside a fallen master. If you die inside, your things will wait by the well in a loss chest.",
+        {
+          "tip": "Abyss Shards can be turned into threads of fate, a Brood Heart or a Choir Bell. With these you can call the Mother of Slime and the Silent Choir again."
+        }
+      ]
+    },
+    {
       "id": "forbidden",
       "icon": "arcanum:forbidden_scroll",
       "title": "The Forbidden",

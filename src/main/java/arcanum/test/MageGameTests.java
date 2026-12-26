@@ -167,7 +167,7 @@ public final class MageGameTests {
     }
 
     /** Все клетки, куда можно дойти пешком туда и обратно (шаг вверх и вниз — один блок). */
-    private static Set<BlockPos> walk(ServerLevel level, BlockPos from) {
+    static Set<BlockPos> walk(ServerLevel level, BlockPos from) {
         Set<BlockPos> seen = new HashSet<>();
         ArrayDeque<BlockPos> next = new ArrayDeque<>();
         next.add(from);

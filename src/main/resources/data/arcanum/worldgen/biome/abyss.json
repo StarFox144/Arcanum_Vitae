@@ -1,0 +1,30 @@
+{
+  "has_precipitation": false,
+  "temperature": 0.5,
+  "downfall": 0.0,
+  "effects": {
+    "sky_color": 657172,
+    "fog_color": 1314340,
+    "water_color": 3821480,
+    "water_fog_color": 791088,
+    "grass_color": 6191694,
+    "foliage_color": 6191694,
+    "ambient_sound": "arcanum:abyss.loop",
+    "mood_sound": {
+      "sound": "minecraft:ambient.cave",
+      "tick_delay": 6000,
+      "block_search_extent": 8,
+      "offset": 2.0
+    },
+    "music": {
+      "sound": "arcanum:music.underside_ash",
+      "min_delay": 2400,
+      "max_delay": 7200,
+      "replace_current_music": false
+    }
+  },
+  "spawners": {},
+  "spawn_costs": {},
+  "carvers": {},
+  "features": []
+}

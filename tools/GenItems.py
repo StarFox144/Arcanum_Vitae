@@ -2583,6 +2583,62 @@ def weaver_spindle():
     return dict(objs=pendant_chain(cord, bead=0.5, low=2.6) + [O(body, wood, (0, -0.2, 0.6)), O(cop, th, (0, -0.2, 0.6)), O(whorl, gold, (0, -0.2, 0.6)), O(sphere(0.85), gold, (0, 3.7, 0.7))], size=15.6)
 
 
+# ---------- Бездонный лабиринт (п. 4.145) ----------
+
+ABYSS = (0x120A24, 0x2E1C58, 0x563A9C, 0x8A66DC, 0xC0A4FF, 0xF6F0FF)
+
+
+@icon("abyss_shard", shiny=True)
+def abyss_shard():
+    """Осколок Бездны: тёмный скол с проваленной серединой, в провале светится завиток воронки."""
+    m = Mat(ABYSS, spec=0.8, gloss=12, trans=0.35, amb=0.18)
+    lit = Mat((0x5A34C0, 0x8A5CF0, 0xB48CFF, 0xDCC8FF, 0xFFFFFF, 0xFFFFFF), glow=0.75)
+    body = roof(poly2([(-1.4, -6.6), (2.2, -5.0), (4.6, -1.0), (3.6, 2.6), (1.2, 6.8), (-1.8, 5.2), (-4.4, 1.2), (-3.8, -3.2)]), 0.7)
+    curl = [(0.35 * (0.6 + 0.42 * i) * math.cos(0.62 * i), 0.42 * (0.6 + 0.42 * i) * math.sin(0.62 * i), 0) for i in range(15)]
+    chip = roof(poly2([(3.6, -6.4), (6.0, -5.0), (4.8, -3.0)]), 0.7)
+    return dict(objs=[O(cut(body, at(ell(2.7, 3.2, 1.7), (0, 0, 2.9))), m, (0, 0, 0), (0, 0, -16)), O(tube(curl, 0.5, 0.28), lit, (0.1, -0.1, 1.9), (0, 0, -16)), O(chip, m, (0.2, 0, 0.8))])
+
+
+@icon("abyss_eye", shiny=True)
+def abyss_eye():
+    """Око Бездны: на тёмной цепи камень-воронка в золотых веках; зрачка нет — завиток уходит в черноту."""
+    chain, gold = Mat((0x1A1626, 0x3A3450, 0x5E567C, 0x8A82AA, 0xBCB4D8, 0xF0ECFF), metal=True, spec=0.5), Mat(GOLD, metal=True, spec=0.65)
+
+    def fn(q, v, n):
+        r, a = np.hypot(q[:, 0], q[:, 1]) + 1e-6, np.arctan2(q[:, 1], q[:, 0])
+        arm = 0.5 + 0.5 * np.cos(3 * a + 3.4 * np.log(r))
+        return np.where(r < 0.75, 0.05, 0.22 + 0.62 * arm * np.clip((3.3 - r) / 1.2, 0.25, 1))
+    gem = Mat((0x0A0616, 0x2C1A5E, 0x5E3AB4, 0x9A70F4, 0xD0B8FF, 0xFFFFFF), spec=0.8, gloss=20, glow=0.3, fn=fn)
+    lid = lambda s: puff(poly2([(-5.2, s * 0.2), (-3.4, s * 2.8), (0, s * 4.3), (3.4, s * 2.8), (5.2, s * 0.2), (3.3, s * 1.5), (0, s * 2.7), (-3.3, s * 1.5)]), 0.9, 0.9)
+    drop = lathe([(-1.7, 0.1), (-0.9, 0.8), (0.2, 0.7), (1.3, 0.1)], 0.7)
+    return dict(objs=pendant_chain(chain, bead=0.8, low=2.4) + [O(sphere(3.3), gem, (0, -2.4, 0)), O(lid(1), gold, (0, -2.4, 1.9)), O(lid(-1), gold, (0, -2.4, 1.9)), O(sphere(0.8), gold, (0, 2.3, 1.2)),
+                O(drop, Mat(ABYSS, spec=0.8, glow=0.2), (0, -7.4, 1.6))], size=15.6)
+
+
+BOONS = {"might": ("fist", (0x5A1808, 0xA83A12, 0xE87024, 0xFFA850, 0xFFDCA0, 0xFFFFF0)), "skin": ("shield", (0x262C38, 0x4C5668, 0x78869C, 0xA8B6CA, 0xD8E2F0, 0xFFFFFF)),
+         "vigor": ("heart", (0x4A0612, 0x9A1428, 0xDC2E44, 0xFF6474, 0xFFB0B4, 0xFFFFFF)), "spring": ("leafy", (0x0E3A20, 0x1E7A40, 0x3CB860, 0x7CE88A, 0xC8FFC8, 0xFFFFFF)),
+         "thirst": ("drops", (0x3A0410, 0x7E0C20, 0xBC1C34, 0xEC4A5C, 0xFF9AA0, 0xFFF0F0)), "haste": ("feather", (0x1C4A4A, 0x3A8C88, 0x6CC8BC, 0xA8F0DC, 0xE0FFF4, 0xFFFFFF)),
+         "thrift": ("flask", (0x0C2C5A, 0x1C5CA8, 0x3C96E0, 0x7CC8FF, 0xC8ECFF, 0xFFFFFF)), "greed": ("shards", (0x5A3E08, 0xA87414, 0xE4AE2C, 0xFFDC5E, 0xFFF4B4, 0xFFFFFF))}
+
+
+@icon(*[f"abyss_boon_{k}" for k in BOONS])
+def boon(name):
+    """Дары Бездны: знак целиком из светящегося камня своего цвета — его видно через всю комнату."""
+    kind, pal = BOONS[name[len("abyss_boon_"):]]
+    m = Mat(pal, spec=0.7, gloss=12, trans=0.35, glow=0.22, amb=0.24)
+    if kind == "heart":
+        f = union(melt(1.6, at(ell(2.5, 2.7, 1.9), (-1.75, 1.5, 0), (0, 0, 28)), at(ell(2.5, 2.7, 1.9), (1.75, 1.5, 0), (0, 0, -28)), at(lathe([(-4.4, 0.1), (-3.0, 1.3), (-1.0, 2.9), (1.0, 2.8)], 0.7), (0, -0.3, 0))))
+    elif kind == "drops":
+        f = union(at(sym_drop(), (-1.0, 0.4, 0)), at(sym_drop(), (3.4, -2.6, 0.6), s=0.48))
+    elif kind == "flask":
+        f = union(lathe([(-4.6, 1.8), (-4.2, 3.3), (-2.8, 3.9), (-0.8, 3.2), (0.9, 1.2), (3.0, 1.1), (3.3, 1.8), (4.2, 1.8)], 0.55), at(sphere(1.1), (0, 5.0, 0)))
+    elif kind == "shards":
+        f = union(*[at(roof(poly2([(-1.3, -4.0), (1.2, -4.2), (1.7, 0.6), (0.1, 4.6), (-1.6, 1.0)]), 0.8), (x, y, z), (0, 0, a), s=s) for x, y, z, a, s in ((0.4, 0.9, 0.6, -14, 1.25), (-4.3, -3.2, 0, 34, 0.55), (4.6, -4.0, 0.2, -52, 0.5))])
+    else:
+        f = {"fist": sym_fist, "shield": sym_shield, "leafy": sym_leafy, "feather": sym_feather}[kind]()
+    return dict(objs=[O(f, m)], size=14.4)
+
+
 def write(names=None):
     """Пишет значки в textures/item. Возвращает имена для манифеста."""
     names = list(names or ICONS)

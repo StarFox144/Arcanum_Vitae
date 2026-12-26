@@ -1,0 +1,24 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:underside/abyss",
+  "ether": 15,
+  "crystals": {
+    "arcanum:larva": 2
+  },
+  "pattern": [
+    " S ",
+    "SXS",
+    " S "
+  ],
+  "key": {
+    "S": {
+      "item": "arcanum:abyss_shard"
+    },
+    "X": {
+      "item": "minecraft:slime_block"
+    }
+  },
+  "result": {
+    "id": "arcanum:brood_heart"
+  }
+}

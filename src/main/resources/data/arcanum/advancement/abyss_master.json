@@ -1,0 +1,23 @@
+{
+  "parent": "arcanum:abyss_seal",
+  "display": {
+    "icon": {
+      "id": "arcanum:hush_echo"
+    },
+    "title": {
+      "translate": "advancements.arcanum.abyss_master.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.abyss_master.description"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "rewards": {
+    "experience": 50
+  }
+}

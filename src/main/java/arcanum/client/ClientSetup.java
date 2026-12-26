@@ -298,6 +298,8 @@ public final class ClientSetup {
         event.registerBlockEntityRenderer(Reg.THREAD_REEL_BE.get(), ctx -> new ThreadReelRenderer());
         event.registerBlockEntityRenderer(Reg.PEDESTAL_BE.get(), PedestalRenderer::new);
         event.registerBlockEntityRenderer(Reg.LOCK_PEDESTAL_BE.get(), LockPedestalRenderer::new);
+        event.registerBlockEntityRenderer(Reg.ABYSS_WELL_BE.get(), ctx -> new AbyssMarks.Renderer<>(AbyssMarks::well, AbyssMarks::wellTick));
+        event.registerBlockEntityRenderer(Reg.ABYSS_MARK_BE.get(), ctx -> new AbyssMarks.Renderer<>(AbyssMarks::mark, AbyssMarks::markTick));
     }
 
     @SubscribeEvent
