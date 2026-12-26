@@ -9551,6 +9551,8 @@ def mobs():
     ether_furnace()
     assembly_stand()
     ore_caller()
+    if (RES / "textures/block/living_soil_0.png").exists():   # почву рисует GenGarden
+        rune_reaper()
     thread_reel()
     scale(1)
     hive_blocks()
@@ -15262,6 +15264,110 @@ def ore_caller():
     wall = block_brush(course_tile(MILL_STONE, 23, 8, 8, 3, 1))
     machine_model("ore_caller", ore_caller_parts(), mossy=mossy(wall, 1.0, 83, 4.0), men=mossy(block_brush(stone_tile(MILL_STONE, 91, 3, 30), 0.12), 11.0, 87), deep=layered(block_brush(stone_tile(KILN_DARK, 1)), body_brush(deep)),
                   core=layered(block_brush(stone_tile(STEEL, 1)), body_brush(core), shine))
+
+
+# ---------- п. 4.143: Рунный жнец ----------
+# серп сверху, пиксель на пиксель: S — лезвие, b — латунная втулка, w — рукоять; остриё смотрит по ходу полёта
+SICKLE = ("....SSSS...",
+          "..SSSSSSS..",
+          ".SSSS..SSS.",
+          "SSSS.....S.",
+          "SSS........",
+          "SSS........",
+          "SSSS.......",
+          ".SSS.......",
+          "..bbb......",
+          "...bwb.....",
+          "....www....",
+          ".....www...",
+          "......ww...")
+
+
+def sickle(i):
+    """Летающий серп: лежит плашмя, поворачивает его рендерер вокруг середины рисунка."""
+    cz, boxes = MACHINE_CZ, []
+    for z, row in enumerate(SICKLE):
+        x = 0
+        while x < len(row):
+            c = row[x]
+            n = x
+            while n < len(row) and row[n] == c:
+                n += 1
+            if c != ".":
+                t = {"S": 0.5, "b": 1.0, "w": 0.75}[c]
+                boxes.append(gbox((x - 5.5, 38 - t, cz + z - 6.5), (n - 5.5, 38 + t, cz + z - 5.5), {"S": "steel", "b": "brass", "w": "timber"}[c]))
+            x = n
+    return GP(f"p_sickle_{i}", (0, 38, cz), children=[GP(f"sickle_{i}", (0, 38, cz), boxes, floating=True)])
+
+
+def sheaf(name, x, z, a):
+    """Сноп: перехвачен латунным поясом, колосья наверху расходятся ступенями."""
+    ears = [gbox((x + dx - 1, 19, z + dz - 1), (x + dx + 1, 19 + h, z + dz + 1), "ear") for dx, dz, h in ((0, 0, 5), (2.5, 1, 3.4), (-2.4, 1.4, 4), (1, -2.6, 3.7), (-1.6, -2.2, 3), (3.4, -1.6, 2.4), (-3.6, -0.6, 2.6))]
+    return GP(name, (x, 5, z), post(x, z, 4, 5, 11, "straw") + post(x, z, 3, 11, 14, "straw") + post(x, z, 4, 11.8, 13.2, "brass") + post(x, z, 4, 14, 17, "straw") + post(x, z, 5, 17, 19.02, "straw") + ears, rot=(0, a, 0))
+
+
+def rune_reaper_parts():
+    """Рунный жнец: восьмигранная клумба из живой почвы в мраморном бортике, в середине мачта с латунным навершием и бутоном
+    эссенции; вокруг него кружат три серпа. Сзади два снопа, спереди плетёный лоток, справа ящик с семенами."""
+    cz = MACHINE_CZ
+    base = GP("p_base", (0, 0, cz), oct_fill(19, 11, 0.02, 5, "soil"), children=oct_ring("plinth", 23, 14, 0, 4, 5, "bricks") + oct_ring("rim", 22, 14, 3.9, 7, 4, "marble"))
+    mast = GP("p_mast", (0, 5, cz), post(0, cz, 6, 4.5, 7, "marble") + post(0, cz, 4, 7, 27, "pillar") + post(0, cz, 5, 27, 29, "marble") + post(0, cz, 3, 29, 31, "brass"))
+    # навершие: бутон в четырёх латунных чашелистиках, те отогнуты наружу
+    sepals = []
+    for i in range(4):
+        a = 90 * i + 45
+        t = math.radians(a)
+        px, pz = 3 * math.sin(t), cz - 3 * math.cos(t)
+        tip = GP(f"sepal_tip_{i}", (px, 36, pz - 0.5), [gbox((px - 1.5, 36, pz - 1), (px + 1.5, 40, pz), "brass")], rot=(-22, 0, 0))
+        sepals.append(GP(f"sepal_{i}", (px, 31, pz), [gbox((px - 2.5, 31, pz - 1), (px + 2.5, 36, pz), "brass")], children=[tip], rot=(24, -a, 0)))
+    gem = GP("crystal", (0, 35, cz), [b for r, y0, y1 in ((2, 31, 33), (3, 33, 36), (4, 36, 40), (3, 40, 43), (2, 43, 45)) for b in post(0, cz, r, y0, y1 + 0.02, "core")] + [gbox((-1, 45, cz - 1), (1, 46.5, cz + 1), "core")], floating=True)
+    head = GP("p_head", (0, 31, cz), children=sepals + [gem])
+    # грядка вокруг мачты: ростки разной высоты, качаются сами (кости sprig_*)
+    sprigs = []
+    for i, (a, r, h) in enumerate(((60, 13, 5), (110, 12, 7), (152, 14, 4), (208, 14, 6), (250, 12, 5), (300, 13, 7))):
+        t = math.radians(a)
+        px, pz = r * math.sin(t), cz - r * math.cos(t)
+        sprigs.append(GP(f"sprig_{i}", (px, 5, pz), [gbox((px - 0.5, 5, pz - 0.5), (px + 0.5, 5 + h, pz + 0.5), "stalk"), gbox((px - 2, 5 + h * 0.4, pz - 0.5), (px - 0.5, 5 + h * 0.4 + 1, pz + 0.5), "stalk"), gbox((px + 0.5, 5 + h * 0.62, pz - 0.5), (px + 2, 5 + h * 0.62 + 1, pz + 0.5), "stalk"),
+                                                     gbox((px - 1, 5 + h, pz - 1), (px + 1, 7 + h, pz + 1), "bud")], rot=(0, -a, 0)))
+    bed = GP("p_bed", (0, 5, cz), children=sprigs)
+    slide = GP("slide", (0, 8, -2), [gbox((-5, 7, -8), (5, 8, 4), "wicker"), gbox((-6, 7, -8), (-5, 11, 4), "wicker"), gbox((5, 7, -8), (6, 11, 4), "wicker"), gbox((-6, 7, -9), (6, 10, -8), "wicker")], rot=(-13, 0, 0))
+    tray = GP("p_tray", (0, 4, -3), [gbox((-5, 0.1, -8), (5, 5, -1), "bricks"), gbox((-4, 5, -6), (4, 7, 1), "marble")], children=[slide])
+    sx, sz = 19, -3   # ящик с семенами: дощатый короб на мраморной ножке, внутри земля
+    seeds = GP("p_seeds", (sx, 0, sz), post(sx, sz, 4, 0, 2, "marble") + post(sx, sz, 3, 2, 6, "pillar") + [gbox((sx - 5, 6, sz - 4), (sx + 5, 11, sz + 4), "planks"), gbox((sx - 4, 5, sz - 5), (sx + 4, 11, sz + 5), "planks"),
+                                                                                                             gbox((sx - 4, 10, sz - 3), (sx + 4, 11.03, sz + 3), "soil")] + [gbox((sx - 5.03, 8, sz - 4.03), (sx + 5.03, 9, sz + 4.03), "brass")])
+    return [GP("root", (0, 0, 0), children=[base, mast, head, bed, tray, seeds, sheaf("p_sheaf_0", -11, 28, 20), sheaf("p_sheaf_1", 11, 29, -25), essence_orb()] + [sickle(i) for i in range(3)])]
+
+
+def rune_reaper():
+    log = block_tile("stripped_silverwood_log")
+    warm = np.array([0.80, 0.62, 0.50])
+    timber = {"*": log * warm, "up": np.transpose(log, (1, 0, 2)) * warm, "down": np.transpose(log, (1, 0, 2)) * warm}
+    f = _waves(143, 2.6)
+
+    def straw(X, Y, Z, rgb):   # солома: стебли разной длины в четырёх тонах, без ровных полос
+        v = np.clip(np.round(1.6 + 1.3 * f(np.floor(X) * 2.1, np.floor(Y) * 0.35, np.floor(Z) * 2.1)), 0, 3).astype(int)
+        return np.array([rgba(c)[:3] for c in (0x9A7428, 0xBE9438, 0xD8B050, 0xEED07A)], dtype=float)[v]
+
+    def ear(X, Y, Z, rgb):   # колос: зёрна вразбежку, верх светлее
+        v = np.clip((np.floor(X) + 2 * np.floor(Y) + np.floor(Z)).astype(int) % 3 + (Y > 21.5), 0, 3)
+        return np.array([rgba(c)[:3] for c in (0xB88A30, 0xD8AC46, 0xEAC864, 0xF8E08C)], dtype=float)[v]
+
+    def wicker(X, Y, Z, rgb):   # плетёнка: прутья идут внахлёст, тон меняется через два пикселя со сдвигом
+        v = (np.floor((np.floor(X) + np.floor(Z)) / 2) + np.floor(Y)).astype(int) % 2 + (f(X, Y, Z) > 0.4)
+        return np.array([rgba(c)[:3] for c in (0x7E5A32, 0x9C7444, 0xB48C58)], dtype=float)[np.clip(v, 0, 2)]
+
+    def core(X, Y, Z, rgb):
+        k = 0.8 + 0.1 * np.clip(np.round(1.3 * f(np.floor(X), np.floor(Y) * 0.5, np.floor(Z))), -1, 2) + 0.07 * (Y > 41)
+        return np.array([246.0, 252.0, 242.0]) * np.clip(k, 0, 1)[..., None]
+
+    def shine(face, t, g, x, y, w, h, rnd):
+        for j in range(h):
+            for i in range(w):
+                g.put(x + i, y + j, 0xFFFFFF)
+    plain = block_brush(stone_tile(STEEL, 1))
+    machine_model("rune_reaper", rune_reaper_parts(), timber=block_brush(timber, 0.14), planks=block_brush(block_tile("silverwood_planks"), 0.1), soil=block_brush(block_tile("living_soil_0")), steel=block_brush(stone_tile(STEEL, 3, 3, 6), 0.2),
+                  straw=layered(plain, body_brush(straw)), ear=layered(plain, body_brush(ear)), wicker=layered(plain, body_brush(wicker)), core=layered(plain, body_brush(core), shine),
+                  stalk=block_brush(stone_tile([0x2A5A30, 0x3A7A3E, 0x54984E, 0x6CB45E], 5)), bud=block_brush(stone_tile([0xC8E8A0, 0xE0F8B8, 0xF4FFD8], 9)))
 
 
 def scale(k):

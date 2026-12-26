@@ -1,0 +1,35 @@
+{
+  "tab": "arcanum:alchemy",
+  "position": [
+    9,
+    -2
+  ],
+  "icon": {
+    "item": "arcanum:living_soil"
+  },
+  "parents": [
+    "arcanum:alchemy/fertilizer"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "scan",
+          "target": "minecraft:farmland"
+        },
+        {
+          "type": "item",
+          "item": "arcanum:alchemical_fertilizer",
+          "amount": 1
+        }
+      ],
+      "pages": [
+        "arcanum:alchemy/living_soil/1",
+        {
+          "recipe": "arcanum:runic/living_soil"
+        },
+        "arcanum:alchemy/living_soil/2"
+      ]
+    }
+  ]
+}

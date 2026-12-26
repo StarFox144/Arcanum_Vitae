@@ -1,0 +1,19 @@
+{
+  "parent": "arcanum:crucible",
+  "display": {
+    "icon": {
+      "id": "arcanum:essence_seed"
+    },
+    "title": {
+      "translate": "advancements.arcanum.first_bloom.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.first_bloom.description"
+    }
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

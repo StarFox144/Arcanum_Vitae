@@ -149,7 +149,7 @@ public class GuideScreen extends Screen {
     private void layoutChapter(GuideBook.Chapter c) {
         Page p = new Page("", false);
         pages.add(p);
-        List<FormattedCharSequence> title = font.split(GuideBook.heading(c.title()), TW - 22);
+        List<FormattedCharSequence> title = font.split(GuideBook.heading(c.title()), TW - 34);
         int hh = Math.max(18, title.size() * 10) + 8;
         p.elems.add(new Placed(TOP, hh, new Head(c.icon(), title)));
         int y = TOP + hh + 4;

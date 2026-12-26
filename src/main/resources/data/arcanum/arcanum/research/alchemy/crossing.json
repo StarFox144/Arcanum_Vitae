@@ -1,0 +1,32 @@
+{
+  "tab": "arcanum:alchemy",
+  "position": [
+    11,
+    -2
+  ],
+  "icon": {
+    "item": "minecraft:brush"
+  },
+  "parents": [
+    "arcanum:alchemy/living_soil"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "scan",
+          "target": "arcanum:essence_flower"
+        },
+        {
+          "type": "scan",
+          "target": "minecraft:bee"
+        }
+      ],
+      "pages": [
+        "arcanum:alchemy/crossing/1",
+        "arcanum:alchemy/crossing/2",
+        "arcanum:alchemy/crossing/3"
+      ]
+    }
+  ]
+}

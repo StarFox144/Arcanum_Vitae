@@ -3659,6 +3659,87 @@ def s_caller_done(rng):
                       (glass(f, 1.5, rng, 0.9), 0.36, 0.22), (glass(f * 1.5, 1.2, rng, 0.7), 0.44, 0.1)), 0.65, 0.25, room=1.2)
 
 
+# --- Магический сад и Рунный жнец (п. 4.143) ---
+
+@sfx("block.essence_flower.bloom", 3)
+def s_flower_bloom(rng):
+    """Бутон раскрывается: лепестки мягко расходятся один за другим, в чашечке отзывается тёплый колокольчик."""
+    f = float(rng.choice((392.0, 440.0, 493.9)))
+    parts = [(breath_noise(0.5, rng, 400, 1700, [(0, 0), (0.3, 1), (1, 0)]), 0, 0.2)]
+    for i, k in enumerate((1, 1.25, 1.5)):
+        parts.append((glass(f * k, 1.1 - 0.15 * i, rng, 0.7), 0.12 + 0.11 * i, 0.26 - 0.06 * i))
+    return finish(mix(*parts), 0.5, 0.25, room=1.0)
+
+
+@sfx("block.essence_flower.sprout", 3)
+def s_flower_sprout(rng):
+    """Росток пробивает почву: земля чуть вздулась, стебель вытянулся вверх."""
+    f = float(rng.choice((329.6, 370.0, 415.3)))
+    stem = tone_sweep(0.32, f * 0.6, f * 1.1) * curve(int(0.32 * SR), [(0, 0), (0.4, 1), (1, 0)])
+    return finish(mix((thud(0.18, 150, 80), 0, 0.7), (crackle(0.25, rng, 7, 220, 900, 0.25), 0.02, 0.3), (stem, 0.1, 0.2), (glass(f * 1.5, 0.9, rng, 0.6), 0.32, 0.18)), 0.5, 0.2, room=0.8)
+
+
+@sfx("block.essence_flower.brush", 3)
+def s_flower_brush(rng):
+    """Кисть проходит по лепесткам: два мягких мазка и еле слышная россыпь пыльцы."""
+    parts = [(breath_noise(0.2, rng, 600, 2200, [(0, 0), (0.4, 1), (1, 0)]), 0, 0.5), (breath_noise(0.24, rng, 500, 1900, [(0, 0), (0.4, 1), (1, 0)]), 0.2, 0.45)]
+    for i in range(3):
+        parts.append((glass(float(rng.uniform(700, 1050)), 0.4, rng, 0.35), 0.18 + 0.1 * i, 0.08))
+    return finish(mix(*parts), 0.38, 0.15, room=0.6)
+
+
+@sfx("block.essence_flower.harvest", 3)
+def s_flower_harvest(rng):
+    """Кристаллы сняты: стебель щёлкнул, грани коротко звякнули друг о друга."""
+    f = float(rng.choice((523.3, 587.3, 659.3)))
+    return finish(mix((thud(0.1, 260, 140), 0, 0.6), (breath_noise(0.22, rng, 500, 2000, [(0, 0), (0.2, 1), (1, 0)]), 0, 0.3),
+                      (glass(f, 0.8, rng, 0.5), 0.04, 0.26), (glass(f * 1.33, 0.7, rng, 0.45), 0.11, 0.18)), 0.5, 0.2, room=0.7)
+
+
+@sfx("block.greenhouse_sun.light")
+def s_sun_light(rng):
+    """Солнце теплицы разгорается: тёплый вдох и мажорный аккорд, как рассвет сквозь стекло."""
+    warm = tone_sweep(1.8, 98, 147) * curve(int(1.8 * SR), [(0, 0), (0.5, 1), (1, 0)])
+    parts = [(warm, 0, 0.4), (breath_noise(1.4, rng, 200, 1200, [(0, 0), (0.6, 1), (1, 0)]), 0, 0.2)]
+    for i, f in enumerate((294.0, 370.0, 440.0, 587.3)):
+        parts.append((glass(f, 1.9 - 0.2 * i, rng, 1.0), 0.35 + 0.16 * i, 0.3 - 0.05 * i))
+    return finish(mix(*parts), 0.6, 0.35, room=1.4)
+
+
+@sfx("block.greenhouse_sun.fade")
+def s_sun_fade(rng):
+    """Тепло ушло: гул сползает вниз, две ноты гаснут."""
+    low = tone_sweep(1.1, 147, 82) * curve(int(1.1 * SR), [(0, 0), (0.15, 1), (1, 0)])
+    return finish(mix((low, 0, 0.5), (breath_noise(0.9, rng, 180, 900, [(0, 0), (0.1, 1), (1, 0)]), 0, 0.2), (glass(440.0, 1.0, rng, 0.7), 0.05, 0.2), (glass(330.0, 1.2, rng, 0.8), 0.25, 0.2)), 0.5, 0.25, room=1.1)
+
+
+@sfx("block.reaper.hum", 3)
+def s_reaper_hum(rng):
+    """Серпы кружат у бутона: воздух дышит под лезвиями, в мачте тихо поёт дерево."""
+    d = 2.4
+    t = tl(d)
+    f = float(rng.choice((110.0, 123.5, 130.8)))
+    env = [(0, 0), (0.3, 1), (0.7, 0.9), (1, 0)]
+    wood = (np.sin(2 * np.pi * f * t) + 0.35 * np.sin(2 * np.pi * f * 2 * t)) * (0.75 + 0.25 * np.sin(2 * np.pi * 1.3 * t + rng.uniform(0, 6))) * curve(int(d * SR), env)
+    parts = [(wood, 0, 0.3)]
+    for i in range(3):
+        parts.append((whoosh(0.7, rng, 260, 900, 0.8, ((0, 0), (0.5, 1), (1, 0))), 0.1 + 0.68 * i, 0.22))
+    return finish(mix(*parts), 0.4, 0.2, room=1.0)
+
+
+@sfx("block.reaper.cut", 3)
+def s_reaper_cut(rng):
+    """Серп срезает стебель: короткий мах, сочный щелчок, шорох листьев."""
+    sw = whoosh(0.28, rng, 420, 1500, 0.8, ((0, 0), (0.6, 1), (1, 0)))
+    return finish(mix((sw, 0, 0.55), (thud(0.08, 300, 150), 0.17, 0.6), (breath_noise(0.3, rng, 450, 1900, [(0, 0), (0.15, 1), (1, 0)]), 0.18, 0.35), (glass(float(rng.choice((587.3, 659.3))), 0.5, rng, 0.4), 0.18, 0.08)), 0.5, 0.12, room=0.6)
+
+
+@sfx("block.reaper.sow", 3)
+def s_reaper_sow(rng):
+    """Семя в землю: острие входит в почву, земля осыпается следом."""
+    return finish(mix((thud(0.16, 170, 85), 0, 0.8), (crackle(0.22, rng, 6, 200, 900, 0.25), 0.05, 0.35), (breath_noise(0.2, rng, 300, 1200, [(0, 0), (0.2, 1), (1, 0)]), 0.04, 0.25)), 0.45, 0.1, room=0.5)
+
+
 # --- Башня мага, странствующий арканист, живой том (п. 4.123) ---
 
 @sfx("block.tower_heart.wake")
@@ -4784,6 +4865,15 @@ SUBTITLES = {
     "block.reel.link": ("Нить натянута", "Thread is stretched"),
     "block.caller.hum": ("Рудный зов гудит в породе", "Ore caller hums into the rock"),
     "block.caller.done": ("Глыба руды вышла наверх", "Ore boulder rises"),
+    "block.essence_flower.bloom": ("Эссенцвет раскрывается", "Essence flower blooms"),
+    "block.essence_flower.sprout": ("Росток пробивается", "Sprout breaks the soil"),
+    "block.essence_flower.brush": ("Кисть берёт пыльцу", "Brush takes pollen"),
+    "block.essence_flower.harvest": ("Кристаллы сняты с цветка", "Crystals picked from a flower"),
+    "block.greenhouse_sun.light": ("Солнце теплицы разгорается", "Greenhouse sun kindles"),
+    "block.greenhouse_sun.fade": ("Солнце теплицы гаснет", "Greenhouse sun fades"),
+    "block.reaper.hum": ("Серпы жнеца кружат", "Reaper's sickles circle"),
+    "block.reaper.cut": ("Серп срезает стебель", "Sickle cuts a stem"),
+    "block.reaper.sow": ("Семя ложится в землю", "Seed goes into the soil"),
     "block.gate.raise": ("Арка собирается по камню", "Gate stones rise"),
     "block.gate.stone": ("Камень встаёт на место", "Stone settles"),
     "block.gate.rune": ("Руна загорается", "Rune lights up"),

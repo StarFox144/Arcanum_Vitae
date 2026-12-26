@@ -10,7 +10,9 @@ import arcanum.machine.MachineKind;
 import arcanum.machine.logic.ArmMath;
 import arcanum.machine.logic.BuildPlan;
 import arcanum.machine.OreCallerBlockEntity;
+import arcanum.machine.ReaperBlockEntity;
 import arcanum.machine.logic.MachineMath;
+import arcanum.machine.logic.ReaperMath;
 import arcanum.machine.logic.RigMath;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -46,7 +48,8 @@ public class MachineRenderer extends GeoBlockRenderer<MachineBlockEntity> {
             MachineKind.MILLSTONES, List.of("p_base", "p_basin", "p_column", "p_rotor", "p_chalice", "stand"),
             MachineKind.FURNACE, List.of("p_base", "p_mouth", "p_course_0", "p_course_1", "p_course_2", "p_course_3", "p_course_4", "p_course_5", "p_neck", "p_crown", "p_bellows", "stand"),
             MachineKind.ASSEMBLY, List.of("p_base", "p_table", "p_tray", "p_posts", "p_spool", "p_arms", "p_lectern", "stand"),
-            MachineKind.CALLER, List.of("p_base", "p_well", "p_tray", "p_menhir_0", "p_menhir_1", "p_menhir_2", "p_sample", "stand", "p_bob"));
+            MachineKind.CALLER, List.of("p_base", "p_well", "p_tray", "p_menhir_0", "p_menhir_1", "p_menhir_2", "p_sample", "stand", "p_bob"),
+            MachineKind.REAPER, List.of("p_base", "p_mast", "p_bed", "p_tray", "p_seeds", "p_sheaf_0", "p_sheaf_1", "p_head", "stand", "p_sickle_0", "p_sickle_1", "p_sickle_2"));
     /** Каток катится по кругу радиуса 11, сам он радиуса 9. */
     private static final float ROLL = 11f / 9f;
     /** Плечи рук стана: x (по обе стороны), высота, глубина — как в GenArt. */
@@ -63,7 +66,8 @@ public class MachineRenderer extends GeoBlockRenderer<MachineBlockEntity> {
     }
 
     private static final class Model extends GeoModel<MachineBlockEntity> {
-        private static final Map<MachineKind, ResourceLocation[]> FILES = Map.of(MachineKind.MILLSTONES, files(MachineKind.MILLSTONES), MachineKind.FURNACE, files(MachineKind.FURNACE), MachineKind.ASSEMBLY, files(MachineKind.ASSEMBLY), MachineKind.CALLER, files(MachineKind.CALLER));
+        private static final Map<MachineKind, ResourceLocation[]> FILES = Map.of(MachineKind.MILLSTONES, files(MachineKind.MILLSTONES), MachineKind.FURNACE, files(MachineKind.FURNACE), MachineKind.ASSEMBLY, files(MachineKind.ASSEMBLY), MachineKind.CALLER, files(MachineKind.CALLER),
+                MachineKind.REAPER, files(MachineKind.REAPER));
 
         private static ResourceLocation[] files(MachineKind k) {
             return new ResourceLocation[]{ArcanumMod.rl("geo/entity/" + k.id + ".geo.json"), ArcanumMod.rl("textures/entity/" + k.id + ".png"), ArcanumMod.rl("animations/entity/" + k.id + ".animation.json")};
@@ -120,6 +124,7 @@ public class MachineRenderer extends GeoBlockRenderer<MachineBlockEntity> {
         if (be.bornAge(partial) >= MachineMath.ASSEMBLE) {
             if (be instanceof AssemblyStandBlockEntity stand) bench(stand, f, light);
             else if (be instanceof OreCallerBlockEntity well) well(well, f, light);
+            else if (be instanceof ReaperBlockEntity reaper) garden(reaper, f, light);
             else items(be, f, light);
             if (be.kind() == MachineKind.FURNACE) fire(be, f);
             else if (be.kind() == MachineKind.MILLSTONES) mill(be, f);
@@ -262,6 +267,7 @@ public class MachineRenderer extends GeoBlockRenderer<MachineBlockEntity> {
             default -> {
                 if (be.kind() == MachineKind.ASSEMBLY) arm(bone, name);
                 if (be.kind() == MachineKind.CALLER) stones(be, bone, name);
+                if (be instanceof ReaperBlockEntity reaper) field(reaper, bone, name);
                 if (name.startsWith("flame_")) { // языки пламени: у каждого свой ритм, мехи раздувают их выше
                     int i = name.charAt(6) - '0';
                     float k = Mth.clamp(power * 1.5f, 0, 1), t = time(be);
@@ -300,6 +306,56 @@ public class MachineRenderer extends GeoBlockRenderer<MachineBlockEntity> {
             }
         }
         super.renderRecursively(pose, be, bone, type, buffers, buffer, reRender, partialTick, light, overlay, colour);
+    }
+
+    // ---------- жнец ----------
+
+    /** Где серп i и куда повёрнут: {x, y, z в px модели, поворот в радианах}. */
+    static float[] sickle(ReaperBlockEntity be, int i, float t, float partial) {
+        float[] h = ReaperMath.home(i, t);
+        float k = be.working() && be.turn() == i && be.target() != null ? be.done(partial) : 0, r = ReaperMath.reach(k);
+        h[3] = -h[3];
+        if (r <= 0) return h;
+        double[] to = be.aim();
+        float s = ReaperMath.sweep(k), wide = 7 * Mth.sin(Mth.PI * s), a = s * Mth.TWO_PI * 1.25f + i;
+        h[0] = Mth.lerp(r, h[0], (float) to[0]) + wide * Mth.cos(a);
+        h[1] = Mth.lerp(r, h[1], (float) to[1]) + 13 * ReaperMath.arc(k);
+        h[2] = Mth.lerp(r, h[2], (float) to[2]) + wide * Mth.sin(a);
+        h[3] += k * 16;
+        return h;
+    }
+
+    private void field(ReaperBlockEntity be, GeoBone bone, String name) {
+        float t = time(be);
+        if (name.startsWith("sprig_")) { // ростки качаются, каждый в свой срок
+            int i = name.charAt(6) - '0';
+            bone.setRotX(0.10f * Mth.sin(t * 0.045f + i * 1.7f));
+            bone.setRotZ(0.07f * Mth.sin(t * 0.031f + i * 2.3f));
+        } else if (name.startsWith("sepal_tip_")) bone.setRotX(bone.getInitialSnapshot().getRotX() - 0.10f * power * (0.5f + 0.5f * Mth.sin(t * 0.09f)));
+        else if (name.startsWith("sickle_")) {
+            float[] p = sickle(be, name.charAt(7) - '0', t, partial);
+            bone.setPosX(p[0]);
+            bone.setPosY(p[1] - 38);
+            bone.setPosZ(p[2] - 16);
+            bone.setRotY(p[3]);
+            bone.setRotX(0.12f * Mth.sin(t * 0.05f + p[3]));
+        }
+    }
+
+    /** Свет бутона, круг на поле под серпом, семена в ящике и урожай на лотке. */
+    private void garden(ReaperBlockEntity be, DeviceFx.F f, int light) {
+        int c = be.kind().color;
+        float t = time(be), p = Math.min(1, power * 1.6f);
+        if (p > 0.02f) f.halo(c, 0.16f * p, 8, 39, 24, 13);
+        if (be.working() && be.target() != null) {
+            float k = be.done(partial), s = ReaperMath.sweep(k);
+            double[] to = be.aim();
+            if (s > 0 && s < 1) f.ripple(c, 0.55f * Mth.sin(Mth.PI * s), 8 - (float) to[0], (float) to[1] - 5.4f, 8 + (float) to[2], 5 + 5 * s);
+        }
+        item(be, f, first(be.output()), 0, 9.4f, -4.5f, 7.5f, 180, 0, light);
+        List<ItemStack> seeds = new java.util.ArrayList<>();
+        for (int i = 0; i < be.input().getSlots(); i++) if (!be.input().getStackInSlot(i).isEmpty()) seeds.add(be.input().getStackInSlot(i));
+        for (int i = 0; i < Math.min(3, seeds.size()); i++) item(be, f, seeds.get(i), 16.4f + 2.6f * i, 13.4f + 0.3f * Mth.sin(t * 0.06f + i * 2), -3.6f + 1.2f * (i % 2), 4.2f, 20 * i - 20, 0, light);
     }
 
     // ---------- Рудный зов: камни ----------
@@ -625,7 +681,7 @@ public class MachineRenderer extends GeoBlockRenderer<MachineBlockEntity> {
 
     @Override
     public AABB getRenderBoundingBox(MachineBlockEntity be) {
-        return be.kind().bounds(be.getBlockPos(), be.facing()).inflate(1);
+        return be instanceof ReaperBlockEntity reaper ? reaper.field() : be.kind().bounds(be.getBlockPos(), be.facing()).inflate(1);
     }
 
     @Override

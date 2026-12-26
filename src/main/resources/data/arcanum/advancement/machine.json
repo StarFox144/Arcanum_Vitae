@@ -55,6 +55,17 @@
           }
         ]
       }
+    },
+    "rune_reaper": {
+      "trigger": "minecraft:placed_block",
+      "conditions": {
+        "location": [
+          {
+            "condition": "minecraft:block_state_property",
+            "block": "arcanum:rune_reaper"
+          }
+        ]
+      }
     }
   },
   "requirements": [
@@ -62,7 +73,8 @@
       "rune_millstones",
       "ether_furnace",
       "assembly_stand",
-      "ore_caller"
+      "ore_caller",
+      "rune_reaper"
     ]
   ]
 }

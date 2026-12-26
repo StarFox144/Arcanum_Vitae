@@ -1,0 +1,23 @@
+{
+  "parent": "arcanum:new_breed",
+  "display": {
+    "icon": {
+      "id": "arcanum:prismatite"
+    },
+    "title": {
+      "translate": "advancements.arcanum.wondrous_bloom.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.wondrous_bloom.description"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "rewards": {
+    "experience": 50
+  }
+}

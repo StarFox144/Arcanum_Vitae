@@ -101,3 +101,7 @@ mad_lectern
 mad_lectern_empty
 fallen_star
 fallen_star_cool
+greenhouse_sun
+greenhouse_sun_hanging
+greenhouse_sun_off
+greenhouse_sun_hanging_off

@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "hanging=false,lit=false": {
+      "model": "arcanum:block/greenhouse_sun_off"
+    },
+    "hanging=false,lit=true": {
+      "model": "arcanum:block/greenhouse_sun"
+    },
+    "hanging=true,lit=false": {
+      "model": "arcanum:block/greenhouse_sun_hanging_off"
+    },
+    "hanging=true,lit=true": {
+      "model": "arcanum:block/greenhouse_sun_hanging"
+    }
+  }
+}

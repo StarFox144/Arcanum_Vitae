@@ -2383,5 +2383,73 @@
     "sounds": [
       "arcanum:sfx/item/crimson_horn_blow1"
     ]
+  },
+  "block.essence_flower.bloom": {
+    "subtitle": "subtitles.arcanum.block.essence_flower.bloom",
+    "sounds": [
+      "arcanum:sfx/block/essence_flower_bloom1",
+      "arcanum:sfx/block/essence_flower_bloom2",
+      "arcanum:sfx/block/essence_flower_bloom3"
+    ]
+  },
+  "block.essence_flower.sprout": {
+    "subtitle": "subtitles.arcanum.block.essence_flower.sprout",
+    "sounds": [
+      "arcanum:sfx/block/essence_flower_sprout1",
+      "arcanum:sfx/block/essence_flower_sprout2",
+      "arcanum:sfx/block/essence_flower_sprout3"
+    ]
+  },
+  "block.essence_flower.brush": {
+    "subtitle": "subtitles.arcanum.block.essence_flower.brush",
+    "sounds": [
+      "arcanum:sfx/block/essence_flower_brush1",
+      "arcanum:sfx/block/essence_flower_brush2",
+      "arcanum:sfx/block/essence_flower_brush3"
+    ]
+  },
+  "block.essence_flower.harvest": {
+    "subtitle": "subtitles.arcanum.block.essence_flower.harvest",
+    "sounds": [
+      "arcanum:sfx/block/essence_flower_harvest1",
+      "arcanum:sfx/block/essence_flower_harvest2",
+      "arcanum:sfx/block/essence_flower_harvest3"
+    ]
+  },
+  "block.greenhouse_sun.light": {
+    "subtitle": "subtitles.arcanum.block.greenhouse_sun.light",
+    "sounds": [
+      "arcanum:sfx/block/greenhouse_sun_light1"
+    ]
+  },
+  "block.greenhouse_sun.fade": {
+    "subtitle": "subtitles.arcanum.block.greenhouse_sun.fade",
+    "sounds": [
+      "arcanum:sfx/block/greenhouse_sun_fade1"
+    ]
+  },
+  "block.reaper.hum": {
+    "subtitle": "subtitles.arcanum.block.reaper.hum",
+    "sounds": [
+      "arcanum:sfx/block/reaper_hum1",
+      "arcanum:sfx/block/reaper_hum2",
+      "arcanum:sfx/block/reaper_hum3"
+    ]
+  },
+  "block.reaper.cut": {
+    "subtitle": "subtitles.arcanum.block.reaper.cut",
+    "sounds": [
+      "arcanum:sfx/block/reaper_cut1",
+      "arcanum:sfx/block/reaper_cut2",
+      "arcanum:sfx/block/reaper_cut3"
+    ]
+  },
+  "block.reaper.sow": {
+    "subtitle": "subtitles.arcanum.block.reaper.sow",
+    "sounds": [
+      "arcanum:sfx/block/reaper_sow1",
+      "arcanum:sfx/block/reaper_sow2",
+      "arcanum:sfx/block/reaper_sow3"
+    ]
   }
 }

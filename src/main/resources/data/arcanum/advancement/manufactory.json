@@ -56,6 +56,17 @@
           }
         ]
       }
+    },
+    "rune_reaper": {
+      "trigger": "minecraft:placed_block",
+      "conditions": {
+        "location": [
+          {
+            "condition": "minecraft:block_state_property",
+            "block": "arcanum:rune_reaper"
+          }
+        ]
+      }
     }
   },
   "rewards": {

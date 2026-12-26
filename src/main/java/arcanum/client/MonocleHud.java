@@ -379,6 +379,8 @@ public final class MonocleHud {
             info.line(m.line().copy().withStyle(m.working() ? ChatFormatting.AQUA : m.status().calm() ? ChatFormatting.GRAY : ChatFormatting.GOLD));
             info.gauge(m.ether(), arcanum.machine.logic.MachineMath.CAPACITY, 0xFF5FC8FF);
             if (!m.wanted().isEmpty()) info.essences(mc, new EssenceList(m.wanted()), 6);
+        } else if (target instanceof arcanum.garden.EssenceFlowerBlockEntity flower) { // сад (п. 4.143): кто растёт, какого сорта, на какой стадии
+            info.line(Component.translatable("monocle.arcanum.flower", arcanum.garden.Garden.title(mc.level, flower.essence(), flower.quality()), flower.getBlockState().getValue(arcanum.garden.EssenceFlowerBlock.AGE) + 1));
         } else if (target instanceof arcanum.machine.ThreadReelBlockEntity r) { // нитевод (п. 4.133): куда ведёт, что пропускает
             info.line(r.target() == null ? Component.translatable("hud.arcanum.reel.end").withStyle(ChatFormatting.GRAY)
                     : Component.translatable(r.stuck() ? "hud.arcanum.reel.stuck" : "hud.arcanum.reel.link", Math.round(Math.sqrt(r.target().distSqr(r.getBlockPos())))).withStyle(r.stuck() ? ChatFormatting.GOLD : ChatFormatting.AQUA));

@@ -83,7 +83,7 @@ add("adept", "first_entry", "insight_dust", code(), ("Уже не новичок
 add("master", "adept", "star_chart", code(), ("Мастер", "Станьте Мастером"), ("Master", "Become a Master"), "goal", xp=100)
 
 # ---------- большие машины (п. 4.135) ----------
-MACHINES = ("rune_millstones", "ether_furnace", "assembly_stand", "ore_caller")
+MACHINES = ("rune_millstones", "ether_furnace", "assembly_stand", "ore_caller", "rune_reaper")
 
 
 def placed(*names):
@@ -98,8 +98,18 @@ add("thread_link", "machine", "thread_reel", code(), ("Всё идёт само"
     ("It Walks by Itself", "Stretch a thread between two reels"))
 add("runic_blueprint", "machine", "blueprint", code(), ("Магия по чертежу", "Запишите на чертёж рунический рецепт"),
     ("Magic by Blueprint", "Write a runic recipe on a blueprint"))
-add("manufactory", "machine_relay", "ore_caller", placed(*MACHINES), ("Арканная мануфактура", "Постройте все четыре большие машины"),
-    ("The Arcane Manufactory", "Build all four great machines"), "goal", xp=100)
+add("manufactory", "machine_relay", "ore_caller", placed(*MACHINES), ("Арканная мануфактура", "Постройте все пять больших машин"),
+    ("The Arcane Manufactory", "Build all five great machines"), "goal", xp=100)
+
+# ---------- магический сад (п. 4.143) ----------
+add("first_bloom", "crucible", "essence_seed", code(), ("Выросло само", "Соберите кристаллы с эссенцвета"),
+    ("It Grew by Itself", "Pick crystals from an essence flower"))
+add("new_breed", "first_bloom", "living_soil", code(), ("Двое родителей", "Скрестите кистью два цветка и выведите новую эссенцию"),
+    ("Two Parents", "Cross two flowers with a brush and breed a new essence"))
+add("wondrous_bloom", "new_breed", "prismatite", code(), ("Дивный сад", "Выведите дивный сорт эссенцвета"),
+    ("The Wondrous Garden", "Breed a wondrous essence flower"), "goal", xp=50)
+add("greenhouse", "first_bloom", "greenhouse_sun", code(), ("Лето круглый год", "Зажгите светоч в настоящей теплице"),
+    ("Summer All Year", "Light a greenhouse sun in a real greenhouse"))
 
 # ---------- посох ----------
 add("staff", "first_entry", "staff", items("staff"), ("Опора и оружие", "Соберите свой первый посох"), ("Support and Weapon", "Assemble your first staff"))

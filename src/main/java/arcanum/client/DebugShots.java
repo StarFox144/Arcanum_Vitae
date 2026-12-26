@@ -101,6 +101,10 @@ public final class DebugShots {
             if (ticks >= 60) DebugMage.tick(mc, ticks - 60);
             return;
         }
+        if (SCREEN.equals("garden")) { // п. 4.143: магический сад
+            if (ticks >= 60) DebugGarden.tick(mc, ticks - 60);
+            return;
+        }
         if (SCREEN.equals("events")) { // п. 4.142: события мира
             if (ticks >= 60) DebugEvents.tick(mc, ticks - 60);
             return;

@@ -1,0 +1,28 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:alchemy/greenhouse",
+  "ether": 15,
+  "crystals": {
+    "arcanum:lux": 2,
+    "arcanum:herba": 1
+  },
+  "pattern": [
+    "CGC",
+    "GSG",
+    "CGC"
+  ],
+  "key": {
+    "C": {
+      "tag": "c:ingots/copper"
+    },
+    "G": {
+      "tag": "c:glass_blocks"
+    },
+    "S": {
+      "item": "minecraft:glowstone"
+    }
+  },
+  "result": {
+    "id": "arcanum:greenhouse_sun"
+  }
+}

@@ -39,6 +39,8 @@ public final class ClientSetup {
         // Обивка и ковёр (п. 4.128) — цветом красителя.
         event.register((state, getter, pos, tintIndex) -> tintIndex == 0 ? state.getValue(arcanum.decor.SeatBlock.COLOR).getTextureDiffuseColor() & 0xFFFFFF : 0xFFFFFF,
                 Reg.MAGE_ARMCHAIR.get(), Reg.MAGE_BENCH.get(), Reg.STARRY_RUG.get());
+        // Эссенцвет (п. 4.143): лепестки в цвет эссенции (0), их светлые кончики (1).
+        event.register((state, getter, pos, tintIndex) -> GardenFx.tint(getter, pos, tintIndex), Reg.ESSENCE_FLOWER.get());
         // Цвет воды в тигле = смесь цветов эссенций, взвешенная по количеству (раздел 9.3 плана).
         event.register((state, getter, pos, tintIndex) -> {
             if (getter == null || pos == null || Minecraft.getInstance().level == null) return Essences.WATER_COLOR;
@@ -109,6 +111,13 @@ public final class ClientSetup {
             if (tintIndex != 0 || essence == null || mc.level == null) return 0xFFFFFFFF;
             return 0xFF000000 | Essences.color(mc.level.registryAccess(), essence);
         }, Reg.ESSENCE_CRYSTAL.get());
+        // Семя эссенцвета (п. 4.143): скорлупа в цвет эссенции, искра внутри светлее.
+        event.register((stack, tintIndex) -> {
+            ResourceLocation essence = stack.get(Reg.ESSENCE_COMPONENT.get());
+            Minecraft mc = Minecraft.getInstance();
+            if (tintIndex > 1 || essence == null || mc.level == null) return 0xFFFFFFFF;
+            return 0xFF000000 | GardenFx.shade(Essences.color(mc.level.registryAccess(), essence), tintIndex);
+        }, Reg.ESSENCE_SEED.get());
         // Путевая руна (п. 4.124): знак — в цвет запомненных врат, у пустой — бледный.
         event.register((stack, tintIndex) -> {
             var mark = stack.get(Reg.GATE_MARK.get());
@@ -285,6 +294,7 @@ public final class ClientSetup {
         event.registerBlockEntityRenderer(Reg.ETHER_FURNACE_BE.get(), ctx -> new MachineRenderer().as());
         event.registerBlockEntityRenderer(Reg.ASSEMBLY_STAND_BE.get(), ctx -> new MachineRenderer().as());
         event.registerBlockEntityRenderer(Reg.ORE_CALLER_BE.get(), ctx -> new MachineRenderer().as());
+        event.registerBlockEntityRenderer(Reg.RUNE_REAPER_BE.get(), ctx -> new MachineRenderer().as());
         event.registerBlockEntityRenderer(Reg.THREAD_REEL_BE.get(), ctx -> new ThreadReelRenderer());
         event.registerBlockEntityRenderer(Reg.PEDESTAL_BE.get(), PedestalRenderer::new);
         event.registerBlockEntityRenderer(Reg.LOCK_PEDESTAL_BE.get(), LockPedestalRenderer::new);

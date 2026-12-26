@@ -172,6 +172,7 @@ public class MachineBlock extends BaseEntityBlock {
             case FURNACE -> new EtherFurnaceBlockEntity(pos, state);
             case ASSEMBLY -> new AssemblyStandBlockEntity(pos, state);
             case CALLER -> new OreCallerBlockEntity(pos, state);
+            case REAPER -> new ReaperBlockEntity(pos, state);
         };
     }
 

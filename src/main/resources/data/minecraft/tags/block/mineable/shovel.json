@@ -1,1 +1,6 @@
-{ "values": ["arcanum:corrupted_grass_block"] }
+{
+  "values": [
+    "arcanum:corrupted_grass_block",
+    "arcanum:living_soil"
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "tab": "arcanum:alchemy",
+  "position": [
+    11,
+    0
+  ],
+  "icon": {
+    "item": "arcanum:greenhouse_sun"
+  },
+  "parents": [
+    "arcanum:alchemy/crossing"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "scan",
+          "target": "minecraft:daylight_detector"
+        },
+        {
+          "type": "craft",
+          "item": "arcanum:living_soil"
+        }
+      ],
+      "pages": [
+        "arcanum:alchemy/greenhouse/1",
+        {
+          "recipe": "arcanum:runic/greenhouse_sun"
+        },
+        "arcanum:alchemy/greenhouse/2"
+      ]
+    }
+  ]
+}

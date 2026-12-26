@@ -79,6 +79,7 @@ public final class MachinePattern {
             case FURNACE -> BuildPlan.FURNACE;
             case ASSEMBLY -> BuildPlan.ASSEMBLY;
             case CALLER -> BuildPlan.CALLER;
+            case REAPER -> BuildPlan.REAPER;
         };
         this.research = ArcanumMod.rl("machines/" + (kind == MachineKind.MILLSTONES ? "millstones" : kind.id));
         Block[] copper = {Blocks.CUT_COPPER, Blocks.EXPOSED_CUT_COPPER, Blocks.WEATHERED_CUT_COPPER, Blocks.OXIDIZED_CUT_COPPER,
@@ -127,6 +128,16 @@ public final class MachinePattern {
                 put('z', Reg.STORM_QUARTZ_BLOCK.get().defaultBlockState(), Reg.STORM_QUARTZ_BLOCK.get(), Reg.AMBER_BLOCK.get(), Reg.LUMINITE_BLOCK.get(),
                         Reg.PRISMATITE_BLOCK.get(), Reg.BLIGHTGLASS_BLOCK.get()); // любая самоцветная глыба мода
             }
+            case REAPER -> {
+                put('t', Blocks.HAY_BLOCK);
+                put('b', Reg.MOON_MARBLE_BRICKS.get());
+                put('l', Reg.LIVING_SOIL.get());
+                put('c', Reg.CHISELED_MOON_MARBLE.get());
+                put('h', Blocks.HOPPER.defaultBlockState().setValue(HopperBlock.FACING, Direction.NORTH), Blocks.HOPPER);
+                key.put('f', new Cell(Blocks.OAK_FENCE.defaultBlockState(), List.of(Blocks.OAK_FENCE), BlockTags.WOODEN_FENCES));
+                put('p', Reg.MOON_MARBLE_PILLAR.get());
+                put('k', Blocks.STONECUTTER);
+            }
         }
     }
 
@@ -144,6 +155,7 @@ public final class MachinePattern {
                 default -> null;
             };
             case CALLER -> c == 'z' ? "gem" : null;
+            case REAPER -> c == 'f' ? "fence" : null;
         };
     }
 
@@ -172,6 +184,7 @@ public final class MachinePattern {
             case FURNACE -> Reg.ETHER_FURNACE.get();
             case ASSEMBLY -> Reg.ASSEMBLY_STAND.get();
             case CALLER -> Reg.ORE_CALLER.get();
+            case REAPER -> Reg.RUNE_REAPER.get();
         };
     }
 

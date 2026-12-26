@@ -2350,6 +2350,77 @@ def crimson_tear():
     return dict(objs=[O(inter(drop, cuts), m, (0.2, 0.2, 0), (0, 0, -10)), O(crystal(4, 0.9, 1.7, 1.2, 20, back=0.9), chip, (-5.2, -5.0, 1), (0, 0, 26)), O(crystal(4, 0.6, 1.0, 0.9, 40, back=0.6), chip, (5.0, -5.6, 1), (0, 0, -40))])
 
 
+# ---------- магический сад (п. 4.143) ----------
+
+def seed_scene():
+    """Семя эссенцвета: чешуйчатая скорлупа каплей, треснувшая сверху; из трещины выглядывает искра. Обе части — серые, красит их игра."""
+    pose = (6, -14, -24)
+    shell = lathe([(-6.6, 0.5), (-6.0, 2.3), (-4.6, 4.0), (-2.4, 5.2), (0.0, 5.3), (2.4, 4.4), (4.4, 3.0), (5.8, 1.7)], 0.7)
+    husk = cut(shell, at(ell(2.5, 4.6, 4.0), (0.4, 5.2, 4.2), (0, 0, -8)))
+
+    def scales(q, v, n):
+        """Крупные чешуи, как у шишки: три ряда, край закруглён, под краем тень."""
+        y = (q[:, 1] + 7.4) / 3.5
+        row = np.floor(y)
+        a = np.mod(np.arctan2(q[:, 0], q[:, 2]) * 1.11 + 0.5 * np.mod(row, 2) + 0.2, 1) - 0.5
+        lip = np.mod(y, 1) - 1.7 * a * a  # край чешуи дугой
+        return v + 0.16 * np.clip(lip, -0.2, 1) - 0.2 * ((lip < 0.14) & (lip > -0.12)) - 0.06
+    bark = Mat((0x2E2E2E, 0x565656, 0x808080, 0xA8A8A8, 0xD0D0D0, 0xFFFFFF), spec=0.35, gloss=16, fn=scales, amb=0.22)
+    leaf = lambda s: at(ell(1.0, 2.6, 0.55), (0, 2.2, 0), (0, 0, 0))
+    objs = [O(husk, bark, (0, -0.6, 0), pose)]
+    for a, h in ((-48, 1.0), (38, 0.8)):  # два прилистника у острия
+        objs.append(O(leaf(h), Mat((0x3A3A3A, 0x6A6A6A, 0x9A9A9A, 0xC4C4C4, 0xE6E6E6, 0xFFFFFF), spec=0.2, amb=0.3), (2.0, 4.6, 0.4), (0, 0, a - 24), h))
+    spark = O(melt(0.6, ell(1.5, 2.6, 1.6), at(ell(0.8, 1.5, 0.9), (0, 2.4, 0))), Mat((0x8A8A8A, 0xB4B4B4, 0xD8D8D8, 0xF2F2F2, 0xFFFFFF, 0xFFFFFF), glow=0.2, spec=0.5, amb=0.35), tuple(rot(*pose) @ np.array((0.3, 2.4, 2.4))), pose)
+    return objs, spark
+
+
+SEED_FRAME = dict(box=(-6.4, -7.4, 6.4, 8.2), size=15.2)
+
+
+@icon("essence_seed")
+def essence_seed():
+    """Скорлупа семени: её красит эссенция."""
+    objs, _ = seed_scene()
+    return dict(objs=objs, **SEED_FRAME)
+
+
+@icon("essence_seed_core")
+def essence_seed_core():
+    """Искра в трещине: второй слой значка, светлее скорлупы."""
+    _, spark = seed_scene()
+    return dict(objs=[spark], **SEED_FRAME)
+
+
+@icon("rune_reaper", shiny=True)
+def rune_reaper():
+    """Рунный жнец: мраморная клумба с колосьями, над ней мачта с зелёным бутоном, вокруг парят два серпа."""
+    st = lambda a: Mat((0x2A3044, 0x55607A, 0x8490A8, 0xB0BACC, 0xD6DDE8, 0xFFFFFF), spec=0.22, amb=a, fn=lambda q, v, n: v - 0.16 * (np.abs(np.sin(np.arctan2(q[:, 2], q[:, 0]) * 4)) < 0.12))
+    soil = Mat((0x1A100C, 0x32201A, 0x4E3426, 0x6E4C34, 0x94704C, 0xC8A478), spec=0.05, amb=0.2, fn=lambda q, v, n: v + 0.12 * wave(q, 2.2, 1.0))
+    br, steel = Mat(BRASS, metal=True, spec=0.6), Mat((0x26304A, 0x4C5E80, 0x7C92B4, 0xACC0DA, 0xD8E6F6, 0xFFFFFF), metal=True, spec=0.7, amb=0.2)
+    straw = Mat((0x5A3A10, 0x8E661E, 0xBE9234, 0xE0B858, 0xF6DC92, 0xFFF6D2), spec=0.15, amb=0.25)
+    gem = Mat((0x2A5A1A, 0x4E8E2C, 0x82C04A, 0xB8E87C, 0xE4FFB8, 0xFFFFFF), glow=0.45, spec=0.6, trans=0.2)
+    wood = Mat((0x2A160C, 0x54301A, 0x7E4E2A, 0xA87240, 0xCC9A60, 0xF2CE9C), spec=0.25, amb=0.15)
+    tilt = (24, 0, 0)
+    objs = [O(cyl(7.2, 0.8, 0.3), st(0.06), (0, -7.0, 0), tilt), O(cut(cyl(6.4, 1.3, 0.4), cyl(5.0, 3, 0.2)), st(0.18), (0, -5.2, 0.6), tilt), O(cyl(5.0, 0.5, 0.1), soil, (0, -4.9, 0.7), tilt),
+            O(cyl(1.1, 4.0, 0.2), st(0.2), (0, -0.8, 0.4)), O(cyl(1.7, 0.45, 0.15), br, (0, 3.0, 0.6)),
+            O(lathe([(-2.4, 0.4), (-1.0, 1.7), (0.4, 1.9), (1.8, 1.2), (3.2, 0.2)], 0.3), gem, (0, 5.6, 0.8))]
+    for a in (-1, 1):  # латунные чашелистики
+        objs.append(O(tube([(a * 0.8, 3.2, 1.4), (a * 2.2, 4.4, 1.8), (a * 2.7, 6.0, 1.6)], 0.62, 0.3), br))
+    for x, z, h in ((-3.6, 1.4, 3.0), (-2.2, 3.0, 2.2), (2.4, 2.8, 2.4), (3.8, 1.2, 3.2), (-4.2, -1.0, 3.6), (4.2, -1.2, 3.4)):  # колосья на клумбе
+        y0 = -4.6 - 0.42 * z
+        objs += [O(tube([(x, y0, z), (x * 1.06, y0 + h * 0.6, z)], 0.24, 0.2), straw), O(ell(0.68, 1.35, 0.6), straw, (x * 1.09, y0 + h, z + 0.1), (0, 0, -6 * np.sign(x)))]
+    # большой серп на лету: лезвие обнимает мачту сзади, рукоять уходит вниз вправо
+    R, c = rot(16, -14, -10), np.array((-1.0, 3.0, -3.6))
+    arc = [(5.6 * math.cos(math.radians(t)), 4.9 * math.sin(math.radians(t)), 0) for t in np.linspace(62, 262, 13)]
+    n = len(arc)
+    wide = lambda k: 0.2 + 0.95 * math.sin(math.pi * (0.06 + 0.8 * k)) ** 0.9
+    for i in range(n - 1):
+        objs.append(O(tube([tuple(c + R @ np.array(arc[i])), tuple(c + R @ np.array(arc[i + 1]))], wide(i / (n - 1)), wide((i + 1) / (n - 1))), steel))
+    a = np.array(arc[-1])
+    objs += [O(sphere(0.95), br, tuple(c + R @ a)), O(tube([tuple(c + R @ a), tuple(c + R @ (a + np.array((2.2, -0.9, 0.3)))), tuple(c + R @ (a + np.array((4.6, -1.0, 0.3))))], 0.62, 0.72), wood)]
+    return dict(objs=objs, box=(-7.6, -8.6, 7.6, 9.0), size=15.4)
+
+
 def write(names=None):
     """Пишет значки в textures/item. Возвращает имена для манифеста."""
     names = list(names or ICONS)

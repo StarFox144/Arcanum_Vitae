@@ -379,7 +379,7 @@ class DataTest {
                     } else if (page.has("build")) {
                         // Постройка машины (п. 4.136): у неё нет рецепта, узор лежит в коде.
                         String id = page.get("build").getAsString();
-                        assertTrue(List.of("arcanum:rune_millstones", "arcanum:ether_furnace", "arcanum:assembly_stand", "arcanum:ore_caller").contains(id), en.getKey() + " → нет постройки " + id);
+                        assertTrue(List.of("arcanum:rune_millstones", "arcanum:ether_furnace", "arcanum:assembly_stand", "arcanum:ore_caller", "arcanum:rune_reaper").contains(id), en.getKey() + " → нет постройки " + id);
                         assertTrue(!Files.exists(DATA.resolve("recipe/runic/" + id.substring("arcanum:".length()) + ".json")), "машину строят, рецепт лишний: " + id);
                     } else if (page.has("recipes")) {
                         String target = page.get("recipes").getAsString();
@@ -1170,7 +1170,7 @@ class DataTest {
                 models++;
             }
         }
-        assertEquals(50, models, "исходников существ на GeckoLib (маг и двойник — п. 4.140, рудный зов — п. 4.134, стан и нитевод — п. 4.133, жернова и горн — п. 4.132, Королева Улья и страж улья — п. 4.125, врата — п. 4.124, арканист и живой том — п. 4.123, семь тел голема — п. 4.113, боссы, порченые мобы — п. 4.54, существа мира — п. 4.75, три дочери Матери — п. 4.83, три голоса Хора — п. 4.85, привратник — п. 4.86, пузырь и щупальце Матери — п. 4.88, пять обитателей Изнанки — п. 4.101, пять зверей дальних земель — п. 4.102)");
+        assertEquals(51, models, "исходников существ на GeckoLib (рунный жнец — п. 4.143, маг и двойник — п. 4.140, рудный зов — п. 4.134, стан и нитевод — п. 4.133, жернова и горн — п. 4.132, Королева Улья и страж улья — п. 4.125, врата — п. 4.124, арканист и живой том — п. 4.123, семь тел голема — п. 4.113, боссы, порченые мобы — п. 4.54, существа мира — п. 4.75, три дочери Матери — п. 4.83, три голоса Хора — п. 4.85, привратник — п. 4.86, пузырь и щупальце Матери — п. 4.88, пять обитателей Изнанки — п. 4.101, пять зверей дальних земель — п. 4.102)");
     }
 
     /**

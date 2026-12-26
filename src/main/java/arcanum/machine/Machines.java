@@ -87,7 +87,7 @@ public final class Machines {
     }
 
     public static void register(RegisterCapabilitiesEvent event) {
-        for (var type : java.util.List.of(Reg.MILLSTONES_BE.get(), Reg.ETHER_FURNACE_BE.get(), Reg.ASSEMBLY_STAND_BE.get(), Reg.ORE_CALLER_BE.get())) {
+        for (var type : java.util.List.of(Reg.MILLSTONES_BE.get(), Reg.ETHER_FURNACE_BE.get(), Reg.ASSEMBLY_STAND_BE.get(), Reg.ORE_CALLER_BE.get(), Reg.RUNE_REAPER_BE.get())) {
             event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, type, (be, side) -> be.io());
             event.registerBlockEntity(EssenceHandler.BLOCK, type, (be, side) -> be);
         }

@@ -1,0 +1,19 @@
+{
+  "parent": "arcanum:first_bloom",
+  "display": {
+    "icon": {
+      "id": "arcanum:greenhouse_sun"
+    },
+    "title": {
+      "translate": "advancements.arcanum.greenhouse.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.greenhouse.description"
+    }
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

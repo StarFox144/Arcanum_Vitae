@@ -64,6 +64,7 @@ final class SpellFx {
                     : new FxParticles.Comb(level, at, (int) Math.round(dir.x), (int) Math.round(dir.y), (int) Math.round(dir.z), s, c));
             case SKY_BOLT -> EventSky.bolt(level, at, c, s, r);
             case STAR_FALL -> EventSky.landed(level, at, c, s, r);
+            case POLLEN -> GardenFx.pollen(level, at, dir, c, r);
             case SECTOR -> net.minecraft.client.Minecraft.getInstance().particleEngine.add(new FxParticles.Sector(level, at, (int) Math.round(dir.x), (int) Math.round(dir.y),
                     (int) Math.round(dir.z), s));
             case SWARM -> swarm(level, at, dir, c, r);

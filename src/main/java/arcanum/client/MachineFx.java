@@ -47,6 +47,7 @@ public final class MachineFx {
             case FURNACE -> furnace(level, be, r, beat);
             case ASSEMBLY -> stand(level, be, r, beat);
             case CALLER -> well(level, be, r, beat);
+            case REAPER -> reap(level, be, r, beat);
         }
         if (be.helped() && r.nextInt(5) == 0) { // помощница капля за каплей уходит в машину
             Vec3 p = be.point(-20, 14.5, -4), to = be.point(0, be.kind() == MachineKind.FURNACE ? 24 : 32, 14).subtract(p).scale(0.05);
@@ -141,6 +142,28 @@ public final class MachineFx {
         if (beat % 32 == 0) sound(level, be.point(0, 16, 16), "block.caller.hum", 0.4f * Math.min(1, be.power * 1.4f), (be.helped() ? 1.12f : 0.96f) + r.nextFloat() * 0.05f);
     }
 
+    /** Жнец: пыльца над бутоном, свет за летящим серпом, срезанные листья в миг среза. */
+    private static void reap(ClientLevel level, MachineBlockEntity be, RandomSource r, long beat) {
+        int c = be.kind().color;
+        if (r.nextInt(5) == 0) {
+            double a = r.nextDouble() * Mth.TWO_PI, s = 3 + r.nextDouble() * 5;
+            Vec3 p = be.point(s * Math.cos(a), 38 + r.nextDouble() * 5, 16 + s * Math.sin(a));
+            MagicLight.glow(level, r.nextInt(4) == 0 ? 0xFFFFFF : c, p.x, p.y, p.z, r.nextGaussian() * 0.004, 0.012, r.nextGaussian() * 0.004, 0.45f);
+        }
+        if (be instanceof arcanum.machine.ReaperBlockEntity g && g.working() && g.target() != null) {
+            float k = g.done(0), step = 1f / arcanum.machine.logic.ReaperMath.REAP_TICKS;
+            float[] at = MachineRenderer.sickle(g, g.turn(), be.getLevel().getGameTime(), 0);
+            Vec3 p = be.point(at[0], at[1], at[2]);
+            if (r.nextInt(2) == 0) MagicLight.glow(level, g.sowing() ? 0xFFE6A0 : c, p.x + r.nextGaussian() * 0.08, p.y + r.nextGaussian() * 0.08, p.z + r.nextGaussian() * 0.08, 0, -0.004, 0, 0.5f);
+            boolean cutting = k > arcanum.machine.logic.ReaperMath.THERE && k < arcanum.machine.logic.ReaperMath.CUT;
+            var plant = level.getBlockState(g.target());
+            if (cutting && !g.sowing() && !plant.isAir()) for (int i = 0; i < 2; i++)
+                level.addParticle(new BlockParticleOption(ParticleTypes.BLOCK, plant), p.x, p.y, p.z, r.nextGaussian() * 0.06, 0.07, r.nextGaussian() * 0.06);
+            if (k >= arcanum.machine.logic.ReaperMath.THERE && k - step < arcanum.machine.logic.ReaperMath.THERE) sound(level, p, g.sowing() ? "block.reaper.sow" : "block.reaper.cut", 0.45f, 0.93f + r.nextFloat() * 0.14f);
+        }
+        if (beat % 48 == 0) sound(level, be.point(0, 34, 16), "block.reaper.hum", 0.3f * Math.min(1, be.power * 1.4f), 0.96f + r.nextFloat() * 0.06f);
+    }
+
     /** Порция готова. */
     public static void done(MachineBlockEntity be) {
         if (!(be.getLevel() instanceof ClientLevel level)) return;
@@ -151,6 +174,11 @@ public final class MachineFx {
                 MagicLight.glow(level, i % 3 == 0 ? 0xFFFFFF : be.kind().color, p.x, p.y, p.z, v.x + r.nextGaussian() * 0.01, 0.03, v.z + r.nextGaussian() * 0.01, 0.7f);
             }
             sound(level, be.point(0, 12, -4), "block.mill.done", 0.4f, 0.95f + r.nextFloat() * 0.1f);
+        } else if (be.kind() == MachineKind.REAPER) { // урожай перелетел в лоток
+            for (int i = 0; i < 8; i++) {
+                Vec3 p = be.point(r.nextGaussian() * 3, 11 + r.nextDouble() * 3, -4 + r.nextGaussian() * 2);
+                MagicLight.glow(level, i % 3 == 0 ? 0xFFFFFF : be.kind().color, p.x, p.y, p.z, r.nextGaussian() * 0.01, 0.03, r.nextGaussian() * 0.01, 0.6f);
+            }
         } else if (be.kind() == MachineKind.CALLER) {
             for (int i = 0; i < 10; i++) {
                 double a = Mth.TWO_PI * i / 10;

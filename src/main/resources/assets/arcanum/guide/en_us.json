@@ -799,7 +799,8 @@
             "arcanum:ore_caller",
             "arcanum:rune_millstones",
             "arcanum:ether_furnace",
-            "arcanum:assembly_stand"
+            "arcanum:assembly_stand",
+            "arcanum:rune_reaper"
           ]
         },
         "**Building.** Take the **Architect's Mallet** and strike the ground: a ghostly plan appears. Put blocks where it shows them and strike the build once more; it folds into a machine. Sneaking, the mallet shows another machine; a strike in the air removes the plan. The journal shows the blocks too.",
@@ -859,6 +860,41 @@
         },
         {
           "tip": "A redstone signal stops a machine, and a comparator shows how many result slots are taken."
+        }
+      ]
+    },
+    {
+      "id": "garden",
+      "icon": "arcanum:essence_seed",
+      "title": "The Magic Garden",
+      "content": [
+        "Essences can be **grown** as well as boiled down. Start with the entry Living Soil in the alchemy section.",
+        {
+          "items": [
+            "arcanum:living_soil",
+            "arcanum:greenhouse_sun",
+            "arcanum:rune_reaper"
+          ]
+        },
+        {
+          "h": "Planting"
+        },
+        "Use a crystal of a **primary essence** on living soil. The flower needs light 8 and ether in the chunk: below 20 ether the garden sleeps. An open flower gives its crystals when used and grows again. Bone meal and the Growth sigil help, but the ether is still spent.",
+        {
+          "h": "Crossing"
+        },
+        "Compound essences are bred from their parents; the family table is in the journal and in JEI. Plant two flowers with one empty bed of living soil between them and wait, or take a **brush**: lift pollen from one flower and dust the other with it.",
+        "Identical flowers of one breed improve it: a common one gives 1 crystal, a lush one 1–2, a **wondrous** one 2–3.",
+        {
+          "h": "Greenhouse"
+        },
+        "A closed room, at least half of the roof made of glass, a **greenhouse sun** inside. Growth is twice as fast, less ether is spent, and no light is needed. Ordinary crops grow faster too.",
+        {
+          "h": "Rune Reaper"
+        },
+        "A great machine, built from the mallet's blueprint. It clears a field of 11 by 11 blocks, replants it and sows seeds from its slots.",
+        {
+          "tip": "In an ether storm flowers under the open sky grow half again as fast, and bees and ether moths double the chance that flowers cross on their own."
         }
       ]
     },

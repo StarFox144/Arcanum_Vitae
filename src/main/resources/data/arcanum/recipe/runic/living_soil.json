@@ -1,0 +1,29 @@
+{
+  "type": "arcanum:runic",
+  "research": "arcanum:alchemy/living_soil",
+  "ether": 6,
+  "crystals": {
+    "arcanum:terra": 1,
+    "arcanum:herba": 1
+  },
+  "pattern": [
+    "DBD",
+    "DFD",
+    "DBD"
+  ],
+  "key": {
+    "D": {
+      "tag": "minecraft:dirt"
+    },
+    "B": {
+      "item": "minecraft:bone_meal"
+    },
+    "F": {
+      "item": "arcanum:alchemical_fertilizer"
+    }
+  },
+  "result": {
+    "id": "arcanum:living_soil",
+    "count": 6
+  }
+}

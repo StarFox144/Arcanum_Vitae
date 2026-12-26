@@ -199,6 +199,16 @@ public final class Reg {
             "entity.golem.hurt",
             "entity.golem.death",
             "entity.golem.activate",
+            // магический сад (п. 4.143)
+            "block.essence_flower.bloom",
+            "block.essence_flower.sprout",
+            "block.essence_flower.brush",
+            "block.essence_flower.harvest",
+            "block.greenhouse_sun.light",
+            "block.greenhouse_sun.fade",
+            "block.reaper.hum",
+            "block.reaper.cut",
+            "block.reaper.sow",
             "entity.corrupted_beast.ambient",
             "entity.corrupted_beast.hurt",
             "entity.corrupted_beast.death",
@@ -1697,6 +1707,12 @@ public final class Reg {
     public static final DeferredItem<BlockItem> ORE_CALLER_ITEM = ITEMS.registerSimpleBlockItem(ORE_CALLER, new Item.Properties().stacksTo(16));
     public static final Supplier<BlockEntityType<arcanum.machine.OreCallerBlockEntity>> ORE_CALLER_BE = BLOCK_ENTITIES.register("ore_caller",
             () -> BlockEntityType.Builder.of(arcanum.machine.OreCallerBlockEntity::new, ORE_CALLER.get()).build(null));
+    // Рунный жнец (п. 4.143)
+    public static final DeferredBlock<arcanum.machine.MachineBlock> RUNE_REAPER = BLOCKS.register("rune_reaper",
+            () -> new arcanum.machine.MachineBlock(arcanum.machine.MachineKind.REAPER, machine(MapColor.PLANT).lightLevel(s -> s.getValue(arcanum.machine.MachineBlock.LIT) ? 9 : 0)));
+    public static final DeferredItem<BlockItem> RUNE_REAPER_ITEM = ITEMS.registerSimpleBlockItem(RUNE_REAPER, new Item.Properties().stacksTo(16));
+    public static final Supplier<BlockEntityType<arcanum.machine.ReaperBlockEntity>> RUNE_REAPER_BE = BLOCK_ENTITIES.register("rune_reaper",
+            () -> BlockEntityType.Builder.of(arcanum.machine.ReaperBlockEntity::new, RUNE_REAPER.get()).build(null));
     public static final DeferredBlock<arcanum.machine.ThreadReelBlock> THREAD_REEL = BLOCKS.register("thread_reel",
             () -> new arcanum.machine.ThreadReelBlock(BlockBehaviour.Properties.of().mapColor(MapColor.GOLD).strength(1.2f, 4f).noOcclusion().noCollission().lightLevel(s -> 4)
                     .sound(net.minecraft.world.level.block.SoundType.COPPER).pushReaction(net.minecraft.world.level.material.PushReaction.DESTROY)));
@@ -1757,6 +1773,26 @@ public final class Reg {
             tooltip.add(net.minecraft.network.chat.Component.translatable("tooltip.arcanum.crimson_tear").withStyle(net.minecraft.ChatFormatting.GRAY));
         }
     });
+
+    // ---------- Магический сад (п. 4.143) ----------
+    public static final DeferredBlock<arcanum.garden.LivingSoilBlock> LIVING_SOIL = BLOCKS.register("living_soil",
+            () -> new arcanum.garden.LivingSoilBlock(BlockBehaviour.Properties.of().mapColor(MapColor.DIRT).strength(0.6f).randomTicks().sound(net.minecraft.world.level.block.SoundType.ROOTED_DIRT)));
+    public static final DeferredItem<BlockItem> LIVING_SOIL_ITEM = ITEMS.registerSimpleBlockItem(LIVING_SOIL);
+    public static final DeferredBlock<arcanum.garden.EssenceFlowerBlock> ESSENCE_FLOWER = BLOCKS.register("essence_flower",
+            () -> new arcanum.garden.EssenceFlowerBlock(BlockBehaviour.Properties.of().mapColor(MapColor.PLANT).noCollission().noOcclusion().instabreak().randomTicks()
+                    .sound(net.minecraft.world.level.block.SoundType.CAVE_VINES).lightLevel(s -> s.getValue(arcanum.garden.EssenceFlowerBlock.AGE) == 3 ? 7 : 2)
+                    .pushReaction(net.minecraft.world.level.material.PushReaction.DESTROY)));
+    public static final Supplier<BlockEntityType<arcanum.garden.EssenceFlowerBlockEntity>> ESSENCE_FLOWER_BE = BLOCK_ENTITIES.register("essence_flower",
+            () -> BlockEntityType.Builder.of(arcanum.garden.EssenceFlowerBlockEntity::new, ESSENCE_FLOWER.get()).build(null));
+    public static final DeferredItem<arcanum.garden.EssenceSeedItem> ESSENCE_SEED = ITEMS.register("essence_seed",
+            () -> new arcanum.garden.EssenceSeedItem(ESSENCE_FLOWER.get(), new Item.Properties()));
+    public static final DeferredBlock<arcanum.garden.GreenhouseSunBlock> GREENHOUSE_SUN = BLOCKS.register("greenhouse_sun",
+            () -> new arcanum.garden.GreenhouseSunBlock(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_YELLOW).strength(1.5f, 4f).noOcclusion()
+                    .sound(net.minecraft.world.level.block.SoundType.COPPER).lightLevel(s -> s.getValue(arcanum.garden.GreenhouseSunBlock.LIT) ? 15 : 4)
+                    .pushReaction(net.minecraft.world.level.material.PushReaction.DESTROY)));
+    public static final DeferredItem<BlockItem> GREENHOUSE_SUN_ITEM = ITEMS.registerSimpleBlockItem(GREENHOUSE_SUN);
+    public static final Supplier<BlockEntityType<arcanum.garden.GreenhouseSunBlockEntity>> GREENHOUSE_SUN_BE = BLOCK_ENTITIES.register("greenhouse_sun",
+            () -> BlockEntityType.Builder.of(arcanum.garden.GreenhouseSunBlockEntity::new, GREENHOUSE_SUN.get()).build(null));
 
     // ---------- Великий улей (п. 4.125) ----------
     public static final Supplier<EntityType<arcanum.boss.HiveQueen>> HIVE_QUEEN = ENTITIES.register("hive_queen",
@@ -2034,6 +2070,14 @@ public final class Reg {
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<ResourceLocation>> ESSENCE_COMPONENT =
             COMPONENTS.register("essence", () -> DataComponentType.<ResourceLocation>builder()
                     .persistent(ResourceLocation.CODEC).networkSynchronized(ResourceLocation.STREAM_CODEC).build());
+    /** Сорт эссенцвета в семени, 1…3 (п. 4.143). */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> QUALITY =
+            COMPONENTS.register("quality", () -> DataComponentType.<Integer>builder()
+                    .persistent(com.mojang.serialization.Codec.intRange(1, 3)).networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.VAR_INT).build());
+    /** Пыльца на кисти. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<arcanum.garden.Garden.Pollen>> POLLEN =
+            COMPONENTS.register("pollen", () -> DataComponentType.<arcanum.garden.Garden.Pollen>builder()
+                    .persistent(arcanum.garden.Garden.Pollen.CODEC).networkSynchronized(arcanum.garden.Garden.Pollen.STREAM_CODEC).build());
     /** Лабиринт, который помнит Ключ Изнанки: чанк начала структуры. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Long>> KEY_LABYRINTH =
             COMPONENTS.register("labyrinth", () -> DataComponentType.<Long>builder()
@@ -2167,7 +2211,10 @@ public final class Reg {
                 out.accept(ETHER_LAMP_ITEM.get());
                 out.accept(TOWER_HEART_ITEM.get());
                 out.accept(GATE_ITEM.get());
-                for (var it : java.util.List.of(ARCHITECT_MALLET, MILLSTONES_ITEM, ETHER_FURNACE_ITEM, ASSEMBLY_STAND_ITEM, ORE_CALLER_ITEM, BLUEPRINT, THREAD_REEL_ITEM)) out.accept(it.get());
+                for (var it : java.util.List.of(ARCHITECT_MALLET, MILLSTONES_ITEM, ETHER_FURNACE_ITEM, ASSEMBLY_STAND_ITEM, ORE_CALLER_ITEM, RUNE_REAPER_ITEM, BLUEPRINT, THREAD_REEL_ITEM)) out.accept(it.get());
+                out.accept(LIVING_SOIL_ITEM.get());
+                out.accept(GREENHOUSE_SUN_ITEM.get());
+                for (String first : arcanum.garden.logic.GardenMath.FORMS) out.accept(arcanum.garden.Garden.seed(ResourceLocation.parse(first), 1));
                 for (var it : java.util.List.of(CRUSHED_IRON, CRUSHED_GOLD, CRUSHED_COPPER, CRUSHED_ASH_IRON)) out.accept(it.get());
                 out.accept(PATH_RUNE.get());
                 for (var i : java.util.List.of(HIVE_WAX_ITEM, HIVE_WAX_STAIRS_ITEM, HIVE_WAX_SLAB_ITEM, HONEYCOMB_TILES_ITEM, HONEYCOMB_LAMP_ITEM, HIVE_CENSER_ITEM, ROYAL_CELL_ITEM,

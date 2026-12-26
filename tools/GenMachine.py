@@ -9,7 +9,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).parent))
 import GenTower as G  # noqa: E402
 
 MACHINES = {"rune_millstones": "minecraft:block/andesite", "ether_furnace": "minecraft:block/bricks", "assembly_stand": "minecraft:block/dark_oak_planks",
-            "ore_caller": "minecraft:block/andesite"}
+            "ore_caller": "minecraft:block/andesite", "rune_reaper": "minecraft:block/moss_block"}
 # металл: слиток, опыт, эссенции молотого
 CRUSHED = {"iron": ("minecraft:iron_ingot", 0.4, {"metallum": 3, "terra": 1}), "gold": ("minecraft:gold_ingot", 0.6, {"metallum": 3, "avaritia": 1}),
            "copper": ("minecraft:copper_ingot", 0.4, {"metallum": 2, "terra": 1}), "ash_iron": ("arcanum:ash_iron_ingot", 0.6, {"metallum": 2, "cinis": 1})}
@@ -370,7 +370,7 @@ EN = {
 GUIDE = {
     "ru_ru": {"id": "machines", "icon": "arcanum:rune_millstones", "title": "Большие машины", "content": [
         "Машины размером с комнату, которые работают на эфире и без вас.",
-        {"items": ["arcanum:ore_caller", "arcanum:rune_millstones", "arcanum:ether_furnace", "arcanum:assembly_stand"]},
+        {"items": ["arcanum:ore_caller", "arcanum:rune_millstones", "arcanum:ether_furnace", "arcanum:assembly_stand", "arcanum:rune_reaper"]},
         "**Построить.** Возьмите **Молоток зодчего** и ударьте по земле: проступит призрачный чертёж. Поставьте блоки по нему и ударьте по постройке ещё раз, она сложится в машину. Крадучись молоток показывает другую машину, удар в воздух убирает чертёж. Из чего строить, видно и в журнале.", {"items": ["arcanum:architect_mallet"]}, "Нужно место 3 на 3 блока, горну четыре блока в высоту, остальным три. Сломаете любую часть, и машина вернётся одним предметом вместе с тем, что внутри: на новом месте строить заново не придётся. Дерево годится любое волшебное, шерсть любого цвета, медь любой старости, а над колодцем Рудного зова может висеть любая самоцветная глыба: кварц, янтарь, люминит, призматит, скверностекло.",
         "**Подать сырьё.** Положите в окне, бросьте в медный раструб или в устье, подведите воронку с любой стороны. Готовое машина сама кладёт в сундук или другую машину **прямо перед собой**.",
         {"h": "Рудный зов"},
@@ -394,7 +394,7 @@ GUIDE = {
         {"tip": "Сигнал красного камня останавливает машину, а компаратор показывает, сколько гнёзд готового занято."}]},
     "en_us": {"id": "machines", "icon": "arcanum:rune_millstones", "title": "Great Machines", "content": [
         "Room-sized machines that run on ether and work without you.",
-        {"items": ["arcanum:ore_caller", "arcanum:rune_millstones", "arcanum:ether_furnace", "arcanum:assembly_stand"]},
+        {"items": ["arcanum:ore_caller", "arcanum:rune_millstones", "arcanum:ether_furnace", "arcanum:assembly_stand", "arcanum:rune_reaper"]},
         "**Building.** Take the **Architect's Mallet** and strike the ground: a ghostly plan appears. Put blocks where it shows them and strike the build once more; it folds into a machine. Sneaking, the mallet shows another machine; a strike in the air removes the plan. The journal shows the blocks too.", {"items": ["arcanum:architect_mallet"]}, "They need 3 by 3 blocks; the furnace is four blocks high, the others three. Break any part and the machine comes back as one item together with everything inside, so moving it does not mean building it again. Any magical wood will do, wool of any colour, copper of any age, and any gem block may hang over the Ore Caller's well: storm quartz, amber, luminite, prismatite, blightglass.",
         "**Feeding.** Put materials in through the window, throw them into the copper funnel or the mouth, or bring a hopper to any side. The machine puts the results into a chest or another machine **right in front of it**.",
         {"h": "Ore Caller"},

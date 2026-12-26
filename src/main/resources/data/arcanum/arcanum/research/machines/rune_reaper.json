@@ -1,0 +1,35 @@
+{
+  "tab": "arcanum:machines",
+  "position": [
+    4,
+    5
+  ],
+  "icon": {
+    "item": "arcanum:rune_reaper"
+  },
+  "parents": [
+    "arcanum:machines/millstones",
+    "arcanum:alchemy/living_soil"
+  ],
+  "stages": [
+    {
+      "requirements": [
+        {
+          "type": "scan",
+          "target": "minecraft:composter"
+        },
+        {
+          "type": "craft",
+          "item": "arcanum:living_soil"
+        }
+      ],
+      "pages": [
+        "arcanum:machines/rune_reaper/1",
+        {
+          "build": "arcanum:rune_reaper"
+        },
+        "arcanum:machines/rune_reaper/2"
+      ]
+    }
+  ]
+}

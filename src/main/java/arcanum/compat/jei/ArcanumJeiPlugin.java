@@ -41,6 +41,7 @@ public final class ArcanumJeiPlugin implements IModPlugin {
     public static final RecipeType<RecipeHolder<arcanum.machine.AlloyRecipe>> ALLOYING =
             RecipeType.createRecipeHolderType(ArcanumMod.rl("alloying"));
     public static final RecipeType<arcanum.machine.MachineKind> BUILD = RecipeType.create(ArcanumMod.ID, "build", arcanum.machine.MachineKind.class);
+    public static final RecipeType<CrossingCategory.Crossing> CROSSING = RecipeType.create(ArcanumMod.ID, "crossing", CrossingCategory.Crossing.class);
 
     @Override
     public void onRuntimeAvailable(mezz.jei.api.runtime.IJeiRuntime runtime) {
@@ -67,6 +68,18 @@ public final class ArcanumJeiPlugin implements IModPlugin {
                 return id == null ? "" : id.toString();
             }
         });
+        // Семена эссенцвета: у каждой эссенции своё, сорт — не вид предмета (п. 4.143).
+        registration.registerSubtypeInterpreter(Reg.ESSENCE_SEED.get(), new ISubtypeInterpreter<ItemStack>() {
+            @Override
+            public Object getSubtypeData(ItemStack stack, UidContext context) {
+                return stack.get(Reg.ESSENCE_COMPONENT.get());
+            }
+
+            @Override
+            public String getLegacyStringSubtypeInfo(ItemStack stack, UidContext context) {
+                return String.valueOf(stack.get(Reg.ESSENCE_COMPONENT.get()));
+            }
+        });
         // Посохи различаются деталями (эфир и печати — состояние, не вид предмета).
         registration.registerSubtypeInterpreter(Reg.STAFF.get(), new ISubtypeInterpreter<ItemStack>() {
             @Override
@@ -90,6 +103,7 @@ public final class ArcanumJeiPlugin implements IModPlugin {
         registration.addRecipeCategories(new MachineCategories.Milling(registration.getJeiHelpers().getGuiHelper()));
         registration.addRecipeCategories(new MachineCategories.Alloying(registration.getJeiHelpers().getGuiHelper()));
         registration.addRecipeCategories(new BuildCategory(registration.getJeiHelpers().getGuiHelper()));
+        registration.addRecipeCategories(new CrossingCategory(registration.getJeiHelpers().getGuiHelper()));
     }
 
     @Override
@@ -108,6 +122,7 @@ public final class ArcanumJeiPlugin implements IModPlugin {
         registration.addRecipes(MILLING, level.getRecipeManager().getAllRecipesFor(Reg.MILLING_TYPE.get()));
         registration.addRecipes(ALLOYING, level.getRecipeManager().getAllRecipesFor(Reg.ALLOY_TYPE.get()));
         registration.addRecipes(BUILD, List.of(arcanum.machine.MachineKind.values()));
+        registration.addRecipes(CROSSING, CrossingCategory.all(level));
         // Сборка посоха — особый рецепт без JSON, поэтому она описана на вкладке «Информация».
         registration.addItemStackInfo(List.of(new ItemStack(Reg.STAFF.get()), new ItemStack(Reg.OAK_SHAFT.get()),
                 new ItemStack(Reg.BONE_SHAFT.get()), new ItemStack(Reg.SILVERWOOD_SHAFT.get()),
@@ -136,6 +151,7 @@ public final class ArcanumJeiPlugin implements IModPlugin {
         registration.addRecipeCatalysts(RUNIC, Reg.RUNIC_WORKBENCH_ITEM.get());
         registration.addRecipeCatalysts(ALTAR, Reg.RITUAL_MATRIX_ITEM.get(), Reg.PEDESTAL_ITEM.get());
         registration.addRecipeCatalysts(BUILD, Reg.ARCHITECT_MALLET.get());
+        registration.addRecipeCatalysts(CROSSING, Items.BRUSH, Reg.LIVING_SOIL_ITEM.get());
         registration.addRecipeCatalysts(MILLING, Reg.MILLSTONES_ITEM.get());
         registration.addRecipeCatalysts(ALLOYING, Reg.ETHER_FURNACE_ITEM.get());
         registration.addRecipeCatalysts(mezz.jei.api.constants.RecipeTypes.SMELTING, Reg.ETHER_FURNACE_ITEM.get());

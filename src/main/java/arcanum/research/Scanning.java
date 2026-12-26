@@ -163,6 +163,13 @@ public final class Scanning {
         Net.syncKnowledge(player);
     }
 
+    /** Постичь эссенцию без Монокля: сорван её цветок (п. 4.143). */
+    public static void learn(ServerPlayer player, ResourceLocation essence) {
+        PlayerKnowledge k = PlayerKnowledge.of(player);
+        for (Component line : discover(player, k, new EssenceList(java.util.Map.of(essence, 1)))) player.displayClientMessage(line, false);
+        Net.syncKnowledge(player);
+    }
+
     /**
      * Открытие эссенций (раздел 3.4): эссенция постигается, если известны оба родителя;
      * иначе она «замечена» и будет постигнута позже с бонусом Теории.

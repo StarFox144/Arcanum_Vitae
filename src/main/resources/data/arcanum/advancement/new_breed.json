@@ -1,0 +1,19 @@
+{
+  "parent": "arcanum:first_bloom",
+  "display": {
+    "icon": {
+      "id": "arcanum:living_soil"
+    },
+    "title": {
+      "translate": "advancements.arcanum.new_breed.title"
+    },
+    "description": {
+      "translate": "advancements.arcanum.new_breed.description"
+    }
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

@@ -1,0 +1,412 @@
+{
+  "variants": {
+    "age=0,form=0": [
+      {
+        "model": "arcanum:block/essence_sprout"
+      },
+      {
+        "model": "arcanum:block/essence_sprout",
+        "y": 90
+      },
+      {
+        "model": "arcanum:block/essence_sprout",
+        "y": 180
+      },
+      {
+        "model": "arcanum:block/essence_sprout",
+        "y": 270
+      }
+    ],
+    "age=0,form=1": [
+      {
+        "model": "arcanum:block/essence_sprout"
+      },
+      {
+        "model": "arcanum:block/essence_sprout",
+        "y": 90
+      },
+      {
+        "model": "arcanum:block/essence_sprout",
+        "y": 180
+      },
+      {
+        "model": "arcanum:block/essence_sprout",
+        "y": 270
+      }
+    ],
+    "age=0,form=2": [
+      {
+        "model": "arcanum:block/essence_sprout"
+      },
+      {
+        "model": "arcanum:block/essence_sprout",
+        "y": 90
+      },
+      {
+        "model": "arcanum:block/essence_sprout",
+        "y": 180
+      },
+      {
+        "model": "arcanum:block/essence_sprout",
+        "y": 270
+      }
+    ],
+    "age=0,form=3": [
+      {
+        "model": "arcanum:block/essence_sprout"
+      },
+      {
+        "model": "arcanum:block/essence_sprout",
+        "y": 90
+      },
+      {
+        "model": "arcanum:block/essence_sprout",
+        "y": 180
+      },
+      {
+        "model": "arcanum:block/essence_sprout",
+        "y": 270
+      }
+    ],
+    "age=0,form=4": [
+      {
+        "model": "arcanum:block/essence_sprout"
+      },
+      {
+        "model": "arcanum:block/essence_sprout",
+        "y": 90
+      },
+      {
+        "model": "arcanum:block/essence_sprout",
+        "y": 180
+      },
+      {
+        "model": "arcanum:block/essence_sprout",
+        "y": 270
+      }
+    ],
+    "age=0,form=5": [
+      {
+        "model": "arcanum:block/essence_sprout"
+      },
+      {
+        "model": "arcanum:block/essence_sprout",
+        "y": 90
+      },
+      {
+        "model": "arcanum:block/essence_sprout",
+        "y": 180
+      },
+      {
+        "model": "arcanum:block/essence_sprout",
+        "y": 270
+      }
+    ],
+    "age=1,form=0": [
+      {
+        "model": "arcanum:block/essence_leaves"
+      },
+      {
+        "model": "arcanum:block/essence_leaves",
+        "y": 90
+      },
+      {
+        "model": "arcanum:block/essence_leaves",
+        "y": 180
+      },
+      {
+        "model": "arcanum:block/essence_leaves",
+        "y": 270
+      }
+    ],
+    "age=1,form=1": [
+      {
+        "model": "arcanum:block/essence_leaves"
+      },
+      {
+        "model": "arcanum:block/essence_leaves",
+        "y": 90
+      },
+      {
+        "model": "arcanum:block/essence_leaves",
+        "y": 180
+      },
+      {
+        "model": "arcanum:block/essence_leaves",
+        "y": 270
+      }
+    ],
+    "age=1,form=2": [
+      {
+        "model": "arcanum:block/essence_leaves"
+      },
+      {
+        "model": "arcanum:block/essence_leaves",
+        "y": 90
+      },
+      {
+        "model": "arcanum:block/essence_leaves",
+        "y": 180
+      },
+      {
+        "model": "arcanum:block/essence_leaves",
+        "y": 270
+      }
+    ],
+    "age=1,form=3": [
+      {
+        "model": "arcanum:block/essence_leaves"
+      },
+      {
+        "model": "arcanum:block/essence_leaves",
+        "y": 90
+      },
+      {
+        "model": "arcanum:block/essence_leaves",
+        "y": 180
+      },
+      {
+        "model": "arcanum:block/essence_leaves",
+        "y": 270
+      }
+    ],
+    "age=1,form=4": [
+      {
+        "model": "arcanum:block/essence_leaves"
+      },
+      {
+        "model": "arcanum:block/essence_leaves",
+        "y": 90
+      },
+      {
+        "model": "arcanum:block/essence_leaves",
+        "y": 180
+      },
+      {
+        "model": "arcanum:block/essence_leaves",
+        "y": 270
+      }
+    ],
+    "age=1,form=5": [
+      {
+        "model": "arcanum:block/essence_leaves"
+      },
+      {
+        "model": "arcanum:block/essence_leaves",
+        "y": 90
+      },
+      {
+        "model": "arcanum:block/essence_leaves",
+        "y": 180
+      },
+      {
+        "model": "arcanum:block/essence_leaves",
+        "y": 270
+      }
+    ],
+    "age=2,form=0": [
+      {
+        "model": "arcanum:block/essence_bud"
+      },
+      {
+        "model": "arcanum:block/essence_bud",
+        "y": 90
+      },
+      {
+        "model": "arcanum:block/essence_bud",
+        "y": 180
+      },
+      {
+        "model": "arcanum:block/essence_bud",
+        "y": 270
+      }
+    ],
+    "age=2,form=1": [
+      {
+        "model": "arcanum:block/essence_bud"
+      },
+      {
+        "model": "arcanum:block/essence_bud",
+        "y": 90
+      },
+      {
+        "model": "arcanum:block/essence_bud",
+        "y": 180
+      },
+      {
+        "model": "arcanum:block/essence_bud",
+        "y": 270
+      }
+    ],
+    "age=2,form=2": [
+      {
+        "model": "arcanum:block/essence_bud"
+      },
+      {
+        "model": "arcanum:block/essence_bud",
+        "y": 90
+      },
+      {
+        "model": "arcanum:block/essence_bud",
+        "y": 180
+      },
+      {
+        "model": "arcanum:block/essence_bud",
+        "y": 270
+      }
+    ],
+    "age=2,form=3": [
+      {
+        "model": "arcanum:block/essence_bud"
+      },
+      {
+        "model": "arcanum:block/essence_bud",
+        "y": 90
+      },
+      {
+        "model": "arcanum:block/essence_bud",
+        "y": 180
+      },
+      {
+        "model": "arcanum:block/essence_bud",
+        "y": 270
+      }
+    ],
+    "age=2,form=4": [
+      {
+        "model": "arcanum:block/essence_bud"
+      },
+      {
+        "model": "arcanum:block/essence_bud",
+        "y": 90
+      },
+      {
+        "model": "arcanum:block/essence_bud",
+        "y": 180
+      },
+      {
+        "model": "arcanum:block/essence_bud",
+        "y": 270
+      }
+    ],
+    "age=2,form=5": [
+      {
+        "model": "arcanum:block/essence_bud"
+      },
+      {
+        "model": "arcanum:block/essence_bud",
+        "y": 90
+      },
+      {
+        "model": "arcanum:block/essence_bud",
+        "y": 180
+      },
+      {
+        "model": "arcanum:block/essence_bud",
+        "y": 270
+      }
+    ],
+    "age=3,form=0": [
+      {
+        "model": "arcanum:block/essence_bloom_0"
+      },
+      {
+        "model": "arcanum:block/essence_bloom_0",
+        "y": 90
+      },
+      {
+        "model": "arcanum:block/essence_bloom_0",
+        "y": 180
+      },
+      {
+        "model": "arcanum:block/essence_bloom_0",
+        "y": 270
+      }
+    ],
+    "age=3,form=1": [
+      {
+        "model": "arcanum:block/essence_bloom_1"
+      },
+      {
+        "model": "arcanum:block/essence_bloom_1",
+        "y": 90
+      },
+      {
+        "model": "arcanum:block/essence_bloom_1",
+        "y": 180
+      },
+      {
+        "model": "arcanum:block/essence_bloom_1",
+        "y": 270
+      }
+    ],
+    "age=3,form=2": [
+      {
+        "model": "arcanum:block/essence_bloom_2"
+      },
+      {
+        "model": "arcanum:block/essence_bloom_2",
+        "y": 90
+      },
+      {
+        "model": "arcanum:block/essence_bloom_2",
+        "y": 180
+      },
+      {
+        "model": "arcanum:block/essence_bloom_2",
+        "y": 270
+      }
+    ],
+    "age=3,form=3": [
+      {
+        "model": "arcanum:block/essence_bloom_3"
+      },
+      {
+        "model": "arcanum:block/essence_bloom_3",
+        "y": 90
+      },
+      {
+        "model": "arcanum:block/essence_bloom_3",
+        "y": 180
+      },
+      {
+        "model": "arcanum:block/essence_bloom_3",
+        "y": 270
+      }
+    ],
+    "age=3,form=4": [
+      {
+        "model": "arcanum:block/essence_bloom_4"
+      },
+      {
+        "model": "arcanum:block/essence_bloom_4",
+        "y": 90
+      },
+      {
+        "model": "arcanum:block/essence_bloom_4",
+        "y": 180
+      },
+      {
+        "model": "arcanum:block/essence_bloom_4",
+        "y": 270
+      }
+    ],
+    "age=3,form=5": [
+      {
+        "model": "arcanum:block/essence_bloom_5"
+      },
+      {
+        "model": "arcanum:block/essence_bloom_5",
+        "y": 90
+      },
+      {
+        "model": "arcanum:block/essence_bloom_5",
+        "y": 180
+      },
+      {
+        "model": "arcanum:block/essence_bloom_5",
+        "y": 270
+      }
+    ]
+  }
+}
