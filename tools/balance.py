@@ -11,7 +11,7 @@
 Рецепты, добыча и исследования читаются из данных мода, ванильные — из распакованного NeoForge (build/moddev).
 Откуда что берётся в мире и сколько минут стоит — tools/balance_world.json.
 """
-import collections, glob, json, math, os, sys, zipfile
+import collections, glob, json, math, os, re, sys, zipfile
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 DATA = os.path.join(ROOT, "src/main/resources/data")
@@ -21,6 +21,12 @@ LOSS, KINDS, CAP = 0.75, 6, 64
 
 def rl(s):
     return s if ":" in s else "minecraft:" + s
+
+
+def fail(why):
+    if os.environ.get("GITHUB_ACTIONS"):
+        print("::error title=Баланс::" + why.replace("\n", "%0A"))
+    sys.exit(why)
 
 
 # ---------- чтение данных ----------
@@ -36,10 +42,23 @@ def load():
             tags[f"{ns}/{path[:-5]}"].append(json.loads(raw))
         elif kind in ("recipe", "loot_table", "arcanum"):
             files[f"{ns}/{kind}/{path[:-5]}"] = json.loads(raw)
-    jars = [p for p in glob.glob(os.path.join(ROOT, "build/moddev/artifacts/*.jar")) if "resources" in p or "merged" in p]
-    if len(jars) < 2:
-        sys.exit("нет распакованного NeoForge: сначала ./gradlew build")
-    for j in sorted(jars):
+    # данные ванили — в jar с ресурсами, теги NeoForge — в любом из остальных: на GitHub исходники не пересобираются
+    # и набор jar другой, поэтому нужный ищется по содержимому, а не по имени
+    found = sorted(glob.glob(os.path.join(ROOT, "build/moddev/artifacts/*.jar")))
+    cache = os.environ.get("GRADLE_USER_HOME") or os.path.expanduser("~/.gradle")
+    version = re.search(r"^neo_version=(.+)$", open(os.path.join(ROOT, "gradle.properties"), encoding="utf-8").read(), re.M)
+    found += glob.glob(os.path.join(cache, "caches/modules-2/files-2.1/net.neoforged/neoforge", version[1].strip() if version else "*", "*/*-universal.jar"))
+    def having(prefix):
+        for p in found:
+            if not p.endswith("-sources.jar"):
+                with zipfile.ZipFile(p) as z:
+                    if any(n.startswith(prefix) and n.endswith(".json") for n in z.namelist()):
+                        return [p]
+        return []
+    vanilla, neo = having("data/minecraft/recipe/acacia_"), having("data/c/tags/")
+    if not vanilla or not neo:
+        fail("нет распакованного NeoForge: сначала ./gradlew build; есть только " + ", ".join(map(os.path.basename, found)))
+    for j in vanilla + neo:
         with zipfile.ZipFile(j) as z:
             for n in z.namelist():
                 if n.startswith("data/") and n.count("/") > 2 and n.split("/")[2] in ("tags", "recipe"):
