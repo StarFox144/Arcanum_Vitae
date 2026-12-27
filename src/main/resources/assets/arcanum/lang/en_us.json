@@ -198,7 +198,7 @@
   "research.arcanum.basics.observation": "Observation",
   "research.arcanum.basics.observation.desc": "Everyone can look. Seeing is a matter of habit.",
   "journal.arcanum.basics.observation.1": "Every new item, block or creature gives Observation points. The richer its composition, the more points.\nPoints go to the journal tab closest to the thing's main essence: living things, water and poisons go to Alchemy; stone, earth and flame go to Basics. Points for metals, mechanisms and anything dominated by Order are saved up for the Artifacts tab. So for alchemy it pays to study plants, food and mobs, not just ore.",
-  "journal.arcanum.basics.observation.2": "Observation points are spent on studying entries. Theory points come from understanding: new essences and finished entries.\nThe points message appears above the hotbar; only essence discoveries go to chat.\nA thing you have studied gives nothing more, but every encounter with an essence you know adds to its reserve in your mind.",
+  "journal.arcanum.basics.observation.2": "Observation points are spent on studying entries. Theory points come from understanding: new essences and finished entries.\nBasics Theory is shared: when another tab runs short of Theory, the rest is taken from it. Everything studied in the Underside gives Observation of the Underside tab.\nThe points message appears above the hotbar; only essence discoveries go to chat.\nA thing you have studied gives nothing more, but every encounter with an essence you know adds to its reserve in your mind.",
 
   "research.arcanum.basics.noticed": "Noticed",
   "research.arcanum.basics.noticed.desc": "Sometimes the eye runs ahead of understanding.",
@@ -308,7 +308,7 @@
 
   "research.arcanum.artifacts.aural_stand": "Aural Stand",
   "research.arcanum.artifacts.aural_stand.desc": "A staff drinks ether straight from the air — if you do not rush it.",
-  "journal.arcanum.artifacts.aural_stand.1": "Place a staff on the stand (right-click with the staff) and it starts drawing ether from the chunk's aura — 2 units per second. Take it back by right-clicking with an empty hand.\nThe aura is drained in the process: keep an eye on the ether line of the monocle. Neighbouring chunks slowly refill a drained one, but a stand in a poor place charges slowly, and in a desert barely at all.",
+  "journal.arcanum.artifacts.aural_stand.1": "Place a staff on the stand (right-click with the staff) and it starts drawing ether from the chunk's aura — 2 units per second, and faster for large staffs and batteries: a full charge takes no more than 100 seconds if there is enough aura. Take it back by right-clicking with an empty hand.\nThe aura is drained in the process: keep an eye on the ether line of the monocle. Neighbouring chunks slowly refill a drained one, but a stand in a poor place charges slowly, and in a desert barely at all.",
 
   "research.arcanum.artifacts.sigils": "Sigils",
   "research.arcanum.artifacts.sigils.desc": "A rune set into a staff turns ether into action.",
@@ -584,7 +584,7 @@
   "message.arcanum.weave_nothing": "This entry needs no weaving right now",
   "message.arcanum.weave_unknown": "The anchors can't be linked with what you know. Comprehend: %s",
   "message.arcanum.weave_invalid": "You can't lay it out like that",
-  "message.arcanum.weave_hint_no_theory": "A hint costs 1 Theory point of this journal tab",
+  "message.arcanum.weave_hint_no_theory": "A hint costs 1 Theory point, and you have none",
   "message.arcanum.weave_hint_none": "Nothing to hint — the web already matches my draft",
   "message.arcanum.weave_no_supplies": "You need parchment and ink for %s cells",
   "message.arcanum.weave_insight": "Insight! The entry stage opens at once",

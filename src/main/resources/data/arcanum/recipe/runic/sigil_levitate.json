@@ -7,11 +7,14 @@
     "arcanum:ventus": 1
   },
   "pattern": [
-    "M M",
+    "F F",
     " P ",
     " M "
   ],
   "key": {
+    "F": {
+      "item": "minecraft:feather"
+    },
     "M": {
       "item": "minecraft:phantom_membrane"
     },

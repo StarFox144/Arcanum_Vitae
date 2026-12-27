@@ -43,7 +43,7 @@ public record ResearchEntry(ResourceLocation id, ResourceLocation tab, int x, in
      * craft (target) — предмет хотя бы раз создан; «#тег» — любой предмет тега;
      * warp (amount, kind) — Помутнение не меньше amount; kind — temporary, sticky или permanent, без него — общее.
      * weave (anchors, radius) — решить Плетение на Столе исследователя (раздел 6); target = «запись#стадия»,
-     * kind = «радиус;якорь,якорь…». С конфигом research.skipWeave — оплата Теорией ×2 за якорь.
+     * kind = «радиус;якорь,якорь…». С конфигом research.skipWeave — оплата Теорией: 1 за якорь, но не меньше 2.
      */
     public record Requirement(String type, String target, String kind, int amount, boolean consume) {}
 
@@ -138,7 +138,7 @@ public record ResearchEntry(ResourceLocation id, ResourceLocation tab, int x, in
         String type = GsonHelper.getAsString(r, "type");
         if (type.equals("weave")) {
             JsonArray anchors = GsonHelper.getAsJsonArray(r, "anchors", new JsonArray());
-            if (skipWeave()) return new Requirement("points", tab.toString(), PlayerKnowledge.THEORY, Math.max(2, anchors.size() * 2), true);
+            if (skipWeave()) return new Requirement("points", tab.toString(), PlayerKnowledge.THEORY, Math.max(2, anchors.size()), true);
             List<String> ids = new ArrayList<>();
             for (JsonElement a : anchors) ids.add(ResourceLocation.parse(a.getAsString()).toString());
             int radius = Math.max(3, Math.min(5, GsonHelper.getAsInt(r, "radius", 3)));

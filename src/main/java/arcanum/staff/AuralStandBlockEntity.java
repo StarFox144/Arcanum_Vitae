@@ -18,12 +18,10 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * Ауральная стойка (раздел 8.2): заряжает лежащий посох эфиром из ауры чанка — 2 ед/сек.
+ * Ауральная стойка (раздел 8.2): заряжает лежащий посох эфиром из ауры чанка — от 2 ед/сек, см. {@link StaffMath#standRate}.
  * Это основной «сток» ауры тира 1: чанк заметно истощается, соседние подпитывают его диффузией.
  */
 public class AuralStandBlockEntity extends BlockEntity {
-    public static final float RATE_PER_SECOND = 2f;
-
     private ItemStack staff = ItemStack.EMPTY;
     private int lastSyncedEther = -1;
 
@@ -44,7 +42,8 @@ public class AuralStandBlockEntity extends BlockEntity {
         if (be.staff.isEmpty() || level.getGameTime() % 20 != Math.floorMod(pos.asLong(), 20)) return;
         // На стойке заряжается и посох, и Эфирная батарея (8.2).
         float ether = EtherStore.ether(be.staff);
-        float want = StaffMath.chargeStep(ether, EtherStore.capacity(be.staff), RATE_PER_SECOND);
+        float capacity = EtherStore.capacity(be.staff);
+        float want = StaffMath.chargeStep(ether, capacity, StaffMath.standRate(capacity));
         if (want <= 0f) return;
         float got = ChunkAura.drain(level, pos, want);
         if (got <= 0f) return;

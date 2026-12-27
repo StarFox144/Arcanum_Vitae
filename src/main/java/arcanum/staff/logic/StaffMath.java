@@ -36,6 +36,11 @@ public final class StaffMath {
         return (int) Math.min(limit, Math.floor(ether / cost + 1e-4));
     }
 
+    /** Скорость стойки (п. 4.147): 2 эфира в секунду, а большие посохи и батареи — быстрее, чтобы полный заряд занимал не больше 100 секунд. */
+    public static float standRate(float capacity) {
+        return Math.max(2f, capacity / 100f);
+    }
+
     /** Зарядка на стойке: сколько эфира взять за шаг, не превышая ёмкость. */
     public static float chargeStep(float ether, float capacity, float rate) {
         return Math.max(0f, Math.min(rate, capacity - ether));

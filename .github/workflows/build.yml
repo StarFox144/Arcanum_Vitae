@@ -31,6 +31,10 @@ jobs:
       - name: Build and unit tests
         run: .github/gradle.sh build build
 
+      # Тупики в исследованиях и рецептах, очки без источника (PLAN, п. 4.147).
+      - name: Balance check
+        run: python3 tools/balance.py check
+
       - name: Game tests
         run: .github/gradle.sh game-tests runGameTestServer
 

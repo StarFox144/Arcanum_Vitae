@@ -114,6 +114,19 @@ public final class PlayerKnowledge {
         if (amount != 0) points.merge(pointsKey(category, kind), amount, (a, b) -> Math.max(0, a + b));
     }
 
+    /** Теория Основ общая (п. 4.147): понимание магии вообще закрывает нехватку Теории в любом разделе. */
+    public int theory(ResourceLocation tab) {
+        int own = points(tab, THEORY);
+        return tab.equals(Scanning.BASICS) ? own : own + points(Scanning.BASICS, THEORY);
+    }
+
+    /** Потратить Теорию раздела; чего не хватило — берётся из общей. */
+    public void spendTheory(ResourceLocation tab, int amount) {
+        int own = Math.min(amount, points(tab, THEORY));
+        addPoints(tab, THEORY, -own);
+        if (amount > own) addPoints(Scanning.BASICS, THEORY, own - amount);
+    }
+
     public int scanCount() {
         return scannedItems.size() + scannedBlocks.size() + scannedEntities.size();
     }

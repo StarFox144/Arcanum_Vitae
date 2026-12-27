@@ -5,6 +5,7 @@ import arcanum.staff.logic.StaffMath.CoreMatch;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Модульные тесты формул посоха (раздел 8.1 плана). */
 class StaffTest {
@@ -50,6 +51,17 @@ class StaffTest {
             seconds++;
         }
         assertEquals(13, seconds);
+    }
+
+    /** П. 4.147: малые посохи заряжаются как раньше, а самый большой — не дольше 100 секунд вместо восьми минут. */
+    @Test
+    void standFillsAnyStaffWithinHundredSeconds() {
+        for (var shaft : arcanum.staff.StaffParts.Shaft.values()) {
+            float rate = StaffMath.standRate(shaft.capacity);
+            assertTrue(rate >= 2f && shaft.capacity / rate <= 100f, shaft.id + ": " + shaft.capacity / rate);
+        }
+        assertEquals(2f, StaffMath.standRate(120f), 1e-6);
+        assertEquals(10f, StaffMath.standRate(1000f), 1e-6);
     }
 
     /** Древко Серебрянника (8.1): ёмкость 75, в руке 0.25 эфира/сек — пустой посох полон за 5 минут. */

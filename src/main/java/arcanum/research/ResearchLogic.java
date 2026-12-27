@@ -60,7 +60,8 @@ public final class ResearchLogic {
     public static int progress(Requirement r, PlayerKnowledge k, Player player) {
         switch (r.type()) {
             case "points":
-                return k.points(ResourceLocation.parse(r.target()), r.kind());
+                ResourceLocation tab = ResourceLocation.parse(r.target());
+                return r.kind().equals(PlayerKnowledge.THEORY) ? k.theory(tab) : k.points(tab, r.kind());
             case "scan":
                 return scanned(r.target(), k) ? 1 : 0;
             case "scan_count":
@@ -173,7 +174,9 @@ public final class ResearchLogic {
             for (Requirement r : entry.stages().get(stage).requirements()) {
                 if (!pay || !r.consume()) continue;
                 if (r.type().equals("points")) {
-                    k.addPoints(ResourceLocation.parse(r.target()), r.kind(), -r.amount());
+                    ResourceLocation tab = ResourceLocation.parse(r.target());
+                    if (r.kind().equals(PlayerKnowledge.THEORY)) k.spendTheory(tab, r.amount());
+                    else k.addPoints(tab, r.kind(), -r.amount());
                 } else if (r.type().equals("item")) {
                     Item item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(r.target()));
                     removeItems(player, item, r.amount());

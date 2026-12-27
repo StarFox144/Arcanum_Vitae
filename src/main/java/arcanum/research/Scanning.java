@@ -38,6 +38,7 @@ public final class Scanning {
     public static final ResourceLocation BASICS = ArcanumMod.rl("basics");
     public static final ResourceLocation ALCHEMY = ArcanumMod.rl("alchemy");
     public static final ResourceLocation ARTIFACTS = ArcanumMod.rl("artifacts");
+    public static final ResourceLocation UNDERSIDE = ArcanumMod.rl("underside");
 
     private static final Set<String> ALCHEMY_ESSENCES = Set.of("aqua", "vita", "venenum", "vapor", "herba", "bestia",
             "mors", "fames", "esca", "gelum", "cinis", "anima", "larva", "corruptio");
@@ -145,7 +146,7 @@ public final class Scanning {
             lines.add(Component.translatable("message.arcanum.scan_empty", what).withStyle(ChatFormatting.GRAY));
         } else {
             if (awardPoints) {
-                ResourceLocation category = categoryOf(comp);
+                ResourceLocation category = categoryOf(player.level(), comp);
                 int kinds = comp.map().size();
                 int base = Math.min(maxPoints, minPoints + (kinds - 1) / 2);
                 int points = Math.max(1, (int) Math.round(base * Config.SPEED_MULTIPLIER.get()));
@@ -218,7 +219,9 @@ public final class Scanning {
     }
 
     /** Категория очков — по самой крупной эссенции состава (раздел 4.3). */
-    private static ResourceLocation categoryOf(EssenceList comp) {
+    /** Раздел, которому достаётся Наблюдение: в Изнанке и Бездне — всегда Изнанка (п. 4.147), иначе по главной эссенции. */
+    private static ResourceLocation categoryOf(net.minecraft.world.level.Level level, EssenceList comp) {
+        if (level.dimension() == arcanum.underside.Underside.LEVEL || level.dimension() == arcanum.abyss.Abyss.LEVEL) return UNDERSIDE;
         String top = comp.sorted().get(0).getKey().getPath();
         if (ALCHEMY_ESSENCES.contains(top)) return ALCHEMY;
         if (ARTIFACT_ESSENCES.contains(top)) return ARTIFACTS;

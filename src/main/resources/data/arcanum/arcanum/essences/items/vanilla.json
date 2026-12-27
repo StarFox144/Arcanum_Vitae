@@ -57,7 +57,7 @@
     { "target": "minecraft:enchanted_book", "essences": { "arcanum:magia": 4, "arcanum:mens": 4, "arcanum:ordo": 2 } },
 
     { "target": "minecraft:gunpowder", "essences": { "arcanum:chaos": 2, "arcanum:ignis": 2 } },
-    { "target": "minecraft:rotten_flesh", "essences": { "arcanum:chaos": 2, "arcanum:mors": 1 } },
+    { "target": "minecraft:rotten_flesh", "essences": { "arcanum:chaos": 2, "arcanum:mors": 1, "arcanum:larva": 1, "arcanum:fames": 1 } },
     { "target": "minecraft:bone", "essences": { "arcanum:mors": 2 } },
     { "target": "minecraft:bone_meal", "essences": { "arcanum:mors": 1, "arcanum:vita": 1 } },
     { "target": "minecraft:spider_eye", "essences": { "arcanum:venenum": 2, "arcanum:bestia": 1 } },

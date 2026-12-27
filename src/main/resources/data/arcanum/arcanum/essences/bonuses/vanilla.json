@@ -14,6 +14,26 @@
     { "target": "minecraft:bow", "essences": { "arcanum:telum": 2 } },
     { "target": "minecraft:crossbow", "essences": { "arcanum:telum": 2, "arcanum:machina": 1 } },
     { "target": "minecraft:shears", "essences": { "arcanum:faber": 1 } },
-    { "target": "minecraft:fishing_rod", "essences": { "arcanum:faber": 1 } }
+    { "target": "minecraft:fishing_rod", "essences": { "arcanum:faber": 1 } },
+    { "target": "#minecraft:boats", "essences": { "arcanum:iter": 1 } },
+    { "target": "#minecraft:rails", "essences": { "arcanum:iter": 1 } },
+    { "target": "minecraft:minecart", "essences": { "arcanum:iter": 2, "arcanum:motus": 2 } },
+    { "target": "minecraft:compass", "essences": { "arcanum:iter": 2 } },
+    { "target": "minecraft:map", "essences": { "arcanum:iter": 2 } },
+    { "target": "minecraft:leather_boots", "essences": { "arcanum:iter": 1 } },
+    { "target": "minecraft:clock", "essences": { "arcanum:tempus": 2 } },
+    { "target": "minecraft:piston", "essences": { "arcanum:motus": 2 } },
+    { "target": "minecraft:sticky_piston", "essences": { "arcanum:motus": 2 } },
+    { "target": "minecraft:bucket", "essences": { "arcanum:vacuum": 2 } },
+    { "target": "minecraft:hopper", "essences": { "arcanum:vacuum": 2 } },
+    { "target": "minecraft:flower_pot", "essences": { "arcanum:vacuum": 1 } },
+    { "target": "minecraft:glass_bottle", "essences": { "arcanum:vacuum": 1 } },
+    { "target": "minecraft:bowl", "essences": { "arcanum:fames": 1 } },
+    { "target": "minecraft:campfire", "essences": { "arcanum:vapor": 1 } },
+    { "target": "minecraft:smoker", "essences": { "arcanum:vapor": 2 } },
+    { "target": "minecraft:brewing_stand", "essences": { "arcanum:vapor": 2 } },
+    { "target": "minecraft:magma_block", "essences": { "arcanum:vapor": 1 } },
+    { "target": "minecraft:lightning_rod", "essences": { "arcanum:tempestas": 2 } },
+    { "target": "minecraft:repeater", "essences": { "arcanum:tempus": 1 } }
   ]
 }

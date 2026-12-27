@@ -747,28 +747,32 @@ def structures():
         {"rolls": rolls(3, 6), "entries": [item("minecraft:bread", 10, 1, 4), item("minecraft:paper", 8, 2, 6),
                                            item("minecraft:book", 5, 1, 2), item("minecraft:glass_bottle", 6, 1, 3),
                                            item("glowcap", 8, 1, 4), item("veilwood_sapling", 4, 1, 2),
-                                           item("minecraft:candle", 5, 1, 3), item("insight_dust", 6, 1, 3)]},
+                                           item("minecraft:candle", 5, 1, 3), item("insight_dust", 6, 1, 3),
+                                           item("luminite", 6, 1, 4)]},
         {"rolls": rolls(1, 2), "entries": shards(4, 1, 2) + [item("journal_scraps", 5)]}])
     chest_loot("underside_tower", [
         {"rolls": rolls(3, 5), "entries": [item("minecraft:arrow", 10, 4, 12), item("minecraft:spyglass", 2),
                                            item("minecraft:map", 4), item("minecraft:ender_pearl", 3, 1, 2),
                                            item("minecraft:experience_bottle", 4, 1, 3), item("insight_dust", 8, 2, 5),
                                            item("minecraft:iron_ingot", 6, 1, 4), item("journal_scraps", 4, 1, 2)]},
-        {"rolls": rolls(2, 3), "entries": shards(5, 1, 3) + [item("ether_steel_ingot", 2)]}])
+        # п. 4.147: добыча Изнанки, а не первого часа игры
+        {"rolls": rolls(3, 4), "entries": shards(2, 1, 3) + [item("ether_steel_ingot", 6, 1, 2), item("luminite", 7, 3, 8), item("prismatite", 6, 1, 4),
+                                                             item("raw_ash_iron", 6, 2, 5), item("void_dust", 5, 1, 2)]}])
     chest_loot("underside_castle", [
         {"rolls": 1, "entries": [item("journal_scraps", 1, 1, 3)]},
-        {"rolls": rolls(4, 7), "entries": shards(10, 2, 4) + [
+        {"rolls": rolls(4, 7), "entries": shards(4, 2, 4) + [
+            item("prismatite", 6, 2, 5), item("ash_iron_ingot", 6, 2, 5),
             item("ether_steel_ingot", 8, 1, 3), item("void_dust", 6, 1, 3), item("silent_dust", 6, 1, 3),
             item("minecraft:gold_ingot", 8, 2, 6), item("minecraft:diamond", 3, 1, 2),
             item("minecraft:experience_bottle", 6, 2, 5), item("minecraft:book", 4, 1, 1, ENCHANT)]},
         {"rolls": rolls(0, 1), "entries": [item("node_core", 2), item("ether_battery", 3),
                                            item("minecraft:golden_apple", 4), {"type": "minecraft:empty", "weight": 8}]}])
     chest_loot("underside_ruins", [
-        {"rolls": rolls(2, 5), "entries": [item("minecraft:bone", 8, 1, 4), item("minecraft:iron_nugget", 8, 2, 8),
-                                           item("minecraft:gold_nugget", 6, 2, 6), item("void_dust", 5, 1, 2),
-                                           item("silent_dust", 5, 1, 2), item("insight_dust", 6, 1, 3),
+        {"rolls": rolls(3, 5), "entries": [item("minecraft:bone", 6, 1, 4), item("raw_ash_iron", 7, 2, 5),
+                                           item("minecraft:gold_nugget", 4, 2, 6), item("void_dust", 7, 1, 2),
+                                           item("silent_dust", 7, 1, 2), item("prismatite", 6, 1, 3),
                                            item("journal_scraps", 4), item("minecraft:amethyst_shard", 6, 1, 4)]},
-        {"rolls": rolls(1, 2), "entries": shards(5, 1, 2)}])
+        {"rolls": rolls(1, 2), "entries": shards(3, 1, 2) + [item("ether_steel_ingot", 6, 1, 2)]}])
 
 
 def main():

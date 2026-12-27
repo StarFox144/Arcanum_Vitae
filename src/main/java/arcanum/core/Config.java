@@ -43,7 +43,7 @@ public final class Config {
         B.push("research");
         WEAVE_DIFFICULTY = B.comment("Сложность Плетения: EASY — без пустот, якоря ближе; NORMAL; HARD — искажённые клетки с тира 2")
                 .defineEnum("weaveDifficulty", arcanum.weave.logic.WeaveMath.Difficulty.NORMAL);
-        SKIP_WEAVE = B.comment("Для модпаков: заменить Плетение оплатой Теорией (2 очка за якорь)")
+        SKIP_WEAVE = B.comment("Для модпаков: заменить Плетение оплатой Теорией (1 очко за якорь, не меньше 2)")
                 .define("skipWeave", false);
         B.pop();
 

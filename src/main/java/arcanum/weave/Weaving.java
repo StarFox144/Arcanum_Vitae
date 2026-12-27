@@ -157,9 +157,9 @@ public final class Weaving {
         finish(player, k, table, spec, entryId, tab, f, chosen.size(), actual, g);
     }
 
-    /** Подсказка (6.7): одна правильная клетка за 1 очко Теории категории записи. */
+    /** Подсказка (6.7): одна правильная клетка за 1 очко Теории категории записи или общей (п. 4.147). */
     private static void hint(ServerPlayer player, PlayerKnowledge k, ResourceLocation tab, Field f, Map<Integer, Integer> actual, Graph g) {
-        if (k.points(tab, PlayerKnowledge.THEORY) < 1) {
+        if (k.theory(tab) < 1) {
             error(player, Component.translatable("message.arcanum.weave_hint_no_theory"));
             return;
         }
@@ -168,7 +168,7 @@ public final class Weaving {
             error(player, Component.translatable("message.arcanum.weave_hint_none"));
             return;
         }
-        k.addPoints(tab, PlayerKnowledge.THEORY, -1);
+        k.spendTheory(tab, 1);
         Net.syncKnowledge(player);
         CompoundTag t = new CompoundTag();
         t.putString("kind", "hint");

@@ -4,14 +4,14 @@
     {
       "rolls": {
         "type": "minecraft:uniform",
-        "min": 2,
+        "min": 3,
         "max": 5
       },
       "entries": [
         {
           "type": "minecraft:item",
           "name": "minecraft:bone",
-          "weight": 8,
+          "weight": 6,
           "functions": [
             {
               "function": "minecraft:set_count",
@@ -25,15 +25,15 @@
         },
         {
           "type": "minecraft:item",
-          "name": "minecraft:iron_nugget",
-          "weight": 8,
+          "name": "arcanum:raw_ash_iron",
+          "weight": 7,
           "functions": [
             {
               "function": "minecraft:set_count",
               "count": {
                 "type": "minecraft:uniform",
                 "min": 2,
-                "max": 8
+                "max": 5
               }
             }
           ]
@@ -41,7 +41,7 @@
         {
           "type": "minecraft:item",
           "name": "minecraft:gold_nugget",
-          "weight": 6,
+          "weight": 4,
           "functions": [
             {
               "function": "minecraft:set_count",
@@ -56,7 +56,7 @@
         {
           "type": "minecraft:item",
           "name": "arcanum:void_dust",
-          "weight": 5,
+          "weight": 7,
           "functions": [
             {
               "function": "minecraft:set_count",
@@ -71,7 +71,7 @@
         {
           "type": "minecraft:item",
           "name": "arcanum:silent_dust",
-          "weight": 5,
+          "weight": 7,
           "functions": [
             {
               "function": "minecraft:set_count",
@@ -85,7 +85,7 @@
         },
         {
           "type": "minecraft:item",
-          "name": "arcanum:insight_dust",
+          "name": "arcanum:prismatite",
           "weight": 6,
           "functions": [
             {
@@ -130,7 +130,7 @@
         {
           "type": "minecraft:item",
           "name": "arcanum:ignis_shard",
-          "weight": 5,
+          "weight": 3,
           "functions": [
             {
               "function": "minecraft:set_count",
@@ -145,7 +145,7 @@
         {
           "type": "minecraft:item",
           "name": "arcanum:aqua_shard",
-          "weight": 5,
+          "weight": 3,
           "functions": [
             {
               "function": "minecraft:set_count",
@@ -160,7 +160,7 @@
         {
           "type": "minecraft:item",
           "name": "arcanum:terra_shard",
-          "weight": 5,
+          "weight": 3,
           "functions": [
             {
               "function": "minecraft:set_count",
@@ -175,7 +175,7 @@
         {
           "type": "minecraft:item",
           "name": "arcanum:ventus_shard",
-          "weight": 5,
+          "weight": 3,
           "functions": [
             {
               "function": "minecraft:set_count",
@@ -190,7 +190,7 @@
         {
           "type": "minecraft:item",
           "name": "arcanum:ordo_shard",
-          "weight": 5,
+          "weight": 3,
           "functions": [
             {
               "function": "minecraft:set_count",
@@ -205,7 +205,22 @@
         {
           "type": "minecraft:item",
           "name": "arcanum:chaos_shard",
-          "weight": 5,
+          "weight": 3,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 1,
+                "max": 2
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "arcanum:ether_steel_ingot",
+          "weight": 6,
           "functions": [
             {
               "function": "minecraft:set_count",

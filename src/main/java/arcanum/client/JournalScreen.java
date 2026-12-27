@@ -341,7 +341,7 @@ public class JournalScreen extends Screen {
     private void renderFooter(GuiGraphics g) {
         PlayerKnowledge k = knowledge();
         Component text = Component.translatable("gui.arcanum.points",
-                k.points(tab, PlayerKnowledge.OBSERVATION), k.points(tab, PlayerKnowledge.THEORY), k.scanCount(), k.knownEssences.size());
+                k.points(tab, PlayerKnowledge.OBSERVATION), k.theory(tab), k.scanCount(), k.knownEssences.size());
         int room = panelW;
         // Помутнение (14.1): видно в журнале, когда оно есть, со значком «глаза с трещинами».
         var w = k.warp;

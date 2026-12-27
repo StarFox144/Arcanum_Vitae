@@ -1,0 +1,75 @@
+{
+  "_comment": "Откуда предметы берутся в мире: по зонам, без рецептов. needs — что должно быть у игрока (предмет или изученная запись). blocks — блоки мира (добыча берётся из loot_table/blocks), entities — кого можно встретить (loot_table/entities), chests — таблицы сундуков, items — то, что выдаёт код. minutes — сколько минут игры стоит одна штука.",
+  "vanilla_late": ["minecraft:dragon_egg", "minecraft:elytra", "minecraft:shulker_shell", "minecraft:chorus_fruit", "minecraft:dragon_breath", "minecraft:bedrock", "minecraft:command_block", "minecraft:barrier"],
+  "zones": {
+    "обычный мир": {
+      "needs": [],
+      "blocks": ["ignis_shardite", "aqua_shardite", "terra_shardite", "ventus_shardite", "ordo_shardite", "chaos_shardite", "star_ore", "mercury_stone", "salt_ore",
+        "storm_quartz_ore", "silverwood_log", "silverwood_leaves", "purity_flower", "night_bloom", "corrupted_grass_block", "corrupted_log", "corrupted_leaves",
+        "blightglass_cluster", "amber_cluster", "honeywood_log", "honey_leaves", "honey_bell", "royal_cell", "tower_heart", "path_gate", "fallen_star", "mad_lectern"],
+      "entities": ["aura_node", "corrupted_beast", "whisperer", "creeping_slime", "tumor", "ether_moth", "grove_keeper", "shardback", "storm_wisp", "honey_bruin", "sun_scarab",
+        "frost_stag", "mist_heron", "moon_lynx", "wandering_arcanist", "living_tome", "threshold_sentinel"],
+      "chests": ["chests/hermit_hut", "chests/sunken_observatory", "chests/mad_mage_crypt", "chests/mage_tower", "chests/mage_tower_heart", "chests/great_hive", "chests/broken_gate",
+        "chests/village_alchemist", "angling/water", "gameplay/crimson_night"],
+      "items": ["minecraft:farmland", "minecraft:bee", "minecraft:rabbit_foot", "stripped_silverwood_log", "threshold_heart", "threshold_core", "royal_jelly", "madman_grimoire", "essence_flower", "essence_seed", "corpse_flower", "corruption_slag", "silent_dust", "crimson_tear"]
+    },
+    "обычный мир с бутылкой": {"needs": ["minecraft:glass_bottle"], "items": ["storm_bottle"]},
+    "узел под Безмолвием": {"needs": ["infusion:arcanum:silence"], "items": ["node_core"]},
+    "Изнанка": {
+      "needs": ["arcanum:underside_key"],
+      "blocks": ["luminite_ore", "prismatite_ore", "ash_iron_ore", "underside_moss", "underside_stone", "glowcap", "ash_thistle", "jelly_bulb", "veilwood_log", "veil_leaves", "veil_roots", "glimmer_grass",
+        "labyrinth_heart", "lock_pedestal"],
+      "entities": ["void_ray", "mossback", "veil_stalker", "prism_jelly", "ash_revenant", "mire_lurker", "slime_daughter", "choir_singer"],
+      "chests": ["chests/labyrinth_puzzle", "chests/labyrinth_treasury", "chests/labyrinth_heart", "chests/underside_house", "chests/underside_ruins", "chests/underside_tower", "chests/underside_castle", "angling/void"],
+      "items": ["labyrinth_heart", "lock_pedestal", "brood_seed", "caustic_drop", "mire_knot", "hush_echo", "hymn_echo", "whisper_echo"]
+    },
+    "Чертог Матери": {"needs": ["arcanum:brood_heart"], "entities": ["mother_of_slime"], "items": ["corruption_core", "mother_tear"]},
+    "Собор Хора": {"needs": ["arcanum:choir_bell"], "items": ["silent_shard", "choir_fork"]},
+    "Великий Станок": {"needs": ["effect:arcanum:great_ritual"], "entities": ["world_weaver"], "items": ["world_thread", "weaver_spindle", "fate_knot"]},
+    "рыбалка": {"needs": ["arcanum:silver_rod"], "items": ["honey_carp", "amber_perch", "moon_minnow", "star_pike", "storm_eel", "blight_barb"]},
+    "Узлы судьбы": {"needs": ["arcanum:fate_knot"], "items": ["fate_thread"]},
+    "Бездна": {"needs": ["arcanum:abyss_well"], "chests": ["chests/abyss_0", "chests/abyss_1", "chests/abyss_2", "chests/abyss_master"], "items": ["abyss_shard"]}
+  },
+  "minutes": {
+    "_comment": "минуты на штуку у игрока, который уже обустроился; чего здесь нет, стоит default",
+    "default": 3,
+    "minecraft": {"cobblestone": 0.01, "cobbled_deepslate": 0.01, "stone": 0.02, "dirt": 0.01, "sand": 0.01, "red_sand": 0.01, "gravel": 0.01, "andesite": 0.01, "diorite": 0.01, "granite": 0.01, "calcite": 0.02,
+      "tuff": 0.01, "netherrack": 0.005, "soul_sand": 0.02, "soul_soil": 0.02, "basalt": 0.01, "blackstone": 0.01, "end_stone": 0.01, "clay_ball": 0.02, "flint": 0.05, "ice": 0.03, "snowball": 0.01, "moss_block": 0.05,
+      "oak_log": 0.03, "birch_log": 0.03, "spruce_log": 0.03, "jungle_log": 0.03, "acacia_log": 0.03, "dark_oak_log": 0.03, "cherry_log": 0.04, "mangrove_log": 0.04, "crimson_stem": 0.05, "warped_stem": 0.05, "bamboo": 0.01,
+      "coal": 0.04, "raw_iron": 0.15, "raw_copper": 0.03, "raw_gold": 0.35, "iron_nugget": 0.02, "gold_nugget": 0.04, "redstone": 0.03, "lapis_lazuli": 0.05, "diamond": 2.5, "emerald": 1.0, "quartz": 0.06, "amethyst_shard": 0.08,
+      "glowstone_dust": 0.05, "obsidian": 0.1, "crying_obsidian": 0.6, "netherite_scrap": 8, "ancient_debris": 8, "ender_pearl": 2.0, "blaze_rod": 1.0, "ghast_tear": 3, "magma_cream": 0.8, "nether_wart": 0.05, "nether_star": 45,
+      "heart_of_the_sea": 40, "echo_shard": 8, "phantom_membrane": 2.5, "string": 0.12, "bone": 0.12, "gunpowder": 0.3, "slime_ball": 0.3, "leather": 0.3, "feather": 0.12, "spider_eye": 0.2, "rotten_flesh": 0.08, "rabbit_foot": 4,
+      "rabbit_hide": 0.5, "ink_sac": 0.15, "glow_ink_sac": 0.4, "sugar_cane": 0.02, "wheat": 0.02, "wheat_seeds": 0.01, "carrot": 0.02, "potato": 0.02, "beetroot": 0.03, "pumpkin": 0.05, "melon_slice": 0.02, "apple": 0.15, "egg": 0.05,
+      "cactus": 0.03, "kelp": 0.01, "sweet_berries": 0.03, "glow_berries": 0.05, "honeycomb": 0.25, "honey_bottle": 0.3, "vine": 0.03, "brown_mushroom": 0.08, "red_mushroom": 0.08, "cod": 0.3, "salmon": 0.3, "white_wool": 0.05,
+      "pointed_dripstone": 0.03, "sponge": 6, "wet_sponge": 6, "zombie_head": 12, "skeleton_skull": 12, "creeper_head": 12, "dandelion": 0.04, "poppy": 0.04, "azure_bluet": 0.04, "oxeye_daisy": 0.04, "cornflower": 0.05, "allium": 0.05,
+      "lily_of_the_valley": 0.06, "blue_orchid": 0.1, "orange_tulip": 0.05, "red_tulip": 0.05, "pink_tulip": 0.05, "white_tulip": 0.05, "sunflower": 0.05, "lilac": 0.05, "rose_bush": 0.05, "peony": 0.05, "lily_pad": 0.06, "seagrass": 0.03,
+      "short_grass": 0.01, "fern": 0.02, "dead_bush": 0.02, "oak_leaves": 0.02, "oak_sapling": 0.02, "cocoa_beans": 0.05, "chicken": 0.15, "beef": 0.15, "porkchop": 0.15, "mutton": 0.15, "rabbit": 0.2, "milk_bucket": 0.6, "water_bucket": 0.5, "lava_bucket": 0.6,
+      "mud": 0.02, "grass_block": 0.03, "mycelium": 0.3, "podzol": 0.05, "packed_ice": 0.05, "blue_ice": 0.3, "glowstone": 0.2, "shroomlight": 0.15, "nether_wart_block": 0.05, "crimson_fungus": 0.05, "warped_fungus": 0.05, "sculk": 0.1, "cobweb": 0.1, "prismarine_shard": 0.3, "prismarine_crystals": 0.4, "nautilus_shell": 4, "scute": 6, "turtle_scute": 6, "saddle": 10, "name_tag": 10, "totem_of_undying": 15, "golden_carrot": 0.4, "experience_bottle": 3},
+    "arcanum": {"ignis_shard": 0.25, "aqua_shard": 0.25, "terra_shard": 0.25, "ventus_shard": 0.25, "ordo_shard": 0.3, "chaos_shard": 0.3, "star_fragment": 0.5, "quicksilver": 0.3, "purifying_salt": 0.08, "storm_quartz": 1.2,
+      "blightglass_shard": 0.8, "amber": 0.6, "silverwood_log": 0.15, "stripped_silverwood_log": 0.15, "honeywood_log": 0.04, "veilwood_log": 0.05, "purity_flower": 0.5, "night_bloom": 0.8, "honey_bell": 0.2, "silent_dust": 2.0, "node_core": 8,
+      "raw_ash_iron": 0.3, "luminite": 0.12, "prismatite": 0.3, "underside_stone": 0.01, "underside_moss": 0.05, "glowcap": 0.1, "ash_thistle": 0.1, "jelly_bulb": 0.15, "corrupted_ooze": 0.6, "corruption_slag": 0.3, "corpse_flower": 6, "essence_flower": 0.6,
+      "essence_seed": 0.5, "bruin_fur": 2, "frost_antler": 3, "lynx_pelt": 2.5, "veil_silk": 1.5, "royal_jelly": 25, "royal_cell": 15, "madman_grimoire": 35, "threshold_heart": 25, "threshold_core": 25, "fallen_star": 12, "storm_bottle": 12, "crimson_tear": 15,
+      "labyrinth_heart": 45, "lock_pedestal": 20, "brood_seed": 20, "caustic_drop": 20, "mire_knot": 20, "hush_echo": 20, "hymn_echo": 20, "whisper_echo": 20, "corruption_core": 40, "mother_tear": 40, "silent_shard": 15, "choir_fork": 40,
+      "world_thread": 25, "weaver_spindle": 60, "fate_knot": 45, "fate_thread": 12, "abyss_shard": 3, "living_page": 1.5, "journal_scraps": 5, "star_chart": 8, "forbidden_scroll": 20, "ether_stone": 1, "machine_part": 9999},
+    "ether": 0.012,
+    "craft": 0.05,
+    "work": {"crucible": 0.6, "altar": 5, "runic": 0.3, "milling": 0.1, "alloying": 0.4},
+    "scan": 0.4, "observation": 0.35, "theory": 1.2, "forbidden": 3, "weave": {"3": 3, "4": 6, "5": 11}
+  },
+  "steps": [
+    {"name": "0. Пробуждение", "gate": "arcanum:basics/threshold", "target": [1, 2]},
+    {"name": "1. Ученик", "gate": "arcanum:basics/adept", "target": [3, 6]},
+    {"name": "2. Адепт", "gate": "arcanum:basics/master", "target": [8, 15]},
+    {"name": "3. Магистр", "gate": "arcanum:underside/underside_key", "target": [15, 25]},
+    {"name": "4. Запретное", "gate": "arcanum:underside/world_thread", "target": [10, 20]}
+  ],
+  "built": [
+    {"item": "arcanum:crucible", "research": "arcanum:alchemy/crucible", "needs": ["arcanum:insight_dust", "minecraft:cauldron"]},
+    {"item": "arcanum:staff", "research": "arcanum:artifacts/staff", "needs": ["arcanum:copper_cap", "arcanum:oak_shaft", "arcanum:runic_workbench"]},
+    {"item": "arcanum:rune_millstones", "research": "arcanum:machines/millstones", "needs": ["arcanum:architect_mallet", "arcanum:moon_marble_bricks", "arcanum:moon_marble_pillar", "arcanum:mage_lamp"]},
+    {"item": "arcanum:ether_furnace", "research": "arcanum:machines/ether_furnace", "needs": ["arcanum:architect_mallet", "arcanum:arcane_shingles", "arcanum:arcane_shingle_stairs", "arcanum:hive_censer"]},
+    {"item": "arcanum:assembly_stand", "research": "arcanum:machines/assembly_stand", "needs": ["arcanum:architect_mallet", "arcanum:silverwood_planks", "arcanum:moon_marble", "arcanum:silverwood_log"]},
+    {"item": "arcanum:ore_caller", "research": "arcanum:machines/ore_caller", "needs": ["arcanum:architect_mallet", "arcanum:chiseled_moon_marble", "arcanum:storm_quartz_block", "arcanum:moon_marble_brick_wall"]},
+    {"item": "arcanum:rune_reaper", "research": "arcanum:machines/rune_reaper", "needs": ["arcanum:architect_mallet", "arcanum:living_soil", "arcanum:chiseled_moon_marble"]}
+  ]
+}
