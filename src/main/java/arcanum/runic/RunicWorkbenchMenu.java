@@ -112,6 +112,13 @@ public class RunicWorkbenchMenu extends AbstractContainerMenu {
         super.broadcastChanges();
     }
 
+    /** За верстаком может стоять и второй игрок: если он в этот же тик забрал результат, старый счёт уже неверен (п. 4.148). */
+    @Override
+    public void clicked(int slot, int button, net.minecraft.world.inventory.ClickType type, Player who) {
+        if (be != null && be.version() != seenVersion) refresh();
+        super.clicked(slot, button, type, who);
+    }
+
     private boolean craftOnce() {
         if (be == null || !match.canCraft()) return false;
         RunicCrafting.consume(items, match, player);

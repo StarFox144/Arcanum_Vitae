@@ -290,7 +290,7 @@ public final class Casting {
         double range = GUST_RANGE + (mods.contains(SigilMod.WIDEN) ? 2 : 0) + (mods.contains(SigilMod.PRECISION) ? 3 : 0);
         double half = Math.toRadians(mods.contains(SigilMod.PRECISION) ? 25 : 45), cone = Math.cos(half);
         AABB box = player.getBoundingBox().inflate(range);
-        for (Entity e : level.getEntities(player, box, e -> e instanceof LivingEntity && e.isAlive())) {
+        for (Entity e : level.getEntities(player, box, e -> e instanceof LivingEntity && e.isAlive() && AdvancedSigils.mayTouch(player, e))) {
             Vec3 to = e.position().add(0, e.getBbHeight() / 2, 0).subtract(eye);
             if (to.length() > range || to.normalize().dot(look) < cone) continue;
             Vec3 push = look.scale(1.1 * power).add(0, 0.35, 0);

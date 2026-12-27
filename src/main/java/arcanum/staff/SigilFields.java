@@ -53,5 +53,7 @@ public final class SigilFields {
     @SubscribeEvent
     static void onStopped(ServerStoppedEvent event) {
         FIELDS.clear();
+        BattleSigils.forget(); // вышли из мира посреди печати: иначе в следующем она считается всё ещё идущей (п. 4.148)
+        UtilitySigils.forget();
     }
 }

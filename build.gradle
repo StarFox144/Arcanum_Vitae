@@ -94,6 +94,16 @@ neoForge {
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
         }
 
+        // gradlew runClient runGuest -PquickPlay=<мир> -PdebugScreen=duo — игра вдвоём (п. 4.148): второй клиент со своей папкой
+        // заходит к первому по 127.0.0.1; сервер для этого не нужен
+        guest {
+            client()
+            gameDirectory = project.file('run/guest')
+            programArguments.addAll '--username', 'Guest', '--width', '1600', '--height', '900'
+            systemProperty 'arcanum.debugScreen', 'duo_guest'
+            jvmArgument '-Xmx2g' // два клиента сразу: память делят
+        }
+
         server {
             server()
             programArgument '--nogui'
@@ -170,6 +180,23 @@ configurations {
     runtimeClasspath.extendsFrom localRuntime
 }
 
+// Файл Sodium — обёртка, сам мод лежит внутри неё. С classpath игра видит только обёртку: мод числится в списке, но не работает
+// (так было в п. 4.120). Поэтому такие моды кладутся в run/mods на время запуска, а запуск без -Psodium и -Piris их убирает.
+configurations {
+    devMods { transitive = false }
+}
+// не Sync: без флагов ему нечего копировать, и Gradle пропускает его вместе с уборкой
+tasks.register('devMods') {
+    def jars = files(configurations.devMods), dir = file('run/mods')
+    inputs.files jars
+    outputs.upToDateWhen { false }
+    doLast {
+        dir.listFiles()?.each { if (it.name.startsWith('dev-') && it.name.endsWith('.jar')) it.delete() }
+        jars.each { dir.mkdirs(); java.nio.file.Files.copy(it.toPath(), new File(dir, 'dev-' + it.name).toPath()) }
+    }
+}
+tasks.matching { it.name == 'runClient' }.configureEach { dependsOn 'devMods' }
+
 dependencies {
     // Модульные и data-тесты (чистая логика без запуска игры): gradlew test
     testImplementation "org.junit.jupiter:junit-jupiter:5.10.2"
@@ -181,8 +208,12 @@ dependencies {
     compileOnly "mezz.jei:jei-${minecraft_version}-common-api:${jei_version}"
     compileOnly "mezz.jei:jei-${minecraft_version}-neoforge-api:${jei_version}"
     localRuntime "mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}"
-    // gradlew runClient -Psodium — тот же запуск вместе с Sodium (п. 4.120); в jar мода не входит
-    if (project.hasProperty('sodium')) localRuntime "maven.modrinth:sodium:${sodium_version}"
+    // gradlew runClient -Psodium — тот же запуск вместе с Sodium, -Piris — ещё и с шейдерами (п. 4.120, 4.148); в jar мода не входят.
+    // Набор шейдеров кладётся в run/shaderpacks. Iris требует свою версию Sodium.
+    if (project.hasProperty('iris')) {
+        devMods "maven.modrinth:sodium:${iris_sodium_version}"
+        devMods "maven.modrinth:iris:${iris_version}"
+    } else if (project.hasProperty('sodium')) devMods "maven.modrinth:sodium:${sodium_version}"
 
     // GeckoLib (п. 4.50): кости, ключевые кадры, плавные переходы. Встроена в jar мода — ставить отдельно не нужно.
     jarJar(implementation("software.bernie.geckolib:geckolib-neoforge-${minecraft_version}:${geckolib_version}")) {

@@ -55,7 +55,8 @@ public final class OreSight {
 
     @SubscribeEvent
     static void onStage(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || MARKS.isEmpty()) return;
+        // после всего мира: метки и так видны сквозь камень, а шейдеры к этому времени отработали и не гасят их цвет (п. 4.148)
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL || MARKS.isEmpty()) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) {
             MARKS.clear();
@@ -67,6 +68,8 @@ public final class OreSight {
         if (MARKS.isEmpty()) return;
         Vec3 cam = event.getCamera().getPosition();
         PoseStack pose = new PoseStack();
+        RenderSystem.getModelViewStack().pushMatrix().mul(event.getModelViewMatrix());
+        RenderSystem.applyModelViewMatrix();
         RenderSystem.disableDepthTest();
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
@@ -91,6 +94,8 @@ public final class OreSight {
         }
         BufferUploader.drawWithShader(lines.buildOrThrow());
         RenderSystem.lineWidth(1f);
+        RenderSystem.getModelViewStack().popMatrix();
+        RenderSystem.applyModelViewMatrix();
         RenderSystem.enableCull();
         RenderSystem.depthMask(true);
         RenderSystem.enableDepthTest();

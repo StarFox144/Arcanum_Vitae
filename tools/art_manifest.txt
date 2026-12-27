@@ -469,6 +469,7 @@ entity/whisperer_violet_glow
 entity/world_weaver
 entity/world_weaver_glow
 environment/crimson_moon
+environment/soft
 font/essences
 fx/gate_film
 fx/gate_film_hi
@@ -1395,3 +1396,4 @@ particle/strike/slash_thread_2
 particle/strike/slash_void_0
 particle/strike/slash_void_1
 particle/strike/slash_void_2
+particle/strike/soft

@@ -21,6 +21,7 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.core.BlockPos;
@@ -28,6 +29,7 @@ import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.FastColor;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.effect.MobEffects;
@@ -57,7 +59,11 @@ public final class EventSky {
     private EventSky() {}
 
     private static final ResourceLocation MOON = ArcanumMod.rl("textures/environment/crimson_moon.png");
-    private static final float R = 100;
+    /**
+     * Радиус неба. Близко, чтобы облака некоторых наборов шейдеров (они рисуют их сами и прячут всё, что дальше) не вырезали в нём дыру
+     * над головой; размеры ниже заданы для ста блоков, их пересчитывает {@link #K}.
+     */
+    private static final float R = 24, K = R / 100;
     /** Сетка купола: по кругу и по высоте. */
     private static final int AROUND = 28;
     private static final float[] RISE = {-14, -3, 6, 16, 30, 48, 68, 90};
@@ -255,17 +261,20 @@ public final class EventSky {
         RenderSystem.setShaderColor(1, 1, 1, 1);
         switch (kind) {
             case STORM -> {
-                dome(m, p, t);
+                dome(m, p);
                 additive();
-                for (int i = 0; i < 4; i++) aurora(m, i, p, t);
+                auroras(m, p, t);
             }
             case STARFALL -> {
-                dome(m, p, t);
+                dome(m, p);
                 additive();
-                for (Streak s : STREAKS) streak(m, s, p, world.getGameTime() + partial);
+                BufferBuilder b = soft();
+                for (Streak s : STREAKS) streak(b, m, s, p, world.getGameTime() + partial);
+                var mesh = b.build();
+                if (mesh != null) BufferUploader.drawWithShader(mesh);
             }
             case CRIMSON -> {
-                dome(m, p, t);
+                dome(m, p);
                 moon(m, p, partial);
             }
         }
@@ -277,8 +286,9 @@ public final class EventSky {
         RenderSystem.setShaderColor(1, 1, 1, 1);
     }
 
+    /** Свет прибавляется к фону; сила — в самом цвете: ванильный шейдер выбрасывает всё, что прозрачнее 10 %, и мягкий край обрезало бы. */
     private static void additive() {
-        RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE);
+        RenderSystem.blendFunc(GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE);
     }
 
     private static Vec3 dir(double az, double el) {
@@ -286,103 +296,177 @@ public final class EventSky {
         return new Vec3(Math.sin(a) * c * R, Math.sin(e) * R, -Math.cos(a) * c * R);
     }
 
-    private static void v(BufferBuilder b, Matrix4f m, Vec3 p, float r, float g, float bl, float a) {
-        b.addVertex(m, (float) p.x, (float) p.y, (float) p.z).setColor(Mth.clamp(r, 0, 1), Mth.clamp(g, 0, 1), Mth.clamp(bl, 0, 1), Mth.clamp(a, 0, 1));
+    /**
+     * Небо, которое мод рисует сам: цвета и прозрачность лежат в картинке и сглаживаются ею. Цвет вершин наборы шейдеров часто не
+     * смешивают — купол распадался на плоские куски, а сияние на зубцы (п. 4.148). Рисунок занимает только левый край: всё, что уже
+     * 1100 точек, шейдеры принимают за листы частиц — тёмное бледнят вдвое, красное раскаляют, и по небу шла дуга.
+     */
+    private static final class Canvas {
+        private static final int WIDE = 1120;
+        private final int w, h;
+        private final DynamicTexture tex;
+        private long drawn = Long.MIN_VALUE;
+
+        private Canvas(int w, int h) {
+            this.w = w;
+            this.h = h;
+            tex = new DynamicTexture(WIDE, h, true);
+        }
+
+        /** Пора ли рисовать заново: раз в такт. */
+        private boolean stale() {
+            if (drawn == world.getGameTime()) return false;
+            drawn = world.getGameTime();
+            return true;
+        }
+
+        /** Место на картинке: столбец рисунка, считая от середины нулевого. */
+        private float u(double column) {
+            return (float) (column + 0.5) / WIDE;
+        }
+
+        private void set(int x, int y, float r, float g, float b, float a) {
+            tex.getPixels().setPixelRGBA(x, y, FastColor.ABGR32.color(b255(a), b255(b), b255(g), b255(r)));
+        }
+
+        private static int b255(float v) {
+            return Math.round(255 * Mth.clamp(v, 0, 1));
+        }
+
+        private void upload() {
+            tex.upload();
+            tex.setFilter(true, false);
+        }
+
+        private BufferBuilder begin() {
+            RenderSystem.setShader(GameRenderer::getPositionTexShader);
+            RenderSystem.setShaderTexture(0, tex.getId());
+            return Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
+        }
     }
+
+    private static Canvas domeArt, auroraArt;
+    /** Сколько столбцов рисунка на весь круг неба. */
+    private static final int ROUND = 64;
+    /** Полотнище сияния на картинке: строк на каждое и строка самой яркой полосы. */
+    private static final int VEIL = 16, CREST = 4;
 
     /** Купол: цвет меняется от горизонта к зениту и медленно плывёт пятнами. */
-    private static void dome(Matrix4f m, float p, float t) {
-        RenderSystem.setShader(GameRenderer::getPositionColorShader);
-        BufferBuilder b = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+    private static void dome(Matrix4f m, float p) {
+        if (domeArt == null) domeArt = new Canvas(ROUND + 1, 52); // последний столбец повторяет первый: круг замкнут
+        Canvas c = domeArt;
+        float lo = RISE[0], hi = RISE[RISE.length - 1];
+        if (c.stale()) {
+            float t = world.getGameTime() - started;
+            for (int y = 0; y < c.h; y++) for (int x = 0; x < c.w; x++) paint(c, x, y, 360f * x / ROUND, Mth.lerp(y / (c.h - 1f), lo, hi), t);
+            c.upload();
+        }
+        BufferBuilder b = c.begin();
         for (int j = 0; j + 1 < RISE.length; j++)
             for (int i = 0; i < AROUND; i++) {
-                float a0 = 360f * i / AROUND, a1 = 360f * (i + 1) / AROUND;
-                corner(b, m, a0, RISE[j], p, t);
-                corner(b, m, a1, RISE[j], p, t);
-                corner(b, m, a1, RISE[j + 1], p, t);
-                corner(b, m, a0, RISE[j], p, t);
-                corner(b, m, a1, RISE[j + 1], p, t);
-                corner(b, m, a0, RISE[j + 1], p, t);
+                corner(b, m, i, RISE[j]);
+                corner(b, m, i + 1, RISE[j]);
+                corner(b, m, i + 1, RISE[j + 1]);
+                corner(b, m, i, RISE[j + 1]);
             }
+        RenderSystem.setShaderColor(1, 1, 1, p);
         BufferUploader.drawWithShader(b.buildOrThrow());
+        RenderSystem.setShaderColor(1, 1, 1, 1);
     }
 
-    private static void corner(BufferBuilder b, Matrix4f m, float az, float el, float p, float t) {
+    private static void at(BufferBuilder b, Matrix4f m, Vec3 p, float u, float w) {
+        b.addVertex(m, (float) p.x, (float) p.y, (float) p.z).setUv(u, w);
+    }
+
+    private static void corner(BufferBuilder b, Matrix4f m, int i, float el) {
+        float lo = RISE[0], hi = RISE[RISE.length - 1], row = (el - lo) / (hi - lo) * (domeArt.h - 1);
+        at(b, m, dir(360f * i / AROUND, el), domeArt.u(ROUND * i / (double) AROUND), (row + 0.5f) / domeArt.h);
+    }
+
+    private static void paint(Canvas c, int x, int y, float az, float el, float t) {
         double a = Math.toRadians(az);
         // три медленные волны разной длины: пятна не повторяются и не складываются в полосы
         float n = (float) (Math.sin(a * 2 + t * 0.004 + el * 0.05) + Math.sin(a * 3 - t * 0.0027 + 1.7) * Math.cos(el * 0.07 + t * 0.003) + Math.sin(a + el * 0.09 - t * 0.0035)) / 3f;
         float up = Mth.clamp(el / 90f, 0, 1), low = Mth.clamp((el + 14) / 14f, 0, 1);
-        Vec3 at = dir(az, el);
         switch (kind) {
-            case STORM -> v(b, m, at, Mth.lerp(up, 0.52f, 0.25f) + 0.1f * n + 0.5f * flash, Mth.lerp(up, 0.42f, 0.17f) + 0.06f * n + 0.5f * flash, Mth.lerp(up, 0.80f, 0.50f) + 0.08f * n + 0.4f * flash,
-                    low * p * (0.58f + 0.14f * up + 0.1f * n));
-            case STARFALL -> v(b, m, at, 0.10f + 0.03f * n, 0.16f + 0.05f * n, 0.42f + 0.06f * n, low * p * (0.34f - 0.14f * up + 0.06f * n));
-            case CRIMSON -> v(b, m, at, Mth.lerp(up, 0.38f, 0.11f) + 0.07f * n, Mth.lerp(up, 0.045f, 0.01f), Mth.lerp(up, 0.085f, 0.05f) + 0.015f * n, low * p * (0.84f - 0.10f * up + 0.08f * n));
+            case STORM -> c.set(x, y, Mth.lerp(up, 0.52f, 0.25f) + 0.1f * n + 0.5f * flash, Mth.lerp(up, 0.42f, 0.17f) + 0.06f * n + 0.5f * flash, Mth.lerp(up, 0.80f, 0.50f) + 0.08f * n + 0.4f * flash,
+                    low * (0.58f + 0.14f * up + 0.1f * n));
+            case STARFALL -> c.set(x, y, 0.10f + 0.03f * n, 0.16f + 0.05f * n, 0.42f + 0.06f * n, low * (0.34f - 0.14f * up + 0.06f * n));
+            case CRIMSON -> c.set(x, y, Mth.lerp(up, 0.38f, 0.11f) + 0.07f * n, Mth.lerp(up, 0.045f, 0.01f), Mth.lerp(up, 0.085f, 0.05f) + 0.015f * n, low * (0.84f - 0.10f * up + 0.08f * n));
         }
     }
 
-    /** Полотнище сияния: лента по небу, снизу яркая, кверху тает; складки медленно идут вдоль неё. */
-    private static void aurora(Matrix4f m, int i, float p, float t) {
-        RenderSystem.setShader(GameRenderer::getPositionColorShader);
-        BufferBuilder b = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+    /** Полотнища сияния: ленты по небу, снизу яркие, кверху тают; складки медленно идут вдоль них. */
+    private static void auroras(Matrix4f m, float p, float t) {
+        if (auroraArt == null) auroraArt = new Canvas(64, 4 * VEIL);
+        Canvas c = auroraArt;
+        if (c.stale()) {
+            for (int i = 0; i < 4; i++) {
+                // у каждого полотнища свой цвет: от бирюзы к лиловому
+                float cr = i % 2 == 0 ? 0.35f : 0.62f, cg = i % 2 == 0 ? 0.85f : 0.45f;
+                for (int x = 0; x < c.w; x++) {
+                    double u = x / (c.w - 1.0);
+                    float glow = (float) (Math.sin(Math.PI * u) * (0.62 + 0.38 * Math.sin(u * 9 + t * 0.013 + i * 2.2))) * (0.5f + 0.35f * flash);
+                    for (int y = 0; y < VEIL; y++) {
+                        float k = y <= CREST ? 0 : (y - CREST) / (VEIL - 1f - CREST), a = y <= CREST ? y / (float) CREST : 1 - k;
+                        a *= glow;
+                        c.set(x, i * VEIL + y, Mth.lerp(k, cr, 0.6f) * a, Mth.lerp(k, cg, 0.25f) * a, Mth.lerp(k, 1f, 0.95f) * a, 1);
+                    }
+                }
+            }
+            c.upload();
+        }
+        BufferBuilder b = c.begin();
+        for (int i = 0; i < 4; i++) aurora(b, m, i, t);
+        RenderSystem.setShaderColor(p, p, p, 1);
+        BufferUploader.drawWithShader(b.buildOrThrow());
+        RenderSystem.setShaderColor(1, 1, 1, 1);
+    }
+
+    private static void aurora(BufferBuilder b, Matrix4f m, int i, float t) {
         int n = 48;
         double from = i * 97 + t * 0.006 * (i % 2 == 0 ? 1 : -1), span = 104 + 22 * Math.sin(i * 2.4);
-        Vec3[] low = new Vec3[n + 1], mid = new Vec3[n + 1], top = new Vec3[n + 1];
-        float[] glow = new float[n + 1];
+        float[] row = {(i * VEIL + 0.5f) / auroraArt.h, (i * VEIL + CREST + 0.5f) / auroraArt.h, (i * VEIL + VEIL - 0.5f) / auroraArt.h};
+        Vec3[] was = null;
         for (int k = 0; k <= n; k++) {
             double u = k / (double) n, az = from + span * u;
             double el = 25 + i * 7 + 7 * Math.sin(u * 5 + i * 1.9 + t * 0.006) + 3 * Math.sin(u * 13 - t * 0.011 + i);
             double h = 15 + 5 * Math.sin(u * 7 + t * 0.008 + i * 3);
-            low[k] = dir(az, el);
-            mid[k] = dir(az + 1.5, el + h * 0.2);
-            top[k] = dir(az + 5, el + h);
-            double ends = Math.sin(Math.PI * u);
-            glow[k] = (float) (ends * (0.62 + 0.38 * Math.sin(u * 9 + t * 0.013 + i * 2.2))) * p * (0.5f + 0.35f * flash);
+            Vec3[] now = {dir(az, el), dir(az + 1.5, el + h * 0.2), dir(az + 5, el + h)};
+            float u1 = auroraArt.u(u * (auroraArt.w - 1)), u0 = auroraArt.u((k - 1.0) / n * (auroraArt.w - 1));
+            if (was != null) for (int j = 0; j < 2; j++) {
+                at(b, m, was[j], u0, row[j]);
+                at(b, m, now[j], u1, row[j]);
+                at(b, m, now[j + 1], u1, row[j + 1]);
+                at(b, m, was[j + 1], u0, row[j + 1]);
+            }
+            was = now;
         }
-        // у каждого полотнища свой цвет: от бирюзы к лиловому
-        float cr = i % 2 == 0 ? 0.35f : 0.62f, cg = i % 2 == 0 ? 0.85f : 0.45f, cb = 1f;
-        for (int k = 0; k < n; k++) {
-            band(b, m, low[k], low[k + 1], mid[k], mid[k + 1], 0, 0, glow[k], glow[k + 1], cr, cg, cb, cr, cg, cb);
-            band(b, m, mid[k], mid[k + 1], top[k], top[k + 1], glow[k], glow[k + 1], 0, 0, cr, cg, cb, 0.6f, 0.25f, 0.95f);
-        }
-        BufferUploader.drawWithShader(b.buildOrThrow());
-    }
-
-    private static void band(BufferBuilder b, Matrix4f m, Vec3 a0, Vec3 a1, Vec3 b0, Vec3 b1, float ga0, float ga1, float gb0, float gb1,
-                             float r, float g, float bl, float r2, float g2, float bl2) {
-        v(b, m, a0, r, g, bl, ga0);
-        v(b, m, a1, r, g, bl, ga1);
-        v(b, m, b1, r2, g2, bl2, gb1);
-        v(b, m, b0, r2, g2, bl2, gb0);
     }
 
     /** Росчерк: яркая голова и тающий хвост. */
-    private static void streak(Matrix4f m, Streak s, float p, float now) {
+    private static void streak(BufferBuilder b, Matrix4f m, Streak s, float p, float now) {
         float age = (now - s.born) / s.life;
         if (age < 0 || age > 1) return;
         float head = Mth.clamp(age * 1.35f, 0, 1), tail = Mth.clamp(age * 1.35f - 0.5f, 0, 1), fade = Math.min(1, (1 - age) * 3) * p;
         Vec3 h = dir(s.az + s.dAz * head, s.el + s.dEl * head), e = dir(s.az + s.dAz * tail, s.el + s.dEl * tail);
         Vec3 along = h.subtract(e);
-        if (along.lengthSqr() < 1e-3) return;
-        Vec3 side = along.cross(h).normalize().scale(s.width), on = along.normalize().scale(s.width);
-        RenderSystem.setShader(GameRenderer::getPositionColorShader);
-        BufferBuilder b = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        if (along.lengthSqr() < 1e-4) return;
+        Vec3 side = along.cross(h).normalize().scale(s.width * K), on = along.normalize().scale(s.width * K);
         for (int k = 0; k < 2; k++) { // голубое сияние и белая сердцевина: ярче всего ось, к краям и к хвосту гаснет
             double w = k == 0 ? 2.6 : 0.75;
             float r = k == 0 ? 0.45f : 1, g = k == 0 ? 0.7f : 1, a = (k == 0 ? 0.55f : 1f) * fade;
-            for (int q = -1; q <= 1; q += 2) {
-                v(b, m, e, r, g, 1, 0);
-                v(b, m, h.add(side.scale(w * q)), r, g, 1, 0);
-                v(b, m, h, r, g, 1, a);
-            }
-            for (int i = 0; i < 10; i++) { // голова скруглена
-                double a0 = Math.PI * (i / 10.0 - 0.5), a1 = Math.PI * ((i + 1) / 10.0 - 0.5);
-                v(b, m, h, r, g, 1, a);
-                v(b, m, h.add(side.scale(w * Math.sin(a0))).add(on.scale(w * Math.cos(a0))), r, g, 1, 0);
-                v(b, m, h.add(side.scale(w * Math.sin(a1))).add(on.scale(w * Math.cos(a1))), r, g, 1, 0);
-            }
+            Vec3 sw = side.scale(w), tip = h.add(on.scale(w));
+            tailPart(b, m, e, h, sw, 0, 0.75f, r, g, a);
+            tailPart(b, m, h, tip, sw, 0.75f, 1, r, g, a); // голова скруглена
         }
-        BufferUploader.drawWithShader(b.buildOrThrow());
+    }
+
+    private static void tailPart(BufferBuilder b, Matrix4f m, Vec3 from, Vec3 to, Vec3 side, float u0, float u1, float r, float g, float a) {
+        vt(b, m, from.subtract(side), u0, 0.5f, r, g, 1, a);
+        vt(b, m, to.subtract(side), u1, 0.5f, r, g, 1, a);
+        vt(b, m, to.add(side), u1, 1, r, g, 1, a);
+        vt(b, m, from.add(side), u0, 1, r, g, 1, a);
     }
 
     /** Красная луна поверх обычной и её зарево. */
@@ -393,30 +477,54 @@ public final class EventSky {
         pose.mulPose(Axis.XP.rotationDegrees(world.getTimeOfDay(partial) * 360));
         Matrix4f m = pose.last().pose();
         additive();
-        RenderSystem.setShader(GameRenderer::getPositionColorShader);
-        BufferBuilder b = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
-        int n = 32;
-        for (int i = 0; i < n; i++) {
-            double a0 = Mth.TWO_PI * i / n, a1 = Mth.TWO_PI * (i + 1) / n;
-            v(b, m, new Vec3(0, -99, 0), 0.9f, 0.12f, 0.1f, 0.5f * p);
-            v(b, m, new Vec3(Math.cos(a0) * 58, -99, Math.sin(a0) * 58), 0.8f, 0.05f, 0.05f, 0);
-            v(b, m, new Vec3(Math.cos(a1) * 58, -99, Math.sin(a1) * 58), 0.8f, 0.05f, 0.05f, 0);
-        }
+        BufferBuilder b = soft();
+        float glow = 58 * K, up = -99 * K;
+        vt(b, m, new Vec3(-glow, up, -glow), 0.5f, 0, 0.88f, 0.11f, 0.095f, 0.5f * p);
+        vt(b, m, new Vec3(glow, up, -glow), 1, 0, 0.88f, 0.11f, 0.095f, 0.5f * p);
+        vt(b, m, new Vec3(glow, up, glow), 1, 0.5f, 0.88f, 0.11f, 0.095f, 0.5f * p);
+        vt(b, m, new Vec3(-glow, up, glow), 0.5f, 0.5f, 0.88f, 0.11f, 0.095f, 0.5f * p);
         BufferUploader.drawWithShader(b.buildOrThrow());
         RenderSystem.defaultBlendFunc();
         RenderSystem.setShader(GameRenderer::getPositionTexShader);
         RenderSystem.setShaderTexture(0, MOON);
         RenderSystem.setShaderColor(1, 1, 1, p);
-        float s = 17;
+        float s = 17 * K, far = -98 * K;
         BufferBuilder q = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
-        q.addVertex(m, -s, -98, s).setUv(1, 1);
-        q.addVertex(m, s, -98, s).setUv(0, 1);
-        q.addVertex(m, s, -98, -s).setUv(0, 0);
-        q.addVertex(m, -s, -98, -s).setUv(1, 0);
+        q.addVertex(m, -s, far, s).setUv(1, 1);
+        q.addVertex(m, s, far, s).setUv(0, 1);
+        q.addVertex(m, s, far, -s).setUv(0, 0);
+        q.addVertex(m, -s, far, -s).setUv(1, 0);
         BufferUploader.drawWithShader(q.buildOrThrow());
     }
 
     // ---------- Ленты: молния и падающая звезда ----------
+
+    /**
+     * Мягкий свет: вверху слева полоса, что гаснет поперёк, справа круг, внизу росчерк с круглой головой. Мягкость из рисунка, а не из цвета вершин — его наборы шейдеров
+     * часто не смешивают, и от ленты остались бы треугольники (п. 4.148).
+     */
+    private static final ResourceLocation SOFT = ArcanumMod.rl("textures/environment/soft.png");
+    private static final float LINE = 0.22f, MID = 0.25f, RIM = 0.5f;
+
+    /** Точка света силой a (см. {@link #additive}). */
+    private static void vt(BufferBuilder b, Matrix4f m, Vec3 p, float u, float w, float r, float g, float bl, float a) {
+        float k = Mth.clamp(a, 0, 1);
+        b.addVertex(m, (float) p.x, (float) p.y, (float) p.z).setUv(u, w).setColor(r * k, g * k, bl * k, 1f);
+    }
+
+    private static BufferBuilder soft() {
+        RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
+        RenderSystem.setShaderTexture(0, SOFT);
+        return Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+    }
+
+    /** Кусок полосы от края e до середины c: у края рисунок пуст. */
+    private static void half(BufferBuilder b, Matrix4f m, Vec3 e0, Vec3 e1, Vec3 c0, Vec3 c1, float edge, float a0, float a1, float r, float g, float bl) {
+        vt(b, m, e0, LINE, edge, r, g, bl, a0);
+        vt(b, m, e1, LINE, edge, r, g, bl, a1);
+        vt(b, m, c1, LINE, MID, r, g, bl, a1);
+        vt(b, m, c0, LINE, MID, r, g, bl, a0);
+    }
 
     private static final int STAR = 0xBFE0FF;
 
@@ -470,8 +578,7 @@ public final class EventSky {
         RenderSystem.enableBlend();
         additive();
         RenderSystem.setShaderColor(1, 1, 1, 1);
-        RenderSystem.setShader(GameRenderer::getPositionColorShader);
-        BufferBuilder b = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+        BufferBuilder b = soft();
         Matrix4f m = new Matrix4f(); // поворот камеры уже в общей матрице
         for (SkyBolt s : BOLTS) skyBolt(b, m, s, cam, partial);
         for (Comet c : COMETS) comet(b, m, c, cam, partial);
@@ -497,8 +604,8 @@ public final class EventSky {
             Vec3 side = main.add(own.scale(0.8 * Math.max(0, main.dot(own)))).normalize().scale(wide[i]);
             Vec3 l1 = at[i].add(side), r1 = at[i].subtract(side);
             if (i > 0) {
-                band(b, m, l0, l1, at[i - 1], at[i], 0, 0, glow[i - 1], glow[i], r, g, bl, r, g, bl);
-                band(b, m, at[i - 1], at[i], r0, r1, glow[i - 1], glow[i], 0, 0, r, g, bl, r, g, bl);
+                half(b, m, l0, l1, at[i - 1], at[i], 0, glow[i - 1], glow[i], r, g, bl);
+                half(b, m, r0, r1, at[i - 1], at[i], RIM, glow[i - 1], glow[i], r, g, bl);
             }
             l0 = l1;
             r0 = r1;
@@ -510,17 +617,12 @@ public final class EventSky {
         float r = (rgb >> 16 & 255) / 255f, g = (rgb >> 8 & 255) / 255f, bl = (rgb & 255) / 255f;
         Vec3 u = at.cross(new Vec3(0, 1, 0));
         u = u.lengthSqr() < 1e-6 ? new Vec3(1, 0, 0) : u.normalize();
-        Vec3 w = u.cross(at).normalize();
-        int n = 16;
-        for (int i = 0; i < n; i += 2) {
-            Vec3[] e = new Vec3[3];
-            for (int k = 0; k < 3; k++) {
-                double a = Mth.TWO_PI * (i + k) / n;
-                e[k] = at.add(u.scale(Math.cos(a) * size)).add(w.scale(Math.sin(a) * size));
-            }
-            v(b, m, at, r, g, bl, alpha);
-            for (Vec3 p : e) v(b, m, p, r, g, bl, 0);
-        }
+        Vec3 w = u.cross(at).normalize().scale(size);
+        u = u.scale(size);
+        vt(b, m, at.subtract(u).subtract(w), 0.5f, 0, r, g, bl, alpha);
+        vt(b, m, at.add(u).subtract(w), 1, 0, r, g, bl, alpha);
+        vt(b, m, at.add(u).add(w), 1, RIM, r, g, bl, alpha);
+        vt(b, m, at.subtract(u).add(w), 0.5f, RIM, r, g, bl, alpha);
     }
 
     /** Молния: ствол в тридцать колен, три ветви; дрожит и гаснет. Чем ближе камера, тем тоньше, иначе она закрыла бы экран. */

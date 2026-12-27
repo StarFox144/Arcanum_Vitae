@@ -170,6 +170,10 @@ public final class UtilitySigils {
 
     private static final Map<UUID, Hover> HOVERS = new HashMap<>();
 
+    static void forget() {
+        HOVERS.clear();
+    }
+
     /**
      * Пока держите ПКМ — плавный подъём (Левитация), отпустили — 4.5 секунды (× сила) мягкого падения: падение
      * не ранит. Под ногами кружит ветер.

@@ -43,6 +43,23 @@ def moon():
     Image.fromarray(out, "RGBA").save(p / "crimson_moon.png")
 
 
+def soft():
+    """Мягкий свет для неба и молний (п. 4.148): вверху слева полоса — гаснет поперёк, справа круг; внизу росчерк с круглой головой."""
+    n, wide = 128, 1120  # шире 1100: рисунки меньше наборы шейдеров принимают за частицы и перекрашивают
+    y, x = np.mgrid[0:n, 0:wide] + 0.5
+    x *= n * 2 / wide
+    strip = 1 - np.abs(y / n * 2 - 1)
+    disc = np.clip(1 - np.hypot(x - n * 1.5, y - n / 2) / (n / 2 - 1.5), 0, 1)
+    side, f = np.abs(y / n * 2 - 1) * (1 + 3 / n), x / (n * 1.5)
+    dash = np.where(f < 1, f - side, 1 - np.hypot((x - n * 1.5) / (n / 2 - 1.5), side))
+    out = np.full((n * 2, wide, 4), 255, np.uint8)  # сила света — в цвете, не в прозрачности: см. EventSky.additive
+    out[..., :3] = np.round(255 * np.clip(np.vstack([np.where(x < n - 8, strip * (1 - 1 / n), disc), dash]), 0, 1)).astype(np.uint8)[..., None]
+    from PIL import Image
+    p = G.ASSETS / "textures" / "environment"
+    Image.fromarray(out, "RGBA").save(p / "soft.png")
+    (p / "soft.png.mcmeta").write_text('{"texture": {"blur": true, "clamp": true}}\n', encoding="utf-8", newline="\n")
+
+
 def crack_field(paths, n=16):
     """Расстояние до ближайшей ломаной; ломаные заданы точками, чтобы трещина шла наискось, а не столбом."""
     y, x = np.mgrid[0:n, 0:n] + 0.5
@@ -57,6 +74,7 @@ def crack_field(paths, n=16):
 
 def textures():
     moon()
+    soft()
     rng = np.random.default_rng(4142)
     crust = 2.3 + 1.0 * D.noise(43, 16, 5, 5) + 0.6 * D.noise(44, 16, 9, 9) + rng.uniform(-0.35, 0.35, (16, 16))
     # грани валуна берут рисунок снизу картинки: там одна косая трещина с короткой веткой

@@ -57,6 +57,12 @@ public class SparkProjectile extends ThrowableProjectile {
         }
     }
 
+    /** Сквозь друга, которого бить нельзя, искра пролетает (п. 4.148). */
+    @Override
+    protected boolean canHitEntity(Entity target) {
+        return super.canHitEntity(target) && AdvancedSigils.mayTouch(getOwner(), target);
+    }
+
     @Override
     protected void onHitEntity(EntityHitResult result) {
         super.onHitEntity(result);
@@ -67,7 +73,7 @@ public class SparkProjectile extends ThrowableProjectile {
         target.igniteForSeconds(4f);
         if (splash) {
             for (var e : level().getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, target.getBoundingBox().inflate(1.5),
-                    e -> e != target && e != getOwner() && e.isAlive())) {
+                    e -> e != target && arcanum.gear.Weapons.fair(getOwner(), e))) {
                 e.hurt(source, damage * 0.5f);
             }
         }

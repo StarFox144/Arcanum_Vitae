@@ -177,13 +177,20 @@ public final class FxParticles {
         }
     }
 
+    private static int laid;
+
+    /** Плоские круги ложатся стопкой: на одной высоте они спорили, кто выше, и волна из многих колец шла гребёнкой (п. 4.148). */
+    private static double lift() {
+        return (laid = (laid + 1) % 40) * 0.0015;
+    }
+
     /** Ударная волна: кольцо лежит на земле (рисуется сверху и снизу), радиус растёт до dx. */
     public static final class Ring extends Colored {
         private static final Quaternionf FLAT = new Quaternionf().rotationX(-Mth.HALF_PI), FLAT_BACK = new Quaternionf().rotationX(Mth.HALF_PI);
         private final float radius;
 
         Ring(ClientLevel level, double x, double y, double z, double dx, double dy, double dz, SpriteSet sprites, ColorParticleOption c) {
-            super(level, x, y, z, 0, 0, 0, sprites, c);
+            super(level, x, y + lift(), z, 0, 0, 0, sprites, c);
             radius = (float) Math.max(0.5, dx);
             lifetime = 12 + (int) (radius * 2);
             gravity = 0f;
@@ -232,6 +239,11 @@ public final class FxParticles {
             if (len < 1e-4f) n.set(0, 1, 0);
             else n.div(len);
             facing = new Quaternionf().rotationTo(new org.joml.Vector3f(0, 0, 1), n);
+            double up = lift();
+            setPos(x + n.x * up, y + n.y * up, z + n.z * up);
+            xo = this.x;
+            yo = this.y;
+            zo = this.z;
             lifetime = 20 + (int) (radius * 8);
             spin = (random.nextBoolean() ? 1 : -1) * (0.05f + random.nextFloat() * 0.04f);
             roll = oRoll = random.nextFloat() * Mth.TWO_PI;
@@ -491,6 +503,20 @@ public final class FxParticles {
         }
 
         @Override
+        public void render(VertexConsumer buffer, Camera camera, float partial) {
+            if (!Shaders.on()) {
+                super.render(buffer, camera, partial);
+                return;
+            }
+            float r = rCol, g = gCol, b = bCol, a = alpha;
+            setColor(r * Shaders.DIM, g * Shaders.DIM, b * Shaders.DIM);
+            alpha = Math.min(a, Shaders.SOLID);
+            super.render(buffer, camera, partial);
+            setColor(r, g, b);
+            alpha = a;
+        }
+
+        @Override
         public ParticleRenderType getRenderType() {
             return ADDITIVE;
         }
@@ -531,7 +557,14 @@ public final class FxParticles {
         public void render(VertexConsumer buffer, Camera camera, float partial) {
             float l = Mth.clamp((age + partial) / lifetime, 0f, 1f), size = getQuadSize(partial);
             alpha = (1f - l) * (1f - l) * nearFade(size, camera.getPosition().distanceTo(new net.minecraft.world.phys.Vec3(x, y, z)));
-            if (alpha > 0.01f) super.render(buffer, camera, partial);
+            if (alpha <= 0.01f) return;
+            float r = rCol, g = gCol, b = bCol;
+            if (Shaders.on()) {
+                setColor(r * Shaders.DIM, g * Shaders.DIM, b * Shaders.DIM);
+                alpha = Math.min(alpha, Shaders.SOLID);
+            }
+            super.render(buffer, camera, partial);
+            setColor(r, g, b);
         }
 
         @Override
@@ -986,7 +1019,7 @@ public final class FxParticles {
             friction = 1f;
             hasPhysics = false;
             setColor(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f);
-            setSprite(Slash.sprite());
+            setSprite(StrikeFx.sprite(StrikeFx.SOFT));
             setBoundingBox(new net.minecraft.world.phys.AABB(at, at).inflate(half + 5, 3, half + 5));
         }
 
@@ -1010,22 +1043,21 @@ public final class FxParticles {
             if (fade <= 0.01f) return;
             net.minecraft.world.phys.Vec3 cam = camera.getPosition();
             double cx = Mth.lerp(partial, xo, x) - cam.x, cy = Mth.lerp(partial, yo, y) - cam.y, cz = Mth.lerp(partial, zo, z) - cam.z;
-            float uu = (getU0() + getU1()) * 0.5f, vv = (getV0() + getV1()) * 0.5f;
             float wr = Math.min(1f, rCol * 0.4f + 0.6f), wg = Math.min(1f, gCol * 0.4f + 0.6f), wb = Math.min(1f, bCol * 0.4f + 0.6f);
             // лист: от пола до 2,8, низ 0,55 → верх 0; у пола — светлая кромка 0,5 блока (тоже тает кверху)
-            sheet(buf, cx, cy, cz, 0, 2.8, uu, vv, rCol, gCol, bCol, 0.55f * fade, 0f);
-            sheet(buf, cx, cy, cz, 0, 0.6, uu, vv, wr, wg, wb, 0.8f * fade, 0f);
+            sheet(buf, cx, cy, cz, 2.8, rCol, gCol, bCol, 0.55f * fade);
+            sheet(buf, cx, cy, cz, 0.6, wr, wg, wb, 0.8f * fade);
         }
 
-        private void sheet(VertexConsumer buf, double cx, double cy, double cz, double y0, double y1, float u, float v,
-                           float r, float g, float b, float a0, float a1) {
-            double[][] q = {{cx - ax * half, cy + y0, cz - az * half}, {cx + ax * half, cy + y0, cz + az * half},
-                    {cx + ax * half, cy + y1, cz + az * half}, {cx - ax * half, cy + y1, cz - az * half}};
-            float[] al = {a0, a0, a1, a1};
+        /** Лист от пола до up; кверху тает за счёт рисунка (верхняя половина ореола, {@link StrikeFx#glow}). */
+        private void sheet(VertexConsumer buf, double cx, double cy, double cz, double up, float r, float g, float b, float a) {
+            double[][] q = {{cx - ax * half, cy, cz - az * half}, {cx + ax * half, cy, cz + az * half},
+                    {cx + ax * half, cy + up, cz + az * half}, {cx - ax * half, cy + up, cz - az * half}};
+            float u = sprite.getU(0.5f), low = sprite.getV(0.5f), top = sprite.getV(0.996f);
             for (int pass = 0; pass < 2; pass++) {
                 for (int i = 0; i < 4; i++) {
                     int k = pass == 0 ? i : 3 - i;
-                    buf.addVertex((float) q[k][0], (float) q[k][1], (float) q[k][2]).setUv(u, v).setColor(r, g, b, al[k]).setLight(0xF000F0);
+                    buf.addVertex((float) q[k][0], (float) q[k][1], (float) q[k][2]).setUv(u, k < 2 ? low : top).setColor(r, g, b, a).setLight(0xF000F0);
                 }
             }
         }

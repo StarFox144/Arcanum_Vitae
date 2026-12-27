@@ -564,10 +564,19 @@ def frames(st):
     return out
 
 
+def soft(n=128):
+    """Ореол: поперёк гаснет от середины к краям, вдоль — к концам. Цвет и силу даёт частица (StrikeFx.glow)."""
+    y, x = (np.mgrid[0:n, 0:n] + 0.5) / n
+    out = np.full((n, n, 4), 255, np.uint8)
+    out[..., 3] = np.round(255 * np.sin(np.pi * x) * (1 - np.abs(2 * y - 1))).astype(np.uint8)
+    return Image.fromarray(out, "RGBA")
+
+
 def write():
     """Пишет все спрайты; возвращает имена текстур для art_manifest."""
     OUT.mkdir(parents=True, exist_ok=True)
-    names = []
+    soft().save(OUT / "soft.png")
+    names = ["particle/strike/soft"]
     for st in STYLES:
         for n, im in frames(st).items():
             im.save(OUT / f"{n}.png")

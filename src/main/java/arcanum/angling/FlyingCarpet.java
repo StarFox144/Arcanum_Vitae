@@ -1,5 +1,6 @@
 package arcanum.angling;
 
+import arcanum.ArcanumMod;
 import arcanum.abyss.Abyss;
 import arcanum.angling.logic.CarpetMath;
 import arcanum.aura.ChunkAura;
@@ -36,6 +37,9 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
 /**
  * Ковёр-самолёт (п. 4.146): несёт двоих, летит туда, куда смотрит первый. Пьёт эфир чанков, над которыми пролетает;
@@ -47,6 +51,7 @@ public class FlyingCarpet extends VehicleEntity {
     /** Звук ветра и искры — только у клиента. */
     public static Consumer<FlyingCarpet> onClient = c -> {};
     private static final double FAR = 1000;
+    private static final float LOOK_BACK = 105;
 
     /** Для картинки: ход 0…1, крен в градусах, сколько ткань уже развёрнута. */
     public float pace, paceO, bank, bankO, unrolled, unrolledO;
@@ -170,6 +175,36 @@ public class FlyingCarpet extends VehicleEntity {
         float turn = Mth.wrapDegrees(getYRot() - yRotO);
         e.setYRot(e.getYRot() + turn);
         e.setYHeadRot(e.getYHeadRot() + turn);
+        faceForward(e);
+    }
+
+    /** Второй седок оглядывается, но не как сова (п. 4.148): не дальше, чем пассажир лодки. */
+    private void faceForward(Entity e) {
+        float off = Mth.wrapDegrees(e.getYRot() - getYRot()), fix = Mth.clamp(off, -LOOK_BACK, LOOK_BACK) - off;
+        if (fix == 0) return;
+        e.yRotO += fix;
+        e.setYRot(e.getYRot() + fix);
+        e.setYHeadRot(e.getYRot());
+    }
+
+    @Override
+    public void onPassengerTurned(Entity e) {
+        if (e != getControllingPassenger()) faceForward(e);
+    }
+
+    /** Сидящий закрывает собой почти весь ковёр, поэтому щелчок по нему — то же, что по ковру: друг садится сзади (п. 4.148). */
+    @EventBusSubscriber(modid = ArcanumMod.ID)
+    static final class Boarding {
+        private Boarding() {}
+
+        @SubscribeEvent
+        static void onInteract(PlayerInteractEvent.EntityInteract event) {
+            Player p = event.getEntity();
+            if (!(event.getTarget() instanceof Player rider) || !(rider.getVehicle() instanceof FlyingCarpet c)) return;
+            if (p.getVehicle() != null || p.isSecondaryUseActive() || !c.canAddPassenger(p)) return;
+            event.setCancellationResult(c.interact(p, event.getHand()));
+            event.setCanceled(true);
+        }
     }
 
     @Override

@@ -200,10 +200,13 @@ public final class AnglingGameTests {
         p.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
         ServerPlayer q = player(helper, ItemStack.EMPTY, 1.5, 2, 0.6, 0, 0), r = player(helper, ItemStack.EMPTY, 3.5, 2, 0.6, 0, 0);
         c.interact(p, InteractionHand.MAIN_HAND);
-        c.interact(q, InteractionHand.MAIN_HAND);
+        q.interactOn(p, InteractionHand.MAIN_HAND); // щелчок по сидящему — то же, что по ковру (п. 4.148)
         c.interact(r, InteractionHand.MAIN_HAND);
         helper.assertTrue(p.getVehicle() == c && q.getVehicle() == c && r.getVehicle() == null, "расселись не так: " + c.getPassengers());
         helper.assertTrue(c.getControllingPassenger() == p && Milestones.has(p, "carpet_first"), "правит не первый");
+        q.setYRot(c.getYRot() + 180);
+        c.positionRider(q);
+        helper.assertTrue(Math.abs(net.minecraft.util.Mth.wrapDegrees(q.getYRot() - c.getYRot())) < 106, "второй седок вывернул шею: " + q.getYRot());
         p.stopRiding();
         q.stopRiding();
         c.roll(p);

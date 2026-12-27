@@ -84,8 +84,16 @@ public final class AdvancedSigils {
         if (wall.getType() == HitResult.Type.BLOCK) end = wall.getLocation();
         AABB box = player.getBoundingBox().expandTowards(end.subtract(eye)).inflate(1.0);
         EntityHitResult hit = ProjectileUtil.getEntityHitResult(player, eye, end, box,
-                e -> e instanceof LivingEntity && e.isAlive() && e != player && !e.isSpectator(), eye.distanceToSqr(end));
+                e -> e instanceof LivingEntity && e.isAlive() && e != player && !e.isSpectator() && mayTouch(player, e), eye.distanceToSqr(end));
         return hit != null && hit.getEntity() instanceof LivingEntity l ? l : null;
+    }
+
+    /**
+     * Можно ли тронуть это существо магией (п. 4.148): другого игрока — только если бой между игроками разрешён миром и командой.
+     * Ванильная проверка стоит на самом уроне и видит бьющего; у «тихих» печатей его нет, а замедление и толчок уроном не считаются.
+     */
+    public static boolean mayTouch(@Nullable Entity caster, Entity e) {
+        return e == caster || !(caster instanceof Player p) || !(e instanceof Player other) || p.canHarmPlayer(other);
     }
 
     /** Блок для Замены и Возведения — из второй руки. */

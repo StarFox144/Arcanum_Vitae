@@ -92,15 +92,23 @@ final class StrikeFx {
         }
     }
 
-    /** Кусок ореола от a до b: ярче посередине, к обоим краям гаснет плавно (непрозрачность по вершинам, без ступенек текстуры). */
-    static void glow(VertexConsumer buf, Vec3 a, Vec3 b, Vec3 wa, Vec3 wb, float u, float v, float r, float g, float bl, float fa, float fb) {
+    /** Рисунок ореола: поперёк гаснет от середины к краям, вдоль — к обоим концам. */
+    static final String SOFT = "strike/soft";
+
+    /**
+     * Кусок ореола от a до b; ta и tb — доли пути на его концах. Мягкость берётся из рисунка {@link #SOFT}, а не из непрозрачности
+     * вершин: наборы шейдеров часто не смешивают цвет вершин у частиц, и каждый кусок вставал бы сплошным треугольником (п. 4.148).
+     */
+    static void glow(VertexConsumer buf, TextureAtlasSprite soft, Vec3 a, Vec3 b, Vec3 wa, Vec3 wb, double ta, double tb, float r, float g, float bl, float alpha) {
+        float ua = soft.getU((float) Mth.clamp(ta, 0.004, 0.996)), ub = soft.getU((float) Mth.clamp(tb, 0.004, 0.996));
         for (int side = -1; side <= 1; side += 2) {
             Vec3[] q = {a, a.add(wa.scale(side)), b.add(wb.scale(side)), b};
-            float[] al = {fa, 0f, 0f, fb};
+            float mid = soft.getV(0.5f), edge = soft.getV(side < 0 ? 0.004f : 0.996f);
+            float[] uu = {ua, ua, ub, ub}, vv = {mid, edge, edge, mid};
             for (int pass = 0; pass < 2; pass++) for (int i = 0; i < 4; i++) {
                 int k = pass == 0 ? i : 3 - i;
                 // чуть дальше от глаз, чем рисунок: в одной плоскости они мерцали бы треугольниками
-                buf.addVertex((float) q[k].x * 1.02f, (float) q[k].y * 1.02f, (float) q[k].z * 1.02f).setUv(u, v).setColor(r, g, bl, al[k]).setLight(0xF000F0);
+                buf.addVertex((float) q[k].x * 1.02f, (float) q[k].y * 1.02f, (float) q[k].z * 1.02f).setUv(uu[k], vv[k]).setColor(r, g, bl, alpha).setLight(0xF000F0);
             }
         }
     }
@@ -142,7 +150,7 @@ final class StrikeFx {
             this.own = own;
             if (halo) {
                 tint(style.color);
-                setSprite(sprite("bolt_0"));
+                setSprite(sprite(SOFT));
             } else setSprite(art("slash", style, 0));
             setBoundingBox(new AABB(c, c).inflate(radius + 0.7));
         }
@@ -218,8 +226,7 @@ final class StrikeFx {
                 float ua = u0 + du * (float) Mth.clamp(a0, 0.004, 0.996), ub = u0 + du * (float) Mth.clamp(a1, 0.004, 0.996);
                 Vec3 wa = w[i].scale(hw * s), wb = w[i + 1].scale(hw * s);
                 if (halo) {
-                    float fa = al * (float) Math.sin(Math.PI * i / n), fb = al * (float) Math.sin(Math.PI * (i + 1) / n);
-                    glow(buffer, p[i], p[i + 1], wa, wb, (u0 + getU1()) / 2, (v0 + v1) / 2, rCol, gCol, bCol, fa, fb);
+                    glow(buffer, sprite, p[i], p[i + 1], wa, wb, (double) i / n, (i + 1.0) / n, rCol, gCol, bCol, al);
                     continue;
                 }
                 // кусок круга, проходящий у самой камеры, тает
@@ -253,7 +260,7 @@ final class StrikeFx {
             this.halo = halo;
             if (halo) {
                 tint(style.color);
-                setSprite(sprite("bolt_0"));
+                setSprite(sprite(SOFT));
             } else setSprite(art("pierce", style, 0));
             setBoundingBox(new AABB(a, b).inflate(0.4));
         }
@@ -271,9 +278,9 @@ final class StrikeFx {
             side = side.normalize().scale(half * (halo ? 1.9 : 1) * (1 - after * 0.4));
             if (halo) {
                 Vec3 mid = from.lerp(to, 0.6);
-                float u = (getU0() + getU1()) / 2, v = (getV0() + getV1()) / 2, a = 0.34f * (1f - after);
-                glow(buffer, from, mid, side, side, u, v, rCol, gCol, bCol, 0f, a);
-                glow(buffer, mid, to, side, side, u, v, rCol, gCol, bCol, a, 0f);
+                float a = 0.34f * (1f - after);
+                glow(buffer, sprite, from, mid, side, side, 0, 0.5, rCol, gCol, bCol, a);
+                glow(buffer, sprite, mid, to, side, side, 0.5, 1, rCol, gCol, bCol, a);
                 return;
             }
             FxParticles.strip(buffer, from.add(side), from.subtract(side), to.subtract(side), to.add(side), getU0(), getU1(), getV0(), getV1(),

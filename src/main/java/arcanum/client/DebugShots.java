@@ -43,11 +43,40 @@ public final class DebugShots {
         }
     }
 
+    private static boolean leaving;
+
+    private static void goHome(Minecraft mc) {
+        var server = mc.getSingleplayerServer();
+        if (leaving || server == null) return;
+        leaving = true;
+        server.execute(() -> {
+            var p = server.getPlayerList().getPlayer(mc.player.getUUID());
+            if (p == null) return;
+            if (p.level().dimension() == arcanum.abyss.Abyss.LEVEL) {
+                arcanum.abyss.Abyss.leave(p);
+                return;
+            }
+            var home = server.overworld();
+            var at = home.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, home.getSharedSpawnPos());
+            p.changeDimension(new net.minecraft.world.level.portal.DimensionTransition(home, at.getBottomCenter(), net.minecraft.world.phys.Vec3.ZERO, 0, 0,
+                    net.minecraft.world.level.portal.DimensionTransition.DO_NOTHING));
+        });
+    }
+
     @SubscribeEvent
     static void onTick(ClientTickEvent.Post event) {
         if (SCREEN.isEmpty() || done) return;
         Minecraft mc = Minecraft.getInstance();
+        if (SCREEN.equals("duo_guest")) { // п. 4.148: второй клиент стучится к хозяину и ждёт его указаний
+            DebugDuo.knock(mc);
+            DebugDuo.guestTick(mc);
+            return;
+        }
         if (mc.player == null || mc.level == null) return;
+        if (ticks == 0 && mc.level.dimension() != net.minecraft.world.level.Level.OVERWORLD) { // прошлая сцена осталась в другом измерении
+            goHome(mc);
+            return;
+        }
         ticks++;
         // п. 4.104: окно в фоне иначе ставит игру на паузу — все снимки сцены выходят с меню (настройку в run/options.txt
         // клиент мог вернуть сам)
@@ -103,6 +132,10 @@ public final class DebugShots {
         }
         if (SCREEN.equals("fate")) { // п. 4.144: узлы судьбы
             if (ticks >= 60) DebugFate.tick(mc, ticks - 60);
+            return;
+        }
+        if (SCREEN.equals("duo")) { // п. 4.148: игра вдвоём
+            if (ticks >= 60) DebugDuo.tick(mc, ticks - 60);
             return;
         }
         if (SCREEN.equals("angling")) { // п. 4.146: полёт и рыбалка

@@ -434,14 +434,13 @@ final class SigilShapes {
                 w[i] = s.lengthSqr() < 1e-9 ? Vec3.ZERO : s.normalize().scale(half * taper * (glow ? 2.1 : 1));
                 if (i > 0 && w[i].dot(w[i - 1]) < 0 && tan.dot(p[Math.max(0, i - 1)]) != 0) w[i] = w[i].scale(-1);
             }
-            TextureAtlasSprite s = StrikeFx.sprite(glow ? "bolt_0" : art != null ? art : "sigil/flow_" + el.id() + "_" + (int) (t / 3) % 2);
+            TextureAtlasSprite s = StrikeFx.sprite(glow ? StrikeFx.SOFT : art != null ? art : "sigil/flow_" + el.id() + "_" + (int) (t / 3) % 2);
             float u0 = s.getU0(), du = s.getU1() - u0, v0 = s.getV0(), v1 = s.getV1();
             for (int i = 0; i < m; i++) {
                 float fa = a * (float) Mth.clamp((p[i].add(p[i + 1]).scale(0.5).length() - 0.45) / 0.9, 0, 1);
                 if (fa < 0.02f) continue;
                 if (glow) {
-                    float ga = 0.3f * fa * (float) Math.sin(Math.PI * i / m), gb = 0.3f * fa * (float) Math.sin(Math.PI * (i + 1) / m);
-                    StrikeFx.glow(buf, p[i], p[i + 1], w[i], w[i + 1], u0 + du / 2, (v0 + v1) / 2, rCol, gCol, bCol, ga, gb);
+                    StrikeFx.glow(buf, s, p[i], p[i + 1], w[i], w[i + 1], (double) i / m, (i + 1.0) / m, rCol, gCol, bCol, 0.3f * fa);
                     continue;
                 }
                 double ua = Mth.lerp((double) i / m, q, h) * repeat - t * speed, ub = Mth.lerp((i + 1.0) / m, q, h) * repeat - t * speed;
@@ -649,12 +648,11 @@ final class SigilShapes {
                 nn = nn.lengthSqr() < 1e-9 ? Vec3.ZERO : nn.normalize();
                 q[i] = nn.scale(nn.dot(up.scale(0.6).add(dir)) < 0 ? -w : w); // кромка — вперёд и вверх
             }
-            TextureAtlasSprite s = StrikeFx.sprite(glow ? "bolt_0" : "sigil/blade_" + (after > 0f ? 1 : 0));
+            TextureAtlasSprite s = StrikeFx.sprite(glow ? StrikeFx.SOFT : "sigil/blade_" + (after > 0f ? 1 : 0));
             float u0 = s.getU0(), du = s.getU1() - u0, v0 = s.getV0(), v1 = s.getV1();
             for (int i = 0; i < n; i++) {
                 if (glow) {
-                    StrikeFx.glow(buf, p[i], p[i + 1], q[i], q[i + 1], u0 + du / 2, (v0 + v1) / 2, rCol, gCol, bCol,
-                            0.3f * a * Mth.sin(Mth.PI * i / n), 0.3f * a * Mth.sin(Mth.PI * (i + 1) / n));
+                    StrikeFx.glow(buf, s, p[i], p[i + 1], q[i], q[i + 1], (double) i / n, (i + 1.0) / n, rCol, gCol, bCol, 0.3f * a);
                 } else {
                     FxParticles.strip(buf, p[i].add(q[i]), p[i].subtract(q[i]), p[i + 1].subtract(q[i + 1]), p[i + 1].add(q[i + 1]),
                             u0 + du * i / n, u0 + du * (i + 1) / n, v0, v1, 1f, 1f, 1f, a);
