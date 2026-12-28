@@ -335,8 +335,8 @@ def guardian_anims():
            "orbit": {"rotation": lin({0: (0, 0, 0), L: (0, -180, 0)}), "position": pos(osc(L, (0, 1.0, 0)), "linear")},
            "shards": {"rotation": lin({0: (0, 0, 0), L: (0, 240, 0)}), "position": pos(osc(L, (0, 1.4, 0), cycles=2), "linear")},
            "core": {"scale": scl(beat, "linear")},
-           # п. 4.90: роза из десяти камней вокруг ядра медленно вращается — 36° за цикл, шва нет
-           "rose": {"rotation": lin({0: (0, 0, 0), L: (0, 0, 36)})},
+           # п. 4.150: три осколка ходят вокруг сердца, то ныряя в пролом, то выходя вперёд
+           "rose": {"rotation": lin({0: (0, 0, 0), L: (0, 360, 0)}), "position": pos(osc(L, (0, 0.5, 0), cycles=3), "linear")},
            "portal": {"scale": scl(osc(L, (0.04, 0.03, 0), base=(1, 1, 1), cycles=3), "linear")},
            "armor": {"position": pos(osc(L, (0, 0.35, -0.3), cycles=2), "linear")},
            # п. 4.94: валун виден только в броске
@@ -3635,8 +3635,8 @@ def staged_voice(v):
 
 
 # п. 4.118: гибель, появление и оглушение боссов — большие сцены в tools/boss_stages.py (длины — arcanum.boss.BossStage)
-ANIMS = {"threshold_guardian": lambda: boss_stages.guardian(boss_stages.guardian_moves(guardian_anims())),
-         "threshold_sentinel": lambda: boss_stages.sentinel(plus_sentinel(sentinel_anims()), SENTINEL_REST),
+ANIMS = {"threshold_guardian": lambda: boss_stages.guardian_life(boss_stages.guardian(boss_stages.guardian_moves(guardian_anims()))),
+         "threshold_sentinel": lambda: boss_stages.sentinel_life(boss_stages.sentinel(plus_sentinel(sentinel_anims()), SENTINEL_REST), SENTINEL_REST),
          "mother_of_slime": lambda: boss_stages.mother(boss_stages.mother_moves(maiden_anims("mother_of_slime")), ARM, FORE, HAND), "choir_silencer": lambda: staged_voice("silencer"),
          "choir_herald": lambda: staged_voice("herald"), "choir_healer": lambda: staged_voice("healer"),
          "slime_daughter_caustic": lambda: staged_daughter("caustic"), "slime_daughter_mire": lambda: staged_daughter("mire"),

@@ -447,7 +447,7 @@ public class ThresholdGuardian extends Monster implements Construct, Echo, BossS
         Fx.send(level, Fx.Kind.SLAM, position(), VIOLET, phase == 3 ? 1.3f : 1f);
         level.playSound(null, blockPosition(), Reg.sfx("fx.slam"), SoundSource.HOSTILE, 1.6f, 0.9f);
         level.playSound(null, blockPosition(), Reg.sfx("fx.blast"), SoundSource.HOSTILE, 1f, 0.75f);
-        level.sendParticles(ParticleTypes.EXPLOSION, getX(), getY() + 0.2, getZ(), 3, 1, 0, 1, 0);
+        Fx.send(level, Fx.Kind.DUST, position(), 0x8A8494, 1.5f); // п. 4.150: ванильный взрыв вставал у пояса белой полусферой
     }
 
     /** Колец волны сейчас (для тестов и отладки). */

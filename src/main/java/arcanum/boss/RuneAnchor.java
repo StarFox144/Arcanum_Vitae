@@ -1,7 +1,6 @@
 package arcanum.boss;
 
 import arcanum.boss.logic.BossMath;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
@@ -12,6 +11,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Кристалл-якорь (19.1, фаза 2): пока хоть один цел, Страж Порога неуязвим. Разбивается тремя ударами игрока
@@ -41,7 +41,7 @@ public class RuneAnchor extends Entity {
         level.sendParticles(arcanum.core.Fx.spark(0xB0E8FF, 1.2f), getX(), getY() + 0.8, getZ(), 12, 0.3, 0.4, 0.3, 0.1);
         level.playSound(null, blockPosition(), SoundEvents.AMETHYST_BLOCK_HIT, SoundSource.HOSTILE, 1.2f, 0.8f);
         if (hits <= 0) {
-            level.sendParticles(ParticleTypes.EXPLOSION, getX(), getY() + 0.8, getZ(), 2, 0.2, 0.2, 0.2, 0);
+            arcanum.core.Fx.send(level, arcanum.core.Fx.Kind.SHATTER, position().add(0, 0.4, 0), Vec3.ZERO, 0x9A6CE0, 1f);
             level.playSound(null, blockPosition(), SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.HOSTILE, 1.5f, 0.6f);
             discard();
         }

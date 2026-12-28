@@ -4268,6 +4268,7 @@ public final class DebugShots {
                     if (s == null) continue;
                     s.moveTo(c.getX() + 0.5 + side * 3.6, c.getY() + 1, c.getZ() + 1.5, 0f, 0f);
                     s.setNoAi(true);
+                    s.setPersistenceRequired();
                     s.setYHeadRot(0f);
                     s.setYBodyRot(0f);
                     level.addFreshEntity(s);
