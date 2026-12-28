@@ -6911,171 +6911,373 @@ WEAVER_LOOM_R = 10.2
 WEAVER_LOOM_Y = 20.0
 
 
+# ---------- п. 4.152: Ткач Миров заново — ночь у пояса, рассвет у подола, гобелен на станке ----------
+def night_silk(stops, seed=1, folds=11, amp=0.8, tone=2.8, y0=0.0, y1=24.0, stars=0.0, star=0xFFE8A8, trim=None, bands=(), motif=None):
+    """Шёлк-небо (п. 4.152): палитра меняется по высоте (stops — снизу вверх: рассвет → ночь), складки идут по обходу
+    тела; stars — доля текселей-звёзд, они светятся; motif(X, Y, Z) → 0…1 — золотая вышивка."""
+    PP = np.array([[rgba(c)[:3] for c in pal] for pal in stops], float)                 # (уровни, тона, rgb)
+    wob, fine = _waves(seed, 6.5), _waves(seed + 1, 1.2)
+    T = None if trim is None else [np.array(rgba(c)[:3], float) for c in (trim, mix(trim, 0xFFFFFF, 0.35))]
+    SC = np.array(rgba(star)[:3], float)
+
+    def dots(X, Y, Z):
+        h = np.abs(np.sin(np.floor(X * 2) * 12.9898 + np.floor(Y * 2) * 78.233 + np.floor(Z * 2) * 37.719 + seed) * 43758.5453) % 1.0
+        return h < stars
+
+    def fn(X, Y, Z, face):
+        s = np.sin(np.arctan2(X, -Z) * folds + 0.8 * wob(X, Y * 0.5, Z))
+        v = tone + amp * s + 0.16 * fine(X, Y, Z) + (0.45 if face == "up" else -1.1 if face == "down" else 0.12 if face == "front" else 0.0)
+        v = np.clip(np.round(v * 3) / 3, 0, PP.shape[1] - 1.001)
+        u = np.clip((Y - y0) / (y1 - y0) + 0.05 * s + 0.04 * wob(X, Y, Z), 0, 1) * (len(PP) - 1)
+        i, q = v.astype(int), np.minimum(u.astype(int), max(0, len(PP) - 2))
+        f, r = (v - i)[..., None], (u - q)[..., None]
+        q2 = np.minimum(q + 1, len(PP) - 1)
+        rgb = (PP[q, i] * (1 - f) + PP[q, i + 1] * f) * (1 - r) + (PP[q2, i] * (1 - f) + PP[q2, i + 1] * f) * r
+        if T is not None:
+            gold = T[0] + (T[1] - T[0]) * (0.5 + 0.5 * s)[..., None]
+            for h, a, w, n in bands:
+                d = np.abs(Y - h - a * np.sin(np.arctan2(X, -Z) * n))
+                rgb = np.where((d < w)[..., None], gold, rgb)
+            if motif is not None:
+                m = np.clip(motif(X, Y, Z), 0, 1)[..., None]
+                rgb = rgb * (1 - m) + gold * m
+        return np.where(dots(X, Y, Z)[..., None], SC, rgb) if stars else rgb
+    return body_paint(fn, glow_fn=(lambda X, Y, Z: np.where(dots(X, Y, Z), 0.55, 0.0)) if stars else None)
+
+
+def tapestry(seed=1):
+    """Гобелен на станке (п. 4.152): ночь над холмами — серп луны, звёзды, гряды холмов и река-нить; кайма по краю. Холст
+    x ±6, y −3…18; рисунок по координатам модели, поэтому все куски полотна продолжают друг друга."""
+    c = {k: np.array(rgba(v)[:3], float) for k, v in dict(top=0x201A4C, mid=0x483890, low=0xB070A8, dawn=0xF0B07C, moon=0xFFF2C4, h1=0x6A4E98, h2=0x44367A, h3=0x282056,
+                                                          river=0xF2CC78, gold=0xC89438, hi=0xF0D07C, star=0xFFF0C0).items()}
+
+    def hill(X, base, a, f, ph):
+        return base + a * np.sin(X * f + ph) + 0.35 * a * np.sin(X * f * 2.3 + ph * 1.7)
+
+    def fn(X, Y, Z, face):
+        t = np.clip((Y - 4.0) / 13.5, 0, 1)[..., None]
+        rgb = np.where(t > 0.55, c["mid"] + (c["top"] - c["mid"]) * (t - 0.55) / 0.45, np.where(t > 0.22, c["low"] + (c["mid"] - c["low"]) * (t - 0.22) / 0.33, c["dawn"] + (c["low"] - c["dawn"]) * t / 0.22))
+        h = np.abs(np.sin(np.floor(X * 2) * 12.9898 + np.floor(Y * 2) * 78.233 + seed) * 43758.5453) % 1.0
+        rgb = np.where(((h < 0.06) & (Y > 9.5))[..., None], c["star"], rgb)
+        for name, base, a, f, ph in (("h1", 7.2, 0.8, 0.62, 0.4), ("h2", 4.9, 0.9, 0.5, 2.2), ("h3", 1.9, 0.7, 0.72, 4.0)):
+            top = hill(X, base, a, f, ph)
+            rgb = np.where((Y < top)[..., None], c[name] + (c["hi"] - c[name]) * (0.35 * (Y > top - 0.5))[..., None], rgb)
+        mid = 0.9 + 1.5 * np.sin(Y * 0.75) * np.clip((6.4 - Y) / 6.0, 0.15, 1)
+        rgb = np.where(((np.abs(X - mid) < 0.22 + 0.09 * np.clip(6.0 - Y, 0, 9)) & (Y < 6.2))[..., None], c["river"], rgb)
+        edge = np.abs(X) > 5.35
+        rgb = np.where(edge[..., None], c["gold"] + (c["hi"] - c["gold"]) * (0.5 + 0.5 * np.sin(Y * 2.6))[..., None], rgb)
+        return rgb * (0.94 + 0.06 * np.where(np.floor(X * 2 + Y * 2) % 2 < 1, 1.0, -1.0))[..., None]                       # полотняное переплетение, едва заметно
+    return body_paint(fn)
+
+
+def wound(pal, pitch=0.62):
+    """Намотанная пряжа (п. 4.152): витки чуть наискось, по высоте тон ходит плавно — не полосатый «улей»."""
+    P = np.array([rgba(c)[:3] for c in pal], float)
+    soft = _waves(77, 2.4)
+
+    def fn(X, Y, Z, face):
+        s = np.sin((Y + 0.16 * X + 0.1 * Z) * 2 * math.pi / pitch)
+        v = np.clip(np.round((2.5 + 0.55 * s + 0.5 * soft(X, Y, Z) + (0.7 if face == "up" else -0.9 if face == "down" else 0.0)) * 3) / 3, 0, len(P) - 1.001)
+        i = v.astype(int)
+        return P[i] * (1 - (v - i))[..., None] + P[i + 1] * (v - i)[..., None]
+    return body_paint(fn)
+
+
+def spool_y(x, y0, y1, z, r, wool, gold="gold", rod=0.0):
+    """Точёная катушка: две тарелочки с кантом и бочок пряжи, посередине толще."""
+    h = y1 - y0
+    out = loft_rd([(y0, x, z, r, r), (y0 + h * 0.09, x, z, r * 1.02, r * 1.02), (y0 + h * 0.17, x, z, r * 0.62, r * 0.62)], gold)
+    out += loft_rd([(y1 - h * 0.17, x, z, r * 0.62, r * 0.62), (y1 - h * 0.09, x, z, r, r), (y1, x, z, r * 0.94, r * 0.94)], gold)
+    out += loft_rd([(y0 + h * 0.15, x, z, r * 0.66, r * 0.66), (y0 + h * 0.34, x, z, r * 0.88, r * 0.88), (y0 + h * 0.62, x, z, r * 0.9, r * 0.9), (y1 - h * 0.15, x, z, r * 0.64, r * 0.64)], wool)
+    if rod:
+        out += [gbox((x - 0.17, y1 - 0.1, z - 0.17), (x + 0.17, y1 + rod, z + 0.17), gold)]
+    return out
+
+
+def spindle_y(x, y, z, k=1.0, wool="yarn"):
+    """Веретено остриём вниз: тонкий стержень, пряслице-луковица, початок пряжи конусом кверху, крючок."""
+    out = loft_rd([(y - 4.6 * k, x, z, 0.08, 0.08), (y - 3.7 * k, x, z, 0.2, 0.2), (y + 3.4 * k, x, z, 0.19, 0.19), (y + 4.3 * k, x, z, 0.12, 0.12)], "gold")
+    out += loft_rd([(y - 3.45 * k, x, z, 0.3, 0.3), (y - 2.95 * k, x, z, 0.82 * k, 0.82 * k), (y - 2.55 * k, x, z, 0.7 * k, 0.7 * k), (y - 2.2 * k, x, z, 0.32, 0.32)], "gold_tip")
+    out += loft_rd([(y - 2.1 * k, x, z, 0.45 * k, 0.45 * k), (y - 1.3 * k, x, z, 1.02 * k, 1.02 * k), (y - 0.3 * k, x, z, 0.98 * k, 0.98 * k), (y + 0.8 * k, x, z, 0.62 * k, 0.62 * k), (y + 1.6 * k, x, z, 0.24, 0.24)], wool, sub=2)
+    return out
+
+
+def rod_fist(x, y, z, s=1.0, role="arm"):
+    """Кисть, что держит вертикальный стержень (x, z): ладонь сбоку-сзади, четыре пальца обходят его спереди, большой — сверху."""
+    out = loft_sq([(y - 0.95 * s, x + 0.55 * s, z + 0.12, 0.34 * s, 0.66 * s), (y + 0.4 * s, x + 0.55 * s, z + 0.12, 0.4 * s, 0.72 * s), (y + 1.5 * s, x + 0.42 * s, z + 0.1, 0.5 * s, 0.6 * s)], role)
+    for k in range(4):
+        fy = y - 0.8 * s + 0.44 * s * k
+        out += [gbox((x - 0.5 * s, fy - 0.2 * s, z - 0.72 * s + 0.02 * k), (x + 0.72 * s, fy + 0.2 * s, z - 0.3 * s), role),
+                gbox((x - 0.72 * s, fy - 0.19 * s, z - 0.6 * s), (x - 0.3 * s, fy + 0.19 * s, z + 0.3 * s - 0.05 * k), role)]
+    return out + [gbox((x - 0.35 * s, y + 0.98 * s, z - 0.66 * s), (x + 0.7 * s, y + 1.36 * s, z - 0.22 * s), role)]
+
+
+def ring_turned(name, c, n, parts):
+    """Гладкое кольцо в плоскости xy (п. 4.152): n прямых звеньев-костей, повёрнутых по касательной; parts — (радиус,
+    полутолщина по радиусу, z0, z1, роль). Кольцо из ступенек читалось зубчатым."""
+    cx, cy, cz = c
+    out = []
+    for i in range(n):
+        boxes = []
+        for r, h, z0, z1, role in parts:
+            w = (r + h) * math.tan(math.pi / n) + 0.02
+            boxes.append(gbox((cx - w, cy + r - h, z0 - 0.004 * (i % 2)), (cx + w, cy + r + h, z1 + 0.004 * (i % 2)), role))
+        out.append(GP(f"{name}_{i}", c, boxes, rot=(0, 0, 360 * i / n)))
+    return out
+
+
+def cord(name, pts, r, role, n):
+    """Нить по кривой в плоскости xy: прямые звенья под своим углом (бусины tube читались пунктиром)."""
+    line = catmull(pts, n + 1)
+    out = []
+    for i, (a, b) in enumerate(zip(line, line[1:])):
+        L, t = math.dist(a, b), (r if not isinstance(r, tuple) else r[0] + (r[1] - r[0]) * i / max(1, n - 1))
+        out.append(GP(f"{name}_{i}", a, [gbox((a[0] - t, a[1] - 0.04, a[2] - t), (a[0] + t, a[1] + L + 0.04, a[2] + t), role)],
+                      rot=(-math.degrees(math.asin(max(-1, min(1, (b[2] - a[2]) / L)))), 0, math.degrees(math.atan2(b[0] - a[0], b[1] - a[1])))))
+    return out
+
+
 def weaver_parts():
-    """Ткач Миров (п. 4.87, проработан в п. 4.92): парящая звёздная мантия — юбка-колокол в восемь круглых ярусов с
-    золотой каймой и тёмной нижней юбкой, клин-фартук из саржи, подол распускается в нити с бусинами; лиф круглыми
-    ярусами, кушак, ядро-самоцвет в золотой оправе с венцом бусин; на плечах — золотые катушки с пряжей; капюшон с
-    каймой и острым кончиком, круглая золотая маска с тремя круглыми глазами, нимб с веером веретён; четыре руки —
-    верхние в рукавах-раструбах (тёмное устье), нижние тёмные с веретёнами (пряслице и круглый початок пряжи); челнок —
-    лодочка, сужается к золотым остриям; кольцевой станок — кольцо плотнее, шишки-самоцветы круглые."""
-    rnd = random.Random(487)
+    """Ткач Миров (п. 4.87; вылеплен заново в п. 4.152): парящая мантия — ночь у пояса, рассвет у подола. Верхняя юбка
+    распахнута над вышитой нижней и распускается лепестками ткани; на груди самоцвет-миндалина в золотых листьях; лицо
+    — маска из светлого золота под глубоким капюшоном, третий глаз — камень диадемы, косы из золотой пряжи. Рукава с
+    длинным хвостом, нижние руки цвета ночи держат веретёна. За спиной гладкий станок-кольцо, с него до земли спадает
+    гобелен. Имена и оси прежних костей не изменены; новые — cuff_*, braid_*, fabric_1/2, lace."""
+    ease = lambda y: min(1.0, max(0.0, (14.4 - y) / 13.8)) ** 0.85
+    rx, rz = lambda y: 3.75 + 3.3 * ease(y), lambda y: 2.8 + 2.75 * ease(y)
 
-    def R4(lo, hi, role):
-        return round4(lo, hi, role, st=0.03)
+    # ---------- нижняя юбка со складками, верхняя — распахнутый колокол с золотой каймой ----------
+    prof = [14.4, 12.6, 10.4, 8.0, 5.4, 2.8, 0.7]
+    skirt = loft_rd([(y, 0, 0, rx(y) - 0.45, rz(y) - 0.4) for y in prof], "gown", sub=2)
+    for k in range(9):                                                               # складки нижней юбки в разрезе верхней
+        a = -28 + 7 * k
+        for j, (ya, yb) in enumerate(zip(prof[1:], prof[2:])):
+            g = -0.16 + 0.05 * j + (0.16 if k % 2 else 0.0)
+            skirt += arc_band(yb - 0.05 - 0.006 * k, ya + 0.05 - 0.007 * k, rx((ya + yb) / 2) + g, rz((ya + yb) / 2) + g, 0, a - 3.6, a + 3.6, 1, "gown", th=0.7)
+    open_at = lambda y: 15 + 19 * ease(y)                                            # полы расходятся книзу
+    steps = [14.5, 13.2, 11.9, 10.6, 9.3, 8.0, 6.7, 5.4]
+    for j, (ya, yb) in enumerate(zip(steps, steps[1:])):
+        ym, o = (ya + yb) / 2, open_at((ya + yb) / 2)
+        skirt += arc_band(yb - 0.06, ya + 0.04, rx(ym) + 0.32 + 0.05 * j, rz(ym) + 0.32 + 0.05 * j, 0, o, 360 - o, 26, "over", th=0.8)
+        for s in (-1, 1):                                                            # золотой кант полы
+            a0, a1 = (o - 4.5, o + 1.5) if s > 0 else (-o - 1.5, -o + 4.5)
+            skirt += arc_band(yb - 0.09, ya + 0.02, rx(ym) + 0.5 + 0.05 * j, rz(ym) + 0.5 + 0.05 * j, 0, a0, a1, 1, "gold", th=0.6)
+    for k in range(12):                                                              # складки верхней юбки
+        a = 48 + k * 24 + 4 * math.sin(k * 2.3)
+        for j, (ya, yb) in enumerate(zip(steps[1:], steps[2:])):
+            ym, w = (ya + yb) / 2, 3.4 + 0.5 * j
+            skirt += arc_band(yb - 0.03, ya + 0.06 - 0.01 * k, rx(ym) + 0.52 + 0.1 * j, rz(ym) + 0.52 + 0.1 * j, 0, a - w, a + w, 1, "over", th=0.8)
+    wave = lambda a: 0.42 * math.cos(math.radians(a * 12 + 144))
+    skirt += arc_band(lambda a: 4.2 - wave(a), lambda a: 5.6 - 0.4 * wave(a), rx(5.0) + 0.85, rz(5.0) + 0.85, 0, open_at(5) - 1, 361 - open_at(5), 40, "over", th=0.9)
+    skirt += arc_band(lambda a: 3.72 - wave(a), lambda a: 4.3 - wave(a), rx(4.6) + 0.98, rz(4.6) + 0.98, 0, open_at(5) - 3, 363 - open_at(5), 42, "gold", th=0.8)
+    skirt += arc_band(lambda a: 0.45 - 0.2 * math.cos(math.radians(a * 9)), lambda a: 1.05 - 0.2 * math.cos(math.radians(a * 9)), rx(0.8) + 0.12, rz(0.8) + 0.12, 0, 0, 360, 38, "gold", th=0.8)
 
-    def RXY(cx, cy, z0, z1, hw, hh, role):
-        return round_xy(cx, cy, z0, z1, hw, hh, role, st=0.03)
-
-    # ---------- юбка-колокол: восемь круглых ярусов, кайма, нижняя юбка; фартук-саржа по ярусам ----------
-    skirt = []
-    for k in range(8):
-        y1 = 14.4 - k * 1.55
-        f = ((k + 0.5) / 8) ** 0.85
-        hx, hz = 4.2 + 2.7 * f, 3.1 + 2.3 * f
-        skirt += R4((-hx, y1 - 1.75, -hz), (hx, y1 + 0.1 if k else y1, hz), "gown")
-        aw = hx * 0.38 - 0.08
-        skirt.append(gbox((-aw, y1 - 1.65, -hz - 0.14), (aw, y1, -hz + 0.04), "apron"))
-    skirt += R4((-7.05, 1.8, -5.55), (7.05, 2.6, 5.55), "hem") + R4((-5.2, 0.2, -3.9), (5.2, 2.0, 3.9), "robe_in")
+    # ---------- подол распускается лепестками ткани (были светящиеся палки): сужаются, загибаются наружу, на конце капля ----------
     strands = []
-    for i in range(10):  # подол распускается в нити: два звена, на конце — бусина света
-        a = 2 * math.pi * (i + 0.5) / 10
-        x, z = 5.6 * math.cos(a), 4.2 * math.sin(a)
-        lo = -7.0 - rnd.uniform(0, 2.5)
-        tip = GP(f"strandtip_{i}", (x, -2.6, z), [gbox((x - 0.22, lo, z - 0.22), (x + 0.22, -2.6, z + 0.22), "thread")]
-                 + ball(x, lo - 0.45, z, 0.48, "bead"))
-        strands.append(GP(f"strand_{i}", (x, 1.0, z), [gbox((x - 0.28, -2.6, z - 0.28), (x + 0.28, 1.0, z + 0.28), "thread")], children=[tip]))
+    for i in range(10):
+        a = 36.0 * (i + 0.5) + 90                                                    # углы прежних нитей: от +x
+        r = math.radians(a)
+        px, pz = 6.2 * math.sin(r), -4.9 * math.cos(r)
+        long = 1.0 + 0.14 * math.sin(i * 2.4) + 0.1 * (i % 2)
+        up, lo = [], []
+        rows = [(1.3, 0.1, 17.6, 0.0), (0.1, -1.2, 17.8, 0.12), (-1.2, -2.6, 17.4, 0.3), (-2.6, -4.0 * long, 16.0, 0.5), (-4.0 * long, -5.1 * long, 13.2, 0.72),
+                (-5.1 * long, -6.0 * long, 9.4, 0.92), (-6.0 * long, -6.75 * long, 5.0, 1.08)]
+        for j, (y1, y0, w, out) in enumerate(rows):
+            band = arc_band(y0 - 0.04, y1 + 0.03 - 0.004 * i, 6.55 + out + 0.24 * (i % 2), 5.15 + out + 0.24 * (i % 2), 0, a - w, a + w, 4 if w > 12 else 3 if w > 8 else 2, "petal", th=0.42)
+            for e in (a - w, a + w):                                                 # кант по краям лепестка
+                band += arc_band(y0 - 0.07, y1 + 0.01 - 0.004 * i, 6.64 + out + 0.24 * (i % 2), 5.24 + out + 0.24 * (i % 2), 0, e - 1.2, e + 1.2, 1, "petal_rim", th=0.54)
+            (up if j < 3 else lo).extend(band)
+        tip = GP(f"strandtip_{i}", (7.0 * math.sin(r), -2.6, -5.6 * math.cos(r)), lo)
+        strands.append(GP(f"strand_{i}", (px, 1.0, pz), up, children=[tip]))
     hems = []
-    for i, (x, z, ax) in enumerate([(-3.6, -5.0, "z"), (3.8, -5.0, "z"), (-4.2, 5.0, "z"), (0.0, 5.65, "z"), (4.0, 5.0, "z"),
-                                    (-7.15, 1.4, "x"), (7.15, -1.6, "x")]):
-        lo = -4.0 + rnd.uniform(0, 2.5)
-        box = gbox((x - 1.1, lo, z), (x + 1.1, 2.0, z + 0.01), "tatter") if ax == "z" else gbox((x, lo, z - 1.1), (x + 0.01, 2.0, z + 1.1), "tatter")
-        hems.append(GP(f"hem_{i}", (x, 2.0, z), [box]))
+    for i, a in enumerate((-32, 34, 148, 180, 212, 262, 98)):                        # между лепестками — тающие языки света
+        t = []
+        for j, (w, y0, y1) in enumerate(((8.5, -2.2, 0.9), (6.0, -4.4, -2.2), (3.0, -6.2 - 0.5 * (i % 3), -4.4))):
+            t += arc_band(y0, y1, 5.6 + 0.16 * j, 4.3 + 0.16 * j, 0, a - w, a + w, 2 if j < 2 else 1, f"tatter{j}", th=0.05)
+        q = math.radians(a)
+        hems.append(GP(f"hem_{i}", (5.4 * math.sin(q), 2.0, -4.1 * math.cos(q)), t))
     skirt_bone = GP("skirt", (0, 14, 0), skirt, children=strands + hems)
 
-    # ---------- торс: лиф круглыми ярусами, накидка, золотой ворот, кушак; ядро в оправе ----------
-    body = (R4((-3.0, 14.0, -2.1), (3.0, 16.4, 2.1), "robe") + R4((-3.6, 16.2, -2.4), (3.6, 18.6, 2.4), "robe")
-            + R4((-4.2, 18.4, -2.7), (4.2, 21.0, 2.7), "robe") + R4((-4.5, 20.8, -2.75), (4.5, 22.8, 2.75), "robe")
-            + R4((-5.4, 21.8, -3.0), (5.4, 24.0, 3.0), "mantle") + R4((-2.8, 23.6, -2.2), (2.8, 24.8, 2.1), "gold")
-            + R4((-3.25, 15.0, -2.3), (3.25, 16.3, 2.3), "sash"))
-    sash_tail = GP("sash_tail", (1.8, 15.0, -2.4), [gbox((1.2, 8.6, -2.6), (2.4, 15.0, -2.4), "sash_cloth"),
-                                                    gbox((1.35, 8.0, -2.58), (2.25, 8.7, -2.42), "sash_cloth")])
-    core = GP("core", (0, 20.2, -2.9), RXY(0, 20.2, -3.05, -2.72, 1.9, 1.9, "gold") + RXY(0, 20.2, -3.5, -3.0, 1.25, 1.25, "gem")
-              + vring(0, 20.2, -3.2, 2.35, 10, 0.5, "gold_tip", 0.3))
+    # ---------- стан: лиф со складками, кушак с узлом, накидка в два яруса фестонами, стоячий ворот ----------
+    trunk = [(13.8, 0, 0, 2.75, 2.1), (15.4, 0, 0, 2.7, 2.05), (17.4, 0, 0, 3.2, 2.45), (19.4, 0, -0.05, 3.8, 2.8), (21.2, 0, 0, 4.05, 2.8), (22.8, 0, 0.1, 3.6, 2.4), (23.8, 0, 0.1, 2.5, 1.95)]
+    body = loft_rd(trunk, "robe", sub=2)
+    body += loft_rd([(13.7, 0, 0, 3.12, 2.45), (15.7, 0, 0, 3.02, 2.36)], "sash") + loft_rd([(15.55, 0, 0, 3.2, 2.52), (15.9, 0, 0, 3.14, 2.48)], "gold") + loft_rd([(13.45, 0, 0, 3.34, 2.64), (13.8, 0, 0, 3.28, 2.6)], "gold")
+    for s in (-1, 1):                                                                # отвороты лифа крест-на-грудь не сходятся: две дуги к самоцвету
+        body += tube([(s * 2.9, 22.4, -2.2), (s * 2.35, 20.4, -2.95), (s * 1.2, 18.0, -2.85), (s * 0.35, 16.1, -2.4)], 0.34, 0.24, "gold", step=0.3, seed=5 + s)
+    body += loft_rd([(20.7, 0, 0, 5.35, 3.7), (21.7, 0, 0, 5.2, 3.6), (22.8, 0, 0.05, 4.5, 3.2), (23.7, 0, 0.1, 3.4, 2.6)], "mantle", sub=2)
+    body += arc_band(lambda a: 19.55 - 0.5 * abs(math.sin(math.radians(a * 4.5))), 20.95, 5.55, 3.9, 0, 26, 334, 30, "mantle", th=0.7)
+    body += arc_band(lambda a: 19.22 - 0.5 * abs(math.sin(math.radians(a * 4.5))), lambda a: 19.68 - 0.5 * abs(math.sin(math.radians(a * 4.5))), 5.66, 4.02, 0, 25, 335, 30, "gold", th=0.6)
+    body += arc_band(lambda a: 21.55 - 0.35 * abs(math.sin(math.radians(a * 4))), lambda a: 21.95 - 0.35 * abs(math.sin(math.radians(a * 4))), 5.42, 3.82, 0, 0, 360, 34, "gold", th=0.5)
+    collar = lambda a: 24.4 + 2.3 * math.sin(math.radians(min(180, max(0, (a - 40) * 180 / 280)))) ** 1.5
+    body += arc_band(22.9, collar, 4.05, 3.7, 0.35, 40, 320, 22, "mantle", th=0.5) + arc_band(lambda a: collar(a) - 0.12, lambda a: collar(a) + 0.34, 4.16, 3.81, 0.35, 39, 321, 22, "gold", th=0.5)
+    knot = sphere(1.7, 14.7, -2.75, 0.85, "sash", ry=0.72)
+    sash_tail = GP("sash_tail", (1.8, 15.0, -2.4), [b for k, (x, lo, z) in enumerate(((1.15, 7.4, -3.9), (2.2, 8.9, -3.75)))
+                                                    for b in loft_sq([(lo, x, z, 0.62, 0.12), (lo + 2.5, x, z + 0.3, 0.56, 0.13), (12.4, x + 0.05, -3.05 - 0.02 * k, 0.46, 0.14), (14.8, 1.7, -2.7 - 0.02 * k, 0.32, 0.2)], "sash_cloth")
+                                                    + loft_rd([(lo - 1.1, x, z, 0.3, 0.2), (lo - 0.35, x, z, 0.52, 0.26), (lo + 0.12, x, z, 0.3, 0.2)], "gold_tip")])
+    body += knot
+    leaf = tube([(-0.3, 17.9, -3.0), (-1.5, 18.9, -3.2), (-1.95, 20.4, -3.3), (-1.1, 22.0, -3.25), (-0.5, 22.5, -3.2)], 0.2, 0.24, "gold_tip", step=0.28, seed=9)
+    leaf += tube([(-1.75, 19.4, -3.2), (-2.7, 19.7, -3.15), (-3.35, 20.7, -2.95)], 0.24, 0.1, "gold_tip", step=0.28, seed=10)
+    leaf += tube([(-1.8, 20.9, -3.25), (-2.5, 21.6, -3.15), (-2.7, 22.6, -2.9)], 0.22, 0.09, "gold_tip", step=0.28, seed=11)
+    core = GP("core", (0, 20.2, -2.9), leaf + mirror_x(leaf)
+              + strips_y(18.3, 22.1, 0.28, lambda y: 1.15 * max(0.0, 1 - ((y - 20.2) / 1.95) ** 2) ** 0.75 if abs(y - 20.2) < 1.92 else None, 0.62, "gem", zc=-3.1)
+              + strips_y(18.75, 21.65, 0.28, lambda y: 0.72 * max(0.0, 1 - ((y - 20.2) / 1.5) ** 2) ** 0.75 if abs(y - 20.2) < 1.46 else None, 0.4, "gem", zc=-3.45))
 
-    # ---------- голова: капюшон с каймой и кончиком назад, круглая золотая маска, три круглых глаза; нимб с веретёнами ----------
-    # п. 4.92: капюшон круглый (ярусы — крест и «диагонали»), кайма — овал вокруг маски (три планки читались буквой «∩»)
-    hood = (R4((-3.3, 24.4, -3.0), (3.3, 31.0, 3.4), "hood_side") + R4((-2.9, 30.9, -2.6), (2.9, 32.0, 3.1), "hood_side")
-            + R4((-2.0, 31.9, -1.6), (2.0, 32.55, 2.5), "hood_side") + [gbox((-2.6, 24.45, -3.12), (2.6, 30.6, -2.96), "hood")]
-            + [gbox((-0.9, 31.8, 0.8), (0.9, 32.8, 3.0), "hood_side"), gbox((-0.6, 31.2, 2.8), (0.6, 32.4, 4.0), "hood_side"),
-               gbox((-0.4, 30.8, 3.8), (0.4, 31.8, 4.6), "hood_side")])
-    for i in range(15):
-        t = math.radians(-70 + 320 * i / 14)
-        x, y, z0 = 2.85 * math.cos(t), 27.7 + 3.45 * math.sin(t), -3.55 + 0.012 * (i % 3)
-        hood.append(gbox((x - 0.43, y - 0.43, z0), (x + 0.43, y + 0.43, -2.8), "hood_rim"))
-    mask = RXY(0, 27.55, -3.45, -3.05, 2.05, 2.85, "mask") + RXY(0, 24.95, -3.4, -3.1, 1.25, 0.7, "mask")
-    eyes = RXY(-1.05, 27.2, -3.64, -3.38, 0.52, 0.52, "eye") + RXY(1.05, 27.2, -3.64, -3.38, 0.52, 0.52, "eye") \
-        + RXY(0, 28.9, -3.64, -3.38, 0.52, 0.52, "eye")
-    # п. 4.92: в нимбе — катушки (пряжа между золотыми щёчками), без шарика на конце: тонкий стержень с шариком
-    # читался спичкой-свечой
-    fan = [GP(f"hspindle_{k}", (0, 28.6, 3.85), [gbox((-0.2, 33.5, 3.65), (0.2, 37.2, 4.05), "gold")]
-              + R4((-1.0, 33.85, 3.3), (1.0, 34.2, 4.4), "gold") + R4((-0.8, 34.15, 3.4), (0.8, 36.55, 4.3), "yarn")
-              + R4((-1.0, 36.5, 3.3), (1.0, 36.85, 4.4), "gold"), rot=(0, 0, a))
-           for k, a in enumerate((-64, -32, 0, 32, 64))]
-    halo = GP("halo", (0, 28.6, 3.85), vring(0, 28.6, 3.6, 5.2, 30, 0.8, "halo", 0.5), children=fan)
-    head = GP("head", (0, 24.6, 0), hood + mask + eyes, children=[halo])
-    neck = GP("neck", (0, 24.0, 0), [gbox((-1.1, 23.6, -1.0), (1.1, 25.0, 1.0), "robe_in")], children=[head])
+    # ---------- голова: маска, глубокий капюшон с каймой, диадема с третьим глазом, косы ----------
+    face = loft_rd([(24.4, 0, -0.75, 0.95, 1.25), (25.1, 0, -0.45, 1.6, 2.0), (26.2, 0, -0.2, 2.12, 2.5), (28.0, 0, -0.05, 2.35, 2.68), (29.8, 0, 0.05, 2.25, 2.5), (30.6, 0, 0.1, 1.8, 2.0)], "face", sub=2)
+    face += [gbox((-1.66, 25.35, -2.72), (1.66, 29.8, -1.9), "face"), gbox((-1.12, 24.65, -2.48), (1.12, 25.45, -1.6), "face")]
+    face += loft_z([(-3.2, 26.2, 0.18, 0.14), (-3.04, 26.45, 0.25, 0.25), (-2.85, 26.95, 0.18, 0.42), (-2.72, 27.6, 0.13, 0.4)], "face", k=0.03)
+    head = [gbox((-2.5, 24.4, -1.9), (2.5, 31.0, 2.6), "void")] + face
+    for y0, y1, ax, az, cz in ((24.0, 25.4, 3.55, 3.3, 0.35), (25.3, 26.8, 3.45, 3.35, 0.25), (26.7, 28.2, 3.55, 3.5, 0.2), (28.1, 29.6, 3.55, 3.5, 0.2), (29.5, 30.8, 3.25, 3.3, 0.25)):
+        head += arc_band(y0, y1, ax, az, cz, 35, 325, 18, "hood", th=0.8)
+    head += loft_rd([(30.6, 0, 0.05, 3.15, 3.35), (31.5, 0, 0.15, 2.7, 3.0), (32.4, 0, 0.5, 1.85, 2.3), (33.1, 0, 0.95, 1.0, 1.4)], "hood", sub=2)
+    head += tube([(0, 32.5, 1.3), (0, 33.0, 3.0), (0, 32.0, 4.6), (0, 30.2, 5.4), (0.15, 28.4, 5.2)], 1.2, 0.26, "hood", step=0.48, seed=7)
+    edge = tube([(-2.4, 23.8, -2.45), (-2.8, 26.2, -2.65), (-2.8, 28.6, -2.8), (-2.05, 30.5, -2.95), (0, 31.5, -3.05)], 0.62, 0.62, "hood_rim", step=0.4, seed=8)
+    head += edge + mirror_x(edge)
+    lace = tube([(-2.35, 28.9, -2.45), (-1.7, 29.5, -2.85), (-0.75, 29.55, -3.0), (0, 29.05, -3.08)], 0.16, 0.2, "gold_tip", step=0.24, seed=3)      # диадема
+    head += lace + mirror_x(lace) + strips_y(28.55, 30.5, 0.24, lambda y: 0.42 * max(0.0, 1 - ((y - 29.5) / 1.0) ** 2) ** 0.7 if abs(y - 29.5) < 0.98 else None, 0.3, "gem", zc=-3.12)
+    kids = eye_pair((-0.96, 27.4, -2.78), 1.16, 0.66, white=False, pupil=(0.4, 0.62), lash=0.26, glint=0.0, glint2=False) + brow_pair((-1.0, 28.28, -2.78), 1.05, h=0.18, tilt=-6) + [mouth_kit((0, 25.4, -2.76), 0.72, smile=0.04, lower="lip_lo")]
+    braids = []
+    for s, name in ((-1, "braid_r"), (1, "braid_l")):                                # коса из пряжи: пряди вперехлёст, кольцо и кисть
+        b = []
+        for k in range(11):
+            t = k / 10
+            bx, by = s * (2.15 + 0.75 * math.sin(t * 2.7)) + (0.2 if k % 2 else -0.2), 25.6 - 9.0 * t
+            bz = -2.5 - 1.75 * math.sin(min(1.0, t * 1.9) * math.pi / 2) + 1.1 * max(0.0, t - 0.5)
+            b += sphere(bx, by, bz, 0.8 - 0.22 * t, "hair", ry=0.7)[8:]
+        ex, ez = s * 2.5, -3.7
+        b += loft_rd([(15.5, ex, ez, 0.46, 0.46), (16.2, ex, ez, 0.52, 0.52)], "gold_tip") + loft_rd([(13.6, ex, ez, 0.16, 0.16), (14.5, ex, ez, 0.5, 0.5), (15.6, ex, ez, 0.36, 0.36)], "hair")
+        braids.append(GP(name, (s * 2.15, 26.0, -2.3), b))
 
-    # ---------- верхние руки: плечо и золотая катушка с пряжей, рукав-раструб с тёмным устьем, кисть с длинными пальцами ----------
-    def upper_arm():
-        fingers, nails = [], []
-        for z, d in ((-0.72, 0.6), (-0.24, 0.0), (0.24, 0.25), (0.72, 0.95)):
-            fingers.append(gbox((-5.62, 6.7 + d, z - 0.2), (-5.18, 10.0, z + 0.2), "hand"))
-            nails.append(gbox((-5.66, 6.2 + d, z - 0.22), (-5.14, 6.7 + d, z + 0.22), "nail"))
-        thumb = gbox((-5.1, 8.2, -1.2), (-4.7, 10.2, -0.8), "hand")
-        hand = GP("hand_r", (-5.4, 11.8, 0), R4((-6.1, 9.8, -1.0), (-4.7, 12.0, 1.0), "hand") + [thumb] + fingers + nails)
-        sleeve = (R4((-6.55, 15.0, -1.8), (-4.05, 18.6, 1.8), "robe") + R4((-6.95, 12.0, -2.2), (-3.65, 15.2, 2.2), "robe")
-                  + R4((-7.15, 11.4, -2.42), (-3.45, 12.3, 2.42), "cuff"))
-        fore = GP("forearm_r", (-5.3, 18.2, 0), sleeve, children=[hand])
-        spool = (R4((-7.0, 24.1, -1.65), (-3.8, 24.55, 1.65), "gold") + R4((-6.55, 24.45, -1.2), (-4.25, 25.75, 1.2), "yarn")
-                 + R4((-7.0, 25.65, -1.65), (-3.8, 26.1, 1.65), "gold"))
-        return GP("arm_r", (-4.8, 23.2, 0), R4((-6.35, 17.8, -1.65), (-4.05, 24.0, 1.65), "robe")
-                  + R4((-6.9, 22.0, -2.1), (-3.7, 24.3, 2.1), "mantle") + spool, children=[fore])
+    # нимб: гладкое двойное кольцо, пять игл с ушками; сквозь все ушки продета нить, концы свисают за плечи
+    HY, HZ = 28.6, 3.85
+    needles = []
+    for k, a in enumerate((-64, -32, 0, 32, 64)):
+        top = 40.2 - 1.3 * abs(k - 2)
+        b = strips_y(33.6, 34.5, 0.3, lambda y: 0.34 + 0.12 * (y - 33.6), 0.3, "gold", zc=HZ)
+        for s in (-1, 1):                                                            # ушко — две дужки
+            b += tube([(s * 0.18, 34.4, HZ), (s * 0.52, 35.3, HZ), (s * 0.18, 36.3, HZ)], 0.2, 0.2, "gold", step=0.26, seed=k + s)
+        b += strips_y(36.2, top, 0.35, lambda y, top=top: max(0.08, 0.36 * (1 - (y - 36.2) / (top - 36.2)) ** 0.7), 0.22, "gold_tip", zc=HZ)
+        needles.append(GP(f"hspindle_{k}", (0, HY, HZ), b, rot=(0, 0, a)))
+    ang = lambda a, r, z=0.05: (r * math.sin(math.radians(a)), HY + r * math.cos(math.radians(a)), HZ + z)
+    thread = []
+    for k, a0 in enumerate((-64, -32, 0, 32)):
+        thread += cord(f"lace_{k}", [ang(a0, 6.7), ang(a0 + 16, 6.2, 0.3), ang(a0 + 32, 6.7)], 0.1, "thread", 5)
+    for s, side_ in ((-1, "r"), (1, "l")):                                           # свободные концы — за плечи
+        x0, y0, z0 = ang(s * 64, 6.7)
+        thread += cord(f"lace_{side_}", [(x0, y0, z0), (x0 + s * 0.9, y0 - 2.4, z0 + 0.5), (x0 + s * 0.2, y0 - 5.6, z0 + 0.9), (x0 + s * 0.8, y0 - 8.6, z0 + 0.8)], (0.11, 0.04), "thread", 9)
+    halo = GP("halo", (0, HY, HZ), children=ring_turned("halo_seg", (0, HY, HZ), 28, ((5.1, 0.3, HZ - 0.2, HZ + 0.16, "halo"), (4.55, 0.13, HZ - 0.12, HZ + 0.12, "gold"))) + thread + needles)
+    neck = GP("neck", (0, 24.0, 0), loft_rd([(23.4, 0, 0, 1.3, 1.25), (25.0, 0, -0.1, 1.15, 1.15)], "face"), children=[GP("head", (0, 24.6, 0), head, children=kids + braids + [halo])])
 
-    # ---------- нижние руки: тёмные, из-под рукавов у пояса; веретено — стержень, пряслице, круглый початок ----------
+    # ---------- верхние руки: катушка на плече, рукав-раструб со светлой подкладкой и длинным хвостом, кисть с пальцами ----------
+    def upper_arm(hold):
+        x = -5.3
+        hand = GP("hand_r", (-5.4, 11.8, 0), grip(hold))
+        sleeve = loft_rd([(18.9, x, 0, 1.35, 1.45), (17.0, x, 0, 1.5, 1.6), (15.0, x - 0.05, 0, 1.8, 1.95), (13.2, x - 0.1, 0.05, 2.15, 2.4), (12.0, x - 0.1, 0.1, 2.4, 2.75)], "robe", sub=2)
+        sleeve += loft_rd([(12.15, x - 0.1, 0.1, 2.5, 2.86), (11.6, x - 0.1, 0.1, 2.56, 2.94)], "cuff")
+        sleeve += loft_rd([(17.6, x, 0, 1.66, 1.76), (18.0, x, 0, 1.6, 1.7)], "gold")
+        tail = []                                                                    # хвост рукава: сзади, к концу уже и темнее
+        for j, (y1, y0, w, z) in enumerate(((12.3, 10.6, 1.75, 2.35), (10.7, 8.9, 1.6, 2.6), (9.0, 7.2, 1.35, 2.8), (7.3, 5.7, 1.0, 2.95), (5.8, 4.5, 0.6, 3.05))):
+            tail += [gbox((x - 0.1 - w, y0, z - 0.45 - 0.01 * j), (x - 0.1 + w, y1, z + 0.12 + 0.01 * j), "over"), gbox((x - 0.1 - w * 0.86, y0 + 0.02, z - 0.62), (x - 0.1 + w * 0.86, y1 - 0.03, z - 0.4), "lining")]
+            for s in (-1, 1):
+                tail.append(gbox((x - 0.1 + s * w - 0.17, y0 - 0.05, z - 0.52), (x - 0.1 + s * w + 0.17, y1 - 0.02, z + 0.2), "gold"))
+        fore = GP("forearm_r", (-5.3, 18.2, 0), sleeve, children=[hand, GP("cuff_r", (x, 12.4, 2.0), tail)])
+        arm = loft_rd([(17.7, -5.25, 0, 1.4, 1.5), (19.8, -5.2, 0, 1.6, 1.7), (22.2, -5.15, 0, 1.95, 2.0), (23.6, -4.9, 0, 1.7, 1.8)], "robe", sub=2)
+        for j, (y0, y1, rr) in enumerate(((20.6, 22.2, 2.32), (21.8, 23.2, 2.22), (22.9, 24.0, 1.9))):                      # наплечник: три яруса
+            arm += loft_rd([(y0, -5.2 + 0.1 * j, 0, rr, rr + 0.08), (y1, -5.1 + 0.1 * j, 0, rr * 0.8, rr * 0.84)], "mantle") + loft_rd([(y0 - 0.16, -5.2 + 0.1 * j, 0, rr + 0.08, rr + 0.16), (y0 + 0.2, -5.2 + 0.1 * j, 0, rr + 0.05, rr + 0.13)], "gold")
+        arm += spool_y(-5.0, 23.9, 26.5, 0, 1.28, "yarn_r", rod=0.35)
+        return GP("arm_r", (-4.8, 23.2, 0), arm, children=[fore])
+
+    # ---------- нижние руки цвета ночи: тонкие, с браслетами, держат веретено ----------
     def lower_arm():
         sx, sz = -4.3, -0.6
-        # п. 4.92: пряслице — бусина, стержень под ним — короткий (плоский диск со стержнем насквозь читался крестиком «†»)
-        spindle = GP("spindle_r", (sx, 11.0, sz), [gbox((sx - 0.22, 6.55, sz - 0.22), (sx + 0.22, 15.6, sz + 0.22), "gold")]
-                     + ball(sx, 7.55, sz, 0.74, "gold")
-                     + R4((sx - 0.6, 9.4, sz - 0.6), (sx + 0.6, 10.15, sz + 0.6), "yarn") + R4((sx - 0.95, 10.05, sz - 0.95), (sx + 0.95, 12.45, sz + 0.95), "yarn")
-                     + R4((sx - 0.6, 12.35, sz - 0.6), (sx + 0.6, 13.2, sz + 0.6), "yarn") + ball(sx, 15.75, sz, 0.3, "gold_tip"))
-        lhand = GP("lhand_r", (-4.1, 13.4, 0), R4((-4.75, 11.6, -0.9), (-3.45, 13.6, 0.75), "hand")
-                   + [gbox((-4.85, 11.0, -0.9), (-4.45, 11.65, -0.5), "nail"), gbox((-3.75, 11.0, -0.9), (-3.35, 11.65, -0.5), "nail")],
-                   children=[spindle])
-        return GP("low_r", (-3.8, 18.4, 0), R4((-4.7, 13.4, -0.75), (-2.9, 18.6, 0.75), "arm")
-                  + R4((-4.95, 13.0, -0.98), (-2.65, 13.85, 0.98), "cuff"), children=[lhand])
+        lhand = GP("lhand_r", (-4.1, 13.4, 0), rod_fist(sx, 12.9, sz, 0.92), children=[GP("spindle_r", (sx, 11.0, sz), spindle_y(sx, 10.3, sz))])
+        return GP("low_r", (-3.8, 18.4, 0), loft_rd([(13.4, -3.88, -0.05, 0.62, 0.62), (15.0, -3.85, 0, 0.8, 0.82), (17.0, -3.8, 0, 0.86, 0.9), (18.8, -3.75, 0, 0.98, 1.0)], "arm", sub=2)
+                  + loft_rd([(13.7, -3.88, -0.05, 0.86, 0.86), (14.25, -3.88, -0.04, 0.9, 0.9)], "gold") + loft_rd([(14.6, -3.87, -0.02, 0.88, 0.9), (14.85, -3.87, -0.02, 0.9, 0.92)], "gold_tip")
+                  + loft_rd([(16.9, -3.8, 0, 1.2, 1.25), (17.8, -3.78, 0, 1.3, 1.35), (18.9, -3.74, 0, 1.25, 1.3)], "over"), children=[lhand])
 
-    arm_r, arm_l = upper_arm(), mirror_gp(upper_arm(), "arm_l")
-    # челнок-лодочка: тело сужается к золотым остриям, сверху — шпулька с пряжей
-    cx, cy = -5.4, 9.0
-    shuttle = (RXY(cx, cy, -2.6, 1.6, 0.62, 0.62, "shuttle") + RXY(cx, cy, -3.6, -2.5, 0.45, 0.45, "shuttle")
-               + RXY(cx, cy, -4.5, -3.5, 0.29, 0.29, "shuttle") + [gbox((cx - 0.13, cy - 0.13, -5.5), (cx + 0.13, cy + 0.13, -4.4), "gold_tip")]
-               + RXY(cx, cy, 1.5, 2.6, 0.45, 0.45, "shuttle") + RXY(cx, cy, 2.5, 3.5, 0.29, 0.29, "shuttle")
-               + [gbox((cx - 0.13, cy - 0.13, 3.4), (cx + 0.13, cy + 0.13, 4.5), "gold_tip")]
-               + [gbox((cx - 0.3, cy + 0.5, -1.7), (cx + 0.3, cy + 0.85, 0.8), "yarn")])
+    arm_r, arm_l = upper_arm("z"), mirror_gp(upper_arm(None), "arm_l")
+    cx, cy = -5.28, 10.62                                                            # челнок-лодочка лежит в кулаке, сверху — шпулька
+    shuttle = loft_z([(-5.6, cy, 0.07, 0.07), (-4.6, cy, 0.2, 0.2), (-3.2, cy, 0.4, 0.42), (-1.4, cy, 0.5, 0.46), (1.4, cy, 0.5, 0.46), (3.0, cy, 0.4, 0.42), (4.4, cy, 0.2, 0.2), (5.4, cy, 0.07, 0.07)], "shuttle", cx=cx, k=0.03, sub=2)
+    shuttle += loft_z([(-4.1, cy + 0.22, 0.2, 0.3), (-3.3, cy + 0.3, 0.3, 0.36), (-2.0, cy + 0.36, 0.34, 0.4), (-1.35, cy + 0.3, 0.2, 0.3)], "yarn", cx=cx, k=0.03)
     arm_r.children[0].children[0].children.append(GP("shuttle", (cx, cy, -0.4), shuttle))
     low = side(lower_arm())
 
-    # ---------- кольцевой станок: кольцо плотнее, шишки-самоцветы круглые (кольцо крутится); основа — вертикально; полотно ----------
-    R, Y = WEAVER_LOOM_R, WEAVER_LOOM_Y
-    knobs = [b for k in range(7) for b in RXY(R * math.cos(2 * math.pi * (k / 7 + 1 / 60)), Y + R * math.sin(2 * math.pi * (k / 7 + 1 / 60)),
-                                              5.15, 6.65, 1.2, 1.2, "knob")]
-    ring = GP("loom_ring", (0, Y, 5.9), vring(0, Y, 5.4, R, 44, 1.2, "loom", 1.0) + vring(0, Y, 5.5, R - 0.95, 40, 0.5, "loom_rim", 0.8) + knobs)
-    # п. 4.92: основа — пять тонких нитей (семь толстых читались решёткой клетки), полотно — звёздная ткань как мантия
-    warp = [gbox((x - 0.1, 12.6, 5.84), (x + 0.1, Y + math.sqrt((R - 1.6) ** 2 - x * x), 5.96), "warp") for x in (-5.0, -2.5, 0.0, 2.5, 5.0)]
-    fabric = [gbox((-6.6, 13.6, 5.72), (6.6, 17.6, 6.08), "fabric"), gbox((-4.0, 12.0, 5.72), (4.0, 13.6, 6.08), "fabric"),
-              gbox((-6.75, 17.5, 5.68), (6.75, 18.0, 6.12), "gold")]
-    loom = GP("loom", (0, Y, 5.9), children=[ring, GP("warp", (0, Y, 5.9), warp), GP("fabric", (0, 14.8, 5.9), fabric)])
+    # ---------- станок: гладкое резное кольцо, семь самоцветов в листьях; основа; гобелен-шлейф до земли ----------
+    R, Y, Z = WEAVER_LOOM_R, WEAVER_LOOM_Y, 5.9
+    ring = ring_turned("loom_seg", (0, Y, Z), 36, ((R, 0.5, Z - 0.5, Z + 0.5, "loom"), (R - 0.68, 0.2, Z - 0.36, Z + 0.36, "loom_rim"), (R + 0.62, 0.17, Z - 0.3, Z + 0.3, "loom_rim")))
+    for k in range(7):                                                               # самоцвет-миндалина в двух листьях
+        b = round_xy(0, Y + R + 0.1, Z - 0.95, Z + 0.95, 0.72, 1.1, "knob", st=0.03) + round_xy(0, Y + R + 0.1, Z - 1.14, Z + 1.14, 0.42, 0.7, "knob", st=0.03)
+        for s in (-1, 1):
+            for j, (x, y, w, h) in enumerate(((1.0, 0.2, 0.3, 1.0), (1.5, 0.42, 0.3, 0.66), (2.05, 0.52, 0.34, 0.36), (0.6, 1.02, 0.3, 0.5))):
+                b.append(gbox((s * x - w, Y + R + y - h, Z - 0.66 + 0.03 * j), (s * x + w, Y + R + y + h, Z + 0.66 - 0.03 * j), "gold_tip"))
+        ring.append(GP(f"loom_gem_{k}", (0, Y, Z), b, rot=(0, 0, 360 * k / 7 + 6)))
+    warp = [gbox((x - 0.07, 17.4, Z - 0.05), (x + 0.07, Y + math.sqrt((R - 0.9) ** 2 - x * x), Z + 0.05), "warp") for x in (-5.0, -2.5, 0.0, 2.5, 5.0)]
+    saw = lambda x: 17.6 + 0.8 * math.sin(x * 1.3) + 0.35 * math.sin(x * 3.1)       # недотканный край
+    cloth_top = [gbox((x, 10.5, Z - 0.16 - 0.004 * (k % 3)), (x + 1.005, saw(x + 0.5), Z + 0.16 + 0.004 * (k % 2)), "tapestry") for k, x in enumerate(-6 + i for i in range(12))]
+    cloth_top += tube([(-7.4, 17.1, Z), (0, 17.0, Z), (7.4, 17.1, Z)], 0.34, 0.34, "gold", step=0.42, seed=4)                   # бёрдо
+    for k, (y, x0, x1) in enumerate(((15.6, -3.5, -2.5), (15.1, -4.1, -3.0), (14.5, -4.4, -3.4), (13.9, -4.5, -3.5), (13.3, -4.4, -3.3), (12.75, -4.1, -2.8), (12.25, -3.5, -1.7))):      # луна вышита рельефом
+        cloth_top.append(gbox((x0, y - 0.3, Z - 0.24), (x1, y + 0.31, Z + 0.24 + 0.004 * k), "moon"))
+    fall = lambda y1, y0, w, z, j: [gbox((-w, y0, z - 0.17 - 0.006 * j), (w, y1, z + 0.17 + 0.006 * j), "tapestry")]
+    f2 = [b for j, (y1, y0, w, z) in enumerate(((3.1, 1.2, 5.95, 7.75), (1.25, -0.6, 5.9, 8.05), (-0.55, -2.2, 5.6, 8.35))) for b in fall(y1, y0, w, z, j)]
+    f2 += [gbox((x - 0.42, -3.9 - 0.8 * math.cos(x * 0.5) - 0.3 * (k % 2), 8.36), (x + 0.42, -2.1, 8.6), "fringe") for k, x in enumerate(-5.0 + 1.0 * i for i in range(11))]
+    f1 = [b for j, (y1, y0, w, z) in enumerate(((10.6, 8.7, 6.0, 6.15), (8.75, 6.8, 6.02, 6.6), (6.85, 4.9, 6.0, 7.05), (4.95, 3.0, 5.97, 7.45))) for b in fall(y1, y0, w, z, j)]
+    fabric = GP("fabric", (0, 14.8, Z), cloth_top, children=[GP("fabric_1", (0, 10.6, Z), f1, children=[GP("fabric_2", (0, 3.0, 7.6), f2)])])
+    loom = GP("loom", (0, Y, Z), children=[GP("loom_ring", (0, Y, Z), children=ring), GP("warp", (0, Y, Z), warp), fabric])
 
     torso = GP("torso", (0, 14, 0), body, children=[core, sash_tail, neck, arm_r, arm_l, loom] + low)
 
-    # ---------- орбита: три веретена (круглые початки) и бусины света ----------
+    # ---------- орбита: три веретена, за каждым тянется тающая нить, между ними искры ----------
     orb = []
     for i in range(3):
-        a = 2 * math.pi * i / 3 + 0.3
-        x, z = 12.5 * math.cos(a), 12.5 * math.sin(a)
-        orb += ([gbox((x - 0.22, 16.95, z - 0.22), (x + 0.22, 24.4, z + 0.22), "gold")] + R4((x - 0.6, 18.2, z - 0.6), (x + 0.6, 19.05, z + 0.6), "yarn")
-                + R4((x - 0.95, 18.95, z - 0.95), (x + 0.95, 21.85, z + 0.95), "yarn") + R4((x - 0.6, 21.75, z - 0.6), (x + 0.6, 22.6, z + 0.6), "yarn")
-                + ball(x, 17.6, z, 0.7, "gold"))
-    for i in range(6):
-        a = 2 * math.pi * (i / 6 + 1 / 12)
-        orb += ball(12.5 * math.cos(a), 21 + (1.4 if i % 2 else 0), 12.5 * math.sin(a), 0.42, "bead")
-    orbit = GP("orbit", (0, 20, 0), orb, floating=True)
-    return [GP("root", (0, 0, 0), children=[torso, skirt_bone, orbit])]
+        a = 360 * i / 3 + 17
+        x, z = 12.5 * math.cos(math.radians(a)), 12.5 * math.sin(math.radians(a))
+        orb += spindle_y(x, 20.6, z, wool="yarn_s")
+        for d, y, s in ((38, 22.6, 0.4), (60, 20.4, 0.26), (84, 23.0, 0.32)):
+            q = math.radians(a + d)
+            orb += ball(12.5 * math.cos(q), y, 12.5 * math.sin(q), s, "bead")
+    return [GP("root", (0, 0, 0), children=[torso, skirt_bone, GP("orbit", (0, 20, 0), orb, floating=True)])]
+
+
+def mask_light(color):
+    """Ровный слабый свет изнутри (п. 4.152): маска в тени капюшона иначе серая; к низу грани — слабее."""
+    c = np.array(rgba(color)[:3], float)
+
+    def brush(face, t, g, x, y, w, h, rnd):
+        K = t.k
+        W, H = w * K, h * K
+        if W <= 0 or H <= 0:
+            return
+        k = np.linspace(1.0, 0.72, H)[:, None, None]
+        im = np.concatenate([np.broadcast_to(c * k, (H, W, 3)), np.full((H, W, 1), 255.0)], axis=-1)
+        g.img.paste(Image.fromarray(np.round(im).astype(np.uint8), "RGBA"), (x * K, y * K))
+    return brush
 
 
 def weaver():
-    robe = [0x0C0818, 0x16102A, 0x221A3E, 0x302654, 0x40346C, 0x544686, 0x6C5CA2]
-    inner = [0x060410, 0x0C081A, 0x140E28, 0x1E1638, 0x2A204A, 0x382C5C, 0x483A70]
-    mask = [0x8A6A2A, 0xB08C40, 0xCCA858, 0xE0C274, 0xF0D898, 0xFAEBC0]
-    yarn = [0x6A4810, 0xA87A20, 0xD8A838, 0xF0CC60, 0xFFE89A]
-    c = star_cloth(robe, 0xFFE8A8)
+    """Краски Ткача (п. 4.152)."""
+    night = [0x080616, 0x120E28, 0x1E183E, 0x2C2458, 0x3E3476, 0x584C98, 0x8074C0]
+    dusk = [0x1C0E30, 0x34184C, 0x52286C, 0x743C8A, 0x9A58A6, 0xC07CBE, 0xE4AAD6]
+    dawn = [0x5A2438, 0x883C4C, 0xB45C5C, 0xD88870, 0xF0B488, 0xFCD8A8, 0xFFF2D0]
+    deep = [0x0A0818, 0x141029, 0x1E1A3C, 0x2A2654, 0x3A386E, 0x50508C, 0x7478B0]
+    mask = [0x8A4A18, 0xBE7428, 0xE8A244, 0xFFC468, 0xFFD88A, 0xFFE8B0, 0xFFF6DC]
+    yarn = [0x7A4A10, 0xA87020, 0xD09838, 0xECC05C, 0xFBE08C, 0xFFF2BC]
+    gold = metal3d([0x3A2410, 0x6E481A, 0xA07026, 0xCC983A, 0xEAC462, 0xFFEAA6], (0, 8, 0), (11, 30, 9), 2.0, 4.9, 0.4)
+    wisps = [0x8A5A8E, 0xB87CA0, 0xE0A4A4, 0xF8CFA4, 0xFFF0CC]
     skin = Skin({
-        "*": c, "robe": c, "robe_in": cloth(inner), "mantle": layered(surface(robe, 3, 4), star_cloth(robe[2:], 0xFFE8A8, 0.004)),
-        "gown": star_cloth(robe, 0xFFE8A8, base=gown_cloth(robe)), "hood_rim": surface(robe, 4, 5), "loom_rim": surface(GOLD, 3, 5),
-        "hem": surface(GOLD, 2, 4), "apron": twill(robe[1], robe[2], robe[4]),
-        "tatter": light_tatters([0x40346C, 0x6C5CA2, 0xA08ED0, 0xE8D49A, 0xFFF4C0], 0xF8D860),
-        "thread": glow_fill(0xF8D860, 0xFFF4B0), "bead": glow_fill(0xFFF4B0, 0xFFFFFF),
-        "sash": surface(GOLD, 2, 4), "sash_cloth": twill(GOLD[1], GOLD[2], GOLD[4], 0x5A4410), "gold": surface(GOLD, 2, 4),
-        "gold_tip": surface(GOLD, 3, 5), "gem": glow_fill(0xF8D860, 0xFFFBE0),
-        "hood": layered(cloth(robe), on_faces(("front",), hood_dark(robe[3]))), "hood_side": c,
-        "mask": surface(mask, 2, 4), "eye": glow_fill(0xFFE89A, 0xFFFFFF), "halo": glow_fill(0xF8D860, 0xFFF4B0),
-        "yarn": yarn_brush(yarn), "hand": surface(mask, 2, 3), "nail": surface(GOLD, 3, 5),
-        "cuff": layered(surface(GOLD, 3, 4), hollow(robe[2])),
-        "arm": surface(VOID, 2, 3), "loom": surface(GOLD, 2, 4), "knob": layered(surface(GOLD, 3, 5), on_faces(("front", "back"), gem_dot(0xFFF4B0))),
-        "warp": glow_fill(0xF8D860), "fabric": star_cloth(robe, 0xFFE8A8, base=gown_cloth(robe)), "shuttle": surface(GOLD, 2, 4),
+        "*": night_silk([night], 1521), "robe": night_silk([night], 1521, stars=0.006), "mantle": night_silk([dusk, night], 1522, 8, 0.7, 3.5, y0=18, y1=26), "hood": night_silk([night], 1523, 7, 0.75, 3.2, stars=0.005),
+        "hood_rim": night_silk([dusk], 1524, 0, 0.3, 4.2), "gown": night_silk([dawn, dusk, night], 1525, 9, 0.7, 2.7, y0=-1.5, y1=13, stars=0.012), "over": night_silk([dusk, night], 1526, 12, 0.85, 3.0, y0=3.5, y1=12, stars=0.008),
+        "petal": night_silk([dawn, dawn, dusk], 1527, 20, 0.5, 3.6, y0=-8.5, y1=1.2), "petal_rim": gold, "lining": night_silk([dusk], 1528, 3, 0.4, 3.0),
+        "tatter0": wisp(wisps, 0xF8C080, 0.0, 0.42), "tatter1": wisp(wisps, 0xF8C080, 0.42, 0.76), "tatter2": wisp(wisps, 0xF8C080, 0.76, 1.0),
+        "sash": night_silk([dawn], 1529, 0, 0.25, 2.6), "sash_cloth": night_silk([dawn], 1530, 2, 0.4, 2.8), "gold": gold, "gold_tip": metal3d([0x5A3A14, 0x8E6222, 0xC08C34, 0xE6BA54, 0xFBDE86, 0xFFF6CC], (0, 21, 0), (11, 17, 9), 1.8, 4.9, 0.4),
+        "cuff": layered(gold, hollow(0x8A4A54)), "face": layered(porcelain(mask, 11, blush=0xE89868), mask_light(0x46260A)), "void": solid(0x07050E), "hair": wound(yarn, 0.9), "yarn": wound(yarn), "fringe": wound(yarn, 1.4), "moon": aura(0xE8D8A0, 0.25),
+        "yarn_r": wound([0x5A1E34, 0x862E48, 0xB2485C, 0xD66E74, 0xEE9A92, 0xFCC8B4]), "yarn_s": wound([0x3A4070, 0x565E98, 0x7A84BC, 0xA2ACD8, 0xC8D0EE, 0xECF0FF]),
+        **eye_skin(0xFFA838, pupil=0xFFF4C8, lash=0x4A2A20, brow=0xA8742E, lips=0xB87040, lower=0xDCA468, glow=True, pupil_glow=True),
+        "gem": moon_gem_brush(0xFF9E5C, 0.45), "knob": moon_gem_brush(0xFF9E5C, 0.4), "arm": night_silk([deep], 1531, 0, 0.2, 3.0, stars=0.02, star=0xB8C8FF), "hand": porcelain(mask, 12),
+        "halo": aura(0xE0A848, 0.3), "thread": aura(0xE8B858, 0.4), "bead": aura(0xF0C070, 0.4), "warp": aura(0xD8A850, 0.35),
+        "loom": metal3d([0x3A2410, 0x6E481A, 0xA07026, 0xCC983A, 0xEAC462, 0xFFEAA6], (0, 18, 5.9), (20, 20, 3), 0.9, 3.7, 0.2), "loom_rim": metal3d([0x5A3A14, 0x8E6222, 0xC08C34, 0xE6BA54, 0xFBDE86, 0xFFF6CC], (0, 18, 5.9), (20, 20, 3), 1.2, 4.2, 0.2),
+        "shuttle": metal3d([0x4A2412, 0x74401E, 0xA0642E, 0xC88C48, 0xE8B870, 0xFFE4AC], (-5.28, 10.62, 0), (1.2, 1.2, 6), 1.4, 4.7, 0.5), "tapestry": tapestry(7),
     })
-    entity_model("world_weaver", [p.epart() for p in weaver_parts()], {"world_weaver": skin}, 256, 256)
+    entity_model("world_weaver", [p.epart() for p in weaver_parts()], {"world_weaver": skin}, 512, 512)
 
 
 # --- Страж Порога и его часовые: своя модель (не голем) — колени и локти, наплечники с кристаллами,

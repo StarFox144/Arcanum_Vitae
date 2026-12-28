@@ -1572,14 +1572,16 @@ def weaver_anims():
            "fabric": {"rotation": lin(osc(L, (3, 0, 0), cycles=4))},
            "sash_tail": {"rotation": lin(osc(L, (6, 0, 3), base=(2, 0, 0), cycles=4))}}
     for k in range(5):
-        amb[f"hspindle_{k}"] = {"rotation": lin({0: (0, 0, 0), L: (0, 720 if k % 2 == 0 else -720, 0)})}
+        amb[f"hspindle_{k}"] = {"rotation": lin(osc(L, (5, 0, 2), phase=k * 0.17, cycles=4))}      # иглы дышат (п. 4.152)
     both({0: (0, 0, 0), L: (0, 1440, 0)}, "spindle", amb, fn=lin)
     for i in range(10):
-        # соседние нити качаются почти вместе — занавесом по ветру: со сдвигом по номеру они скрещивались (п. 4.120)
-        t = 2 * math.pi * (i + 0.5) / 10
-        ph = 0.06 * math.cos(t) + 0.04 * math.sin(t)
-        amb[f"strand_{i}"] = {"rotation": lin(osc(L, (7, 0, 4), phase=ph, cycles=4))}
-        amb[f"strandtip_{i}"] = {"rotation": lin(osc(L, (11, 0, 6), phase=ph + 0.12, cycles=4))}
+        # лепестки подола (п. 4.152): по кругу бежит волна — каждый отгибается от тела, кончик запаздывает
+        q = math.radians(36 * (i + 0.5) + 90)
+        for bone, amp, base, lag in ((f"strand_{i}", 4.5, 3.0, 0.0), (f"strandtip_{i}", 9.0, 5.0, 0.13)):
+            f = osc(L, (amp,), base=(base,), phase=-i / 10 + lag, cycles=2)
+            amb[bone] = {"rotation": lin({t: (-v[0] * math.cos(q), 0, -v[0] * math.sin(q)) for t, v in f.items()})}
+    amb["fabric_1"] = {"rotation": lin(osc(L, (3.5, 0, 0.8), base=(1.5, 0, 0), phase=0.1, cycles=3))}
+    amb["fabric_2"] = {"rotation": lin(osc(L, (6.5, 0, 1.4), base=(3, 0, 0), phase=0.28, cycles=3))}
     for i in range(7):
         amb[f"hem_{i}"] = {"rotation": lin(osc(L, (12, 0, 6), phase=i * 0.15, cycles=4))}
     a["ambient"] = anim(L, amb, True)
@@ -3905,7 +3907,7 @@ def _inv(M):
 FACE_NAMES = (("east", "west"), ("up", "down"), ("north", "south"))
 
 
-def _faces(bones):
+def _faces(bones, cache=None):
     by = {b["name"]: b for b in bones}
     cache = {}
 
@@ -3918,10 +3920,15 @@ def _faces(bones):
     out = []
     for b in bones:
         for ci, c in enumerate(b.get("cubes", [])):
+            key = (tuple(c["origin"]), tuple(c["size"]))
+            if cache is not None and id(c) in cache and cache[id(c)][0] == key:      # п. 4.153: кубик не двигали — грани те же
+                out += cache[id(c)][1]
+                continue
+            first = len(out)
             inf = c.get("inflate", 0.0)
             lo = [c["origin"][k] - inf for k in range(3)]
             hi = [c["origin"][k] + c["size"][k] + inf for k in range(3)]
-            T = _mul(mat(b["name"]), _affine(_rot(c.get("rotation", [0, 0, 0])), c.get("pivot", [0, 0, 0])))
+            T = _mul(mat(b["name"]), _affine(_rot(c["rotation"]), c.get("pivot", [0, 0, 0]))) if any(c.get("rotation", ())) else mat(b["name"])
             for axis in range(3):
                 a1, a2 = [k for k in range(3) if k != axis]
                 if (hi[a1] - lo[a1]) * (hi[a2] - lo[a2]) <= 1e-9 or not any(f in c["uv"] for f in FACE_NAMES[axis]):
@@ -3938,6 +3945,8 @@ def _faces(bones):
                     area = (hi[a1] - lo[a1]) * (hi[a2] - lo[a2])
                     out.append({"bone": b["name"], "ci": ci, "cube": c, "axis": axis, "side": side, "n": n, "pts": pts,
                                 "area": area, "T": T, "lo": lo, "hi": hi})
+            if cache is not None:
+                cache[id(c)] = (key, out[first:])
     return out
 
 
@@ -3996,22 +4005,31 @@ def _kits(bones):
     return out
 
 
-def coplanar_pairs(bones):
+def coplanar_pairs(bones, cache=None):
     """Пары совпадающих граней. Кандидатов отбирает numpy (с запасом по допускам), решает прежняя точная проверка; порядок
     пар — тот же (i, потом j), от него зависит, какую грань сдвинут. П. 4.113: у голема ~5800 граней, перебор всех пар на
     чистом Python шёл больше 10 минут."""
-    fs = _faces(bones)
+    fs = _faces(bones, cache)
     if not fs:
         return []
     N = np.array([f["n"] for f in fs], dtype=float)
     D = np.einsum("ij,ij->i", N, np.array([f["pts"][0] for f in fs], dtype=float))
     kits = _kits(bones)
     pairs = []
+    # п. 4.153: плоскости отсортированы по расстоянию от начала — рядом по этому числу всего несколько граней, и у модели
+    # на 20 тысяч граней проход идёт секунду, а не полминуты
+    order = np.argsort(D, kind="stable")
+    ranks = D[order]
+    lo, hi = np.searchsorted(ranks, D - 1.2e-4), np.searchsorted(ranks, D + 1.2e-4, side="right")
+    lo2, hi2 = np.searchsorted(ranks, -D - 1.2e-4), np.searchsorted(ranks, -D + 1.2e-4, side="right")
     for i in range(len(fs) - 1):
         f = fs[i]
-        dots = N[i + 1:] @ N[i]
-        rest = D[i + 1:]
-        near = np.nonzero(((dots > 0.99989) & (np.abs(rest - D[i]) <= 1.1e-4)) | ((dots < -0.99989) & (np.abs(rest + D[i]) <= 1.1e-4)))[0]
+        near = np.concatenate([order[lo[i]:hi[i]], order[lo2[i]:hi2[i]]])
+        near = np.unique(near[near > i])
+        if not len(near):
+            continue
+        dots = N[near] @ N[i]
+        near = near[((dots > 0.99989) & (np.abs(D[near] - D[i]) <= 1.1e-4)) | ((dots < -0.99989) & (np.abs(D[near] + D[i]) <= 1.1e-4))] - i - 1
         if not len(near):
             continue
         d = sum(f["n"][k] * f["pts"][0][k] for k in range(3))
@@ -4035,9 +4053,9 @@ def coplanar_pairs(bones):
 def separate_coplanar(name, bones):
     """Разводит совпадающие грани; возвращает, сколько граней сдвинуто."""
     moved = 0
-    touching = set()  # копится за все проходы
+    touching, cache = set(), {}  # копится за все проходы
     for _ in range(40):  # до п. 4.113 хватало шести
-        pairs = coplanar_pairs(bones)
+        pairs = coplanar_pairs(bones, cache)
         if not pairs:
             return moved
         done = set()

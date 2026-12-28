@@ -62,7 +62,7 @@ FURRY = {"frost_antler_helm", "lynx_hood", "bruin_mantle"}  # п. 4.115: мех 
 
 
 # у кого тень слабее: на ярусах сукна полная читалась кладкой и темнила лицо, на бумаге — грязью (п. 4.123)
-SOFT = {"choir_silencer": 0.55, "choir_herald": 0.55, "choir_healer": 0.5, "threshold_guardian": 0.6, "threshold_sentinel": 0.6, "wandering_arcanist": 0.4, "living_tome": 0.45, "path_gate": 0.7, "rune_millstones": 0.7, "ether_furnace": 0.7, "assembly_stand": 0.7, "thread_reel": 0.7, "ore_caller": 0.7, "rune_reaper": 0.7, "hive_queen": 0.7, "hive_guard": 0.7, "mad_mage": 0.45, "mage_double": 0.45}
+SOFT = {"world_weaver": 0.5, "choir_silencer": 0.55, "choir_herald": 0.55, "choir_healer": 0.5, "threshold_guardian": 0.6, "threshold_sentinel": 0.6, "wandering_arcanist": 0.4, "living_tome": 0.45, "path_gate": 0.7, "rune_millstones": 0.7, "ether_furnace": 0.7, "assembly_stand": 0.7, "thread_reel": 0.7, "ore_caller": 0.7, "rune_reaper": 0.7, "hive_queen": 0.7, "hive_guard": 0.7, "mad_mage": 0.45, "mage_double": 0.45}
 
 
 def geckolib(name):
