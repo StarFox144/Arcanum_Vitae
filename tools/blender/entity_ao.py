@@ -55,15 +55,14 @@ SKINS = {  # одна модель — несколько окрасов (п. 4.
          # Склеп (п. 4.140)
          "mad_mage": ["mad_mage"], "mage_double": ["mage_double"]}
 SKIP = {"creeping_slime", "slime_bubble", "slime_tendril", "mother_of_slime", "slime_daughter_caustic", "slime_daughter_mire", "slime_daughter_brood",
-        "choir_silencer", "choir_herald", "choir_healer",
-        "prism_jelly", "mire_lurker"}  # п. 4.101: стеклянная медуза и студенистый тинник — полупрозрачные  # голоса Хора (п. 4.85) — полупрозрачные, светятся  # девы из студня (п. 4.82) — тоже полупрозрачные
+        "prism_jelly", "mire_lurker"}  # п. 4.101: стеклянная медуза и студенистый тинник — полупрозрачные  # девы из студня (п. 4.82) — тоже полупрозрачные
 
 
 FURRY = {"frost_antler_helm", "lynx_hood", "bruin_mantle"}  # п. 4.115: мех из множества мелких прядей
 
 
 # у кого тень слабее: на ярусах сукна полная читалась кладкой и темнила лицо, на бумаге — грязью (п. 4.123)
-SOFT = {"threshold_guardian": 0.6, "threshold_sentinel": 0.6, "wandering_arcanist": 0.4, "living_tome": 0.45, "path_gate": 0.7, "rune_millstones": 0.7, "ether_furnace": 0.7, "assembly_stand": 0.7, "thread_reel": 0.7, "ore_caller": 0.7, "rune_reaper": 0.7, "hive_queen": 0.7, "hive_guard": 0.7, "mad_mage": 0.45, "mage_double": 0.45}
+SOFT = {"choir_silencer": 0.55, "choir_herald": 0.55, "choir_healer": 0.5, "threshold_guardian": 0.6, "threshold_sentinel": 0.6, "wandering_arcanist": 0.4, "living_tome": 0.45, "path_gate": 0.7, "rune_millstones": 0.7, "ether_furnace": 0.7, "assembly_stand": 0.7, "thread_reel": 0.7, "ore_caller": 0.7, "rune_reaper": 0.7, "hive_queen": 0.7, "hive_guard": 0.7, "mad_mage": 0.45, "mage_double": 0.45}
 
 
 def geckolib(name):

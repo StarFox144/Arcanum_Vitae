@@ -74,7 +74,7 @@ public final class BossMotion {
             new Part("sleeve_[rl]", 0.55, 0.4, 14, 0.2), new Part("reed_\\d+", 0.75, 0.2, 14, 0), new Part("sac_[rl]|belly", 0.8, 0.3, 7, 0));
     private static final List<Part> VOICE = List.of(
             new Part("skirt", 0.5, 0.45, 8, 0), new Part("hem_\\d+", 0.4, 0.34, 20, 0.1), new Part("ribbon_\\d+", 0.36, 0.3, 38, 0.4),
-            new Part("hood_back", 0.45, 0.4, 16, 0.2), new Part("hair_\\d+", 0.42, 0.34, 30, 0.6), new Part("hairtip_\\d+", 0.38, 0.3, 36, 0.3),
+            new Part("hood_back", 0.45, 0.4, 16, 0.2), new Part("hair_\\d+", 0.42, 0.34, 30, 0.6), new Part("hairtip_\\d+", 0.38, 0.3, 36, 0.3), new Part("cuff_[rl]", 0.44, 0.32, 57, 0.8), new Part("snuffer", 0.4, 0.13, 57, 0.95),
             new Part("banner", 0.42, 0.26, 46, 0.9), new Part("wing2?_[rl]", 0.42, 0.5, 9, 0), new Part("wingtip_[rl]", 0.36, 0.42, 16, 0));
     /** Мягкие части по модели. */
     public static final Map<String, List<Part>> PARTS = with(List.of("threshold_sentinel"), List.of(new Part("cape", 0.4, 0.36, 26, 0.5), new Part("capetip", 0.34, 0.3, 32, 0.35), new Part("tabard_f", 0.42, 0.34, 24, 0.55),

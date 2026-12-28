@@ -1,3 +1,4 @@
+import math
 """Появление, гибель и оглушение боссов (п. 4.118): большие сцены из многих кадров, отдельно от ударов в GenGeo.
 Длины и кадры событий — вместе с arcanum.boss.BossStage: гибель начинается после перехода в 5 тиков (кадр T — тик
 5 + 20·T), появление — сразу (кадр T — тик 20·T). Просмотр: python tools/pose_sheet.py ЛИСТ.png модель arise 0,0.5,…
@@ -445,6 +446,45 @@ def voice(a, name, pose, item, has):
             t = round(0.8 + 0.05 * abs(k - 3), 2)
             b[f"ray_{k}"] = {"s": {0: (0.6, 0, 0.6), t: (0.6, 0, 0.6), round(t + 0.25, 2): (1.2, 1.5, 1.2), 1.6: ONE}}
     a["arise"] = stage(2.2, b)
+    return a
+
+
+def voice_life(a, has):
+    """Перья голосов (п. 4.151): маховые — отдельные кости; в парении по ним бежит рябь от плеча к краю, в песне крыло
+    раскрывается веером, на ударе перья отдаёт назад."""
+    Z = (0, 0, 0)
+    feathers = [(w, i) for w in ("wing", "wingtip", "wing2") for i in range(8) if has(f"{w}_r_f{i}")]
+    n = {w: 1 + max(i for v, i in feathers if v == w) for w in {v for v, _ in feathers}}
+    L, amb = 4.0, {}
+    for w, i in feathers:
+        lag = {"wing": 0, "wingtip": n["wing"], "wing2": 2}[w] + i
+        amb[f"{w}*_f{i}"] = [(t * L / 8, (2.6 * math.sin(2 * math.pi * (t / 4 - lag * 0.055)), 0, 1.3 * math.sin(2 * math.pi * (t / 4 - lag * 0.055) + 0.9))) for t in range(9)]
+    out = a["ambient"]["bones"]
+    for name, keys in amb.items():
+        for side, s in (("_r", 1), ("_l", -1)):
+            out[name.replace("*", side)] = {"rotation": {f"{t:g}": {"vector": [round(x, 2), 0, round(z * s, 2)]} for t, (x, y, z) in keys}}
+
+    def fan(name, keys):
+        """keys: {t: (веер, отдача)} — веер разводит перья по z (крайние сильнее), отдача клонит их назад по x."""
+        if name not in a:
+            return
+        end = a[name]["animation_length"]
+        for w, i in feathers:
+            f = (i + 1) / n[w]
+            fr = {0: Z}
+            for t, (k, x) in keys.items():
+                fr[round(min(end, t + 0.03 * i * (t > 0)), 3)] = (x * (0.5 + 0.5 * f), 0, k * f)
+            fr[end] = Z
+            enrich(a, name, {f"{w}{side}_f{i}": {"r": fr if side == "_r" else {t: (v[0], 0, -v[2]) for t, v in fr.items()}} for side in ("_r", "_l")})
+    fan("note", {0.1: (3, 6), 0.24: (8, -12), 0.42: (2, 5)})
+    fan("call", {0.35: (12, -4), 0.8: (10, 3)})
+    fan("cast", {0.2: (6, 10), 0.36: (16, -14), 0.66: (12, 4)})
+    fan("volley", {0.14: (4, 8), 0.32: (15, -13), 0.55: (10, 3)})
+    fan("chorus", {0.45: (18, 6), 0.6: (20, -8), 1.2: (17, 4)})
+    fan("song", {0.4: (16, 6), 1.0: (18, -4), 1.5: (12, 10)})
+    fan("rise", {0.12: (-6, 14), 0.38: (18, -10)})
+    fan("death", {0.15: (-5, 14), 0.6: (20, -6), 1.0: (18, 4), 1.35: (-8, 16)})
+    fan("arise", {0.9: (-8, 10), 1.18: (20, -14), 1.5: (12, 4)})
     return a
 
 

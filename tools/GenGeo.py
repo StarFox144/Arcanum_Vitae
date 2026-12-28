@@ -1290,7 +1290,7 @@ def voice_anims(voice):
     amb = {"motes": {"rotation": lin({0: (0, 0, 0), L: (0, 240, 0)}), "position": pos(osc(L, (0, 0.9, 0), cycles=2), "linear")},
            }
     if voice != "herald":  # нимб медленно кружит (у Вестника над нимбом — веер лучей, он не вращается)
-        amb["halo"] = {"rotation": lin({0: (0, 0, 0), L: (0, 0, 45 if voice == "silencer" else -40)})}
+        amb["halo"] = {"rotation": lin(osc(L, (2, 0, 7 if voice == "silencer" else 5)))}  # п. 4.151: полумесяц и бутоны не по кругу — качается
     for i in range(8):
         if has(f"hem_{i}"):
             amb[f"hem_{i}"] = {"rotation": lin(osc(L, (12, 0, 6), phase=i * 0.15, cycles=2))}
@@ -3631,7 +3631,8 @@ def staged_daughter(kind):
 
 
 def staged_voice(v):
-    return boss_stages.voice(boss_stages.voice_moves(voice_anims(v), v, source_bones(f"choir_{v}").__contains__), v, VOICE_POSE[v], VOICE_ITEM[v], source_bones(f"choir_{v}").__contains__)
+    has = source_bones(f"choir_{v}").__contains__
+    return boss_stages.voice_life(boss_stages.voice(boss_stages.voice_moves(voice_anims(v), v, has), v, VOICE_POSE[v], VOICE_ITEM[v], has), has)
 
 
 # п. 4.118: гибель, появление и оглушение боссов — большие сцены в tools/boss_stages.py (длины — arcanum.boss.BossStage)
