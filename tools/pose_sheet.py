@@ -39,9 +39,10 @@ def rmat(x, y, z):
 
 
 def load(model):
+    model, _, skin = model.partition("/")                           # «модель/окрас» — другая текстура той же модели
     g = json.loads((RES / f"geo/entity/{model}.geo.json").read_text(encoding="utf-8"))["minecraft:geometry"][0]
     an = {k.split(".")[-1]: v for k, v in json.loads((RES / f"animations/entity/{model}.animation.json").read_text(encoding="utf-8"))["animations"].items()}
-    tex = {"threshold_guardian": "construct_guardian", "threshold_sentinel": "construct_sentinel"}.get(model, model)
+    tex = {"threshold_guardian": "construct_guardian", "threshold_sentinel": "construct_sentinel"}.get(model, skin or model)
     d = RES / "textures/entity"
     im = np.asarray(Image.open(d / f"{tex}.png").convert("RGBA"), float)
     glow = np.asarray(Image.open(d / f"{tex}_glow.png").convert("RGBA"), float) if (d / f"{tex}_glow.png").exists() else np.zeros_like(im)
