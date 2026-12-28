@@ -4,7 +4,6 @@ import arcanum.ArcanumMod;
 import arcanum.aura.AuraBiomes;
 import arcanum.aura.ChunkAura;
 import arcanum.aura.logic.CorruptionMath;
-import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import arcanum.essence.Compositions;
 import arcanum.research.PlayerKnowledge;
@@ -121,7 +120,7 @@ public final class ServerEvents {
         if (event.getEntity() instanceof ServerPlayer player && player.tickCount % 40 == 0 && player.isInWater()) {
             ChunkAura aura = ChunkAura.get(player.level(), player.blockPosition());
             if (CorruptionMath.stage(aura.corruption(), aura.capacity()).atLeast(CorruptionMath.Stage.ROT)) {
-                player.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 140, 0, false, true));
+                player.addEffect(Fx.hex(MobEffects.CONFUSION, 140, 0));
             }
         }
         if (event.getEntity() instanceof ServerPlayer player && player.tickCount % 20 == 0 && Scanning.hasMonocle(player)) {

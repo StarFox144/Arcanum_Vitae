@@ -1190,6 +1190,9 @@ particle/sigil/sprout_2
 particle/sigil/sprout_3
 particle/sigil/sprout_4
 particle/sigil/sprout_5
+particle/sigil/surge_0
+particle/sigil/surge_1
+particle/sigil/surge_wash
 particle/sigil/tear_0
 particle/sigil/tear_1
 particle/sigil/tear_2
@@ -1331,6 +1334,7 @@ particle/strike/chip_thread_2
 particle/strike/chip_void_0
 particle/strike/chip_void_1
 particle/strike/chip_void_2
+particle/strike/halo
 particle/strike/pierce_amber_0
 particle/strike/pierce_amber_1
 particle/strike/pierce_bell_0

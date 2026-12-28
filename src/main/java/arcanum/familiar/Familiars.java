@@ -304,7 +304,7 @@ public final class Familiars {
             if (mob.tickCount % 20 == 0 && arenaNear(mob)) {
                 if (owner != null) {
                     owner.displayClientMessage(Component.translatable("message.arcanum.familiar.arena", mob.getDisplayName()), true);
-                    if (!mob.onGround()) owner.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.SLOW_FALLING, 200), mob); // ссаженный в воздухе не разобьётся
+                    if (!mob.onGround()) owner.addEffect(Fx.hex(net.minecraft.world.effect.MobEffects.SLOW_FALLING, 200, 0), mob); // ссаженный в воздухе не разобьётся
                 }
                 mob.ejectPassengers();
             }

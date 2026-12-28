@@ -187,8 +187,8 @@ public class Tumor extends Monster implements GeoEntity, arcanum.boss.BossAnims.
                 if (sporeCloud % 4 == 0) s.sendParticles(net.minecraft.core.particles.ColorParticleOption.create(arcanum.core.Reg.GLOW_FX.get(), (120 << 24) | SPORE),
                         getX(), getY() + 0.8, getZ(), 10, SPORE_RADIUS * 0.5, 0.5, SPORE_RADIUS * 0.5, 0.01);
                 if (sporeCloud % 10 == 0) for (var e : near(SPORE_RADIUS)) {
-                    e.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.POISON, 60, 0), this);
-                    e.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.CONFUSION, 100, 0), this);
+                    e.addEffect(arcanum.core.Fx.hex(net.minecraft.world.effect.MobEffects.POISON, 60, 0), this);
+                    e.addEffect(arcanum.core.Fx.hex(net.minecraft.world.effect.MobEffects.CONFUSION, 100, 0), this);
                 }
             }
         }

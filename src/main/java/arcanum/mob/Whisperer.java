@@ -132,8 +132,8 @@ public class Whisperer extends Monster implements GeoEntity {
 
     private void curse(ServerLevel server, net.minecraft.world.entity.LivingEntity target) {
         if (target == null || !target.isAlive() || distanceTo(target) > CURSE_MAX + 2) return;
-        target.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.CONFUSION, 120, 0), this);
-        target.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.WEAKNESS, 100, 0), this);
+        target.addEffect(arcanum.core.Fx.hex(net.minecraft.world.effect.MobEffects.CONFUSION, 120, 0), this);
+        target.addEffect(arcanum.core.Fx.hex(net.minecraft.world.effect.MobEffects.WEAKNESS, 100, 0), this);
         // шёпот тянется к цели: огоньки по линии от ладони
         net.minecraft.world.phys.Vec3 a = getEyePosition(), b = target.getEyePosition();
         for (int k = 0; k <= 10; k++) {

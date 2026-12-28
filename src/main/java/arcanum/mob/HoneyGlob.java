@@ -6,7 +6,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ItemParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -72,7 +71,7 @@ public class HoneyGlob extends ThrowableItemProjectile {
         super.onHitEntity(result);
         if (result.getEntity() instanceof LivingEntity e && e.hurt(damageSources().mobProjectile(this, getOwner() instanceof LivingEntity o ? o : null),
                 royal() ? arcanum.boss.logic.HiveMath.GLOB_DAMAGE : DAMAGE))
-            e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, SLOW_TICKS, 1));
+            e.addEffect(Fx.hex(MobEffects.MOVEMENT_SLOWDOWN, SLOW_TICKS, 1));
     }
 
     @Override
@@ -90,7 +89,7 @@ public class HoneyGlob extends ThrowableItemProjectile {
         double splash = royal ? arcanum.boss.logic.HiveMath.GLOB_SPLASH : SPLASH;
         for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(position(), position()).inflate(splash),
                 e -> royal ? arcanum.boss.HiveQueen.foe(e) : !(e instanceof HoneyBruin) && e.isAlive()))
-            e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, SLOW_TICKS / 2, 0));
+            e.addEffect(Fx.hex(MobEffects.MOVEMENT_SLOWDOWN, SLOW_TICKS / 2, 0));
         Fx.send(level, Fx.Kind.SPLASH, position(), HoneyBruin.HONEY, 0.8f);
         level.sendParticles(ParticleTypes.FALLING_HONEY, getX(), getY() + 0.3, getZ(), 14, 0.5, 0.2, 0.5, 0);
         level.playSound(null, getX(), getY(), getZ(), Reg.sfx("entity.honey_bruin.splat"), getSoundSource(), 1f, 0.9f + random.nextFloat() * 0.2f);

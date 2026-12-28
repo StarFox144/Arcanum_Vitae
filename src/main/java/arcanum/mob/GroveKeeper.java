@@ -245,7 +245,7 @@ public class GroveKeeper extends PathfinderMob implements GeoEntity {
         if (!ground.isAir()) level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, ground), t.getX(), t.getY() + 0.1, t.getZ(), 24, 0.5, 0.1, 0.5, 0.15);
         playSound(Reg.sfx("entity.grove_keeper.snare"), 1f, 1f);
         boolean hit = t.hurt(damageSources().mobAttack(this), SNARE_DAMAGE);
-        t.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, SNARE_SLOW_TICKS, 3), this);
+        t.addEffect(Fx.hex(MobEffects.MOVEMENT_SLOWDOWN, SNARE_SLOW_TICKS, 3), this);
         return hit;
     }
 

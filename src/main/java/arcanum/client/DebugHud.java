@@ -47,6 +47,7 @@ final class DebugHud {
             server(mc, DebugHud::build);
             plan = plan(mc);
         }
+        if (t < 100 && mc.player != null) mc.player.getInventory().selected = 0; // посох — в первой ячейке, а рука могла остаться на другой
         if (t < 160 || mc.level == null || DebugShots.pending() || net.minecraft.Util.getMillis() < wait) return;
         if (++step >= plan.size()) {
             UiMotion.slow = 1f;

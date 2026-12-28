@@ -16,7 +16,6 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -258,7 +257,7 @@ public class MireLurker extends Monster implements GeoEntity, BossAnims.Posed {
         playSound(Reg.sfx("entity.mire_lurker.bite"), 1.2f, 0.9f + random.nextFloat() * 0.2f);
         if (distanceTo(t) > BITE_RANGE + 0.6) return false;
         boolean hit = t.hurt(damageSources().mobAttack(this), BITE_DAMAGE);
-        if (hit) t.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 1), this);
+        if (hit) t.addEffect(Fx.hex(MobEffects.MOVEMENT_SLOWDOWN, 60, 1), this);
         return hit;
     }
 

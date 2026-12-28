@@ -9,7 +9,7 @@
     "water_fog_color": 3349555,
     "grass_color": 6842472,
     "foliage_color": 5918806,
-    "particle": { "options": { "type": "minecraft:witch" }, "probability": 0.004 },
+    "particle": { "options": { "type": "arcanum:corruption" }, "probability": 0.004 },
     "mood_sound": { "sound": "minecraft:ambient.cave", "tick_delay": 6000, "block_search_extent": 8, "offset": 2.0 },
     "ambient_sound": "minecraft:ambient.soul_sand_valley.loop",
     "additions_sound": { "sound": "minecraft:ambient.soul_sand_valley.additions", "tick_chance": 0.0111 },

@@ -7,7 +7,8 @@
   bit_<стихия>_<0..2>    8×8  — осколки, капли, листья;
   facet_<стихия>        16×32 — грань кристалла: низ у основания, верх у острия;
   tear_<0..5> 32×48 — прореха Разлома; fold_<0..6> 32×64 — складка Переноса; orb_<0..3> 48×48 — ядро Воронки;
-  ball_<0..3> 32×32 — огненный шар Искры; sprout_<0..5> 16×16 — ростки; veil 32×32 — плёнка Оберега.
+  ball_<0..3> 32×32 — огненный шар Искры; sprout_<0..5> 16×16 — ростки; veil 32×32 — плёнка Оберега;
+  surge_<0..1> 96×32 — вал студня Матери (гребень сверху), surge_wash 96×32 — мокрый след за ним; оба бесшовны по x.
 Просмотр: python tools/GenSigilFx.py --sheet out.png [начало имени …]
 """
 import math
@@ -816,6 +817,52 @@ def veil():
     return Image.fromarray(a, "RGBA")
 
 
+def crest(x, f):
+    """Высота гребня вала над верхним краем рисунка: пологие валы, бесшовны на 96 точек."""
+    k = 2 * math.pi / 96
+    return 5.6 - 2.3 * np.sin(x * k * 2 + 1.1 - f * 0.9) - 1.5 * np.sin(x * k * 3 + 0.4 + f * 0.8) - 0.5 * np.sin(x * k * 7 + f * 1.6)
+
+
+def surge(f):
+    """Вал студня: светлый гребень валиками, в толще — наклонные струи и пузыри, к полу темнее."""
+    c = Canvas(96, 32)
+    e, l, a, d, k = PAL["jelly"]
+    top = crest(c.x, f)
+    deep = (c.y - top) / (32 - top)
+    n = tile_noise(411, 96, 32, 12, 9) * 0.6 + tile_noise(412, 96, 32, 6, 5) * 0.4
+    body = c.y > top
+    c.put(body, d, 225)
+    c.put(body & (deep + (n - 0.5) * 0.5 < 0.72), a, 215)
+    c.put(body & (deep + (n - 0.5) * 0.6 < 0.3), l, 225)
+    c.put(body & (c.y - top < 2.6), e, 245)
+    c.put(body & (deep > 0.86 + (n - 0.5) * 0.3), k, 235)
+    flow = np.sin((c.x + c.y * 0.9 + 14 * f) * 2 * math.pi / 32 + (n - 0.5) * 5)                # струи вдоль вала
+    c.put(body & (flow > 0.86) & (deep > 0.3) & (deep < 0.85), l, 220)
+    r = np.random.default_rng(413)
+    for i in range(9):
+        x, y, z = (i * 10.7 + r.uniform(0, 5) + f * 3) % 96, r.uniform(13, 27), r.uniform(1.2, 2.7)
+        for ox in (-96, 0, 96):
+            q = np.hypot(c.x - x - ox, c.y - y)
+            c.put(body & (q < z), a, 190)
+            c.put(body & (q < z) & (c.x - x - ox < 0) & (c.y - y < 0), e, 245)                  # блик пузыря
+    return c.image()
+
+
+def surge_wash():
+    """Мокрый след за валом: у вала сплошной студень, дальше рвётся на лужицы и сходит на нет."""
+    c = Canvas(96, 32)
+    e, l, a, d, k = PAL["jelly"]
+    n = tile_noise(421, 96, 32, 12, 8) * 0.6 + tile_noise(422, 96, 32, 6, 4) * 0.4
+    far = c.y / 32
+    film = n - far * 0.95
+    c.put(film > -0.28, k, 120)
+    c.put(film > -0.18, d, 150)
+    c.put(film > 0.12, a, 170)
+    c.put(film > 0.42, l, 200)
+    c.put((film > -0.28) & (film < -0.23), a, 150)                                              # светлая кромка лужиц
+    return c.image()
+
+
 # ---------- запись ----------
 
 def cord():
@@ -855,6 +902,9 @@ def everything():
             yield f"{n}_{f}", lambda fn=fn, f=f: fn(f)
     yield "veil", veil
     yield "cord", cord
+    for f in range(2):
+        yield f"surge_{f}", lambda f=f: surge(f)
+    yield "surge_wash", surge_wash
 
 
 def write():

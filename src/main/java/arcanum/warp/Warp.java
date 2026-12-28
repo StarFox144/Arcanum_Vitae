@@ -18,7 +18,6 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.TagKey;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -154,8 +153,8 @@ public final class Warp {
             case FALSE_SHADOW -> shadow(player);
             case VISION -> vision(player);
             case MIND_HUNGER -> {
-                player.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 30 * 20));
-                player.addEffect(new MobEffectInstance(MobEffects.HUNGER, 30 * 20));
+                player.addEffect(arcanum.core.Fx.hex(MobEffects.WEAKNESS, 30 * 20, 0));
+                player.addEffect(arcanum.core.Fx.hex(MobEffects.HUNGER, 30 * 20, 0));
                 player.displayClientMessage(Component.translatable("warp.arcanum.event.mind_hunger").withStyle(ChatFormatting.DARK_PURPLE), true);
             }
             case INSIGHT -> {
@@ -165,8 +164,8 @@ public final class Warp {
                 player.displayClientMessage(Component.translatable("warp.arcanum.event.insight", n).withStyle(ChatFormatting.DARK_PURPLE), false);
             }
             case BLIND_RAGE -> {
-                player.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 10 * 20));
-                player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 10 * 20, 1));
+                player.addEffect(arcanum.core.Fx.hex(MobEffects.CONFUSION, 10 * 20, 0));
+                player.addEffect(arcanum.core.Fx.hex(MobEffects.DAMAGE_BOOST, 10 * 20, 1));
                 Net.send(player, new Net.WarpVisual(Net.WarpVisual.RAGE, 0, 0, 0, 10 * 20));
                 player.displayClientMessage(Component.translatable("warp.arcanum.event.blind_rage").withStyle(ChatFormatting.DARK_RED), true);
             }
@@ -225,7 +224,7 @@ public final class Warp {
 
     /** Видение: экран плывёт, а в видении — направление к ближайшему узлу силы (структур мода пока нет — 14.2). */
     private static void vision(ServerPlayer player) {
-        player.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 8 * 20));
+        player.addEffect(arcanum.core.Fx.hex(MobEffects.CONFUSION, 8 * 20, 0));
         // 14.2: «направление к ближайшей структуре мода»; нет её поблизости — к ближайшему узлу силы.
         BlockPos structure = arcanum.gear.Utilities.nearestStructure(player.serverLevel(), player.blockPosition(), 128);
         if (structure != null) {

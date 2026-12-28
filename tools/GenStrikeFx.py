@@ -572,11 +572,20 @@ def soft(n=128):
     return Image.fromarray(out, "RGBA")
 
 
+def halo(n=128):
+    """Тот же ореол для сложения света: сила — корнем поровну в цвете и в прозрачности. Игра выбрасывает точки прозрачнее 10 %,
+    и так отрезается только то, что слабее 1 % (п. 4.149)."""
+    a = np.asarray(soft(n))[..., 3] / 255.0
+    v = np.round(255 * np.sqrt(a)).astype(np.uint8)
+    return Image.fromarray(np.dstack([v] * 4), "RGBA")
+
+
 def write():
     """Пишет все спрайты; возвращает имена текстур для art_manifest."""
     OUT.mkdir(parents=True, exist_ok=True)
     soft().save(OUT / "soft.png")
-    names = ["particle/strike/soft"]
+    halo().save(OUT / "halo.png")
+    names = ["particle/strike/soft", "particle/strike/halo"]
     for st in STYLES:
         for n, im in frames(st).items():
             im.save(OUT / f"{n}.png")

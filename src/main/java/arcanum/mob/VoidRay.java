@@ -22,7 +22,6 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
@@ -391,7 +390,7 @@ public class VoidRay extends FlyingMob implements GeoEntity, Familiar, BossAnims
                 e -> e != this && e.isAlive() && !(e instanceof VoidRay) && e.position().distanceToSqr(at) <= PULSE_RADIUS * PULSE_RADIUS + 1
                         && !(e instanceof Player p && (p.getAbilities().instabuild || p.isSpectator())))) {
             if (e.hurt(damageSources().indirectMagic(this, this), PULSE_DAMAGE)) {
-                e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 1), this);
+                e.addEffect(Fx.hex(MobEffects.MOVEMENT_SLOWDOWN, 60, 1), this);
                 hit++;
             }
         }

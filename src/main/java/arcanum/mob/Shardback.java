@@ -194,13 +194,13 @@ public class Shardback extends PathfinderMob implements GeoEntity {
             String el = element().equals("chaos") ? SharditeMath.PRIMARY.get(random.nextInt(5)) : element();
             switch (el) {
                 case "ignis" -> e.igniteForSeconds(3f);
-                case "aqua" -> e.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN, 80, 1), this);
+                case "aqua" -> e.addEffect(arcanum.core.Fx.hex(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN, 80, 1), this);
                 case "terra" -> {
                     e.knockback(1.0, getX() - e.getX(), getZ() - e.getZ());
                     e.push(0, 0.35, 0);
                 }
-                case "ventus" -> e.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.LEVITATION, 30, 0), this);
-                default -> e.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.WEAKNESS, 100, 0), this);
+                case "ventus" -> e.addEffect(arcanum.core.Fx.hex(net.minecraft.world.effect.MobEffects.LEVITATION, 30, 0), this);
+                default -> e.addEffect(arcanum.core.Fx.hex(net.minecraft.world.effect.MobEffects.WEAKNESS, 100, 0), this);
             }
             e.hurtMarked = true;
         }

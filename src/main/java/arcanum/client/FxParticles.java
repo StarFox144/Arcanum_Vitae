@@ -558,11 +558,10 @@ public final class FxParticles {
             float l = Mth.clamp((age + partial) / lifetime, 0f, 1f), size = getQuadSize(partial);
             alpha = (1f - l) * (1f - l) * nearFade(size, camera.getPosition().distanceTo(new net.minecraft.world.phys.Vec3(x, y, z)));
             if (alpha <= 0.01f) return;
-            float r = rCol, g = gCol, b = bCol;
-            if (Shaders.on()) {
-                setColor(r * Shaders.DIM, g * Shaders.DIM, b * Shaders.DIM);
-                alpha = Math.min(alpha, Shaders.SOLID);
-            }
+            // сила — в цвете: по прозрачности игра отрезала бы слабый край, и гаснущая вспышка сжималась бы диском (п. 4.149)
+            float r = rCol, g = gCol, b = bCol, f = alpha * (Shaders.on() ? Shaders.DIM : 1f);
+            setColor(r * f, g * f, b * f);
+            alpha = Shaders.SOLID;
             super.render(buffer, camera, partial);
             setColor(r, g, b);
         }

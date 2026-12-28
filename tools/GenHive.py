@@ -233,7 +233,8 @@ def hive():
                                                    "terrain_adaptation": "beard_thin", "spawn_overrides": {
                                                        "monster": {"bounding_box": "full", "spawns": []}}})
     G.write(wg / "structure_set" / "great_hives.json", {"structures": [{"structure": "arcanum:great_hive", "weight": 1}],
-                                                        "placement": {"type": "minecraft:random_spread", "spacing": 14, "separation": 6, "salt": 41250001}})
+                                                        "placement": {"type": "minecraft:random_spread", "spacing": 14, "separation": 6, "salt": 41250001,
+                                                                      "exclusion_zone": {"other_set": "arcanum:mage_towers", "chunk_count": 3}}})
     G.write(tags / "biome" / "has_great_hive.json", {"values": ["arcanum:honey_forest"]})
     G.tag("arcanum/tags/worldgen/structure/vision_map", "arcanum:great_hive")
     G.write(G.DATA / G.NS / "loot_table" / "chests" / "great_hive.json", {"type": "minecraft:chest", "pools": [

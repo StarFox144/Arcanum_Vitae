@@ -69,7 +69,7 @@ final class DebugBossArena {
 
     private static int boss = -1;
     private static Phase phase;
-    private static long wait, start, seen;
+    private static long wait, start, seen, asked;
     private static int last;
     /** Сервер закончил шаг, который задал клиент. */
     private static volatile boolean ready;
@@ -100,10 +100,17 @@ final class DebugBossArena {
                 boolean drawn = !(mc.screen instanceof ReceivingLevelScreen) && mc.levelRenderer.hasRenderedAllSections();
                 if (!drawn) seen = Util.getMillis(); // «всё нарисовано» бывает и до прихода чанков — ждём, пока так продержится
                 if (DebugShots.pending() || Util.getMillis() < seen + 2500 && Util.getMillis() < wait + 60000) return;
+                asked = Util.getMillis();
                 go(mc, Phase.WAKE, 0, DebugBossArena::wake);
             }
             case WAKE -> { // ядро и сердце просыпаются раз в секунду — ждём, пока босс появится
-                if (bosses(mc).isEmpty()) return;
+                if (bosses(mc).isEmpty()) {
+                    if (Util.getMillis() > asked + 20000) {
+                        asked = Util.getMillis();
+                        server(mc, DebugBossArena::why);
+                    }
+                    return;
+                }
                 start = mc.level.getGameTime();
                 last = -1;
                 phase = Phase.ARISE;
@@ -174,6 +181,7 @@ final class DebugBossArena {
                 last = -2;
             }
             start = sp.serverLevel().getGameTime();
+            wait = Math.max(wait, Util.getMillis() + Math.min(ms, 6000)); // арена строится и минуту: клиенту всё равно нужно время после переноса
             ready = true;
         });
     }
@@ -352,6 +360,7 @@ final class DebugBossArena {
         sp.setGameMode(GameType.SURVIVAL);
         sp.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 20 * 600, 4, true, false));
         String name = PLAN[boss];
+        log("wake {} at {}: player {}, {}, difficulty {}, block {}", name, center, sp.position(), level.dimension().location(), level.getDifficulty(), level.getBlockState(center));
         // клиент закрывают сразу после сцены: в сохранении мог остаться босс посреди прошлого боя
         if (name.equals("mother") || name.equals("choir")) for (Mob m : bosses(level)) {
             log("left from an older run: {} hp {}", m.getName().getString(), m.getHealth());
@@ -368,6 +377,14 @@ final class DebugBossArena {
             default -> { // Ядро и Сердце чувствуют игрока сами
             }
         }
+    }
+
+    /** Босс не появился за 20 секунд — в лог то, от чего зависит пробуждение. */
+    private static void why(ServerPlayer sp, ServerLevel level) {
+        log("nobody yet: player {} {} in {}, {} from the centre, time {}, centre {} entity {} ticking {}, bosses on the server {}",
+                sp.position(), sp.gameMode.getGameModeForPlayer(), level.dimension().location(),
+                Math.sqrt(sp.distanceToSqr(Vec3.atCenterOf(center))), level.getGameTime(), level.getBlockState(center),
+                level.getBlockEntity(center), level.shouldTickBlocksAt(center), bosses(level).size());
     }
 
     private static void use(ServerPlayer sp, ServerLevel level, BlockPos pos, Item item) {

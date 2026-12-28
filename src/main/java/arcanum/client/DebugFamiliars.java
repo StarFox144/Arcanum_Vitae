@@ -57,6 +57,7 @@ final class DebugFamiliars {
             server(mc, DebugFamiliars::build);
             plan(mc);
         }
+        if (t == 120) server(mc, DebugFamiliars::settle);
         if (t < 200 || mc.level == null || DebugShots.pending() || Util.getMillis() < wait || DebugShots.frames < needFrames) return;
         if (++step >= PLAN.size()) {
             keys(mc, false, false);
@@ -264,6 +265,16 @@ final class DebugFamiliars {
         }
         sp.getAbilities().flying = true;
         sp.onUpdateAbilities();
+        around(sp, base.getX() + 7.5, base.getY() + 2, base.getZ() + 0.5, 0, 11);
+        ArcanumMod.LOG.info("Arcanum debug: familiars {}", ARG);
+    }
+
+    /**
+     * Существа — отдельно от площадки и позже неё (п. 4.149): в только что загруженном краю мира их уносило вместе с чанком, и они
+     * возвращались под другими номерами.
+     */
+    private static void settle(ServerPlayer sp, ServerLevel level) {
+        level.getEntitiesOfClass(Mob.class, new net.minecraft.world.phys.AABB(base).inflate(40, 12, 70)).forEach(Entity::discard);
         List<EntityType<? extends Mob>> kinds = List.of(Reg.MOON_LYNX.get(), Reg.ETHER_MOTH.get(), Reg.MIST_HERON.get(), Reg.FROST_STAG.get(), Reg.VOID_RAY.get());
         for (int i = 0; i < 5; i++) {
             Mob m = kinds.get(i).create(level);
@@ -273,6 +284,7 @@ final class DebugFamiliars {
             m.setNoAi(true);
             m.setPersistenceRequired();
             IDS[i] = m.getId();
+            m.moveTo(base.getX() + 0.5 + i * 3.5, base.getY() + 1, base.getZ() + 0.5, 0f, 0f);
             level.addFreshEntity(m);
             place(level, i);
             Familiar f = (Familiar) m;
@@ -281,7 +293,5 @@ final class DebugFamiliars {
             if (Familiars.saddleItem(f.familiarKind()) != null) f.bond().saddle(true);
             if (i == LYNX || i == HERON) f.bond().order(Bond.Order.STAY); // сидит и отдыхает
         }
-        around(sp, base.getX() + 7.5, base.getY() + 2, base.getZ() + 0.5, 0, 11);
-        ArcanumMod.LOG.info("Arcanum debug: familiars {}", ARG);
     }
 }

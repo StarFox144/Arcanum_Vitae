@@ -23,7 +23,6 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.AgeableMob;
 import net.minecraft.world.entity.Entity;
@@ -403,7 +402,7 @@ public class FrostStag extends WildAnimal implements Familiar, PlayerRideableJum
             e.setTicksFrozen(Math.min(e.getTicksRequiredToFreeze() + 80, e.getTicksFrozen() + FREEZE_PER_PULSE));
             if (first) {
                 e.hurt(damageSources().freeze(), BREATH_DAMAGE);
-                e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, SLOW_TICKS, 1), this);
+                e.addEffect(Fx.hex(MobEffects.MOVEMENT_SLOWDOWN, SLOW_TICKS, 1), this);
             }
         }
         if (level() instanceof ServerLevel server) {

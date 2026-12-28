@@ -7,7 +7,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -71,7 +70,7 @@ public class TrapRuneBlock extends Block {
         for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, area)) {
             if (e instanceof Player p && (p.isSpectator() || p.getAbilities().invulnerable)) continue;
             e.hurt(level.damageSources().magic(), DAMAGE);
-            e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 1));
+            e.addEffect(arcanum.core.Fx.hex(MobEffects.MOVEMENT_SLOWDOWN, 60, 1));
         }
         level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, pos.getX() + 0.5, pos.getY() + 1.1, pos.getZ() + 0.5, 30, 0.6, 0.2, 0.6, 0.02);
         level.playSound(null, pos, SoundEvents.SOUL_ESCAPE.value(), SoundSource.BLOCKS, 1f, 0.7f);

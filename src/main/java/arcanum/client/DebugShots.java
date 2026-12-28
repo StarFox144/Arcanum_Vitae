@@ -77,6 +77,7 @@ public final class DebugShots {
             goHome(mc);
             return;
         }
+        if (hold(mc)) return;
         ticks++;
         // п. 4.104: окно в фоне иначе ставит игру на паузу — все снимки сцены выходят с меню (настройку в run/options.txt
         // клиент мог вернуть сам)
@@ -242,10 +243,9 @@ public final class DebugShots {
             int step = (ticks - 400) / 120, phase = (ticks - 400) % 120;
             if (phase == 0 && step < TOUR.length) tourStep(mc, TOUR[step]);
             if (phase == 80 && step < TOUR.length) {
-                Screenshot.grab(mc.gameDirectory, mc.getMainRenderTarget(),
-                        msg -> ArcanumMod.LOG.info("Arcanum debug: screenshot tour {} — {}", TOUR[step].id, msg.getString()));
-                if (step == TOUR.length - 1) done = true;
+                shot(mc, "tour_" + TOUR[step].id);
             }
+            if (phase == 100 && step == TOUR.length - 1) finish("labyrinth_tour");
             return;
         }
         // Места силы в настоящем мире: найти каждое, долететь, проверить ключевой блок, снять.
@@ -995,6 +995,26 @@ public final class DebugShots {
             return;
         }
         // п. 4.99: Изнанка — пять биомов (остров сверху и низ островов) и витрина новых блоков — «underside_tour».
+        // п. 4.149: сила рассеянного света Изнанки для шейдеров — одно место, разные доли (яркость экрана обычная)
+        if (SCREEN.equals("gloom")) {
+            float[] tries = {0f, 0.1f, 0.2f, 0.3f, 0.4f, 0.5f};
+            if (ticks == 60) {
+                mc.options.hideGui = true;
+                mc.options.gamma().set(0.5);
+                tourStep(mc, 0);
+            }
+            for (int b = 0; b < 2; b++) {
+                int t0 = 70 + b * 400;
+                if (ticks == t0) tourStep(mc, 10 + b * 2);
+                if (ticks == t0 + 160) tourStep(mc, 20 + b * 2);
+                for (int i = 0; i < tries.length; i++) {
+                    if (ticks == t0 + 200 + i * 30) Shaders.gloom = tries[i];
+                    if (ticks == t0 + 220 + i * 30) shot(mc, TOUR_BIOMES[b * 2] + "_" + Math.round(tries[i] * 100));
+                }
+            }
+            if (ticks == 900) finish("gloom");
+            return;
+        }
         if (SCREEN.equals("underside_tour")) {
             if (ticks == 60) {
                 mc.options.hideGui = true;
@@ -1324,6 +1344,11 @@ public final class DebugShots {
             }
             if (motherAct >= 0 && motherAct < last && now >= motherNext) {
                 MaidenAct act = MOTHER_ACTS[motherAct];
+                String only = System.getProperty("arcanum.debugArg", ""); // п. 4.149: один приём — -PdebugArg=tide
+                if (fxOnly && !only.isEmpty() && !act.anim().equals("fx_" + only)) {
+                    motherAct++;
+                    return;
+                }
                 if (act.view() > 0) {
                     motherStep(mc, act.view());
                     MOTHER_ACTS[motherAct] = new MaidenAct(act.who(), act.anim(), act.at(), 0);
@@ -1789,6 +1814,8 @@ public final class DebugShots {
             var sp = server.getPlayerList().getPlayer(uuid);
             if (sp == null) return;
             var level = sp.serverLevel();
+            // Прошлая сцена могла сохранить игрока зрителем, а зрители порталов не касаются.
+            sp.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
             level.setDayTime(6000);
             var base = net.minecraft.core.BlockPos.containing(sp.getX(), 230, sp.getZ() + 6);
             var stone = arcanum.core.Reg.ETHER_STONE.get().defaultBlockState();
@@ -2645,14 +2672,17 @@ public final class DebugShots {
     private static final double[][] STAFF_VIEWS = {{5.5, 1.5, -4.6, 0, 8, 18000}, {0.5, 1.9, -1.4, 0, 22, 6000},
             {2.5, 1.9, -1.4, 0, 22, 6000}, {4.5, 1.9, -1.4, 0, 22, 6000}, {6.5, 1.9, -1.4, 0, 22, 6000},
             {8.5, 1.9, -1.4, 0, 22, 6000}, {10.5, 1.9, -1.4, 0, 22, 6000}, {5.5, 2.4, -4.6, 0, 16, 6000},
-            {5.5, 0.2, -6, 0, 0, 6000}};
+            {5.5, 1, -6, 0, 0, 6000}, {5.5, 1, -6, 180, 0, 6000}, {5.5, 1, -6, 0, 0, 6000}, {5.5, 1, -6, 180, 0, 6000}, {5.5, 1, -6, 0, 0, 6000}};
+    /** Кто в руке в видах с 8-го (п. 4.149): посох Ткача и для сравнения два других, лицом на юг и на север. */
+    private static final arcanum.staff.StaffParts.Shaft[] STAFF_HELD = {arcanum.staff.StaffParts.Shaft.WEAVER, arcanum.staff.StaffParts.Shaft.WEAVER,
+            arcanum.staff.StaffParts.Shaft.OAK, arcanum.staff.StaffParts.Shaft.OAK, arcanum.staff.StaffParts.Shaft.VOID};
     private static net.minecraft.core.BlockPos staffsBase = net.minecraft.core.BlockPos.ZERO;
 
     private static void staffsStep(Minecraft mc, int step) {
         var server = mc.getSingleplayerServer();
         if (server == null || mc.player == null) return;
         var uuid = mc.player.getUUID();
-        if (step == 8) mc.options.hideGui = false; // от первого лица интерфейс не прячем: F1 прячет и руку
+        if (step >= 8) mc.options.hideGui = false; // от первого лица интерфейс не прячем: F1 прячет и руку
         server.execute(() -> {
             var sp = server.getPlayerList().getPlayer(uuid);
             if (sp == null) return;
@@ -2660,11 +2690,12 @@ public final class DebugShots {
             if (step >= 0) {
                 double[] v = STAFF_VIEWS[step];
                 level.setDayTime((long) v[5]);
-                if (step == 8) {
+                if (step >= 8) {
                     sp.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
                     sp.getInventory().selected = 0;
-                    sp.getInventory().setItem(0, arcanum.staff.StaffItem.assemble(arcanum.staff.StaffParts.Shaft.WEAVER,
-                            arcanum.staff.StaffParts.Cap.SILENT, arcanum.staff.StaffParts.BALANCED, 1000f));
+                    var held = STAFF_HELD[step - 8];
+                    sp.getInventory().setItem(0, arcanum.staff.StaffItem.assemble(held, held == arcanum.staff.StaffParts.Shaft.OAK
+                            ? arcanum.staff.StaffParts.Cap.COPPER : arcanum.staff.StaffParts.Cap.SILENT, arcanum.staff.StaffParts.BALANCED, 1000f));
                 }
                 sp.teleportTo(level, staffsBase.getX() + v[0], staffsBase.getY() + v[1], staffsBase.getZ() + v[2], (float) v[3], (float) v[4]);
                 return;
@@ -4821,7 +4852,7 @@ public final class DebugShots {
                 case 112 -> lookFrom(sp, m.getX() + 9, m.getY() + 7, m.getZ() + 15, m.getX() + 0.5, m.getY() + 1, m.getZ() + 5);
                 case 113 -> lookFrom(sp, m.getX() + 2, m.getY() + 6.5, m.getZ() + 15, m.getX() + 0.5, m.getY(), m.getZ() + 6);
                 // середина зала Чертога — в 9.5 блока перед Матерью (она на нижней ступени трона), пол — на 1 ниже её ног
-                case 114 -> lookFrom(sp, m.getX() + 0.5, m.getY() + 10, m.getZ() + 24, m.getX() + 0.5, m.getY() - 1, m.getZ() + 7);
+                case 114 -> lookFrom(sp, m.getX() + 0.5, m.getY() + 7, m.getZ() + 19, m.getX() + 0.5, m.getY() - 1, m.getZ() + 7);
                 case 115 -> lookFrom(sp, m.getX() + 6.5, m.getY() + 4, m.getZ() + 6, m.getX() + 0.5, m.getY() + 1.5, m.getZ() - 3.5);
                 case 158 -> m.forceAction(arcanum.boss.SlimeMaiden.Action.TIDE);
                 case 159 -> {
@@ -5030,6 +5061,32 @@ public final class DebugShots {
      * прежней версии); 10 — зритель высоко над ней (чанки грузятся); 20+v — вид v из HONEY_VIEWS; 50 — витрина блоков на
      * высоте 200; 51 — растения витрины вплотную. Всегда полдень и ясно.
      */
+    /** Сцены, где зрителя переносят по миру: их время стоит, пока сервер занят поиском места, а клиент не дорисовал чанки (п. 4.149). */
+    private static final java.util.Set<String> TRAVEL = java.util.Set.of("honey_forest", "underside_tour", "underside_builds",
+            "underside_builds_b", "underside_builds_c", "labyrinth_tour", "weaver_portal", "portal", "breach");
+    private static java.util.concurrent.CompletableFuture<?> ping;
+    private static long heldFrom;
+
+    private static boolean hold(Minecraft mc) {
+        var server = mc.getSingleplayerServer();
+        if (ticks < 61 || server == null || mc.level == null || mc.player == null || !TRAVEL.contains(SCREEN)) return false;
+        if (ping == null) ping = server.submit(() -> {});
+        boolean drawn = ping.isDone();
+        if (drawn) {
+            ping = null;
+            int x = mc.player.getBlockX() >> 4, z = mc.player.getBlockZ() >> 4;
+            for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) drawn &= mc.level.getChunkSource().hasChunk(x + dx, z + dz);
+            drawn = drawn && mc.levelRenderer.hasRenderedAllSections();
+        }
+        long now = net.minecraft.Util.getMillis();
+        if (drawn) {
+            heldFrom = 0;
+            return false;
+        }
+        if (heldFrom == 0) heldFrom = now;
+        return now < heldFrom + 90000; // мир так и не дорисовался — сцена идёт дальше
+    }
+
     private static void honeyStep(Minecraft mc, int step) {
         var server = mc.getSingleplayerServer();
         if (server == null || mc.player == null) return;

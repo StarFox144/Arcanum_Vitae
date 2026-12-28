@@ -24,6 +24,15 @@ public class UndersideEffects extends DimensionSpecialEffects {
         super(Float.NaN, false, SkyType.NONE, false, true);
     }
 
+    /**
+     * Облаков здесь нет. Но набор шейдеров читает «нет облаков» (NaN) как обычные 192 блока и рисовал их прямо над аренами (п. 4.149):
+     * ему называем высоту, до которой не достаёт ни один луч взгляда.
+     */
+    @Override
+    public float getCloudHeight() {
+        return Shaders.on() ? 1.0e8f : Float.NaN;
+    }
+
     @Override
     public Vec3 getBrightnessDependentFogColor(Vec3 fogColor, float brightness) {
         return fogColor;

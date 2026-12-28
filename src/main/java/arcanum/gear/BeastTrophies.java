@@ -69,7 +69,7 @@ public final class BeastTrophies {
         var data = e.getPersistentData();
         if (data.contains(BRUIN_TAG) && now - data.getLong(BRUIN_TAG) < BRUIN_COOLDOWN) return false;
         data.putLong(BRUIN_TAG, now);
-        e.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 100, 1));
+        e.addEffect(arcanum.core.Fx.hex(MobEffects.REGENERATION, 100, 1));
         if (e.level() instanceof ServerLevel level) {
             level.sendParticles(ParticleTypes.DRIPPING_HONEY, e.getX(), e.getY(0.8), e.getZ(), 10, 0.35, 0.3, 0.35, 0.0);
             level.playSound(null, e.blockPosition(), SoundEvents.HONEY_DRINK, SoundSource.PLAYERS, 0.8f, 0.9f);

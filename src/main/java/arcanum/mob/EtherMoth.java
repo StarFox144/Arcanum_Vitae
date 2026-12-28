@@ -404,7 +404,7 @@ public class EtherMoth extends AmbientCreature implements GeoEntity, BossAnims.P
         if (tickCount % POLLEN_INTERVAL == 0) {
             var lamp = lampBearer();
             if (lamp != null && lamp.distanceToSqr(this) < 9) {
-                lamp.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.NIGHT_VISION, POLLEN_TICKS, 0, true, true), this);
+                lamp.addEffect(Fx.hex(net.minecraft.world.effect.MobEffects.NIGHT_VISION, POLLEN_TICKS, 0), this);
                 BossAnims.play(this, "dust"); // завис стоймя и трясёт крыльями — пыльца облачком (п. 4.114)
                 if (level() instanceof net.minecraft.server.level.ServerLevel server) server.sendParticles(
                         ColorParticleOption.create(Reg.SPARK_FX.get(), 0xA0 << 24 | DUST[BossAnims.variant(this, 1, DUST.length)]),

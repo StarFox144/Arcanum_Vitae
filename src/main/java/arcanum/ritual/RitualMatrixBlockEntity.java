@@ -25,7 +25,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobSpawnType;
@@ -350,7 +349,7 @@ public class RitualMatrixBlockEntity extends BlockEntity implements EssenceHandl
                 // +2 временного Помутнения ближайшему игроку (11.4); короткая тошнота — чтобы видение было заметно.
                 Player p = level.getNearestPlayer(at.x, at.y, at.z, 16, false);
                 if (p instanceof ServerPlayer sp) {
-                    sp.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 80));
+                    sp.addEffect(arcanum.core.Fx.hex(MobEffects.CONFUSION, 80, 0));
                     arcanum.warp.Warp.addEvent(sp, arcanum.warp.logic.WarpMath.RITUAL_VISION);
                 }
             }

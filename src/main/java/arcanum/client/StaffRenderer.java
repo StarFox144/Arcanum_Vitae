@@ -96,7 +96,8 @@ public class StaffRenderer extends BlockEntityWithoutLevelRenderer {
             float sway = holder == null ? 0f : Math.min(1f, holder.walkAnimation.speed(partial));
             boolean weaver = data.shaftType() == StaffParts.Shaft.WEAVER;
             if (weaver) threads(pose, buffers.getBuffer(RenderType.entityTranslucentEmissive(WHITE)), t, sway);
-            else ribbons(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(WHITE)), t, sway, RIBBON[data.capType().ordinal() % RIBBON.length], light);
+            // обратная сторона отсекается: обе лежат в одной плоскости, и с шейдерами проступали друг сквозь друга точками (п. 4.149)
+            else ribbons(pose, buffers.getBuffer(RenderType.entityCutout(WHITE)), t, sway, RIBBON[data.capType().ordinal() % RIBBON.length], light);
             orbit(pose, buffers.getBuffer(RenderType.entityTranslucentEmissive(WHITE)), t, boost, color, ctx.firstPerson() ? 0.55f : 1f, weaver);
             float pulse = 0.5f + 0.5f * Mth.sin(t * 2.2f);
             halo(pose, buffers, ctx.firstPerson(), color, (ctx.firstPerson() ? 0.14f : 0.34f) * (0.8f + 0.4f * pulse) * Math.min(2f, boost), 8.5f * boost);

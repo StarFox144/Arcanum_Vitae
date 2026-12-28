@@ -12,7 +12,6 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.FlyingMob;
@@ -202,7 +201,7 @@ public class PrismJelly extends FlyingMob implements GeoEntity {
                 hits++;
                 Vec3 push = e.position().subtract(c).multiply(1, 0, 1);
                 if (push.lengthSqr() > 1e-4) e.knockback(1.1, -push.x, -push.z);
-                e.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 100, 0), this);
+                e.addEffect(Fx.hex(MobEffects.CONFUSION, 100, 0), this);
             }
         }
         return hits;

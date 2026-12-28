@@ -56,6 +56,7 @@ final class DebugArcanist {
             server(mc, DebugArcanist::build);
             plan(mc);
         }
+        if (t == 120) server(mc, DebugArcanist::settle);
         if (t < 200 || mc.level == null || DebugShots.pending() || Util.getMillis() < wait || DebugShots.frames < needFrames) return;
         if (++step >= PLAN.size()) {
             DebugShots.finish("arcanist");
@@ -161,7 +162,7 @@ final class DebugArcanist {
                 Errands.setLog(sp, Errands.log(sp).withRenown(4));
                 Errands.onAction(sp, who.getId(), Errands.TURN_IN, Errands.log(sp).active().get(0).id());
             }));
-            shot("trade", 3000, () -> server(mc, (sp, level) -> Errands.onAction(sp, arcanist(level).getId(), Errands.TRADE, ArcanumMod.rl("none"))));
+            shot("trade", 7000, /* первая лавка ищет башню для карты: до двух с лишним секунд */ () -> server(mc, (sp, level) -> Errands.onAction(sp, arcanist(level).getId(), Errands.TRADE, ArcanumMod.rl("none"))));
             run(() -> mc.setScreen(null), 800);
         }
         if (part("village")) {
@@ -274,7 +275,6 @@ final class DebugArcanist {
         base = new BlockPos(spawn.getX() - 60, 210, spawn.getZ() + 150);
         sp.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
         sp.teleportTo(level, base.getX() + 0.5, base.getY() + 3, base.getZ() + 12.5, 180f, 0f);
-        level.getEntitiesOfClass(Mob.class, new net.minecraft.world.phys.AABB(base).inflate(90, 30, 60)).forEach(net.minecraft.world.entity.Entity::discard);
         for (int dx = -14; dx <= 72; dx++) for (int dz = -46; dz <= 10; dz++) {
             for (int dy = 0; dy <= 12; dy++) level.setBlock(base.offset(dx, dy, dz), Blocks.AIR.defaultBlockState(), 2);
             level.setBlock(base.offset(dx, -2, dz), Blocks.STONE.defaultBlockState(), 2);
@@ -282,6 +282,16 @@ final class DebugArcanist {
         }
         sp.getAbilities().flying = true;
         sp.onUpdateAbilities();
+        around(sp, base.getX() + 1.5, base.getY() + 1.1, base.getZ() + 0.5, 0, 4.2);
+        ArcanumMod.LOG.info("Arcanum debug: arcanist {}", ARG);
+    }
+
+    /**
+     * Существа — отдельно от площадки и позже неё (п. 4.149): в только что загруженном краю мира их уносило вместе с чанком, и они
+     * возвращались под другими номерами.
+     */
+    private static void settle(ServerPlayer sp, ServerLevel level) {
+        level.getEntitiesOfClass(Mob.class, new net.minecraft.world.phys.AABB(base).inflate(90, 30, 60)).forEach(net.minecraft.world.entity.Entity::discard);
         for (int i = 0; i < 4; i++) {
             Mob m = i < 2 ? Reg.WANDERING_ARCANIST.get().create(level) : Reg.LIVING_TOME.get().create(level);
             if (m == null) continue;
@@ -296,7 +306,5 @@ final class DebugArcanist {
             level.addFreshEntity(m);
             IDS[i] = m.getId();
         }
-        around(sp, base.getX() + 1.5, base.getY() + 1.1, base.getZ() + 0.5, 0, 4.2);
-        ArcanumMod.LOG.info("Arcanum debug: arcanist {}", ARG);
     }
 }

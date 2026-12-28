@@ -1891,8 +1891,8 @@ public final class Reg {
     /** Царское молочко: сытное лакомство с долгим Поглощением; запечатывает опустевшую соту. */
     public static final DeferredItem<Item> ROYAL_JELLY = ITEMS.register("royal_jelly", () -> new Item(new Item.Properties().rarity(net.minecraft.world.item.Rarity.RARE)
             .food(new net.minecraft.world.food.FoodProperties.Builder().nutrition(6).saturationModifier(1.2f).alwaysEdible()
-                    .effect(() -> new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.REGENERATION, 200, 1), 1f)
-                    .effect(() -> new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.ABSORPTION, 2400, 1), 1f).build())));
+                    .effect(() -> Fx.hex(net.minecraft.world.effect.MobEffects.REGENERATION, 200, 1), 1f)
+                    .effect(() -> Fx.hex(net.minecraft.world.effect.MobEffects.ABSORPTION, 2400, 1), 1f).build())));
     public static final DeferredItem<arcanum.gear.BossTrophies.SwarmScepter> SWARM_SCEPTER = ITEMS.register("swarm_scepter",
             () -> new arcanum.gear.BossTrophies.SwarmScepter(new Item.Properties().rarity(net.minecraft.world.item.Rarity.EPIC)));
     public static final Supplier<net.minecraft.world.level.levelgen.structure.StructureType<arcanum.hive.GreatHive.HiveStructure>> GREAT_HIVE_STRUCTURE =

@@ -9,6 +9,7 @@
     "VanillaRegistriesMixin"
   ],
   "client": [
+    "GameRendererMixin",
     "ItemRendererMixin",
     "MinecraftMixin",
     "SpriteContentsMixin"

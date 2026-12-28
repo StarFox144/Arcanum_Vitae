@@ -170,7 +170,8 @@ def ruin():
     G.write(wg / "structure" / "broken_gate.json", {"type": "arcanum:place_of_power", "kind": "broken_gate", "biomes": "#arcanum:has_broken_gate", "step": "surface_structures",
                                                     "terrain_adaptation": "beard_thin", "spawn_overrides": {}})
     G.write(wg / "structure_set" / "broken_gate.json", {"structures": [{"structure": "arcanum:broken_gate", "weight": 1}],
-                                                        "placement": {"type": "minecraft:random_spread", "spacing": 28, "separation": 11, "salt": 41240001}})
+                                                        "placement": {"type": "minecraft:random_spread", "spacing": 28, "separation": 11, "salt": 41240001,
+                                                                      "exclusion_zone": {"other_set": "arcanum:mage_towers", "chunk_count": 3}}})
     G.write(tags / "biome" / "has_broken_gate.json", {"values": [
         "minecraft:plains", "minecraft:sunflower_plains", "minecraft:meadow", "minecraft:forest", "minecraft:flower_forest", "minecraft:birch_forest",
         "minecraft:old_growth_birch_forest", "minecraft:dark_forest", "minecraft:cherry_grove", "minecraft:taiga", "minecraft:old_growth_pine_taiga",

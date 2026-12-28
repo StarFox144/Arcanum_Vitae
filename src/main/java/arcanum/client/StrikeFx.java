@@ -94,10 +94,13 @@ final class StrikeFx {
 
     /** Рисунок ореола: поперёк гаснет от середины к краям, вдоль — к обоим концам. */
     static final String SOFT = "strike/soft";
+    /** То же для сложения света: сила поделена между цветом и прозрачностью, край уходит в невидимое (п. 4.149). */
+    static final String HALO = "strike/halo";
 
     /**
-     * Кусок ореола от a до b; ta и tb — доли пути на его концах. Мягкость берётся из рисунка {@link #SOFT}, а не из непрозрачности
+     * Кусок ореола от a до b; ta и tb — доли пути на его концах. Мягкость берётся из рисунка {@link #HALO}, а не из непрозрачности
      * вершин: наборы шейдеров часто не смешивают цвет вершин у частиц, и каждый кусок вставал бы сплошным треугольником (п. 4.148).
+     * Сила — в цвете: всё, что прозрачнее 10 %, игра выбрасывает, и вокруг следа вставал овал с резким краем (п. 4.149).
      */
     static void glow(VertexConsumer buf, TextureAtlasSprite soft, Vec3 a, Vec3 b, Vec3 wa, Vec3 wb, double ta, double tb, float r, float g, float bl, float alpha) {
         float ua = soft.getU((float) Mth.clamp(ta, 0.004, 0.996)), ub = soft.getU((float) Mth.clamp(tb, 0.004, 0.996));
@@ -108,7 +111,8 @@ final class StrikeFx {
             for (int pass = 0; pass < 2; pass++) for (int i = 0; i < 4; i++) {
                 int k = pass == 0 ? i : 3 - i;
                 // чуть дальше от глаз, чем рисунок: в одной плоскости они мерцали бы треугольниками
-                buf.addVertex((float) q[k].x * 1.02f, (float) q[k].y * 1.02f, (float) q[k].z * 1.02f).setUv(uu[k], vv[k]).setColor(r, g, bl, alpha).setLight(0xF000F0);
+                buf.addVertex((float) q[k].x * 1.02f, (float) q[k].y * 1.02f, (float) q[k].z * 1.02f).setUv(uu[k], vv[k])
+                        .setColor(r * alpha, g * alpha, bl * alpha, Shaders.SOLID).setLight(0xF000F0);
             }
         }
     }
@@ -150,7 +154,7 @@ final class StrikeFx {
             this.own = own;
             if (halo) {
                 tint(style.color);
-                setSprite(sprite(SOFT));
+                setSprite(sprite(HALO));
             } else setSprite(art("slash", style, 0));
             setBoundingBox(new AABB(c, c).inflate(radius + 0.7));
         }
@@ -260,7 +264,7 @@ final class StrikeFx {
             this.halo = halo;
             if (halo) {
                 tint(style.color);
-                setSprite(sprite(SOFT));
+                setSprite(sprite(HALO));
             } else setSprite(art("pierce", style, 0));
             setBoundingBox(new AABB(a, b).inflate(0.4));
         }

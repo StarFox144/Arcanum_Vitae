@@ -434,7 +434,7 @@ final class SigilShapes {
                 w[i] = s.lengthSqr() < 1e-9 ? Vec3.ZERO : s.normalize().scale(half * taper * (glow ? 2.1 : 1));
                 if (i > 0 && w[i].dot(w[i - 1]) < 0 && tan.dot(p[Math.max(0, i - 1)]) != 0) w[i] = w[i].scale(-1);
             }
-            TextureAtlasSprite s = StrikeFx.sprite(glow ? StrikeFx.SOFT : art != null ? art : "sigil/flow_" + el.id() + "_" + (int) (t / 3) % 2);
+            TextureAtlasSprite s = StrikeFx.sprite(glow ? StrikeFx.HALO : art != null ? art : "sigil/flow_" + el.id() + "_" + (int) (t / 3) % 2);
             float u0 = s.getU0(), du = s.getU1() - u0, v0 = s.getV0(), v1 = s.getV1();
             for (int i = 0; i < m; i++) {
                 float fa = a * (float) Mth.clamp((p[i].add(p[i + 1]).scale(0.5).length() - 0.45) / 0.9, 0, 1);
@@ -601,6 +601,75 @@ final class SigilShapes {
         }
     }
 
+    // ---------- вал студня ----------
+
+    /**
+     * Прилив Матери (п. 4.149): сплошной вал сжимается к середине вместе с границей удара. Радиус присылает сервер каждые два такта,
+     * между ними вал идёт сам. Прежде каждый такт рождал своё кольцо, и среди двух десятков колец опасного было не разглядеть.
+     */
+    static final class Surge extends Shape {
+        private static final int COLS = 80;
+        private double radius;
+
+        Surge(ClientLevel level, Vec3 at, double radius) {
+            super(level, fixed(at), 8);
+            this.radius = radius;
+            reach = (float) radius + 3f;
+            box();
+        }
+
+        /** Вал уже идёт здесь? Тогда поправить радиус и продлить. */
+        boolean sync(ClientLevel now, Vec3 at, double r) {
+            if (!in(now) || at.distanceToSqr(x, y, z) > 1) return false;
+            radius = Math.abs(r - radius) > 1.5 ? r : Mth.lerp(0.5, radius, r);
+            keep(6);
+            return true;
+        }
+
+        @Override
+        public void tick() {
+            super.tick();
+            radius = Math.max(0.6, radius - arcanum.boss.logic.BossMath.TIDE_SPEED);
+        }
+
+        @Override
+        public void render(VertexConsumer buf, Camera camera, float partial) {
+            float t = age + partial, a = Math.min(1f, Math.min(t / 6f, left(t) / 4f));
+            double r = Math.max(0.6, radius - partial * arcanum.boss.logic.BossMath.TIDE_SPEED);
+            double rise = Math.min(1, t / 8), h = (1.25 + 0.5 * Mth.clamp(1 - r / 9, 0, 1)) * rise; // к середине вал сдавлен и выше
+            Vec3 c = place.at(t).subtract(camera.getPosition());
+            TextureAtlasSprite wash = StrikeFx.sprite("sigil/surge_wash"), wall = StrikeFx.sprite("sigil/surge_" + (int) (t / 4) % 2);
+            ring(buf, c, wash, tiles(r), r + 0.05, 0.03, r + 2.6, 0.02, a);
+            // тело — чуть наружу от границы, гребень завивается к середине
+            ring(buf, c, wall, tiles(r), r - 0.45, h, r + 0.3, 0, a);
+        }
+
+        /** Сколько раз рисунок уложен по кругу: круг сжимается, и повторов меньше, иначе гребень сжался бы в зубцы. Делит {@link #COLS} нацело. */
+        private static int tiles(double r) {
+            return r > 11.5 ? 20 : r > 8.5 ? 16 : r > 5.5 ? 10 : r > 4 ? 8 : r > 2.6 ? 5 : 4;
+        }
+
+        /** Пояс по кругу: верх рисунка — на радиусе r0 и высоте y0, низ — на r1 и y1. */
+        private static void ring(VertexConsumer buf, Vec3 c, TextureAtlasSprite s, int tiles, double r0, double y0, double r1, double y1, float alpha) {
+            int per = COLS / tiles;
+            float u0 = s.getU0(), du = s.getU1() - u0;
+            r0 = Math.max(0.05, r0);
+            for (int j = 0; j < COLS; j++) {
+                double a = Mth.TWO_PI * j / COLS, b = Mth.TWO_PI * (j + 1) / COLS;
+                Vec3 da = new Vec3(Math.cos(a), 0, Math.sin(a)), db = new Vec3(Math.cos(b), 0, Math.sin(b));
+                Vec3[] q = {c.add(da.scale(r0)).add(0, y0, 0), c.add(da.scale(r1)).add(0, y1, 0), c.add(db.scale(r1)).add(0, y1, 0), c.add(db.scale(r0)).add(0, y0, 0)};
+                float fa = alpha * (float) Mth.clamp((q[0].add(q[2]).scale(0.5).length() - 0.6) / 1.2, 0, 1); // вплотную к глазам тает
+                if (fa < 0.02f) continue;
+                float ua = u0 + du * (j % per) / per, ub = u0 + du * (j % per + 1) / per;
+                float[] uu = {ua, ua, ub, ub}, vv = {s.getV0(), s.getV1(), s.getV1(), s.getV0()};
+                for (int pass = 0; pass < 2; pass++) for (int i = 0; i < 4; i++) {
+                    int k = pass == 0 ? i : 3 - i;
+                    vertex(buf, q[k], uu[k], vv[k], 1f, 1f, 1f, fa);
+                }
+            }
+        }
+    }
+
     // ---------- серп ветра ----------
 
     /** Серп Клинков ветра: летит вровень с серпом сервера ({@link arcanum.staff.BattleSigils#BLADE_SPEED}), у стены рвётся. */
@@ -648,7 +717,7 @@ final class SigilShapes {
                 nn = nn.lengthSqr() < 1e-9 ? Vec3.ZERO : nn.normalize();
                 q[i] = nn.scale(nn.dot(up.scale(0.6).add(dir)) < 0 ? -w : w); // кромка — вперёд и вверх
             }
-            TextureAtlasSprite s = StrikeFx.sprite(glow ? StrikeFx.SOFT : "sigil/blade_" + (after > 0f ? 1 : 0));
+            TextureAtlasSprite s = StrikeFx.sprite(glow ? StrikeFx.HALO : "sigil/blade_" + (after > 0f ? 1 : 0));
             float u0 = s.getU0(), du = s.getU1() - u0, v0 = s.getV0(), v1 = s.getV1();
             for (int i = 0; i < n; i++) {
                 if (glow) {

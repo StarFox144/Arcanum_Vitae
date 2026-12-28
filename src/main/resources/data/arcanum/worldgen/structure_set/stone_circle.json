@@ -9,6 +9,10 @@
     "type": "minecraft:random_spread",
     "spacing": 36,
     "separation": 14,
-    "salt": 17031702
+    "salt": 17031702,
+    "exclusion_zone": {
+      "other_set": "arcanum:mage_towers",
+      "chunk_count": 3
+    }
   }
 }

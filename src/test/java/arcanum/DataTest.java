@@ -106,6 +106,27 @@ class DataTest {
             assertTrue(Files.exists(DATA.resolve("loot_table/chests/underside_" + loot + ".json")), loot);
     }
 
+    /** П. 4.149: большие места обычного мира не встают вплотную, а запреты не ходят по кругу (игра проверяет их рекурсией). */
+    @Test
+    void bigPlacesKeepTheirDistance() throws IOException {
+        Map<String, String> avoids = new HashMap<>();
+        try (Stream<Path> files = Files.list(DATA.resolve("worldgen/structure_set"))) {
+            for (Path p : files.toList()) {
+                JsonObject zone = json(p).getAsJsonObject("placement").getAsJsonObject("exclusion_zone");
+                if (zone == null) continue;
+                String other = zone.get("other_set").getAsString().substring("arcanum:".length());
+                assertTrue(Files.exists(DATA.resolve("worldgen/structure_set/" + other + ".json")), p + ": нет набора " + other);
+                avoids.put(p.getFileName().toString().replace(".json", ""), other);
+            }
+        }
+        for (String set : List.of("great_hives", "mad_mage_crypt", "threshold", "hermit_hut", "stone_circle", "broken_gate"))
+            assertTrue(avoids.containsKey(set), set + ": может встать вплотную к другому месту");
+        for (String set : avoids.keySet()) {
+            int steps = 0;
+            for (String at = set; at != null; at = avoids.get(at)) assertTrue(++steps <= avoids.size() + 1, set + ": запреты по кругу");
+        }
+    }
+
     private static void collectStrings(JsonElement el, List<String> out) {
         if (el == null) return;
         if (el.isJsonPrimitive()) out.add(el.getAsString());

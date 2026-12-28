@@ -1,4 +1,18 @@
 {
-  "structures": [ { "structure": "arcanum:threshold", "weight": 1 } ],
-  "placement": { "type": "minecraft:random_spread", "spacing": 40, "separation": 16, "salt": 1720937 }
+  "structures": [
+    {
+      "structure": "arcanum:threshold",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "spacing": 40,
+    "separation": 16,
+    "salt": 1720937,
+    "exclusion_zone": {
+      "other_set": "arcanum:mad_mage_crypt",
+      "chunk_count": 3
+    }
+  }
 }

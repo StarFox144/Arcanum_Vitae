@@ -2,6 +2,7 @@ package arcanum.client;
 
 import arcanum.core.Fx;
 import arcanum.core.Reg;
+import arcanum.core.WeaponStyle;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.util.Mth;
@@ -704,20 +705,23 @@ final class SpellFx {
         if (r.nextInt(2) == 0) level.addParticle(ParticleTypes.SPORE_BLOSSOM_AIR, at.x, at.y + 0.4, at.z, 0, 0, 0);
     }
 
-    /** п. 4.96: вал прилива — стенка студня по кольцу: кольца у пола и на высоте, огоньки в толще, брызги и пена к середине. */
+    private static SigilShapes.Surge surge;
+
+    /** Вал прилива (п. 4.96, 4.149): сплошная стенка студня идёт к середине, с гребня летят капли, в толще мерцают огоньки. */
     static void tide(ClientLevel level, Vec3 at, Vec3 dir, int c, RandomSource r) {
         double rad = Math.max(0.6, dir.x);
-        spawn(level, Reg.RING_FX.get(), c, at.add(0, 0.08, 0), new Vec3(rad, 0, 0));
-        spawn(level, Reg.RING_FX.get(), lighter(c), at.add(0, 0.55, 0), new Vec3(rad - 0.15, 0, 0));
-        int n = (int) Math.max(14, Math.round(rad * 5));
+        if (surge == null || !surge.sync(level, at, rad)) {
+            surge = new SigilShapes.Surge(level, at, rad);
+            net.minecraft.client.Minecraft.getInstance().particleEngine.add(surge);
+        }
+        int n = (int) Math.max(8, Math.round(rad * 2.4));
         for (int i = 0; i < n; i++) {
             double a = Mth.TWO_PI * i / n + r.nextDouble() * 0.2;
             Vec3 out = new Vec3(Math.cos(a), 0, Math.sin(a));
             Vec3 p = at.add(out.scale(rad + (r.nextDouble() - 0.5) * 0.5));
             spawn(level, Reg.GLOW_FX.get(), i % 4 == 0 ? 0xFFFFFF : i % 2 == 0 ? lighter(c) : c, p.add(0, 0.15 + r.nextDouble() * 0.75, 0),
                     out.scale(-0.06).add(0, 0.02, 0), 1.3f);
-            if (i % 2 == 0) level.addParticle(ParticleTypes.ITEM_SLIME, p.x, at.y + 0.6 + r.nextDouble() * 0.5, p.z, -out.x * 0.18, 0.2 + r.nextDouble() * 0.15, -out.z * 0.18);
-            if (i % 5 == 0) spawn(level, Reg.PUFF_FX.get(), 0xD8F0C0, p.add(0, 0.9, 0), out.scale(-0.05).add(0, 0.02, 0), 0.9f);
+            if (i % 2 == 0) StrikeFx.chip(level, WeaponStyle.JELLY, p.add(0, 1.1, 0), new Vec3(-out.x * 0.2, 0.16 + r.nextDouble() * 0.16, -out.z * 0.2), 1.7f);
         }
     }
 

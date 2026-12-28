@@ -479,8 +479,8 @@ public class MistHeron extends WildAnimal implements BossAnims.Posed, Familiar {
         giftTo = null;
         if (p == null || p.distanceToSqr(this) > 64) return;
         float longer = isBonded() ? 1.5f + 0.375f * (bond.level() - 1) : 1;
-        p.addEffect(new MobEffectInstance(MobEffects.WATER_BREATHING, (int) (BREATH_TICKS * longer), 0), this);
-        p.addEffect(new MobEffectInstance(MobEffects.DOLPHINS_GRACE, (int) (GRACE_TICKS * longer), 0), this);
+        p.addEffect(Fx.hex(MobEffects.WATER_BREATHING, (int) (BREATH_TICKS * longer), 0), this);
+        p.addEffect(Fx.hex(MobEffects.DOLPHINS_GRACE, (int) (GRACE_TICKS * longer), 0), this);
         if (!isBonded()) spawnAtLocation(new ItemStack(Items.FEATHER), 0.6f);
         playVoice("bless", 1.2f);
         if (level() instanceof ServerLevel server) {

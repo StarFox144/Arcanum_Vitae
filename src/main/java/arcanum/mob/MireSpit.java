@@ -5,7 +5,6 @@ import arcanum.core.Reg;
 import net.minecraft.core.particles.ItemParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -61,7 +60,7 @@ public class MireSpit extends ThrowableItemProjectile {
     protected void onHitEntity(EntityHitResult result) {
         super.onHitEntity(result);
         if (result.getEntity() instanceof LivingEntity e && e.hurt(damageSources().mobProjectile(this, getOwner() instanceof LivingEntity o ? o : null), DAMAGE))
-            e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, SLOW_TICKS, 2));
+            e.addEffect(Fx.hex(MobEffects.MOVEMENT_SLOWDOWN, SLOW_TICKS, 2));
     }
 
     @Override
@@ -70,7 +69,7 @@ public class MireSpit extends ThrowableItemProjectile {
         if (!(level() instanceof ServerLevel level)) return;
         for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(position(), position()).inflate(SPLASH),
                 e -> !(e instanceof MireLurker) && e.isAlive()))
-            e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, SLOW_TICKS / 2, 0));
+            e.addEffect(Fx.hex(MobEffects.MOVEMENT_SLOWDOWN, SLOW_TICKS / 2, 0));
         Fx.send(level, Fx.Kind.SPLASH, position(), MireLurker.SLIME, 0.7f);
         level.playSound(null, getX(), getY(), getZ(), Reg.sfx("entity.mire_lurker.splat"), getSoundSource(), 1f, 0.9f + random.nextFloat() * 0.2f);
         discard();
