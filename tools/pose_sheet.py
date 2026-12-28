@@ -17,6 +17,7 @@ EASE = {"linear": lambda t: t, "easeInOutSine": lambda t: 0.5 - 0.5 * math.cos(m
         "easeOutQuad": lambda t: 1 - (1 - t) ** 2, "easeInOutQuad": lambda t: 2 * t * t if t < 0.5 else 1 - (2 - 2 * t) ** 2 / 2,
         "easeInCubic": lambda t: t ** 3, "easeOutCubic": lambda t: 1 - (1 - t) ** 3, "easeInSine": lambda t: 1 - math.cos(t * math.pi / 2),
         "easeOutSine": lambda t: math.sin(t * math.pi / 2), "easeOutBack": lambda t: 1 + 2.70158 * (t - 1) ** 3 + 1.70158 * (t - 1) ** 2,
+        "easeInOutBack": lambda t: ((2 * t) ** 2 * (3.59491 * 2 * t - 2.59491)) / 2 if t < 0.5 else ((2 * t - 2) ** 2 * (3.59491 * (2 * t - 2) + 2.59491) + 2) / 2,
         "easeInOutCubic": lambda t: 4 * t ** 3 if t < 0.5 else 1 - (2 - 2 * t) ** 3 / 2}
 
 

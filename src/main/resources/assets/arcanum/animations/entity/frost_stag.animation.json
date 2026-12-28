@@ -2257,7 +2257,7 @@
       "1.00": {
        "vector": [
         0,
-        -3,
+        5.0,
         0
        ],
        "easing": "easeInQuad"

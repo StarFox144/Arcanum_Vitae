@@ -179,9 +179,9 @@ ENTITIES = {
     "corrupted_beast": ("corrupted_beast", True, ["attack", "pounce", "claw", "run"], ["howl", "sniff", "snarl", "scratch"]),
     "whisperer": ("whisperer", True, ["attack", "rake", "curse", "appear"], ["whisper", "beckon", "twitch"]),
     "tumor": ("tumor", False, ["spawn", "quiver", "lash", "grow_in", "grow"], ["gulp", "peer", "burp"]),
-    "creeping_slime": ("creeping_slime", False, ["hop", "land", "lunge"], ["jiggle", "peek", "burp"]),
+    "creeping_slime": ("creeping_slime", False, ["hop", "land", "lunge"], ["jiggle", "peek", "burp", "gulp"]),
     # существа мира (п. 4.75); «ходьба» летунов — полёт с места на место
-    "ether_moth": ("ether_moth", True, ["dust", "perch_in", "perch"], ["flutter", "loop"]),
+    "ether_moth": ("ether_moth", True, ["dust", "perch_in", "perch"], ["flutter", "loop", "peer"]),
     "shardback": ("shardback", True, ["hide", "charge", "burst"], ["graze", "shake", "peek", "stretch"]),
     "storm_wisp": ("storm_wisp", True, ["charge", "zap", "nova"], ["rumble", "swirl", "fizz"]),
     "grove_keeper": ("grove_keeper", True, ["slam", "snare", "swipe", "run"], ["root", "tend", "listen", "bask"]),
@@ -194,14 +194,14 @@ ENTITIES = {
     "mire_lurker": ("mire_lurker", True, ["tongue", "bite", "spit", "emerge", "submerged_in", "submerged"], ["croak", "blink"]),
     # п. 4.102: звери дальних земель; позы — скарабей спит, цапля летит
     "honey_bruin": ("honey_bruin", True, ["roar", "swipe", "throw", "raid", "feast", "run"], ["scratch", "sniff", "rub"]),
-    "sun_scarab": ("sun_scarab", True, ["flare", "ram", "jab", "sleep_in", "sleep"], ["polish", "wiggle"]),
+    "sun_scarab": ("sun_scarab", True, ["flare", "ram", "jab", "sleep_in", "sleep"], ["polish", "wiggle", "balance"]),
     "frost_stag": ("frost_stag", True, ["breath", "ram", "toss", "charge", "rest_in", "rest", "run"], ["bugle", "paw", "shake", "graze"]),
-    "mist_heron": ("mist_heron", True, ["fish", "bow", "fly_in", "fly", "rest_in", "rest", "run"], ["preen", "stretch", "dance"]),
+    "mist_heron": ("mist_heron", True, ["fish", "bow", "fly_in", "fly", "rest_in", "rest", "run"], ["preen", "stretch", "dance", "clack", "ruffle"]),
     "moon_lynx": ("moon_lynx", True, ["swipe", "maul", "pounce", "hiss", "sit_in", "sit", "run"], ["groom", "stalk", "stretch", "knead"]),
     # п. 4.123: странник — разговоры, торг, вихрь ухода и прихода
     "wandering_arcanist": ("wandering_arcanist", True, ["greet", "talk", "yes", "no", "present", "vanish", "arrive"],
                            ["beard", "stargaze", "shrug_pack", "tap"]),
-    "living_tome": ("living_tome", True, ["bite", "ink", "wake", "shut_in", "shut"], ["riffle", "shake"]),
+    "living_tome": ("living_tome", True, ["bite", "ink", "wake", "shut_in", "shut"], ["riffle", "shake", "yawn"]),
     "path_gate": ("path_gate", False, [], []),
     # п. 4.132: большие машины — кости двигает MachineRenderer
     "rune_millstones": ("rune_millstones", False, [], []),
@@ -2250,8 +2250,9 @@ def _quad_walk(L, legs, swing, bend, a=None):
     return a
 
 
-def _death_tip(a, body="body", legs=("leg_f", "leg_b")):
-    b = {"root": {"rotation": rot({0: (0, 0, 0), 1.0: (0, 0, 84)}, "easeInQuad"), "position": pos({0: (0, 0, 0), 1.0: (0, 3, 0)}, "easeInQuad")}}
+def _death_tip(a, lift, legs=("leg_f", "leg_b")):
+    """Заваливается на бок; lift — половина ширины тела: вокруг неё туша ложится на землю."""
+    b = {"root": {"rotation": rot({0: (0, 0, 0), 1.0: (0, 0, 84)}, "easeInQuad"), "position": pos({0: (0, 0, 0), 1.0: (0, -lift, 0)}, "easeInQuad")}}
     for leg in legs:
         both({0: (0, 0, 0), 1.0: (-18, 0, 8)}, leg, b)
     a["death"] = anim(1.0, b, "hold_on_last_frame")
@@ -2322,13 +2323,13 @@ def bruin_anims():
         "jaw": {"rotation": lin(osc(1.8, (4, 0, 0), base=(2, 0, 0), cycles=4))}})
     a["hurt"] = anim(0.35, {"body": {"rotation": rot({0: (0, 0, 0), 0.1: (-6, 0, 5), 0.35: (0, 0, 0)})},
                             "neck": {"rotation": rot({0: (0, 0, 0), 0.1: (-14, 0, 0), 0.35: (0, 0, 0)})}})
-    _death_tip(a)
+    _death_tip(a, 9.2)
     return a
 
 
 def scarab_anims():
     """Солнечный скарабей: усики шевелятся всегда; шаг тройками ног, шар катится (оборот за два шага); раскрывает
-    надкрылья и крылья со вспышкой; рывок рогом; тычок рогом; спит, подобрав ноги; чистит рог; вздрагивает надкрыльями."""
+    надкрылья и крылья со вспышкой; рывок рогом; тычок рогом; чистит рог; вздрагивает надкрыльями. Сон и гибель — в plus_dung."""
     a = {"ambient": anim(2.5, {"antenna_r": {"rotation": lin(osc(2.5, (8, 10, 0)))}, "antenna_l": {"rotation": lin(osc(2.5, (8, -10, 0), phase=0.3))}}, True)}
     a["idle"] = anim(3.0, {"body": {"position": pos(osc(3.0, (0, 0.12, 0)), "linear")}, "neck": {"rotation": lin(osc(3.0, (2, 6, 0)))}}, True)
     L = 1.6
@@ -2358,19 +2359,6 @@ def scarab_anims():
     a["ram"] = anim(1.5, r)
     a["jab"] = anim(0.5, {"neck": {"rotation": rot({0: (0, 0, 0), 0.12: (18, 0, 0), 0.25: (-30, 0, 0), 0.5: (0, 0, 0)})},
                           "body": {"rotation": rot({0: (0, 0, 0), 0.25: (-6, 0, 0), 0.5: (0, 0, 0)})}})
-    # сон: ноги подобраны, тело осело, голова к шару, усики назад
-    sl = {"body": {"position": pos({0: (0, 0, 0), 0.8: (0, -2.4, 0)})}, "neck": {"rotation": rot({0: (0, 0, 0), 0.8: (14, 0, 0)})}}
-    for name in ("leg_f", "leg_m", "leg_b"):
-        both({0: (0, 0, 0), 0.8: (0, 0, 40)}, name, sl)
-        both({0: (0, 0, 0), 0.8: (0, 0, -60)}, name + "_tip", sl)
-    both({0: (0, 0, 0), 0.8: (30, 30, 0)}, "antenna", sl)
-    a["sleep_in"] = anim(0.8, sl)
-    sl2 = {"body": {"position": pos(osc(3.0, (0, 0.15, 0), base=(0, -2.4, 0)), "linear")}, "neck": {"rotation": rot({0: (14, 0, 0), 3.0: (14, 0, 0)})}}
-    for name in ("leg_f", "leg_m", "leg_b"):
-        both({0: (0, 0, 40), 3.0: (0, 0, 40)}, name, sl2)
-        both({0: (0, 0, -60), 3.0: (0, 0, -60)}, name + "_tip", sl2)
-    both({0: (30, 30, 0), 3.0: (30, 30, 0)}, "antenna", sl2)
-    a["sleep"] = anim(3.0, sl2, True)
     po = {"neck": {"rotation": rot({0: (0, 0, 0), 0.3: (16, 0, 0), 1.7: (16, 0, 0), 2.0: (0, 0, 0)})}}
     both({0: (0, 0, 0), 0.3: (0, -40, -30), 0.5: (0, -55, -20), 0.7: (0, -40, -30), 0.9: (0, -55, -20), 1.1: (0, -40, -30), 1.3: (0, -55, -20),
           1.7: (0, -40, -30), 2.0: (0, 0, 0)}, "leg_f", po)
@@ -2379,10 +2367,6 @@ def scarab_anims():
     both({0: (0, 0, 0), 0.2: (0, -6, 16), 0.4: (0, 0, 0), 0.6: (0, -6, 16), 0.8: (0, 0, 0), 1.2: (0, 0, 0)}, "elytron", wg)
     a["wiggle"] = anim(1.2, wg)
     a["hurt"] = anim(0.3, {"body": {"rotation": rot({0: (0, 0, 0), 0.1: (-8, 0, 6), 0.3: (0, 0, 0)})}})
-    b = {"root": {"rotation": rot({0: (0, 0, 0), 1.0: (0, 0, 180)}, "easeInQuad"), "position": pos({0: (0, 0, 0), 1.0: (0, 9, 0)}, "easeInQuad")}}
-    for name in ("leg_f", "leg_m", "leg_b"):
-        both({0: (0, 0, 0), 0.5: (0, 20, 30), 0.7: (0, -10, 20), 1.0: (0, 10, 40)}, name, b)
-    a["death"] = anim(1.0, b, "hold_on_last_frame")
     return a
 
 
@@ -2423,7 +2407,7 @@ def stag_anims():
                           "neck": {"rotation": rot({0: (0, 0, 0), 0.4: (24, 0, 0), 1.2: (24, 0, 0), 1.6: (0, 0, 0)})}})
     a["hurt"] = anim(0.3, {"body": {"rotation": rot({0: (0, 0, 0), 0.1: (-5, 0, 5), 0.3: (0, 0, 0)})},
                            "neck": {"rotation": rot({0: (0, 0, 0), 0.1: (-16, 0, 0), 0.3: (0, 0, 0)})}})
-    _death_tip(a)
+    _death_tip(a, 5.0)
     return a
 
 
@@ -2480,7 +2464,7 @@ def heron_anims():
     a["stretch"] = anim(2.0, st)
     a["hurt"] = anim(0.3, {"body": {"rotation": rot({0: (0, 0, 0), 0.1: (-6, 0, 6), 0.3: (0, 0, 0)})},
                            "neck1": {"rotation": rot({0: (0, 0, 0), 0.1: (-18, 0, 0), 0.3: (0, 0, 0)})}})
-    b = {"root": {"rotation": rot({0: (0, 0, 0), 1.0: (0, 0, 86)}, "easeInQuad"), "position": pos({0: (0, 0, 0), 1.0: (0, 2, 0)}, "easeInQuad")},
+    b = {"root": {"rotation": rot({0: (0, 0, 0), 1.0: (0, 0, 86)}, "easeInQuad"), "position": pos({0: (0, 0, 0), 1.0: (0, -3.9, 0)}, "easeInQuad")},
          "neck1": {"rotation": rot({0: (0, 0, 0), 1.0: (40, 0, 20)})}}
     a["death"] = anim(1.0, b, "hold_on_last_frame")
     return a
@@ -2533,7 +2517,7 @@ def lynx_anims():
     a["stalk"] = anim(2.4, sk)
     a["hurt"] = anim(0.3, {"body": {"rotation": rot({0: (0, 0, 0), 0.1: (-8, 0, 6), 0.3: (0, 0, 0)})},
                            "neck": {"rotation": rot({0: (0, 0, 0), 0.1: (-16, 0, 0), 0.3: (0, 0, 0)})}})
-    _death_tip(a)
+    _death_tip(a, 4.5)
     return a
 
 
@@ -2611,7 +2595,7 @@ SLIME_LOBES = ((35, 0.0), (105, 0.35), (170, 0.7), (238, 0.15), (300, 0.55))  # 
 
 def slime_ambient():
     L = 6.0
-    b = {"debris": {"rotation": lin({0: (0, 0, 0), L: (0, 360, 0)}), "position": pos(osc(L, (0, 0.6, 0), cycles=2), "linear")},
+    b = {"debris": {"rotation": lin(osc(L, (0, 34, 0))), "position": pos(osc(L, (0, 0.6, 0), cycles=2), "linear")},
          "core": {"rotation": lin({0: (0, 0, 0), L: (0, -360, 0)})}}
     for i, (deg, ph) in enumerate(SLIME_LOBES):
         c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
@@ -3746,6 +3730,148 @@ def plus_djinn(a):
 # ---------- конец п. 4.154
 
 
+# ---------- п. 4.158: движения новых костей слизи, мотылька, скарабея, цапли и тома
+def plus_blob(a):
+    """Слизь: завиток на макушке отстаёт от тела, пасть (кость mouth) закрыта всегда, кроме броска, отрыжки и испуга —
+    тогда прячется улыбка; лист и монета в студне кружатся; причуда gulp — ловит ртом невидимую мошку."""
+    Z = 0.01
+
+    def maw(name, *fr):
+        """fr: (t, ширина, высота) — раскрытие пасти; улыбка видна, пока пасть закрыта."""
+        L = a[name]["animation_length"]
+        fr = [(0, Z, Z), *fr] + ([(L, Z, Z)] if fr[-1][0] < L else [])
+        m = {t: (max(w, Z), max(h, Z), 1.0) for t, w, h in fr}
+        layer(a, name, {"mouth": {"scale": scl(m)}, "smile": {"scale": scl({t: (1, 1, 1) if v[0] <= Z else (Z, Z, Z) for t, v in m.items()}, "easeInCubic")}})
+    tip = lambda name, *fr: layer(a, name, {"tip": {"rotation": rot(seq((0, 0, 0, 0), *fr, (a[name]["animation_length"], 0, 0, 0)))}})
+    layer(a, "ambient", {"mouth": {"scale": scl({0: (Z, Z, Z), 6.0: (Z, Z, Z)})}, "tip": {"rotation": lin(osc(6.0, (7, 0, 9), cycles=3))},
+                         "deb_3": {"rotation": lin(osc(6.0, (20, 30, 16), cycles=2))}, "deb_4": {"rotation": lin({0: (0, 0, 0), 6.0: (0, 360, 0)})}})
+    tip("hop", (0.12, -34, 0, 0), (0.4, -12, 0, 0), (0.6, 24, 0, 0), (0.75, -9, 0, 0))
+    tip("land", (0.1, 42, 0, 8), (0.26, -24, 0, -6), (0.44, 15, 0, 4), (0.64, -7, 0, -2))
+    tip("lunge", (0.1, -30, 0, 0), (0.24, 40, 0, 0), (0.45, -16, 0, 0), (0.62, 6, 0, 0))
+    tip("hurt", (0.1, 26, 0, -20), (0.22, -14, 0, 10))
+    tip("burp", (0.7, 14, 0, 0), (1.0, 22, 0, 0), (1.14, -46, 0, 0), (1.34, 20, 0, 0), (1.6, -6, 0, 0))
+    layer(a, "peek", {"tip": {"rotation": rot(seq((0, 0, 0, 0), (0.65, -26, 0, 0), (0.95, -20, 0, -26), (1.15, -20, 0, -26), (1.45, -20, 0, 26), (1.65, -20, 0, 26), (2.05, 28, 0, 0), (2.3, -10, 0, 0), (2.6, 0, 0, 0))),
+                              "scale": scl(seq((0, 1, 1, 1), (0.65, 0.85, 1.5, 0.85), (1.75, 0.85, 1.5, 0.85), (2.05, 1.1, 0.8, 1.1), (2.6, 1, 1, 1)))}})
+    maw("hop", (0.05, 0, 0), (0.14, 0.55, 0.62), (0.45, 0.5, 0.55), (0.6, 0, 0))
+    maw("lunge", (0.03, 0, 0), (0.1, 0.9, 0.8), (0.24, 1.25, 1.45), (0.42, 1.1, 1.0), (0.56, 0, 0))
+    maw("burp", (0.98, 0, 0), (1.1, 0.95, 1.2), (1.3, 1.05, 0.95), (1.52, 0, 0))
+    maw("hurt", (0.02, 0, 0), (0.08, 0.7, 0.75), (0.24, 0.6, 0.6), (0.33, 0, 0))
+    maw("death", (0.05, 0, 0), (0.2, 0.9, 1.1), (0.55, 0.9, 1.0), (1.0, 0.8, 0.9))
+    # купол ниже прежнего: ядро при отрыжке не должно пробивать макушку, а лицо в броске — уходить в землю
+    layer(a, "burp", {"core": {"position": pos(seq((0, 0, 0, 0), (1.0, 0, 0.9, 0), (1.14, 0, -0.9, 0), (1.45, 0, 0.3, 0), (1.9, 0, 0, 0))), "scale": scl(seq((0, 1, 1, 1), (1.0, 0.85, 0.85, 0.85), (1.14, 1.08, 1.08, 1.08), (1.9, 1, 1, 1)))}})
+    layer(a, "lunge", {"jelly": {"rotation": rot(seq((0, 0, 0, 0), (0.1, -14, 0, 0), (0.24, 15, 0, 0), (0.45, 8, 0, 0), (0.8, 0, 0, 0))),
+                                 "position": pos(seq((0, 0, 0, 0), (0.1, 0, 0, 1.0), (0.24, 0, -1.6, -2.2), (0.45, 0, -0.5, -1.2), (0.8, 0, 0, 0)))}})
+    b = _splash({}, 1.62, 1.86, 2.2, out=0.8)
+    b["jelly"] = {"rotation": rot(seq((0, 0, 0, 0), (0.35, -13, 0, 0), (0.6, -15, 0, 7), (0.85, -15, 0, -6), (1.02, -17, 0, 0), (1.14, 9, 0, 0), (1.4, 2, 0, 0), (2.2, 0, 0, 0))),
+                  "scale": scl(seq((0, 1, 1, 1), (0.35, 0.94, 1.12, 0.94), (1.02, 0.9, 1.2, 0.9), (1.14, 1.1, 0.88, 1.1), (1.34, 1.06, 0.92, 1.08), (1.6, 0.92, 1.14, 0.92), (1.72, 1.1, 0.9, 1.1), (1.95, 0.98, 1.02, 0.98), (2.2, 1, 1, 1)))}
+    b["core"] = {"position": pos(seq((0, 0, 0, 0), (1.02, 0, -1.4, 0), (1.14, 0, 0.6, 0), (1.45, 0, 0.8, 0), (1.62, 0, -1.8, 0), (1.8, 0, 0.5, 0), (2.2, 0, 0, 0)))}
+    b["debris"] = {"position": pos(seq((0, 0, 0, 0), (1.14, 0, 0, 0), (1.62, 0, -1.6, 0), (1.85, 0, 1.0, 0), (2.2, 0, 0, 0)))}
+    a["gulp"] = anim(2.2, b)
+    tip("gulp", (0.35, -20, 0, 0), (0.6, -16, 0, 16), (0.85, -16, 0, -14), (1.14, 40, 0, 0), (1.4, -14, 0, 0), (1.62, 12, 0, 0), (1.9, -4, 0, 0))
+    maw("gulp", (0.4, 0, 0), (0.6, 0.6, 0.7), (0.9, 0.65, 0.75), (1.02, 1.1, 1.35), (1.12, 0, 0))
+    return a
+
+
+def plus_flit(a):
+    """Мотылёк: причуда peer — завис столбиком, усики веером, голова поворачивается за светом, брюшко балансирует."""
+    L = 2.4
+    b = {"torso": {"rotation": rot(seq((0, 0, 0, 0), (0.4, -30, 0, 0), (0.9, -30, 14, 0), (1.5, -30, -14, 0), (2.0, -26, 0, 0), (L, 0, 0, 0))), "position": pos(osc(L, (0, 0.7, 0), cycles=5), "linear")},
+         "neck": {"rotation": rot(seq((0, 0, 0, 0), (0.4, 20, 0, 0), (0.85, 20, 26, 8), (1.15, 24, 26, 8), (1.5, 20, -26, -8), (1.8, 24, -26, -8), (L, 0, 0, 0)))},
+         "abdomen": {"rotation": rot(seq((0, 0, 0, 0), (0.4, 22, 0, 0), (0.9, 24, -12, 0), (1.5, 24, 12, 0), (L, 0, 0, 0)))}}
+    both(osc(L, (10, 4, 30), base=(0, 0, 18), cycles=7), "wing", b, fn=lin)
+    both(osc(L, (0, 0, 24), base=(0, 0, 12), cycles=7, phase=-0.1), "hindwing", b, fn=lin)
+    both(seq((0, 0, 0, 0), (0.4, 22, 0, -26), (0.9, 30, 0, -34), (1.5, 24, 0, -28), (L, 0, 0, 0)), "antenna", b)
+    a["peer"] = anim(L, b)
+    layer(a, "dust", {f"antenna_{s}": {"rotation": rot(hold(0.25, 1.3, 1.6, 26, 0, -24 * m))} for s, m in (("r", 1), ("l", -1))})
+    layer(a, "hurt", {f"antenna_{s}": {"rotation": rot(seq((0, 0, 0, 0), (0.1, 40, 0, 12 * m), (0.35, 0, 0, 0)))} for s, m in (("r", 1), ("l", -1))})
+    return a
+
+
+def plus_dung(a):
+    """Скарабей: спит, лёжа брюхом на земле (прежде всплывал: знак высоты был обратный); гибнет — опрокидывается на
+    спину, шар откатывается; причуда balance — встаёт передними лапами на шар и качается на нём."""
+    LEGS = ("leg_f", "leg_m", "leg_b")
+    tuck, tip = (0, 0, 40), (0, 0, -84)
+    sl = {"body": {"position": pos({0: (0, 0, 0), 0.8: (0, 2.3, 0)}), "rotation": rot({0: (0, 0, 0), 0.8: (3, 0, 0)})}, "neck": {"rotation": rot({0: (0, 0, 0), 0.8: (12, 0, 0)})}}
+    lo = {"body": {"position": pos(osc(3.0, (0, 0.13, 0), base=(0, 2.3, 0)), "linear"), "rotation": rot({0: (3, 0, 0), 3.0: (3, 0, 0)})}, "neck": {"rotation": rot({0: (12, 0, 0), 1.5: (14, 0, 0), 3.0: (12, 0, 0)})}}
+    for name in LEGS:
+        for part, v in ((name, tuck), (name + "_tip", tip)):
+            both({0: (0, 0, 0), 0.8: v}, part, sl)
+            both({0: v, 3.0: v}, part, lo)
+    both({0: (0, 0, 0), 0.8: (30, 30, 0)}, "antenna", sl)
+    both(seq((0, 30, 30, 0), (1.9, 30, 30, 0), (2.0, 20, 22, 0), (2.15, 32, 32, 0), (3.0, 30, 30, 0)), "antenna", lo)
+    both(osc(3.0, (0, -1.5, 2.2), base=(0, -1.5, 2.2)), "elytron", lo, fn=lin)
+    a["sleep_in"], a["sleep"] = anim(0.8, sl), anim(3.0, lo, True)
+    # гибель: приподнялся, опрокинулся на спину, лапы дёргаются и поджимаются
+    b = {"body": {"rotation": rot(seq((0, 0, 0, 0), (0.15, -16, 0, 12), (0.5, 0, 0, 150), (0.6, 0, 0, 192), (0.72, 0, 0, 172), (0.85, 0, 0, 180), (1.0, 0, 0, 180))),
+                  "position": pos(seq((0, 0, 0, 0), (0.15, 0, -1.5, 0), (0.35, 0, -4.5, 0), (0.55, 0, 1.4, 0), (1.0, 0, 1.4, 0)))},
+         "ball": {"rotation": lin({0: (0, 0, 0), 0.2: (0, 0, 0), 1.0: (-150, 0, 0)}), "position": pos(seq((0, 0, 0, 0), (0.2, 0, 0, 0), (1.0, 0, 0, -9)), "easeOutQuad")}}
+    for i, name in enumerate(LEGS):
+        both(seq((0, 0, 0, 0), (0.5, 0, 10, 24), (0.62 + 0.04 * i, 0, -12, -12), (0.78, 0, 8, 30), (1.0, 0, 0, 44)), name, b)
+        both(seq((0, 0, 0, 0), (0.5, 0, 0, 20), (0.7 + 0.04 * i, 0, 0, -30), (1.0, 0, 0, -70)), name + "_tip", b)
+    both(seq((0, 0, 0, 0), (0.45, 0, -8, 16), (0.8, 0, -3, 6), (1.0, 0, -4, 8)), "elytron", b)
+    a["death"] = anim(1.0, b, "hold_on_last_frame")
+    # на шаре: влез передними лапами, шар ходит под ним туда-сюда, задние переступают
+    L = 3.2
+    sway = seq((0, 0, 0, 0), (0.5, 0, 0, 0), (0.95, 0, 0, -1.6), (1.45, 0, 0, 1.4), (1.95, 0, 0, -1.6), (2.4, 0, 0, 0.8), (2.75, 0, 0, 0), (L, 0, 0, 0))
+    b = {"ball": {"position": pos(sway), "rotation": rot({t: (v[2] * 13, 0, 0) for t, v in sway.items()})},
+         "body": {"position": pos({t: (0, -2.0 if 0.4 < t < 2.6 else 0, v[2] * 0.8 - (2.4 if 0.4 < t < 2.6 else 0)) for t, v in sway.items()}), "rotation": rot(seq((0, 0, 0, 0), (0.5, -19, 0, 0), (0.95, -17, 0, 4), (1.45, -21, 0, -4), (1.95, -17, 0, 4), (2.4, -19, 0, 0), (L, 0, 0, 0)))},
+         "neck": {"rotation": rot(seq((0, 0, 0, 0), (0.5, 14, 0, 0), (0.95, 10, 16, 0), (1.45, 16, -16, 0), (1.95, 10, 12, 0), (2.4, 14, 0, 0), (L, 0, 0, 0)))}}
+    both(seq((0, 0, 0, 0), (0.25, 0, -30, 34), (0.5, 0, -46, 20), (0.95, 0, -52, 14), (1.45, 0, -40, 24), (1.95, 0, -52, 14), (2.4, 0, -46, 20), (L, 0, 0, 0)), "leg_f", b)
+    both(hold(0.5, 2.4, L, 0, 0, 26), "leg_f_tip", b)
+    both(seq((0, 0, 0, 0), (0.5, 0, -12, -20), (0.95, 0, 6, -20), (1.45, 0, -16, -20), (1.95, 0, 6, -20), (2.4, 0, -12, -20), (L, 0, 0, 0)), "leg_m", b)
+    both(seq((0, 0, 0, 0), (0.7, 0, 14, 0), (1.2, 0, -10, 0), (1.7, 0, 14, 0), (2.2, 0, -6, 0), (L, 0, 0, 0)), "leg_b", b)
+    both(seq((0, 0, 0, 0), (1.35, 0, 0, 0), (1.5, 0, -8, 18), (1.62, 0, 0, 3), (1.75, 0, -7, 15), (1.95, 0, 0, 0), (L, 0, 0, 0)), "elytron", b)
+    a["balance"] = anim(L, b)
+    return a
+
+
+def plus_wader(a):
+    """Цапля: нижняя половина клюва (jaw) раскрывается в ударе, перебранке и испуге; в полёте маховые веером отстают от
+    кисти; причуды — clack (щёлкает клювом, закинув голову) и ruffle (встряхивает перо от шеи к хвосту)."""
+    jaw = lambda name, *fr: layer(a, name, {"jaw": {"rotation": rot({0: (0, 0, 0), **{t: (v, 0, 0) for t, v in fr}, a[name]["animation_length"]: (0, 0, 0)})}})
+    jaw("fish", (0.9, 0), (1.04, 24), (1.12, 6), (1.3, 5), (1.6, 14), (1.7, 3), (1.8, 12), (1.9, 0))
+    jaw("hurt", (0.08, 22), (0.2, 12))
+    jaw("dance", (0.35, 20), (0.6, 2), (1.15, 20), (1.4, 2), (1.95, 16), (2.2, 0))
+    jaw("preen", (0.6, 9), (0.75, 1), (0.9, 9), (1.05, 1), (1.2, 9), (1.35, 1), (1.5, 8), (1.65, 0))
+    layer(a, "ambient", {"jaw": {"rotation": rot({0: (0, 0, 0), 3.0: (0, 0, 0)})}})
+    for k in range(7):  # маховые: на взмахе вниз кончик гнётся вверх, на подъёме веер собирается
+        for s, m in (("r", 1), ("l", -1)):
+            layer(a, "fly", {f"prim_{k}_{s}": {"rotation": lin(osc(1.0, (0, m * (1.5 + 0.9 * k), m * (6 + 2.2 * k)), phase=-0.12 - 0.016 * k))}})
+            layer(a, "fly_in", {f"prim_{k}_{s}": {"rotation": rot({0: (0, m * 9 * (k + 1), 0), 0.5: (0, 0, 0)})}})
+    # щёлкает клювом: голова закинута на спину, дробь, рывок вперёд
+    L = 2.2
+    b = {"neck1": {"rotation": rot(seq((0, 0, 0, 0), (0.4, -26, 0, 0), (1.35, -30, 0, 0), (1.65, 16, 0, 0), (L, 0, 0, 0)))}, "neck2": {"rotation": rot(seq((0, 0, 0, 0), (0.45, -40, 0, 0), (1.35, -46, 0, 0), (1.65, 22, 0, 0), (L, 0, 0, 0)))},
+         "skull": {"rotation": rot(seq((0, 0, 0, 0), (0.45, -24, 0, 0), (1.35, -28, 0, 0), (1.65, 8, 0, 0), (L, 0, 0, 0)))}, "crest": {"rotation": rot(hold(0.4, 1.4, L, -30, 0, 0))},
+         "jaw": {"rotation": lin({0: (0, 0, 0), 0.45: (0, 0, 0), **{round(0.5 + 0.075 * i, 3): (19 if i % 2 == 0 else 0, 0, 0) for i in range(12)}, 1.5: (0, 0, 0), L: (0, 0, 0)})},
+         "plumes": {"rotation": rot(hold(0.5, 1.4, L, 10, 0, 0))}}
+    both(hold(0.45, 1.4, L, 0, -6, 12), "folded", b)
+    a["clack"] = anim(L, b)
+    # встряхнулась: перо дыбом, дрожь бежит от шеи к хвосту
+    L = 1.8
+    shake = lambda t0, amp: {0: (0, 0, 0), t0: (0, 0, 0), **{round(t0 + 0.07 * (i + 1), 2): (0, 0, amp * (1 if i % 2 else -1) * (1 - i / 11)) for i in range(9)}, L: (0, 0, 0)}
+    b = {"neck1": {"rotation": lin(shake(0.35, 9))}, "neck2": {"rotation": lin(shake(0.3, 12))}, "skull": {"rotation": lin(shake(0.25, 16))}, "body": {"rotation": lin(shake(0.5, 5)), "position": pos(hold(0.3, 1.2, L, 0, 0.8, 0))},
+         "plumes": {"rotation": lin({t: (-22 if 0.3 < t < 1.4 else 0, 0, v[2] * 2.4) for t, v in shake(0.6, 6).items()})}, "crest": {"rotation": rot(hold(0.3, 1.2, L, -34, 0, 0))}}
+    both(seq((0, 0, 0, 0), (0.4, 0, -4, 26), (0.55, 0, -4, 16), (0.7, 0, -4, 28), (0.85, 0, -4, 17), (1.0, 0, -4, 24), (1.2, 0, 0, 10), (L, 0, 0, 0)), "folded", b)
+    a["ruffle"] = anim(L, b)
+    return a
+
+
+def plus_folio(a):
+    """Том: пять листов вокруг, а не три; причуда yawn — зевает во весь разворот, брови ползут вверх, хлоп — и моргает."""
+    layer(a, "ambient", {f"leaf_{i}": {"rotation": lin(osc(8.0, (24, 14, 18), cycles=2 + i % 2, phase=0.3 * i))} for i in (3, 4)})
+    L, O = 2.6, (0, 0, 0)
+    b = {"torso": {"rotation": rot(seq((0, 0, 0, 0), (0.7, -20, 0, 0), (1.5, -24, 0, 3), (1.72, 12, 0, 0), (2.0, -4, 0, 0), (L, 0, 0, 0))), "position": pos(seq((0, 0, 0, 0), (0.7, 0, -1.6, 1.0), (1.5, 0, -2.0, 1.2), (1.72, 0, 1.2, -1.0), (L, 0, 0, 0)))}}
+    both(seq((0, 0, 0, 0), (0.7, 0, -26, 0), (1.5, 0, -34, 0), (1.72, 0, 44, 0), (1.86, 0, 22, 0), (2.0, 0, 34, 0), (L, 0, 0, 0)), "cover", b)
+    both_pos(seq((0, 0, 0, 0), (0.7, 0, -0.7, 0), (1.5, 0, -0.9, 0), (1.72, 0, 0.3, 0), (L, 0, 0, 0)), "brow", b)
+    a["yawn"] = anim(L, b)
+    a["bite"]["bones"].update({f"brow_{s}": {"position": pos(seq((0, 0, 0, 0), (0.3, 0, -0.6, 0), (0.42, 0, 0.45, 0), (0.6, 0, 0.35, 0), (0.9, 0, 0, 0)))} for s in "rl"})
+    return a
+
+
+# ---------- конец п. 4.158
+
+
 # п. 4.118: гибель, появление и оглушение боссов — большие сцены в tools/boss_stages.py (длины — arcanum.boss.BossStage)
 ANIMS = {"threshold_guardian": lambda: boss_stages.guardian_life(boss_stages.guardian(boss_stages.guardian_moves(guardian_anims()))),
          "threshold_sentinel": lambda: boss_stages.sentinel_life(boss_stages.sentinel(plus_sentinel(sentinel_anims()), SENTINEL_REST), SENTINEL_REST),
@@ -3754,13 +3880,13 @@ ANIMS = {"threshold_guardian": lambda: boss_stages.guardian_life(boss_stages.gua
          "slime_daughter_caustic": lambda: staged_daughter("caustic"), "slime_daughter_mire": lambda: staged_daughter("mire"),
          "slime_daughter_brood": lambda: staged_daughter("brood"), "world_weaver": lambda: boss_stages.weaver(boss_stages.weaver_moves(weaver_anims(), WEAVER_REST), WEAVER_REST),
          "corrupted_beast": lambda: plus_beast(beast_anims()), "whisperer": lambda: plus_whisperer(whisperer_anims()), "tumor": lambda: plus_tumor(tumor_anims()),
-         "creeping_slime": slime_anims_114, "slime_bubble": bubble_anims, "slime_tendril": tendril_anims,
-         "ether_moth": moth_anims_114, "shardback": lambda: plus_druse(plus_shardback(shardback_anims())), "storm_wisp": lambda: plus_djinn(plus_storm_wisp(storm_wisp_anims())),
+         "creeping_slime": lambda: plus_blob(slime_anims_114()), "slime_bubble": bubble_anims, "slime_tendril": tendril_anims,
+         "ether_moth": lambda: plus_flit(moth_anims_114()), "shardback": lambda: plus_druse(plus_shardback(shardback_anims())), "storm_wisp": lambda: plus_djinn(plus_storm_wisp(storm_wisp_anims())),
          "grove_keeper": lambda: plus_keeper(keeper_anims()),
          "void_ray": ray_anims_114, "mossback": lambda: plus_mossback(mossback_anims()), "veil_stalker": lambda: plus_stalker(stalker_anims()), "prism_jelly": lambda: plus_prism(prism_anims()),
-         "ash_revenant": revenant_anims, "mire_lurker": lambda: stride(lurker_anims(), 1.5), "honey_bruin": lambda: plus_bruin(bruin_anims()), "sun_scarab": scarab_anims,
-         "frost_stag": lambda: plus_stag(stag_anims()), "mist_heron": lambda: plus_heron(heron_anims()), "moon_lynx": lambda: plus_lynx(lynx_anims()),
-         "wandering_arcanist": wanderer_anims, "living_tome": tome_anims, "path_gate": gate_anims,
+         "ash_revenant": revenant_anims, "mire_lurker": lambda: stride(lurker_anims(), 1.5), "honey_bruin": lambda: plus_bruin(bruin_anims()), "sun_scarab": lambda: plus_dung(scarab_anims()),
+         "frost_stag": lambda: plus_stag(stag_anims()), "mist_heron": lambda: plus_wader(plus_heron(heron_anims())), "moon_lynx": lambda: plus_lynx(lynx_anims()),
+         "wandering_arcanist": wanderer_anims, "living_tome": lambda: plus_folio(tome_anims()), "path_gate": gate_anims,
          "rune_millstones": gate_anims, "ether_furnace": gate_anims, "assembly_stand": gate_anims, "thread_reel": gate_anims, "ore_caller": gate_anims, "rune_reaper": gate_anims}
 for _m in GOLEM_MATS:   # п. 4.113: семь тел голема, ключи анимаций общие — «animation.golem.*»
     ANIM_PREFIX[f"golem_{_m}"] = "golem"

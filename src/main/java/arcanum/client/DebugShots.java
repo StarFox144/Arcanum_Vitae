@@ -104,6 +104,10 @@ public final class DebugShots {
             if (ticks == 120) finish("bench");
             return;
         }
+        if (SCREEN.equals("beast")) {
+            if (ticks >= 60) DebugBeast.tick(mc, ticks - 60);
+            return;
+        }
         if (SCREEN.equals("motion")) {
             if (ticks >= 60) DebugMotion.tick(mc, ticks - 60);
             return;

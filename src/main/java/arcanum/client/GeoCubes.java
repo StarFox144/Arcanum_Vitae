@@ -47,12 +47,16 @@ final class GeoCubes {
 
     private final Map<GeoBone, Quads> cache = new IdentityHashMap<>();
     private final Mask mask;
-    private final boolean glow;
+    private final boolean glow, shell;
 
-    /** @param glow текстура — слой свечения: пустые грани не нужны; иначе — основная: по ней видно, где модель сквозная */
-    GeoCubes(ResourceLocation texture, boolean glow) {
+    /**
+     * @param glow  текстура — слой свечения: пустые грани не нужны; иначе — основная: по ней видно, где модель сквозная
+     * @param shell у просвечивающих деталей оставить только наружную стенку ({@link #open})
+     */
+    GeoCubes(ResourceLocation texture, boolean glow, boolean shell) {
         this.mask = Mask.read(texture, glow);
         this.glow = glow;
+        this.shell = shell && !glow;
     }
 
     /** Есть ли что рисовать в кости или в её детях. */
@@ -99,6 +103,7 @@ final class GeoCubes {
         byte[] flat = new byte[max];
         byte[] back = new byte[max];
         List<Box> boxes = new ArrayList<>();
+        List<Veil> veils = shell ? veils(bone) : List.of();
         int n = 0;
         for (GeoCube cube : bone.getCubes()) {
             PoseStack pose = new PoseStack();
@@ -126,28 +131,125 @@ final class GeoCubes {
             }
             for (GeoQuad quad : cube.quads()) {
                 if (quad == null || glow && !mask.any(quad)) continue;
-                int v = 0;
-                for (GeoVertex vertex : quad.vertices()) {
-                    Vector4f p = m.transform(new Vector4f(vertex.position(), 1f));
-                    pos[n * 12 + v * 3] = p.x();
-                    pos[n * 12 + v * 3 + 1] = p.y();
-                    pos[n * 12 + v * 3 + 2] = p.z();
-                    uv[n * 8 + v * 2] = vertex.texU();
-                    uv[n * 8 + v * 2 + 1] = vertex.texV();
-                    v++;
-                }
                 Vector3f q = mn.transform(new Vector3f(quad.normal()));
-                normal[n * 3] = q.x();
-                normal[n * 3 + 1] = q.y();
-                normal[n * 3 + 2] = q.z();
-                flat[n] = bits;
-                back[n] = closed;
-                n++;
+                for (float[] part : closed == 2 && shell ? open(quad, cube, veils) : WHOLE) {
+                    if (n == max) {
+                        max = max * 3 / 2 + 8;
+                        pos = Arrays.copyOf(pos, max * 12);
+                        uv = Arrays.copyOf(uv, max * 8);
+                        normal = Arrays.copyOf(normal, max * 3);
+                        flat = Arrays.copyOf(flat, max);
+                        back = Arrays.copyOf(back, max);
+                    }
+                    GeoVertex[] c = quad.vertices();
+                    for (int v = 0; v < 4; v++) {
+                        float s = part[v == 1 || v == 2 ? 2 : 0], t = part[v >= 2 ? 3 : 1];
+                        Vector4f p = m.transform(new Vector4f(at(c, s, t), 1f));
+                        pos[n * 12 + v * 3] = p.x();
+                        pos[n * 12 + v * 3 + 1] = p.y();
+                        pos[n * 12 + v * 3 + 2] = p.z();
+                        uv[n * 8 + v * 2] = mix(c[0].texU(), c[1].texU(), c[2].texU(), c[3].texU(), s, t);
+                        uv[n * 8 + v * 2 + 1] = mix(c[0].texV(), c[1].texV(), c[2].texV(), c[3].texV(), s, t);
+                    }
+                    normal[n * 3] = q.x();
+                    normal[n * 3 + 1] = q.y();
+                    normal[n * 3 + 2] = q.z();
+                    flat[n] = bits;
+                    back[n] = closed;
+                    n++;
+                }
             }
         }
         float[] shade = new float[glow ? 0 : max * 12];
         for (int i = 0; i < shade.length; i++) shade[i] = normal[i / 12 * 3 + i % 3];
         return new Quads(n, pos, uv, normal, shade, flat, back, boxes, below);
+    }
+
+    private static final List<float[]> WHOLE = List.of(new float[]{0f, 0f, 1f, 1f});
+
+    private static float mix(float a, float b, float c, float d, float s, float t) {
+        return (a * (1 - s) + b * s) * (1 - t) + (d * (1 - s) + c * s) * t;
+    }
+
+    /** Точка грани: s — доля пути от угла 0 к углу 1, t — от угла 0 к углу 3. */
+    private static Vector3f at(GeoVertex[] c, float s, float t) {
+        Vector3f a = c[0].position(), b = c[1].position(), e = c[2].position(), d = c[3].position();
+        return new Vector3f(mix(a.x(), b.x(), e.x(), d.x(), s, t), mix(a.y(), b.y(), e.y(), d.y(), s, t), mix(a.z(), b.z(), e.z(), d.z(), s, t));
+    }
+
+    /** Просвечивающий брусок кости: границы и наименьшая непрозрачность его граней. */
+    private record Veil(GeoCube cube, Vector3f lo, Vector3f hi, int alpha) {}
+
+    private List<Veil> veils(GeoBone bone) {
+        List<Veil> all = new ArrayList<>();
+        for (GeoCube cube : bone.getCubes()) {
+            if (cube.rotation().lengthSqr() > 1e-8) continue;
+            Vector3f lo = new Vector3f(Float.MAX_VALUE), hi = new Vector3f(-Float.MAX_VALUE);
+            int alpha = 255;
+            for (GeoQuad quad : cube.quads()) {
+                if (quad == null) continue;
+                alpha = Math.min(alpha, mask.alpha(quad));
+                for (GeoVertex vertex : quad.vertices()) {
+                    lo.min(vertex.position());
+                    hi.max(vertex.position());
+                }
+            }
+            if (alpha < 255) all.add(new Veil(cube, lo, hi, alpha));
+        }
+        return all;
+    }
+
+    /**
+     * Какие куски грани просвечивающего бруска видны снаружи (п. 4.158). Округлый студень сложен из десятков брусков, и сквозь стенку
+     * проступали все их внутренние грани: слизь выглядела стопкой пластин и почти не просвечивала. Закрывают грань только бруски
+     * той же кости и той же прозрачности: ядро внутри студня остаётся видно.
+     *
+     * @return куски в долях сторон грани: s0, t0, s1, t1
+     */
+    private static List<float[]> open(GeoQuad quad, GeoCube own, List<Veil> veils) {
+        Veil self = null;
+        for (Veil v : veils) if (v.cube == own) self = v;
+        if (self == null) return WHOLE;
+        GeoVertex[] c = quad.vertices();
+        Vector3f a = c[0].position(), b = c[1].position(), d = c[3].position(), n = quad.normal();
+        int k = Math.abs(n.x()) > 0.5f ? 0 : Math.abs(n.y()) > 0.5f ? 1 : 2, i = (k + 1) % 3, j = (k + 2) % 3;
+        if (Math.abs(b.get(i) - a.get(i)) < Math.abs(b.get(j) - a.get(j))) {
+            int swap = i;
+            i = j;
+            j = swap;
+        }
+        float ls = b.get(i) - a.get(i), lt = d.get(j) - a.get(j), plane = a.get(k);
+        if (Math.abs(ls) < 1e-5f || Math.abs(lt) < 1e-5f) return WHOLE;
+        List<float[]> parts = new ArrayList<>(WHOLE);
+        for (Veil v : veils) {
+            if (v == self || Math.abs(v.alpha - self.alpha) > SAME || v.lo.get(k) >= plane || v.hi.get(k) <= plane) continue;
+            float s0 = (v.lo.get(i) - a.get(i)) / ls, s1 = (v.hi.get(i) - a.get(i)) / ls, t0 = (v.lo.get(j) - a.get(j)) / lt, t1 = (v.hi.get(j) - a.get(j)) / lt;
+            parts = without(parts, Math.min(s0, s1), Math.min(t0, t1), Math.max(s0, s1), Math.max(t0, t1), SLIVER / Math.abs(ls), SLIVER / Math.abs(lt));
+            if (parts.isEmpty()) break;
+        }
+        return parts;
+    }
+
+    /** Насколько может отличаться непрозрачность деталей одного студня. */
+    private static final int SAME = 14;
+    /** Полоски тоньше этого (в блоках) не рисуются: их и так не видно. */
+    private static final float SLIVER = 0.02f / 16f;
+
+    /** Вычесть из кусков прямоугольник. */
+    private static List<float[]> without(List<float[]> parts, float s0, float t0, float s1, float t1, float ds, float dt) {
+        List<float[]> out = new ArrayList<>();
+        for (float[] p : parts) {
+            if (s0 >= p[2] || s1 <= p[0] || t0 >= p[3] || t1 <= p[1]) {
+                out.add(p);
+                continue;
+            }
+            float lo = Math.max(t0, p[1]), hi = Math.min(t1, p[3]);
+            if (t0 - p[1] > dt) out.add(new float[]{p[0], p[1], p[2], t0});
+            if (p[3] - t1 > dt) out.add(new float[]{p[0], t1, p[2], p[3]});
+            if (s0 - p[0] > ds) out.add(new float[]{p[0], lo, s0, hi});
+            if (p[2] - s1 > ds) out.add(new float[]{s1, lo, p[2], hi});
+        }
+        return out;
     }
 
     /** Шаг сетки, по которой сглаживаются нормали, — один пиксель модели. */
@@ -469,21 +571,23 @@ final class GeoCubes {
     }
 
     /** Точки текстуры: в слое свечения — светящиеся, в основной — полностью непрозрачные. */
-    private record Mask(int w, int h, BitSet bits) {
+    private record Mask(int w, int h, BitSet bits, byte[] alphas) {
         static Mask read(ResourceLocation texture, boolean glow) {
             var res = Minecraft.getInstance().getResourceManager().getResource(texture);
             if (res.isPresent()) try (var in = res.get().open(); NativeImage img = NativeImage.read(in)) {
                 int w = img.getWidth(), h = img.getHeight();
                 BitSet bits = new BitSet(w * h);
+                byte[] alphas = new byte[w * h];
                 for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
                     int c = img.getPixelRGBA(x, y), a = c >>> 24;
+                    alphas[y * w + x] = (byte) a;
                     if (glow ? a > 0 && (c & 0xFFFFFF) != 0 : a == 255) bits.set(y * w + x);
                 }
-                return new Mask(w, h, bits);
+                return new Mask(w, h, bits, alphas);
             } catch (java.io.IOException e) {
                 ArcanumMod.LOG.warn("Cannot read {}", texture, e);
             }
-            return new Mask(0, 0, null);
+            return new Mask(0, 0, null, null);
         }
 
         boolean any(GeoQuad quad) {
@@ -494,8 +598,24 @@ final class GeoCubes {
             return bits != null && !scan(quad, false);
         }
 
+        /** Наименьшая непрозрачность на грани. */
+        int alpha(GeoQuad quad) {
+            if (bits == null) return 255;
+            int[] r = area(quad);
+            int least = 255;
+            for (int y = r[1]; y < r[3]; y++) for (int x = r[0]; x < r[2]; x++) least = Math.min(least, alphas[y * w + x] & 255);
+            return least;
+        }
+
         /** Есть ли на грани точка с таким значением. */
         private boolean scan(GeoQuad quad, boolean want) {
+            int[] r = area(quad);
+            for (int y = r[1]; y < r[3]; y++) for (int x = r[0]; x < r[2]; x++) if (bits.get(y * w + x) == want) return true;
+            return false;
+        }
+
+        /** Точки грани на текстуре: x0, y0, x1, y1. */
+        private int[] area(GeoQuad quad) {
             float u0 = 1f, u1 = 0f, v0 = 1f, v1 = 0f;
             for (GeoVertex p : quad.vertices()) {
                 u0 = Math.min(u0, p.texU());
@@ -505,8 +625,7 @@ final class GeoCubes {
             }
             int x0 = Mth.clamp(Mth.floor(u0 * w + 1e-3f), 0, w - 1), x1 = Mth.clamp(Mth.ceil(u1 * w - 1e-3f), x0 + 1, w);
             int y0 = Mth.clamp(Mth.floor(v0 * h + 1e-3f), 0, h - 1), y1 = Mth.clamp(Mth.ceil(v1 * h - 1e-3f), y0 + 1, h);
-            for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) if (bits.get(y * w + x) == want) return true;
-            return false;
+            return new int[]{x0, y0, x1, y1};
         }
     }
 }

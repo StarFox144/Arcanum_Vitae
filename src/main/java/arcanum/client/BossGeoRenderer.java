@@ -46,7 +46,7 @@ public class BossGeoRenderer<T extends Mob & GeoEntity> extends GeoEntityRendere
     private final List<String[]> oneOf = new ArrayList<>();
     private final List<String> hidden = new ArrayList<>();
     private float jitter;
-    private boolean translucent;
+    private boolean translucent, shell;
     private ToIntFunction<T> colour = e -> -1;
     private Predicate<T> visible = e -> true;
     private ToIntFunction<T> skin, glowTint = e -> -1;
@@ -110,6 +110,12 @@ public class BossGeoRenderer<T extends Mob & GeoEntity> extends GeoEntityRendere
     public BossGeoRenderer<T> translucent(ToIntFunction<T> colour) {
         this.translucent = true;
         this.colour = colour;
+        return this;
+    }
+
+    /** Просвечивающим деталям — только наружная стенка: внутренние грани брусков не видны (п. 4.158). */
+    public BossGeoRenderer<T> shell() {
+        this.shell = true;
         return this;
     }
 
@@ -383,7 +389,7 @@ public class BossGeoRenderer<T extends Mob & GeoEntity> extends GeoEntityRendere
     }
 
     private GeoCubes cubes(ResourceLocation texture, boolean glow) {
-        return cubes.computeIfAbsent(texture, t -> new GeoCubes(t, glow));
+        return cubes.computeIfAbsent(texture, t -> new GeoCubes(t, glow, shell));
     }
 
     @Override
@@ -591,6 +597,7 @@ public class BossGeoRenderer<T extends Mob & GeoEntity> extends GeoEntityRendere
         public Slimy(EntityRendererProvider.Context ctx, String name, float shadowPerSize) {
             super(ctx, name, name, 1f, 0.25f);
             translucent(e -> -1);
+            shell();
             this.shadowPerSize = shadowPerSize;
         }
 

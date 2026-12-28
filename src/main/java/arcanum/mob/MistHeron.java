@@ -241,7 +241,7 @@ public class MistHeron extends WildAnimal implements BossAnims.Posed, Familiar {
         return entityData.get(FLYING);
     }
 
-    private void setFlying(boolean on) {
+    public void setFlying(boolean on) {
         entityData.set(FLYING, on);
     }
 

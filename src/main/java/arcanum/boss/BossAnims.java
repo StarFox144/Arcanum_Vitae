@@ -103,9 +103,9 @@ public final class BossAnims {
             Map.entry("corrupted_beast", new Spec(true, List.of("attack", "pounce", "claw"), List.of("howl", "sniff", "snarl", "scratch"))),
             Map.entry("whisperer", new Spec(true, List.of("attack", "rake", "curse", "appear"), List.of("whisper", "beckon", "twitch"))),
             Map.entry("tumor", new Spec(false, List.of("spawn", "quiver", "lash"), List.of("gulp", "peer", "burp"), List.of("grow"))),
-            Map.entry("creeping_slime", new Spec(false, List.of("hop", "land", "lunge"), List.of("jiggle", "peek", "burp"))),
+            Map.entry("creeping_slime", new Spec(false, List.of("hop", "land", "lunge"), List.of("jiggle", "peek", "burp", "gulp"))),
             // существа мира (п. 4.75); у летунов «ходьба» — полёт с места на место
-            Map.entry("ether_moth", new Spec(true, List.of("dust"), List.of("flutter", "loop"), List.of("perch"))),
+            Map.entry("ether_moth", new Spec(true, List.of("dust"), List.of("flutter", "loop", "peer"), List.of("perch"))),
             Map.entry("shardback", new Spec(true, List.of("hide", "charge", "burst"), List.of("graze", "shake", "peek", "stretch"))),
             Map.entry("storm_wisp", new Spec(true, List.of("charge", "zap", "nova"), List.of("rumble", "swirl", "fizz"))),
             Map.entry("grove_keeper", new Spec(true, List.of("slam", "snare", "swipe"), List.of("root", "tend", "listen", "bask"))),
@@ -119,14 +119,14 @@ public final class BossAnims {
             // звери дальних земель (п. 4.102); позы: скарабей спит, цапля летит; фамильяры по приказу «ждать» (п. 4.121)
             // садятся (рысь), ложатся (олень), дремлют на одной ноге (цапля), зависают (скат)
             Map.entry("honey_bruin", new Spec(true, List.of("roar", "swipe", "throw", "raid", "feast"), List.of("scratch", "sniff", "rub"))),
-            Map.entry("sun_scarab", new Spec(true, List.of("flare", "ram", "jab"), List.of("polish", "wiggle"), List.of("sleep"))),
+            Map.entry("sun_scarab", new Spec(true, List.of("flare", "ram", "jab"), List.of("polish", "wiggle", "balance"), List.of("sleep"))),
             Map.entry("frost_stag", new Spec(true, List.of("breath", "ram", "toss", "charge"), List.of("bugle", "paw", "shake", "graze"), List.of("rest"))),
-            Map.entry("mist_heron", new Spec(true, List.of("fish", "bow"), List.of("preen", "stretch", "dance"), List.of("fly", "rest"))),
+            Map.entry("mist_heron", new Spec(true, List.of("fish", "bow"), List.of("preen", "stretch", "dance", "clack", "ruffle"), List.of("fly", "rest"))),
             Map.entry("moon_lynx", new Spec(true, List.of("swipe", "maul", "pounce", "hiss"), List.of("groom", "stalk", "stretch", "knead"), List.of("sit"))),
             // Башня мага (п. 4.123): арканист и ожившая книга; книга спит захлопнутой
             Map.entry("wandering_arcanist", new Spec(true, List.of("greet", "talk", "yes", "no", "present", "vanish", "arrive"),
                     List.of("beard", "stargaze", "shrug_pack", "tap"))),
-            Map.entry("living_tome", new Spec(true, List.of("bite", "ink", "wake"), List.of("riffle", "shake"), List.of("shut"))),
+            Map.entry("living_tome", new Spec(true, List.of("bite", "ink", "wake"), List.of("riffle", "shake", "yawn"), List.of("shut"))),
             Map.entry("golem_straw", GOLEM), Map.entry("golem_clay", GOLEM), Map.entry("golem_wood", GOLEM), Map.entry("golem_stone", GOLEM),
             Map.entry("golem_iron", GOLEM), Map.entry("golem_starsilver", GOLEM), Map.entry("golem_ether_steel", GOLEM));
 
@@ -158,6 +158,9 @@ public final class BossAnims {
     /** Отладочная сцена motion: у всех существ вместо покоя — «walk» или «run» на месте; null — как обычно. */
     @org.jetbrains.annotations.Nullable
     public static String debugMain;
+    /** Отладочная сцена beast: поза (sleep, fly, perch…), в которой показать существо; null — как обычно. */
+    @org.jetbrains.annotations.Nullable
+    public static String debugPose;
     /** Отладочная сцена motion: столько ближайших тиков писать в журнал скорость и темп шага. */
     public static int debugLog;
 
@@ -255,6 +258,7 @@ public final class BossAnims {
                 state.getController().transitionLength(s.arising() ? 0 : arcanum.boss.logic.BossMotion.BLEND); // первый кадр появления — сразу, без перехода из покоя
                 if (s.arising()) return state.setAndContinue(s.arrival() == 1 ? arise : idle);
             }
+            if (debugPose != null && poses.containsKey(debugPose)) return state.setAndContinue(poses.get(debugPose));
             if (boss instanceof Posed posed && posed.pose() != null && poses.containsKey(posed.pose()))
                 return state.setAndContinue(poses.get(posed.pose()));
             motion.moving = state.isMoving();
