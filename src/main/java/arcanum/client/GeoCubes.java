@@ -4,7 +4,9 @@ import arcanum.ArcanumMod;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import org.joml.Matrix3f;
@@ -380,8 +382,37 @@ final class GeoCubes {
         }
     }
 
-    /** @param cull какие отвёрнутые от камеры (она в начале координат) грани не нужны: 0 — нужны все, 1 — кроме непрозрачных, 2 — ни у кого */
-    void render(PoseStack.Pose pose, GeoBone bone, VertexConsumer out, int light, int overlay, int colour, int cull) {
+    /**
+     * На сколько (в блоках, до масштаба модели) втянуть округлые детали в карте теней шейдеров (п. 4.157): каждая ступенька
+     * бросала тень на соседнюю, и щёки с рукавами шли тёмными полосами. Тень на земле от этого тоньше меньше чем на пиксель.
+     */
+    private static final float SHRINK = 0.6f / 16f;
+
+    /** Во сколько раз при шейдерах приподнять нормали, которые смотрят вниз. */
+    private static final float UNDER = 0.4f;
+    private static final int[] QUAD = {0, 1, 2, 3}, TRIANGLES = {0, 1, 2, 2, 3, 0};
+
+    /**
+     * Тот же вид вывода, но треугольниками (п. 4.157): у четырёхугольников Iris заменяет нормали плоскими, по граням, и
+     * сглаженный свет пропадает, а у треугольников оставляет те, что дали.
+     */
+    static final class Triangles extends RenderType {
+        private static final Map<RenderType, Triangles> ALL = new IdentityHashMap<>();
+
+        private Triangles(RenderType of) {
+            super("arcanum_triangles", of.format(), VertexFormat.Mode.TRIANGLES, of.bufferSize(), false, of.sortOnUpload(), of::setupRenderState, of::clearRenderState);
+        }
+
+        static RenderType of(RenderType type) {
+            return ALL.computeIfAbsent(type, Triangles::new);
+        }
+    }
+
+    /**
+     * @param cull      какие отвёрнутые от камеры (она в начале координат) грани не нужны: 0 — нужны все, 1 — кроме непрозрачных, 2 — ни у кого
+     * @param triangles буфер ждёт треугольники ({@link Triangles})
+     */
+    void render(PoseStack.Pose pose, GeoBone bone, VertexConsumer out, int light, int overlay, int colour, int cull, boolean triangles) {
         Quads q = quads(bone);
         if (q.n == 0) return;
         Matrix4f m = pose.pose();
@@ -390,6 +421,8 @@ final class GeoCubes {
                 m20 = m.m20(), m21 = m.m21(), m22 = m.m22(), m30 = m.m30(), m31 = m.m31(), m32 = m.m32();
         float k00 = k.m00(), k01 = k.m01(), k02 = k.m02(), k10 = k.m10(), k11 = k.m11(), k12 = k.m12(), k20 = k.m20(), k21 = k.m21(), k22 = k.m22();
         float[] pos = q.pos, uv = q.uv, normal = q.normal, shade = q.shade;
+        float shrink = Shaders.shadow() ? SHRINK : 0f;
+        int[] order = triangles ? TRIANGLES : QUAD;
         for (int i = 0; i < q.n; i++) {
             float ax = normal[i * 3], ay = normal[i * 3 + 1], az = normal[i * 3 + 2];
             float nx = k00 * ax + k10 * ay + k20 * az, ny = k01 * ax + k11 * ay + k21 * az, nz = k02 * ax + k12 * ay + k22 * az;
@@ -405,7 +438,9 @@ final class GeoCubes {
                 if (ny < 0 && (f & 5) != 0) ny = -ny;
                 if (nz < 0 && (f & 3) != 0) nz = -nz;
             }
-            for (int v = 0, t = i * 8; v < 4; v++, p += 3, t += 2) {
+            for (int v : order) {
+                p = i * 12 + v * 3;
+                int t = i * 8 + v * 2;
                 float x = pos[p], y = pos[p + 1], z = pos[p + 2];
                 if (soft) {
                     ax = shade[p];
@@ -414,6 +449,18 @@ final class GeoCubes {
                     nx = k00 * ax + k10 * ay + k20 * az;
                     ny = k01 * ax + k11 * ay + k21 * az;
                     nz = k02 * ax + k12 * ay + k22 * az;
+                    if (triangles && ny < 0f) { // у шейдеров всё, что смотрит вниз, почти чёрное: подбородок в полдень казался небритым
+                        ny *= UNDER;
+                        float len = Mth.sqrt(nx * nx + ny * ny + nz * nz);
+                        if (len > 0.05f) {
+                            nx /= len;
+                            ny /= len;
+                            nz /= len;
+                        } else ny = -1f;
+                    }
+                    x -= ax * shrink;
+                    y -= ay * shrink;
+                    z -= az * shrink;
                 }
                 out.addVertex(m00 * x + m10 * y + m20 * z + m30, m01 * x + m11 * y + m21 * z + m31, m02 * x + m12 * y + m22 * z + m32,
                         colour, uv[t], uv[t + 1], overlay, light, nx, ny, nz);

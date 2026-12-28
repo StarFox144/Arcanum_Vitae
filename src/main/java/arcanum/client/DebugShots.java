@@ -735,6 +735,10 @@ public final class DebugShots {
                 if (ticks == 150 + v * 40 + 32) shot(mc, MAIDEN_VIEWS[v].name());
             }
             long now = net.minecraft.Util.getMillis();
+            if (ticks == 150 + MAIDEN_VIEWS.length * 40 && System.getProperty("arcanum.debugArg", "").equals("views")) { // только виды, без приёмов и Чертога
+                finish("maidens");
+                return;
+            }
             if (ticks == 150 + MAIDEN_VIEWS.length * 40) {
                 maidensStep(mc, 100);
                 maidenAct = 0;
@@ -3734,7 +3738,10 @@ public final class DebugShots {
                 maidenBase = base;
                 for (int dx = -14; dx <= 14; dx++) for (int dz = -6; dz <= 14; dz++) {
                     level.setBlockAndUpdate(base.offset(dx, 0, dz), arcanum.core.Reg.STEADFAST_MASONRY.get().defaultBlockState());
-                    for (int dy = 1; dy <= 9; dy++) level.setBlockAndUpdate(base.offset(dx, dy, dz), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                    // до самого верха мира: площадки других сцен висят выше и заслоняют солнце
+                    for (int dy = 1; base.getY() + dy < level.getMaxBuildHeight(); dy++) {
+                        if (!level.getBlockState(base.offset(dx, dy, dz)).isAir()) level.setBlockAndUpdate(base.offset(dx, dy, dz), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                    }
                 }
                 // Матерь — в середине дальше, дочери — дугой справа ближе: виды сбоку и вполоборота (слева от неё) свободны
                 double cx = base.getX() + 0.5, cz = base.getZ() - 2.5;

@@ -19,7 +19,7 @@ public final class Shaders {
     /** Рассеянный свет Изнанки и Бездны для шейдеров — долей ночного зрения (п. 4.149); подобран по сцене {@code gloom}, которая его и меняет. */
     static float gloom = 0.3f;
 
-    private static final BooleanSupplier PACK = find();
+    private static final BooleanSupplier PACK = ask("isShaderPackInUse"), SHADOW = ask("isRenderingShadowPass");
 
     private Shaders() {}
 
@@ -27,19 +27,24 @@ public final class Shaders {
         return PACK.getAsBoolean();
     }
 
+    /** Рисуется ли сейчас карта теней, а не сам кадр (п. 4.157). */
+    static boolean shadow() {
+        return SHADOW.getAsBoolean();
+    }
+
     /** Сколько ночного зрения показать набору шейдеров в этом измерении; 0 — ничего не менять. */
     public static float gloom(Level level) {
         return level.dimension() == Underside.LEVEL || level.dimension() == Abyss.LEVEL ? gloom : 0f;
     }
 
-    private static BooleanSupplier find() {
+    private static BooleanSupplier ask(String question) {
         try {
             Class<?> api = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
             Object iris = api.getMethod("getInstance").invoke(null);
-            var used = api.getMethod("isShaderPackInUse");
+            var answer = api.getMethod(question);
             return () -> {
                 try {
-                    return (boolean) used.invoke(iris);
+                    return (boolean) answer.invoke(iris);
                 } catch (ReflectiveOperationException e) {
                     return false;
                 }

@@ -362,7 +362,7 @@ public class BossGeoRenderer<T extends Mob & GeoEntity> extends GeoEntityRendere
     /** Грани моделей, сложенные для быстрого вывода (п. 4.153): своя раскладка у каждой текстуры и у каждого слоя свечения. */
     private final Map<ResourceLocation, GeoCubes> cubes = new java.util.HashMap<>();
     private GeoCubes pass;
-    private boolean glowing;
+    private boolean glowing, triangles;
     private int cull;
     /** Студень (п. 4.153): изнанку просвечивающих брусков не рисовать — цвет гуще не становится, а граней вдвое меньше. */
     static int jelly = 2;
@@ -392,6 +392,7 @@ public class BossGeoRenderer<T extends Mob & GeoEntity> extends GeoEntityRendere
         if (!glowing) pass = cubes(texture(entity), false);
         // у шейдеров есть проход теней: там смотрят от солнца; тающее существо просвечивает целиком
         cull = !inWorld || glowing || Shaders.on() || (colour >>> 24) < 0xE0 ? 0 : jelly;
+        triangles = type instanceof GeoCubes.Triangles;
         super.actuallyRender(pose, entity, model, type, buffers, buffer, isReRender, partialTick, light, overlay, colour);
     }
 
@@ -405,12 +406,14 @@ public class BossGeoRenderer<T extends Mob & GeoEntity> extends GeoEntityRendere
     @Override
     public void renderCubesOfBone(PoseStack pose, software.bernie.geckolib.cache.object.GeoBone bone, VertexConsumer buffer, int light, int overlay, int colour) {
         if (plain) super.renderCubesOfBone(pose, bone, buffer, light, overlay, colour);
-        else if (!bone.isHidden()) pass.render(pose.last(), bone, buffer, light, overlay, colour, cull);
+        else if (!bone.isHidden()) pass.render(pose.last(), bone, buffer, light, overlay, colour, cull, triangles);
     }
 
     @Override
     public RenderType getRenderType(T entity, ResourceLocation texture, MultiBufferSource buffers, float partialTick) {
-        return translucent ? RenderType.entityTranslucent(texture) : RenderType.entityCutoutNoCull(texture);
+        RenderType type = translucent ? RenderType.entityTranslucent(texture) : RenderType.entityCutoutNoCull(texture);
+        // у обводки «Свечения» своя пара к обычному виду вывода, поэтому таких существ не трогаем
+        return Shaders.on() && !Shaders.shadow() && !plain && !Minecraft.getInstance().shouldEntityAppearGlowing(entity) ? GeoCubes.Triangles.of(type) : type;
     }
 
     @Override
