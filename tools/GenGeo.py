@@ -2035,8 +2035,8 @@ def prism_anims():
         return b
     amb = chains(3.6, 5)
     amb["gem"] = {"rotation": lin({0: (0, 0, 0), 4.0: (0, 360, 0)}), "position": pos(osc(4.0, (0, 0.6, 0)), "linear")}
-    for i, a0 in enumerate((0, 45, 90, 135)):
-        amb[f"ribbon{i}"] = {"rotation": lin(osc(4.0, (6, 0, 4), base=(0, a0, 0), phase=i * 0.25))}
+    for i in range(4):
+        amb[f"ribbon{i}"] = {"rotation": lin(osc(4.0, (6, 0, 4), phase=i * 0.25))}
     # подвески chain4/chain5 короче — у chain5 нет нижнего звена
     a = {"ambient": anim(4.0, {k: v for k, v in amb.items() if k != "chain5b"}, True)}
 
@@ -3637,6 +3637,115 @@ def staged_voice(v):
     return boss_stages.voice_life(boss_stages.voice(boss_stages.voice_moves(voice_anims(v), v, has), v, VOICE_POSE[v], VOICE_ITEM[v], has), has)
 
 
+# ---------- п. 4.154: движения новых костей медузы, друзника и грозовика
+def layer(a, name, bones):
+    """Добавить к анимации кости (или заменить их дорожки)."""
+    for k, v in bones.items():
+        a[name]["bones"].setdefault(k, {}).update(v)
+
+
+def plus_prism(a):
+    """Медуза: по шестнадцати лопастям края бежит волна, щупальца и рюши отстают от колокола; сжался — лопасти поджаты,
+    толкнулся — распахнуты."""
+    def laps(fn, hair=None, phases=16):
+        b = {}
+        for i in range(16):
+            b[f"lap_{i}"] = {"rotation": fn(i)}
+            if i % 2 == 0 and hair:
+                b[f"hair_{i}"] = {"rotation": hair(i)}
+        return b
+
+    def ribbons(L, amp, n=1):
+        b = {}
+        for i in range(4):
+            for j, part in enumerate(("", "b", "c")):
+                b[f"ribbon{i}{part}"] = {"rotation": lin(osc(L, (amp * (1 + 0.5 * j), 0, amp * 0.7 * (1 + 0.5 * j)), phase=i * 0.25 - j * 0.16, cycles=n))}
+        return b
+    layer(a, "ambient", {**laps(lambda i: lin(osc(4.0, (5, 0, 0), phase=i / 8.0, cycles=2)), lambda i: lin(osc(4.0, (9, 0, 5), phase=i / 8.0 - 0.18, cycles=2))), **ribbons(4.0, 5)})
+    for name, L, out, back in (("idle", 2.0, -12, 7), ("walk", 2.0, -26, 12)):
+        # колокол раскрылся — край загнут внутрь, сжался — толчок: лопасти наружу, щупальца следом
+        layer(a, name, {**laps(lambda i: rot({0: (0, 0, 0), L * 0.3: (back, 0, 0), L * 0.55: (out, 0, 0), L: (0, 0, 0)}),
+                               lambda i: rot({0: (out * -0.4, 0, 0), L * 0.4: (back * 0.6, 0, 0), L * 0.72: (out * 1.3, 0, 0), L: (out * -0.4, 0, 0)}))})
+        layer(a, name, {f"ribbon{i}{p}": {"rotation": rot({0: (0, 0, 0), L * (0.35 + 0.08 * j): ((4 + 2 * j) * (1 if i % 2 else -1) * (-out / 14), 0, 0), L * (0.7 + 0.06 * j): (0, 0, (3 + 2 * j) * (1 if i < 2 else -1)), L: (0, 0, 0)})}
+                        for i in range(4) for j, p in enumerate(("", "b", "c"))})
+    layer(a, "charge", {**laps(lambda i: rot({0: (0, 0, 0), 0.35: (24, 0, 0), 1.0: (30, 0, 0), 1.2: (-14, 0, 0)}), lambda i: rot({0: (0, 0, 0), 0.4: (26, 0, 0), 1.0: (34, 0, 0), 1.2: (-20, 0, 0)})),
+                        "crest": {"scale": scl({0: (1, 1, 1), 0.4: (1.05, 1.12, 1.05), 1.0: (1.1, 1.25, 1.1), 1.2: (1, 1, 1)})}})
+    layer(a, "shoot", {**laps(lambda i: rot({0: (30, 0, 0), 0.1: (-44, 0, 0), 0.24: (-30, 0, 0), 0.5: (0, 0, 0)}), lambda i: rot({0: (30, 0, 0), 0.16: (-60, 0, 0), 0.5: (0, 0, 0)})),
+                       "crest": {"scale": scl({0: (1.1, 1.25, 1.1), 0.1: (1, 0.86, 1), 0.5: (1, 1, 1)})}})
+    layer(a, "pulse", {**laps(lambda i: rot({0: (0, 0, 0), 0.5: (32, 0, 0), 0.6: (-62, 0, 0), 0.78: (-34, 0, 0), 1.0: (0, 0, 0)}, "easeOutQuad"),
+                              lambda i: rot({0: (0, 0, 0), 0.5: (36, 0, 0), 0.68: (-80, 0, 0), 1.0: (0, 0, 0)}, "easeOutQuad")),
+                       "crest": {"scale": scl({0: (1, 1, 1), 0.5: (0.92, 0.85, 0.92), 0.6: (1.15, 1.3, 1.15), 1.0: (1, 1, 1)})}})
+    # перезвон: волна обходит край по кругу вслед за подвесками
+    layer(a, "chime", laps(lambda i: rot({0: (0, 0, 0), 0.1 + i * 0.075: (0, 0, 0), 0.22 + i * 0.075: (-30, 0, 0), 0.45 + i * 0.075: (6, 0, 0), 0.6 + i * 0.075: (0, 0, 0), 1.8: (0, 0, 0)})))
+    layer(a, "spin", {**laps(lambda i: rot(hold(0.7, 1.7, 2.4, -34, 0, 0)), lambda i: rot(hold(0.8, 1.7, 2.4, -48, 0, -16))),
+                      **{f"chain{i}": {"rotation": rot(hold(0.8, 1.7, 2.4, round(-30 * math.sin(math.radians(d)), 1), 0, round(30 * math.cos(math.radians(d)), 1)))} for i, (d, _) in enumerate(PRISM_CHAINS)}})
+    layer(a, "hurt", laps(lambda i: rot({0: (0, 0, 0), 0.08: (-34 if i % 2 else 20, 0, 0), 0.3: (0, 0, 0)})))
+    layer(a, "death", {**laps(lambda i: rot({0: (0, 0, 0), 0.3: (-30, 0, 0), 1.0: (44, 0, 0)}), lambda i: rot({0: (0, 0, 0), 1.0: (30, 0, 20)})),
+                       "crest": {"scale": scl({0: (1, 1, 1), 1.0: (0.6, 0.3, 0.6)})}})
+    return a
+
+
+def plus_druse(a):
+    """Друзник: щитки чуть расходятся с дыханием, гребень хвоста и шипы живут, при испуге всё прижато, при выстреле — дыбом."""
+    scutes = range(13)
+    a["ambient"]["bones"]["tail"] = {"rotation": lin(osc(4.0, (2, 9, 0), cycles=1))}
+    layer(a, "ambient", {f"spine_{j}": {"rotation": lin(osc(4.0, (5, 0, 3), phase=-0.12 * j, cycles=2))} for j in range(3)})
+    layer(a, "idle", {f"scute_{i}": {"scale": scl(osc(4.0, (0.022, 0.05, 0.022), base=(1.01, 1.02, 1.01), phase=(i % 8) / 16.0), "linear")} for i in scutes})
+    layer(a, "idle", {"druse": {"scale": scl(osc(4.0, (0.012, 0.03, 0.012), base=(1, 1, 1), phase=0.1), "linear")}, "jaw": {"rotation": rot(seq((0, 0, 0, 0), (2.2, 0, 0, 0), (2.5, 7, 0, 0), (2.8, 1, 0, 0), (3.1, 6, 0, 0), (3.4, 0, 0, 0), (4.0, 0, 0, 0)))}})
+    tight = {f"scute_{i}": {"scale": scl({0: (1, 1, 1), 0.3: (0.95, 0.7, 0.95), 2.6: (0.95, 0.7, 0.95), 2.8: (1.06, 1.3, 1.06), 3.0: (1, 1, 1)})} for i in scutes}
+    # голова и лапы уходят в панцирь целиком: у новой модели они крупнее прежних
+    tuck = lambda v, one=(0, 0, 0): {0: one, 0.3: v, 2.6: v, 3.0: one}
+    layer(a, "hide", {"neck": {"position": pos(tuck((0, 0.7, 9.2))), "rotation": rot(tuck((4, 0, 0))), "scale": scl(tuck((0.8, 0.72, 0.9), (1, 1, 1)))},
+                      "tail": {"position": pos(tuck((0, 0.4, -5.0))), "rotation": rot(tuck((8, 0, 0))), "scale": scl(tuck((0.6, 0.6, 0.6), (1, 1, 1)))}})
+    for leg, m in (("leg_f_r", 1), ("leg_h_r", 1), ("leg_f_l", -1), ("leg_h_l", -1)):
+        layer(a, "hide", {leg: {"position": pos(tuck((1.8 * m, 1.8, 0.6 if "f" in leg else -0.6))), "scale": scl(tuck((0.8, 0.34, 0.8), (1, 1, 1)))}})
+    layer(a, "peek", {"neck": {"position": pos(seq((0, 0, 0, 0), (0.25, 0, 1.2, 7.4), (0.8, 0, 1.2, 7.4), (1.3, 0, -0.2, -0.4), (2.3, 0, -0.2, -0.4), (2.8, 0, 0, 0))),
+                               "scale": scl(seq((0, 1, 1, 1), (0.25, 0.86, 0.8, 0.92), (0.8, 0.86, 0.8, 0.92), (1.3, 1, 1, 1), (2.8, 1, 1, 1)))}})
+    layer(a, "hide", {**tight, **{f"spine_{j}": {"rotation": rot(hold(0.3, 2.6, 3.0, -48, 0, 0))} for j in range(3)}})
+    layer(a, "charge", {f"spine_{j}": {"rotation": rot(seq((0, 0, 0, 0), (0.2, 30, 0, 0), (0.45, -26, 0, 0), (0.8, 0, 0, 0)))} for j in range(3)})
+    pop = {f"scute_{i}": {"scale": scl(seq((0, 1, 1, 1), (0.2, 0.95, 0.75, 0.95), (0.34, 1.1, 1.9, 1.1), (0.6, 1, 0.95, 1), (1.0, 1, 1, 1)))} for i in scutes}
+    pop.update({f"sprout_{i}": {"scale": scl(seq((0, 1, 1, 1), (0.2, 0.9, 0.55, 0.9), (0.34, 1.25, 1.7, 1.25), (0.62, 1, 0.92, 1), (1.0, 1, 1, 1)))} for i in range(8)})
+    pop.update({f"spine_{j}": {"rotation": rot(seq((0, 0, 0, 0), (0.2, -30, 0, 0), (0.34, 34, 0, 0), (1.0, 0, 0, 0)))} for j in range(3)})
+    layer(a, "burst", pop)
+    layer(a, "shake", {f"scute_{i}": {"rotation": lin(seq((0, 0, 0, 0), (0.2 + 0.02 * i, 0, 0, 5), (0.4 + 0.02 * i, 0, 0, -5), (0.6 + 0.02 * i, 0, 0, 4), (0.8 + 0.02 * i, 0, 0, -3), (1.6, 0, 0, 0)))} for i in scutes})
+    layer(a, "stretch", {f"spine_{j}": {"rotation": rot(hold(0.7, 1.6, 2.2, 28, 0, 0))} for j in range(3)})
+    layer(a, "death", {f"sprout_{i}": {"scale": scl({0: (1, 1, 1), 0.7: (1, 1, 1), 1.0: (0.8, 0.5, 0.8)})} for i in range(8)})
+    return a
+
+
+def plus_djinn(a):
+    """Грозовик: хвост-воронка вьётся, гриву сносит, руки живут — копят заряд перед грудью, выталкивают разряд, разводят грозу."""
+    def arms(name, fr, claw=None):
+        both(fr, "arm", a[name]["bones"])
+        if claw:
+            for j in range(3):
+                both({t: (x, y + (j - 1) * 0.5 * x, z) for t, (x, y, z) in claw.items()}, f"claw{j}", a[name]["bones"])
+    for i in range(4):
+        layer(a, "ambient", {f"mane_{i}": {"rotation": lin(osc(4.0, (6, 8, 0), phase=0.23 * i, cycles=2))}})
+    for s in range(3):
+        layer(a, "ambient", {f"funnel_{s}": {"rotation": lin({0: (0, 0, 0), 4.0: (0, 1080, 0)} if s == 0 else osc(4.0, (6 * s, 0, 6 * s), phase=-0.2 * s, cycles=2))}})
+    layer(a, "ambient", {"collar": {"rotation": lin(osc(4.0, (0, 14, 0))), "scale": scl(osc(4.0, (0.04, 0.06, 0.04), base=(1, 1, 1), phase=0.5, cycles=2), "linear")}})
+    arms("idle", osc(3.0, (7, 4, 5), phase=0.15), osc(3.0, (12, 0, 0), base=(6, 0, 0), phase=0.4))
+    arms("walk", {0: (24, 0, 22), 0.75: (32, 0, 28), 1.5: (24, 0, 22)}, {0: (24, 0, 0), 0.75: (14, 0, 0), 1.5: (24, 0, 0)})
+    # заряд: ладони сходятся перед ядром и дрожат; выстрел: руки выброшены вперёд, когти врозь
+    arms("charge", {0: (0, 0, 0), 0.3: (-14, -26, 0), 0.6: (-18, -34, 0), 0.7: (-21, -31, 0), 0.8: (-17, -36, 0), 0.9: (-21, -32, 0), 1.0: (-18, -36, 0)}, {0: (0, 0, 0), 0.4: (28, 0, 0), 1.0: (36, 0, 0)})
+    arms("zap", {0: (-18, -36, 0), 0.08: (-52, 8, 0), 0.2: (-46, 6, 0), 0.45: (0, 0, 0)}, {0: (36, 0, 0), 0.08: (-34, 0, 0), 0.25: (-24, 0, 0), 0.45: (0, 0, 0)})
+    both({0: (0, 0, 0), 0.08: (0, 0.4, -3.4), 0.2: (0, 0.2, -2.6), 0.45: (0, 0, 0)}, "arm", a["zap"]["bones"], kind="position", fn=pos)
+    arms("nova", {0: (0, 0, 0), 0.1: (20, -40, 0), 0.22: (-30, 62, 30), 0.45: (-22, 50, 24), 0.8: (0, 0, 0)}, {0: (0, 0, 0), 0.1: (36, 0, 0), 0.24: (-30, 0, 0), 0.8: (0, 0, 0)})
+    arms("rumble", {0: (0, 0, 0), 0.25: (-24, 10, 0), 0.45: (-8, 4, 0), 0.65: (-26, 10, 0), 0.85: (-8, 4, 0), 1.6: (0, 0, 0)}, {0: (0, 0, 0), 0.3: (30, 0, 0), 1.0: (30, 0, 0), 1.6: (0, 0, 0)})
+    arms("swirl", {0: (0, 0, 0), 0.6: (-10, 56, 16), 1.5: (-10, 56, 16), 2.0: (0, 0, 0)})
+    arms("fizz", {0: (0, 0, 0), 0.12: (-18, 0, 14), 0.24: (6, 0, -6), 0.36: (-16, 0, 12), 0.48: (6, 0, -4), 0.62: (-10, 0, 6), 1.2: (0, 0, 0)})
+    arms("hurt", {0: (0, 0, 0), 0.1: (-26, 26, 14), 0.3: (0, 0, 0)})
+    for name, L, k in (("nova", 0.8, 1.35), ("swirl", 2.0, 1.2)):
+        layer(a, name, {"funnel_0": {"rotation": lin({0: (0, 0, 0), L: (0, 720, 0)}), "scale": scl({0: (1, 1, 1), L * 0.3: (k, 0.9, k), L: (1, 1, 1)})}})
+        layer(a, name, {"collar": {"scale": scl({0: (1, 1, 1), L * 0.28: (k, 0.9, k), L: (1, 1, 1)}), "rotation": lin({0: (0, 0, 0), L: (0, 360, 0)})}})
+    layer(a, "death", {**{k: {"scale": scl({0: (1, 1, 1), 0.45: (1.3, 1.1, 1.3), 1.0: (0.05, 0.05, 0.05)}, "easeInCubic")} for k in ("collar", "funnel_0", "arm_r", "arm_l", "bolts")}})
+    return a
+
+
+# ---------- конец п. 4.154
+
+
 # п. 4.118: гибель, появление и оглушение боссов — большие сцены в tools/boss_stages.py (длины — arcanum.boss.BossStage)
 ANIMS = {"threshold_guardian": lambda: boss_stages.guardian_life(boss_stages.guardian(boss_stages.guardian_moves(guardian_anims()))),
          "threshold_sentinel": lambda: boss_stages.sentinel_life(boss_stages.sentinel(plus_sentinel(sentinel_anims()), SENTINEL_REST), SENTINEL_REST),
@@ -3646,9 +3755,9 @@ ANIMS = {"threshold_guardian": lambda: boss_stages.guardian_life(boss_stages.gua
          "slime_daughter_brood": lambda: staged_daughter("brood"), "world_weaver": lambda: boss_stages.weaver(boss_stages.weaver_moves(weaver_anims(), WEAVER_REST), WEAVER_REST),
          "corrupted_beast": lambda: plus_beast(beast_anims()), "whisperer": lambda: plus_whisperer(whisperer_anims()), "tumor": lambda: plus_tumor(tumor_anims()),
          "creeping_slime": slime_anims_114, "slime_bubble": bubble_anims, "slime_tendril": tendril_anims,
-         "ether_moth": moth_anims_114, "shardback": lambda: plus_shardback(shardback_anims()), "storm_wisp": lambda: plus_storm_wisp(storm_wisp_anims()),
+         "ether_moth": moth_anims_114, "shardback": lambda: plus_druse(plus_shardback(shardback_anims())), "storm_wisp": lambda: plus_djinn(plus_storm_wisp(storm_wisp_anims())),
          "grove_keeper": lambda: plus_keeper(keeper_anims()),
-         "void_ray": ray_anims_114, "mossback": lambda: plus_mossback(mossback_anims()), "veil_stalker": lambda: plus_stalker(stalker_anims()), "prism_jelly": prism_anims,
+         "void_ray": ray_anims_114, "mossback": lambda: plus_mossback(mossback_anims()), "veil_stalker": lambda: plus_stalker(stalker_anims()), "prism_jelly": lambda: plus_prism(prism_anims()),
          "ash_revenant": revenant_anims, "mire_lurker": lambda: stride(lurker_anims(), 1.5), "honey_bruin": lambda: plus_bruin(bruin_anims()), "sun_scarab": scarab_anims,
          "frost_stag": lambda: plus_stag(stag_anims()), "mist_heron": lambda: plus_heron(heron_anims()), "moon_lynx": lambda: plus_lynx(lynx_anims()),
          "wandering_arcanist": wanderer_anims, "living_tome": tome_anims, "path_gate": gate_anims,

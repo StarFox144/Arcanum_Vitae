@@ -8354,29 +8354,6 @@ def scutes(pal, tint, fleck=None, lo=2, hi=3):
     return brush
 
 
-def cloud_brush(pal, flash=0xBFE8FF):
-    """Туча: клубы-бугры, низ темнее, верх светлее; в толще — редкие ломаные проблески молний (светятся)."""
-    def brush(face, t, g, x, y, w, h, rnd):
-        K = t.k
-        X, Y, W, H = _full(t, x, y, w, h)
-        hm = bumps(rnd, W, H, max(2, W * H // 10), 0.8 * K, 2.0 * K, 1.0, wrap=False, sign=1)
-        albedo = rnd_field(rnd, W, H, 0.2) + (0.5 if face == "up" else -0.8 if face == "down" else 0.0)
-        paint_lit(t, X, Y, hm, albedo, pal, 2, 4, strength=1.4, wrap=False)
-        if face == "up":
-            return
-        # п. 4.103: проблесков по площади грани (с долей на мелких гранях); прежде на каждой грани хоть один — туча
-        # из многих клубов пестрела искрами
-        n = W * H / (160 * K * K)
-        for _ in range(int(n) + (1 if rnd.random() < n - int(n) else 0)):
-            i, j = rnd.randrange(W), rnd.randrange(max(1, H // 2))
-            for k in range(rnd.randint(3, 5) * K):
-                i = max(0, min(W - 1, i + rnd.choice((-1, 0, 0, 1))))
-                if j + k < H:
-                    t.fput(X + i, Y + j + k, flash)
-                    g.fput(X + i, Y + j + k, mix(flash, 0x000000, 0.4))
-    return brush
-
-
 def leaf_brush(pal, blossom=None, holes=0.12):
     """Листва на модели: бугры-гроздья с просветами (видно внутренние грани — объём), снизу темнее; цветы светятся."""
     def brush(face, t, g, x, y, w, h, rnd):
@@ -8553,144 +8530,387 @@ def ether_moth():
 
 # --- Друзник: черепаха-броненосец с друзой Шардита на панцире; стихия — по месту, где родился ---
 
-SHELL = [0x2A2622, 0x3E3832, 0x564E44, 0x6E6456, 0x8A7E6C, 0xA89A84]
-HIDE = [0x3A342E, 0x524A42, 0x6C6258, 0x887C70, 0xA49688, 0xC0B2A2]
 SHARD_GLOW = {"ignis": 0xF06A30, "aqua": 0x4AA0F0, "terra": 0x8ABA4A, "ventus": 0xF0EAB0, "ordo": 0xF4F4FF, "chaos": 0x9A6AD8}
 
 
+# --- Грозовик: тучка с глазами-щёлками, под ней — светящееся ядро-молния в двух рунных кольцах, осколки на орбите ---
+
+
+
+# ---------- п. 4.154: медуза, друзник и грозовик заново — те же приёмы, что у боссов ----------
+
+def cells3d(pal, seed=1, size=3.0, tone=2.6, seam=1.2, amp=0.45, grad=0.0, y0=0.0, y1=12.0, width=0.28, extra=None):
+    """Чешуя, складчатая кожа, плиты (п. 4.154): ячейки одним полем по всему телу — у каждой свой тон, между ними тёмный
+    шов. Рисунок «на каждой грани свой» (surface, scutes) складывался в кирпичи. extra(X, Y, Z) — добавка тона."""
+    P = np.array([rgba(c)[:3] for c in pal], float)
+    soft = _waves(seed, 7.0)
+
+    def brush(face, t, g, x, y, w, h, rnd):
+        if "cube" not in _CUR or _CUR["cube"].box is None:
+            return
+        K = t.k
+        X0, Y0, W, H = x * K, y * K, w * K, h * K
+        if W <= 0 or H <= 0:
+            return
+        X, Y, Z = face_xyz(face, x, y, w, h, K)
+        Q = np.stack([X, Y, Z], axis=-1) / size
+        B = np.floor(Q)
+        d1, d2, cell = np.full(X.shape, 9.0), np.full(X.shape, 9.0), np.zeros(X.shape)
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                for dz in (-1, 0, 1):
+                    C = B + (dx, dy, dz)
+                    r = np.sin(C @ np.array([[127.1, 269.5, 113.5], [311.7, 183.3, 271.9], [74.7, 246.1, 124.6]]) + seed) * 43758.5453
+                    r = r - np.floor(r)
+                    d = np.linalg.norm(Q - (C + 0.15 + 0.7 * r), axis=-1)
+                    near = d < d1
+                    d2 = np.where(near, d1, np.minimum(d2, d))
+                    cell, d1 = np.where(near, r[..., 0], cell), np.where(near, d, d1)
+        v = tone + amp * (2 * cell - 1) + 0.3 * soft(X, Y, Z) + grad * (2 * np.clip((Y - y0) / (y1 - y0), 0, 1) - 1)
+        v = v + {"up": 0.6, "down": -0.9, "front": 0.1, "back": -0.15}.get(face, 0.0) - seam * np.clip(1 - (d2 - d1) / width, 0, 1)
+        if extra is not None:
+            v = v + extra(X, Y, Z)
+        v = np.clip(np.round(v * 3) / 3, 0, len(P) - 1.001)
+        i = v.astype(int)
+        rgb = P[i] * (1 - (v - i))[..., None] + P[i + 1] * (v - i)[..., None]
+        im = np.concatenate([rgb, np.full(X.shape + (1,), 255.0)], axis=-1)
+        t.img.paste(Image.fromarray(np.round(im).astype(np.uint8), "RGBA"), (X0, Y0))
+    return brush
+
+
+def gem3d(color, y0, y1, seed=1, glow=0.3, alpha=255, deep=0.6):
+    """Гранёный кристалл (п. 4.154): у каждой стороны свой ровный тон, от тёмного основания к светлому острию, внутри —
+    мягкие прожилки; светится тем сильнее, чем ближе к острию. У facet_crystal светлое ребро было на каждом бруске —
+    друза читалась забором."""
+    P = np.array([rgba(c)[:3] for c in (mix(color, 0x0A0614, deep), mix(color, 0x0A0614, deep * 0.6), mix(color, 0x0A0614, deep * 0.26), color,
+                                       mix(color, 0xFFFFFF, 0.3), mix(color, 0xFFFFFF, 0.58), mix(color, 0xFFFFFF, 0.84))], float)
+    vein = _waves(seed, 3.2)
+
+    def brush(face, t, g, x, y, w, h, rnd):
+        if "cube" not in _CUR or _CUR["cube"].box is None:
+            return
+        K = t.k
+        X0, Y0, W, H = x * K, y * K, w * K, h * K
+        if W <= 0 or H <= 0:
+            return
+        X, Y, Z = face_xyz(face, x, y, w, h, K)
+        up = np.clip((Y - y0) / (y1 - y0), 0, 1)
+        v = 1.3 + 3.3 * up + {"up": 1.1, "down": -1.0, "front": 0.35, "left": 0.8, "right": -0.7, "back": -0.35}[face] + 0.4 * vein(X, Y * 0.35, Z)
+        v = np.clip(np.round(v * 2) / 2, 0, len(P) - 1.001)
+        i = v.astype(int)
+        rgb = P[i] * (1 - (v - i))[..., None] + P[i + 1] * (v - i)[..., None]
+        im = np.concatenate([rgb, np.full(X.shape + (1,), float(alpha))], axis=-1)
+        t.img.paste(Image.fromarray(np.round(im).astype(np.uint8), "RGBA"), (X0, Y0))
+        gl = np.concatenate([rgb * (glow * (0.3 + 0.7 * up))[..., None], np.full(X.shape + (1,), 255.0)], axis=-1)
+        g.img.paste(Image.fromarray(np.round(gl).astype(np.uint8), "RGBA"), (X0, Y0))
+    return brush
+
+
+def crystal_up(x, y, z, w, h, role):
+    """Кристалл вверх от (x, y, z) (п. 4.154): прямая гранёная призма и ровное остриё в треть длины. У gem_spike, если он
+    крупный, шейка и остриё выходили ступенями — «бутылка», а плавно вздутый читался луковицей."""
+    q = y + h * 0.6
+    n = max(3, round(h * 0.4 / 0.42))
+    out = loft_rd([(y, x, z, w * 0.88, w * 0.88), (q, x, z, w, w)], role)
+    for i in range(n):
+        f = w * (1 - (i + 0.55) / n)
+        a, b = q + (y + h - q) * i / n, q + (y + h - q) * (i + 1) / n
+        c = f * (0.62 if f > 0.3 else 0.8)
+        out += [gbox((x - f, a - 0.02, z - c), (x + f, b, z + c), role), gbox((x - c, a - 0.02, z - f), (x + c, b + 0.006, z + f), role)]
+        if f > 0.7:
+            d = f * 0.85
+            out.append(gbox((x - d, a - 0.02, z - d), (x + d, b + 0.003, z + d), role))
+    return out
+
+
+def strand(pts, r0, r1, role, step=0.45, seed=0):
+    """Тонкое щупальце почти отвесно вниз через точки pts: брусок на каждый шаг, внахлёст — у tube бусины на тонком конце
+    расходились пунктиром."""
+    P = np.array(sorted(pts, key=lambda q: q[1]), float)
+    top, bot = P[-1, 1], P[0, 1]
+    n, out = max(2, round((top - bot) / step)), []
+    for k in range(n):
+        a, b = top - (top - bot) * k / n, top - (top - bot) * (k + 1) / n
+        xa, xb = np.interp([a, b], P[:, 1], P[:, 0])
+        za, zb = np.interp([a, b], P[:, 1], P[:, 2])
+        r = (r0 + (r1 - r0) * (k + 0.5) / n) * (1 + 0.02 * math.sin(k * 2.7 + seed))
+        out.append(gbox((min(xa, xb) - r, b - 0.05, min(za, zb) - r), (max(xa, xb) + r, a + 0.05, max(za, zb) + r), role))
+    return out
+
+
+def shift(boxes, dx=0.0, dy=0.0, dz=0.0):
+    return [gbox((lo[0] + dx, lo[1] + dy, lo[2] + dz), (hi[0] + dx, hi[1] + dy, hi[2] + dz), role, inf, mir) for lo, hi, role, inf, mir in boxes]
+
+
+def prism_parts():
+    """Призмовая медуза (п. 4.154): стеклянный колокол плавной кривой с внутренним куполом, на макушке и плечах — корона
+    из призм, по краю — шестнадцать лопастей со щупальцами, внутри — сердце в четырёх подковах; ротовые лопасти —
+    длинные рюши из трёх звеньев. Прежние кости (body, core, gem, chain, ribbon) — на местах."""
+    prof = [(11.0, 8.75), (11.8, 9.05), (13.1, 8.9), (14.8, 8.3), (16.5, 7.3), (18.1, 5.9), (19.4, 4.3), (20.4, 2.7), (21.0, 1.2)]
+    bell = loft_rd([(y, 0, 0, r, r) for y, r in prof], "shell", sub=2)
+    bell += loft_rd([(y, 0, 0, r, r) for y, r in ((11.3, 6.4), (13.0, 6.2), (15.0, 5.5), (16.9, 4.1), (18.3, 2.3))], "inner")
+    bell += arc_band(10.85, 11.95, 9.36, 9.36, 0, 0, 360, 44, "rim", th=0.6)
+
+    def lappet(i, a, w, L, r, hair):
+        px, pz = -r * math.sin(math.radians(a)), -r * math.cos(math.radians(a))
+        b = shift(strips_y(11.5 - L, 11.5, 0.42, lambda y: w * math.sqrt(max(0.0, 1 - ((11.5 - y) / L) ** 2.6)) + 0.06, 0.2 + 0.003 * i, "lobe", zc=pz), dx=px)
+        kids = []
+        if hair:
+            y, s = 11.5 - L + 0.35, 1 if i % 4 else -1
+            kids.append(GP(f"hair_{i}", (px, y, pz), strand([(px, y, pz), (px + 0.5 * s, y - hair * 0.33, pz - 0.2), (px - 0.4 * s, y - hair * 0.68, pz + 0.2), (px + 0.25 * s, y - hair, pz)],
+                                                            0.2, 0.09, "tentacle", seed=i)))
+        return GP(f"lap_{i}", (px, 11.5, pz), b, children=kids, rot=(-16 if hair else -8, a, 0))
+    laps = [lappet(i, i * 22.5, *((3.0, 2.7, 9.0, (4.2, 5.6, 3.6, 6.2, 4.8, 5.2, 3.9, 6.0)[i // 2]) if i % 2 == 0 else (2.0, 1.9, 8.8, 0))) for i in range(16)]
+
+    crest = []
+    for i, (a, r, y, lean, w, h) in enumerate(((15, 1.1, 20.0, 19, 1.0, 4.1), (100, 1.5, 19.7, 27, 0.88, 3.3), (172, 1.3, 19.8, 22, 0.98, 3.8), (238, 1.8, 19.4, 35, 0.8, 2.9),
+                                               (312, 1.7, 19.5, 30, 0.84, 3.1), (62, 3.2, 18.6, 47, 0.6, 2.1), (203, 3.3, 18.5, 48, 0.62, 2.2), (277, 3.4, 18.4, 50, 0.55, 1.8),
+                                               (345, 3.3, 18.5, 46, 0.6, 2.0), (38, 6.2, 16.7, 60, 0.55, 1.8), (132, 6.4, 16.5, 62, 0.6, 1.9), (252, 6.3, 16.6, 62, 0.52, 1.6), (322, 6.6, 16.2, 64, 0.45, 1.4))):
+        x, z = -r * math.sin(math.radians(a)), -r * math.cos(math.radians(a))
+        crest.append(GP(f"prism_{i}", (x, y, z), crystal_up(x, y, z, w, h, "gem"), rot=(lean, a, 0)))
+
+    core = sphere(0, 15.0, 0, 2.2, "core")
+    for q in range(4):  # подковы вокруг сердца — как у настоящей медузы
+        a = math.radians(45 + 90 * q)
+        cx, cz = 3.7 * math.sin(a), 3.7 * math.cos(a)
+        core += tube([(cx + 1.35 * math.sin(a + math.radians(d)), 14.1 + 0.05 * q + 0.09 * j, cz + 1.35 * math.cos(a + math.radians(d))) for j, d in enumerate(range(65, 300, 38))], 0.42, 0.34, "gonad", step=0.5, seed=q)
+    core = GP("core", (0, 15.6, 0), core)
+    gem = GP("gem", (0, 15.6, 0), loft_rd([(12.3, 0, 0, 0.12, 0.12), (13.9, 0, 0, 0.7, 0.7), (15.0, 0, 0, 0.95, 0.95), (16.1, 0, 0, 0.7, 0.7), (17.9, 0, 0, 0.12, 0.12)], "heart", sub=2), floating=True)
+
+    chains = []
+    for i, (deg, r, n, tilt) in enumerate(((20, 5.8, 4, 10), (85, 6.4, 3, 14), (150, 5.6, 5, 8), (215, 6.2, 3, 12), (275, 5.4, 4, 9), (330, 6.6, 2, 16))):
+        a = math.radians(deg)
+        x, z = r * math.cos(a), r * math.sin(a)
+
+        def at(k):
+            ox = math.sin(k * 1.3 + i) * 0.42
+            return x + ox * math.cos(a + 1.57), 11.2 - 1.45 * k, z + ox * math.sin(a + 1.57)
+        steps = n * 2
+        up = strand([at(k) for k in range(5)], 0.46, 0.3 if steps > 4 else 0.13, "tentacle", seed=i)
+        low = strand([at(k) for k in range(4, steps + 1)], 0.29, 0.1, "tentacle", seed=9 + i) + ball(*at(steps), 0.27, "bead") if steps > 4 else []
+        rot = (round(-tilt * math.sin(a), 1), 0, round(tilt * math.cos(a), 1))
+        chains.append(GP(f"chain{i}", (x, 11.0, z), up + ([] if low else ball(*at(steps), 0.27, "bead")), rot=rot, children=[GP(f"chain{i}b", at(4), low)] if low else []))
+
+    def oral(i, a):  # рюш: полоски вразбежку — ткань собрана волной; к концу уже
+        px, pz = -2.1 * math.sin(math.radians(a)), -2.1 * math.cos(math.radians(a))
+
+        def part(y0, y1):
+            out, n = [], round((y1 - y0) / 0.46)
+            for k in range(n):
+                lo, hi = y0 + (y1 - y0) * k / n, y0 + (y1 - y0) * (k + 1) / n
+                m = (lo + hi) / 2
+                w = float(np.interp(m, [-0.6, 0.6, 3.0, 7.0, 11.6], [0.2, 0.7, 1.15, 1.5, 1.35])) * (1 + 0.16 * math.sin(m * 3.1 + i))
+                ox, oz = 0.3 * math.sin(m * 0.9 + 2 * i), 0.5 * math.sin(m * 1.9 + i)
+                q = 0.004 * ((k * 5) % 7)
+                out.append(gbox((px + ox - w, lo - 0.03, pz + oz - 0.16 - q), (px + ox + w, hi + 0.03, pz + oz + 0.16 + q), "ribbon"))
+                out.append(gbox((px + ox - w * 0.3, lo - 0.05, pz + oz * 0.4 - 0.42 - q), (px + ox + w * 0.3, hi + 0.05, pz + oz * 0.4 + 0.42 + q), "ribbon2"))
+            return out
+        c = GP(f"ribbon{i}c", (px, 3.4, pz), part(-0.6 - 0.8 * (i % 2), 3.4))
+        b = GP(f"ribbon{i}b", (px, 7.5, pz), part(3.4, 7.5), children=[c])
+        return GP(f"ribbon{i}", (px, 11.8, pz), part(7.5, 11.8), children=[b], rot=(-4, a, 0))
+    body = GP("body", (0, 14.0, 0), bell, children=[core, gem, GP("crest", (0, 18, 0), children=crest)] + laps + chains + [oral(i, a) for i, a in enumerate((20, 110, 200, 290))])
+    return [GP("root", (0, 0, 0), children=[body])]
+
+
+def prism_skin(pal, glow, heart):
+    spots = _waves(411, 4.5)
+
+    def lights(X, Y, Z):  # мягкие огни в глубине стекла: только в слое свечения, светлые точки на куполе читались битыми плитками
+        return 0.0, 0.05 + 0.13 * np.clip(spots(X, Y, Z) - 0.5, 0, 1)
+    pale = [mix(c, heart, 0.4) for c in pal]
+    return Skin({
+        "*": jelly3d(pal, 160, 401), "shell": jelly3d(pal, 146, 402, tone=2.7, amp=0.45, period=7.5, folds=16, famp=0.3, grad=0.35, y0=11, y1=21, iris=0.0, wet=0.3, hl=pal[5], extra=lights),
+        "inner": jelly3d(pal, 130, 403, tone=1.9, iris=0.05, wet=0.2), "rim": jelly3d(pal, 214, 404, tone=4.0, folds=32, famp=0.35, iris=0.08, wet=0.5, extra=lambda X, Y, Z: (0.0, 0.2)),
+        "lobe": jelly3d(pal, 178, 405, tone=3.5, folds=48, famp=0.3, grad=-0.9, y0=8.8, y1=11.5, iris=0.12, wet=0.5, extra=lambda X, Y, Z: (0.0, 0.3 * np.clip((10.4 - Y) / 1.6, 0, 1))),
+        "tentacle": jelly3d(pal, 205, 406, tone=3.7, amp=0.5, period=2.6, iris=0.08, wet=0.4, extra=lambda X, Y, Z: (0.0, 0.14)), "bead": glow_fill(mix(glow, 0x100818, 0.45)),
+        "gem": gem3d(mix(glow, pal[3], 0.35), 18.5, 26.5, 407, glow=0.34, alpha=236, deep=0.45),
+        "core": jelly3d(pale, 190, 408, tone=3.4, amp=0.7, period=2.4, iris=0.1, wet=0.8, extra=lambda X, Y, Z: (0.0, 0.4)), "gonad": jelly3d(pale, 235, 409, tone=4.0, iris=0.05, wet=0.3, extra=lambda X, Y, Z: (0.0, 0.55)),
+        "heart": glow_fill(heart, mix(heart, 0xFFFFFF, 0.6)),
+        "ribbon": jelly3d(pale, 168, 410, tone=3.6, amp=0.6, period=3.0, iris=0.14, wet=0.4, grad=0.5, y0=-1, y1=11), "ribbon2": jelly3d(pale, 214, 411, tone=2.8, iris=0.06, wet=0.2),
+    })
+
+
+def prism_jelly():
+    amethyst = [0x2A1246, 0x4A2280, 0x6E3CB4, 0x925CDA, 0xB888F4, 0xDCBCFF, 0xF8ECFF]
+    rose = [0x4A1234, 0x7A2258, 0xAC3C80, 0xD65EA4, 0xF48CC4, 0xFFC0DE, 0xFFEEF6]
+    skins = {"prism_jelly": prism_skin(amethyst, 0xC89CFF, 0xFFD6FF), "prism_jelly_rose": prism_skin(rose, 0xFFA0D8, 0xFFE8C8)}
+    entity_model("prism_jelly", [p.epart() for p in prism_parts()], skins, 256, 256)
+
+
 def shardback_parts():
-    """Друзник (п. 4.101 — проработан): панцирь куполом из круглых ярусов на широкой кромке, друза — гранёные
-    кристаллы вразнобой с наклоном; голова круглая с надбровьем, клюв с загнутым кончиком, глаза-бусины по бокам,
-    кристаллики-рожки; шея в складках; хвост из сужающихся колец с кристаллами; ноги-тумбы с когтями."""
-    # п. 4.103: панцирь — купол из вложенных уровней от кромки (ярусы стопкой — ступенчатая башня)
-    shell = round4((-8.2, 4.4, -9.2), (8.2, 5.8, 9.2), "rim", st=0.08) + round4((-6.0, 3.5, -7.0), (6.0, 4.6, 7.0), "belly", st=0.06)
-    for k, a in enumerate((78, 56, 34, 12)):
-        c, s_ = math.cos(math.radians(a)), math.sin(math.radians(a))
-        shell += round4((-7.6 * c, 5.5 - 0.04 * k, -8.6 * c), (7.6 * c, 5.5 + 7.2 * s_, 8.6 * c), "shell_top" if k == 0 else "shell", st=0.05 * (k + 1))
-    specs = [(0, -1, 2.6, 8.0, 0, 0), (-3, 2, 2.0, 6.0, -12, 18), (3, 1.5, 2.2, 6.5, 10, -16), (-1.5, -4.4, 1.8, 5.0, 20, 8),
-             (2.6, -3.8, 1.6, 4.5, 18, -14), (-4.0, -1.6, 1.6, 4.0, -6, 24), (1, 4.4, 2.0, 5.0, -22, -6), (-2.2, 4.8, 1.4, 3.5, -26, 14),
-             (4.0, 4.0, 1.4, 3.5, -14, -24)]
-    crystals = []
-    for i, (x, z, w, h, tx, tz) in enumerate(specs):
-        y0 = 12.0
-        crystals.append(GP(f"crystal_{i}", (x, y0, z), stick(x, y0 + h / 2, z, w / 2, h / 2, "crystal", st=0.06)
-                           + stick(x, y0 + h + w * 0.25, z, w / 4, w * 0.35, "crystal_tip", st=0.04), rot=(tx, 0, tz)))
+    """Друзник (п. 4.154): купол панциря по плавной кривой, на нём — выпуклые щитки в два ряда и край из двадцати двух
+    пластин; из макушки растёт друза гранёных кристаллов с мелкими у корней; голова с надбровьями, клювом и глазами
+    набора лица, шея в складках, ноги-столбы в чешуе, на хвосте гребень из осколков. Имена костей — прежние."""
+    prof = [(5.2, 7.9, 8.9), (6.2, 8.35, 9.35), (7.4, 8.05, 9.05), (8.9, 7.05, 8.05), (10.3, 5.6, 6.5), (11.4, 3.9, 4.7), (12.1, 1.9, 2.5)]
+    shell = loft_rd([(y, 0, 0, a, b) for y, a, b in prof], "shell", sub=2) + loft_rd([(3.3, 0, 0, 5.4, 6.4), (4.0, 0, 0, 6.8, 7.8), (5.3, 0, 0, 7.5, 8.5)], "belly", sub=2)
+    shell += arc_band(lambda a: 5.25 - 0.95 * abs(math.cos(math.radians(a * 11))), 6.5, 9.0, 10.0, 0, 0, 360, 66, "rim", th=0.85)
+
+    def on(a, y):
+        rx, rz = (float(np.interp(y, [p[0] for p in prof], [p[k] for p in prof])) for k in (1, 2))
+        return -rx * math.sin(math.radians(a)), -rz * math.cos(math.radians(a))
+    scutes_ = []
+    for i, (a, y, lean, w, d) in enumerate([(22.5 + 45 * k, 8.2, 55, 2.5, 1.85) for k in range(8)] + [(36 + 72 * k, 10.5, 34, 2.1, 1.7) for k in range(5)]):
+        x, z = on(a, y)
+        b = round4((x - w, y - 0.5, z - d), (x + w, y + 0.78, z + d), "scute", k=(0.55, 0.78, 0.92), st=0.03) + round4((x - w * 0.68, y + 0.4, z - d * 0.68), (x + w * 0.68, y + 1.06, z + d * 0.68), "scute", k=(0.55, 0.78, 0.92), st=0.035)
+        scutes_.append(GP(f"scute_{i}", (x, y, z), b, rot=(lean, a, 0)))
+    specs = [(0, -1, 1.6, 7.6, 0, 0), (-3, 2, 1.25, 5.8, -12, 18), (3, 1.5, 1.35, 6.3, 10, -16), (-1.5, -4.0, 1.1, 4.8, 20, 8),
+             (2.6, -3.4, 1.0, 4.3, 18, -14), (-3.8, -1.6, 1.0, 3.9, -6, 26), (1, 4.2, 1.25, 4.8, -22, -6), (-2.2, 4.4, 0.9, 3.4, -28, 14),
+             (3.8, 3.8, 0.9, 3.4, -16, -26)]
+    crystals = [GP(f"crystal_{i}", (x, 11.4, z), crystal_up(x, 10.7, z, w, h + 0.9, "crystal"), rot=(tx, 0, tz)) for i, (x, z, w, h, tx, tz) in enumerate(specs)]
+    for i, (a, r, w, h) in enumerate(((10, 4.4, 0.55, 2.0), (52, 4.8, 0.5, 1.7), (88, 4.7, 0.6, 2.2), (128, 5.2, 0.5, 1.6), (170, 5.6, 0.6, 2.1), (214, 5.2, 0.5, 1.7), (262, 4.7, 0.58, 2.1), (308, 4.9, 0.5, 1.8))):
+        x, z = -r * 0.92 * math.sin(math.radians(a)), -r * math.cos(math.radians(a))
+        crystals.append(GP(f"sprout_{i}", (x, 10.6, z), crystal_up(x, 10.2, z, w, h, "crystal"), rot=(38, a, 0)))
     druse = GP("druse", (0, 12.4, 0), children=crystals)
-    jaw = GP("jaw", (0, 5.6, -11), loft_z([(-11.0, 5.0, 2.3, 0.62), (-16.0, 5.0, 1.9, 0.55)], "hide", k=0.04) + round_xy(0, 5.0, -17.0, -15.9, 1.5, 0.5, "beak", st=0.04))
-    eye = ball(-2.55, 8.3, -14.8, 0.62, "eye")
-    horn = stick(-1.9, 10.9, -13.2, 0.45, 1.1, "crystal", st=0.04)
-    head = GP("head", (0, 7, -11), loft_zf([(-11.0, 7.6, 2.6, 2.1), (-13.4, 7.8, 3.0, 2.35), (-16.0, 7.5, 2.5, 2.0)], "head", k=0.06)
-              + round_xy(0, 9.6, -15.4, -12.2, 3.2, 0.85, "brow", st=0.06)
-              + loft_z([(-15.8, 6.8, 2.1, 1.3), (-17.2, 6.6, 1.6, 1.05), (-18.0, 6.3, 0.9, 0.75)], "beak", k=0.04)
-              + [gbox((-0.5, 5.6, -18.4), (0.5, 6.4, -17.6), "beak")]
-              + eye + mirror_x(eye) + horn + mirror_x(horn), children=[jaw])
-    neck = GP("neck", (0, 7, -8), loft_zf([(-7.4, 6.8, 2.6, 2.3), (-9.6, 6.8, 2.3, 2.05), (-11.6, 6.9, 2.2, 1.95)], "hide", k=0.05)
-              + round_xy(0, 6.8, -9.4, -8.6, 2.75, 2.45, "fold", st=0.05),
-              children=[head])
-    tail = GP("tail", (0, 5.5, 8), loft_z([(8.0, 5.5, 1.75, 1.35), (11.4, 5.45, 1.2, 0.95), (13.6, 5.35, 0.7, 0.58), (15.0, 5.3, 0.35, 0.3)], "hide", k=0.04)
-              + stick(0, 7.1, 10.8, 0.45, 0.9, "crystal", st=0.04)
-              + stick(0, 6.4, 12.8, 0.32, 0.6, "crystal", st=0.03), rot=(-10, 0, 0))
-    claws_f = [gbox((x, 0.05, -8.0), (x + 0.75, 0.85, -7.0), "claw") for x in (-6.9, -5.4, -3.9)]
-    leg_f = GP("leg_f_r", (-5, 6, -5), loft_y([(6.6, -5.0, -5.0, 2.1, 1.9), (3.8, -5.0, -5.0, 1.85, 1.7), (1.4, -5.0, -5.0, 2.2, 2.1)], "leg", k=0.05)
-               + round4((-7.6, 0.02, -7.4), (-2.4, 1.5, -2.6), "foot", st=0.06) + claws_f)
-    claws_h = [gbox((x, 0.05, 1.9), (x + 0.75, 0.85, 2.9), "claw") for x in (-6.9, -4.9)]
-    leg_h = GP("leg_h_r", (-5, 6, 5), loft_y([(6.6, -5.0, 5.0, 2.1, 1.9), (3.8, -5.0, 5.0, 1.85, 1.7), (1.4, -5.0, 5.0, 2.2, 2.1)], "leg", k=0.05)
-               + round4((-7.6, 0.02, 2.6), (-2.4, 1.5, 7.4), "foot", st=0.06) + claws_h)
-    body = GP("body", (0, 7, 0), shell, children=[neck, tail, druse])
-    return [GP("root", (0, 0, 0), children=[body] + side(leg_f) + side(leg_h))]
+
+    jaw = GP("jaw", (0, 5.6, -11), loft_z([(-11.0, 5.15, 2.3, 0.7), (-14.0, 5.05, 2.15, 0.66), (-16.4, 5.05, 1.6, 0.55)], "hide", k=0.03, sub=2) + loft_z([(-16.2, 5.1, 1.55, 0.5), (-17.4, 5.2, 0.9, 0.4)], "beak", k=0.03))
+    head = loft_z([(-10.6, 7.5, 2.3, 1.9), (-12.0, 7.7, 2.85, 2.25), (-13.8, 7.9, 3.0, 2.4), (-15.4, 7.6, 2.65, 2.1), (-16.6, 7.1, 2.05, 1.55)], "head", k=0.03, sub=2, fine=True)
+    head += loft_z([(-16.0, 7.0, 2.0, 1.45), (-17.3, 6.75, 1.5, 1.15), (-18.3, 6.35, 0.85, 0.85), (-18.7, 5.9, 0.4, 0.75)], "beak", k=0.03, sub=2)
+    brow = tube([(-1.5, 9.15, -16.1), (-2.45, 9.4, -15.4), (-2.95, 9.35, -14.3), (-2.8, 9.0, -12.9)], 0.3, 0.46, "brow", step=0.3, seed=3)
+    head += brow + mirror_x(brow) + [gbox((-0.75, 7.35, -18.05), (-0.4, 7.6, -17.7), "nostril"), gbox((0.4, 7.35, -18.05), (0.75, 7.6, -17.7), "nostril")]
+    horns = side(GP("horn_r", (-1.9, 9.6, -12.8), crystal_up(-1.9, 9.4, -12.8, 0.62, 3.0, "crystal"), rot=(-36, 0, 14))) + side(GP("spur_r", (-2.7, 8.2, -11.6), gem_spike(-2.7, 8.0, -11.6, 0.42, 1.9, "crystal"), rot=(-40, 0, 38)))
+    head = GP("head", (0, 7, -11), head, children=[jaw] + eye_pair((-2.92, 8.35, -14.6), 1.6, 1.25, axis="x", white=False, lash=0.26, flick=False, pupil=(0.3, 0.8), glint=0.32) + horns)
+    neck = loft_z([(-6.9, 6.7, 2.7, 2.4), (-9.0, 6.8, 2.35, 2.1), (-11.4, 7.0, 2.2, 1.95)], "hide", k=0.03, sub=3)
+    for k, (z, r) in enumerate(((-8.0, 2.95), (-9.1, 2.75), (-10.2, 2.55))):  # складки кожи
+        neck += loft_z([(z + 0.32, 6.75 + 0.06 * k, r - 0.14, r - 0.34), (z, 6.75 + 0.06 * k, r, r - 0.2), (z - 0.32, 6.75 + 0.06 * k, r - 0.14, r - 0.34)], "hide", k=0.02)
+    neck = GP("neck", (0, 7, -8), neck, children=[head])
+    tail = GP("tail", (0, 5.5, 8), loft_z([(7.6, 5.6, 1.95, 1.5), (9.6, 5.5, 1.55, 1.2), (11.8, 5.4, 1.1, 0.86), (13.8, 5.3, 0.66, 0.54), (15.6, 5.25, 0.22, 0.2)], "hide", k=0.03, sub=2),
+              children=[GP(f"spine_{j}", (0, 6.2 - 0.3 * j, z), gem_spike(0, 5.9 - 0.25 * j, z, 0.5 - 0.08 * j, h, "crystal"), rot=(-30, 0, 0)) for j, (z, h) in enumerate(((10.0, 2.3), (11.9, 1.8), (13.5, 1.3)))], rot=(-10, 0, 0))
+
+    def leg(name, cz):
+        b = loft_rd([(7.0, -5.0, cz, 2.3, 2.2), (4.8, -5.0, cz, 2.05, 1.95), (2.8, -5.0, cz, 1.95, 1.85), (1.3, -5.0, cz, 2.2, 2.15), (0.05, -5.0, cz, 2.5, 2.45)][::-1], "leg", sub=2)
+        for k, (y, w) in enumerate(((5.4, 1.2), (4.0, 1.05), (2.6, 1.0))):  # крупные чешуи спереди
+            b += round_xy(-5.0, y, cz - 2.28 + 0.06 * k, cz - 1.5, w, 0.62, "plate", st=0.04)
+        for x in (-6.7, -5.6, -4.5, -3.4):  # когти
+            z = cz - 2.1 + 0.5 * abs(x + 5.05) ** 1.3 * 0.5
+            b += loft_z([(z + 0.5, 0.42, 0.44, 0.4), (z - 0.2, 0.36, 0.38, 0.33), (z - 0.75, 0.2, 0.2, 0.17)], "claw", cx=x, k=0.02)
+        return GP(name, (-5, 6, cz), b)
+    body = GP("body", (0, 7, 0), shell, children=[neck, tail, druse] + scutes_)
+    return [GP("root", (0, 0, 0), children=[body] + side(leg("leg_f_r", -5)) + side(leg("leg_h_r", 5)))]
 
 
 def shardback_skin(element):
     glow = SHARD_GLOW[element]
-    tint = SHARDITE[element] if element != "chaos" else 0x3A2A4A
-    lit = shade3d(lambda X, Y, Z: 1.0 + 0.06 * np.clip((Y - 6.0) / 4.0, 0, 1) - 0.18 * np.clip((3.0 - Y) / 3.0, 0, 1))
-    hide = layered(surface(HIDE, 2, 3, edge=False), lit)   # п. 4.103: без колец-ярусов по каждой грани
+    tint = SHARDITE[element] if element != "chaos" else 0x5A3A86
+    shell = [mix(c, tint, 0.2) for c in (0x1C1916, 0x322C26, 0x4C443A, 0x675C4E, 0x857864, 0xA69880, 0xC8BCA2)]
+    scute = [mix(c, tint, 0.34) for c in (0x221E1A, 0x3C352D, 0x5A5042, 0x786B58, 0x988870, 0xBAAA8C, 0xDCCEB0)]
+    hide = [mix(c, tint, 0.07) for c in (0x2A2520, 0x443C34, 0x60564A, 0x7E7262, 0x9C8E7A, 0xBAAC96, 0xD8CCB6)]
+    low = lambda X, Y, Z: -0.9 * np.clip((2.4 - Y) / 2.4, 0, 1)
+    skin = cells3d(hide, 421, 2.1, tone=3.0, seam=0.8, amp=0.4, width=0.3, extra=low)
     return Skin({
-        "*": hide,
-        "shell": scutes(SHELL, tint, fleck=glow, lo=3, hi=4), "shell_top": scutes(SHELL, tint, fleck=glow, lo=3, hi=4),
-        "rim": surface([mix(c, tint, 0.1) for c in SHELL], 1, 2), "belly": surface(HIDE, 3, 4),
-        "crystal": facet_crystal(glow), "crystal_tip": facet_crystal(mix(glow, 0xFFFFFF, 0.3), 0.2),
-        "eye": glow_fill(mix(glow, 0x000000, 0.2), 0xFFFFFF),
-        "head": hide,
-        "brow": surface([mix(c, tint, 0.12) for c in SHELL], 2, 3),
-        "beak": surface([0x1A1612, 0x2A241E, 0x3A322A, 0x4C4236, 0x5E5244, 0x726452], 2, 3),
-        "claw": surface(BONE, 3, 4), "foot": surface(HIDE, 1, 2), "leg": hide,
-        "fold": surface([mix(c, 0x000000, 0.12) for c in HIDE], 2, 3),
+        "*": skin, "hide": skin, "leg": skin, "head": cells3d(hide, 422, 1.8, tone=3.3, seam=0.6, amp=0.35, width=0.28),
+        "shell": cells3d(shell, 423, 3.2, tone=2.1, seam=1.0, amp=0.4, grad=0.35, y0=5, y1=12), "scute": cells3d(scute, 424, 4.6, tone=3.3, seam=0.0, amp=0.35, grad=0.3, y0=7, y1=11.5),
+        "rim": cells3d(scute, 425, 2.9, tone=2.7, seam=0.7, amp=0.5, grad=0.5, y0=4.2, y1=6.6), "belly": cells3d([mix(c, 0xC8A878, 0.3) for c in hide], 426, 3.4, tone=2.6, seam=0.9),
+        "plate": cells3d(scute, 427, 3.0, tone=3.4, seam=0.3, amp=0.4), "brow": cells3d(scute, 428, 1.6, tone=3.0, seam=0.4), "claw": jelly3d([0x4A4034, 0x6A5E4C, 0x8E8068, 0xB0A288, 0xCEC2A8, 0xE8DEC8, 0xFAF4E6], 255, 429, tone=3.4, iris=0, wet=0.3),
+        "beak": jelly3d([0x14100C, 0x241E18, 0x383026, 0x504638, 0x6C604C, 0x8E8068, 0xB4A68C], 255, 430, tone=2.6, amp=0.5, period=3.0, grad=0.5, y0=5, y1=8.5, iris=0, wet=0.8, hl=0xD8CCB0), "nostril": solid(0x0C0A08),
+        "crystal": gem3d(mix(glow, tint, 0.3), 9.6, 20.0, 431, glow=0.42, deep=0.55), **eye_skin(glow, white=mix(glow, 0xFFFFFF, 0.6), pupil=0x0A0806, lash=0x14100C, glow=True),
     })
 
 
 def shardback():
     skins = {f"shardback_{e}": shardback_skin(e) for e in SHARDITE}
-    entity_model("shardback", [p.epart() for p in shardback_parts()], skins, 256, 256)
-
-
-# --- Грозовик: тучка с глазами-щёлками, под ней — светящееся ядро-молния в двух рунных кольцах, осколки на орбите ---
-
-STORM_CLOUD = [0x14161E, 0x1E2230, 0x2A3042, 0x384058, 0x48526E, 0x5C6888]
+    entity_model("shardback", [p.epart() for p in shardback_parts()], skins, 512, 256)
 
 
 def storm_wisp_parts():
-    """Грозовик (п. 4.101 — проработан): туча из круглых клубов разной величины, плоское тёмное днище, косые
-    глаза-щёлки в переднем клубе; под тучей — ядро-шар молнии с ярким сердцем (прежнее ядро крестом читалось «плюсом»),
-    два рунных кольца, осколки на орбите, зигзаги молний."""
-    puffs = []
-    for (x, y, z, r) in ((0, 13.2, 0, 5.0), (-4.6, 12.8, 0.4, 3.5), (4.8, 13.0, -0.6, 3.3), (0.5, 16.4, 0.2, 3.5), (-2.8, 15.6, -1.0, 2.6),
-                         (3.2, 15.4, 1.4, 2.4), (-0.4, 12.8, -3.6, 3.0), (0.8, 12.6, 3.8, 3.0), (-7.0, 12.2, -1.0, 2.0), (7.1, 12.6, 1.0, 1.8),
-                         (1.6, 18.6, -0.4, 1.8)):
-        puffs += sphere(x, y, z, r, "cloud", ry=r * 0.85)   # п. 4.103: клубы шарами (крест из двух брусков — кубики)
-    puffs += round4((-6.0, 9.9, -4.8), (6.0, 10.8, 4.8), "cloud_dark", st=0.05)
-    # п. 4.105: сердитые светящиеся миндалины с белым ядром, моргают (белые бруски читались чёрточками «- -»)
-    cloud = GP("cloud", (0, 12, 0), puffs, children=eye_pair((-1.75, 13.25, -6.62), 1.7, 0.9, white=False, lash=0, flick=False,
-                                                            pupil=(0.42, 0.46), glint=0, rot=(0, 0, 12)))
-    core = GP("core", (0, 6.5, 0), sphere(0, 6.5, 0, 2.7, "core_shell") + ball(0, 6.5, 0, 1.7, "core"))
-    ring = GP("ring_tilt", (0, 6.5, 0), rot=(18, 0, 12), children=[
-        GP("ring", (0, 6.5, 0), ring_boxes(0, 6.5, 0, 6.0, 12, 0.9, "rune", h=0.6), floating=True)])
-    ring2 = GP("ring2_tilt", (0, 6.5, 0), rot=(-24, 0, -20), children=[
-        GP("ring2", (0, 6.5, 0), ring_boxes(0, 6.5, 0, 7.2, 8, 0.7, "rune2", h=0.5, phase=0.06), floating=True)])
-    # осколки (п. 4.101): наклонные кристаллы-ромбы (узкий — широкий — узкий), а не тёмные плитки со светящейся
-    # полосой — те на снимках читались вертикальными палками
+    """Грозовик (п. 4.154): дух бури, а не куча тучи — голова из клубов с нахмуренными бровями, два загнутых облачных рога и
+    грива, снесённая ветром назад; под воротником из туч горит ядро, ниже — хвост-воронка, по бокам — кисти с когтями из
+    молний. Кольца — тонкие полумесяцы, а не россыпь кубиков. Имена прежних костей — на местах."""
+    head = []
+    for (x, y, z, r) in ((0, 13.4, -0.5, 4.4), (-3.3, 12.0, -1.5, 2.2), (3.4, 12.2, -1.3, 2.1), (-1.5, 10.9, -2.3, 1.9), (1.8, 10.8, -2.1, 1.85), (-3.9, 14.6, 0.7, 2.5), (4.0, 14.8, 0.5, 2.4),
+                         (-1.9, 16.5, -0.1, 2.3), (2.1, 16.6, 0.3, 2.2), (0.1, 17.0, -1.2, 1.9), (-2.4, 13.4, 2.9, 2.8), (2.6, 13.7, 3.0, 2.7), (0, 15.8, 2.9, 2.9), (0.2, 11.4, 2.4, 2.6)):
+        head += sphere(x, y, z, r, "cloud", ry=r * 0.9)
+    brow = tube([(-0.75, 14.35, -5.15), (-2.1, 14.75, -5.0), (-3.5, 15.6, -3.95)], 0.36, 0.62, "cloud_dark", step=0.45, seed=2)
+    head += brow + mirror_x(brow)
+    horn = GP("horn_r", (-3.4, 16.2, 0.4), tube([(-3.4, 15.9, 0.4), (-5.8, 17.0, 0.7), (-7.5, 18.9, 0.9), (-7.3, 21.2, 0.3), (-5.9, 22.4, -0.4)], 1.75, 0.3, "cloud", step=0.55, seed=5))
+    manes = [GP(f"mane_{i}", pts[0], tube(pts, r0, 0.32, "cloud", step=0.62, seed=11 + i))
+             for i, (pts, r0) in enumerate((([(0, 17.2, 2.0), (0.4, 19.0, 4.6), (-0.3, 19.6, 7.8), (0.5, 18.8, 11.0)], 2.0), ([(-2.7, 15.6, 3.2), (-4.2, 16.7, 6.0), (-4.4, 16.3, 9.4)], 1.8),
+                                                ([(2.9, 15.2, 3.3), (4.4, 15.9, 6.2), (4.1, 15.2, 9.8)], 1.8), ([(0.1, 12.6, 4.2), (-0.5, 13.2, 7.0), (0.3, 12.8, 9.8)], 1.7)))]
+    cloud = GP("cloud", (0, 12, 0), head, children=eye_pair((-1.95, 13.1, -4.78), 1.95, 1.15, white=False, lash=0, flick=False, pupil=(0.42, 0.46), glint=0, rot=(0, 0, 16)) + side(horn) + manes)
+    collar = []
+    for k in range(9):
+        a = math.radians(40 * k + 8)
+        r = (1.9, 1.6, 2.1, 1.7, 1.95, 1.6, 2.05, 1.75, 1.85)[k]
+        collar += sphere(4.0 * math.sin(a), 9.5 + 0.35 * math.sin(k * 2.1), -4.0 * math.cos(a) + 0.2, r, "cloud_dark", ry=r * 0.8)
+    collar = GP("collar", (0, 9.5, 0), collar)
+
+    # хвост-воронка: три звена, к низу тоньше и вбок, по нему спиралью — светлая прядь
+    def axis(y):
+        return 0.9 * math.sin((5.6 - y) * 0.75), 0.7 * math.sin((5.6 - y) * 0.6 + 0.4)
+    ys, rs = [5.8, 4.6, 3.2, 1.8, 0.6, -0.6], [2.0, 2.35, 1.9, 1.35, 0.8, 0.2]
+    tail = None
+    for s, (hi, lo) in reversed(list(enumerate(((5.8, 3.2), (3.2, 1.0), (1.0, -0.6))))):
+        st = [(y, *axis(y), float(np.interp(y, ys[::-1], rs[::-1]))) for y in np.linspace(lo, hi, 5)]
+        b = loft_rd([(float(y), x, z, r, r) for y, x, z, r in st], "funnel")
+        pts = []
+        for y in np.linspace(hi, lo, 9):
+            x, z = axis(y)
+            r, q = float(np.interp(y, ys[::-1], rs[::-1])) + 0.05, (5.8 - y) * 1.55
+            pts.append((x + r * math.sin(q), float(y), z - r * math.cos(q)))
+        b += tube(pts, 0.5 - 0.1 * s, 0.42 - 0.12 * s, "wisp", step=0.42, seed=20 + s)
+        tail = GP(f"funnel_{s}", (*[axis(hi)[0], hi, axis(hi)[1]],), b, children=[tail] if tail else [])
+
+    hand = tube([(-5.6, 9.6, 0.2), (-7.0, 8.6, -1.0), (-7.4, 7.7, -2.7)], 1.0, 1.6, "cloud", step=0.55, seed=31)
+    claws = [GP(f"claw{j}_r", (x, 7.4, -3.6), tube([(x, 7.5, -3.4), (x * 1.02, 7.3, -4.7), (x * 0.99, 6.4, -5.6)], 0.36, 0.08, "claw", step=0.3, seed=j)) for j, x in enumerate((-8.4, -7.4, -6.4))]
+    arm = GP("arm_r", (-5.0, 9.8, 0.2), hand, children=claws)
+
+    core = GP("core", (0, 6.5, 0), sphere(0, 6.6, 0, 2.5, "core_shell") + ball(0, 6.6, 0, 1.6, "core"))
+
+    def crescents(r, n, span, h, role, y=6.5):
+        out = []
+        for k in range(n):
+            a0 = 360 / n * k
+            out += arc_band(lambda a, a0=a0: y - h * math.sin(math.pi * max(0.02, min(0.98, (a - a0) / span))), lambda a, a0=a0: y + h * math.sin(math.pi * max(0.02, min(0.98, (a - a0) / span))),
+                            r, r, 0, a0, a0 + span, 14, role, th=0.3)
+        return out
+    ring = GP("ring_tilt", (0, 6.5, 0), rot=(18, 0, 12), children=[GP("ring", (0, 6.5, 0), crescents(4.6, 3, 92, 0.36, "rune"), floating=True)])
+    ring2 = GP("ring2_tilt", (0, 6.5, 0), rot=(-24, 0, -20), children=[GP("ring2", (0, 6.5, 0), crescents(5.6, 2, 128, 0.26, "rune2"), floating=True)])
     frags = []
-    for k, (deg, y, rx, rz) in enumerate(((20, 6.0, 18, 26), (140, 7.2, -22, 14), (260, 5.6, 12, -28))):
+    for k, (deg, y, rx, rz) in enumerate(((20, 5.4, 18, 26), (95, 8.2, 10, -18), (165, 6.4, -22, 14), (235, 4.6, 14, 20), (300, 7.6, 12, -28))):
         a = math.radians(deg)
-        x, z = 9.0 * math.cos(a), 9.0 * math.sin(a)
-        frags.append(GP(f"shard_{k}", (x, y, z), crystal3d(x, y, z, 0.62, 1.0, "shard"), rot=(rx, deg, rz)))
+        x, z, q = 10.2 * math.cos(a), 10.2 * math.sin(a), (1.0, 0.7, 0.9, 0.65, 0.85)[k]
+        frags.append(GP(f"shard_{k}", (x, y, z), loft_rd([(y - 1.7 * q, x, z, 0.08, 0.08), (y - 0.5 * q, x, z, 0.62 * q, 0.62 * q), (y + 0.7 * q, x, z, 0.7 * q, 0.7 * q), (y + 2.0 * q, x, z, 0.1, 0.1)], "shard", sub=2), rot=(rx, deg, rz)))
     shards = GP("shards", (0, 6.5, 0), [], children=frags, floating=True)
 
-    # молнии (п. 4.101): ломаная из наклонных звеньев (прежние три бруска друг над другом читались палкой). Середины
-    # звеньев — на одной вертикали: так звенья сходятся концами при любом знаке наклона
-    def zig(name, x, z, top, n=3, dx=0.9, step=1.15):
-        tilt = math.degrees(math.atan2(dx, step))
-        length = math.hypot(dx, step) / 2 + 0.12
-        segs = []
+    def zig(name, x, z, top, n, dx, step, lean):  # молния: звенья тоньше к концу, посередине отросток
+        tilt, length, segs = math.degrees(math.atan2(dx, step)), math.hypot(dx, step) / 2 + 0.1, []
         for k in range(n):
-            cy = top - step * (k + 0.5)
-            segs.append(GP(f"{name}_{k}", (x, cy, z), [gbox((x - 0.24, cy - length, z - 0.24), (x + 0.24, cy + length, z + 0.24), "bolt")],
-                           rot=(0, 0, tilt if k % 2 == 0 else -tilt)))
+            cy, w = top - step * (k + 0.5), 0.27 - 0.17 * k / n
+            segs.append(GP(f"{name}_{k}", (x, cy, z), [gbox((x - w, cy - length, z - w), (x + w, cy + length, z + w), "bolt")], rot=(0, 0, tilt if k % 2 == 0 else -tilt)))
+        cy = top - step * 1.9
+        segs.append(GP(f"{name}_t", (x, cy, z), [gbox((x - 0.12, cy - 1.3, z - 0.13), (x + 0.12, cy, z + 0.13), "bolt")], rot=(0, 0, lean)))
         return segs
-    bolts = GP("bolts", (0, 9, 0), [], children=zig("bolt_a", -4.6, -1.0, 10.5) + zig("bolt_b", 4.2, 1.0, 10.4, n=4, step=1.0)
-                                               + zig("bolt_c", 0.4, 4.2, 10.5, dx=0.7), floating=True)
-    return [GP("root", (0, 0, 0), children=[cloud, core, ring, ring2, shards, bolts])]
+    bolts = GP("bolts", (0, 9, 0), [], children=zig("bolt_a", -4.4, -1.4, 8.6, 4, 0.85, 1.1, -52) + zig("bolt_b", 4.2, 1.2, 8.8, 5, 0.75, 1.0, 50) + zig("bolt_c", 0.6, 4.3, 8.6, 4, 0.7, 1.05, -48), floating=True)
+    return [GP("root", (0, 0, 0), children=[cloud, collar, core, tail, ring, ring2, shards, bolts] + side(arm))]
 
 
 def storm_wisp_skin(flash, eye):
-    # п. 4.103: туча светлее к макушке, днище темнее — объём по всей туче, а не каждый клуб сам по себе
-    cl = layered(cloud_brush(STORM_CLOUD, flash), shade3d(lambda X, Y, Z: 1.0 + 0.14 * np.clip((Y - 14.0) / 5.0, 0, 1)
-                                                          - 0.24 * np.clip((12.4 - Y) / 2.6, 0, 1)))
+    pal = [mix(c, flash, 0.07) for c in (0x0E1018, 0x1A1E2C, 0x2A3044, 0x404A64, 0x5E6A88, 0x8894B4, 0xBCC8E4)]
+    zone = _waves(442, 9.0)
+
+    def storm(X, Y, Z):  # отсвет ядра снизу и зарницы в толще: тонкие жилы на ступенях рассыпались в светлые квадратики
+        near = np.clip(1 - np.sqrt(X ** 2 + (Y - 6.5) ** 2 + Z ** 2) / 7.5, 0, 1) ** 1.5
+        far = np.clip(zone(X, Y, Z) - 0.5, 0, 1)
+        return 2.8 * near + 0.7 * far, 0.32 * near + 0.16 * far
+    glow = [mix(flash, 0x04060C, 0.55), mix(flash, 0x04060C, 0.3), mix(flash, 0x04060C, 0.1), flash, mix(flash, 0xFFFFFF, 0.35), mix(flash, 0xFFFFFF, 0.65), 0xFFFFFF]
     return Skin({
-        "*": cl, "cloud": cl,
-        "cloud_dark": cloud_brush([mix(c, 0x000000, 0.35) for c in STORM_CLOUD], flash),
-        **eye_skin(flash, pupil=eye, glow=True, pupil_glow=True), "core": glow_fill(mix(flash, 0xFFFFFF, 0.25), 0xFFFFFF),
-        "core_shell": glow_fill(mix(flash, 0x000000, 0.25), flash),
-        "rune": glow_fill(flash, mix(flash, 0xFFFFFF, 0.5)), "rune2": glow_fill(mix(flash, 0x000000, 0.15)),
-        "shard": facet_crystal(mix(flash, 0x203048, 0.35), 0.45),
-        "bolt": glow_fill(0xE8F8FF, 0xFFFFFF),
+        "*": jelly3d(pal, 255, 443), "cloud": jelly3d(pal, 255, 444, tone=3.25, amp=0.75, period=4.6, grad=0.95, y0=9, y1=19, iris=0, wet=0.0, extra=storm),
+        "cloud_dark": jelly3d(pal, 255, 445, tone=1.7, amp=0.5, period=4.0, iris=0, wet=0.0, extra=storm), "funnel": jelly3d(pal, 255, 446, tone=2.5, amp=0.6, period=3.2, grad=-0.3, y0=-1, y1=6, iris=0, wet=0.0, extra=storm),
+        "wisp": jelly3d(pal, 255, 447, tone=4.4, amp=0.4, period=3.0, iris=0, wet=0.0, extra=lambda X, Y, Z: (0.0, 0.12)),
+        # глаза сплошные: светлый зрачок в рамке радужки читался защитными очками
+        **{**eye_skin(flash), "k_iris": glow_fill(mix(flash, 0x04060C, 0.34)), "k_pupil": glow_fill(mix(eye, mix(flash, 0x04060C, 0.3), 0.7))}, "core": glow_fill(mix(flash, 0xFFFFFF, 0.4), 0xFFFFFF),
+        "core_shell": jelly3d(glow, 255, 448, tone=1.5, amp=1.3, period=2.6, iris=0, wet=0.0, extra=lambda X, Y, Z: (0.0, 0.34)),
+        "claw": jelly3d(pal, 255, 450, tone=4.6, amp=0.4, period=2.0, iris=0, wet=0.0, extra=lambda X, Y, Z: (np.clip((-3.6 - Z) * 0.7, 0, 1.4), 0.1 + 0.12 * np.clip(-3.6 - Z, 0, 2))),
+        "rune": glow_fill(mix(flash, 0x04060C, 0.52), mix(flash, 0x04060C, 0.36)), "rune2": glow_fill(mix(flash, 0x04060C, 0.62)),  # база и свечение складываются: ярче — белая ухмылка под лицом
+        "shard": gem3d(mix(flash, 0x5070A0, 0.45), 3.0, 10.0, 449, glow=0.3, deep=0.5), "bolt": glow_fill(mix(flash, 0x04060C, 0.3), flash),
     })
 
 
 def storm_wisp():
     skins = {"storm_wisp": storm_wisp_skin(0x9AD8FF, 0xE8FAFF), "storm_wisp_violet": storm_wisp_skin(0xC8A0FF, 0xF4E8FF)}
-    entity_model("storm_wisp", [p.epart() for p in storm_wisp_parts()], skins, 256, 256)
+    entity_model("storm_wisp", [p.epart() for p in storm_wisp_parts()], skins, 512, 256)
 
+
+# ---------- конец п. 4.154
 
 # --- Хранитель рощи: ходячее дерево — ноги-корни, ветви-руки с пальцами-сучьями, лицо с дуплами-глазами, крона ---
 
@@ -9237,120 +9457,6 @@ def veil_stalker():
 # --- Призмовая медуза: колокол из граней аметиста ярусами (полупрозрачный), внутри — светящееся сердце и парящий
 #     кристалл; по краю — зубчики; под колоколом — подвески-цепочки из кристалликов разной длины (разведены наружу,
 #     не «клетка») и четыре ленты в середине ---
-
-def prism_parts():
-    # колокол (п. 4.101): купол по кривой из восьми ярусов — пять крупных ступеней читались тортом
-    # п. 4.103: купол — вложенные уровни от общего основания (ярусы стопкой и в восемь ступеней читались слоёным
-    # тортом); сквозь стекло середина гуще, к краю тоньше — как у живой медузы
-    bell = round4((-8.6, 11.2, -8.6), (8.6, 12.6, 8.6), "rim", st=0.12)
-    for k, a in enumerate((84, 70, 56, 42, 28, 14)):
-        r, hh = 8.5 * math.cos(math.radians(a)), 9.4 * math.sin(math.radians(a))
-        # донья уровней — через 0.13, внутри уровня через 0.015: шаг 0.02, которым GenGeo разводит грани, не сводит
-        # их снова (при 0.05/0.04·k дно 5-го уровня сошлось с серединным бруском 1-го)
-        bell += round4((-r, 12.3 - 0.13 * k, -r), (r, 12.3 + hh, r), "shell", st=0.03)
-    # кромка — мягкие лопасти (п. 4.101): зубцы-кристаллы снизу читались частоколом
-    teeth = []
-    for k in range(14):
-        a = math.radians(k * 360 / 14 + 6)
-        teeth += [gbox((7.9 * math.cos(a) - 1.15, 10.2, 7.9 * math.sin(a) - 1.15), (7.9 * math.cos(a) + 1.15, 11.4, 7.9 * math.sin(a) + 1.15), "lobe")]
-    core = GP("core", (0, 15.6, 0), ball(0, 15.6, 0, 3.0, "core") + ball(0, 15.6, 0, 1.8, "heart"))
-    gem = GP("gem", (0, 15.6, 0), stick(0, 15.6, 0, 0.9, 2.6, "gem", st=0.1), floating=True)
-    # подвески: (угол, радиус, звеньев, наклон наружу)
-    chains = []
-    for i, (deg, r, n, tilt) in enumerate(((20, 5.8, 4, 10), (85, 6.4, 3, 14), (150, 5.6, 5, 8), (215, 6.2, 3, 12),
-                                           (275, 5.4, 4, 9), (330, 6.6, 2, 16))):
-        a = math.radians(deg)
-        x, z = r * math.cos(a), r * math.sin(a)
-        upper, lower = [], []
-        y = 10.9
-        # щупальце (п. 4.101): тонкое, волной и сужается к концу; без узелков и светлого кончика — прямые палки
-        # с «браслетами» и кисточками читались люстрой
-        steps = n * 2
-        for k in range(steps):
-            w = 0.42 - 0.3 * k / steps
-            ox = math.sin(k * 1.3 + i) * 0.35
-            seg = stick(x + ox * math.cos(a + 1.57), y - 0.75, z + ox * math.sin(a + 1.57), max(0.1, w), 0.82, "tentacle", st=0.03)
-            (upper if k < 4 else lower).extend(seg)
-            y -= 1.45
-        low = GP(f"chain{i}b", (x, 10.9 - 5.8, z), lower) if lower else None
-        # наклон наружу: вокруг оси, перпендикулярной радиусу
-        rot = (round(-tilt * math.sin(a), 1), 0, round(tilt * math.cos(a), 1))
-        chains.append(GP(f"chain{i}", (x, 11.0, z), upper, rot=rot, children=[low] if low else []))
-    # ротовые лопасти (п. 4.101): четыре рюшевых столбика у центра — волной вниз, тают к концу; прежние ленты-плоскости
-    # крестом через центр снизу давали звезду, а их светящаяся кромка — неоновый зигзаг
-    def oral(k0):
-        # три длинных звена внахлёст, плавный изгиб (шесть коротких со светлым краем у каждого давали «лесенку»)
-        out, y = [], 11.0
-        for k in range(3):
-            w = 1.45 - k * 0.3
-            ox = math.sin(k * 0.9 + k0) * 0.35
-            out += [gbox((ox - w, y - 3.4, -2.2 - w * 0.5), (ox + w, y, -2.2 + w * 0.5), "ribbon")]
-            y -= 3.0
-        return out
-    ribbons = [GP(f"ribbon{i}", (0, 11.4, 0), oral(i * 1.7), rot=(0, a, 0)) for i, a in enumerate((20, 110, 200, 290))]
-    body = GP("body", (0, 14.0, 0), bell + teeth, children=[core, gem] + chains + ribbons)
-    return [GP("root", (0, 0, 0), children=[body])]
-
-
-def prism_glass(pal, alpha, glow, edge=True):
-    """Стекло колокола: полупрозрачные грани, светлое ребро сверху слева, редкие искры и радужный перелив;
-    кромка (нижний ряд) светится."""
-    def brush(face, t, g, x, y, w, h, rnd):
-        X, Y, W, H = _full(t, x, y, w, h)
-        K = t.k
-        ph = rnd.uniform(0, 4)
-        for j in range(H):
-            for i in range(W):
-                u, v = i / max(1, W - 1), j / max(1, H - 1)
-                # верх грани чуть светлее, но не намного: у купола из ярусов светлые уступы шли полосами (п. 4.101)
-                k = 3.4 - u * 1.4 + (-0.8 if face == "down" else 0) + (rnd.random() - 0.5) * 0.4   # верх как бока: уровни купола не кольцами
-                c = pal[int(max(0, min(len(pal) - 1, round(k))))]
-                c = mix(c, iris_color(ph + u * 1.2 + v * 0.7), 0.16)
-                a = alpha
-                if rnd.random() < 0.007:
-                    c, a = 0xFFFFFF, 240
-                    g.fput(X + i, Y + j, mix(glow, 0x000000, 0.2))
-                if edge and face not in ("up", "down") and j >= H - K:
-                    c, a = glow, 230
-                    g.fput(X + i, Y + j, mix(glow, 0x000000, 0.35))
-                t.fput(X + i, Y + j, c, a)
-    return brush
-
-
-def ribbon_brush(pal, glow, alpha=120):
-    """Ротовая лопасть (п. 4.101): полупрозрачная перепонка с радужным переливом, книзу тает; ни светящейся кромки,
-    ни полос."""
-    def brush(face, t, g, x, y, w, h, rnd):
-        X, Y, W, H = _full(t, x, y, w, h)
-        ph = rnd.uniform(0, 4)
-        for j in range(H):
-            for i in range(W):
-                u, v = i / max(1, W - 1), j / max(1, H - 1)
-                c = mix(pal[3], pal[4], 0.5 + 0.5 * math.sin(u * 3.0 + ph))
-                c = mix(c, iris_color(ph + u + v * 0.6), 0.2)
-                # книзу лопасть тает (прозрачнее), а не светлеет полосой
-                a = int(alpha * (1.0 - 0.45 * v)) if face not in ("up", "down") else alpha
-                t.fput(X + i, Y + j, c, a)
-    return brush
-
-
-def prism_skin(pal, glow, heart):
-    return Skin({
-        "*": prism_glass(pal, 150, glow, False), "shell": prism_glass(pal, 150, glow, False), "rim": prism_glass(pal, 175, glow, False),
-        "tooth": facet_crystal(pal[4], 0.3), "chime": facet_crystal(pal[3], 0.4), "gem": facet_crystal(mix(pal[4], 0xFFFFFF, 0.3), 0.1),
-        "lobe": prism_glass(pal, 175, glow, False), "tentacle": prism_glass(pal, 125, glow, False),
-        "knot": glow_fill(mix(glow, pal[3], 0.6), mix(glow, pal[4], 0.45)),
-        "bead": glow_fill(mix(glow, pal[3], 0.35), glow), "core": slime_flesh([mix(c, heart, 0.5) for c in pal], 170, grad=0.6, specks=1.0, glow_specks=True),
-        "heart": glow_fill(heart, mix(heart, 0xFFFFFF, 0.6)), "ribbon": ribbon_brush(pal, glow),
-    })
-
-
-def prism_jelly():
-    amethyst = [0x2A1446, 0x44206E, 0x603496, 0x8050BE, 0xA878DE, 0xD0B0F4]
-    rose = [0x3A1430, 0x5C2048, 0x823468, 0xA8508A, 0xCE7CB0, 0xF0B4D8]
-    skins = {"prism_jelly": prism_skin(amethyst, 0xD8A8FF, 0xFFE0FF), "prism_jelly_rose": prism_skin(rose, 0xFFB0E0, 0xFFF0D0)}
-    entity_model("prism_jelly", [p.epart() for p in prism_parts()], skins, 128, 256)
-
 
 # --- Пепельный ревенант: пустой доспех; ноги-поножи с наколенниками, юбка из пластин, кираса в три яруса с дырой,
 #     где горит душа; наплечники в три яруса; шлем-бацинет с выпуклым забралом и щелью, пламя души над шлемом;

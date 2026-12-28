@@ -3525,7 +3525,7 @@ public final class DebugShots {
             new Face("stalker", arcanum.core.Reg.VEIL_STALKER::get, "", 1.93, 0.21, 1.2, 0),
             new Face("keeper", arcanum.core.Reg.GROVE_KEEPER::get, "", 2.05, 0.31, 1.6, 0),
             new Face("slime", arcanum.core.Reg.CREEPING_SLIME::get, "", 0.62, 0.52, 1.6, 0),
-            new Face("wisp", arcanum.core.Reg.STORM_WISP::get, "", 0.83, 0.41, 1.6, 0),
+            new Face("wisp", arcanum.core.Reg.STORM_WISP::get, "", 0.86, 0.41, 1.9, 0),
             new Face("lurker", arcanum.core.Reg.MIRE_LURKER::get, "", 0.84, 0.36, 1.6, 0)};
     private static final java.util.List<java.util.UUID> FACE_IDS = new java.util.ArrayList<>();
 
