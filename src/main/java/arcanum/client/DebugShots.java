@@ -99,6 +99,11 @@ public final class DebugShots {
             finish("atlas");
             return;
         }
+        if (SCREEN.equals("bench")) {
+            if (ticks == 100) DebugBench.run(mc);
+            if (ticks == 120) finish("bench");
+            return;
+        }
         if (SCREEN.equals("motion")) {
             if (ticks >= 60) DebugMotion.tick(mc, ticks - 60);
             return;

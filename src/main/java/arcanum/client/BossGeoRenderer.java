@@ -359,6 +359,55 @@ public class BossGeoRenderer<T extends Mob & GeoEntity> extends GeoEntityRendere
         super.preRender(pose, entity, model, buffers, buffer, isReRender, partialTick, light, overlay, colour);
     }
 
+    /** Грани моделей, сложенные для быстрого вывода (п. 4.153): своя раскладка у каждой текстуры и у каждого слоя свечения. */
+    private final Map<ResourceLocation, GeoCubes> cubes = new java.util.HashMap<>();
+    private GeoCubes pass;
+    private boolean glowing;
+    private int cull;
+    /** Студень (п. 4.153): изнанку просвечивающих брусков не рисовать — цвет гуще не становится, а граней вдвое меньше. */
+    static int jelly = 2;
+    /** Сейчас рисуется мир из глаз игрока (а не окно): камера — в начале координат, отвёрнутые грани можно не выводить. */
+    private static boolean inWorld;
+    /** Отладочный замер ({@code bench}): вывод обычным путём GeckoLib. */
+    static boolean plain;
+
+    static void world(boolean on) {
+        inWorld = on;
+    }
+
+    static void onStage(net.neoforged.neoforge.client.event.RenderLevelStageEvent event) {
+        var stage = event.getStage();
+        if (stage == net.neoforged.neoforge.client.event.RenderLevelStageEvent.Stage.AFTER_CUTOUT_BLOCKS) inWorld = true;
+        else if (stage == net.neoforged.neoforge.client.event.RenderLevelStageEvent.Stage.AFTER_ENTITIES
+                || stage == net.neoforged.neoforge.client.event.RenderLevelStageEvent.Stage.AFTER_LEVEL) inWorld = false;
+    }
+
+    private GeoCubes cubes(ResourceLocation texture, boolean glow) {
+        return cubes.computeIfAbsent(texture, t -> new GeoCubes(t, glow));
+    }
+
+    @Override
+    public void actuallyRender(PoseStack pose, T entity, BakedGeoModel model, @org.jetbrains.annotations.Nullable RenderType type, MultiBufferSource buffers,
+                               @org.jetbrains.annotations.Nullable VertexConsumer buffer, boolean isReRender, float partialTick, int light, int overlay, int colour) {
+        if (!glowing) pass = cubes(texture(entity), false);
+        // у шейдеров есть проход теней: там смотрят от солнца; тающее существо просвечивает целиком
+        cull = !inWorld || glowing || Shaders.on() || (colour >>> 24) < 0xE0 ? 0 : jelly;
+        super.actuallyRender(pose, entity, model, type, buffers, buffer, isReRender, partialTick, light, overlay, colour);
+    }
+
+    @Override
+    public void renderRecursively(PoseStack pose, T entity, software.bernie.geckolib.cache.object.GeoBone bone, RenderType type, MultiBufferSource buffers,
+                                  VertexConsumer buffer, boolean isReRender, float partialTick, int light, int overlay, int colour) {
+        if (glowing && !plain && !pass.any(bone)) return; // ветка, где ничего не светится
+        super.renderRecursively(pose, entity, bone, type, buffers, buffer, isReRender, partialTick, light, overlay, colour);
+    }
+
+    @Override
+    public void renderCubesOfBone(PoseStack pose, software.bernie.geckolib.cache.object.GeoBone bone, VertexConsumer buffer, int light, int overlay, int colour) {
+        if (plain) super.renderCubesOfBone(pose, bone, buffer, light, overlay, colour);
+        else if (!bone.isHidden()) pass.render(pose.last(), bone, buffer, light, overlay, colour, cull);
+    }
+
     @Override
     public RenderType getRenderType(T entity, ResourceLocation texture, MultiBufferSource buffers, float partialTick) {
         return translucent ? RenderType.entityTranslucent(texture) : RenderType.entityCutoutNoCull(texture);
@@ -521,8 +570,14 @@ public class BossGeoRenderer<T extends Mob & GeoEntity> extends GeoEntityRendere
             ResourceLocation glow = owner.glow(entity);
             if (entity.isInvisible() || glow == null) return;
             RenderType type = RenderType.eyes(glow);
-            getRenderer().reRender(model, pose, buffers, entity, type, buffers.getBuffer(type), partialTick, 0xF00000,
-                    OverlayTexture.NO_OVERLAY, owner.glowTint.applyAsInt(entity));
+            owner.glowing = true;
+            owner.pass = owner.cubes(glow, true);
+            try {
+                getRenderer().reRender(model, pose, buffers, entity, type, buffers.getBuffer(type), partialTick, 0xF00000,
+                        OverlayTexture.NO_OVERLAY, owner.glowTint.applyAsInt(entity));
+            } finally {
+                owner.glowing = false;
+            }
         }
     }
 

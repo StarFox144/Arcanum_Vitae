@@ -40,6 +40,7 @@ public final class MagicLight {
 
     @SubscribeEvent
     static void onStage(RenderLevelStageEvent event) {
+        BossGeoRenderer.onStage(event);
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_PARTICLES) {
             RenderSystem.defaultBlendFunc();
             RenderSystem.depthMask(true);

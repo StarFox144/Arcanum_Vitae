@@ -1,0 +1,465 @@
+package arcanum.client;
+
+import arcanum.ArcanumMod;
+import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.Minecraft;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import org.joml.Matrix3f;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
+import org.joml.Vector4f;
+import software.bernie.geckolib.animation.state.BoneSnapshot;
+import software.bernie.geckolib.cache.object.GeoBone;
+import software.bernie.geckolib.cache.object.GeoCube;
+import software.bernie.geckolib.cache.object.GeoQuad;
+import software.bernie.geckolib.cache.object.GeoVertex;
+import software.bernie.geckolib.util.RenderUtil;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.BitSet;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Вывод кубов GeckoLib без лишней работы (п. 4.153): у боссов по три-четыре тысячи брусков, а обычный путь на каждую
+ * вершину создаёт объекты и рисует слой свечения второй раз целиком. Здесь грани кости один раз сложены в массивы, и:
+ * <ul>
+ *   <li>в слое свечения выводятся только грани, на которых в текстуре _glow что-то нарисовано;</li>
+ *   <li>у непрозрачных моделей не выводятся грани, отвёрнутые от камеры ({@code cull}): их закрывает сам брусок.</li>
+ * </ul>
+ * Форма та же, что у GeckoLib, а свет мягче: округлые детали сложены из ступеней, и у каждой ступени своя яркость —
+ * на щеках и юбках выходили полосы. Поэтому нормаль для света — средняя по граням вокруг ({@link #soften}). Живёт вместе со своим рендерером — при перезагрузке ресурсов создаётся заново.
+ */
+final class GeoCubes {
+    /** Грани кости: по 12 чисел положения, 8 — развёртки, 3 — нормали, 12 — нормали для света (по углам); boxes — сами бруски; back — можно ли не рисовать грань со
+     * спины: 0 — нельзя (плоскость, дыры), 1 — брусок непрозрачный, 2 — брусок просвечивает. */
+    private record Quads(int n, float[] pos, float[] uv, float[] normal, float[] shade, byte[] flat, byte[] back, List<Box> boxes, boolean below) {}
+
+    /** Брусок кости: положение (поворот вокруг своей точки) и границы до поворота. */
+    private record Box(Matrix4f at, Vector3f lo, Vector3f hi) {}
+
+    private final Map<GeoBone, Quads> cache = new IdentityHashMap<>();
+    private final Mask mask;
+    private final boolean glow;
+
+    /** @param glow текстура — слой свечения: пустые грани не нужны; иначе — основная: по ней видно, где модель сквозная */
+    GeoCubes(ResourceLocation texture, boolean glow) {
+        this.mask = Mask.read(texture, glow);
+        this.glow = glow;
+    }
+
+    /** Есть ли что рисовать в кости или в её детях. */
+    boolean any(GeoBone bone) {
+        Quads q = quads(bone);
+        return q.n > 0 || q.below;
+    }
+
+    private Quads quads(GeoBone bone) {
+        Quads q = cache.get(bone);
+        if (q != null) return q;
+        GeoBone top = bone;
+        while (top.getParent() != null) top = top.getParent();
+        List<Quads> parts = new ArrayList<>();
+        List<Matrix4f> rest = new ArrayList<>();
+        gather(top, new Matrix4f(), parts, rest);
+        // счёт долгий (у Матери — полсекунды), поэтому в стороне: до его конца у граней обычные нормали, разница едва видна
+        if (!glow) net.minecraft.Util.backgroundExecutor().execute(() -> soften(parts, rest));
+        return cache.get(bone);
+    }
+
+    /** Сложить грани всех костей дерева и запомнить, где каждая кость стоит в исходной позе модели. */
+    private boolean gather(GeoBone bone, Matrix4f parent, List<Quads> parts, List<Matrix4f> rest) {
+        BoneSnapshot at = bone.getInitialSnapshot();
+        float px = bone.getPivotX() / 16f, py = bone.getPivotY() / 16f, pz = bone.getPivotZ() / 16f;
+        Matrix4f m = new Matrix4f(parent).translate(px, py, pz)
+                .rotateZ(at == null ? bone.getRotZ() : at.getRotZ()).rotateY(at == null ? bone.getRotY() : at.getRotY()).rotateX(at == null ? bone.getRotX() : at.getRotX())
+                .translate(-px, -py, -pz);
+        boolean below = false;
+        for (GeoBone c : bone.getChildBones()) below |= gather(c, m, parts, rest);
+        Quads q = bake(bone, below);
+        cache.put(bone, q);
+        if (q.n > 0) {
+            parts.add(q);
+            rest.add(m);
+        }
+        return q.n > 0 || below;
+    }
+
+    private Quads bake(GeoBone bone, boolean below) {
+        int max = 0;
+        for (GeoCube c : bone.getCubes()) max += c.quads().length;
+        float[] pos = new float[max * 12], uv = new float[max * 8], normal = new float[max * 3];
+        byte[] flat = new byte[max];
+        byte[] back = new byte[max];
+        List<Box> boxes = new ArrayList<>();
+        int n = 0;
+        for (GeoCube cube : bone.getCubes()) {
+            PoseStack pose = new PoseStack();
+            RenderUtil.translateToPivotPoint(pose, cube);
+            RenderUtil.rotateMatrixAroundCube(pose, cube);
+            RenderUtil.translateAwayFromPivotPoint(pose, cube);
+            Matrix4f m = pose.last().pose();
+            Matrix3f mn = pose.last().normal();
+            boolean solid = !glow; // все шесть граней на месте и без дыр — изнанку не увидеть
+            int faces = 0;
+            for (GeoQuad quad : cube.quads()) {
+                if (quad == null) continue;
+                faces++;
+                solid &= mask.full(quad);
+            }
+            byte closed = (byte) (glow || faces < 6 || cube.size().x() * cube.size().y() * cube.size().z() == 0 ? 0 : solid ? 1 : 2);
+            byte bits = (byte) ((cube.size().x() == 0 ? 1 : 0) | (cube.size().y() == 0 ? 2 : 0) | (cube.size().z() == 0 ? 4 : 0));
+            if (closed != 0) {
+                Vector3f lo = new Vector3f(Float.MAX_VALUE), hi = new Vector3f(-Float.MAX_VALUE);
+                for (GeoQuad quad : cube.quads()) for (GeoVertex vertex : quad.vertices()) {
+                    lo.min(vertex.position());
+                    hi.max(vertex.position());
+                }
+                boxes.add(new Box(m, lo, hi));
+            }
+            for (GeoQuad quad : cube.quads()) {
+                if (quad == null || glow && !mask.any(quad)) continue;
+                int v = 0;
+                for (GeoVertex vertex : quad.vertices()) {
+                    Vector4f p = m.transform(new Vector4f(vertex.position(), 1f));
+                    pos[n * 12 + v * 3] = p.x();
+                    pos[n * 12 + v * 3 + 1] = p.y();
+                    pos[n * 12 + v * 3 + 2] = p.z();
+                    uv[n * 8 + v * 2] = vertex.texU();
+                    uv[n * 8 + v * 2 + 1] = vertex.texV();
+                    v++;
+                }
+                Vector3f q = mn.transform(new Vector3f(quad.normal()));
+                normal[n * 3] = q.x();
+                normal[n * 3 + 1] = q.y();
+                normal[n * 3 + 2] = q.z();
+                flat[n] = bits;
+                back[n] = closed;
+                n++;
+            }
+        }
+        float[] shade = new float[glow ? 0 : max * 12];
+        for (int i = 0; i < shade.length; i++) shade[i] = normal[i / 12 * 3 + i % 3];
+        return new Quads(n, pos, uv, normal, shade, flat, back, boxes, below);
+    }
+
+    /** Шаг сетки, по которой сглаживаются нормали, — один пиксель модели. */
+    private static final float CELL = 1f / 16f;
+    /** Доля сглаженной нормали: у ступеней округлых деталей свет почти ровный, но грани остаются различимы. */
+    private static final float SOFT = 0.86f;
+
+    /**
+     * Нормали для света: площади граней раскладываются по сетке отдельно для шести сторон, размываются на пиксель, и каждая
+     * грань берёт среднее вокруг себя. Ступени округлой детали получают нормаль той поверхности, которую они изображают, а у
+     * большой плоской грани рядом только она сама, поэтому камни и ящики остаются гранёными. Считается по всей модели в
+     * исходной позе: внутри одной кости торцы звеньев (лепесток юбки — три кости) давали полосу на каждом стыке.
+     * <p>В счёт идут только открытые участки: бруски головы проходят её насквозь, наружу торчит край в треть пикселя, и по
+     * спрятанной середине бок ступеньки выходил тёмной чертой на щеке. У такой грани нормаль своя в каждом углу.
+     */
+    private static void soften(List<Quads> parts, List<Matrix4f> rest) {
+        int all = parts.size();
+        float[][] where = new float[all][], look = new float[all][], open = new float[all][];
+        float[] lo = {Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE}, hi = {-Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE};
+        Vector3f t = new Vector3f();
+        for (int k = 0; k < all; k++) {
+            Quads q = parts.get(k);
+            where[k] = new float[q.n * 12];
+            look[k] = new float[q.n * 3];
+            open[k] = new float[q.n];
+            for (int i = 0; i < q.n * 12; i += 3) {
+                rest.get(k).transformPosition(t.set(q.pos[i], q.pos[i + 1], q.pos[i + 2]));
+                for (int a = 0; a < 3; a++) {
+                    float v = where[k][i + a] = t.get(a);
+                    lo[a] = Math.min(lo[a], v);
+                    hi[a] = Math.max(hi[a], v);
+                }
+            }
+            for (int i = 0; i < q.n * 3; i += 3) {
+                rest.get(k).transformDirection(t.set(q.normal[i], q.normal[i + 1], q.normal[i + 2]));
+                for (int a = 0; a < 3; a++) look[k][i + a] = t.get(a);
+            }
+        }
+        float cell = Math.max(CELL, (float) Math.cbrt((hi[0] - lo[0]) * (hi[1] - lo[1]) * (hi[2] - lo[2]) / 500_000f));
+        int[] d = new int[3];
+        for (int a = 0; a < 3; a++) {
+            lo[a] -= 1.5f * cell;
+            d[a] = Mth.ceil((hi[a] - lo[a]) / cell) + 3;
+        }
+        Grid grid = new Grid(d, lo, cell, new float[6][d[0] * d[1] * d[2]]);
+        Solid solid = new Solid(grid);
+        for (int k = 0; k < all; k++) for (Box b : parts.get(k).boxes) solid.add(new Matrix4f(rest.get(k)).mul(b.at), b.lo, b.hi);
+        // 1: разложить открытые участки
+        for (int k = 0; k < all; k++) {
+            for (int i = 0; i < parts.get(k).n; i++) if (parts.get(k).flat[i] == 0) open[k][i] = grid.patch(where[k], look[k], i, solid, null);
+        }
+        for (float[] g : grid.sides) for (int a = 0; a < 3; a++) blur(g, d, a);
+        // 2: собрать среднее вокруг грани и вокруг каждого её угла
+        float[] whole = new float[6], corner = new float[6];
+        Vector3f flat = new Vector3f();
+        for (int k = 0; k < all; k++) {
+            Quads q = parts.get(k);
+            Matrix4f back = rest.get(k).invert(new Matrix4f());
+            for (int i = 0; i < q.n; i++) {
+                if (q.flat[i] != 0) continue;
+                float nx = look[k][i * 3], ny = look[k][i * 3 + 1], nz = look[k][i * 3 + 2];
+                Arrays.fill(whole, 0f);
+                if (open[k][i] > 0f) grid.patch(where[k], look[k], i, solid, whole);
+                boolean seen = mean(whole, nx, ny, nz, flat);
+                float own = 1f - Mth.clamp((open[k][i] - 0.4f) / 0.3f, 0f, 1f); // грань почти вся внутри — нормаль у каждого угла своя
+                for (int v = 0; v < 4; v++) {
+                    t.set(flat);
+                    if (own > 0f) {
+                        Arrays.fill(corner, 0f);
+                        int p = i * 12 + v * 3;
+                        grid.take(where[k][p], where[k][p + 1], where[k][p + 2], corner);
+                        Vector3f c = new Vector3f();
+                        if (mean(corner, nx, ny, nz, c)) t.lerp(c, seen ? own : 1f);
+                        else if (!seen) continue;
+                    }
+                    t.lerp(new Vector3f(nx, ny, nz), 1f - SOFT);
+                    float len = t.length();
+                    if (len < 1e-3f) continue;
+                    back.transformDirection(t.div(len));
+                    q.shade[i * 12 + v * 3] = t.x();
+                    q.shade[i * 12 + v * 3 + 1] = t.y();
+                    q.shade[i * 12 + v * 3 + 2] = t.z();
+                }
+            }
+        }
+    }
+
+    /** Направление по суммам шести сторон; встречные грани не в счёт: у тонкой пластины лицо и спина иначе гасили бы друг друга. */
+    private static boolean mean(float[] sum, float nx, float ny, float nz, Vector3f to) {
+        to.set(around(sum, 0, nx), around(sum, 1, ny), around(sum, 2, nz));
+        float len = to.length();
+        if (len < 1e-7f) {
+            to.set(nx, ny, nz);
+            return false;
+        }
+        to.div(len);
+        return true;
+    }
+
+    private static float around(float[] sum, int axis, float n) {
+        return sum[axis * 2] * Mth.clamp(1f + 2f * n, 0f, 1f) - sum[axis * 2 + 1] * Mth.clamp(1f - 2f * n, 0f, 1f);
+    }
+
+    /** Сетка с площадями граней, отдельно по шести сторонам. */
+    private record Grid(int[] d, float[] lo, float cell, float[][] sides) {
+        /**
+         * Обойти открытые точки грани (не реже половины клетки): раздать их площадь сетке или, если дан {@code sum}, собрать с сетки.
+         *
+         * @return какая доля грани открыта
+         */
+        float patch(float[] pos, float[] normal, int i, Solid solid, float[] sum) {
+            int p = i * 12;
+            float ux = pos[p + 3] - pos[p], uy = pos[p + 4] - pos[p + 1], uz = pos[p + 5] - pos[p + 2];
+            float vx = pos[p + 9] - pos[p], vy = pos[p + 10] - pos[p + 1], vz = pos[p + 11] - pos[p + 2];
+            float lu = Mth.sqrt(ux * ux + uy * uy + uz * uz), lv = Mth.sqrt(vx * vx + vy * vy + vz * vz);
+            int nu = Mth.clamp(Mth.ceil(lu / cell * 2f), 1, 48), nv = Mth.clamp(Mth.ceil(lv / cell * 2f), 1, 48);
+            float area = lu * lv / (nu * nv), nx = normal[i * 3], ny = normal[i * 3 + 1], nz = normal[i * 3 + 2];
+            int open = 0;
+            for (int a = 0; a < nu; a++) for (int b = 0; b < nv; b++) {
+                float s = (a + 0.5f) / nu, t = (b + 0.5f) / nv;
+                float x = pos[p] + ux * s + vx * t, y = pos[p + 1] + uy * s + vy * t, z = pos[p + 2] + uz * s + vz * t;
+                if (solid.inside(x + nx * PEEK, y + ny * PEEK, z + nz * PEEK)) continue;
+                open++;
+                if (sum != null) take(x, y, z, sum);
+                else put(x, y, z, nx, ny, nz, area);
+            }
+            return (float) open / (nu * nv);
+        }
+
+        private void put(float px, float py, float pz, float nx, float ny, float nz, float area) {
+            float gx = (px - lo[0]) / cell, gy = (py - lo[1]) / cell, gz = (pz - lo[2]) / cell;
+            int x = (int) gx, y = (int) gy, z = (int) gz;
+            for (int c = 0; c < 8; c++) {
+                float w = weight(c, gx - x, gy - y, gz - z) * area;
+                int at = ((x + (c & 1)) * d[1] + y + (c >> 1 & 1)) * d[2] + z + (c >> 2);
+                if (nx != 0f) sides[nx > 0f ? 0 : 1][at] += Math.abs(nx) * w;
+                if (ny != 0f) sides[ny > 0f ? 2 : 3][at] += Math.abs(ny) * w;
+                if (nz != 0f) sides[nz > 0f ? 4 : 5][at] += Math.abs(nz) * w;
+            }
+        }
+
+        void take(float px, float py, float pz, float[] sum) {
+            float gx = (px - lo[0]) / cell, gy = (py - lo[1]) / cell, gz = (pz - lo[2]) / cell;
+            int x = (int) gx, y = (int) gy, z = (int) gz;
+            for (int c = 0; c < 8; c++) {
+                float w = weight(c, gx - x, gy - y, gz - z);
+                int at = ((x + (c & 1)) * d[1] + y + (c >> 1 & 1)) * d[2] + z + (c >> 2);
+                for (int k = 0; k < 6; k++) sum[k] += sides[k][at] * w;
+            }
+        }
+
+        private static float weight(int c, float fx, float fy, float fz) {
+            return ((c & 1) != 0 ? fx : 1 - fx) * ((c >> 1 & 1) != 0 ? fy : 1 - fy) * (c >> 2 != 0 ? fz : 1 - fz);
+        }
+    }
+
+    /** На сколько перед гранью смотреть, не закрыта ли она соседним бруском. */
+    private static final float PEEK = 0.03f / 16f;
+
+    /** Бруски модели по клеткам сетки: проверить, лежит ли точка внутри какого-нибудь. */
+    private static final class Solid {
+        private final Grid grid;
+        private final int[] head;
+        private int[] next = new int[1 << 16], item = new int[1 << 16];
+        private int links;
+        /** По 18 чисел на брусок: матрица в его оси (12) и границы (6). */
+        private float[] box = new float[18 * 1024];
+        private int count;
+
+        Solid(Grid grid) {
+            this.grid = grid;
+            head = new int[grid.sides[0].length];
+            Arrays.fill(head, -1);
+        }
+
+        void add(Matrix4f at, Vector3f lo, Vector3f hi) {
+            Vector3f a = new Vector3f(Float.MAX_VALUE), b = new Vector3f(-Float.MAX_VALUE), c = new Vector3f();
+            for (int i = 0; i < 8; i++) {
+                at.transformPosition(c.set((i & 1) == 0 ? lo.x : hi.x, (i & 2) == 0 ? lo.y : hi.y, (i & 4) == 0 ? lo.z : hi.z));
+                a.min(c);
+                b.max(c);
+            }
+            if (box.length < (count + 1) * 18) box = Arrays.copyOf(box, box.length * 2);
+            Matrix4f in = at.invert(new Matrix4f());
+            float[] put = {in.m00(), in.m10(), in.m20(), in.m30(), in.m01(), in.m11(), in.m21(), in.m31(), in.m02(), in.m12(), in.m22(), in.m32(),
+                    lo.x, lo.y, lo.z, hi.x, hi.y, hi.z};
+            System.arraycopy(put, 0, box, count * 18, 18);
+            int[] from = new int[3], to = new int[3];
+            for (int k = 0; k < 3; k++) {
+                from[k] = Mth.clamp(Mth.floor((a.get(k) - grid.lo[k]) / grid.cell), 0, grid.d[k] - 1);
+                to[k] = Mth.clamp(Mth.floor((b.get(k) - grid.lo[k]) / grid.cell), 0, grid.d[k] - 1);
+            }
+            for (int x = from[0]; x <= to[0]; x++) for (int y = from[1]; y <= to[1]; y++) for (int z = from[2]; z <= to[2]; z++) {
+                if (links == next.length) {
+                    next = Arrays.copyOf(next, links * 2);
+                    item = Arrays.copyOf(item, links * 2);
+                }
+                int cell = (x * grid.d[1] + y) * grid.d[2] + z;
+                item[links] = count * 18;
+                next[links] = head[cell];
+                head[cell] = links++;
+            }
+            count++;
+        }
+
+        boolean inside(float x, float y, float z) {
+            int cx = (int) ((x - grid.lo[0]) / grid.cell), cy = (int) ((y - grid.lo[1]) / grid.cell), cz = (int) ((z - grid.lo[2]) / grid.cell);
+            for (int l = head[(cx * grid.d[1] + cy) * grid.d[2] + cz]; l >= 0; l = next[l]) {
+                int b = item[l];
+                float u = box[b] * x + box[b + 1] * y + box[b + 2] * z + box[b + 3];
+                if (u <= box[b + 12] || u >= box[b + 15]) continue;
+                float v = box[b + 4] * x + box[b + 5] * y + box[b + 6] * z + box[b + 7];
+                if (v <= box[b + 13] || v >= box[b + 16]) continue;
+                float w = box[b + 8] * x + box[b + 9] * y + box[b + 10] * z + box[b + 11];
+                if (w > box[b + 14] && w < box[b + 17]) return true;
+            }
+            return false;
+        }
+    }
+
+    /** Размыть сетку вдоль оси: 1-2-1. */
+    private static void blur(float[] g, int[] d, int axis) {
+        int step = axis == 0 ? d[1] * d[2] : axis == 1 ? d[2] : 1, len = d[axis];
+        for (int start = 0; start < g.length; start++) {
+            if (start / step % len != 0) continue;
+            float before = 0f;
+            for (int k = 0, at = start; k < len; k++, at += step) {
+                float now = g[at], next = k + 1 < len ? g[at + step] : 0f;
+                g[at] = before * 0.25f + now * 0.5f + next * 0.25f;
+                before = now;
+            }
+        }
+    }
+
+    /** @param cull какие отвёрнутые от камеры (она в начале координат) грани не нужны: 0 — нужны все, 1 — кроме непрозрачных, 2 — ни у кого */
+    void render(PoseStack.Pose pose, GeoBone bone, VertexConsumer out, int light, int overlay, int colour, int cull) {
+        Quads q = quads(bone);
+        if (q.n == 0) return;
+        Matrix4f m = pose.pose();
+        Matrix3f k = pose.normal();
+        float m00 = m.m00(), m01 = m.m01(), m02 = m.m02(), m10 = m.m10(), m11 = m.m11(), m12 = m.m12(),
+                m20 = m.m20(), m21 = m.m21(), m22 = m.m22(), m30 = m.m30(), m31 = m.m31(), m32 = m.m32();
+        float k00 = k.m00(), k01 = k.m01(), k02 = k.m02(), k10 = k.m10(), k11 = k.m11(), k12 = k.m12(), k20 = k.m20(), k21 = k.m21(), k22 = k.m22();
+        float[] pos = q.pos, uv = q.uv, normal = q.normal, shade = q.shade;
+        for (int i = 0; i < q.n; i++) {
+            float ax = normal[i * 3], ay = normal[i * 3 + 1], az = normal[i * 3 + 2];
+            float nx = k00 * ax + k10 * ay + k20 * az, ny = k01 * ax + k11 * ay + k21 * az, nz = k02 * ax + k12 * ay + k22 * az;
+            int p = i * 12;
+            if (q.back[i] != 0 && q.back[i] <= cull) {
+                float x = pos[p], y = pos[p + 1], z = pos[p + 2];
+                if (nx * (m00 * x + m10 * y + m20 * z + m30) + ny * (m01 * x + m11 * y + m21 * z + m31) + nz * (m02 * x + m12 * y + m22 * z + m32) > 0f) continue;
+            }
+            int f = q.flat[i];
+            boolean soft = f == 0 && !glow;
+            if (!soft) { // как RenderUtil.fixInvertedFlatCube: у плоских деталей свет с обеих сторон одинаковый
+                if (nx < 0 && (f & 6) != 0) nx = -nx;
+                if (ny < 0 && (f & 5) != 0) ny = -ny;
+                if (nz < 0 && (f & 3) != 0) nz = -nz;
+            }
+            for (int v = 0, t = i * 8; v < 4; v++, p += 3, t += 2) {
+                float x = pos[p], y = pos[p + 1], z = pos[p + 2];
+                if (soft) {
+                    ax = shade[p];
+                    ay = shade[p + 1];
+                    az = shade[p + 2];
+                    nx = k00 * ax + k10 * ay + k20 * az;
+                    ny = k01 * ax + k11 * ay + k21 * az;
+                    nz = k02 * ax + k12 * ay + k22 * az;
+                }
+                out.addVertex(m00 * x + m10 * y + m20 * z + m30, m01 * x + m11 * y + m21 * z + m31, m02 * x + m12 * y + m22 * z + m32,
+                        colour, uv[t], uv[t + 1], overlay, light, nx, ny, nz);
+            }
+        }
+    }
+
+    /** Точки текстуры: в слое свечения — светящиеся, в основной — полностью непрозрачные. */
+    private record Mask(int w, int h, BitSet bits) {
+        static Mask read(ResourceLocation texture, boolean glow) {
+            var res = Minecraft.getInstance().getResourceManager().getResource(texture);
+            if (res.isPresent()) try (var in = res.get().open(); NativeImage img = NativeImage.read(in)) {
+                int w = img.getWidth(), h = img.getHeight();
+                BitSet bits = new BitSet(w * h);
+                for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+                    int c = img.getPixelRGBA(x, y), a = c >>> 24;
+                    if (glow ? a > 0 && (c & 0xFFFFFF) != 0 : a == 255) bits.set(y * w + x);
+                }
+                return new Mask(w, h, bits);
+            } catch (java.io.IOException e) {
+                ArcanumMod.LOG.warn("Cannot read {}", texture, e);
+            }
+            return new Mask(0, 0, null);
+        }
+
+        boolean any(GeoQuad quad) {
+            return bits == null || scan(quad, true);
+        }
+
+        boolean full(GeoQuad quad) {
+            return bits != null && !scan(quad, false);
+        }
+
+        /** Есть ли на грани точка с таким значением. */
+        private boolean scan(GeoQuad quad, boolean want) {
+            float u0 = 1f, u1 = 0f, v0 = 1f, v1 = 0f;
+            for (GeoVertex p : quad.vertices()) {
+                u0 = Math.min(u0, p.texU());
+                u1 = Math.max(u1, p.texU());
+                v0 = Math.min(v0, p.texV());
+                v1 = Math.max(v1, p.texV());
+            }
+            int x0 = Mth.clamp(Mth.floor(u0 * w + 1e-3f), 0, w - 1), x1 = Mth.clamp(Mth.ceil(u1 * w - 1e-3f), x0 + 1, w);
+            int y0 = Mth.clamp(Mth.floor(v0 * h + 1e-3f), 0, h - 1), y1 = Mth.clamp(Mth.ceil(v1 * h - 1e-3f), y0 + 1, h);
+            for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) if (bits.get(y * w + x) == want) return true;
+            return false;
+        }
+    }
+}

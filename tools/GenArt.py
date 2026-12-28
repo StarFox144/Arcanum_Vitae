@@ -4962,389 +4962,6 @@ def slimes():
 #     слизи с камнем, нимб из капель, шлейф, выводок на орбите и зародыши в подоле; у дочерей — нарост-бутон в
 #     волосах и «нутро» в подоле (едкие пузыри, ил, зародыши). Дочь — та же стать в 0.9 роста. ---
 
-def maiden_parts(kind):
-    """Дочери Матери (п. 4.83–4.84; скруглены и проработаны в п. 4.93): девы из студня, у каждой свой силуэт.
-    Низ живой целиком: ярусы подола — свои кости (по ним бежит волна), щупальца подола из двух звеньев, потёки
-    тянутся, капли стекают, лужа дышит, «нутро» кружится. Всё скруглено: юбка-колокол из двенадцати круглых ярусов
-    по плавной кривой, руки и шея — круглые, украшения — шары и скруглённые пластины.
-    Едкая — тонкая, юбка книзу расходится, у подола — друзы кислотных осколков (наклонены наружу), гребень-веер из
-    осколков, высокий хвост с кольцом-зажимом, железы-шары на лопатках и гребень вдоль спины, шипастые наплечники,
-    шипы на предплечьях, когти. Тинная — широкая, сутулая, моховая накидка с комьями мха и грибами, пряди тины,
-    камыш с початками, лягушачья икра и грибы на подоле, кувшинка с лотосом, илистые перчатки. Плодовитая —
-    круглая, юбка-яйцо, прозрачное чрево-купол с зародышами, сердце-подвеска, кладки яиц на бёдрах, пучки-шары
-    с цветком, коса из бусин, детёныши на плече и на подоле, пышные рукава-фонарики."""
-    s = {"caustic": 0.9, "mire": 0.92, "brood": 0.9}[kind]
-    rnd = random.Random({"caustic": 483, "mire": 484, "brood": 485}[kind])
-    B = gbox
-    ST = 0.03
-
-    def R4(lo, hi, role):
-        return round4(lo, hi, role, st=ST)
-
-    def RXY(cx, cy, z0, z1, hw, hh, role):
-        return round_xy(cx, cy, z0, z1, hw, hh, role, st=ST)
-
-    def R(lo, hi, role, r, role2=None):
-        """Брусок со срезанными рёбрами: передний (узкий по x) — role, второй — role2 (у лица: лицо и тело)."""
-        (x0, y0, z0), (x1, y1, z1) = lo, hi
-        r = min(r, (x1 - x0) / 3, (z1 - z0) / 3)
-        return [B((x0 + r, y0, z0), (x1 - r, y1, z1), role), B((x0, y0 + ST, z0 + r), (x1, y1 - ST, z1 - r), role2 or role)]
-
-    def shard(x, y, z, w, h, role, glow=None):
-        """Осколок вверх: три звена книзу шире (острие — тонкое), без ступенек-«свечек»: звенья перекрываются."""
-        return (stick(x, y + h * 0.22, z, w, h * 0.22, role, st=ST) + stick(x, y + h * 0.58, z, w * 0.66, h * 0.2, role, st=ST)
-                + stick(x, y + h * 0.86, z, w * 0.36, h * 0.14, glow or role, st=ST))
-
-    # ---------- подол: колокол из двенадцати круглых ярусов (по два на кость) ----------
-    edges = [0.3, 1.4, 2.5, 3.7, 4.9, 6.1, 7.3, 8.5, 9.7, 10.9, 12.0, 13.2, 14.3]
-    bell = {"caustic": [(0.3, 8.0), (1.4, 7.0), (2.8, 5.9), (4.4, 5.1), (6.2, 4.7), (8.0, 4.6), (9.7, 4.7), (11.4, 4.6), (12.9, 4.3), (14.3, 4.05)],
-            "mire": [(0.3, 10.2), (1.8, 9.6), (3.4, 8.9), (5.0, 8.2), (6.6, 7.5), (8.2, 6.8), (9.8, 6.1), (11.4, 5.4), (12.9, 4.9), (14.3, 4.5)],
-            "brood": [(0.3, 7.0), (1.5, 7.9), (3.0, 8.5), (4.6, 8.6), (6.3, 8.1), (8.0, 7.3), (9.7, 6.4), (11.4, 5.5), (12.9, 4.8), (14.3, 4.35)]}[kind]
-
-    def bell_r(y):
-        for (ya, ra), (yb, rb) in zip(bell, bell[1:]):
-            if y <= yb:
-                return ra + (rb - ra) * (y - ya) / (yb - ya)
-        return bell[-1][1]
-
-    ZC = 0.2  # подол чуть сдвинут назад (как прежние ярусы: сзади глубже)
-
-    def front(y):
-        return ZC - bell_r(y) * 0.95
-
-    def back(y):
-        return ZC + bell_r(y) * 0.95
-
-    def on_bell(a, y, k=1.0):
-        r = bell_r(y) * k
-        return -r * math.sin(math.radians(a)), ZC - r * 0.95 * math.cos(math.radians(a))
-
-    tier_bones = []
-    for k in range(6):
-        boxes = []
-        for j in (2 * k, 2 * k + 1):
-            y0, y1 = edges[j], edges[j + 1]
-            h = bell_r(y0 + (y1 - y0) * 0.3)
-            boxes += R4((-h, y0, ZC - h * 0.95), (h, y1, ZC + h * 0.95), "skirt")
-        if k == 5:  # оборка по бёдрам
-            h = bell_r(13.2)
-            boxes += R4((-h - 0.55, 12.9, ZC - h * 0.95 - 0.55), (h + 0.55, 13.6, ZC + h * 0.95 + 0.55), "moss" if kind == "mire" else "fold")
-        if k == 0:  # кайма подола — круглый валик
-            h = bell_r(0.55)
-            boxes += R4((-h - 0.35, 0.3, ZC - h * 0.95 - 0.35), (h + 0.35, 0.95, ZC + h * 0.95 + 0.35), "fold")
-        tier_bones.append(GP(f"gown_{k}", (0, edges[2 * k], 0), boxes))
-
-    # потёки по ярусу: круглый жгут и капля на конце (своя кость — тянется от верха яруса)
-    def drip(name, k, sd, off, length):
-        y1 = edges[2 * k + 2]
-        L = min(length, y1 - edges[2 * k] + 0.4)
-        r = bell_r(y1 - L * 0.5)
-        if sd in "fb":
-            x = off * r * 0.34
-            z = front(y1 - L * 0.5) - 0.1 if sd == "f" else back(y1 - L * 0.5) + 0.1
-        else:
-            x = -r - 0.1 if sd == "r" else r + 0.1
-            z = ZC + off * r * 0.34
-        boxes = stick(x, y1 - L / 2 + 0.1, z, 0.42, L / 2 + 0.1, "fold", st=ST) + ball(x, y1 - L - 0.25, z, 0.5, "fold")
-        return k, GP(name, (x, y1, z), boxes)
-
-    drips = {"caustic": [(1, "f", 0.3), (2, "f", -0.4), (1, "r", 0.2), (2, "l", -0.3), (1, "b", 0.0), (3, "f", 0.1)],
-             "mire": [(1, "f", -0.3), (2, "f", 0.4), (0, "r", 0.3), (1, "l", -0.2), (2, "b", 0.2), (0, "b", -0.5)],
-             "brood": [(2, "f", -0.35), (3, "f", 0.3), (2, "r", 0.3), (2, "l", -0.3), (3, "b", 0.0)]}[kind]
-    for i, (k, sd, off) in enumerate(drips):
-        k, bone = drip(f"drip_{i}", k, sd, off, 2.4 if k > 0 else 1.6)
-        tier_bones[k].children.append(bone)
-
-    # щупальца подола: круглые звенья (сечение — крест в плоскости xy), кончик тоньше и с каплей на конце
-    tw, tl, tipw, tipl, r0, angles, tip_role = {
-        "caustic": (1.3, 4.0, 0.8, 3.0, 6.9, (30, 90, 150, -30, -90, -150), "spike"),
-        "mire": (2.4, 3.6, 1.6, 2.6, 9.2, (22.5, 67.5, 112.5, 157.5, -22.5, -67.5, -112.5, -157.5), "fold"),
-        "brood": (1.9, 4.0, 1.3, 2.6, 6.8, (0, 60, 120, 180, -60, -120), "fold"),
-    }[kind]
-    gown_children = list(tier_bones)
-    for i, a in enumerate(angles):
-        px, pz = -r0 * math.sin(math.radians(a)), -r0 * math.cos(math.radians(a))
-        tipb = RXY(px, 0.45, pz - tl - tipl, pz - tl + 0.2, tipw / 2, 0.38, tip_role)
-        if kind == "caustic":  # колючий кончик: острие тоньше
-            tipb += RXY(px, 0.4, pz - tl - tipl - 1.1, pz - tl - tipl + 0.1, tipw * 0.25, 0.22, "spike")
-        else:
-            tipb += ball(px, 0.45, pz - tl - tipl, tipw * 0.42, tip_role)
-        tip = GP(f"hemtip_{i}", (px, 0.5, pz - tl), tipb)
-        gown_children.append(GP(f"hem_{i}", (px, 0.5, pz), RXY(px, 0.58, pz - tl, pz, tw / 2, 0.52, "skirt"), children=[tip], rot=(0, a, 0)))
-    # полотнища поверх юбки (кости petal_i — колышутся в ambient): на широком колоколе уступы ярусов под светом
-    # складывались в кирпичную кладку — их закрывают пряди мха (Тинная) и лепестки-тюльпан (Плодовитая)
-    def drape(i, a, y_top, y_bot, wt, wb, role, rib=None, ragged=False):
-        rt, rb = bell_r(y_top) + 0.3, bell_r(y_bot) + 0.3
-        lean = math.degrees(math.atan2(rb - rt, y_top - y_bot))
-        L = math.hypot(rb - rt, y_top - y_bot)
-        px, pz = -rt * math.sin(math.radians(a)), ZC - rt * 0.95 * math.cos(math.radians(a))
-        n, boxes = 6, []
-        for j in range(n):
-            y1, y0 = y_top - L * j / n, y_top - L * (j + 1) / n
-            w = wt + (wb - wt) * (j + 0.5) / n
-            boxes.append(B((px - w, y0, pz - 0.5 - 0.03 * (j % 2)), (px + w, y1, pz), role))
-        yb = y_top - L
-        if ragged:  # рваный низ: три языка разной длины
-            for dx in (-0.62, 0.0, 0.62):
-                ln = rnd.uniform(0.6, 1.8)
-                boxes.append(B((px + dx * wb - wb * 0.24, yb - ln, pz - 0.46), (px + dx * wb + wb * 0.24, yb + 0.02, pz - 0.04), "weed"))
-        else:  # круглый низ
-            boxes += [B((px - wb * 0.8, yb - 0.5, pz - 0.47), (px + wb * 0.8, yb + 0.02, pz - 0.03), role),
-                      B((px - wb * 0.5, yb - 0.85, pz - 0.44), (px + wb * 0.5, yb - 0.48, pz - 0.06), role)]
-        if rib:
-            boxes.append(B((px - 0.28, yb + 0.4, pz - 0.78), (px + 0.28, y_top - 0.4, pz - 0.45), rib))
-        return GP(f"petal_{i}", (px, y_top, pz), boxes, rot=(-lean, a, 0))
-
-    if kind == "mire":
-        gown_children += [drape(i, 18 + 36 * i, 13.3, 0.9, 1.0, 2.1, "weed_drape", ragged=True) for i in range(10)]
-    if kind == "brood":
-        gown_children += [drape(i, 60 * i, 13.3, 4.4, 1.5, 3.4, "petal", rib="fold") for i in range(6)]
-    pr = {"caustic": 9.6, "mire": 12.0, "brood": 9.8}[kind]
-    gown_children.append(GP("puddle", (0, 0, 0), R4((-pr, 0, -pr + 0.4), (pr, 0.45, pr + 0.4), "puddle")))
-    gown_children.append(GP("womb", (0, 4.0, 0), ball(-2.2, 2.8, -1.2, 1.15, "inner") + ball(2.3, 3.7, 1.5, 1.05, "inner")
-                            + ball(0.0, 6.4, -2.6, 0.95, "inner"), floating=True))
-    # капли, что стекают по подолу (направление — в имени: f/b/r/l)
-    for i, sd in enumerate({"caustic": "frl", "mire": "fbr", "brood": "flr"}[kind]):
-        y = edges[8] - 0.6
-        x, z = {"f": (rnd.uniform(-1.4, 1.4), front(y) - 0.3), "b": (rnd.uniform(-1.4, 1.4), back(y) + 0.3),
-                "r": (-bell_r(y) - 0.3, ZC + rnd.uniform(-1.4, 1.4)), "l": (bell_r(y) + 0.3, ZC + rnd.uniform(-1.4, 1.4))}[sd]
-        gown_children.append(GP(f"drop_{sd}{i}", (x, y, z), ball(x, y - 0.1, z, 0.42, "bubble"), floating=True))
-
-    if kind == "caustic":
-        # друзы кислотных осколков у подола: по два-три, наклонены наружу (кость — основание осколка, rot y — куда)
-        for i, (a, lean, n) in enumerate(((-38, 34, 3), (64, 30, 2), (150, 36, 3), (-120, 32, 2))):
-            r = bell_r(0.6) + 0.2
-            for j in range(n):
-                aj = a + (j - (n - 1) / 2) * 13
-                px, pz = -r * math.sin(math.radians(aj)), ZC - r * math.cos(math.radians(aj))
-                h = (2.6, 1.8, 1.4)[j] + rnd.uniform(-0.2, 0.3)
-                gown_children.append(GP(f"shard_{i}_{j}", (px, 0.3, pz), shard(px, 0.3, pz, 0.42 + 0.06 * (j == 0), h, "spike", "crystal"),
-                                        rot=(lean + 8 * j, aj, 0)))
-    if kind == "mire":
-        # камыш: стебель из звеньев, лист, початок-цилиндр с острием
-        for i, (a, y) in enumerate(((100, 1.6), (-118, 3.6), (148, 4.0), (-158, 1.6), (-78, 1.6))):
-            x, z = on_bell(a, y, 1.06)
-            h = 6.5 + (i % 3) * 1.2
-            reed = (stick(x, y + h * 0.3, z, 0.26, h * 0.3, "reed", st=ST) + stick(x, y + h * 0.78, z, 0.22, h * 0.2, "reed", st=ST)
-                    + [B((x + 0.2, y, z - 0.14), (x + 0.55, y + h * 0.42, z + 0.14), "reed"), B((x + 0.45, y + h * 0.42, z - 0.1), (x + 0.75, y + h * 0.62, z + 0.1), "reed")]
-                    + R4((x - 0.5, y + h - 2.5, z - 0.5), (x + 0.5, y + h - 0.35, z + 0.5), "cattail")
-                    + stick(x, y + h + 0.1, z, 0.12, 0.45, "reed"))
-            gown_children.append(GP(f"reed_{i}", (x, y, z), reed))
-        # лягушачья икра у подола спереди справа и грибы на ярусах
-        spawn = []
-        for j, (dx, dy, dz) in enumerate(((0, 0, 0), (0.9, 0.2, 0.3), (-0.8, 0.1, 0.5), (0.3, 0.85, 0.2), (-0.4, 0.75, -0.4), (1.0, 0.9, -0.5), (0.5, 0.2, -0.9))):
-            cx, cy, cz = -4.6 + dx, 1.3 + dy, -8.7 + dz
-            spawn += ball(cx, cy, cz, 0.5, "spawn") + [B((cx - 0.14, cy - 0.14, cz - 0.14), (cx + 0.14, cy + 0.14, cz + 0.14), "spawn_dot")]
-        gown_children.append(GP("spawn", (-4.6, 1.3, -8.7), spawn))
-        shrooms = []
-        for (a, y, cap) in ((-52, 2.6, 1.1), (-64, 2.0, 0.75), (116, 4.4, 0.9)):
-            x, z = on_bell(a, y + 0.5, 1.02)
-            shrooms += (stick(x, y + 0.5, z, 0.28, 0.55, "stem", st=ST) + R4((x - cap, y + 1.0, z - cap), (x + cap, y + 1.45, z + cap), "cap")
-                        + R4((x - cap * 0.6, y + 1.42, z - cap * 0.6), (x + cap * 0.6, y + 1.72, z + cap * 0.6), "cap"))
-        gown_children.append(GP("shrooms", (0, 2, 0), shrooms))
-    if kind == "brood":  # кладки яиц на бёдрах (овальные яйца, внутри — зародыш), детёныш на подоле сзади
-        def egg(x, y, z, r):
-            return (R4((x - r, y - r * 0.75, z - r), (x + r, y + r * 0.7, z + r), "egg") + R4((x - r * 0.7, y + r * 0.65, z - r * 0.7), (x + r * 0.7, y + r * 1.1, z + r * 0.7), "egg")
-                    + R4((x - r * 0.65, y - r * 1.05, z - r * 0.65), (x + r * 0.65, y - r * 0.7, z + r * 0.65), "egg"))
-        eggs = (egg(-7.3, 10.3, 0.2, 1.35) + egg(-6.6, 12.4, 2.1, 1.1) + egg(-6.4, 9.4, 2.9, 1.05) + egg(-7.0, 8.4, -1.4, 0.85)
-                + ball(-7.6, 10.3, -0.45, 0.5, "egg_core") + ball(-6.9, 12.4, 1.3, 0.42, "egg_core"))
-        gown_children += [GP("eggs_r", (-6.6, 10.6, 1.0), eggs), GP("eggs_l", (6.6, 10.6, 1.0), mirror_x(eggs))]
-        gown_children.append(GP("child_1", (2.6, 6.0, 8.4), child(2.6, 5.0, 8.4)))
-    gown_bone = GP("gown", (0, 0, 0), children=gown_children)
-
-    # ---------- торс: «песочные часы» из круглых ярусов, лиф — купола ----------
-    bust = (RXY(-2.02, 21.0, -3.7, -2.9, 1.62, 1.7, "body") + RXY(-2.02, 20.9, -4.15, -3.65, 1.25, 1.3, "body")
-            + RXY(-2.02, 20.8, -4.45, -4.1, 0.75, 0.8, "body"))
-    body = (R4((-2.9, 14.0, -2.4), (2.9, 16.4, 2.6), "body") + R4((-3.4, 16.3, -2.7), (3.4, 18.4, 2.8), "body")
-            + R4((-4.1, 18.3, -2.95), (4.1, 22.8, 3.05), "body") + R4((-4.8, 22.6, -2.4), (4.8, 24.6, 2.4), "body")
-            + R4((-3.6, 24.5, -1.9), (3.6, 25.2, 1.9), "body") + R4((-3.15, 13.8, -2.65), (3.15, 14.7, 2.85), "sash")
-            + bust + mirror_x(bust))
-    torso_children = []
-    if kind == "caustic":
-        # сердце — кислотный кристалл-ромб, на лопатках — железы-шары с соплом, вдоль спины — гребень осколков
-        torso_children.append(GP("heart", (0, 18.4, -1.2), [B((-0.35, 16.7, -3.35), (0.35, 17.2, 0.4), "heart"), B((-0.75, 17.15, -3.4), (0.75, 17.75, 0.4), "heart"),
-                                                            B((-1.05, 17.7, -3.45), (1.05, 18.9, 0.4), "heart"), B((-0.75, 18.85, -3.4), (0.75, 19.45, 0.4), "heart"),
-                                                            B((-0.35, 19.4, -3.35), (0.35, 19.9, 0.4), "heart")]))
-        sac = GP("sac_r", (-2.1, 19.6, 3.6), ball(-2.1, 19.4, 3.9, 1.4, "sac") + ball(-2.1, 21.3, 3.6, 0.8, "sac")
-                 + stick(-2.1, 22.3, 3.5, 0.3, 0.35, "sac") + ball(-2.1, 22.75, 3.5, 0.28, "crystal"))
-        torso_children += side(sac)
-        ridge = [GP(f"ridge_{j}", (0, y, 2.9), shard(0, y - 0.3, 2.9, 0.34, h, "spike", "crystal"), rot=(-48, 0, 0))
-                 for j, (y, h) in enumerate(((22.4, 1.5), (20.6, 1.25), (18.8, 1.0), (17.0, 0.8)))]
-        torso_children.append(GP("ridge", (0, 20, 2.9), children=ridge))
-    elif kind == "mire":
-        torso_children.append(GP("heart", (0, 18.5, -1.2), RXY(0, 18.5, -3.45, 0.4, 1.15, 1.1, "heart") + ball(0, 18.5, -3.4, 0.5, "heart")))
-        # моховая накидка: круглый ворот в два яруса, комья мха, грибы на левом плече; с неё — пряди тины
-        shawl = (R4((-6.2, 22.4, -3.2), (6.2, 25.6, 3.2), "moss") + R4((-5.6, 21.3, -3.35), (5.6, 22.5, 3.35), "moss")
-                 + R4((-4.4, 25.5, -2.4), (4.4, 26.2, 2.4), "moss")
-                 + ball(-5.6, 25.0, -1.6, 0.9, "moss") + ball(5.2, 25.4, 1.2, 1.0, "moss") + ball(-3.2, 25.8, 2.4, 0.8, "moss")
-                 + ball(2.4, 21.6, -3.3, 0.75, "moss") + ball(-1.6, 21.4, 3.3, 0.7, "moss"))
-        for (x, y, z, cap) in ((5.0, 26.0, -1.2, 0.95), (5.9, 25.6, 0.4, 0.65)):
-            shawl += (stick(x, y + 0.4, z, 0.24, 0.45, "stem", st=ST) + R4((x - cap, y + 0.8, z - cap), (x + cap, y + 1.2, z + cap), "cap")
-                      + R4((x - cap * 0.6, y + 1.17, z - cap * 0.6), (x + cap * 0.6, y + 1.45, z + cap * 0.6), "cap"))
-        strands = []
-        for i, (x, z) in enumerate(((-4.2, -3.25), (3.8, -3.25), (-2.6, 3.35), (3.0, 3.35))):
-            lo = 16.4 - (i % 2) * 1.2
-            strands.append(GP(f"strand_{i}", (x, 21.4, z), stick(x, (lo + 21.5) / 2, z, 0.42, (21.5 - lo) / 2, "weed", st=ST) + ball(x, lo - 0.2, z, 0.45, "weed")))
-        torso_children.append(GP("shawl", (0, 25.0, 0), shawl, children=strands))
-    else:
-        # сердце-подвеска над лифом (две доли и острие вниз), чрево — прозрачный купол с зародышами, детёныш на плече
-        torso_children.append(GP("heart", (0, 23.5, -3.0), [B((-0.95, 23.3, -3.55), (-0.05, 24.3, -2.75), "heart"), B((0.05, 23.3, -3.55), (0.95, 24.3, -2.75), "heart"),
-                                                            B((-0.7, 22.6, -3.5), (0.7, 23.45, -2.8), "heart"), B((-0.32, 22.1, -3.45), (0.32, 22.65, -2.85), "heart"),
-                                                            B((-0.12, 24.3, -3.2), (0.12, 25.0, -3.0), "sash")]))
-        embryos = GP("embryos", (0, 16.6, -3.6), ball(-1.3, 15.8, -3.9, 0.7, "embryo_core") + ball(1.2, 17.1, -4.0, 0.7, "embryo_core")
-                     + ball(-0.1, 17.9, -3.7, 0.55, "embryo_core"), floating=True)
-        torso_children.append(GP("belly", (0, 16.6, -2.6), RXY(0, 16.6, -4.7, -2.3, 3.1, 2.5, "belly") + RXY(0, 16.6, -5.3, -4.6, 2.4, 1.95, "belly")
-                                 + RXY(0, 16.6, -5.65, -5.25, 1.45, 1.2, "belly"), children=[embryos]))
-        torso_children.append(GP("child_0", (-4.4, 25.4, 0.6), child(-4.4, 25.0, 0.6)))
-
-    # ---------- голова: овал лица, подбородок, круглая макушка и затылок ----------
-    # п. 4.105: щёки сужаются к подбородку — овал вместо квадрата
-    head_boxes = (R((-3.1, 28.3, -3.25), (3.1, 33.9, 2.9), "face", 0.5, "body") + R((-2.8, 27.4, -3.25), (2.8, 28.3, 2.7), "face", 0.6, "body")
-                  + R((-2.6, 26.4, -3.0), (2.6, 27.45, 2.4), "chin", 0.55)
-                  + [B((-1.9, 26.0, -2.6), (1.9, 26.45, 0.9), "body")]
-                  + R((-3.45, 32.3, -3.55), (3.45, 34.6, 3.55), "hair", 0.75) + R4((-2.9, 34.5, -2.8), (2.9, 35.2, 3.1), "hair")
-                  + R4((-2.0, 35.15, -1.8), (2.0, 35.6, 2.3), "hair") + R4((-3.5, 25.8, 0.5), (3.5, 34.0, 4.4), "hair")
-                  + [B((-3.95, 27.8, -2.3), (-3.1, 32.6, 3.4), "hair"), B((3.1, 27.8, -2.3), (3.95, 32.6, 3.4), "hair")])
-    head_children = []
-    if kind == "caustic":
-        # чёлка косая и острая; гребень — веер осколков (средний выше), чуть назад; высокий хвост с кольцом-зажимом
-        head_boxes += [B((-3.6, 31.7, -3.8), (-1.2, 32.6, -3.45), "hair"), B((-1.2, 32.0, -3.8), (1.6, 32.6, -3.45), "hair"),
-                       B((1.6, 32.3, -3.75), (3.3, 32.6, -3.45), "hair"), B((-3.7, 30.6, -3.6), (-3.0, 31.8, -2.7), "hairtip")]
-        cl = []
-        for j, (ax, az, h, w) in enumerate(((-8, -22, 4.4, 0.7), (-4, -50, 3.3, 0.58), (-30, -30, 3.0, 0.52), (6, -74, 2.1, 0.44), (-40, -58, 2.0, 0.4))):
-            cl.append(GP(f"crest_{j}", (-3.3, 33.2, -0.4), shard(-3.3, 32.9, -0.4, w, h, "crystal", "crystal"), rot=(ax, 0, az)))
-        head_children.append(GP("crest", (-3.3, 33.2, -0.4), ball(-3.3, 33.2, -0.4, 0.75, "spike"), children=cl))
-        tie = []
-        for j in range(8):
-            a = 2 * math.pi * j / 8
-            tie += ball(1.3 * math.cos(a), 33.5, 3.5 + 1.3 * math.sin(a), 0.26, "crystal")
-        ponytip = GP("ponytip", (0, 27.0, 4.2), R4((-0.85, 24.8, 3.5), (0.85, 27.2, 4.9), "hairtip") + R4((-0.5, 22.4, 3.75), (0.5, 24.9, 4.65), "hairtip"))
-        head_children.append(GP("ponytail", (0, 34.0, 3.4), R4((-1.25, 32.6, 2.4), (1.25, 35.4, 4.6), "hair") + R4((-1.1, 29.6, 3.0), (1.1, 32.7, 5.0), "hair")
-                                + R4((-0.95, 27.0, 3.3), (0.95, 29.7, 4.9), "hair") + tie, children=[ponytip]))
-    elif kind == "mire":
-        # мокрые волосы на прямой пробор; кувшинка набекрень — круглый лист с загнутой кромкой и лотос-чаша
-        head_boxes += [B((-3.6, 31.6, -3.75), (-0.25, 32.6, -3.45), "hair"), B((0.25, 31.6, -3.75), (3.6, 32.6, -3.45), "hair"),
-                       B((-3.7, 29.6, -3.5), (-3.05, 31.7, -2.6), "hairtip"), B((3.05, 29.6, -3.5), (3.7, 31.7, -2.6), "hairtip")]
-        pad = R4((-5.0, 35.3, -4.4), (3.4, 35.8, 4.0), "lily") + R4((-5.35, 35.6, -3.4), (-4.1, 36.05, 2.4), "lily")
-        cup = (R4((-1.95, 35.75, -1.05), (-0.25, 36.4, 0.65), "lotus") + R4((-2.35, 36.35, -1.45), (0.15, 37.05, 1.05), "lotus")
-               + R4((-2.6, 37.0, -1.7), (0.4, 37.45, 1.3), "lotus"))
-        for j in range(6):
-            a = 2 * math.pi * (j + 0.5) / 6
-            cup += ball(-1.1 + 1.45 * math.cos(a), 37.65, -0.2 + 1.45 * math.sin(a), 0.32, "lotus")
-        cup += ball(-1.1, 37.35, -0.2, 0.55, "lotus_core")
-        head_children.append(GP("lily", (-0.8, 35.4, 0.0), pad + cup, rot=(0, 0, -8)))
-    else:
-        # мягкая чёлка, два пучка-шара, на правом — цветок из пяти лепестков
-        head_boxes += [B((-3.4, 32.1, -3.75), (3.4, 32.75, -3.45), "hair"), B((-3.3, 31.5, -3.7), (-1.6, 32.15, -3.45), "hair"),
-                       B((1.9, 31.7, -3.7), (3.3, 32.15, -3.45), "hair")]
-        bun = GP("bun_r", (-2.7, 34.4, 0.8), ball(-2.9, 35.1, 0.9, 1.9, "hair") + R4((-3.7, 34.0, 0.1), (-2.1, 34.7, 1.7), "hair"))
-        head_children += side(bun)
-        bloom = []
-        for j in range(5):
-            a = math.pi / 2 + 2 * math.pi * j / 5
-            bloom += RXY(-3.9 + 0.62 * math.cos(a), 35.7 + 0.62 * math.sin(a), -1.35, -0.95, 0.5, 0.5, "bloom")
-        bloom += ball(-3.9, 35.7, -1.35, 0.36, "bloom_core")
-        head_children.append(GP("bloom", (-3.9, 35.7, -1.1), bloom))
-    # п. 4.105: лицо из деталей — у каждой свой характер: Едкая — глаза уже, брови решительные (внутренние концы
-    # ниже), Тинная — спокойная, Плодовитая — круглые глаза и мягкие брови
-    eh, tilt = {"caustic": (1.55, 6), "mire": (1.72, -3), "brood": (1.8, -9)}[kind]
-    head_children += (eye_pair((-1.25, 29.85, -3.25), 1.45, eh, pupil=(0.38, 0.7) if kind == "caustic" else (0.42, 0.62))
-                      + brow_pair((-1.3, 31.15, -3.25), 1.25, tilt=tilt) + [mouth_kit((0, 28.0, -3.25), 0.88, lower="lip_lo")])
-    head = GP("head", (0, 27.2, -0.1), head_boxes, children=head_children)
-
-    # волосы от шеи (взгляд поворачивает только голову)
-    if kind == "caustic":  # каре сзади
-        hair = [GP("hair_back", (0, 25.5, 3.9), R4((-3.3, 23.2, 2.9), (3.3, 25.8, 4.7), "hairtip"))]
-    elif kind == "brood":  # коса из бусин: в звене две бусины со сдвигом, на конце — кисточка
-        def plait(y0, y1):
-            m = (y0 + y1) / 2
-            return ball(-0.25, (y1 + m) / 2, 4.05, 1.0, "hair") + ball(0.25, (m + y0) / 2, 4.05, 0.95, "hair")
-        b2 = GP("braid_2", (0, 17.0, 4.0), plait(14.8, 17.0) + R4((-0.55, 13.2, 3.6), (0.55, 14.9, 4.5), "hairtip") + ball(0, 14.9, 4.05, 0.55, "bloom"))
-        b1 = GP("braid_1", (0, 20.0, 4.0), plait(17.0, 20.0), children=[b2])
-        b0 = GP("braid_0", (0, 23.0, 4.0), plait(20.0, 23.0), children=[b1])
-        hair = [GP("hair_back", (0, 25.5, 3.9), R4((-3.0, 23.0, 3.0), (3.0, 25.6, 4.6), "hair"), children=[b0])]
-    else:  # Тинная: пять прядей дугой ниже пояса, звенья со сдвигом, кончики рваные
-        n, span = 5, 3.6
-        w = 2 * span / n
-        strands = []
-        for k in range(n):
-            x0, x1 = -span + w * k, -span + w * (k + 1)
-            cx, sh = (x0 + x1) / 2, 0.22 if k % 2 else -0.22
-            u = cx / span
-            zc = 3.8 + 0.45 * (1 - u * u)
-            ya, yb, yc = 22.6, 19.4, 16.0 - 0.8 * (1 - u * u)
-            tip = GP(f"hairtip_{k}", (cx, yc, zc), R((cx - w * 0.42 - sh, yc - 4.0 + (k % 2) * 0.7, zc - 0.55), (cx + w * 0.42 - sh, yc, zc + 0.55), "hairtip", 0.2))
-            strands.append(GP(f"hair_{k}", (cx, ya, zc), R((x0 + 0.04, yb, zc - 0.7), (x1 - 0.04, ya, zc + 0.7), "hair", 0.25)
-                              + R((x0 + 0.04 + sh, yc, zc - 0.64), (x1 - 0.04 + sh, yb, zc + 0.64), "hair", 0.25), children=[tip]))
-        hair = [GP("hair_back", (0, 25.5, 3.9), R4((-3.6, 22.4, 3.0), (3.6, 25.6, 4.7), "hair"), children=strands)]
-    # пряди у лица: звенья скруглены, кончик тоньше
-    lock_lo, tip_lo = {"caustic": (26.6, 25.0), "mire": (19.5, 14.5), "brood": (21.4, 19.0)}[kind]
-    lrole = "weed" if kind == "mire" else "hair"
-    locktip = GP("locktip_r", (-4.0, lock_lo, -3.1), R4((-4.45, tip_lo + 0.6, -3.55), (-3.65, lock_lo, -2.75), "hairtip") + ball(-4.05, tip_lo + 0.6, -3.15, 0.3, "hairtip"),
-                 rot=(0, 0, -12) if kind != "mire" else (0, 0, 0))
-    lock = GP("lock_r", (-3.9, 30.5, -2.9), R4((-4.6, lock_lo, -3.7), (-3.4, 30.5, -2.5), lrole), children=[locktip])
-    neck = GP("neck", (0, 25.0, 0), R4((-1.3, 24.6, -1.2), (1.3, 27.4, 1.3), "body"), children=[head] + hair + side(lock))
-    torso_children.append(neck)
-
-    # ---------- руки: круглые плечо, локоть, кисть ----------
-    if kind == "caustic":  # когти: два звена, острие тоньше
-        fingers = []
-        for (x, y0) in ((-5.88, 7.6), (-5.38, 7.0), (-4.9, 7.4)):
-            fingers += [B((x - 0.23, y0 + 0.9, -1.2), (x + 0.23, 9.6, -0.7), "claw"), B((x - 0.13, y0, -1.12), (x + 0.13, y0 + 0.95, -0.78), "claw")]
-        fingers += [B((-4.9, 9.4, -1.9), (-4.45, 11.0, -1.2), "claw"), B((-4.8, 8.8, -1.85), (-4.55, 9.45, -1.3), "claw")]
-    else:
-        fingers = [B((-6.1, 8.3, -1.2), (-5.65, 9.6, -0.7), "finger"), B((-5.6, 7.9, -1.2), (-5.15, 9.6, -0.7), "finger"),
-                   B((-5.1, 8.2, -1.2), (-4.7, 9.6, -0.7), "finger"), B((-4.9, 9.8, -1.7), (-4.45, 11.0, -1.2), "finger")]
-    hrole = "mud" if kind == "mire" else "body"
-    hand = GP("hand_r", (-5.4, 11.8, 0), R4((-6.05, 9.6, -1.15), (-4.75, 11.9, 0.75), hrole) + R4((-5.85, 11.6, -0.8), (-4.95, 12.3, 0.5), "body"),
-              children=[GP("fingers_r", (-5.4, 9.6, -0.95), fingers)])
-    if kind == "mire":  # рукав — бахрома тины
-        sleeve = GP("sleeve_r", (-5.4, 16.2, 1.2), stick(-5.9, 12.1, 1.2, 0.36, 4.1, "weed", st=ST) + stick(-4.95, 13.0, 1.25, 0.32, 3.2, "weed", st=ST)
-                    + ball(-5.9, 7.9, 1.2, 0.4, "weed") + ball(-4.95, 9.7, 1.25, 0.36, "weed"))
-    else:  # рукав — прозрачный плавник с круглым краем
-        lo = 12.0 if kind == "caustic" else 10.8
-        sleeve = GP("sleeve_r", (-5.4, 16.2, 1.2), [B((-6.3, lo + 0.9, 0.95), (-4.5, 16.2, 1.45), "drape"), B((-6.0, lo + 0.3, 0.95), (-4.8, lo + 0.95, 1.45), "drape"),
-                                                    B((-5.7, lo, 0.95), (-5.1, lo + 0.35, 1.45), "drape")])
-    fore_boxes = R4((-5.95, 11.95, -0.9), (-4.85, 17.9, 0.9), "body") + R4((-6.0, 17.2, -1.0), (-4.8, 18.3, 1.0), "body")
-    if kind == "mire":  # илистая перчатка с потёком
-        fore_boxes += R4((-6.45, 11.3, -1.35), (-4.35, 14.6, 1.35), "mud") + ball(-6.2, 10.9, -0.3, 0.45, "mud")
-    if kind == "caustic":  # браслет и шипы по внешней стороне предплечья
-        fore_boxes += R4((-6.2, 12.4, -1.15), (-4.6, 13.1, 1.15), "spike")
-        for y in (14.2, 16.0):
-            fore_boxes += [B((-6.6, y - 0.32, -0.3), (-5.85, y + 0.32, 0.3), "spike"), B((-7.15, y - 0.18, -0.17), (-6.55, y + 0.18, 0.17), "crystal")]
-    fore = GP("forearm_r", (-5.4, 17.8, 0), fore_boxes, children=[hand, sleeve])
-    sdrip = GP("sdrip_r", (-5.6, 23.2, -1.6), stick(-5.6, 22.0, -1.6, 0.38, 1.15, "fold", st=ST) + ball(-5.6, 20.7, -1.6, 0.48, "fold"))
-    arm_children = [fore, sdrip]
-    if kind == "caustic":  # наплечник: купол и три осколка вверх-наружу
-        pd = R4((-6.8, 24.3, -1.95), (-4.0, 25.4, 1.95), "spike") + R4((-6.3, 25.35, -1.4), (-4.5, 25.8, 1.4), "spike")
-        pd += shard(-5.7, 25.6, 0.0, 0.48, 3.2, "spike", "crystal") + shard(-4.9, 25.6, -1.0, 0.36, 2.0, "spike", "crystal") + shard(-4.9, 25.6, 1.0, 0.36, 2.2, "spike", "crystal")
-        arm_children.append(GP("pauldron_r", (-5.4, 25.0, 0), pd, rot=(0, 0, -16)))
-    if kind == "brood":  # пышный рукав-фонарик: три круглых яруса книзу шире
-        arm_children.append(GP("puff_r", (-5.1, 23.0, 0), R4((-6.9, 22.9, -1.8), (-3.4, 23.7, 1.8), "fold") + R4((-7.3, 22.0, -2.2), (-3.0, 22.95, 2.2), "fold")
-                               + R4((-7.4, 21.3, -2.35), (-2.9, 22.05, 2.35), "fold")))
-    arm = GP("arm_r", (-5.0, 24.2, 0), R4((-6.2, 21.8, -1.4), (-4.2, 24.6, 1.4), "body") + R4((-6.0, 17.6, -1.0), (-4.4, 22.4, 1.0), "body"),
-             children=arm_children)
-    # Тинная сутулится: торс наклонён вперёд, шея — назад (взгляд — вперёд)
-    torso = GP("torso", (0, 14.0, 0), body, children=torso_children + side(arm), rot=(13, 0, 0) if kind == "mire" else (0, 0, 0))
-    if kind == "mire":
-        neck.rot = (-13, 0, 0)
-
-    extra = [GP("bubbles", (0, 2, 0), [b for (x, y, z) in ((-2.2, 1.85, 1.4), (2.0, 2.55, -1.6), (0.4, 1.55, 2.6), (-1.0, 3.15, -2.0), (3.0, 2.15, 0.8))
-                                       for b in ball(x, y, z, 0.38, "bubble")], floating=True)]
-    return [scale_gp(GP("root", (0, 0, 0), children=[gown_bone, torso] + extra), s)]
-
-
-def child(x, y, z):
-    """Детёныш Плодовитой: круглый слизень-капля с макушкой, глазками и ядром внутри (низ — на y)."""
-    return (R4c((x - 1.25, y, z - 1.2), (x + 1.25, y + 1.5, z + 1.2), "child") + R4c((x - 0.85, y + 1.45, z - 0.8), (x + 0.85, y + 2.15, z + 0.8), "child")
-            + ball(x, y + 2.3, z, 0.32, "child") + ball(x, y + 0.85, z, 0.5, "child_core")
-            + [gbox((x - 0.62, y + 1.0, z - 1.32), (x - 0.28, y + 1.4, z - 1.16), "child_eye"), gbox((x + 0.28, y + 1.0, z - 1.32), (x + 0.62, y + 1.4, z - 1.16), "child_eye")])
-
-
-def R4c(lo, hi, role):
-    return round4(lo, hi, role, st=0.03)
-
-
 def scale_gp(gp, s):
     """Весь узел (точки поворота и коробки) — в масштабе s от начала координат."""
     def sc(v):
@@ -5353,270 +4970,879 @@ def scale_gp(gp, s):
               [scale_gp(c, s) for c in gp.children], rot=gp.rot, floating=gp.floating)
 
 
+# ---------- п. 4.153: Матерь Слизи заново — живые пряди, лепестки по кривой, студень одним полем по всему телу ----------
+
+def jelly3d(pal, alpha, seed=1, tone=3.2, amp=0.35, period=6.0, folds=0, famp=0.6, grad=0.0, y0=0.0, y1=24.0, iris=0.25, wet=0.6, fade=0.0,
+            spark=0.0, stretch=0.45, extra=None, hl=0xFFFFFF):
+    """Студень по телу (п. 4.153): тон, складки, влажные блики и опаловый перелив идут одним полем через все бруски —
+    свой градиент у каждой грани (slime_flesh) складывался в лоскутное одеяло. folds — складки по обходу тела,
+    grad — светлее кверху (минус — книзу), fade — к y0 тает; hl — цвет влажного блика: на тёмной ткани белый блик выглядел серой
+    заплатой; extra(X, Y, Z) → (добавка тона, доля свечения)."""
+    L = np.array(rgba(hl)[:3], float)
+    P = np.array([rgba(c)[:3] for c in pal], float)
+    I = np.array([rgba(c)[:3] for c in IRIS + IRIS[:1]], float)
+    soft, shine, hue = _waves(seed, period), _waves(seed + 7, 3.6), _waves(seed + 13, 12.0)
+
+    def brush(face, t, g, x, y, w, h, rnd):
+        if "cube" not in _CUR or _CUR["cube"].box is None:
+            return
+        K = t.k
+        X0, Y0, W, H = x * K, y * K, w * K, h * K
+        if W <= 0 or H <= 0:
+            return
+        X, Y, Z = face_xyz(face, x, y, w, h, K)
+        up = np.clip((Y - y0) / (y1 - y0), 0, 1)
+        n = soft(X, Y * 0.7, Z)
+        v = tone + amp * n + grad * (2 * up - 1) + {"up": 0.12, "down": -0.3}.get(face, 0.0)
+        if folds:
+            v = v + famp * np.sin(folds * np.arctan2(X, -Z) + 0.9 * soft(X, Y * stretch, Z))
+        s = np.clip((shine(X, Y * stretch, Z) - 1.2) / 0.4, 0, 1) * wet
+        glow = np.zeros_like(X)
+        if extra is not None:
+            dv, dg = extra(X, Y, Z)
+            v, glow = v + dv, glow + dg
+        v = np.clip(np.round((v + 1.2 * s) * 3) / 3, 0, len(P) - 1.001)
+        i = v.astype(int)
+        rgb = P[i] * (1 - (v - i))[..., None] + P[i + 1] * (v - i)[..., None]
+        if iris:
+            q = (0.3 * hue(X, Y, Z) + 0.045 * Y) % 1.0 * 4
+            j = np.minimum(q.astype(int), 3)
+            c = I[j] * (1 - (q - j))[..., None] + I[j + 1] * (q - j)[..., None]
+            rgb = rgb + (c - rgb) * (iris * (0.45 + 0.55 * s))[..., None]
+        rgb = rgb + (L - rgb) * (0.4 * s)[..., None]
+        a = (alpha + (250 - alpha) * 0.6 * s) * (1 - fade * (1 - up))
+        im = np.concatenate([np.clip(rgb, 0, 255), a[..., None]], axis=-1)
+        t.img.paste(Image.fromarray(np.round(im).astype(np.uint8), "RGBA"), (X0, Y0))
+        if np.any(glow > 0.03):
+            gl = np.concatenate([rgb * np.clip(glow, 0, 1)[..., None], np.where(glow > 0.03, 255.0, 0.0)[..., None]], axis=-1)
+            g.img.paste(Image.fromarray(np.round(gl).astype(np.uint8), "RGBA"), (X0, Y0))
+        for _ in range(int(spark * W * H / 64 + rnd.random() * min(1.0, spark * 4))):
+            u, q = rnd.randrange(W), rnd.randrange(H)
+            t.fput(X0 + u, Y0 + q, 0xFFFFFF, 250)
+            g.fput(X0 + u, Y0 + q, 0x9A8AA8)
+    return brush
+
+
+def mane(pal, seed=1, hi=34.2, y0=8.0, y1=34.0, tips=0.0, alpha=246):
+    """Грива Матери (п. 4.153): как tress, но блик венцом на высоте hi, концы светлее на tips и чуть просвечивают."""
+    P = np.array([rgba(c)[:3] for c in pal], float)
+    w = _waves(seed, 3.6)
+
+    def brush(face, t, g, x, y, w_, h, rnd):
+        if "cube" not in _CUR or _CUR["cube"].box is None:
+            return
+        K = t.k
+        X0, Y0, W, H = x * K, y * K, w_ * K, h * K
+        if W <= 0 or H <= 0:
+            return
+        X, Y, Z = face_xyz(face, x, y, w_, h, K)
+        s = np.sin((np.arctan2(X, -Z) * 3.1 + X * 0.35) * 3.0 + 0.8 * w(X, Y * 0.4, Z) + Y * 0.22)
+        low = np.clip((y1 - Y) / (y1 - y0), 0, 1)
+        v = 2.6 + 0.9 * s + 1.5 * np.exp(-((Y - hi - 0.4 * s) / 0.7) ** 2) + 0.7 * np.exp(-((Y - 21.5 - 0.6 * s) / 1.3) ** 2) + tips * low ** 1.5
+        v = np.clip(np.round((v + (0.15 if face == "up" else -0.35 if face == "down" else 0)) * 3) / 3, 0, len(P) - 1.001)
+        i = v.astype(int)
+        rgb = P[i] * (1 - (v - i))[..., None] + P[i + 1] * (v - i)[..., None]
+        a = alpha - (40 * low ** 2 if tips else 0) + np.zeros_like(X)
+        t.img.paste(Image.fromarray(np.round(np.concatenate([np.clip(rgb, 0, 255), a[..., None]], axis=-1)).astype(np.uint8), "RGBA"), (X0, Y0))
+    return brush
+
+
+PETAL_W = [(-1.4, 0.7), (-0.6, 2.0), (0.6, 3.2), (2.2, 4.15), (4.4, 4.35), (7.0, 3.85), (9.6, 3.0), (12.0, 2.2), (13.6, 1.7)]
+
+
+def petal_half(y):
+    """Полуширина лепестка юбки на высоте y «расправленной» пластины."""
+    for (ya, wa), (yb, wb) in zip(PETAL_W, PETAL_W[1:]):
+        if y <= yb:
+            return max(0.3, wa + (wb - wa) * (max(y, ya) - ya) / (yb - ya))
+    return PETAL_W[-1][1]
+
+
+def petal_spot(i):
+    a = i * 45
+    r0 = 4.75 + (0.35 if i % 2 else 0.0)
+    return a, -r0 * math.sin(math.radians(a)), -r0 * math.cos(math.radians(a))
+
+
+def petal3d(pal, edge, alpha, seed, rib=0xFFC8F0, spots=None, prof=None, top=13.6):
+    """Лепесток (п. 4.153): по оси своей пластины — светлая жилка, от неё к краю веером тонкие прожилки, край светлый
+    и плотнее; книзу светлеет. Своё место лепесток узнаёт по бруску: ближайшая из восьми точек подвеса."""
+    P, E, R = np.array([rgba(c)[:3] for c in pal], float), np.array(rgba(edge)[:3], float), np.array(rgba(rib)[:3], float)
+    soft = _waves(seed, 5.0)
+    spots = spots or [petal_spot(i)[1:] for i in range(8)]
+    prof = prof or PETAL_W
+
+    def brush(face, t, g, x, y, w, h, rnd):
+        if "cube" not in _CUR or _CUR["cube"].box is None:
+            return
+        K = t.k
+        X0, Y0, W, H = x * K, y * K, w * K, h * K
+        if W <= 0 or H <= 0:
+            return
+        lo, hi = _CUR["cube"].box
+        cx, cz = (lo[0] + hi[0]) / 2, (lo[2] + hi[2]) / 2
+        px = min(spots, key=lambda s: abs(s[0] - cx) + abs(s[1] - 0.3 - cz))[0]
+        X, Y, Z = face_xyz(face, x, y, w, h, K)
+        hw = np.interp(Y, [q[0] for q in prof], [q[1] for q in prof])
+        u = np.clip(np.abs(X - px) / np.maximum(hw, 0.3), 0, 1.2)
+        low = np.clip((top - Y) / (top - prof[0][0] - 0.5), 0, 1)
+        v = 2.3 + 1.6 * low + 0.3 * soft(X, Y * 0.5, Z) + 0.9 * u ** 3 + 0.45 * np.cos(u * 15.0) * (0.3 + 0.7 * low) - (0.5 if face == "back" else 0)
+        v = np.clip(np.round(v * 3) / 3, 0, len(P) - 1.001)
+        i = v.astype(int)
+        rgb = P[i] * (1 - (v - i))[..., None] + P[i + 1] * (v - i)[..., None]
+        e = np.clip((u - 0.8) / 0.18, 0, 1) * (0.35 + 0.65 * low)
+        rgb = rgb + (E - rgb) * (0.75 * e)[..., None]
+        m = np.clip(1.3 - np.abs(X - px) / 0.6, 0, 1) * np.clip((Y - prof[0][0] - 1.8) / 2.0, 0, 1) * np.clip((top - 0.2 - Y) / 3.0, 0, 1)
+        rgb = rgb + (R - rgb) * (0.42 * m)[..., None]
+        a = alpha + (240 - alpha) * np.maximum(e, 0.7 * m)
+        t.img.paste(Image.fromarray(np.round(np.concatenate([np.clip(rgb, 0, 255), a[..., None]], axis=-1)).astype(np.uint8), "RGBA"), (X0, Y0))
+    return brush
+
+
+def fin3d(pal, origins, edge, alpha=150, freq=9.0, reach=4.6):
+    """Плавник (п. 4.153): тонкие лучи веером от ближайшего корня origins, к краю светлее и прозрачнее — рукав, гребень."""
+    P, E = np.array([rgba(c)[:3] for c in pal], float), np.array(rgba(edge)[:3], float)
+
+    def brush(face, t, g, x, y, w, h, rnd):
+        if "cube" not in _CUR or _CUR["cube"].box is None:
+            return
+        K = t.k
+        X0, Y0, W, H = x * K, y * K, w * K, h * K
+        if W <= 0 or H <= 0:
+            return
+        X, Y, Z = face_xyz(face, x, y, w, h, K)
+        lo, hi = _CUR["cube"].box
+        c = [(lo[j] + hi[j]) / 2 for j in range(3)]
+        o = min(origins, key=lambda q: math.dist(q, c))
+        side_ = np.hypot(X - o[0], Z - o[2])
+        r, th = np.hypot(side_, Y - o[1]), np.arctan2(Y - o[1], side_ + 1e-6)
+        f = np.clip(r / reach, 0, 1.15)
+        ray = np.clip(np.cos(th * freq) * 2.2 - 1.2, 0, 1)
+        v = np.clip(np.round((2.4 + 1.6 * f + 1.3 * ray) * 3) / 3, 0, len(P) - 1.001)
+        i = v.astype(int)
+        rgb = P[i] * (1 - (v - i))[..., None] + P[i + 1] * (v - i)[..., None]
+        rgb = rgb + (E - rgb) * (0.6 * np.clip((f - 0.8) / 0.25, 0, 1))[..., None]
+        a = np.clip(alpha + 70 * ray + 45 * np.clip((f - 0.85) / 0.2, 0, 1) - 25 * f, 0, 250)
+        t.img.paste(Image.fromarray(np.round(np.concatenate([np.clip(rgb, 0, 255), a[..., None]], axis=-1)).astype(np.uint8), "RGBA"), (X0, Y0))
+    return brush
+
+
+def heart_gem(cx, cy, z, s, d, role):
+    """Сердце (п. 4.153): гладкий контур полосами, к зрителю выпуклое (три слоя); z — передняя сторона тела."""
+    def half(v):                                                                     # v: −1 острие … 0.75 верх долей
+        return max(0.0, 1.0 * ((v + 1.0) / 1.25) ** 0.72 if v < 0.25 else 1.0 * math.sqrt(max(0.0, 1 - ((v - 0.25) / 0.52) ** 2)) * 0.5 + 0.48)
+    out = []
+    for k, (q, dz) in enumerate(((1.0, 0.0), (0.76, 0.36), (0.48, 0.62))):
+        n = 7
+        for j in range(n):
+            a, b = -1 + 1.25 * j / n, -1 + 1.25 * (j + 1) / n
+            w = half((a + b) / 2) * q * s
+            out.append(gbox((cx - w, cy + a * q * s, z - dz * d - 0.012 * j), (cx + w, cy + b * q * s + 0.02, z + 0.3 - 0.1 * k - 0.006 * j), role))
+        for j in range(3):                                                           # две доли сверху
+            a, b = 0.25 + 0.17 * j, 0.25 + 0.17 * (j + 1)
+            r = 0.5 * math.sqrt(max(0.0, 1 - ((a + b) / 2 - 0.25) ** 2 / 0.3)) * q * s
+            for m in (-1, 1):
+                c = cx + m * 0.49 * q * s
+                out.append(gbox((c - r, cy + a * q * s, z - dz * d - 0.011 * (j + 1)), (c + r, cy + b * q * s + 0.02, z + 0.25 - 0.1 * k - 0.006 * j - 0.03 * (m > 0)), role))
+    return out
+
+
+def teardrop(x, y, z, L, r, role):
+    """Капля, висит от точки (x, y, z) вниз на L: сверху нить, книзу круглая."""
+    return loft_rd([(y - L, x, z, r * 0.35, r * 0.35), (y - L * 0.86, x, z, r * 0.92, r * 0.92), (y - L * 0.62, x, z, r, r), (y - L * 0.34, x, z, r * 0.5, r * 0.5), (y, x, z, r * 0.2, r * 0.2)], role)
+
+
 def mother_parts():
-    """Матерь Слизи (п. 4.88): дева из студня «песочными часами». Юбка-колокол: ярусы-восьмигранники книзу шире,
-    поверх — восемь лепестков-плавников (свои кости, расходятся книзу на 28°, с прожилками), под ними — кайма из пены
-    и широкие оборки на полу, сзади — шлейф. Лиф с кружевной каймой, сердце-ядро в форме сердца, жемчужное ожерелье
-    с каплей-подвеской; на плечах оборки, рукава — прозрачные колокола. Голова крупнее: светлое лицо, большие глаза
-    с ресницами и бровями, румянец, губы; чёлка набок, объём волос до плеч, локоны-спирали у лица, сзади — волны
-    до бёдер; венец — золотой обруч с каплями студня (средняя выше, с камнем), вуаль от затылка до подола; на орбите —
-    яйца-зародыши. Кости действий — те же, что у дочерей (maiden_parts): анимации общие по именам.
-    По снимкам: кубики-капли по юбке и нимб над головой убраны (читались парящими кубиками), шпиль тиары («свечка
-    на торте») — заменён каплями, подвеска — капля без перекладины (с кружевом читалась крестиком)."""
-    rnd = random.Random(488)
-    B = gbox
+    """Матерь Слизи (п. 4.88; вылеплена заново в п. 4.153): королева-дева из опалового студня. Юбка — раструб цветка:
+    гладкий колокол и восемь лепестков из четырёх звеньев по кривой, край в волнах, с кончиков свисают капли; на полу —
+    мягкие оборки и лужа. Лиф сердечком, на поясе — сердце-ядро в золоте; рукава — фонарик и плавники вуалехвоста от
+    локтя (закрытый раструб с жемчугом в поднятой руке читался пастью). Голова — овал, волосы — пряди: чёлка на две
+    стороны, локоны у лица, семь волн по спине поверх подола (сплошной «шлем» убран). Венец — прозрачный гребень с
+    золотым краем и сердцем-камнем, у висков плавники. С плеч — два прозрачных крыла накидки. Имена и оси костей
+    действий — прежние."""
+    rnd = random.Random(1530)
 
-    def R(lo, hi, role, r, role2=None):
-        (x0, y0, z0), (x1, y1, z1) = lo, hi
-        r = min(r, (x1 - x0) / 3, (z1 - z0) / 3)
-        return [B((x0 + r, y0, z0), (x1 - r, y1, z1), role), B((x0, y0, z0 + r), (x1, y1, z1 - r), role2 or role)]
-
-    def ROUND(lo, hi, role):
-        """Круглее, чем R: крест и середина (ступенчатый круг, без выемок по углам)."""
-        (x0, y0, z0), (x1, y1, z1) = lo, hi
-        cx, cz, hx, hz = (x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2
-        return [B((cx - hx * 0.45, y0, cz - hz), (cx + hx * 0.45, y1, cz + hz), role),
-                B((cx - hx, y0, cz - hz * 0.45), (cx + hx, y1, cz + hz * 0.45), role),
-                B((cx - hx * 0.8, y0, cz - hz * 0.8), (cx + hx * 0.8, y1, cz + hz * 0.8), role)]
-
-    def ROUND4(lo, hi, role):
-        """п. 4.89: ещё круглее — крест и две «диагонали», сечение почти круг (шестнадцать граней)."""
-        (x0, y0, z0), (x1, y1, z1) = lo, hi
-        cx, cz, hx, hz = (x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2
-        return [B((cx - hx * 0.38, y0, cz - hz), (cx + hx * 0.38, y1, cz + hz), role),
-                B((cx - hx, y0, cz - hz * 0.38), (cx + hx, y1, cz + hz * 0.38), role),
-                B((cx - hx * 0.68, y0, cz - hz * 0.88), (cx + hx * 0.68, y1, cz + hz * 0.88), role),
-                B((cx - hx * 0.88, y0, cz - hz * 0.68), (cx + hx * 0.88, y1, cz + hz * 0.68), role)]
-
-    def XY(cx, cy, z0, z1, hw, hh, role):
-        """Скругление к зрителю: крест и середина в плоскости xy (купол лифа)."""
-        return [B((cx - hw * 0.45, cy - hh, z0), (cx + hw * 0.45, cy + hh, z1), role),
-                B((cx - hw, cy - hh * 0.45, z0), (cx + hw, cy + hh * 0.45, z1), role),
-                B((cx - hw * 0.8, cy - hh * 0.8, z0), (cx + hw * 0.8, cy + hh * 0.8, z1), role)]
-
-    def bead(x, y, z, s, role):
-        """Бусина: два бруска крестом — со всех сторон круглая."""
-        return [B((x - s, y - s * 0.62, z - s), (x + s, y + s * 0.62, z + s), role),
-                B((x - s * 0.62, y - s, z - s * 0.62), (x + s * 0.62, y + s, z + s * 0.62), role)]
-
-    def pearl_ring(cx, y, cz, r, n, s, role="pearl"):
-        out = []
-        for i in range(n):
-            a = 2 * math.pi * i / n
-            out += bead(cx + r * math.cos(a), y, cz + r * math.sin(a), s, role)
-        return out
-
-    # ---------- юбка-колокол (п. 4.89: двенадцать ярусов по плавной кривой колокола, сечение — почти круг) ----------
-    edges = [0.3, 1.4, 2.5, 3.7, 4.9, 6.1, 7.3, 8.5, 9.7, 10.9, 12.0, 13.2, 14.3]
-    bell = [(0.3, 10.6), (1.6, 9.9), (3.0, 8.6), (4.6, 7.3), (6.3, 6.3), (8.0, 5.5), (9.7, 5.0), (11.4, 4.6), (12.9, 4.3), (14.3, 4.15)]
+    # ---------- юбка ----------
+    bell = [(0.3, 10.7), (1.2, 9.7), (2.1, 9.0), (3.2, 8.25), (5.0, 7.2), (7.0, 6.35), (9.1, 5.5), (11.4, 4.8), (12.9, 4.4), (14.4, 4.1)]
 
     def bell_r(y):
-        for (ya, ra), (yb, rb) in zip(bell, bell[1:]):
-            if y <= yb:
-                return ra + (rb - ra) * (y - ya) / (yb - ya)
-        return bell[-1][1]
-    tier_bones = []
+        return float(np.interp(y, [q[0] for q in bell], [q[1] for q in bell]))
+    edges = [0.3, 2.5, 4.9, 7.3, 9.7, 12.0, 14.35]
+    kids = []
     for k in range(6):
-        boxes = []
-        for j in (2 * k, 2 * k + 1):
-            y0, y1 = edges[j], edges[j + 1]
-            h = bell_r(y0 + (y1 - y0) * 0.3)
-            hz = h * (0.96 if j < 10 else 0.9)
-            boxes += ROUND4((-h, y0, -hz), (h, y1, hz + (0.5 if j < 4 else 0)), "skirt")
-        if k == 5:  # оборка по бёдрам
-            h = bell_r(13.2)
-            boxes += ROUND4((-h - 0.55, 12.9, -h * 0.9 - 0.55), (h + 0.55, 13.6, h * 0.9 + 0.55), "frill")
-        tier_bones.append(GP(f"gown_{k}", (0, edges[2 * k], 0), boxes))
-    gown_children = list(tier_bones)
-
-    # лепестки: в «неповёрнутом» виде — пластина перед точкой поворота, повёрнута на угол a вокруг вертикали и
-    # отклонена книзу наружу (rot x < 0 у висящей части); на шести — потёки с нижнего края
-    drip_on = {0: 0.15, 1: -0.2, 3: 0.25, 4: -0.1, 5: 0.2, 7: -0.25}
+        ys = [edges[k] + (edges[k + 1] - edges[k]) * j / 3 for j in range(4)]
+        kids.append(GP(f"gown_{k}", (0, edges[k], 0), loft_rd([(y, 0, 0.1, bell_r(y), bell_r(y) * 0.95) for y in ys], "skirt")))
     drip_i = 0
     for i in range(8):
-        a = i * 45
-        r0 = 4.9 + (0.25 if i % 2 else 0)
-        px, pz = -r0 * math.sin(math.radians(a)), -r0 * math.cos(math.radians(a))
-        z0, z1 = pz - 0.6, pz
-        # п. 4.89: контур лепестка плавный (шесть полос, книзу шире) и кончик закруглён кружевной каймой;
-        # по середине — выпуклая жилка
-        prof = [(12.3, 13.6, 2.0), (10.4, 12.3, 2.6), (8.2, 10.4, 3.2), (6.0, 8.2, 3.65), (3.6, 6.0, 4.0), (2.5, 3.6, 3.7)]
-        boxes = [B((px - w, y0, z0), (px + w, y1, z1), "petal") for (y0, y1, w) in prof]
-        boxes += [B((px - w, y0, z0 - 0.05), (px + w, y1, z1 + 0.05), "frill") for (y0, y1, w) in ((1.8, 2.5, 3.0), (1.2, 1.8, 2.15), (0.85, 1.2, 1.1))]
-        boxes.append(B((px - 0.55, 3.2, z0 - 0.28), (px + 0.55, 13.2, z0 + 0.1), "petal"))
-        kids = []
-        if i in drip_on:
-            x = px + drip_on[i] * 6
-            kids.append(GP(f"drip_{drip_i}", (x, 1.4, pz - 0.3), [B((x - 0.4, -0.2, pz - 0.65), (x + 0.4, 1.4, pz + 0.05), "fold"),
-                                                                    B((x - 0.5, -0.8, pz - 0.75), (x + 0.5, -0.2, pz + 0.15), "fold")]))
-            drip_i += 1
-        gown_children.append(GP(f"petal_{i}", (px, 13.6, pz), boxes, children=kids, rot=(-28 - (2 if i % 2 else 0), a, 0)))
+        a, px, pz = petal_spot(i)
+        cuts, bends = [13.6, 9.0, 4.4, 0.6, -1.4], [-14 - (3 if i % 2 else 0), -11, -15, -22]
+        role = "petal2" if i % 2 else "petal"
+        seg = None
+        for s in reversed(range(4)):
+            y1, y0 = cuts[s], cuts[s + 1]
+            n = max(2, round((y1 - y0) / 0.78))
+            boxes = []
+            for j in range(n):
+                yb, yt = y0 + (y1 - y0) * j / n, y0 + (y1 - y0) * (j + 1) / n
+                w, q = petal_half((yb + yt) / 2) * (1.04 if i % 2 else 1.0), 0.004 * ((j * 5 + s * 3) % 7)
+                boxes += [gbox((px - w, yb - 0.02, pz - 0.3 - q), (px + w, yt + 0.02, pz + 0.05 + q), role),
+                          gbox((px - w * 0.74, yb - 0.03, pz - 0.54 - q), (px + w * 0.74, yt + 0.03, pz - 0.05 - q), role),
+                          gbox((px - w * 0.42, yb - 0.04, pz - 0.74 - q), (px + w * 0.42, yt + 0.04, pz - 0.1 - q), role)]
+                if (yb + yt) / 2 < 7.5:                                               # край в волнах
+                    wave = 0.34 * math.sin((13.6 - yb) * 1.75 + i)
+                    for m in (-1, 1):
+                        x = px + m * (w - 0.12)
+                        boxes.append(gbox((x - 0.42, yb, pz - 0.38 + m * wave - q), (x + 0.42, yt, pz + 0.13 + m * wave + q), role))
+            children = [seg] if seg else []
+            if s == 3 and i in (0, 1, 3, 4, 5, 7):
+                children.append(GP(f"drip_{drip_i}", (px, -1.2, pz - 0.15), teardrop(px, -1.0, pz - 0.15, 1.5, 0.42, "dew"), rot=(-sum(bends), 0, 0)))
+                drip_i += 1
+            seg = GP(f"petal_{i}" if s == 0 else f"petal{'bcd'[s - 1]}_{i}", (px, y1, pz), boxes, children=children, rot=(bends[s], a if s == 0 else 0, 0))
+        kids.append(seg)
 
-    # оборки подола: широкие лопасти на полу между лепестками (кость — основание, кончик — свой)
+    def pad(cx, cz, rx, rz, h, role, y=0.113):                                             # мягкая складка на полу
+        return round4((cx - rx, y, cz - rz), (cx + rx, h, cz + rz), role, st=0.03) + round4((cx - rx * 0.72, y + 0.02, cz - rz * 0.72), (cx + rx * 0.72, h * 1.5, cz + rz * 0.72), role, st=0.035)
     for i in range(8):
         a = 22.5 + 45 * i
-        px, pz = -10.2 * math.sin(math.radians(a)), -10.2 * math.cos(math.radians(a))
-        tip = GP(f"hemtip_{i}", (px, 0.4, pz - 3.0), [B((px - 1.9, 0.06, pz - 4.3), (px + 1.9, 0.62, pz - 3.0), "frill"),
-                                                       B((px - 1.3, 0.06, pz - 4.9), (px + 1.3, 0.58, pz - 4.25), "frill"),
-                                                       B((px - 0.6, 0.06, pz - 5.3), (px + 0.6, 0.52, pz - 4.85), "frill")])
-        gown_children.append(GP(f"hem_{i}", (px, 0.5, pz), [B((px - 2.7, 0.06, pz - 3.0), (px + 2.7, 0.95, pz), "skirt")],
-                                children=[tip], rot=(0, a, 0)))
-    # пена — круглые бусины через одну крупнее (п. 4.89; кубики читались заклёпками)
+        px, pz = -9.6 * math.sin(math.radians(a)), -9.6 * math.cos(math.radians(a))
+        tip = GP(f"hemtip_{i}", (px, 0.4, pz - 2.4), pad(px, pz - 3.3, 1.7, 1.5, 0.42, "frill", 0.119) + ball(px + 0.9 * (1 if i % 2 else -1), 0.42, pz - 5.3, 0.36, "dew"))
+        kids.append(GP(f"hem_{i}", (px, 0.5, pz), pad(px, pz - 1.0, 3.1, 2.5, 0.62, "skirt"), children=[tip], rot=(0, a, 0)))
     foam = []
-    for i in range(24):
-        a = 2 * math.pi * i / 24
-        foam += bead(10.0 * math.cos(a), 1.95 + 0.22 * ((i % 3) - 1), 10.0 * math.sin(a), 0.46 if i % 2 else 0.34, "foam")
-    gown_children.append(GP("foam", (0, 1.9, 0), foam))
-    gown_children.append(GP("puddle", (0, 0, 0), ROUND4((-12.5, 0, -12.0), (12.5, 0.45, 12.5), "puddle")))
-    gown_children.append(GP("womb", (0, 4.0, 0), R((-3.4, 1.6, -2.4), (-1.0, 4.2, 0.0), "inner", 0.5) + R((1.2, 2.6, 0.4), (3.4, 5.25, 2.6), "inner", 0.5)
-                            + R((-1.0, 5.4, -3.6), (1.0, 7.6, -1.6), "inner", 0.5), floating=True))
-    tip = GP("train_tip", (0, 0.4, 18.0), [B((-3.4, 0.06, 18.0), (3.4, 0.8, 21.0), "skirt"), B((-2.4, 0.06, 21.0), (2.4, 0.6, 22.6), "frill"),
-                                           B((-1.3, 0.06, 22.55), (1.3, 0.5, 23.4), "frill")])
-    mid = GP("train_mid", (0, 0.5, 13.5), [B((-4.2, 0.06, 13.5), (4.2, 1.0, 18.0), "skirt"), B((-4.6, 0.06, 13.5), (-4.2, 0.7, 17.6), "frill"),
-                                           B((4.2, 0.06, 13.5), (4.6, 0.7, 17.6), "frill")], children=[tip])
-    gown_children.append(GP("train", (0, 0.6, 9.5), [B((-4.8, 0.06, 9.0), (4.8, 1.4, 13.5), "skirt")], children=[mid]))
-    gown_bone = GP("gown", (0, 0, 0), children=gown_children)
+    for i in range(30):                                                              # пена вразнобой — ровный ряд читался заклёпками
+        a, r = 2 * math.pi * (i + rnd.uniform(-0.35, 0.35)) / 30, rnd.uniform(9.9, 11.3)
+        s = rnd.choice((0.24, 0.32, 0.42, 0.55))
+        foam += ball(r * math.cos(a), 0.75 + s * 0.5 + rnd.uniform(0, 0.5), r * math.sin(a), s, "foam")
+    kids.append(GP("foam", (0, 1.9, 0), foam))
+    puddle = round4((-12.2, 0, -11.8), (12.2, 0.3, 12.2), "puddle", st=0.02)
+    for k, (a, r, s) in enumerate(((25, 10.4, 3.6), (110, 10.8, 3.0), (170, 9.8, 4.0), (235, 11.0, 3.2), (305, 10.2, 3.8))):
+        x, z = r * math.sin(math.radians(a)), r * math.cos(math.radians(a))
+        puddle += round4((x - s, 0.041 + 0.0013 * k, z - s), (x + s, 0.24 + 0.0021 * k, z + s), "puddle", st=0.017)
+    kids.append(GP("puddle", (0, 0, 0), puddle))
+    kids.append(GP("womb", (0, 4.0, 0), sphere(-2.4, 3.2, -1.6, 1.35, "inner")[4:] + sphere(2.4, 4.0, 1.6, 1.45, "inner")[4:] + sphere(0.2, 6.6, -2.2, 1.1, "inner")[4:], floating=True))
+    t_tip = GP("train_tip", (0, 0.4, 18.0), loft_z([(18.0, 0.52, 3.0, 0.42), (20.6, 0.46, 2.5, 0.36), (22.6, 0.4, 1.5, 0.3), (23.6, 0.36, 0.6, 0.24)], "frill", k=0.03) + ball(0.3, 0.42, 24.4, 0.36, "dew"))
+    t_mid = GP("train_mid", (0, 0.5, 13.5), loft_z([(13.5, 0.72, 4.0, 0.62), (15.8, 0.62, 3.6, 0.52), (18.2, 0.54, 3.05, 0.44)], "skirt", k=0.03), children=[t_tip])
+    kids.append(GP("train", (0, 0.6, 9.5), loft_z([(8.8, 1.0, 4.6, 0.9), (11.2, 0.86, 4.5, 0.76), (13.7, 0.73, 4.05, 0.63)], "skirt", k=0.03), children=[t_mid]))
+    gown_bone = GP("gown", (0, 0, 0), children=kids)
 
-    # ---------- торс ----------
-    # лиф (п. 4.89): купола — три слоя, скруглённых к зрителю; кружево — дугой по верху каждого
-    bust = XY(-2.02, 21.0, -3.55, -2.75, 1.62, 1.7, "body") + XY(-2.02, 20.9, -4.0, -3.5, 1.25, 1.3, "body") + XY(-2.02, 20.8, -4.3, -3.95, 0.75, 0.8, "body")
-    # середина открыта: кружево не доходит до подвески (вместе читались крестиком)
-    # п. 4.89: серые планки читались палочками → фестоны: пять скруглённых полукругов дугой «сердечком» (к середине ниже)
-    lace = []
-    for i in range(5):
-        x = -3.75 + 0.62 * i
-        y = 22.95 - 0.09 * i * i
-        z0 = -3.2 - 0.07 * (i % 2) - 0.1 * (1 - abs(i - 2) / 2)
-        lace += [B((x - 0.16, y - 0.42, z0), (x + 0.16, y + 0.05, -2.62), "lace"), B((x - 0.36, y - 0.24, z0 + 0.04), (x + 0.36, y + 0.05, -2.7), "lace"),
-                 B((x - 0.28, y - 0.36, z0 + 0.02), (x + 0.28, y + 0.05, -2.66), "lace")]
-    pearls = []
-    for i in range(9):
-        x = -2.8 + 0.7 * i
-        f = 1 - (x / 2.95) ** 2
-        y, z = 24.75 - 1.05 * f, -1.8 - 0.55 * f
-        pearls.append(B((x - 0.3, y - 0.3, z - 0.3), (x + 0.3, y + 0.3, z + 0.3), "pearl"))
-    body = (R((-2.7, 14.0, -2.3), (2.7, 16.3, 2.4), "bodice", 0.6) + R((-3.2, 16.2, -2.5), (3.2, 18.3, 2.6), "bodice", 0.7)
-            + R((-3.9, 18.2, -2.7), (3.9, 22.6, 2.8), "body", 0.8) + R((-4.5, 22.4, -2.1), (4.5, 24.4, 2.1), "body", 0.7)
-            + R((-3.3, 24.4, -1.7), (3.3, 25.0, 1.7), "body", 0.5) + R((-3.0, 13.8, -2.6), (3.0, 14.6, 2.7), "sash", 0.6)
-            + bust + mirror_x(bust) + lace + mirror_x(lace) + pearls)
-    heart = GP("heart", (0, 18.0, -1.2), [B((-1.4, 18.0, -3.1), (-0.1, 19.4, 0.4), "heart"), B((0.1, 18.0, -3.1), (1.4, 19.4, 0.4), "heart"),
-                                          B((-1.0, 17.0, -3.1), (1.0, 18.2, 0.4), "heart"), B((-0.45, 16.3, -3.0), (0.45, 17.0, 0.3), "heart")])
-    # подвеска — капля острием вверх: книзу шире, без перекладины
-    pendant = GP("pendant", (0, 23.7, -2.6), [B((-0.15, 23.0, -2.75), (0.15, 23.7, -2.45), "crown"),
-                                              B((-0.3, 22.45, -3.2), (0.3, 23.0, -2.7), "gem"), B((-0.5, 21.6, -3.35), (0.5, 22.45, -2.65), "gem"),
-                                              B((-0.3, 21.2, -3.25), (0.3, 21.6, -2.75), "gem")])
-    veil_tip = GP("veil_tip", (0, 10.0, 4.85), [B((-5.45, 4.6, 4.6), (5.45, 10.0, 5.1), "veil"), B((-5.45, 4.0, 4.6), (5.45, 4.6, 5.1), "lace")], rot=(16, 0, 0))
-    veil_mid = GP("veil_mid", (0, 18.0, 4.85), [B((-4.4, 10.0, 4.6), (4.4, 18.0, 5.1), "veil")], children=[veil_tip], rot=(6, 0, 0))
-    veil = GP("veil", (0, 26.2, 4.6), [B((-3.0, 18.0, 4.6), (3.0, 26.2, 5.1), "veil"), B((-2.2, 25.6, 4.2), (2.2, 26.6, 5.0), "veil")],
-              children=[veil_mid], rot=(6, 0, 0))
-    torso_children = [heart, pendant, veil]
+    # ---------- стан: песочные часы, лиф сердечком, оборка по плечам ----------
+    body = loft_rd([(22.2, 0, 0.1, 3.75, 2.3), (23.3, 0, 0.1, 3.95, 2.05), (24.2, 0, 0.1, 3.5, 1.7), (24.9, 0, 0.0, 2.1, 1.35), (25.5, 0, -0.1, 1.35, 1.2)], "skin", sub=2)
+    body += loft_rd([(13.9, 0, 0.1, 4.0, 3.0), (15.2, 0, 0.1, 3.2, 2.45), (16.8, 0, 0.05, 2.65, 2.05), (18.2, 0, 0.0, 2.8, 2.15), (20.0, 0, 0.0, 3.4, 2.45), (21.6, 0, 0.05, 3.78, 2.5), (22.4, 0, 0.1, 3.8, 2.4)], "bodice", sub=2)
+    bust = loft_z([(-3.35, 21.0, 0.6, 0.6), (-3.05, 21.0, 1.1, 1.05), (-2.5, 21.0, 1.5, 1.42), (-1.5, 21.0, 1.7, 1.6)], "bodice", cx=-1.72, k=0.03)
+    body += bust + mirror_x(bust)
+    body += arc_band(lambda a: 21.55 + 0.85 * abs(math.sin(math.radians(a * 2.4))), lambda a: 22.25 + 0.85 * abs(math.sin(math.radians(a * 2.4))), 3.0, 2.78, 0.0, -56, 56, 18, "trim", th=0.5)
+    for lo, rx, rz, amp in ((21.5, 5.0, 3.25, 0.5), (22.45, 4.75, 2.95, 0.4)):       # оборка-волан: спереди открыта, концы прячутся под локонами
+        body += arc_band(lambda a, lo=lo, amp=amp: lo + amp * abs(math.sin(math.radians(a * 4.5))), lo + 1.35, rx, rz, 0.15, 48, 312, 26, "frill", th=0.42)
+    body += loft_rd([(13.75, 0, 0.1, 4.25, 3.2), (14.3, 0, 0.1, 4.05, 3.02), (14.85, 0, 0.1, 3.65, 2.75)], "sash")
+    # пояс углом: золотой шнур сходится к сердцу
+    for s in (-1, 1):
+        body += tube([(s * 3.65, 15.0, -0.6), (s * 2.9, 15.4, -1.9), (s * 1.7, 16.4, -2.4), (s * 0.9, 17.4, -2.45)], 0.2, 0.2, "trim", step=0.3, seed=2 + s)
+    # жемчужная нить
+    for k in range(13):
+        a = math.radians(-66 + 11 * k)
+        body += ball(1.95 * math.sin(a) * 1.25, 24.5 - 1.25 * math.cos(a) ** 1.5, -0.05 - 1.95 * math.cos(a), 0.23, "pearl")
+    heart = GP("heart", (0, 18.0, -1.2), heart_gem(0, 18.15, -2.3, 1.5, 0.2, "trim") + heart_gem(0, 18.15, -2.5, 1.2, 1.1, "heart"))
+    pendant = GP("pendant", (0, 23.3, -2.15), ball(0, 23.05, -2.35, 0.24, "trim") + teardrop(0, 22.95, -2.5, 1.7, 0.42, "gem"))
 
-    # ---------- голова и волосы ----------
-    # п. 4.89: лицо короче, под ним подбородок уже и чуть глубже — овал вместо квадрата; макушка и затылок круглее
-    # п. 4.105: щёки сужаются к подбородку (ярус 27.4–28.35 уже) — овал, а не квадратная плита
-    head_boxes = (R((-3.4, 28.3, -3.4), (3.4, 34.4, 3.1), "face", 0.5, "body") + R((-3.05, 27.4, -3.4), (3.05, 28.3, 2.9), "face", 0.6, "body")
-                  + R((-2.9, 26.3, -3.15), (2.9, 27.45, 2.6), "chin", 0.6)
-                  + [B((-2.0, 25.9, -2.7), (2.0, 26.35, 0.9), "body")]
-                  + R((-3.75, 32.6, -3.75), (3.75, 35.2, 3.75), "hair", 0.8)
-                  + ROUND4((-3.2, 35.1, -3.0), (3.2, 35.8, 3.3), "hair") + ROUND4((-2.2, 35.75, -1.9), (2.2, 36.25, 2.5), "hair")
-                  + [
-                     # чёлка набок: справа (−x) гуще и ниже, прядь к виску
-                     B((-3.9, 31.9, -3.95), (-1.5, 33.1, -3.55), "hair"), B((-1.5, 32.3, -3.95), (0.9, 33.1, -3.55), "hair"),
-                     B((0.9, 32.6, -3.9), (2.9, 33.1, -3.55), "hair"), B((-3.95, 30.4, -3.7), (-3.05, 31.9, -2.6), "hairtip"),
-                     # объём по бокам — до плеч
-                     B((-4.3, 27.2, -2.4), (-3.4, 32.8, 3.6), "hair"), B((3.4, 27.6, -2.4), (4.3, 32.8, 3.6), "hair"),
-                     B((-4.0, 26.4, -1.6), (-3.4, 27.2, 3.2), "hairtip"), B((3.4, 26.8, -1.6), (4.0, 27.6, 3.2), "hairtip")]
-                  + ROUND4((-3.85, 25.4, 0.6), (3.85, 34.6, 4.8), "hair"))
-    # венец: тонкий золотой обруч по линии волос, на нём кабошоны студня и сердце-камень в середине
-    band_y0, band_y1 = 33.35, 33.8
-    crown = [B((-2.95, band_y0, -3.98), (2.95, band_y1, -3.78), "crown"), B((-3.98, band_y0, -2.95), (-3.78, band_y1, 2.4), "crown"),
-             B((3.78, band_y0, -2.95), (3.98, band_y1, 2.4), "crown"), B((-3.7, band_y0, -3.7), (-2.9, band_y1, -2.9), "crown"),
-             B((2.9, band_y0, -3.7), (3.7, band_y1, -2.9), "crown")]
+    # накидка: два прозрачных крыла с плеч поверх подола, волосы падают между ними
+    def wing_cloth(y1, y0, k0, k1, role, tip=False):
+        out = []
+        for s in (-1, 1):
+            for j in range(6):
+                x0, z = 2.0 + 0.62 * j, 3.0 + 0.3 * math.sin(j * 1.9)
+                for m in range(2):
+                    ya, yb = y1 + (y0 - y1) * m / 2, y1 + (y0 - y1) * (m + 1) / 2
+                    f = k0 + (k1 - k0) * (m + 0.5) / 2
+                    a, b = sorted((s * (2.0 + 0.62 * j * f), s * (2.0 + 0.62 * (j + 1) * f)))
+                    cut = 0.55 * abs(math.sin(j * 0.9 + 0.4)) if tip and m == 1 else 0.0
+                    out.append(gbox((a, yb + cut - 0.01, z - 0.13 - 0.004 * m), (b, ya + 0.01, z + 0.13 + 0.004 * m), role))
+                    if tip and m == 1:
+                        out.append(gbox((a, yb + cut - 0.32, z - 0.2), (b, yb + cut + 0.05, z + 0.2), "frill"))
+        return out
+    v_tip = GP("veil_tip", (0, 10.0, 3.0), wing_cloth(10.0, 3.4, 1.55, 1.95, "veil", True), rot=(13, 0, 0))
+    v_mid = GP("veil_mid", (0, 16.8, 3.0), wing_cloth(16.8, 9.9, 1.2, 1.55, "veil"), children=[v_tip], rot=(13, 0, 0))
+    veil = GP("veil", (0, 23.6, 3.0), wing_cloth(23.6, 16.7, 0.8, 1.2, "veil"), children=[v_mid], rot=(9, 0, 0))
 
-    # п. 4.89: ступенчатые капли-конусы снова читались свечами на торте → круглые кабошоны на обруче, к середине
-    # крупнее, а в середине — сердце-камень (в тон сердцу-ядру): две круглые доли и острие вниз, на обруч
-    def cab(x, z, r, role="jelly", d=0.4):
-        cy = band_y1 + r * 0.55
-        return [B((x - r * 0.5, cy - r, z - d / 2), (x + r * 0.5, cy + r, z + d / 2), role),
-                B((x - r, cy - r * 0.5, z - d / 2), (x + r, cy + r * 0.5, z + d / 2), role),
-                B((x - r * 0.82, cy - r * 0.82, z - d * 0.4), (x + r * 0.82, cy + r * 0.82, z + d * 0.4), role)]
-    y0 = band_y1 - 0.05
-    crown += [B((-0.22, y0 - 0.1, -4.05), (0.22, y0 + 0.25, -3.7), "gem"), B((-0.48, y0 + 0.2, -4.08), (0.48, y0 + 0.55, -3.68), "gem"),
-              B((-0.74, y0 + 0.5, -4.1), (0.74, y0 + 0.95, -3.66), "gem"),
-              B((-0.86, y0 + 0.9, -4.06), (-0.04, y0 + 1.3, -3.7), "gem"), B((0.04, y0 + 0.9, -4.06), (0.86, y0 + 1.3, -3.7), "gem"),
-              B((-0.7, y0 + 1.25, -4.02), (-0.2, y0 + 1.55, -3.74), "gem"), B((0.2, y0 + 1.25, -4.02), (0.7, y0 + 1.55, -3.74), "gem")]
-    crown += cab(-1.45, -3.9, 0.42) + cab(1.45, -3.9, 0.42) + cab(-2.55, -3.88, 0.32) + cab(2.55, -3.88, 0.32)
-    crown += cab(-3.88, -2.4, 0.26, d=0.36) + cab(3.88, -2.4, 0.26, d=0.36)
-    crown += [B((-3.88 - 0.18, band_y1 - 0.02, -1.6 - 0.3), (-3.88 + 0.18, band_y1 + 0.55, -1.6 + 0.3), "jelly"),
-              B((3.88 - 0.18, band_y1 - 0.02, -1.6 - 0.3), (3.88 + 0.18, band_y1 + 0.55, -1.6 + 0.3), "jelly")]
-    # п. 4.105: лицо из деталей — большие глаза с белком (взгляд бегает), мягкие брови-дуги, рот-полуулыбка
-    face_kit = (eye_pair((-1.35, 30.0, -3.4), 1.55, 1.85, iris=0.74, iris_h=0.9)
-                + brow_pair((-1.42, 31.42, -3.4), 1.35, tilt=-7) + [mouth_kit((0, 28.05, -3.4), 0.95, lower="lip_lo")])
-    head = GP("head", (0, 27.0, -0.1), head_boxes, children=[GP("crown", (0, 34.6, 0), crown)] + face_kit)
+    # ---------- голова ----------
+    head_b = loft_rd([(25.7, 0, -1.05, 1.2, 1.5), (26.4, 0, -0.75, 1.95, 2.3), (27.5, 0, -0.4, 2.6, 2.85), (29.0, 0, -0.2, 3.05, 3.15), (30.8, 0, -0.1, 3.15, 3.25), (32.6, 0, 0.0, 3.0, 3.1), (33.9, 0, 0.1, 2.3, 2.5)], "face", sub=2)
+    head_b += loft_rd([(30.6, 0, 1.1, 3.62, 3.1), (32.0, 0, 0.95, 3.66, 3.4), (33.0, 0, 0.7, 3.46, 3.5), (33.6, 0, 0.5, 3.25, 3.5), (34.9, 0, 0.45, 2.5, 2.75), (35.7, 0, 0.45, 1.4, 1.65)], "hair", sub=2)
+    head_b += arc_band(lambda a: 24.0 + 1.5 * abs(math.sin(math.radians((a - 58) * 2.2))) + 1.6 * max(0.0, 1 - min(a - 58, 302 - a) / 24.0), 31.2, 3.42, 3.7, 0.55, 58, 302, 30, "hair", th=0.9)
+    head_b += [gbox((-0.17, 28.75, -3.62), (0.17, 29.35, -3.3), "face"), gbox((-0.26, 28.7, -3.56), (0.26, 29.0, -3.28), "face")]              # носик
+    kids = []
+    for nm, line, r0, r1 in (("bang_a", ((-0.5, 33.9, -2.7), (-1.9, 33.2, -3.5), (-3.2, 31.4, -3.0), (-3.75, 28.9, -1.9), (-3.55, 26.3, -1.3)), 0.95, 0.5),
+                             ("bang_b", ((-0.7, 33.4, -3.0), (-1.7, 32.6, -3.6), (-2.7, 31.2, -3.3), (-3.25, 29.4, -2.6)), 0.6, 0.18),
+                             ("bang_c", ((-0.1, 33.9, -2.7), (1.7, 33.4, -3.4), (3.2, 31.7, -2.9), (3.75, 29.2, -1.8), (3.55, 26.6, -1.2)), 0.95, 0.5),
+                             ("bang_d", ((0.3, 33.5, -3.0), (1.6, 32.9, -3.55), (2.7, 31.6, -3.25), (3.3, 30.0, -2.6)), 0.55, 0.18),
+                             ("top_a", ((-0.8, 34.9, -1.9), (-1.6, 35.6, 0.5), (-2.0, 34.2, 3.0), (-2.4, 30.8, 3.9), (-2.7, 26.6, 3.7)), 0.85, 0.9),
+                             ("top_b", ((0.8, 34.9, -1.9), (1.6, 35.6, 0.5), (2.0, 34.2, 3.0), (2.4, 30.8, 3.9), (2.7, 26.6, 3.7)), 0.85, 0.9),
+                             ("top_c", ((0.0, 35.3, -1.4), (0.05, 36.0, 0.9), (0.0, 34.5, 3.5), (0.05, 30.8, 4.5), (0.0, 26.4, 4.3)), 0.9, 1.0)):
+        kids.append(smooth_chain(nm, list(line), r0, r1, "hair", n=5))
+    # венец: золотой обруч, над ним прозрачный гребень, край и сердце-камень
+    def crest(a):
+        return 34.3 + 2.95 * max(0.0, math.cos(math.radians(a * 0.95))) ** 2 + 0.3 * abs(math.cos(math.radians(a * 5.0)))
+    crown = arc_band(33.55, 34.0, 3.62, 3.95, 0.5, 0, 360, 36, "trim", th=0.4)
+    crown += arc_band(33.95, crest, 3.52, 3.85, 0.5, -84, 84, 26, "crest", th=0.24)
+    crown += arc_band(lambda a: crest(a) - 0.12, lambda a: crest(a) + 0.22, 3.6, 3.93, 0.5, -84, 84, 26, "trim", th=0.36)
+    crown += heart_gem(0, 35.0, -3.4, 0.98, 0.1, "trim") + heart_gem(0, 35.0, -3.52, 0.78, 0.7, "gem")
+    for a, s in ((26, 0.34), (-26, 0.34), (46, 0.27), (-46, 0.27)):
+        x, z = 3.6 * math.sin(math.radians(a)), 0.5 - 3.95 * math.cos(math.radians(a))
+        crown += ball(x, 34.5, z, s, "pearl")
+    kids.append(GP("crown", (0, 34.6, 0), crown))
+    # плавники у висков: веер лучей, край фестонами
+    rays = []
+    for k, (a, L) in enumerate(((112, 3.0), (90, 4.0), (68, 4.9), (46, 4.9), (25, 4.0))):
+        web = strips_y(30.6, 30.6 + L * 0.84, 0.5, lambda y, L=L: 0.2 + 0.62 * ((y - 30.6) / L) ** 0.8, 0.07, "earfin", zc=0.5 + 0.02 * k)
+        spine = loft_rd([(30.5, -3.1, 0.5 + 0.02 * k, 0.17, 0.15), (30.6 + L * 0.8, -3.1, 0.5 + 0.02 * k, 0.12, 0.11), (30.6 + L, -3.1, 0.5 + 0.02 * k, 0.05, 0.05)], "finray")
+        rays.append(GP(f"finray{k}_r", (-3.1, 30.6, 0.5), [gbox((b[0][0] - 3.1, b[0][1], b[0][2]), (b[1][0] - 3.1, b[1][1], b[1][2]), "earfin") for b in web] + spine, rot=(0, 0, -a)))
+    kids += side(GP("fin_r", (-3.1, 30.6, 0.5), children=rays, rot=(0, 34, 0)))
+    kids += (eye_pair((-1.32, 29.95, -3.4), 1.5, 1.8, iris=0.76, iris_h=0.92) + brow_pair((-1.4, 31.32, -3.4), 1.3, h=0.2, tilt=-8) + [mouth_kit((0, 27.65, -3.32), 0.92, smile=0.14, lower="lip_lo")])
+    head = GP("head", (0, 27.0, -0.1), head_b, children=kids)
 
-    # волосы от шеи: пять прядей волнами (звено — два бруска со сдвигом) и кончики завитком
-    # п. 4.89: семь прядей дугой (середина дальше от спины, крайние огибают бока), середина длиннее; звенья скруглены
-    n_str, span = 7, 4.2
-    w = 2 * span / n_str
+    # ---------- волосы по спине: семь волн, концы ложатся на подол; локоны у лица ----------
     strands = []
-    for k in range(n_str):
-        x0, x1 = -span + w * k, -span + w * (k + 1)
-        cx, sh = (x0 + x1) / 2, 0.26 if k % 2 else -0.26
-        u = cx / span
-        zc = 3.75 + 0.55 * (1 - u * u) - 0.35 * abs(u)
-        drop = 1.1 * (1 - u * u)  # середина длиннее
-        ya, yb, yc = 22.6, 19.9 - drop * 0.4, 17.3 - drop
-        tip = GP(f"hairtip_{k}", (cx, yc, zc), R((cx - w * 0.42 - sh, yc - 3.0 + (k % 2) * 0.6, zc - 0.55), (cx + w * 0.42 - sh, yc, zc + 0.55), "hairtip", 0.2),
-                 rot=(14 * (1.0 if k % 2 else 0.6), 0, 0))
-        strands.append(GP(f"hair_{k}", (cx, ya, zc), R((x0 + 0.04, yb, zc - 0.72), (x1 - 0.04, ya, zc + 0.72), "hair", 0.25)
-                          + R((x0 + 0.04 + sh, yc, zc - 0.66), (x1 - 0.04 + sh, yb, zc + 0.66), "hair", 0.25), children=[tip]))
-    hair = [GP("hair_back", (0, 25.0, 3.8), [B((-3.95, 22.4, 3.1), (3.95, 25.6, 4.4), "hair"), B((-3.0, 22.4, 4.3), (3.0, 25.6, 4.95), "hair")],
-               children=strands)]
-    # локоны-спирали у лица: кубики по винту, кончик — тоньше
-    spiral = []
-    for j in range(6):
-        y1 = 30.0 - j * 1.35
-        dx, dz = 0.35 * math.sin(j * math.pi / 2), 0.35 * math.cos(j * math.pi / 2)
-        spiral.append(B((-4.25 + dx, y1 - 1.5, -3.0 + dz), (-3.15 + dx, y1, -1.9 + dz), "hair"))
-    tipc = [B((-4.15, 20.9, -2.9), (-3.25, 22.1, -2.0), "hair"), B((-4.05, 19.9, -2.75), (-3.35, 20.9, -2.05), "hairtip"),
-            B((-3.95, 19.2, -2.6), (-3.45, 19.9, -2.1), "hairtip")]
-    lock = GP("lock_r", (-3.7, 30.0, -2.45), spiral, children=[GP("locktip_r", (-3.7, 22.1, -2.45), tipc)])
-    neck = GP("neck", (0, 25.0, 0), [B((-1.15, 24.6, -1.1), (1.15, 27.2, 1.2), "body")], children=[head] + hair + side(lock))
-    torso_children.append(neck)
+    for k in range(7):
+        u, s = (k - 3) / 3, 1 if k % 2 else -1
+        x, d = 3.5 * u, 1.3 * (1 - u * u)
+        z = 4.0 - 0.7 * u * u
+        up = [(x, 25.2, z), (x * 1.08 + 0.4 * s, 21.6, z + 0.75), (x * 1.12 - 0.4 * s, 18.2, z + 0.95), (x * 1.18 + 0.4 * s, 15.0, z + 1.5)]
+        dn = [up[-1], (x * 1.25 - 0.55 * s, 12.2 - 0.3 * d, z + 2.75), (x * 1.32 + 0.5 * s, 9.6 - 0.6 * d, z + 3.9), (x * 1.42 - 0.2 * s, 7.9 - 0.8 * d, z + 5.2), (x * 1.42 - 0.9 * s, 8.3 - 0.8 * d, z + 6.0)]
+        main = smooth_chain(f"hair_{k}", up, 1.02, 0.98, "hair", n=5)
+        main.children.append(smooth_chain(f"hairtip_{k}", dn, 0.96, 0.2, "hairtip", n=8))
+        strands.append(main)
+    hair = [GP("hair_back", (0, 25.0, 3.8), loft_rd([(21.0, 0, 3.6, 3.0, 0.8), (23.4, 0, 3.5, 3.6, 1.2), (26.0, 0, 3.0, 3.7, 1.5), (28.0, 0, 2.5, 3.5, 1.5)], "hair"), children=strands)]
+    lock = smooth_chain("lock_r", [(-3.55, 29.2, -1.9), (-4.15, 26.9, -2.7), (-3.45, 24.6, -3.0), (-4.05, 22.2, -3.55)], 0.62, 0.55, "hair", n=5)
+    lock.children.append(smooth_chain("locktip_r", [(-4.05, 22.2, -3.55), (-3.55, 20.2, -3.95), (-4.1, 18.3, -3.9), (-3.7, 16.8, -4.1), (-3.0, 17.2, -4.3)], 0.55, 0.16, "hairtip", n=6))
+    neck = GP("neck", (0, 25.0, 0), loft_rd([(24.6, 0, -0.1, 1.12, 1.12), (26.6, 0, -0.35, 0.98, 1.0)], "skin"), children=[head] + hair + side(lock))
 
-    # ---------- руки: оборки на плечах, рукава-колокола ----------
-    fingers = [B((-6.1, 8.3, -1.2), (-5.65, 9.6, -0.7), "finger"), B((-5.6, 7.9, -1.2), (-5.15, 9.6, -0.7), "finger"),
-               B((-5.1, 8.2, -1.2), (-4.7, 9.6, -0.7), "finger"), B((-4.9, 9.8, -1.7), (-4.45, 11.0, -1.2), "finger")]
-    hand = GP("hand_r", (-5.4, 11.8, 0), R((-6.05, 9.6, -1.15), (-4.75, 11.9, 0.75), "limb", 0.3) + [B((-5.85, 11.6, -0.8), (-4.95, 12.3, 0.5), "limb")],
-              children=[GP("fingers_r", (-5.4, 9.6, -0.95), fingers)])
-    # рукав-раструб: от локтя расширяется тремя ступенями, кисть выходит из-под оборки (не «фонарь» вокруг кисти)
-    # п. 4.89: раструб круглый, по кромке — жемчуг
-    sleeve = GP("sleeve_r", (-5.4, 15.4, 0), ROUND4((-7.1, 13.55, -1.7), (-3.7, 15.75, 1.7), "sleeve") + ROUND4((-7.45, 12.3, -2.05), (-3.35, 13.9, 2.05), "sleeve")
-                + ROUND4((-7.7, 11.8, -2.3), (-3.1, 12.35, 2.3), "frill") + pearl_ring(-5.4, 11.78, 0, 2.3, 10, 0.2))
-    fore = GP("forearm_r", (-5.4, 17.8, 0), ROUND((-5.95, 11.95, -0.9), (-4.85, 17.9, 0.9), "limb")
-              + ROUND((-6.0, 17.2, -1.0), (-4.8, 18.3, 1.0), "limb") + ROUND4((-6.7, 15.4, -1.3), (-4.1, 17.6, 1.3), "sleeve"), children=[hand, sleeve])
-    sdrip = GP("sdrip_r", (-6.6, 21.4, -1.6), [B((-6.95, 19.6, -1.85), (-6.35, 21.4, -1.4), "fold"), B((-7.05, 19.0, -1.9), (-6.25, 19.6, -1.35), "fold")])
-    # плечо — пышный рукав-фонарик: три круглых яруса книзу шире и жемчужная кайма (п. 4.89; были плоские пластины)
-    ruffle = (ROUND4((-6.95, 22.9, -1.85), (-3.35, 23.7, 1.85), "frill") + ROUND4((-7.4, 22.0, -2.3), (-2.9, 22.95, 2.3), "frill")
-              + ROUND4((-7.6, 21.3, -2.5), (-2.7, 22.05, 2.5), "frill") + pearl_ring(-5.15, 21.28, 0, 2.45, 10, 0.2))
-    arm = GP("arm_r", (-5.0, 24.2, 0), ROUND((-6.1, 21.8, -1.3), (-4.2, 24.5, 1.3), "limb") + ROUND((-5.9, 17.6, -1.0), (-4.4, 22.4, 1.0), "limb")
-             + ruffle, children=[fore, sdrip])
-    torso = GP("torso", (0, 14.0, 0), body, children=torso_children + side(arm))
+    # ---------- руки ----------
+    x = -5.3
+    fingers = []
+    for k in range(4):
+        z, ln = -0.62 + 0.42 * k, (1.3, 1.6, 1.5, 1.15)[k]
+        fingers += [gbox((x - 0.24, 9.95 - ln * 0.55, z - 0.17), (x + 0.22, 10.05, z + 0.17), "hand"), gbox((x - 0.03, 9.95 - ln, z - 0.15), (x + 0.36, 10.0 - ln * 0.5, z + 0.15), "hand")]
+    hand = GP("hand_r", (-5.4, 11.8, 0), loft_sq([(9.9, x, 0, 0.32, 0.8), (11.0, x, 0, 0.4, 0.86), (12.2, x, 0, 0.5, 0.56)], "hand") + [gbox((x + 0.1, 9.75, -1.1), (x + 0.5, 11.0, -0.74), "hand")],
+              children=[GP("fingers_r", (-5.3, 10.0, 0), fingers)])
+    cuff = loft_rd([(13.5, x, 0.15, 1.95, 2.05), (14.3, x, 0.12, 1.7, 1.78), (15.6, x, 0.05, 1.35, 1.4), (17.0, x, 0, 1.12, 1.16)], "sleeve", sub=2) + loft_rd([(13.15, x, 0.16, 2.08, 2.18), (13.7, x, 0.15, 1.98, 2.08)], "frill")
+    fins = []
+    for j, turn in enumerate((-24, 24)):
+        b = []
+        for k in range(13):
+            y = 8.6 + 0.66 * k
+            L = 4.4 * math.sqrt(max(0.0, 1 - ((y - 11.4) / 6.0) ** 2)) + 0.4 * math.sin(k * 1.7 + j)
+            b.append(gbox((x - 0.12 - 0.004 * (k % 3), y - 0.01, 0.9 - 0.01 * (k % 2)), (x + 0.12 + 0.004 * (k % 3), y + 0.67, 0.9 + max(0.5, L * min(1.0, (17.4 - y) / 2.6))), "fin"))
+        fins.append(GP(f"finlet{j}_r", (x, 15.4, 0.9), b, rot=(0, turn, 0)))
+    sleeve = GP("sleeve_r", (-5.4, 15.4, 0), cuff, children=fins)
+    fore = GP("forearm_r", (-5.4, 17.8, 0), loft_rd([(11.9, x, 0, 0.5, 0.55), (13.6, x, 0, 0.62, 0.68), (16.2, x, 0, 0.84, 0.88), (18.0, x, 0, 0.82, 0.86)], "skin", sub=2)
+              + loft_rd([(12.15, x, 0, 0.72, 0.78), (12.6, x, 0, 0.73, 0.79)], "trim"), children=[hand, sleeve])
+    puff = loft_rd([(20.3, -5.3, 0, 1.45, 1.5), (21.0, -5.35, 0, 2.05, 2.1), (22.0, -5.35, 0, 2.3, 2.35), (23.1, -5.2, 0, 2.1, 2.2), (24.0, -4.9, 0, 1.45, 1.6), (24.5, -4.6, 0, 0.75, 0.9)], "sleeve", sub=2)
+    puff += loft_rd([(19.7, -5.3, 0, 1.95, 2.0), (20.45, -5.3, 0, 1.45, 1.5)], "frill")
+    sdrip = GP("sdrip_r", (-6.6, 19.9, -0.7), teardrop(-6.6, 19.9, -0.7, 1.5, 0.36, "dew"))
+    arm = GP("arm_r", (-5.0, 24.2, 0), loft_rd([(17.6, x, 0, 0.82, 0.86), (19.6, x, 0, 0.95, 1.0), (21.8, -5.2, 0, 1.08, 1.14), (23.8, -4.9, 0, 1.0, 1.06)], "skin", sub=2) + puff, children=[fore, sdrip])
+    torso = GP("torso", (0, 14.0, 0), body, children=[heart, pendant, veil, neck] + side(arm))
 
-    extra = [GP("bubbles", (0, 2, 0), [B((x - 0.35, y, z - 0.35), (x + 0.35, y + 0.7, z + 0.35), "bubble")
-                                       for (x, y, z) in ((-2.2, 1.5, 1.4), (2.0, 2.2, -1.6), (0.4, 1.2, 2.6), (-1.0, 2.8, -2.0), (3.0, 1.8, 0.8))],
-                floating=True)]
-    # яйца выводка: овал (крест посередине, донце и макушка уже), внутри — светящийся зародыш
+    extra = [GP("bubbles", (0, 2, 0), [b for (x_, y, z, s) in ((-2.2, 1.8, 1.4, 0.4), (2.0, 2.5, -1.6, 0.3), (0.4, 1.5, 2.6, 0.45), (-1.0, 3.1, -2.0, 0.26), (3.0, 2.1, 0.8, 0.34)) for b in ball(x_, y, z, s, "bubble")], floating=True)]
     brood = []
     for i in range(4):
         a = 2 * math.pi * (i / 4 + 0.125)
-        x, z, y = 11.5 * math.cos(a), 11.5 * math.sin(a), 6.0 + 2.0 * (i % 2)
-        brood += [B((x - 1.0, y - 0.7, z - 0.65), (x + 1.0, y + 0.6, z + 0.65), "embryo"), B((x - 0.65, y - 0.7, z - 1.0), (x + 0.65, y + 0.6, z + 1.0), "embryo"),
-                  B((x - 0.6, y - 1.25, z - 0.6), (x + 0.6, y - 0.7, z + 0.6), "embryo"), B((x - 0.72, y + 0.6, z - 0.72), (x + 0.72, y + 1.35, z + 0.72), "embryo"),
-                  B((x - 0.35, y + 1.35, z - 0.35), (x + 0.35, y + 1.7, z + 0.35), "embryo"),
-                  B((x - 0.4, y - 0.5, z - 0.4), (x + 0.4, y + 0.35, z + 0.4), "embryo_core")]
+        bx, bz, by = 11.5 * math.cos(a), 11.5 * math.sin(a), 6.0 + 2.0 * (i % 2)
+        brood += loft_rd([(by - 1.5, bx, bz, 0.45, 0.45), (by - 0.8, bx, bz, 1.0, 1.0), (by + 0.2, bx, bz, 1.08, 1.08), (by + 1.1, bx, bz, 0.72, 0.72), (by + 1.7, bx, bz, 0.3, 0.3)], "embryo", sub=2) + ball(bx, by - 0.1, bz, 0.5, "embryo_core")
     extra.append(GP("brood", (0, 6, 0), brood, floating=True))
     return [GP("root", (0, 0, 0), children=[gown_bone, torso] + extra)]
+
+
+MOTHER_OPAL = [0x24102E, 0x3C1A50, 0x5A2A74, 0x7A3E98, 0x9C5AB8, 0xBC7ED4, 0xDCA8EC]
+MOTHER_ROSE = [0x2A0A26, 0x4A1240, 0x6E1E5E, 0x92307C, 0xB44A9A, 0xD26CB6, 0xF0A0D4]
+
+
+def mother_skin():
+    """Окрас Матери (п. 4.153): кожа — светлый опал, платье — глубокий фиолет к розовой заре по краям лепестков, волосы —
+    тёмная роза с бликом, золото тонкое; сердце и камни светятся, глаза — мята."""
+    deep = [0x1C0C2C, 0x321650, 0x4E2676, 0x6E3C9C, 0x9058BE, 0xB47EDA, 0xDAB0F2]
+    dawn = [0x5A2A74, 0x7C3C96, 0xA052B2, 0xC46EC8, 0xE090DA, 0xF4B6E8, 0xFFDCF6]
+    dusk = [0x3C1A58, 0x56287A, 0x74389A, 0x944EB6, 0xB66CCE, 0xD692E2, 0xF4C4F2]
+    skin = [0x9A6AA0, 0xB886BA, 0xD2A2CE, 0xE6BEDE, 0xF4D4E8, 0xFCE6F2, 0xFFF8FC]
+    frill = [0x8A3E98, 0xA854B0, 0xC672C6, 0xDE92D8, 0xF0B2E6, 0xFAD0F2, 0xFFECFC]
+    hair = [0x2E0A2C, 0x4C1244, 0x701E5E, 0x982E7A, 0xBE4896, 0xDE70B4, 0xFAAED8]
+    membrane = [mix(c, 0xFFD8F0, 0.35) for c in MOTHER_OPAL]
+    gold = metal3d([0x5A3418, 0x8A5A24, 0xBA8436, 0xDCAE54, 0xF4D488, 0xFFF2C8], (0, 26, 0), (6, 14, 6), 1.8, 4.9, 0.3)
+    fins = [(-5.3, 17.4, 0.9), (5.3, 17.4, 0.9)]
+    return Skin({
+        "*": jelly3d(deep, 200, 31), "skirt": jelly3d(deep, 176, 32, tone=3.0, folds=13, famp=0.5, grad=-0.7, y1=14.0, spark=0.1, iris=0.3),
+        "bodice": jelly3d(deep, 238, 33, tone=2.7, folds=8, famp=0.4, grad=0.4, y0=14.0, y1=23.0, iris=0.2, wet=0.9), "sash": jelly3d(frill, 240, 34, tone=2.4),
+        "petal": petal3d(dawn, 0xFFE4F8, 178, 35), "petal2": petal3d(dusk, 0xF8C0EC, 190, 36, rib=0xE8A8FF), "frill": jelly3d(frill, 206, 37, tone=3.4, iris=0.3),
+        "skin": jelly3d(skin, 244, 38, tone=3.5, amp=0.2, iris=0.12, wet=0.45), "hand": jelly3d(skin, 248, 39, tone=3.3, amp=0.15, iris=0.08, wet=0.3),
+        "face": porcelain(skin, 40, blush=0xF090C8, at=(1.95, 28.6)),
+        "hair": mane(hair, 41), "hairtip": mane(hair, 41, tips=2.2, y1=20.0, y0=6.0),
+        "sleeve": jelly3d(dusk, 128, 42, tone=3.9, folds=7, famp=0.5, iris=0.45, wet=0.9), "fin": fin3d(dawn, fins, 0xFFE8FA, 138, 11.0, 7.4),
+        "earfin": fin3d(dawn, [(-3.0, 30.0, 0.5), (3.0, 30.0, 0.5)], 0xFFE8FA, 170, 10.0, 4.2), "crest": fin3d(dawn, [(0, 33.0, -3.4)], 0xFFE8FA, 170, 12.0, 4.2),
+        "veil": jelly3d([mix(c, 0xF4E0FF, 0.4) for c in MOTHER_OPAL], 84, 43, tone=4.2, iris=0.7, wet=0.8, spark=0.5),
+        "trim": gold, "pearl": pearl_brush(0xF2EAF8, 0xFFFFFF, 0x6A6070), "foam": jelly3d(frill, 214, 49, tone=4.0, iris=0.1, wet=0.3, extra=lambda X, Y, Z: (0.0, 0.14)),
+        "puddle": jelly3d(deep, 120, 44, tone=3.0, period=4.0, amp=0.6, iris=0.45), "dew": jelly3d(frill, 214, 47, tone=3.6, iris=0.5, wet=1.0, extra=lambda X, Y, Z: (0.0, 0.18)), "finray": jelly3d(frill, 236, 48, tone=4.4),
+        **eye_skin(0x3ED8B4, white=0xFAF2FC, pupil=0x0C2E2A, lash=0x3A1038, brow=0x7A2866, lips=0xC0408A, lower=0xEC8CC2, glow=True),
+        "heart": glow_fill(0xF850A8, 0xFFA0D8), "gem": glow_fill(0xF060C8, 0xFFB8EC),
+        "bubble": glow_fill(mix(MOTHER_OPAL[6], 0xFFFFFF, 0.4), 0xFFFFFF),
+        "embryo": jelly3d(membrane, 160, 45, tone=3.8, spark=0.3), "embryo_core": nucleus(BROOD_GREEN, 0xE8FFB0), "inner": jelly3d(membrane, 190, 46, tone=3.6),
+    })
+
+
+# ---------- п. 4.153: дочери Матери заново — одна выделка, три характера ----------
+
+def gem_spike(x, y, z, w, h, role, tip=None):
+    """Гранёный осколок вверх от (x, y, z): к середине шире, остриё тонкое (tip — роль верхней трети)."""
+    return (loft_rd([(y, x, z, w * 0.62, w * 0.62), (y + h * 0.34, x, z, w, w), (y + h * 0.66, x, z, w * 0.78, w * 0.78)], role)
+            + loft_rd([(y + h * 0.63, x, z, w * 0.7, w * 0.7), (y + h * 0.84, x, z, w * 0.38, w * 0.38), (y + h, x, z, w * 0.1, w * 0.1)], tip or role))
+
+
+def toadstool(x, y, z, cap, h):
+    """Гриб: ножка к шляпке тоньше, под шляпкой пластинки, шляпка — купол."""
+    return (loft_rd([(y, x, z, cap * 0.34, cap * 0.34), (y + h, x, z, cap * 0.24, cap * 0.24)], "stem", sub=2) + loft_rd([(y + h - 0.12, x, z, cap * 0.86, cap * 0.86), (y + h + 0.08, x, z, cap * 0.9, cap * 0.9)], "stem")
+            + loft_rd([(y + h + 0.05, x, z, cap * 0.98, cap * 0.98), (y + h + cap * 0.32, x, z, cap * 1.02, cap * 1.02), (y + h + cap * 0.62, x, z, cap * 0.76, cap * 0.76), (y + h + cap * 0.9, x, z, cap * 0.3, cap * 0.3)], "cap"))
+
+
+def blossom(name, c, rows, role, rot=(0, 0, 0), core=None, core_r=0.5):
+    """Цветок (лотос, цветок в волосах): ряды лепестков (сколько, наклон наружу, длина, полуширина, поворот ряда);
+    лепесток — лист с острым концом, растёт из середины c вверх и отклоняется."""
+    x, y, z = c
+    kids = []
+    for r, (n, lean, L, w, turn) in enumerate(rows):
+        for j in range(n):
+            a = turn + 360 * j / n
+            leaf_ = strips_y(y, y + L, max(0.16, L / 9), lambda v, L=L, w=w: w * math.sin(math.pi * min(1.0, 0.16 + 0.84 * (v - y) / L)) ** 0.75, 0.07 + 0.004 * (j % 3) + 0.006 * r, role, zc=z - 0.1 - 0.012 * r)
+            leaf_ = [gbox((b[0][0] + x, b[0][1], b[0][2]), (b[1][0] + x, b[1][1], b[1][2]), role) for b in leaf_]
+            kids.append(GP(f"{name}{r}_{j}", c, leaf_, rot=(lean, a, 0)))
+    return GP(name, c, loft_rd([(y - 0.05, x, z, core_r * 0.8, core_r * 0.8), (y + core_r * 0.7, x, z, core_r, core_r), (y + core_r * 1.3, x, z, core_r * 0.5, core_r * 0.5)], core) if core else [], children=kids, rot=rot)
+
+
+def child(x, y, z):
+    """Детёныш Плодовитой (п. 4.153): капля студня с макушкой-завитком, большие глаза с бликом, улыбка, ядро внутри."""
+    return (loft_rd([(y, x, z, 1.3, 1.24), (y + 0.4, x, z, 1.42, 1.36), (y + 1.1, x, z, 1.24, 1.2), (y + 1.7, x, z, 0.86, 0.84), (y + 2.15, x, z, 0.42, 0.42), (y + 2.6, x + 0.12, z, 0.16, 0.16)], "child", sub=2)
+            + ball(x + 0.3, y + 2.7, z, 0.17, "child") + ball(x, y + 0.85, z + 0.1, 0.5, "child_core")
+            + [b for m in (-1, 1) for b in (gbox((x + m * 0.48 - 0.2, y + 0.82, z - 1.42), (x + m * 0.48 + 0.2, y + 1.36, z - 1.1), "child_eye"), gbox((x + m * 0.48 - 0.14, y + 1.12, z - 1.46), (x + m * 0.48 + 0.02, y + 1.3, z - 1.38), "k_glint"))]
+            + [gbox((x - 0.16, y + 0.62, z - 1.4), (x + 0.16, y + 0.72, z - 1.2), "child_eye")])
+
+
+GIRL_SCALE = {"caustic": 0.9, "mire": 0.92, "brood": 0.9}
+# юбка: колокол (y, радиус); лепестки: сколько, радиус подвеса, уступы, изгибы звеньев, профиль (y, полуширина) — у чётных и нечётных
+GIRL_BELL = {"caustic": [(0.3, 8.3), (1.2, 7.1), (2.4, 6.0), (4.0, 5.2), (6.0, 4.7), (8.0, 4.5), (10.0, 4.5), (12.0, 4.35), (13.4, 4.05), (14.4, 3.8)],
+             "mire": [(0.3, 10.3), (1.8, 9.6), (3.4, 8.8), (5.0, 8.0), (6.6, 7.3), (8.2, 6.6), (9.8, 5.9), (11.4, 5.2), (12.9, 4.6), (14.4, 4.1)],
+             "brood": [(0.3, 7.6), (1.5, 8.0), (3.0, 8.35), (4.6, 8.3), (6.3, 7.8), (8.0, 7.0), (9.7, 6.1), (11.4, 5.2), (12.9, 4.5), (14.4, 4.05)]}
+GIRL_PETALS = {
+    "caustic": (8, 4.75, (([13.6, 9.6, 5.6, 2.0, -0.9], [-3, -2, -14, -27], [(-0.9, 0.12), (0.2, 0.75), (2.2, 1.6), (5.4, 1.95), (9.0, 1.8), (13.6, 1.5)]),
+                          ([13.8, 10.4, 7.2, 4.4], [-6, -7, -16], [(4.4, 0.12), (5.6, 0.9), (7.6, 1.6), (10.2, 1.8), (13.8, 1.55)]))),
+    "mire": (10, 4.85, (([13.4, 9.5, 5.6, 1.9, -1.1], [-21, -4, -1, -6], [(-1.1, 0.3), (0.2, 1.15), (2.6, 1.8), (6.0, 1.95), (9.4, 1.65), (13.4, 1.1)]),
+                        ([13.7, 10.2, 6.7, 3.6], [-23, -5, -4], [(3.6, 0.3), (4.8, 1.05), (7.2, 1.55), (10.4, 1.5), (13.7, 1.05)]))),
+    "brood": (6, 4.65, (([13.4, 10.2, 6.8, 3.7, 1.9], [-27, -3, 9, -30], [(1.9, 1.3), (2.5, 2.6), (4.2, 3.75), (6.8, 4.0), (10.0, 3.1), (13.4, 2.0)]),) * 2),
+}
+
+
+def girl_spots(kind):
+    n, r0, _ = GIRL_PETALS[kind]
+    return [(360 * i / n, -(r0 + 0.25 * (i % 2)) * math.sin(math.radians(360 * i / n)), -(r0 + 0.25 * (i % 2)) * math.cos(math.radians(360 * i / n))) for i in range(n)]
+
+
+def girl_petal(kind, i, wave, freq, tail=()):
+    """Лепесток юбки: звенья-кости по кривой, три слоя к середине толще, край в волнах; tail — что висит на кончике."""
+    a, px, pz = girl_spots(kind)[i]
+    cuts, bends, prof = GIRL_PETALS[kind][2][i % 2]
+    role, seg = "petal2" if i % 2 else "petal", None
+    ys, ws = [q[0] for q in prof], [q[1] for q in prof]
+    for s in reversed(range(len(bends))):
+        y1, y0 = cuts[s], cuts[s + 1]
+        n = max(2, round((y1 - y0) / 0.72))
+        boxes = []
+        for j in range(n):
+            yb, yt = y0 + (y1 - y0) * j / n, y0 + (y1 - y0) * (j + 1) / n
+            w, q = float(np.interp((yb + yt) / 2, ys, ws)), 0.004 * ((j * 5 + s * 3) % 7)
+            boxes.append(gbox((px - w, yb - 0.02, pz - 0.27 - q), (px + w, yt + 0.02, pz + 0.05 + q), role))
+            if w > 0.5:
+                boxes.append(gbox((px - w * 0.7, yb - 0.03, pz - 0.48 - q), (px + w * 0.7, yt + 0.03, pz - 0.05 - q), role))
+            if w > 0.9:
+                boxes.append(gbox((px - w * 0.34, yb - 0.04, pz - 0.66 - q), (px + w * 0.34, yt + 0.04, pz - 0.1 - q), role))
+            if wave and (yb + yt) / 2 < cuts[0] - 3.0 and w > 0.7:
+                v = wave * math.sin((13.6 - yb) * freq + i)
+                for m in (-1, 1):
+                    x = px + m * (w - 0.1)
+                    boxes.append(gbox((x - 0.36, yb, pz - 0.35 + m * v - q), (x + 0.36, yt, pz + 0.13 + m * v + q), role))
+        kids = [seg] if seg else [t(px, cuts[-1], pz) for t in tail]
+        seg = GP(f"petal_{i}" if s == 0 else f"petal{'bcd'[s - 1]}_{i}", (px, y1, pz), boxes, children=kids, rot=(bends[s], a if s == 0 else 0, 0))
+    return seg
+
+
+def girl_skirt(kind, rnd):
+    """Низ: колокол по ярусам-костям, лепестки, потёки, мягкие складки и лужа; у каждой — своё."""
+    bell = GIRL_BELL[kind]
+
+    def bell_r(y):
+        return float(np.interp(y, [q[0] for q in bell], [q[1] for q in bell]))
+
+    def on_bell(a, y, k=1.0):
+        return -bell_r(y) * k * math.sin(math.radians(a)), 0.1 - bell_r(y) * k * 0.95 * math.cos(math.radians(a))
+    edges = [0.3, 2.5, 4.9, 7.3, 9.7, 12.0, 14.35]
+    tiers = [GP(f"gown_{k}", (0, edges[k], 0), loft_rd([(edges[k] + (edges[k + 1] - edges[k]) * j / 3, 0, 0.1, bell_r(edges[k] + (edges[k + 1] - edges[k]) * j / 3), bell_r(edges[k] + (edges[k + 1] - edges[k]) * j / 3) * 0.95)
+                                                             for j in range(4)], "skirt")) for k in range(6)]
+    kids = list(tiers)
+    wave, freq = {"caustic": (0.0, 1.0), "mire": (0.42, 2.1), "brood": (0.3, 1.5)}[kind]
+    n = GIRL_PETALS[kind][0]
+    for i in range(n):
+        tail = [lambda x, y, z: GP(f"thorn_{i}", (x, y + 0.5, z), gem_spike(x, y - 0.1, z - 0.1, 0.26, 1.5, "spike", "crystal"), rot=(180, 0, 0))] if kind == "caustic" else []
+        kids.append(girl_petal(kind, i, wave, freq, tail))
+    # потёки: капли на нитках между лепестками, у каждой яруса — своя кость
+    drips = {"caustic": [(1, 22), (2, -68), (1, 112), (2, 158), (1, -112), (3, -22)], "mire": [(1, 0), (2, 36), (1, 108), (1, -72), (2, 180), (1, -144)], "brood": [(2, 30), (3, -30), (2, 90), (2, -90), (3, 150)]}[kind]
+    for j, (k, a) in enumerate(drips):
+        y = edges[k + 1]
+        x, z = on_bell(a, y - 0.8, 1.05)
+        tiers[k].children.append(GP(f"drip_{j}", (x, y, z), teardrop(x, y, z, 2.3, 0.4, "dew")))
+    for j, sd in enumerate({"caustic": "frl", "mire": "fbr", "brood": "flr"}[kind]):
+        a = {"f": rnd.uniform(-16, 16), "b": 180 + rnd.uniform(-16, 16), "r": 90 + rnd.uniform(-12, 12), "l": -90 + rnd.uniform(-12, 12)}[sd]
+        x, z = on_bell(a, 9.1, 1.08)
+        kids.append(GP(f"drop_{sd}{j}", (x, 9.1, z), teardrop(x, 9.6, z, 1.1, 0.36, "bubble"), floating=True))
+
+    def pad(cx, cz, rx, rz, h, role, y=0.113):
+        return round4((cx - rx, y, cz - rz), (cx + rx, h, cz + rz), role, st=0.03) + round4((cx - rx * 0.72, y + 0.02, cz - rz * 0.72), (cx + rx * 0.72, h * 1.5, cz + rz * 0.72), role, st=0.035)
+    r0, tl, angles = {"caustic": (6.9, 4.0, (30, 90, 150, -30, -90, -150)), "mire": (9.2, 3.6, (22.5, 67.5, 112.5, 157.5, -22.5, -67.5, -112.5, -157.5)), "brood": (7.0, 4.0, (0, 60, 120, 180, -60, -120))}[kind]
+    for i, a in enumerate(angles):
+        px, pz = -r0 * math.sin(math.radians(a)), -r0 * math.cos(math.radians(a))
+        ze = pz - tl
+        if kind == "caustic":  # колючая плеть: к концу тоньше, шипы по спинке, кончик — кристалл
+            body = loft_z([(pz + 0.8, 0.75, 1.0, 0.66), (pz - 1.4, 0.68, 0.76, 0.54), (ze - 0.1, 0.6, 0.52, 0.42)], "skirt", cx=px, sub=2, k=0.03)
+            tip = GP(f"hemtip_{i}", (px, 0.5, ze), loft_z([(ze, 0.6, 0.52, 0.42), (ze - 1.4, 0.72, 0.36, 0.3), (ze - 2.6, 1.0, 0.2, 0.18)], "spike", cx=px, sub=2, k=0.025) + loft_z([(ze - 2.5, 0.98, 0.19, 0.17), (ze - 3.4, 1.3, 0.07, 0.07)], "crystal", cx=px, k=0.02))
+            thorns = [GP(f"hook{j}_{i}", (px, 1.0, pz - 0.6 - 1.5 * j), gem_spike(px, 0.95, pz - 0.6 - 1.5 * j, 0.2, 1.1 - 0.2 * j, "spike", "crystal"), rot=(24, 0, 14 * (1 if (i + j) % 2 else -1))) for j in range(2)]
+            kids.append(GP(f"hem_{i}", (px, 0.5, pz), body, children=[tip] + thorns, rot=(0, a, 0)))
+        elif kind == "mire":  # корень-наплыв ила: конец круглый, сверху моховая подушка
+            tip = GP(f"hemtip_{i}", (px, 0.5, ze), loft_z([(ze, 0.6, 1.0, 0.48), (ze - 1.4, 0.5, 0.86, 0.4), (ze - 2.6, 0.42, 0.5, 0.3)], "mud", cx=px, sub=2, k=0.03))
+            body = loft_z([(pz + 0.8, 0.8, 1.7, 0.7), (pz - 1.6, 0.7, 1.35, 0.6), (ze - 0.1, 0.6, 1.02, 0.5)], "mud", cx=px, sub=2, k=0.03)
+            m = 0.5 if i % 2 else -0.4
+            body += loft_rd([(0.9, px + m, pz - 1.0, 0.95, 1.1), (1.35, px + m, pz - 1.0, 0.8, 0.9), (1.7, px + m, pz - 1.0, 0.4, 0.5)], "moss")
+            kids.append(GP(f"hem_{i}", (px, 0.5, pz), body, children=[tip], rot=(0, a, 0)))
+        else:
+            tip = GP(f"hemtip_{i}", (px, 0.4, ze + 1.4), pad(px, ze + 0.5, 1.7, 1.5, 0.42, "frill", 0.119) + ball(px + 0.8 * (1 if i % 2 else -1), 0.42, ze - 1.2, 0.36, "dew"))
+            kids.append(GP(f"hem_{i}", (px, 0.5, pz), pad(px, pz - 1.0, 3.2, 2.5, 0.62, "skirt"), children=[tip], rot=(0, a, 0)))
+    pr = {"caustic": 9.4, "mire": 11.6, "brood": 9.8}[kind]
+    puddle = round4((-pr, 0, -pr + 0.4), (pr, 0.3, pr + 0.4), "puddle", st=0.02)
+    for k, (a, r, s) in enumerate(((25, 0.86, 0.3), (110, 0.9, 0.25), (170, 0.82, 0.33), (235, 0.92, 0.26), (305, 0.85, 0.31))):
+        x, z = pr * r * math.sin(math.radians(a)), pr * r * math.cos(math.radians(a))
+        puddle += round4((x - s * pr, 0.041 + 0.0013 * k, z - s * pr), (x + s * pr, 0.24 + 0.0021 * k, z + s * pr), "puddle", st=0.017)
+    kids.append(GP("puddle", (0, 0, 0), puddle))
+    kids.append(GP("womb", (0, 4.0, 0), sphere(-2.0, 3.0, -1.2, 1.15, "inner")[4:] + sphere(2.0, 3.9, 1.4, 1.1, "inner")[4:] + sphere(0.1, 6.4, -1.6, 0.95, "inner")[4:], floating=True))
+
+    if kind == "caustic":  # друзы у подола: осколки разной длины наклонены наружу
+        for i, (a, lean, m) in enumerate(((-38, 34, 3), (64, 30, 2), (150, 36, 3), (-120, 32, 2))):
+            r = bell_r(0.6) + 0.3
+            for j in range(m):
+                aj = a + (j - (m - 1) / 2) * 14
+                x, z = -r * math.sin(math.radians(aj)), 0.1 - r * math.cos(math.radians(aj))
+                h = (3.5, 2.4, 1.9)[j] + rnd.uniform(-0.2, 0.3)
+                kids.append(GP(f"shard_{i}_{j}", (x, 0.3, z), gem_spike(x, 0.2, z, 0.52 - 0.08 * j, h, "spike", "crystal"), rot=(lean + 8 * j, aj, 0)))
+    elif kind == "mire":
+        for i, (a, y) in enumerate(((100, 1.6), (-118, 3.6), (148, 4.0), (-158, 1.6), (-78, 1.6))):  # камыш
+            x, z = on_bell(a, y, 1.08)
+            h = 6.6 + (i % 3) * 1.2
+            b = tube([(x, y, z), (x + 0.12, y + h * 0.4, z + 0.1), (x, y + h * 0.75, z)], 0.24, 0.17, "reed", step=0.4, seed=i)
+            b += loft_rd([(y + h * 0.7, x, z, 0.22, 0.22), (y + h * 0.74, x, z, 0.5, 0.5), (y + h * 0.95, x, z, 0.52, 0.52), (y + h, x, z, 0.2, 0.2)], "cattail", sub=2) + loft_rd([(y + h - 0.05, x, z, 0.12, 0.12), (y + h + 0.95, x, z, 0.05, 0.05)], "reed")
+            blades = []
+            for j, (turn, lean, L) in enumerate(((20, 16, h * 0.66), (200, 22, h * 0.5), (110, 30, h * 0.36))):
+                blade = strips_y(y, y + L, 0.55, lambda v, L=L, y=y: 0.32 * (1 - ((v - y) / L) ** 2) + 0.04, 0.06 + 0.005 * j, "reed", zc=z)
+                blades.append(GP(f"blade{j}_{i}", (x, y, z), [gbox((q[0][0] + x, q[0][1], q[0][2]), (q[1][0] + x, q[1][1], q[1][2]), "reed") for q in blade], rot=(lean, turn, 0)))
+            kids.append(GP(f"reed_{i}", (x, y, z), b, children=blades))
+        spawn = []
+        for (dx, dy, dz, r) in ((0, 0, 0, 0.55), (0.95, 0.1, 0.35, 0.5), (-0.9, 0.0, 0.5, 0.46), (0.35, 0.85, 0.2, 0.5), (-0.45, 0.72, -0.4, 0.44), (1.0, 0.85, -0.45, 0.4), (0.45, 0.1, -0.95, 0.46), (-0.4, 0.05, 1.2, 0.4)):
+            cx, cy, cz = -4.6 + dx, 1.1 + dy, -8.9 + dz
+            spawn += loft_rd([(cy - r, cx, cz, r * 0.45, r * 0.45), (cy - r * 0.4, cx, cz, r, r), (cy + r * 0.4, cx, cz, r, r), (cy + r, cx, cz, r * 0.45, r * 0.45)], "spawn") + ball(cx, cy, cz, 0.18, "spawn_dot")
+        kids.append(GP("spawn", (-4.6, 1.3, -8.7), spawn))
+        shrooms = []
+        for (a, y, cap) in ((-52, 2.2, 1.15), (-66, 1.5, 0.8), (-44, 1.0, 0.65), (118, 4.0, 1.0), (128, 3.0, 0.7)):
+            x, z = on_bell(a, y + 0.4, 1.07)
+            shrooms += toadstool(x, y, z, cap, 0.7 + cap * 0.5)
+        kids.append(GP("shrooms", (0, 2, 0), shrooms))
+    else:
+        for q, (lo, hi, out, amp) in enumerate(((2.1, 3.5, 0.3, 0.3), (1.15, 2.5, 0.55, 0.45), (0.3, 1.5, 0.8, 0.6))):  # оборки у пола: край ходит волной
+            for i in range(54):
+                a, j = 360 * i / 54, 0.0045 * ((i * 3) % 7) + 0.002 * q
+                wv = math.sin(math.radians(a * 9 + 70 * q))
+                r = bell_r(lo) + out + amp * wv
+                tiers[0].boxes += arc_band(lo + 0.22 - 0.22 * wv - j, hi - 0.12 * wv + j, r, r * 0.95, 0.1, a, a + 360 / 54 + 0.6, 1, "frill", th=0.5 + amp)
+
+        def egg(x, y, z, r):
+            return loft_rd([(y - r, x, z, r * 0.45, r * 0.45), (y - r * 0.55, x, z, r * 0.9, r * 0.9), (y, x, z, r, r), (y + r * 0.6, x, z, r * 0.78, r * 0.78), (y + r * 1.15, x, z, r * 0.3, r * 0.3)], "egg", sub=2)
+        nest = egg(-7.4, 10.0, 0.0, 1.35) + egg(-6.7, 12.1, 1.6, 1.05) + egg(-6.5, 9.5, 2.5, 1.1) + egg(-7.0, 8.9, -1.9, 0.9) + ball(-7.7, 10.0, -0.6, 0.5, "egg_core") + ball(-6.9, 12.0, 1.0, 0.4, "egg_core")
+        nest += arc_band(lambda a: 8.0 + 0.5 * abs(math.sin(math.radians(a * 5))), 9.3, 1.9, 3.3, 0.4, -10, 190 + 180, 26, "frill", th=0.4, cx=-6.9)
+        eggs = GP("eggs_r", (-6.6, 10.6, 1.0), nest)
+        kids += side(eggs)
+        kids.append(GP("child_1", (2.6, 6.0, 8.4), child(2.6, 5.0, 8.4)))
+    return GP("gown", (0, 0, 0), children=kids)
+
+
+def girl_head(kind):
+    """Голова: овал лица, волосы прядями, у каждой — своя причёска и убор."""
+    face = loft_rd([(25.7, 0, -1.05, 1.15, 1.45), (26.4, 0, -0.75, 1.9, 2.25), (27.5, 0, -0.4, 2.55, 2.8), (29.0, 0, -0.2, 3.0, 3.1), (30.8, 0, -0.1, 3.1, 3.2), (32.6, 0, 0.0, 2.95, 3.05), (33.9, 0, 0.1, 2.3, 2.5)], "face", sub=2)
+    face += [gbox((-0.16, 28.75, -3.55), (0.16, 29.3, -3.25), "face"), gbox((-0.24, 28.7, -3.5), (0.24, 28.98, -3.23), "face")]
+    cap = loft_rd([(30.6, 0, 1.1, 3.58, 3.1), (32.0, 0, 0.95, 3.62, 3.4), (33.0, 0, 0.7, 3.44, 3.5), (33.6, 0, 0.5, 3.22, 3.45), (34.9, 0, 0.45, 2.5, 2.7), (35.7, 0, 0.45, 1.4, 1.6)], "hair", sub=2)
+    kids = []
+
+    def curls(rows, n=5):
+        for nm, line, r0, r1, role in rows:
+            kids.append(smooth_chain(nm, list(line), r0, r1, role, n=n))
+    if kind == "caustic":
+        cap += arc_band(lambda a: 26.6 + 1.2 * abs(math.sin(math.radians(a * 3.1))) + 2.0 * max(0.0, 1 - min(a - 60, 300 - a) / 26.0), 31.2, 3.36, 3.6, 0.55, 60, 300, 28, "hair", th=0.8)
+        # чёлка — острые пряди в одну сторону, волосы зачёсаны к высокому хвосту
+        curls((("bang_a", ((0.9, 34.4, -2.5), (-0.9, 33.6, -3.55), (-2.4, 31.9, -3.45), (-3.3, 29.9, -2.6), (-3.75, 28.0, -2.3)), 0.8, 0.1, "hair"),
+               ("bang_b", ((0.9, 34.2, -2.7), (-0.4, 33.2, -3.65), (-1.6, 32.1, -3.75), (-2.5, 31.0, -3.6)), 0.62, 0.08, "hair"),
+               ("bang_c", ((0.8, 34.4, -2.6), (1.9, 33.6, -3.3), (3.0, 32.0, -3.0), (3.55, 30.1, -2.4), (3.95, 28.6, -2.5)), 0.78, 0.1, "hair"),
+               ("bang_d", ((0.6, 34.0, -2.9), (1.2, 33.0, -3.6), (1.5, 32.1, -3.75)), 0.5, 0.08, "hair"),
+               ("top_a", ((-1.0, 34.9, -1.9), (-1.7, 35.5, 0.3), (-1.3, 35.2, 2.4), (-0.4, 34.3, 3.8)), 0.85, 0.8, "hair"), ("top_b", ((1.0, 34.9, -1.9), (1.7, 35.5, 0.3), (1.3, 35.2, 2.4), (0.4, 34.3, 3.8)), 0.85, 0.8, "hair"),
+               ("top_c", ((0, 35.3, -1.6), (0, 36.0, 0.6), (0, 35.5, 2.6), (0, 34.5, 3.9)), 0.8, 0.85, "hair")))
+        fan = [GP(f"crest_{j}", (-3.3, 33.2, -0.4), gem_spike(-3.3, 33.0, -0.4, w, h, "spike", "crystal"), rot=(ax, 0, az))
+               for j, (ax, az, h, w) in enumerate(((-8, -22, 5.0, 0.62), (-4, -50, 3.9, 0.52), (-30, -30, 3.6, 0.48), (6, -74, 2.6, 0.4), (-40, -58, 2.4, 0.38)))]
+        kids.append(GP("crest", (-3.3, 33.2, -0.4), sphere(-3.3, 33.2, -0.4, 0.8, "spike")[4:], children=fan))
+        # хвост: пять прядей дугой вверх и вниз волнами, у корня — обруч из осколков
+        pony, tip = [], []
+        for k in range(5):
+            u, s = (k - 2) / 2, 1 if k % 2 else -1
+            up = [(0.5 * u, 34.3, 3.6), (0.95 * u, 35.9, 5.2), (1.5 * u, 34.4, 6.8), (1.75 * u + 0.25 * s, 30.8, 7.1), (1.7 * u - 0.2 * s, 27.0, 6.4)]
+            dn = [up[-1], (1.9 * u + 0.4 * s, 23.6, 6.2), (2.0 * u - 0.35 * s, 20.0, 6.9), (2.2 * u + 0.45 * s, 17.2 + 0.8 * abs(u), 7.6), (2.5 * u + 0.9 * s, 16.2 + abs(u), 8.8)]
+            pony.append(smooth_chain(f"pony{k}", up, 0.7, 1.0, "hair", n=6))
+            tip.append(smooth_chain(f"ponye{k}", dn, 0.98, 0.1, "hairtip", n=7))
+        ring_ = []
+        for j in range(8):
+            a = 2 * math.pi * j / 8
+            ring_ += [GP(f"clasp_{j}", (1.05 * math.cos(a), 34.35, 3.9 + 1.05 * math.sin(a)), gem_spike(1.05 * math.cos(a), 34.2, 3.9 + 1.05 * math.sin(a), 0.3, 1.25, "spike", "crystal"), rot=(38 * math.sin(a), 0, -38 * math.cos(a)))]
+        kids.append(GP("ponytail", (0, 34.0, 3.4), loft_rd([(33.9, 0, 3.9, 1.15, 1.15), (34.5, 0, 3.9, 1.2, 1.2)], "trim"), children=pony + ring_ + [GP("ponytip", (0, 27.0, 6.2), children=tip)]))
+    elif kind == "mire":
+        cap += arc_band(lambda a: 24.4 + 1.3 * abs(math.sin(math.radians(a * 2.3))) + 1.8 * max(0.0, 1 - min(a - 58, 302 - a) / 24.0), 31.2, 3.42, 3.7, 0.55, 58, 302, 30, "hair", th=0.9)
+        # прямой пробор: мокрые пряди завесой по обе стороны
+        rows = []
+        for s, m in (("r", -1), ("l", 1)):
+            rows += [(f"part_a_{s}", ((m * 0.25, 34.4, -2.6), (m * 1.7, 33.4, -3.5), (m * 3.1, 31.3, -3.0), (m * 3.8, 28.8, -2.2), (m * 3.6, 25.8, -1.9)), 0.9, 0.5, "hair"),
+                     (f"part_b_{s}", ((m * 0.3, 34.0, -2.9), (m * 1.4, 32.9, -3.65), (m * 2.6, 31.2, -3.45), (m * 3.15, 29.0, -3.0), (m * 3.0, 27.0, -3.05)), 0.55, 0.1, "hair"),
+                     (f"top_a_{s}", ((m * 0.6, 34.8, -1.9), (m * 1.2, 35.4, 0.5), (m * 1.7, 34.2, 3.0), (m * 2.2, 30.8, 3.8), (m * 2.5, 26.6, 3.7)), 0.85, 0.9, "hair")]
+        curls(rows)
+        # кувшинка: лист с загнутой кромкой и вырезом, на нём лотос из трёх рядов лепестков
+        leaf_ = arc_band(35.5, lambda a: 35.78, 2.4, 2.4, -0.2, 8, 352, 20, "lily", th=2.2, cx=-0.8) + arc_band(35.52, 35.86, 4.3, 4.1, -0.2, 14, 346, 30, "lily", th=2.2, cx=-0.8)
+        leaf_ += arc_band(35.6, lambda a: 36.2 + 0.12 * math.sin(a * 0.2), 5.0, 4.8, -0.2, 17, 343, 34, "lily", th=0.85, cx=-0.8)
+        lotus = blossom("lotus", (-1.6, 35.9, 0.0), ((5, 14, 2.3, 0.72, 0), (7, 38, 2.6, 0.8, 20), (9, 64, 2.7, 0.82, 5)), "lotus", core="lotus_core", core_r=0.6)
+        kids.append(GP("lily", (-0.8, 35.4, 0.0), leaf_ + teardrop(3.2, 35.6, -2.8, 1.3, 0.3, "dew"), children=[lotus], rot=(0, 0, -8)))
+    else:
+        cap += arc_band(lambda a: 25.6 + 1.0 * abs(math.sin(math.radians(a * 2.6))) + 2.0 * max(0.0, 1 - min(a - 58, 302 - a) / 24.0), 31.2, 3.4, 3.66, 0.55, 58, 302, 28, "hair", th=0.85)
+        # чёлка завитками, два пучка из закрученных прядей, цветок
+        curls((("bang_a", ((-0.2, 34.2, -2.7), (-1.5, 33.5, -3.5), (-2.9, 32.0, -3.2), (-3.6, 30.0, -2.3), (-3.55, 28.2, -2.0)), 0.88, 0.42, "hair"),
+               ("bang_b", ((0.0, 34.0, -2.9), (-0.6, 33.0, -3.7), (-1.5, 32.1, -3.8), (-2.2, 32.2, -3.7)), 0.6, 0.14, "hair"),
+               ("bang_c", ((0.2, 34.2, -2.7), (1.5, 33.5, -3.5), (2.9, 32.0, -3.2), (3.6, 30.0, -2.3), (3.55, 28.2, -2.0)), 0.88, 0.42, "hair"),
+               ("bang_d", ((0.1, 34.0, -2.9), (0.8, 33.0, -3.7), (1.7, 32.2, -3.75), (2.3, 32.4, -3.6)), 0.6, 0.14, "hair"),
+               ("top_c", ((0.0, 35.0, -1.6), (0.0, 35.7, 0.7), (0.0, 34.3, 3.4), (0.0, 30.8, 4.3), (0.0, 26.6, 4.1)), 0.95, 1.0, "hair")))
+        bun_ = sphere(-3.0, 35.6, 0.7, 1.75, "hair")[4:]
+        for j, t in enumerate((0, 60, 120)):                                          # закрученные пряди по пучку
+            a0 = math.radians(t)
+            pts = [(-3.0 + 1.72 * math.cos(q) * math.cos(a0), 35.6 + 1.72 * math.sin(q), 0.7 + 1.72 * math.cos(q) * math.sin(a0)) for q in [math.pi * (0.06 + 0.88 * i / 6) for i in range(7)]]
+            bun_ += tube(pts, 0.36, 0.36, "hair", step=0.42, seed=j)
+        kids += side(GP("bun_r", (-2.7, 34.4, 0.8), bun_ + loft_rd([(33.6, -2.8, 0.7, 1.0, 1.0), (34.3, -2.9, 0.7, 1.12, 1.12)], "trim")))
+        kids.append(blossom("bloom", (-3.5, 34.2, -1.6), ((5, 34, 1.9, 0.72, 0), (6, 66, 2.1, 0.8, 30)), "bloom", rot=(-62, 24, 0), core="bloom_core", core_r=0.42))
+    w, h, iris_h, tilt, bh, smile = {"caustic": (1.5, 1.5, 0.8, 7, 0.22, 0.1), "mire": (1.5, 1.7, 0.86, -3, 0.2, 0.08), "brood": (1.6, 1.95, 0.98, -10, 0.18, 0.18)}[kind]
+    kids += (eye_pair((-1.3, 29.85, -3.32), w, h, iris=0.76, iris_h=iris_h) + brow_pair((-1.38, 31.2, -3.34), 1.28, h=bh, tilt=tilt) + [mouth_kit((0, 27.7, -3.24), 0.88, smile=smile, lower="lip_lo")])
+    return GP("head", (0, 27.2, -0.1), face + cap, children=kids)
+
+
+def girl_hair(kind):
+    """Волосы от шеи и локоны у лица (взгляд поворачивает только голову)."""
+    if kind == "caustic":
+        back = [GP("hair_back", (0, 25.5, 3.2), loft_rd([(24.8, 0, 2.2, 2.2, 0.9), (26.4, 0, 2.5, 3.0, 1.3), (28.2, 0, 2.4, 3.3, 1.5)], "hair"))]
+        pts, tip = [(-3.5, 29.4, -2.1), (-3.95, 27.4, -2.8), (-3.6, 25.4, -3.1)], [(-3.6, 25.4, -3.1), (-3.75, 23.6, -3.35), (-3.3, 22.0, -3.5)]
+        rl = ("hair", 0.5, 0.36, 0.05)
+    elif kind == "mire":
+        strands = []
+        for k in range(5):
+            u, s = (k - 2) / 2, 1 if k % 2 else -1
+            x, d = 3.4 * u, 1.2 * (1 - u * u)
+            z = 3.8 - 0.5 * u * u
+            up = [(x, 25.2, z), (x * 1.06 + 0.35 * s, 21.8, z + 0.5), (x * 1.1 - 0.35 * s, 18.6, z + 0.7), (x * 1.16 + 0.3 * s, 15.4, z + 1.2)]
+            dn = [up[-1], (x * 1.22 - 0.45 * s, 12.4 - d, z + 2.3), (x * 1.32 + 0.4 * s, 9.6 - d, z + 3.4), (x * 1.42 - 0.3 * s, 7.2 - d, z + 4.4)]
+            main = smooth_chain(f"hair_{k}", up, 1.12, 1.02, "hair", n=5)
+            main.children.append(smooth_chain(f"hairtip_{k}", dn, 1.0, 0.12, "hairtip", n=6))
+            strands.append(main)
+        back = [GP("hair_back", (0, 25.5, 3.9), loft_rd([(21.4, 0, 3.4, 3.0, 0.8), (23.4, 0, 3.4, 3.6, 1.2), (26.0, 0, 3.0, 3.7, 1.5), (28.0, 0, 2.5, 3.5, 1.5)], "hair"), children=strands)]
+        pts, tip = [(-3.6, 29.2, -1.9), (-4.2, 26.8, -2.9), (-3.7, 23.6, -3.5), (-4.1, 20.4, -3.9)], [(-4.1, 20.4, -3.9), (-3.6, 17.8, -4.0), (-4.0, 15.2, -4.0), (-3.6, 13.2, -4.2)]
+        rl = ("weed", 0.6, 0.48, 0.08)
+    else:  # коса: звенья навстречу друг другу, на конце бант и кисточка
+        def plait(j, y1, y0):
+            m = (y0 + y1) / 2
+            out = []
+            for q, (a, b, sx) in enumerate(((y1 + 0.3, m - 0.35, -1), (m + 0.35, y0 - 0.3, 1))):
+                c, hh = (a + b) / 2, (a - b) / 2
+                out.append(GP(f"plait{j}_{q}", (0, c, 4.3), loft_rd([(c - hh, 0.42 * sx, 4.3, 0.4, 0.42), (c - hh * 0.5, 0.42 * sx, 4.3, 0.92, 0.86), (c + hh * 0.4, 0.42 * sx, 4.3, 1.0, 0.92), (c + hh, 0.42 * sx, 4.3, 0.5, 0.5)], "hair", sub=2), rot=(0, 0, -30 * sx)))
+            return out
+        bow = [GP(f"bow_{j}", (0, 14.6, 4.6), [gbox((q[0][0], q[0][1], q[0][2]), (q[1][0], q[1][1], q[1][2]), "bloom") for q in strips_y(14.6, 16.7, 0.24, lambda v: 0.2 + 0.72 * math.sin(math.pi * min(1, (v - 14.6) / 2.3)), 0.16, "bloom", zc=4.9)], rot=(0, 0, a)) for j, a in enumerate((72, -72, 152, -152))]
+        b2 = GP("braid_2", (0, 17.0, 4.0), ball(0, 14.6, 4.9, 0.42, "bloom_core"), children=plait(2, 17.0, 14.8) + bow + [smooth_chain("tassel", [(0, 14.7, 4.3), (0.25, 13.2, 4.5), (-0.1, 11.6, 4.7), (0.35, 10.6, 4.9)], 0.62, 0.1, "hairtip", n=5)])
+        b1 = GP("braid_1", (0, 20.0, 4.0), children=plait(1, 20.0, 17.0) + [b2])
+        b0 = GP("braid_0", (0, 23.0, 4.0), children=plait(0, 23.0, 20.0) + [b1])
+        back = [GP("hair_back", (0, 25.5, 3.9), loft_rd([(22.8, 0, 3.9, 0.95, 0.9), (24.2, 0, 3.6, 2.0, 1.2), (26.0, 0, 3.1, 3.2, 1.5), (28.0, 0, 2.5, 3.4, 1.5)], "hair", sub=2), children=[b0])]
+        pts, tip = [(-3.5, 29.0, -2.0), (-4.15, 26.8, -2.8), (-3.6, 24.6, -3.1), (-4.05, 22.6, -3.5)], [(-4.05, 22.6, -3.5), (-3.6, 21.0, -3.8), (-4.1, 19.6, -3.8), (-3.6, 18.8, -4.1), (-3.0, 19.4, -4.2)]
+        rl = ("hair", 0.58, 0.5, 0.14)
+    lock = smooth_chain("lock_r", pts, rl[1], rl[2], rl[0], n=5)
+    lock.children.append(smooth_chain("locktip_r", tip, rl[2], rl[3], "hairtip" if kind != "mire" else "weed", n=5))
+    return back + side(lock)
+
+
+def girl_arm(kind):
+    """Рука: круглое плечо, перчатка или голая кисть, пальцы; рукав у каждой свой."""
+    x = -5.2
+    claw = kind == "caustic"
+    hrole = {"caustic": "glove", "mire": "mud", "brood": "hand"}[kind]
+    fingers = []
+    for k in range(4):
+        z, ln = -0.6 + 0.4 * k, (1.3, 1.6, 1.5, 1.15)[k]
+        fingers += [gbox((x - 0.23, 9.95 - ln * 0.55, z - 0.16), (x + 0.21, 10.05, z + 0.16), hrole), gbox((x - 0.03, 9.95 - ln, z - 0.14), (x + 0.34, 10.0 - ln * 0.5, z + 0.14), hrole)]
+        if claw:
+            fingers += loft_rd([(9.95 - ln - 1.0, x + 0.22, z, 0.04, 0.04), (9.95 - ln - 0.45, x + 0.18, z, 0.11, 0.1), (10.0 - ln, x + 0.15, z, 0.16, 0.14)], "crystal")
+    hand = GP("hand_r", (-5.4, 11.8, 0), loft_sq([(9.9, x, 0, 0.31, 0.76), (11.0, x, 0, 0.39, 0.82), (12.2, x, 0, 0.48, 0.54)], hrole) + [gbox((x + 0.1, 9.75, -1.05), (x + 0.48, 11.0, -0.7), hrole)], children=[GP("fingers_r", (-5.3, 10.0, 0), fingers)])
+    skin_ = loft_rd([(11.9, x, 0, 0.48, 0.52), (13.6, x, 0, 0.6, 0.65), (16.2, x, 0, 0.8, 0.84), (18.0, x, 0, 0.78, 0.82)], "glove" if claw else "skin", sub=2)
+
+    def fins(n, y_top, L0, yc, role="fin"):
+        out = []
+        for j, turn in enumerate((-22, 22)):
+            b = []
+            for k in range(n):
+                y = yc - 2.8 + 0.62 * k
+                L = L0 * math.sqrt(max(0.0, 1 - ((y - yc) / (0.62 * n)) ** 2)) + 0.35 * math.sin(k * 1.7 + j)
+                b.append(gbox((x - 0.11 - 0.004 * (k % 3), y - 0.01, 0.8 - 0.01 * (k % 2)), (x + 0.11 + 0.004 * (k % 3), y + 0.63, 0.8 + max(0.4, L * min(1.0, max(0.15, (y_top - y) / 2.4)))), role))
+            out.append(GP(f"finlet{j}_r", (x, y_top - 1.0, 0.8), b, rot=(0, turn, 0)))
+        return out
+    kids = []
+    if kind == "caustic":
+        skin_ += loft_rd([(17.4, x, 0, 0.98, 1.02), (18.1, x, 0, 1.0, 1.04)], "trim")
+        spikes = [GP(f"barb{j}_r", (x - 0.6, y, 0), gem_spike(x - 0.6, y - 0.1, 0, 0.26, h, "spike", "crystal"), rot=(0, 0, -64)) for j, (y, h) in enumerate(((13.4, 1.2), (14.9, 1.5), (16.4, 1.8)))]
+        sleeve = GP("sleeve_r", (-5.4, 16.2, 1.2), children=fins(9, 16.8, 2.8, 13.6))
+        fore_kids = [hand, sleeve] + spikes
+        shell = loft_rd([(23.0, -5.4, 0, 1.9, 1.95), (23.9, -5.4, 0, 2.05, 2.1), (24.8, -5.3, 0, 1.7, 1.8), (25.5, -5.1, 0, 1.0, 1.15)], "spike", sub=2) + arc_band(lambda a: 22.2 + 0.55 * abs(math.sin(math.radians(a * 4))), 23.3, 2.05, 2.1, 0, 0, 360, 22, "trim", th=0.35, cx=-5.4)
+        horns = [GP(f"horn{j}_r", (px, 24.8, pz), gem_spike(px, 24.5, pz, w, h, "spike", "crystal"), rot=(ax, 0, az)) for j, (px, pz, w, h, ax, az) in enumerate(((-5.7, 0.0, 0.56, 4.2, 0, -26), (-5.2, -1.0, 0.42, 2.9, -24, -12), (-5.2, 1.0, 0.42, 3.1, 24, -12), (-6.3, 0.2, 0.36, 2.2, 4, -58)))]
+        kids.append(GP("pauldron_r", (-5.4, 25.0, 0), shell, children=horns, rot=(0, 0, -8)))
+        upper = "skin"
+    elif kind == "mire":  # перчатка из ила: рваный верх, потёки; рукав — пряди тины
+        skin_ += loft_rd([(11.4, x, 0, 0.86, 0.92), (12.6, x, 0, 0.98, 1.04), (14.4, x, 0, 1.02, 1.08)], "mud", sub=2) + arc_band(14.2, lambda a: 15.0 + 0.9 * abs(math.sin(math.radians(a * 2.7))), 1.06, 1.12, 0, 0, 360, 16, "mud", th=0.4, cx=x) + teardrop(x - 0.7, 11.7, -0.5, 1.5, 0.3, "mud")
+        weeds = [smooth_chain(f"weed{j}_r", [(x + dx, 16.8, z), (x + dx - 0.35, 14.2, z + 0.5), (x + dx + 0.25, 11.4, z + 0.7), (x + dx - 0.2, 11.4 - ln, z + 1.1)], 0.42, 0.08, "weed", n=5) for j, (dx, z, ln) in enumerate(((-0.7, 0.8, 3.4), (0.1, 1.1, 2.2), (0.75, 0.7, 3.0)))]
+        sleeve = GP("sleeve_r", (-5.4, 16.2, 1.2), children=weeds)
+        fore_kids = [hand, sleeve]
+        upper = "skin"
+    else:
+        cuff = loft_rd([(12.9, x, 0, 0.95, 1.0), (13.7, x, 0, 1.25, 1.3), (14.7, x, 0, 1.12, 1.16)], "sleeve", sub=2) + arc_band(lambda a: 12.2 + 0.4 * abs(math.sin(math.radians(a * 3))), 13.3, 1.5, 1.55, 0, 0, 360, 18, "frill", th=0.35, cx=x)
+        skin_ += cuff + loft_rd([(12.0, x, 0, 0.66, 0.72), (12.4, x, 0, 0.67, 0.73)], "trim")
+        sleeve = GP("sleeve_r", (-5.4, 16.2, 1.2), children=fins(9, 17.0, 3.2, 13.4))
+        fore_kids = [hand, sleeve]
+        puff = loft_rd([(19.9, -5.3, 0, 1.4, 1.45), (20.7, -5.35, 0, 2.1, 2.15), (21.9, -5.35, 0, 2.4, 2.45), (23.2, -5.2, 0, 2.2, 2.3), (24.2, -4.9, 0, 1.5, 1.65), (24.7, -4.6, 0, 0.8, 0.95)], "sleeve", sub=2)
+        puff += arc_band(lambda a: 19.0 + 0.45 * abs(math.sin(math.radians(a * 3.5))), 20.3, 1.95, 2.0, 0, 0, 360, 20, "frill", th=0.45, cx=-5.3)
+        kids.append(GP("puff_r", (-5.1, 23.0, 0), puff))
+        upper = "skin"
+    fore = GP("forearm_r", (-5.4, 17.8, 0), skin_, children=fore_kids)
+    sdrip = GP("sdrip_r", (-6.1, 20.4, -0.9), teardrop(-6.1, 20.4, -0.9, 1.5, 0.32, "dew"))
+    return GP("arm_r", (-5.0, 24.2, 0), loft_rd([(17.6, x, 0, 0.78, 0.82), (19.6, x, 0, 0.9, 0.95), (21.8, -5.1, 0, 1.04, 1.1), (23.8, -4.8, 0, 0.98, 1.04)], upper, sub=2), children=[fore, sdrip] + kids)
+
+
+def maiden_parts(kind):
+    """Дочери Матери (п. 4.83; вылеплены заново в п. 4.153 — как Матерь: одно поле студня по всему телу, пряди волос,
+    лепестки юбки по кривой). Едкая — тонкая, юбка из острых листьев-хвостов с кристаллами, хвост волнами, наплечники
+    и гребень из осколков, когти. Тинная — сутулая, в мху, юбка из волнистых лент водоросли, кувшинка с лотосом на
+    голове, камыш, грибы, икра. Плодовитая — тюльпан из шести лепестков, шар с зародышами в золотой оправе на поясе,
+    пучки и коса с бантом, гнёзда яиц, детёныши. Имена и оси костей действий — прежние."""
+    s = GIRL_SCALE[kind]
+    rnd = random.Random({"caustic": 1531, "mire": 1532, "brood": 1533}[kind])
+    gown = girl_skirt(kind, rnd)
+    w = {"caustic": 0.93, "mire": 1.02, "brood": 1.0}[kind]
+    body = loft_rd([(22.2, 0, 0.1, 3.7 * w, 2.25), (23.3, 0, 0.1, 3.85 * w, 2.0), (24.2, 0, 0.1, 3.4, 1.65), (24.9, 0, 0.0, 2.05, 1.32), (25.5, 0, -0.1, 1.32, 1.18)], "skin", sub=2)
+    body += loft_rd([(13.9, 0, 0.1, 3.85, 2.9), (15.2, 0, 0.1, 3.1 * w, 2.4), (16.8, 0, 0.05, 2.6 * w, 2.0), (18.2, 0, 0.0, 2.75 * w, 2.1), (20.0, 0, 0.0, 3.35 * w, 2.4), (21.6, 0, 0.05, 3.72 * w, 2.45), (22.4, 0, 0.1, 3.75 * w, 2.36)], "bodice", sub=2)
+    bust = loft_z([(-3.1, 21.0, 0.6, 0.6), (-2.85, 21.0, 1.05, 1.0), (-2.35, 21.0, 1.42, 1.34), (-1.5, 21.0, 1.62, 1.5)], "bodice", cx=-1.62, k=0.03)
+    body += bust + mirror_x(bust)
+    body += arc_band(lambda a: 21.5 + 0.75 * abs(math.sin(math.radians(a * 2.4))), lambda a: 22.1 + 0.75 * abs(math.sin(math.radians(a * 2.4))), 2.95, 2.68, 0.0, -56, 56, 18, "trim", th=0.5)
+    body += loft_rd([(13.75, 0, 0.1, 4.1, 3.1), (14.3, 0, 0.1, 3.95, 2.95), (14.85, 0, 0.1, 3.55, 2.7)], "sash")
+    kids = []
+    if kind == "caustic":
+        body += [b for m in (-1, 1) for b in tube([(m * 3.5, 15.0, -0.6), (m * 2.7, 15.6, -1.9), (m * 1.6, 16.9, -2.35), (m * 0.7, 18.2, -2.5)], 0.2, 0.17, "trim", step=0.3, seed=2 + m)]
+        body += arc_band(23.6, lambda a: 25.4 + 1.9 * abs(math.cos(math.radians(a * 3))) ** 1.5 * (0.45 + 0.55 * math.sin(math.radians(max(0, min(180, (a - 80) * 0.9))))), 3.0, 2.3, 0.4, 80, 280, 26, "petal2", th=0.3)  # ворот зубцами
+        kids.append(GP("heart", (0, 18.4, -1.2), loft_rd([(16.3, 0, -2.35, 0.12, 0.12), (17.3, 0, -2.4, 0.72, 0.62), (18.4, 0, -2.4, 1.02, 0.86), (19.4, 0, -2.4, 0.66, 0.6), (20.4, 0, -2.35, 0.12, 0.12)], "heart", sub=2)))
+        sac = GP("sac_r", (-2.1, 19.6, 3.0), loft_rd([(17.8, -2.0, 3.0, 0.5, 0.5), (18.8, -2.05, 3.2, 1.3, 1.25), (19.9, -2.1, 3.3, 1.45, 1.4), (21.0, -2.1, 3.2, 1.0, 1.0), (21.9, -2.1, 3.3, 0.42, 0.42), (22.6, -2.1, 3.4, 0.5, 0.5)], "sac", sub=2) + ball(-2.1, 22.7, 3.4, 0.3, "crystal"))
+        kids += side(sac)
+        kids.append(GP("ridge", (0, 20, 2.5), children=[GP(f"ridge_{j}", (0, y, 2.2), gem_spike(0, y - 0.3, 2.2, 0.4, h, "spike", "crystal"), rot=(-48, 0, 0)) for j, (y, h) in enumerate(((22.6, 2.6), (20.8, 2.2), (18.9, 1.8), (17.0, 1.4)))]))
+    elif kind == "mire":
+        kids.append(GP("heart", (0, 18.5, -1.2), loft_rd([(17.2, 0, -2.2, 0.55, 0.45), (17.8, 0, -2.3, 1.0, 0.8), (18.6, 0, -2.3, 1.12, 0.9), (19.4, 0, -2.3, 0.92, 0.72), (19.9, 0, -2.2, 0.45, 0.4)], "heart", sub=2)
+                       + tube([(1.35 * math.cos(q), 18.55 + 1.45 * math.sin(q), -2.35) for q in [2 * math.pi * i / 10 for i in range(11)]], 0.2, 0.2, "reed", step=0.34, seed=5)))
+        shawl = loft_rd([(22.4, 0, 0, 5.9, 3.35), (23.6, 0, 0, 6.05, 3.3), (24.7, 0, 0, 5.3, 2.85), (25.6, 0, 0, 3.7, 2.25), (26.2, 0, -0.1, 2.3, 1.75)], "moss", sub=2)
+        shawl += arc_band(lambda a: 20.7 + 1.1 * abs(math.sin(math.radians(a * 3.5))) + 0.35 * math.sin(a * 0.31), 23.2, 6.1, 3.65, 0, 0, 360, 44, "moss", th=0.7)
+        shawl += arc_band(lambda a: 22.6 + 0.8 * abs(math.sin(math.radians(a * 4.5))), 24.5, 6.2, 3.55, 0, 0, 360, 44, "moss2", th=0.6)
+        for (x, y, z, r) in ((-5.2, 24.6, -1.4, 1.0), (4.9, 25.0, 1.1, 1.0), (-3.0, 25.6, 1.6, 0.8), (3.0, 24.9, -1.9, 0.7)):
+            shawl += loft_rd([(y - 0.2, x, z, r, r), (y + r * 0.4, x, z, r * 0.9, r * 0.9), (y + r * 0.85, x, z, r * 0.4, r * 0.4)], "moss2")
+        shawl += toadstool(4.9, 25.2, -1.2, 1.1, 1.3) + toadstool(6.0, 24.6, 0.2, 0.75, 0.9) + toadstool(4.2, 25.7, 0.4, 0.6, 0.9)
+        strands = [smooth_chain(f"strand_{i}", [(x, 21.8, z), (x + 0.3, 19.4, z * 1.05), (x - 0.25, 17.0, z * 1.08), (x + 0.2, 15.0 - (i % 2), z * 1.15)], 0.46, 0.1, "weed", n=5) for i, (x, z) in enumerate(((-4.3, -3.4), (4.0, -3.4), (-2.8, 3.5), (3.2, 3.5)))]
+        fern = []
+        for j, (turn, lean, L) in enumerate(((30, 40, 3.6), (75, 52, 3.2), (-15, 34, 3.0))):  # папоротник на правом плече
+            blade = strips_y(25.0, 25.0 + L, 0.34, lambda v, L=L: (0.75 - 0.28 * (round((v - 25.0) / 0.34) % 2)) * (1 - ((v - 25.0) / L) ** 1.6) + 0.06, 0.07 + 0.005 * j, "reed", zc=0.6)
+            fern.append(GP(f"fern_{j}", (-5.4, 25.0, 0.6), [gbox((q[0][0] - 5.4, q[0][1], q[0][2]), (q[1][0] - 5.4, q[1][1], q[1][2]), "reed") for q in blade], rot=(lean, turn, 0)))
+        kids.append(GP("shawl", (0, 25.0, 0), shawl, children=strands + fern))
+    else:
+        for lo, rx, rz, amp in ((21.5, 4.9, 3.15, 0.5), (22.45, 4.65, 2.85, 0.4)):
+            body += arc_band(lambda a, lo=lo, amp=amp: lo + amp * abs(math.sin(math.radians(a * 4.5))), lo + 1.3, rx, rz, 0.15, 48, 312, 26, "frill", th=0.42)
+        kids.append(GP("heart", (0, 22.0, -3.0), heart_gem(0, 21.9, -2.75, 1.15, 0.15, "trim") + heart_gem(0, 21.9, -2.95, 0.9, 0.8, "heart")))
+        embryos = GP("embryos", (0, 16.5, -3.4), [b for (x, y, z, r) in ((-0.75, 15.9, -3.6, 0.52), (0.7, 16.6, -3.8, 0.56), (-0.15, 17.4, -3.4, 0.46)) for b in sphere(x, y, z, r, "embryo_core")[4:]], floating=True)
+        rim = tube([(2.1 * math.cos(q), 16.5 + 2.1 * math.sin(q), -3.0) for q in [2 * math.pi * i / 12 for i in range(13)]], 0.24, 0.24, "trim", step=0.36, seed=4)
+        rim += [b for m in (-1, 1) for b in tube([(m * 2.1, 16.6, -3.0), (m * 2.8, 16.0, -2.2), (m * 3.5, 15.0, -0.6)], 0.2, 0.17, "trim", step=0.3, seed=6 + m)]
+        kids.append(GP("belly", (0, 16.5, -2.6), sphere(0, 16.5, -3.1, 1.95, "belly"), children=[embryos]))
+        body += rim
+        kids.append(GP("child_0", (-4.6, 25.2, 0.4), child(-4.6, 24.7, 0.4)))
+    neck = GP("neck", (0, 25.0, 0), loft_rd([(24.57, 0, -0.13, 1.105, 1.095), (26.6, 0, -0.36, 0.96, 0.99)], "skin"), children=[girl_head(kind)] + girl_hair(kind))
+    if kind == "mire":  # сутулится: торс вперёд, шея назад
+        neck.rot = (-13, 0, 0)
+    kids.append(neck)
+    torso = GP("torso", (0, 14.0, 0), body, children=kids + side(girl_arm(kind)), rot=(13, 0, 0) if kind == "mire" else (0, 0, 0))
+    extra = [GP("bubbles", (0, 2, 0), [b for (x, y, z, r) in ((-2.2, 1.85, 1.4, 0.4), (2.0, 2.55, -1.6, 0.3), (0.4, 1.55, 2.6, 0.44), (-1.0, 3.15, -2.0, 0.28), (3.0, 2.15, 0.8, 0.34)) for b in ball(x, y, z, r, "bubble")], floating=True)]
+    return [scale_gp(GP("root", (0, 0, 0), children=[gown, torso] + extra), s)]
+
+
+def girl_skin(kind):
+    """Окрас дочерей (п. 4.153): кожа светлая, платье глубже, край лепестков светлый; у каждой — своя гамма."""
+    k = GIRL_SCALE[kind]
+    P = {
+        "caustic": dict(deep=[0x101E08, 0x1C340E, 0x2C5014, 0x44701C, 0x649428, 0x8CB83C, 0xBCDC68], leaf=[0x24480E, 0x3A6A14, 0x588E1E, 0x7EB22C, 0xA8D044, 0xD0E86C, 0xF2FAAC], leaf2=[0x1A3A1C, 0x2A5626, 0x3E7630, 0x5A983C, 0x7EB850, 0xA8D474, 0xD4EEA8],
+                        edge=0xFCFFB0, rib=0xF6FF9A, skin=[0x7E9E48, 0x9ABA60, 0xB6D47C, 0xD0E89A, 0xE4F6B4, 0xF2FCD0, 0xFCFFEA], frill=[0x6A8E1C, 0x8AAE2A, 0xACCA40, 0xCCE05E, 0xE4F088, 0xF4FAB4, 0xFFFFE0],
+                        hair=[0x4E2404, 0x7A3E08, 0xA86010, 0xD08A1E, 0xEEB23A, 0xFCD86C, 0xFFF4B4], trim=[0x4A3408, 0x7A5A10, 0xAC861C, 0xD6B434, 0xF2DC6C, 0xFFF8C0], blush=0xE8B060, eye=0xFFC83A, lash=0x3A2006, brow=0x8A5210, lips=0x7A8A1E, lower=0xB4C860, heart=(0xE8F848, 0xFFFFC0), dew=0xE8F860),
+        "mire": dict(deep=[0x0E120C, 0x1A2014, 0x2A301C, 0x3E4426, 0x565A32, 0x747646, 0x9A9A66], leaf=[0x0A2A1C, 0x123E28, 0x1E5836, 0x307646, 0x4A965A, 0x72B678, 0xA6D8A4], leaf2=[0x16240E, 0x243A14, 0x36541E, 0x4E722C, 0x6C9240, 0x92B25C, 0xBED48A],
+                     edge=0xC8F0B0, rib=0xB8E89C, skin=[0x4C7852, 0x66946A, 0x82AE82, 0x9EC69A, 0xBADCB2, 0xD6EECA, 0xF0FCE6], frill=[0x3A5A2A, 0x527638, 0x6E924A, 0x8EAE62, 0xB0C880, 0xD0E0A6, 0xECF4D0],
+                     hair=[0x04140E, 0x0A2418, 0x123A26, 0x1E5438, 0x32724C, 0x549468, 0x8ABE90], trim=[0x2A2410, 0x4A401C, 0x6E602C, 0x968442, 0xBCAC66, 0xE0D49C], blush=0x98B088, eye=0x48DCA8, lash=0x0A1E14, brow=0x1E4A32, lips=0x7E6A50, lower=0xAEA07E, heart=(0x8CE468, 0xE4FFC0), dew=0x9CD0A8),
+        "brood": dict(deep=[0x360A26, 0x56123C, 0x7C2256, 0xA23A74, 0xC45C94, 0xE088B4, 0xF6BEDA], leaf=[0x9A2E62, 0xBE4A7C, 0xDC6E98, 0xF094B2, 0xFAB8C8, 0xFFD6DA, 0xFFF0EC], leaf2=[0x8A3070, 0xAE4C8C, 0xCE70AA, 0xE698C4, 0xF4BCDA, 0xFCDCEC, 0xFFF4FA],
+                      edge=0xFFF2E4, rib=0xFFE0D0, skin=[0xB06476, 0xD08890, 0xEAA6A6, 0xF9C2BC, 0xFFD9CE, 0xFFECE2, 0xFFF9F2], frill=[0xC05A8A, 0xD87CA2, 0xEA9EBA, 0xF6BED0, 0xFCD8E0, 0xFFEAEC, 0xFFFAF6],
+                      hair=[0x5E2432, 0x86404A, 0xAE6060, 0xD0847A, 0xE8A898, 0xF8CCB8, 0xFFEEDE], trim=[0x5E3020, 0x8E5434, 0xBE804E, 0xE0AA74, 0xF6D2A2, 0xFFF0D2], blush=0xF87CA0, eye=0x7ADC5A, lash=0x4A1428, brow=0xA85A5E, lips=0xC83C70, lower=0xF08CAC, heart=(0xFF5AA8, 0xFFB8DC), dew=0xFFB0D8),
+    }[kind]
+    n = GIRL_PETALS[kind][0]
+    spots = [(q[1] * k, q[2] * k) for q in girl_spots(kind)]
+    prof = [[(y * k, w * k) for y, w in GIRL_PETALS[kind][2][j][2]] for j in (0, 1)]
+    top = 13.6 * k
+    al = {"caustic": 0, "mire": 26, "brood": 0}[kind]
+    lt = P["deep"][6]
+    light = jelly3d(P["frill"], 236, 61, tone=4.4, iris=0.05, wet=0.9, extra=lambda X, Y, Z: (0.0, 0.3))
+    b = {
+        "*": jelly3d(P["deep"], 200, 51, iris=0.08, hl=lt), "skirt": jelly3d(P["deep"], 180 + al, 52, tone=3.0, folds=11, famp=0.5, grad=-0.6, y1=13.0, spark=0.1, iris=0.06, hl=lt),
+        "bodice": jelly3d(P["deep"], 238, 53, tone=2.9, folds=8, famp=0.4, grad=0.4, y0=13.0, y1=21.0, iris=0.04, wet=0.55, hl=lt), "sash": jelly3d(P["frill"], 240, 54, tone=2.0, iris=0.1),
+        "petal": petal3d(P["leaf"], P["edge"], 186 + al, 55, rib=P["rib"], spots=spots, prof=prof[0], top=top), "petal2": petal3d(P["leaf2"], P["edge"], 194 + al, 56, rib=P["rib"], spots=spots, prof=prof[1], top=top),
+        "frill": jelly3d(P["frill"], 208, 57, tone=1.7 if kind == "brood" else 3.3, amp=0.35, iris=0.0, wet=0.5, hl=P["frill"][5]), "skin": jelly3d(P["skin"], 244, 58, tone=3.5, amp=0.2, iris=0.06, wet=0.45), "hand": jelly3d(P["skin"], 248, 59, tone=3.3, amp=0.15, iris=0.04, wet=0.3),
+        "face": porcelain(P["skin"], 60, blush=P["blush"], at=(1.95 * k, 28.6 * k)),
+        "hair": mane(P["hair"], 62, hi=34.2 * k, y0=8 * k, y1=34 * k), "hairtip": mane(P["hair"], 62, hi=34.2 * k, tips=2.0, y1=(27 if kind == "caustic" else 20) * k, y0=6 * k),
+        "sleeve": jelly3d(P["leaf2"], 150, 63, tone=3.6, folds=7, famp=0.5, iris=0.1, wet=0.7), "fin": fin3d(P["leaf"], [(-5.2 * k, 16.2 * k, 0.8 * k), (5.2 * k, 16.2 * k, 0.8 * k)], P["edge"], 140, 11.0, 5.2 * k),
+        "trim": metal3d(P["trim"], (0, 24 * k, 0), (6, 13, 6), 1.8, 4.9, 0.3), "dew": jelly3d(P["frill"], 214, 64, tone=3.2, iris=0.08, wet=1.0, extra=lambda X, Y, Z: (0.0, 0.18)),
+        "puddle": jelly3d(P["deep"], 120 + al, 65, tone=3.0, period=4.0, amp=0.6, iris=0.06, hl=lt), "inner": jelly3d(P["frill"], 190, 66, tone=3.6, iris=0.1),
+        "heart": glow_fill(*P["heart"]), "bubble": glow_fill(mix(P["dew"], 0xFFFFFF, 0.4), 0xFFFFFF), "glove": jelly3d(P["deep"], 246, 67, tone=2.8, folds=0, grad=0.3, y0=9, y1=18, iris=0.04, wet=0.8, hl=lt),
+        **eye_skin(P["eye"], white=mix(P["skin"][6], 0xFFFFFF, 0.5), pupil=mix(P["eye"], 0x000000, 0.86), lash=P["lash"], brow=P["brow"], lips=P["lips"], lower=P["lower"], glow=True),
+    }
+    if kind == "caustic":
+        b.update({"spike": jelly3d([0x4A6A10, 0x6C901A, 0x94B42C, 0xBCD448, 0xDCEC74, 0xF2FAA8, 0xFFFFE0], 240, 68, tone=3.2, amp=0.7, period=2.4, iris=0.08, wet=1.0), "crystal": light,
+                  "sac": jelly3d([0x6A6A0C, 0x90901A, 0xB8B82E, 0xDADA4C, 0xF0F07C, 0xFCFCAE, 0xFFFFE4], 186, 69, tone=3.0, amp=0.8, period=2.2, iris=0.05, wet=1.0, extra=lambda X, Y, Z: (0.0, 0.22))})
+    elif kind == "mire":
+        mud = [0x100C06, 0x1E170C, 0x302414, 0x46361E, 0x604C2C, 0x7E663E, 0xA08858]
+        b.update({"mud": jelly3d(mud, 250, 70, tone=2.9, amp=0.6, period=3.0, iris=0.0, wet=0.8), "inner": jelly3d(mud, 220, 71, tone=3.4, iris=0.0), "moss": fur([0x1E3A14, 0x2C501C, 0x3E6A28, 0x548436, 0x70A04A, 0x94BE66], edge=False), "moss2": fur([0x2C5020, 0x3E6A2A, 0x548638, 0x6EA24A, 0x8EBC62, 0xB4D888], edge=False),
+                  "weed": mane([0x0A2412, 0x143A1C, 0x22562A, 0x36743C, 0x529452, 0x7CB674, 0xB0D89E], 72, hi=40, tips=1.4, y1=22, y0=8), "reed": jelly3d([0x1E3A12, 0x30561C, 0x467428, 0x629238, 0x82B04E, 0xA8CC70, 0xD0E6A0], 252, 73, tone=3.4, iris=0.0, wet=0.3),
+                  "cattail": fur([0x2A1408, 0x43230F, 0x5E3418, 0x7A4824, 0x966034, 0xB47E4C], edge=False), "lily": jelly3d([0x0E3A1E, 0x185430, 0x267242, 0x3A9056, 0x58AE6E, 0x82CA8E, 0xB4E4B4], 252, 74, tone=3.3, amp=0.5, iris=0.05, wet=0.7),
+                  "lotus": jelly3d([0xC86AA0, 0xDC8AB8, 0xEEA8CC, 0xF8C6DE, 0xFFDEEC, 0xFFF0F6, 0xFFFFFF], 250, 75, tone=2.6, grad=1.1, y0=35 * k, y1=38 * k, iris=0.0, wet=0.2, extra=lambda X, Y, Z: (0.0, 0.08)), "lotus_core": glow_fill(0xF8C850, 0xFFF0B0),
+                  "spawn": jelly_drop(0x9CD0A8, 130), "spawn_dot": solid(0x101810), "stem": jelly3d([0x7A7860, 0x949278, 0xAEAC92, 0xC8C6AC, 0xDEDCC6, 0xF0EEDC, 0xFFFFF4], 252, 76, tone=3.4, iris=0.0, wet=0.1),
+                  "cap": jelly3d([0x1E7A6A, 0x2E9A84, 0x48B89E, 0x6CD2B6, 0x98E6CE, 0xC6F6E4, 0xF0FFFA], 248, 77, tone=3.2, amp=0.8, period=2.0, iris=0.0, wet=1.0, extra=lambda X, Y, Z: (0.0, 0.3))})
+    else:
+        green = [0x1E5A2A, 0x2E7A38, 0x46984A, 0x66B462, 0x90CE82, 0xBCE4A8, 0xE6F8D4]
+        b.update({"egg": jelly3d([0xB08A78, 0xC8A490, 0xDEBEA8, 0xEED4C0, 0xF8E6D6, 0xFFF4E8, 0xFFFFFF], 236, 78, tone=3.3, amp=0.7, period=1.8, iris=0.05, wet=0.9), "egg_core": jelly3d(green, 240, 79, tone=3.6),
+                  "belly": jelly3d([mix(c, 0xFFF0F8, 0.45) for c in P["leaf"]], 104, 80, tone=4.4, iris=0.5, wet=1.0, spark=0.4), "embryo_core": nucleus(green, 0xFFE0F4), "child": jelly3d(green, 212, 81, tone=3.6, iris=0.12, wet=1.0), "child_core": glow_fill(0x7AE070, 0xE0FFC0),
+                  "child_eye": solid(0x12201A), "bloom": jelly3d([0xD86A9A, 0xE88AB0, 0xF4AAC6, 0xFCC8DA, 0xFFE0EA, 0xFFF2F6, 0xFFFFFF], 250, 82, tone=2.7, amp=0.8, period=2.2, iris=0.0, wet=0.2, extra=lambda X, Y, Z: (0.0, 0.07)), "bloom_core": glow_fill(0xF8C850, 0xFFF0B0)})
+    return Skin(b)
 
 
 def bubble_parts():
@@ -5845,63 +6071,6 @@ def blush3d(color, centers, rx, ry, k=0.7, faces=("front",)):
     return body_brush(fn, faces)
 
 
-def mother_face(pal, alpha, eye, lips, brow):
-    """Лицо Матери. п. 4.105: глаза, брови и рот — детали набора лица (eye_kit в mother_parts), на коже — только
-    румянец под глазами и блик на кончике носа. Нарисованные в 2 текселя на пиксель глаза читались сонными:
-    широкие и низкие, ресницы-«веко» закрывали полрадужки."""
-    base = slime_flesh(pal, alpha, grad=0.5, gloss=0.4, iris=0.25)
-    blush = mix(pal[5], 0xFF7CC0, 0.6)
-    return layered(base, blush3d(blush, [(-1.85, 28.75), (1.85, 28.75)], 0.62, 0.32, 0.7),
-                   blush3d(mix(pal[6], 0xFFFFFF, 0.3), [(0, 28.85)], 0.2, 0.22, 0.55))
-
-
-MOTHER_OPAL = [0x24102E, 0x3C1A50, 0x5A2A74, 0x7A3E98, 0x9C5AB8, 0xBC7ED4, 0xDCA8EC]
-MOTHER_ROSE = [0x2A0A26, 0x4A1240, 0x6E1E5E, 0x92307C, 0xB44A9A, 0xD26CB6, 0xF0A0D4]
-
-
-def mother_skin():
-    """Окрас Матери (п. 4.88): орхидейно-фиолетовый студень с опаловым переливом, лицо светлее, волосы — роза
-    с бликом, лепестки — с прожилками, оборки — розовее, вуаль — почти прозрачная с блёстками, тиара — бледное
-    золото с розовыми камнями, сердце и глаза — светящаяся зелень."""
-    body = MOTHER_OPAL
-    light = [mix(c, 0xF0C8FF, 0.16) for c in body]
-    frill = [mix(c, 0xFFA0DC, 0.3) for c in light]
-    face = [mix(c, 0xFFE4F4, 0.48) for c in body]  # п. 4.89: светлее — в тени лицо серело
-    vein = 0xE8B8FF
-    fl = slime_flesh(body, 160, grad=0.8, specks=0.25, speck=mix(body[6], 0xFFFFFF, 0.5), gloss=1.0, iris=0.3)
-    membrane = [mix(c, 0xFFD8F0, 0.35) for c in body]
-    return Skin({
-        "*": fl, "body": layered(fl, glow_veins(vein, 0.35)),
-        # п. 4.89: ярусов и полос лепестка стало вдвое больше — тень книзу у каждой грани давала полосатость, почти убрана
-        "skirt": slime_flesh(body, 146, grad=0.15, streak=0.8, specks=0.3, speck=mix(body[6], 0xFFFFFF, 0.5), gloss=0.5, iris=0.35),
-        "petal": layered(slime_flesh(light, 150, grad=0.25, streak=1.0, gloss=0.6, iris=0.5), fin_ribs(mix(light[5], vein, 0.45), 2, 120, False)),
-        "frill": slime_flesh(frill, 205, grad=0.15, gloss=0.5, iris=0.4),
-        "limb": slime_flesh(body, 168, grad=0.3, specks=0.15, speck=mix(body[6], 0xFFFFFF, 0.5), gloss=0.5, iris=0.3),
-        "fold": slime_flesh(body, 182, grad=1.8, streak=0.6, gloss=0.6),
-        "sleeve": slime_flesh(light, 96, grad=0.25, streak=1.2, iris=0.6),
-        "veil": slime_flesh([mix(c, 0xF4E0FF, 0.45) for c in body], 72, grad=0.4, streak=0.6, specks=1.2, speck=0xFFFFFF, glow_specks=True, iris=0.7),
-        "lace": lace_brush(0xFAC4EC),
-        "pearl": pearl_brush(0xEEE6F6, 0xFFFFFF, 0x7A7080),
-        "foam": pearl_brush(0xE4D4F4, 0xFFFFFF),
-        "puddle": slime_flesh(body, 105, grad=0.4, ripples=True, iris=0.4),
-        "finger": slime_flesh(body, 185, grad=0.6),
-        "sash": slime_flesh(frill, 232, grad=0.3, gloss=1.0),
-        "face": mother_face(face, 240, 0x5CF0C8, 0xC0408A, MOTHER_ROSE[2]),
-        **eye_skin(0x3ED8B4, white=0xF6EEFA, pupil=0x0C2E2A, lash=MOTHER_ROSE[0], brow=MOTHER_ROSE[2], lips=0xC0408A,
-                   lower=0xE27AB6, glow=True),
-        "chin": slime_flesh(face, 240, grad=0.5, gloss=0.4, iris=0.25),
-        "bodice": layered(fl, bodice_seams(mix(body[6], 0xFFFFFF, 0.45))),
-        "hair": maiden_hair(MOTHER_ROSE, 236, shine=MOTHER_ROSE[6]),
-        "hairtip": maiden_hair(MOTHER_ROSE, 236, tips=True),
-        "heart": glow_fill(0xFF5CB0, mix(0xFF5CB0, 0xFFFFFF, 0.55)),
-        "bubble": glow_fill(mix(body[6], 0xFFFFFF, 0.55), 0xFFFFFF),
-        "crown": gold_brush(), "gem": glow_fill(0xFF70D8, 0xFFD0F0), "jelly": jelly_drop(0xFF8CD8),
-        "embryo": slime_flesh(membrane, 165, grad=0.5, specks=0.6, speck=0xFFFFFF),
-        "embryo_core": nucleus(BROOD_GREEN, 0xE8FFB0),
-        "inner": slime_flesh(membrane, 190, grad=0.5),
-    })
-
-
 def slime_flesh(pal, alpha, grad=1.4, streak=0.0, specks=0.0, speck=0xFFFFFF, glow_specks=False, ripples=False, gloss=0.0, iris=0.0, edge=True):
     """Студень девы: полупрозрачный, книзу темнее, по левому краю — влажный блик (плотнее), внутри — пузырьки
     (specks — на 16×16 пикселей дизайна), потёки — вертикальные полосы (streak). Светлой кромки сверху нет: ярусы
@@ -5981,69 +6150,6 @@ def glow_veins(color, chance=0.55):
     return brush
 
 
-def maiden_face(pal, alpha, eye, lips, cheek=(1.75, 28.7), nose=28.8):
-    """Лицо девы. п. 4.105: глаза, брови и рот — детали набора лица (eye_kit в maiden_parts); на коже — румянец
-    на скулах и блик на носу. Нарисованные глаза-щёлки в 3 текселя и белые «пуговицы» Плодовитой читались
-    сонными и косыми."""
-    base = slime_flesh(pal, alpha, grad=0.8)
-    return layered(base, blush3d(mix(pal[5], 0xFF8CC8, 0.45), [(-cheek[0], cheek[1]), cheek], 0.55, 0.3, 0.55),
-                   blush3d(pal[6], [(0, nose)], 0.18, 0.2, 0.5))
-
-
-def maiden_hair(pal, alpha, tips=False, shine=None):
-    """Волосы: пряди по столбцам (через одну светлее), к низу темнее; кончики — рваные; поперёк — блик."""
-    def brush(face, t, g, x, y, w, h, rnd):
-        X, Y, W, H = _full(t, x, y, w, h)
-        n = len(pal)
-        for i in range(W):
-            base = 2.8 + rnd.uniform(-0.7, 0.7) + (0.7 if (i // 2) % 3 == 0 else 0.0)
-            cut = H - (rnd.randrange(0, max(1, H // 2)) if tips and face not in ("up", "down") else 0)
-            for j in range(cut):
-                k = base + (0.5 - j / max(1, H - 1)) * 1.3 + BAYER[j % 2, i % 2] * 0.3
-                if face == "up":
-                    k += 0.8
-                elif face == "down":
-                    k -= 1.0
-                t.fput(X + i, Y + j, pal[int(max(0, min(n - 1, round(k))))], alpha)
-        if shine is not None and face not in ("up", "down") and H > 6:
-            j0 = rnd.randrange(1, max(2, H // 3))
-            for i in range(W):
-                if rnd.random() < 0.75:
-                    t.fput(X + i, Y + j0 + (1 if i % 3 == 0 else 0), shine, alpha)
-    return brush
-
-
-def maiden_skin(body, hair, eye, lips, heart, inner, bloom=None, alpha=152, hair_alpha=228, extra=None, veins=True, face_light=0.0):
-    fl = slime_flesh(body, alpha, grad=0.8, specks=0.6, speck=mix(body[6], 0xFFFFFF, 0.5), gloss=1.0)
-    vein = mix(heart, 0xFFFFFF, 0.25) if veins else None
-    lip_pal = [mix(lips, 0x000000, 0.5), mix(lips, 0x000000, 0.3), mix(lips, 0x000000, 0.12), lips, mix(lips, 0xFFFFFF, 0.15),
-               mix(lips, 0xFFFFFF, 0.3), mix(lips, 0xFFFFFF, 0.5)]
-    brushes = {
-        "*": fl, "body": layered(fl, glow_veins(vein, 0.5)) if vein else fl,
-        # п. 4.93: юбка — без кромки и глянца, градиент слабый, прожилок нет: у двенадцати круглых ярусов они
-        # складывались в кирпичную кладку
-        "skirt": slime_flesh(body, alpha - 14, grad=0.12, streak=0.7, specks=0.6, speck=mix(body[6], 0xFFFFFF, 0.5), edge=False),
-        "fold": slime_flesh(body, min(255, alpha + 20), grad=1.8, streak=0.6, gloss=0.6),
-        "lips": slime_flesh(lip_pal, 245, grad=0.3, gloss=1.0),
-        "puddle": slime_flesh(body, alpha - 55, grad=0.4, ripples=True),
-        "drape": slime_flesh(body, alpha - 55, grad=1.0, streak=1.4),
-        "finger": slime_flesh(body, min(255, alpha + 25), grad=0.6),
-        "sash": slime_flesh([mix(c, 0x000000, 0.25) for c in body], min(255, alpha + 30), grad=0.3, streak=0.8),
-        "face": maiden_face([mix(c, 0xFFE8F0, face_light) for c in body], min(255, alpha + 20), eye, lips),
-        **eye_skin(eye, white=mix(body[6], 0xFFFFFF, 0.8), pupil=mix(eye, 0x000000, 0.86), lash=hair[0], brow=hair[2],
-                   lips=mix(lips, 0x000000, 0.1), lower=mix(lips, 0xFFFFFF, 0.3), glow=True),
-        "hair": maiden_hair(hair, hair_alpha, shine=hair[6]),
-        "hairtip": maiden_hair(hair, hair_alpha, tips=True),
-        "heart": glow_fill(heart, mix(heart, 0xFFFFFF, 0.7)),
-        "bubble": glow_fill(mix(body[6], 0xFFFFFF, 0.55), 0xFFFFFF),
-        "inner": inner,
-    }
-    if bloom is not None:
-        brushes["bloom"] = glow_fill(bloom, mix(bloom, 0xFFFFFF, 0.6))
-    brushes.update(extra or {})
-    return Skin(brushes)
-
-
 MOTHER_JELLY = [0x1A0826, 0x2E1044, 0x461C62, 0x602A80, 0x7E3CA0, 0xA05CC0, 0xC888E0]
 MOTHER_HAIR = [0x1A0414, 0x2E0A24, 0x461236, 0x601C4A, 0x7C2A60, 0x9A3C78, 0xBC5A96]
 BROOD_GREEN = [0x0E2A12, 0x1A4A20, 0x2A6A30, 0x3E8A44, 0x5AAA5A, 0x80CA80, 0xA8E8A0]
@@ -6054,7 +6160,7 @@ def maidens():
     embryo = slime_flesh(BROOD_GREEN, 215, grad=0.6)
     embryo_core = nucleus(CORRUPT, 0xE080FF)
     # п. 4.88: у Матери своя модель (mother_parts) и окрас; её пузырь и щупальце
-    entity_model("mother_of_slime", [p.epart() for p in mother_parts()], {"mother_of_slime": mother_skin()}, 512, 256)
+    entity_model("mother_of_slime", [p.epart() for p in mother_parts()], {"mother_of_slime": mother_skin()}, 512, 512)
     entity_model("slime_bubble", [p.epart() for p in bubble_parts()],
                  {"slime_bubble": Skin({"*": jelly_drop(0xE8A8F0, 190), "shine": glow_fill(0xFFFFFF, 0xFFFFFF)})}, 64, 32)
     bubble_film()
@@ -6068,44 +6174,8 @@ def maidens():
                     "bud": glow_fill(0xFF6CC0, mix(0xFF6CC0, 0xFFFFFF, 0.6))})
     entity_model("slime_tendril", [p.epart() for p in tendril_parts()], {"slime_tendril": tendril}, 256, 128)
 
-    acid = [0x1E2A06, 0x34460C, 0x4E6414, 0x6A8420, 0x8AA830, 0xAECC48, 0xD4EC70]
-    caustic = maiden_skin(acid, [0x2A1C02, 0x4A3206, 0x6E4C0C, 0x947014, 0xB89420, 0xD8B634, 0xF0D458],
-                          0xFFE860, 0x4A5A10, 0xE8FF60, glow_fill(0xD8F040, 0xFFFFA0), extra={
-                              "spike": slime_flesh([mix(c, 0xF8FFB0, 0.35) for c in acid], 240, grad=0.6),
-                              "sac": slime_flesh([0x3A3A06, 0x5A5A0C, 0x7E7E14, 0xA4A420, 0xC8C838, 0xE4E45C, 0xF8F890], 170,
-                                                 grad=0.5, specks=3.0, speck=0xFFFFA0, glow_specks=True),
-                              "crystal": glow_fill(0xE8FF70, 0xFFFFD0),
-                              "claw": slime_flesh([mix(c, 0xFFFFC0, 0.25) for c in acid], 235, grad=0.4)})
-    entity_model("slime_daughter_caustic", [p.epart() for p in maiden_parts("caustic")], {"slime_daughter_caustic": caustic}, 512, 256)
-
-    mud = [0x0A0804, 0x161008, 0x22180E, 0x2E2214, 0x3A2C1A, 0x463620]
-    algae = [0x0A1408, 0x142410, 0x1E3418, 0x2A4620, 0x385A2A, 0x4A7034, 0x608A44]
-    mire = maiden_skin([0x14100A, 0x261E12, 0x3A2E1C, 0x504028, 0x685434, 0x846C44, 0xA48A5A], algae,
-                       0x80F0C8, 0x6A3A1E, 0x8AD060, surface(mud, 1, 3), alpha=182, face_light=0.22, extra={
-                           "moss": fur(MOSS_GREEN), "weed": maiden_hair(algae, 225, tips=True), "mud": surface(mud, 2, 4),
-                           # пряди мха на юбке: сплошные (рваный низ у каждого звена складывался в ряды), рваные — языки
-                           "weed_drape": maiden_hair(algae, 225),
-                           "reed": surface([0x1A2A0E, 0x284016, 0x38561E, 0x4A6E28, 0x5E8834, 0x78A444], 2, 3),
-                           "cattail": surface([0x1E1008, 0x30180C, 0x442412, 0x5A3218, 0x704020, 0x88522C], 2, 3),
-                           "lily": surface([0x123018, 0x1C4622, 0x285E2E, 0x387A3C, 0x4C964C, 0x68B264], 2, 3),
-                           "lotus": glow_fill(0xF4C8E8, 0xFFF4FA), "lotus_core": glow_fill(0xFFE070, 0xFFFFD8),
-                           # п. 4.93: икра — прозрачные шарики с тёмной точкой; грибы — светящиеся мятные шляпки
-                           "spawn": jelly_drop(0x8CBC98, 120), "spawn_dot": surface([0x060804, 0x0C1008, 0x141A0E, 0x1E2614], 0, 2),
-                           "stem": surface([0x6A6450, 0x8A8268, 0xA8A084, 0xC4BCA0, 0xDCD6BE], 2, 4), "cap": glow_fill(0x70D8B0, 0xD8FFF0)})
-    entity_model("slime_daughter_mire", [p.epart() for p in maiden_parts("mire")], {"slime_daughter_mire": mire}, 512, 256)
-
-    pink = [0x2A0818, 0x46102C, 0x641C44, 0x84305E, 0xA4487A, 0xC66898, 0xE494BC]
-    brood = maiden_skin(pink, [0x3A2028, 0x5A3640, 0x7E505A, 0xA06C74, 0xC08C90, 0xDCAEAE, 0xF4D2CC],
-                        0x9CE86A, 0x6A1A40, 0xFF7ABE, embryo, bloom=0xFF9AD0, face_light=0.2, extra={
-                            "egg": slime_flesh([0x4A3A30, 0x6E5A4C, 0x947E6C, 0xB8A08C, 0xD6C2AC, 0xEEDCC8, 0xFCF2E4], 195, grad=0.4, specks=1.0,
-                                               speck=0xFFFFFF),
-                            "egg_core": slime_flesh(BROOD_GREEN, 235, grad=0.3),
-                            "belly": slime_flesh([mix(c, 0xFFFFFF, 0.2) for c in pink], 100, grad=0.3, specks=1.5, speck=0xFFE8F4),
-                            "embryo_core": nucleus(BROOD_GREEN, 0xFFE0F4),
-                            "child": slime_flesh(BROOD_GREEN, 205, grad=0.5), "child_core": embryo_core,
-                            "bloom_core": glow_fill(0xFFE890, 0xFFFFF0),
-                            "petal": slime_flesh([mix(c, 0xFFD0E8, 0.3) for c in pink], 172, grad=0.1, streak=0.8, edge=False), "child_eye": surface([0x08040A, 0x10081A, 0x1C1028, 0x2A1A3A], 1, 2)})
-    entity_model("slime_daughter_brood", [p.epart() for p in maiden_parts("brood")], {"slime_daughter_brood": brood}, 512, 256)
+    for kind in ("caustic", "mire", "brood"):  # п. 4.153
+        entity_model(f"slime_daughter_{kind}", [p.epart() for p in maiden_parts(kind)], {f"slime_daughter_{kind}": girl_skin(kind)}, 512, 512)
 
 
 # --- Части Сердца Выводка и само Сердце (значки), Колыбель Матери (блок) ---
@@ -6217,7 +6287,8 @@ def porcelain(pal, seed=1, blush=None, at=(1.45, 26.0), shade=0xFF000000):
     soft = _waves(seed, 5.0)
 
     def fn(X, Y, Z, face):
-        v = 3.55 + 0.18 * soft(X, Y, Z) + {"up": 0.7, "front": 0.45, "down": -1.3, "back": -0.5}.get(face, -0.35)
+        # тон от стороны почти не зависит (п. 4.153): на ступенях щёк и подбородка он рисовал линии, а свет кладёт GeoCubes
+        v = 3.88 + 0.18 * soft(X, Y, Z) + {"up": 0.1, "down": -0.3, "back": -0.15}.get(face, 0.0)
         v = np.clip(np.round(v * 4) / 4, 0, len(P) - 1.001)
         i = v.astype(int)
         rgb = P[i] * (1 - (v - i))[..., None] + P[i + 1] * (v - i)[..., None]
@@ -6237,7 +6308,7 @@ def tress(pal, seed=1, freq=3.2, y0=12.0, y1=32.0, tips=0.0):
     def fn(X, Y, Z, face):
         s = np.sin((np.arctan2(X, -Z) * 3.1 + X * 0.35) * freq + 0.8 * w(X, Y * 0.4, Z) + Y * 0.22)
         v = 2.7 + 0.95 * s + 1.1 * np.exp(-((Y - 30.3 - 0.4 * s) / 0.55) ** 2) + tips * np.clip((y1 - Y) / (y1 - y0), 0, 1)
-        v = np.clip(np.round((v + (0.4 if face == "up" else -0.8 if face == "down" else 0)) * 3) / 3, 0, len(P) - 1.001)
+        v = np.clip(np.round((v + (0.15 if face == "up" else -0.35 if face == "down" else 0)) * 3) / 3, 0, len(P) - 1.001)
         i = v.astype(int)
         return P[i] * (1 - (v - i))[..., None] + P[i + 1] * (v - i)[..., None]
     return body_paint(fn)
