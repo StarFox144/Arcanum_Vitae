@@ -708,6 +708,8 @@ final class DebugDuo {
     }
 
     private static String aim(Minecraft mc) {
+        if (mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult b && b.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK)
+            return "BLOCK " + net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(mc.level.getBlockState(b.getBlockPos()).getBlock());
         return mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult h ? h.getEntity().getName().getString() : String.valueOf(mc.hitResult == null ? null : mc.hitResult.getType());
     }
 

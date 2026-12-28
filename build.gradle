@@ -107,6 +107,13 @@ neoForge {
         server {
             server()
             programArgument '--nogui'
+            // gradlew runServer runGuest -PserverTour=all — отдельный сервер в run/server и настоящий клиент к нему (п. 4.156):
+            // клиент по очереди пробует все блоки, предметы, печати и существ мода; части — blocks+items+sigils+mobs+fly+worlds+again
+            if (project.hasProperty('serverTour')) {
+                gameDirectory = project.file('run/server')
+                systemProperty 'arcanum.serverTour', project.property('serverTour').toString()
+                jvmArgument '-Xmx2g'
+            }
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
         }
 
