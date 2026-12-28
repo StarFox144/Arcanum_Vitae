@@ -4,7 +4,6 @@ import arcanum.core.Reg;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
@@ -34,7 +33,7 @@ public class TravelAnchorBlock extends Block {
         if (level instanceof ServerLevel server) {
             player.setData(Reg.ANCHOR.get(), GlobalPos.of(level.dimension(), pos.immutable()));
             player.displayClientMessage(Component.translatable("message.arcanum.anchor_bound", pos.getX(), pos.getY(), pos.getZ()), true);
-            server.sendParticles(ParticleTypes.PORTAL, pos.getX() + 0.5, pos.getY() + 1.1, pos.getZ() + 0.5, 30, 0.3, 0.3, 0.3, 0.4);
+            server.sendParticles(arcanum.core.Fx.mote(0xB478FF, 0.9f), pos.getX() + 0.5, pos.getY() + 1.1, pos.getZ() + 0.5, 30, 0.3, 0.3, 0.3, 0.4);
             level.playSound(null, pos, SoundEvents.RESPAWN_ANCHOR_SET_SPAWN, SoundSource.BLOCKS, 0.8f, 1.1f);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);

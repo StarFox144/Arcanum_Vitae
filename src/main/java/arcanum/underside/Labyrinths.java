@@ -61,7 +61,7 @@ public final class Labyrinths {
         for (BlockPos p : BlockPos.betweenClosed(x0, solvedAt.getY() - 1, z0, x0 + 15, solvedAt.getY() + 3, z0 + 15)) {
             if (!level.getBlockState(p).is(Reg.VAULT_SEAL.get())) continue;
             level.removeBlock(p, false);
-            level.sendParticles(net.minecraft.core.particles.ParticleTypes.REVERSE_PORTAL, p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5, 20, 0.3, 0.3, 0.3, 0.05);
+            level.sendParticles(arcanum.core.Fx.mote(0xB478FF, 1f), p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5, 20, 0.3, 0.3, 0.3, 0.05);
             opened++;
         }
         if (opened > 0) level.playSound(null, solvedAt, net.minecraft.sounds.SoundEvents.IRON_DOOR_OPEN, net.minecraft.sounds.SoundSource.BLOCKS, 1.5f, 0.5f);

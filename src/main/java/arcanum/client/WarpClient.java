@@ -5,7 +5,6 @@ import arcanum.core.Net;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.Vec3;
@@ -64,7 +63,7 @@ public final class WarpClient {
             if (--s.left <= 0 || near) {
                 // Тает: облачко на месте силуэта.
                 for (int i = 0; i < 12; i++) {
-                    mc.level.addParticle(ParticleTypes.SMOKE, s.at.x + rnd.nextGaussian() * 0.2, s.at.y + rnd.nextDouble() * 1.8,
+                    mc.level.addParticle(arcanum.core.Fx.puff(0x5A5660, 0.4f), s.at.x + rnd.nextGaussian() * 0.2, s.at.y + rnd.nextDouble() * 1.8,
                             s.at.z + rnd.nextGaussian() * 0.2, 0, 0.03, 0);
                 }
                 it.remove();
@@ -73,10 +72,10 @@ public final class WarpClient {
             // Силуэт ростом с человека: плотный столб тёмных частиц, «голова» сверху.
             for (int i = 0; i < 3; i++) {
                 double h = rnd.nextDouble() * 1.5;
-                mc.level.addParticle(ParticleTypes.SQUID_INK, s.at.x + rnd.nextGaussian() * 0.12, s.at.y + h,
+                mc.level.addParticle(arcanum.core.Fx.puff(0x120A1C, 0.55f), s.at.x + rnd.nextGaussian() * 0.12, s.at.y + h,
                         s.at.z + rnd.nextGaussian() * 0.12, 0, 0, 0);
             }
-            mc.level.addParticle(ParticleTypes.SQUID_INK, s.at.x + rnd.nextGaussian() * 0.08, s.at.y + 1.65 + rnd.nextDouble() * 0.2,
+            mc.level.addParticle(arcanum.core.Fx.puff(0x120A1C, 0.55f), s.at.x + rnd.nextGaussian() * 0.08, s.at.y + 1.65 + rnd.nextDouble() * 0.2,
                     s.at.z + rnd.nextGaussian() * 0.08, 0, 0, 0);
         }
     }

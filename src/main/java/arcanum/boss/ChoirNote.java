@@ -10,7 +10,6 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
@@ -157,7 +156,7 @@ public class ChoirNote extends AbstractHurtingProjectile {
         int c = voice().tint & 0xFFFFFF;
         level.sendParticles(ColorParticleOption.create(Reg.GLOW_FX.get(), (220 << 24) | c), getX(), getY(), getZ(), 8, 0.2, 0.2, 0.2, 0.04);
         level.sendParticles(ColorParticleOption.create(Reg.SPARK_FX.get(), 0xE6FFFFFF), getX(), getY(), getZ(), 5, 0.1, 0.1, 0.1, 0.06);
-        level.playSound(null, blockPosition(), SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.HOSTILE, 0.8f, 1.03f + voice().ordinal() * 0.2f);
+        level.playSound(null, blockPosition(), Reg.sfx("fx.shatter"), SoundSource.HOSTILE, 0.8f, 1.03f + voice().ordinal() * 0.2f);
         discard();
     }
 

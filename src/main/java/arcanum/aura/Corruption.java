@@ -5,7 +5,6 @@ import arcanum.aura.logic.CorruptionMath.Stage;
 import arcanum.core.Config;
 import arcanum.core.Reg;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
@@ -108,7 +107,7 @@ public final class Corruption {
         if (aura.corruption() <= 0f) return;
         float left = Math.max(0f, aura.corruption() - (float) CorruptionMath.flowerPerRandomTick());
         ChunkAura.set(level, pos, aura.withCorruption(left));
-        level.sendParticles(ParticleTypes.HAPPY_VILLAGER, pos.getX() + 0.5, pos.getY() + 0.6, pos.getZ() + 0.5, 3, 0.2, 0.2, 0.2, 0);
+        level.sendParticles(arcanum.core.Fx.mote(0x9CF07A, 0.9f), pos.getX() + 0.5, pos.getY() + 0.6, pos.getZ() + 0.5, 3, 0.2, 0.2, 0.2, 0);
     }
 
     // ---------- Последствия стадий чанка (13.2), из тикера ауры ----------

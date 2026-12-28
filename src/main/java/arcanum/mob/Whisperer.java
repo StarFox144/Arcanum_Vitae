@@ -5,7 +5,6 @@ import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
 import software.bernie.geckolib.animation.AnimatableManager;
 import software.bernie.geckolib.util.GeckoLibUtil;
 import arcanum.warp.Warp;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
@@ -109,7 +108,7 @@ public class Whisperer extends Monster implements GeoEntity {
             net.minecraft.world.phys.Vec3 from = position();
             if (!randomTeleport(to.x, to.y, to.z, false)) continue;
             blinkCooldown = BLINK_COOLDOWN;
-            server.sendParticles(ParticleTypes.LARGE_SMOKE, from.x, from.y + 1, from.z, 14, 0.25, 0.6, 0.25, 0.02);
+            server.sendParticles(arcanum.core.Fx.puff(0x2E2A34, 0.9f), from.x, from.y + 1, from.z, 14, 0.25, 0.6, 0.25, 0.02);
             arcanum.core.Fx.send(server, arcanum.core.Fx.Kind.TELEPORT, position(), VIOLET, 0.6f);
             playSound(arcanum.core.Reg.sfx("entity.whisperer.blink"), 1f, getVoicePitch());
             lookAt(foe, 360f, 360f);
@@ -141,7 +140,7 @@ public class Whisperer extends Monster implements GeoEntity {
             server.sendParticles(net.minecraft.core.particles.ColorParticleOption.create(arcanum.core.Reg.GLOW_FX.get(), (170 << 24) | VIOLET),
                     p.x, p.y, p.z, 1, 0.05, 0.05, 0.05, 0);
         }
-        server.sendParticles(ParticleTypes.ENCHANT, b.x, b.y, b.z, 16, 0.3, 0.3, 0.3, 0.6);
+        server.sendParticles(arcanum.core.Fx.glyph(0xC9A6FF, 0.8f), b.x, b.y, b.z, 16, 0.3, 0.3, 0.3, 0.6);
     }
 
     @Override
@@ -165,11 +164,11 @@ public class Whisperer extends Monster implements GeoEntity {
             }
         }
         if (level() instanceof ServerLevel server && tickCount % 20 == 0 && server.isDay() && server.canSeeSky(blockPosition())) {
-            server.sendParticles(ParticleTypes.LARGE_SMOKE, getX(), getY() + 1, getZ(), 8, 0.3, 0.5, 0.3, 0.02);
+            server.sendParticles(arcanum.core.Fx.puff(0x2E2A34, 0.9f), getX(), getY() + 1, getZ(), 8, 0.3, 0.5, 0.3, 0.02);
             discard();
         } else if (level().isClientSide && random.nextInt(30) == 0) {
             // Едва заметный след для тех, кто без Монокля.
-            level().addParticle(ParticleTypes.SMOKE, getRandomX(0.4), getY() + 1.6, getRandomZ(0.4), 0, 0.01, 0);
+            level().addParticle(arcanum.core.Fx.puff(0x5A5660, 0.4f), getRandomX(0.4), getY() + 1.6, getRandomZ(0.4), 0, 0.01, 0);
         }
     }
 

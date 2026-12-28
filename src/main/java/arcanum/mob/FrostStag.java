@@ -410,9 +410,9 @@ public class FrostStag extends WildAnimal implements Familiar, PlayerRideableJum
             for (int i = 0; i < 6; i++) {
                 double k = 0.3 + random.nextDouble() * 0.7;
                 Vec3 p = from.add(dir.scale(BREATH_RANGE * k));
-                server.sendParticles(ParticleTypes.SNOWFLAKE, p.x, p.y, p.z, 2, 0.3 * k, 0.3 * k, 0.3 * k, 0.02);
+                server.sendParticles(Fx.flake(0xDCF2FF, 1f), p.x, p.y, p.z, 2, 0.3 * k, 0.3 * k, 0.3 * k, 0.02);
             }
-            server.sendParticles(ParticleTypes.SNOWFLAKE, from.x, from.y, from.z, 6, 0.1, 0.1, 0.1, 0.12);
+            server.sendParticles(Fx.flake(0xDCF2FF, 1f), from.x, from.y, from.z, 6, 0.1, 0.1, 0.1, 0.12);
         }
         return hit;
     }
@@ -490,7 +490,7 @@ public class FrostStag extends WildAnimal implements Familiar, PlayerRideableJum
                     level().addParticle(ParticleTypes.WHITE_SMOKE, m.x, m.y, m.z, getLookAngle().x * 0.03, 0.01, getLookAngle().z * 0.03);
             }
             if (!isBaby() && random.nextInt(16) == 0)
-                level().addParticle(ParticleTypes.SNOWFLAKE, getRandomX(0.5), getY() + getBbHeight() * 1.15, getRandomZ(0.5), 0, -0.02, 0);
+                level().addParticle(Fx.flake(0xDCF2FF, 1f), getRandomX(0.5), getY() + getBbHeight() * 1.15, getRandomZ(0.5), 0, -0.02, 0);
         }
     }
 

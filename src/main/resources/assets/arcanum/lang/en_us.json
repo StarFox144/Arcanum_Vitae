@@ -2933,5 +2933,10 @@
 
   "errand.arcanum.wonder_fish": "Fish Day",
   "errand.arcanum.wonder_fish.text": "I made a bet with a colleague that star pike tastes better than carp. We cannot settle it without fish, and I dropped my rod in the lake.",
-  "errand.arcanum.wonder_fish.goal": "wonder fish of any kind"
+  "errand.arcanum.wonder_fish.goal": "wonder fish of any kind",
+
+  "subtitles.arcanum.fx.goo": "Jelly squelches",
+  "subtitles.arcanum.fx.goo_small": "A blob of jelly splats",
+  "subtitles.arcanum.fx.chime": "A crystal answers",
+  "subtitles.arcanum.fx.toll": "A great bell tolls"
 }

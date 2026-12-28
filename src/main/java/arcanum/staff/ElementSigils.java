@@ -107,7 +107,7 @@ public final class ElementSigils {
         Vec3 tip = Casting.tip(player);
         arcanum.core.Fx.sigil(level, StaffParts.Sigil.FROST_LANCE, arcanum.core.SigilArt.ACT, tip, impact.subtract(tip), mods.contains(SigilMod.WIDEN) ? 1.5f : 1f);
         if (!mods.contains(SigilMod.SILENCE)) {
-            level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 0.9f, 1.23f);
+            level.playSound(null, player.blockPosition(), arcanum.core.Reg.sfx("fx.chime"), SoundSource.PLAYERS, 0.9f, 1.23f);
             level.playSound(null, BlockPos.containing(impact), arcanum.core.Reg.sfx("fx.shatter"), SoundSource.PLAYERS, 0.6f, 1.15f);
             if (target != null) level.playSound(null, target.blockPosition(), SoundEvents.PLAYER_HURT_FREEZE, SoundSource.PLAYERS, 0.8f, 1.2f);
         }
@@ -176,7 +176,7 @@ public final class ElementSigils {
         arcanum.core.Fx.sigil(level, StaffParts.Sigil.MEND, arcanum.core.SigilArt.ACT, player.position(), new Vec3(player.getId(), 0, 0), widen ? (float) MEND_RADIUS : 1.2f);
         if (!mods.contains(SigilMod.SILENCE)) {
             level.playSound(null, player.blockPosition(), SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 0.5f, 1.23f);
-            level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1f, 0.7f);
+            level.playSound(null, player.blockPosition(), arcanum.core.Reg.sfx("fx.chime"), SoundSource.PLAYERS, 1f, 0.7f);
         }
         return 1;
     }

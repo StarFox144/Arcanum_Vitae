@@ -301,7 +301,7 @@ final class DecorRenderer {
         if (m != null && !m.on && m.since < 16 && s.getBlock() instanceof MovingBlock.FloatingCandles) { // погасили — над фитилями тянется дымок
             float[][] places = CANDLES[s.getValue(MovingBlock.FloatingCandles.CANDLES) - 1];
             float[] p = places[rnd.nextInt(places.length)];
-            f.particle(net.minecraft.core.particles.ParticleTypes.SMOKE, 8 + p[0], p[1] + 6.4f, 8 + p[2], 0, 0.012, 0);
+            f.particle(arcanum.core.Fx.puff(0x5A5660, 0.4f), 8 + p[0], p[1] + 6.4f, 8 + p[2], 0, 0.012, 0);
         }
         if (s.getBlock() instanceof MovingBlock.Chandelier && s.getValue(MovingBlock.LIT) && rnd.nextInt(26) == 0) {
             double a = rnd.nextDouble() * Math.PI * 2;

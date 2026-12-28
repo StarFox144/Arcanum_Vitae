@@ -2,7 +2,6 @@ package arcanum.aura;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
@@ -31,7 +30,7 @@ public class PurifyingSaltItem extends Item {
         Corruption.cleanse(level, pos);
         ItemStack stack = ctx.getItemInHand();
         if (ctx.getPlayer() == null || !ctx.getPlayer().getAbilities().instabuild) stack.shrink(1);
-        ((ServerLevel) level).sendParticles(ParticleTypes.WHITE_ASH, pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5, 20, 0.35, 0.2, 0.35, 0.02);
+        ((ServerLevel) level).sendParticles(arcanum.core.Fx.flake(0xFFFFFF, 0.8f), pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5, 20, 0.35, 0.2, 0.35, 0.02);
         level.playSound(null, pos, SoundEvents.SAND_PLACE, SoundSource.BLOCKS, 0.8f, 1.13f);
         return InteractionResult.CONSUME;
     }

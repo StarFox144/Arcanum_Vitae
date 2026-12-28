@@ -1,7 +1,6 @@
 package arcanum.gear;
 
 import arcanum.ArcanumMod;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -48,7 +47,7 @@ public final class BeastTrophies {
         attacker.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, CHILL_TICKS, 1));
         attacker.setTicksFrozen(Math.max(attacker.getTicksFrozen(), attacker.getTicksRequiredToFreeze()));
         if (wearer.level() instanceof ServerLevel level) {
-            level.sendParticles(ParticleTypes.SNOWFLAKE, attacker.getX(), attacker.getY(0.6), attacker.getZ(), 12,
+            level.sendParticles(arcanum.core.Fx.flake(0xDCF2FF, 1f), attacker.getX(), attacker.getY(0.6), attacker.getZ(), 12,
                     attacker.getBbWidth() * 0.4, attacker.getBbHeight() * 0.3, attacker.getBbWidth() * 0.4, 0.02);
             level.playSound(null, attacker.blockPosition(), SoundEvents.POWDER_SNOW_STEP, SoundSource.PLAYERS, 0.8f, 1.13f);
         }
@@ -71,7 +70,7 @@ public final class BeastTrophies {
         data.putLong(BRUIN_TAG, now);
         e.addEffect(arcanum.core.Fx.hex(MobEffects.REGENERATION, 100, 1));
         if (e.level() instanceof ServerLevel level) {
-            level.sendParticles(ParticleTypes.DRIPPING_HONEY, e.getX(), e.getY(0.8), e.getZ(), 10, 0.35, 0.3, 0.35, 0.0);
+            level.sendParticles(arcanum.core.Fx.drop(0xF2A62C, 1f), e.getX(), e.getY(0.8), e.getZ(), 10, 0.35, 0.3, 0.35, 0.0);
             level.playSound(null, e.blockPosition(), SoundEvents.HONEY_DRINK, SoundSource.PLAYERS, 0.8f, 0.9f);
         }
         return true;

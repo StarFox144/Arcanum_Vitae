@@ -61,8 +61,8 @@ public class PrismBow extends BowItem implements Weapons.Geo {
         ParticleOptions particle() {
             return switch (this) {
                 case FIRE -> ParticleTypes.FLAME;
-                case FROST -> ParticleTypes.SNOWFLAKE;
-                case STORM -> arcanum.core.Fx.spark(0xBFE4FF, 1f);
+                case FROST -> Fx.flake(0xDCF2FF, 1f);
+                case STORM -> Fx.spark(0xBFE4FF, 1f);
             };
         }
     }
@@ -148,7 +148,7 @@ public class PrismBow extends BowItem implements Weapons.Geo {
             case FROST -> {
                 target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, FROST_TICKS, 1), owner);
                 target.setTicksFrozen(Math.max(target.getTicksFrozen(), target.getTicksRequiredToFreeze() + 40));
-                level.sendParticles(ParticleTypes.SNOWFLAKE, at.x, at.y, at.z, 24, 0.35, 0.45, 0.35, 0.05);
+                level.sendParticles(Fx.flake(0xDCF2FF, 1f), at.x, at.y, at.z, 24, 0.35, 0.45, 0.35, 0.05);
                 level.playSound(null, target.blockPosition(), Reg.sfx("fx.shatter"), SoundSource.PLAYERS, 0.6f, 1.15f);
             }
             case STORM -> ThrownSpear.chain(level, target, owner, arrow, 1, STORM_DAMAGE, STORM_RANGE);

@@ -549,7 +549,7 @@ public final class DeviceFx {
         float a = rnd.nextFloat() * Mth.TWO_PI, rr = rnd.nextFloat() * r;
         float x = 8 + rr * Mth.cos(a), z = 8 + rr * Mth.sin(a);
         if (boiling) {
-            if (rnd.nextInt(3) == 0) f.particle(ParticleTypes.BUBBLE_POP, x, surface + 0.3f, z, 0, 0.02, 0);
+            if (rnd.nextInt(3) == 0) f.particle(arcanum.core.Fx.bubble(0xE4F2FF, 0.7f), x, surface + 0.3f, z, 0, 0.02, 0);
             if (rnd.nextInt(2) == 0) f.glow(mix(solutionColor(be, f), 0xFFFFFF, 0.6f), x, surface + 1.5f, z, 0, 0.04 + rnd.nextDouble() * 0.03, 0, 1.1f);
             if (rnd.nextInt(6) == 0) f.particle(ParticleTypes.SPLASH, x, surface + 0.4f, z, 0, 0.1, 0);
         }
@@ -1011,7 +1011,7 @@ public final class DeviceFx {
         }
         if (rnd.nextInt(3) == 0) f.particle(ParticleTypes.SMALL_FLAME, 6.6f + rnd.nextFloat() * 2.8f, 1.4f + rnd.nextFloat() * 1.6f, 0.5f, 0, 0.005, 0);
         if (rnd.nextInt(5) == 0) f.glow(0xFF9A4A, 6.6f + rnd.nextFloat() * 2.8f, 1.5f, 0.2f, 0, 0.02, -0.01, 0.5f);
-        if (rnd.nextInt(6) == 0) f.particle(ParticleTypes.BUBBLE_POP, FLASK_X, 4.6f, FLASK_Z, 0, 0.01, 0);
+        if (rnd.nextInt(6) == 0) f.particle(arcanum.core.Fx.bubble(0xE4F2FF, 0.7f), FLASK_X, 4.6f, FLASK_Z, 0, 0.01, 0);
     }
 
     /** Ход поршня 0…1: быстрый вдох вверх, медленный выдох вниз; без работы еле дышит. */
@@ -1153,7 +1153,7 @@ public final class DeviceFx {
     }
 
     static void researchTableTick(arcanum.weave.ResearchTableBlockEntity be, F f, RandomSource rnd) {
-        if (rnd.nextInt(10) == 0) f.particle(ParticleTypes.SMOKE, 16 + 12.75f, 18f, 2.75f, 0, 0.01, 0);
+        if (rnd.nextInt(10) == 0) f.particle(arcanum.core.Fx.puff(0x5A5660, 0.4f), 16 + 12.75f, 18f, 2.75f, 0, 0.01, 0);
         if (rnd.nextInt(9) == 0) {
             Vec3 at = f.world(16 + 4.5f, 15.5f, 6);
             f.level.addParticle(Reg.RUNE_PARTICLE.get(), at.x, at.y, at.z, (rnd.nextDouble() - 0.5) * 0.6, 0.5 + rnd.nextDouble() * 0.4, (rnd.nextDouble() - 0.5) * 0.6);

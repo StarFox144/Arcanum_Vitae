@@ -3,7 +3,6 @@ package arcanum.tower;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -57,7 +56,7 @@ public class MageLampBlock extends Block {
         if (!level.isClientSide) {
             boolean lit = !state.getValue(LIT);
             level.setBlock(pos, state.setValue(LIT, lit), Block.UPDATE_ALL);
-            level.playSound(null, pos, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 0.7f, lit ? 1.13f : 0.7f);
+            level.playSound(null, pos, arcanum.core.Reg.sfx("fx.chime"), SoundSource.BLOCKS, 0.7f, lit ? 1.13f : 0.7f);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }

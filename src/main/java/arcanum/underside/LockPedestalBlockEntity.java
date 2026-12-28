@@ -96,7 +96,7 @@ public class LockPedestalBlockEntity extends BlockEntity {
         item = held.copyWithCount(1);
         if (!player.getAbilities().instabuild) held.shrink(1);
         changed();
-        level.playSound(null, worldPosition, SoundEvents.AMETHYST_BLOCK_PLACE, SoundSource.BLOCKS, 1f, 1f);
+        level.playSound(null, worldPosition, Reg.sfx("fx.chime"), SoundSource.BLOCKS, 1f, 1f);
         check(level, player);
         return true;
     }

@@ -282,7 +282,7 @@ public class GroveKeeper extends PathfinderMob implements GeoEntity {
             setDeltaMovement(getDeltaMovement().multiply(0, 1, 0));
             if (rootTicks % 10 == 0) heal(1f);
             if (rootTicks % 6 == 0 && level() instanceof net.minecraft.server.level.ServerLevel server)
-                server.sendParticles(net.minecraft.core.particles.ParticleTypes.COMPOSTER, getX(), getY() + 0.2, getZ(), 6, 0.9, 0.1, 0.9, 0);
+                server.sendParticles(Fx.petal(0x86C455, 0.9f), getX(), getY() + 0.2, getZ(), 6, 0.9, 0.1, 0.9, 0);
         }
         if (pendingSlam > 0 && --pendingSlam == 0) {
             if (swiping) swipe();

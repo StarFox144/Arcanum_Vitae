@@ -161,6 +161,12 @@ public final class ClientSetup {
                 new FxParticles.Bolt(l, x, y, z, dx, dy, dz, sp, c, false)));
         event.registerSpriteSet(Reg.CRESCENT_FX.get(), s -> new FxParticles.Provider(s, FxParticles.Crescent::new));
         event.registerSpriteSet(Reg.METEOR_FX.get(), s -> new FxParticles.Provider(s, FxParticles.Meteor::new));
+        event.registerSpriteSet(Reg.DROP_FX.get(), s -> new FxParticles.Provider(s, MatterParticles.Drop::new));
+        event.registerSpriteSet(Reg.BUBBLE_FX.get(), s -> new FxParticles.Provider(s, MatterParticles.Bubble::new));
+        event.registerSpriteSet(Reg.PETAL_FX.get(), s -> new FxParticles.Provider(s, MatterParticles.Petal::new));
+        event.registerSpriteSet(Reg.HEART_FX.get(), s -> new FxParticles.Provider(s, MatterParticles.Heart::new));
+        event.registerSpriteSet(Reg.FLAKE_FX.get(), s -> new FxParticles.Provider(s, MatterParticles.Flake::new));
+        event.registerSpriteSet(Reg.SHARD_FX.get(), s -> new FxParticles.Provider(s, MatterParticles.Shard::new));
     }
 
     /** Аксессуары на персонаже (п. 4.63) — у обеих моделей игрока, широкой и тонкой. */

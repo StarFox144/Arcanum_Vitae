@@ -4,13 +4,11 @@ import arcanum.boss.logic.BossMath;
 import arcanum.core.Fx;
 import arcanum.core.Reg;
 import net.minecraft.core.particles.ColorParticleOption;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.Mth;
@@ -98,11 +96,11 @@ public class SlimeTendril extends Mob implements GeoEntity {
         if (level().isClientSide) {
             if (state() == 0 && random.nextInt(2) == 0) { // пол пузырится
                 double a = random.nextDouble() * Mth.TWO_PI, r = random.nextDouble() * 1.1;
-                level().addParticle(ParticleTypes.ITEM_SLIME, getX() + Math.cos(a) * r, getY() + 0.1, getZ() + Math.sin(a) * r, 0, 0.12, 0);
+                level().addParticle(MotherOfSlime.goo(), getX() + Math.cos(a) * r, getY() + 0.1, getZ() + Math.sin(a) * r, 0, 0.12, 0);
                 level().addParticle(ColorParticleOption.create(Reg.GLOW_FX.get(), (170 << 24) | 0xC888E0), getX() + Math.cos(a) * r, getY() + 0.15,
                         getZ() + Math.sin(a) * r, 0, 0.03, 0);
             } else if (state() == 1 && random.nextInt(4) == 0) { // с кончика капает
-                level().addParticle(ParticleTypes.FALLING_OBSIDIAN_TEAR, getX() + (random.nextDouble() - 0.5) * 0.6, getY() + 2.2 + random.nextDouble(),
+                level().addParticle(MotherOfSlime.goo(), getX() + (random.nextDouble() - 0.5) * 0.6, getY() + 2.2 + random.nextDouble(),
                         getZ() + (random.nextDouble() - 0.5) * 0.6, 0, 0, 0);
             }
             return;
@@ -113,7 +111,7 @@ public class SlimeTendril extends Mob implements GeoEntity {
         int w = BossMath.TENDRIL_WARN, life = BossMath.TENDRIL_LIFE;
         if (age == 1) Fx.send(level, Fx.Kind.MARK, position().add(0, 0.06, 0), Vec3.ZERO, 0xC888E0, 1.2f);
         if (age < w) {
-            if (age % 5 == 0) level.sendParticles(ParticleTypes.ITEM_SLIME, getX(), getY() + 0.1, getZ(), 6, 0.5, 0.05, 0.5, 0.08);
+            if (age % 5 == 0) level.sendParticles(MotherOfSlime.goo(), getX(), getY() + 0.1, getZ(), 6, 0.5, 0.05, 0.5, 0.08);
             return;
         }
         if (age == w) rise(level);
@@ -131,7 +129,7 @@ public class SlimeTendril extends Mob implements GeoEntity {
         if (age == w + life) {
             entityData.set(STATE, 2);
             BossAnims.play(this, "sink");
-            level.playSound(null, blockPosition(), SoundEvents.HONEY_BLOCK_SLIDE, SoundSource.HOSTILE, 1.2f, 0.6f);
+            level.playSound(null, blockPosition(), Reg.sfx("fx.goo"), SoundSource.HOSTILE, 1.2f, 1f);
         }
         if (age >= w + life + 14) discard();
     }
@@ -151,9 +149,8 @@ public class SlimeTendril extends Mob implements GeoEntity {
             hit++;
         }
         Fx.send(level, Fx.Kind.GEYSER, position(), Vec3.ZERO, 0xC888E0, 2.4f);
-        level.sendParticles(ParticleTypes.ITEM_SLIME, getX(), getY() + 0.5, getZ(), 30, 0.5, 0.6, 0.5, 0.2);
-        level.playSound(null, blockPosition(), SoundEvents.SLIME_BLOCK_BREAK, SoundSource.HOSTILE, 1.8f, 0.5f);
-        level.playSound(null, blockPosition(), SoundEvents.HONEY_BLOCK_BREAK, SoundSource.HOSTILE, 1.4f, 0.6f);
+        level.sendParticles(MotherOfSlime.goo(), getX(), getY() + 0.5, getZ(), 30, 0.5, 0.6, 0.5, 0.2);
+        level.playSound(null, blockPosition(), Reg.sfx("fx.goo"), SoundSource.HOSTILE, 1.8f, 0.95f);
         return hit;
     }
 
@@ -169,8 +166,8 @@ public class SlimeTendril extends Mob implements GeoEntity {
         }
         float yaw = getYRot() * Mth.DEG_TO_RAD;
         Vec3 tip = position().add(-Math.sin(yaw) * 1.6, 1.0, Math.cos(yaw) * 1.6);
-        level.sendParticles(ParticleTypes.ITEM_SLIME, tip.x, tip.y, tip.z, 10, 0.5, 0.2, 0.5, 0.12);
-        level.playSound(null, blockPosition(), SoundEvents.SLIME_ATTACK, SoundSource.HOSTILE, 1.2f, 0.7f);
+        level.sendParticles(MotherOfSlime.goo(), tip.x, tip.y, tip.z, 10, 0.5, 0.2, 0.5, 0.12);
+        level.playSound(null, blockPosition(), Reg.sfx("fx.goo"), SoundSource.HOSTILE, 1.2f, 1.05f);
         return hit;
     }
 
@@ -213,8 +210,8 @@ public class SlimeTendril extends Mob implements GeoEntity {
         super.die(source);
         if (level() instanceof ServerLevel level) {
             Fx.send(level, Fx.Kind.SPLASH, position().add(0, 1, 0), Vec3.ZERO, 0xC888E0, 1.8f);
-            level.sendParticles(ParticleTypes.ITEM_SLIME, getX(), getY() + 1, getZ(), 40, 0.4, 1.0, 0.4, 0.15);
-            level.playSound(null, blockPosition(), SoundEvents.SLIME_DEATH, SoundSource.HOSTILE, 1.6f, 0.5f);
+            level.sendParticles(MotherOfSlime.goo(), getX(), getY() + 1, getZ(), 40, 0.4, 1.0, 0.4, 0.15);
+            level.playSound(null, blockPosition(), Reg.sfx("fx.goo"), SoundSource.HOSTILE, 1.6f, 0.95f);
         }
     }
 

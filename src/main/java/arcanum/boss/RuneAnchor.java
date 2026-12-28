@@ -4,7 +4,6 @@ import arcanum.boss.logic.BossMath;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
@@ -39,10 +38,10 @@ public class RuneAnchor extends Entity {
         hits--;
         ServerLevel level = (ServerLevel) level();
         level.sendParticles(arcanum.core.Fx.spark(0xB0E8FF, 1.2f), getX(), getY() + 0.8, getZ(), 12, 0.3, 0.4, 0.3, 0.1);
-        level.playSound(null, blockPosition(), SoundEvents.AMETHYST_BLOCK_HIT, SoundSource.HOSTILE, 1.2f, 0.8f);
+        level.playSound(null, blockPosition(), arcanum.core.Reg.sfx("fx.chime"), SoundSource.HOSTILE, 1.2f, 0.8f);
         if (hits <= 0) {
             arcanum.core.Fx.send(level, arcanum.core.Fx.Kind.SHATTER, position().add(0, 0.4, 0), Vec3.ZERO, 0x9A6CE0, 1f);
-            level.playSound(null, blockPosition(), SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.HOSTILE, 1.5f, 0.6f);
+            level.playSound(null, blockPosition(), arcanum.core.Reg.sfx("fx.shatter"), SoundSource.HOSTILE, 1.5f, 0.75f);
             discard();
         }
         return true;

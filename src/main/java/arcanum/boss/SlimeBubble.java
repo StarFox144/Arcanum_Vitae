@@ -4,7 +4,6 @@ import arcanum.boss.logic.BossMath;
 import arcanum.core.Fx;
 import arcanum.core.Reg;
 import net.minecraft.core.particles.ColorParticleOption;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -196,7 +195,7 @@ public class SlimeBubble extends Mob implements GeoEntity {
         }
         h.setPos(getX(), getY() + getBbHeight() / 2 - h.getBbHeight() / 2 + Math.sin(life * 0.2) * 0.04, getZ());
         h.setDeltaMovement(Vec3.ZERO);
-        if (life % 20 == 0) level.playSound(null, blockPosition(), SoundEvents.SLIME_SQUISH_SMALL, SoundSource.HOSTILE, 0.6f, 1.08f + life / 100f);
+        if (life % 20 == 0) level.playSound(null, blockPosition(), Reg.sfx("fx.goo_small"), SoundSource.HOSTILE, 0.6f, 1.08f + life / 100f);
         if (life >= BossMath.EGG_HATCH) hatch(level);
     }
 
@@ -245,7 +244,7 @@ public class SlimeBubble extends Mob implements GeoEntity {
         e.setDeltaMovement(0, 0.1, 0);
         e.hurtMarked = true;
         level.playSound(null, blockPosition(), SoundEvents.BUBBLE_COLUMN_UPWARDS_INSIDE, SoundSource.HOSTILE, 1.4f, 0.7f);
-        level.playSound(null, blockPosition(), SoundEvents.SLIME_SQUISH, SoundSource.HOSTILE, 1.2f, 1.13f);
+        level.playSound(null, blockPosition(), Reg.sfx("fx.goo"), SoundSource.HOSTILE, 1.2f, 1.25f);
         if (e instanceof Player p) p.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.arcanum.mother_bubble"), true);
     }
 
@@ -261,13 +260,13 @@ public class SlimeBubble extends Mob implements GeoEntity {
         if (h != null) h.removeEffect(MobEffects.LEVITATION);
         Vec3 c = position().add(0, getBbHeight() / 2, 0);
         if (isEgg() && h != null) { // лопнуло раньше срока — зародыш гибнет
-            level.sendParticles(ParticleTypes.ITEM_SLIME, h.getX(), h.getY() + 0.2, h.getZ(), 12, 0.2, 0.2, 0.2, 0.08);
+            level.sendParticles(Fx.drop(0xF0A0D0, 1f), h.getX(), h.getY() + 0.2, h.getZ(), 12, 0.2, 0.2, 0.2, 0.08);
             h.discard();
         }
         Fx.send(level, Fx.Kind.SPLASH, c, new Vec3(0, 0, 0), isEgg() ? 0xF0A0D0 : 0xD8A8F8, holding() ? 1.6f : 0.9f);
-        level.sendParticles(ParticleTypes.BUBBLE_POP, c.x, c.y, c.z, holding() ? 24 : 12, 0.5, 0.5, 0.5, 0.02);
-        level.playSound(null, blockPosition(), SoundEvents.BUBBLE_COLUMN_BUBBLE_POP, SoundSource.HOSTILE, 2f, 0.8f);
-        level.playSound(null, blockPosition(), SoundEvents.SLIME_SQUISH_SMALL, SoundSource.HOSTILE, 1.4f, 1.2f);
+        level.sendParticles(Fx.bubble(isEgg() ? 0xF8C0E0 : 0xE8C8FF, 1.2f), c.x, c.y, c.z, holding() ? 24 : 12, 0.5, 0.5, 0.5, 0.02);
+        level.playSound(null, blockPosition(), Reg.sfx("fx.goo_small"), SoundSource.HOSTILE, 2f, 1.1f);
+        level.playSound(null, blockPosition(), Reg.sfx("fx.goo_small"), SoundSource.HOSTILE, 1.4f, 1.25f);
         discard();
     }
 

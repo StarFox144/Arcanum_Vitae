@@ -6,7 +6,6 @@ import arcanum.core.Fx;
 import arcanum.core.Reg;
 import arcanum.mob.CreepingSlime;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -166,13 +165,15 @@ public class SlimeDaughter extends SlimeMaiden {
         return kind().color;
     }
 
+    /** Ил Тинной и лепестки Выводковой. */
+    private static final int MUD = 0x6A5638, PETAL = 0xFFB4D6;
+
     @Override
     protected net.minecraft.core.particles.ParticleOptions drip() {
         return switch (kind()) {
-            case CAUSTIC -> ParticleTypes.ITEM_SLIME;
-            case MIRE -> new net.minecraft.core.particles.ItemParticleOption(ParticleTypes.ITEM, new ItemStack(net.minecraft.world.item.Items.MUD));
-            case BROOD -> new net.minecraft.core.particles.ItemParticleOption(ParticleTypes.ITEM,
-                    new ItemStack(net.minecraft.world.item.Items.PINK_PETALS));
+            case CAUSTIC -> Fx.drop(kind().color, 1f);
+            case MIRE -> Fx.drop(MUD, 1f);
+            case BROOD -> random.nextInt(3) == 0 ? Fx.drop(0xF29AC8, 1f) : Fx.petal(PETAL, 1f);
         };
     }
 
@@ -323,7 +324,7 @@ public class SlimeDaughter extends SlimeMaiden {
             }
             return false;
         });
-        level.playSound(null, blockPosition(), SoundEvents.SLIME_JUMP, SoundSource.HOSTILE, 1.6f, 0.5f);
+        level.playSound(null, blockPosition(), Reg.sfx("fx.goo_small"), SoundSource.HOSTILE, 1.6f, 0.95f);
         return leapTo;
     }
 
@@ -354,7 +355,7 @@ public class SlimeDaughter extends SlimeMaiden {
         rings.add(new Ring(at, tickCount, BossMath.SPLASH_RING_MAX, BossMath.SPLASH_RING_DAMAGE, false));
         Fx.send(level, Fx.Kind.SPLASH, at.add(0, 0.3, 0), Vec3.ZERO, kind().color, 2.2f);
         level.sendParticles(drip(), at.x, at.y + 0.3, at.z, 40, 1.4, 0.3, 1.4, 0.2);
-        level.playSound(null, blockPosition(), SoundEvents.SLIME_SQUISH, SoundSource.HOSTILE, 2f, 0.4f);
+        level.playSound(null, blockPosition(), Reg.sfx("fx.goo"), SoundSource.HOSTILE, 2f, 0.9f);
         level.playSound(null, blockPosition(), SoundEvents.GENERIC_SPLASH, SoundSource.HOSTILE, 1.4f, 0.6f);
         layOoze(level, blockPosition());
         leapFrom = null;
@@ -368,8 +369,8 @@ public class SlimeDaughter extends SlimeMaiden {
     public int crystals(ServerLevel level, @Nullable LivingEntity target) {
         double base = target == null ? getYRot() : Mth.atan2(target.getZ() - getZ(), target.getX() - getX()) * Mth.RAD_TO_DEG - 90;
         for (double off : new double[]{-BossMath.CRYSTAL_FAN, 0, BossMath.CRYSTAL_FAN}) lanes.add(new Lane(position(), base + off, tickCount));
-        level.playSound(null, blockPosition(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.HOSTILE, 2f, 0.6f);
-        level.playSound(null, blockPosition(), SoundEvents.SLIME_ATTACK, SoundSource.HOSTILE, 1.4f, 0.5f);
+        level.playSound(null, blockPosition(), Reg.sfx("fx.chime"), SoundSource.HOSTILE, 2f, 0.6f);
+        level.playSound(null, blockPosition(), Reg.sfx("fx.goo"), SoundSource.HOSTILE, 1.4f, 0.95f);
         return lanes.size();
     }
 
@@ -399,8 +400,8 @@ public class SlimeDaughter extends SlimeMaiden {
             arcanum.staff.ElementSigils.raiseSpike(level, p.x, l.start.y, p.z, 0.9f + random.nextFloat() * 0.35f + k * 0.03f,
                     net.minecraft.world.level.block.Blocks.LIME_STAINED_GLASS.defaultBlockState(),
                     net.minecraft.world.level.block.Blocks.SLIME_BLOCK.defaultBlockState(), 18); // бледный фонарь на кончике читался свечкой
-            if (k % 2 == 0) level.playSound(null, BlockPos.containing(p), SoundEvents.AMETHYST_CLUSTER_PLACE, SoundSource.HOSTILE, 1.2f, 0.7f + k * 0.05f);
-            level.sendParticles(ParticleTypes.ITEM_SLIME, p.x, l.start.y + 0.4, p.z, 4, 0.3, 0.2, 0.3, 0.08);
+            if (k % 2 == 0) level.playSound(null, BlockPos.containing(p), Reg.sfx("fx.chime"), SoundSource.HOSTILE, 1.2f, 0.7f + k * 0.05f);
+            level.sendParticles(Fx.drop(kind().color, 1f), p.x, l.start.y + 0.4, p.z, 4, 0.3, 0.2, 0.3, 0.08);
             for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(p, p).inflate(1.2, 2.5, 1.2), this::foe)) {
                 if (l.hit.contains(e.getUUID()) || Math.abs(e.getY() - l.start.y) > 2) continue;
                 if (!BossMath.onFissure(e.getX() - l.start.x, e.getZ() - l.start.z, l.yaw, k)) continue;
@@ -423,7 +424,7 @@ public class SlimeDaughter extends SlimeMaiden {
             zones.add(new Zone(new Vec3(xz[0], getY(), xz[1]), acid, tickCount));
             if (++n >= 4) break;
         }
-        level.playSound(null, blockPosition(), acid ? SoundEvents.POINTED_DRIPSTONE_DRIP_WATER : SoundEvents.MUD_BREAK, SoundSource.HOSTILE, 2f, 0.5f);
+        level.playSound(null, blockPosition(), acid ? SoundEvents.POINTED_DRIPSTONE_DRIP_WATER : Reg.sfx("fx.goo"), SoundSource.HOSTILE, 2f, 0.95f);
         return n;
     }
 
@@ -443,10 +444,10 @@ public class SlimeDaughter extends SlimeMaiden {
                     double x = at.x + Math.cos(a) * r, z2 = at.z + Math.sin(a) * r;
                     level.sendParticles(net.minecraft.core.particles.ColorParticleOption.create(Reg.GLOW_FX.get(), (220 << 24) | Kind.CAUSTIC.color),
                             x, at.y + 4.5 + random.nextDouble(), z2, 0, 0, -1, 0, 0.45);
-                    if (i < 2) level.sendParticles(ParticleTypes.ITEM_SLIME, x, at.y + 3.5, z2, 1, 0, 0, 0, 0);
-                    if (i == 0) level.sendParticles(ParticleTypes.FALLING_DRIPSTONE_WATER, x, at.y + 4, z2, 1, 0, 0, 0, 0);
+                    if (i < 2) level.sendParticles(Fx.drop(kind().color, 1f), x, at.y + 3.5, z2, 1, 0, 0, 0, 0);
+                    if (i == 0) level.sendParticles(Fx.drop(kind().color, 0.8f), x, at.y + 4, z2, 1, 0, 0, 0, 0);
                 }
-                if (age % 3 == 0) level.sendParticles(ParticleTypes.ITEM_SLIME, at.x, at.y + 0.1, at.z, 4, BossMath.ACID_RADIUS / 2, 0.05, BossMath.ACID_RADIUS / 2, 0.05);
+                if (age % 3 == 0) level.sendParticles(Fx.drop(kind().color, 1f), at.x, at.y + 0.1, at.z, 4, BossMath.ACID_RADIUS / 2, 0.05, BossMath.ACID_RADIUS / 2, 0.05);
                 if (age % 10 == 0) {
                     level.playSound(null, BlockPos.containing(at), SoundEvents.LAVA_EXTINGUISH, SoundSource.HOSTILE, 0.5f, 1.18f);
                     for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(at, at).inflate(BossMath.ACID_RADIUS + 0.5, 4, BossMath.ACID_RADIUS + 0.5), this::foe)) {
@@ -458,9 +459,9 @@ public class SlimeDaughter extends SlimeMaiden {
             } else {
                 if (age < BossMath.BOG_WARN) { // ил бурлит
                     if (age % 4 == 0) Fx.send(level, Fx.Kind.AIM, at.add(0, 0.02, 0), Vec3.ZERO, Kind.MIRE.color, (float) BossMath.BOG_RADIUS);
-                    level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK, net.minecraft.world.level.block.Blocks.MUD.defaultBlockState()),
+                    level.sendParticles(Fx.drop(MUD, 1.2f),
                             at.x, at.y + 0.1, at.z, 3, BossMath.BOG_RADIUS / 2, 0.05, BossMath.BOG_RADIUS / 2, 0.1);
-                    if (age % 3 == 0) level.sendParticles(ParticleTypes.BUBBLE_POP, at.x, at.y + 0.15, at.z, 3, BossMath.BOG_RADIUS / 2, 0.05, BossMath.BOG_RADIUS / 2, 0.02);
+                    if (age % 3 == 0) level.sendParticles(Fx.bubble(0xB8C890, 1.2f), at.x, at.y + 0.15, at.z, 3, BossMath.BOG_RADIUS / 2, 0.05, BossMath.BOG_RADIUS / 2, 0.02);
                     continue;
                 }
                 bogErupt(level, at);
@@ -479,12 +480,12 @@ public class SlimeDaughter extends SlimeMaiden {
             e.addEffect(Fx.hex(MobEffects.MOVEMENT_SLOWDOWN, BossMath.BOG_ROOT, 4));
             n++;
         }
-        var mud = new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK, net.minecraft.world.level.block.Blocks.MUD.defaultBlockState());
+        var mud = Fx.drop(MUD, 1.4f);
         for (int i = 0; i < 5; i++) level.sendParticles(mud, at.x, at.y + 0.3 + i * 0.5, at.z, 10, 0.5 - i * 0.07, 0.2, 0.5 - i * 0.07, 0.25);
-        level.sendParticles(new net.minecraft.core.particles.ItemParticleOption(ParticleTypes.ITEM, new ItemStack(net.minecraft.world.item.Items.MOSS_BLOCK)),
+        level.sendParticles(Fx.petal(0x6E9A3E, 1.1f),
                 at.x, at.y + 1.2, at.z, 16, 0.6, 0.6, 0.6, 0.15);
         Fx.send(level, Fx.Kind.SPLASH, at.add(0, 0.4, 0), Vec3.ZERO, Kind.MIRE.color, 1.8f);
-        level.playSound(null, BlockPos.containing(at), SoundEvents.MUD_BREAK, SoundSource.HOSTILE, 2f, 0.5f);
+        level.playSound(null, BlockPos.containing(at), Reg.sfx("fx.goo"), SoundSource.HOSTILE, 2f, 0.95f);
         level.playSound(null, BlockPos.containing(at), SoundEvents.GENERIC_SPLASH, SoundSource.HOSTILE, 1.2f, 0.5f);
         return n;
     }
@@ -495,7 +496,7 @@ public class SlimeDaughter extends SlimeMaiden {
     public void reeds(ServerLevel level) {
         rings.add(new Ring(position(), tickCount, BossMath.REED_MAX, BossMath.REED_DAMAGE, true));
         level.playSound(null, blockPosition(), SoundEvents.BIG_DRIPLEAF_TILT_DOWN, SoundSource.HOSTILE, 2f, 0.5f);
-        level.playSound(null, blockPosition(), SoundEvents.MUD_BREAK, SoundSource.HOSTILE, 1.5f, 0.6f);
+        level.playSound(null, blockPosition(), Reg.sfx("fx.goo"), SoundSource.HOSTILE, 1.5f, 1f);
     }
 
     /** Кольца бегут по полу RING_STEP блока за тик; кто внизу на кольце — получает урон (перепрыгни). */
@@ -557,20 +558,20 @@ public class SlimeDaughter extends SlimeMaiden {
             SlimeBubble b = SlimeBubble.egg(level, this, new Vec3(xz[0], getY(), xz[1]));
             if (b != null) out.add(b);
         }
-        level.sendParticles(new net.minecraft.core.particles.ItemParticleOption(ParticleTypes.ITEM, new ItemStack(net.minecraft.world.item.Items.PINK_PETALS)),
+        level.sendParticles(Fx.petal(PETAL, 1.1f),
                 getX(), getY() + 0.6, getZ(), 20, 1.0, 0.3, 1.0, 0.1);
         level.playSound(null, blockPosition(), SoundEvents.FROGSPAWN_PLACE, SoundSource.HOSTILE, 2f, 0.6f);
-        level.playSound(null, blockPosition(), SoundEvents.SLIME_SQUISH, SoundSource.HOSTILE, 1.4f, 0.7f);
+        level.playSound(null, blockPosition(), Reg.sfx("fx.goo"), SoundSource.HOSTILE, 1.4f, 1.05f);
         return out;
     }
 
     /** Замах вихря: лепестки стягиваются к ней по спирали. */
     private void pollenGather(ServerLevel level, int t) {
-        var petals = new net.minecraft.core.particles.ItemParticleOption(ParticleTypes.ITEM, new ItemStack(net.minecraft.world.item.Items.PINK_PETALS));
+        var petals = Fx.petal(PETAL, 1.1f);
         for (int i = 0; i < 4; i++) {
             double a = t * 0.5 + i * Math.PI / 2, r = BossMath.POLLEN_RADIUS * (1 - t / 16.0);
             level.sendParticles(petals, getX() + Math.cos(a) * r, getY() + 0.6 + i * 0.35, getZ() + Math.sin(a) * r, 1, 0, 0, 0, 0);
-            level.sendParticles(ParticleTypes.CHERRY_LEAVES, getX() + Math.cos(a + 0.4) * r, getY() + 1.4, getZ() + Math.sin(a + 0.4) * r, 1, 0.1, 0.1, 0.1, 0);
+            level.sendParticles(Fx.petal(0xFF9CC4, 1f), getX() + Math.cos(a + 0.4) * r, getY() + 1.4, getZ() + Math.sin(a + 0.4) * r, 1, 0.1, 0.1, 0.1, 0);
         }
         if (t == 2) level.playSound(null, blockPosition(), SoundEvents.CHERRY_LEAVES_BREAK, SoundSource.HOSTILE, 2f, 0.5f);
     }
@@ -589,12 +590,12 @@ public class SlimeDaughter extends SlimeMaiden {
             e.hurtMarked = true;
             n++;
         }
-        var petals = new net.minecraft.core.particles.ItemParticleOption(ParticleTypes.ITEM, new ItemStack(net.minecraft.world.item.Items.PINK_PETALS));
+        var petals = Fx.petal(PETAL, 1.1f);
         for (int i = 0; i < 24; i++) {
             double a = i * Math.PI / 12;
             level.sendParticles(petals, getX() + Math.cos(a) * 1.2, getY() + 0.8 + (i % 3) * 0.4, getZ() + Math.sin(a) * 1.2, 0,
                     Math.cos(a + 0.6), 0.08, Math.sin(a + 0.6), 0.6);
-            level.sendParticles(ParticleTypes.CHERRY_LEAVES, getX() + Math.cos(a) * 1.6, getY() + 1.6, getZ() + Math.sin(a) * 1.6, 1, 0.2, 0.2, 0.2, 0);
+            level.sendParticles(Fx.petal(0xFF9CC4, 1f), getX() + Math.cos(a) * 1.6, getY() + 1.6, getZ() + Math.sin(a) * 1.6, 1, 0.2, 0.2, 0.2, 0);
         }
         for (int k = 0; k < 3; k++) rings.add(new Ring(position(), tickCount - k * 3, BossMath.POLLEN_RADIUS, 0f, false));
         Fx.send(level, Fx.Kind.SPLASH, position().add(0, 1.2, 0), Vec3.ZERO, Kind.BROOD.color, 2.0f);
@@ -621,7 +622,7 @@ public class SlimeDaughter extends SlimeMaiden {
             Fx.send(level, Fx.Kind.BEAM, from, e.getBoundingBox().getCenter().subtract(from), Kind.MIRE.color, 1f);
             n++;
         }
-        level.playSound(null, blockPosition(), SoundEvents.HONEY_BLOCK_SLIDE, SoundSource.HOSTILE, 1.5f, 0.4f);
+        level.playSound(null, blockPosition(), Reg.sfx("fx.goo"), SoundSource.HOSTILE, 1.5f, 0.9f);
         level.playSound(null, blockPosition(), SoundEvents.FISHING_BOBBER_RETRIEVE, SoundSource.HOSTILE, 1.2f, 0.5f);
         return n;
     }
@@ -640,8 +641,8 @@ public class SlimeDaughter extends SlimeMaiden {
             level.addFreshEntity(c);
             out.add(c);
         }
-        level.sendParticles(ParticleTypes.ITEM_SLIME, getX(), getY() + 1, getZ(), 24, 0.6, 0.4, 0.6, 0.1);
-        level.playSound(null, blockPosition(), SoundEvents.SLIME_SQUISH, SoundSource.HOSTILE, 1.6f, 0.8f);
+        level.sendParticles(Fx.drop(kind().color, 1f), getX(), getY() + 1, getZ(), 24, 0.6, 0.4, 0.6, 0.1);
+        level.playSound(null, blockPosition(), Reg.sfx("fx.goo"), SoundSource.HOSTILE, 1.6f, 1.1f);
         return out;
     }
 
@@ -663,7 +664,7 @@ public class SlimeDaughter extends SlimeMaiden {
             if (!c.isNoAi() && c.tickCount > 80 && c.distanceTo(this) < 1.6) {
                 c.discard();
                 heal(10f);
-                level.sendParticles(ParticleTypes.HEART, getX(), getY() + 1.8, getZ(), 1, 0.2, 0.2, 0.2, 0);
+                level.sendParticles(Fx.heart(0xFF6FA8, 1f), getX(), getY() + 1.8, getZ(), 1, 0.2, 0.2, 0.2, 0);
             }
         }
     }
@@ -674,7 +675,7 @@ public class SlimeDaughter extends SlimeMaiden {
         bar.setProgress(Math.min(1f, (t + 1f) / BossStage.ARISE.get("slime_daughter")));
         if (t == 0) level.playSound(null, blockPosition(), arcanum.core.Reg.sfx("entity.slime_daughter.arise"), SoundSource.HOSTILE, 1.6f, 1f);
         if (t < 14 && t % 3 == 0) {
-            level.sendParticles(ParticleTypes.ITEM_SLIME, getX(), getY() + 0.15, getZ(), 6, 0.7, 0.05, 0.7, 0.08);
+            level.sendParticles(Fx.drop(kind().color, 1f), getX(), getY() + 0.15, getZ(), 6, 0.7, 0.05, 0.7, 0.08);
             Fx.send(level, Fx.Kind.WAVE, position().add(0, 0.1, 0), new Vec3(1.9 - t * 0.1, 0, 0), kind().color, 1f);
         }
         if (t == 7) Fx.send(level, Fx.Kind.SPLASH, position().add(0, 0.6, 0), Vec3.ZERO, kind().color, 1.4f);
@@ -694,7 +695,7 @@ public class SlimeDaughter extends SlimeMaiden {
         if (t == 1) Fx.send(level, Fx.Kind.SPLASH, c, Vec3.ZERO, kind().color, 1.1f);
         if (t < fall && t % 3 == 0) {
             BossStage.motes(level, c, kind().color, 3, 0.35, 0.05);
-            level.sendParticles(ParticleTypes.ITEM_SLIME, getX(), getY() + 1.0, getZ(), 4, 0.4, 0.6, 0.4, 0.05);
+            level.sendParticles(Fx.drop(kind().color, 1f), getX(), getY() + 1.0, getZ(), 4, 0.4, 0.6, 0.4, 0.05);
         }
         switch (kind()) {
             case CAUSTIC -> {

@@ -13,7 +13,6 @@ import arcanum.essence.logic.Mixing;
 import arcanum.research.PlayerKnowledge;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.Connection;
@@ -207,7 +206,7 @@ public class CrucibleBlockEntity extends BlockEntity {
                 be.burnTimer = 0;
                 int burned = be.removeAny(5);
                 ChunkAura.addCorruption(level, pos, burned);
-                ((ServerLevel) level).sendParticles(ParticleTypes.LARGE_SMOKE, pos.getX() + 0.5, pos.getY() + 0.8, pos.getZ() + 0.5, 6, 0.2, 0.1, 0.2, 0.01);
+                ((ServerLevel) level).sendParticles(arcanum.core.Fx.puff(0x2E2A34, 0.9f), pos.getX() + 0.5, pos.getY() + 0.8, pos.getZ() + 0.5, 6, 0.2, 0.1, 0.2, 0.01);
                 level.playSound(null, pos, arcanum.core.Reg.sfx("block.crucible.flux"), SoundSource.BLOCKS, 0.5f, 0.8f);
                 be.sync();
             }

@@ -7,7 +7,6 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
@@ -69,7 +68,7 @@ public class ThrownSpear extends AbstractArrow {
             Vec3 v = getDeltaMovement();
             for (int i = 0; i < 2; i++) {
                 double t = random.nextDouble();
-                level().addParticle(arcanum.core.Fx.spark(0xBFE4FF, 0.9f), getX() - v.x * t, getY() - v.y * t, getZ() - v.z * t,
+                level().addParticle(Fx.spark(0xBFE4FF, 0.9f), getX() - v.x * t, getY() - v.y * t, getZ() - v.z * t,
                         (random.nextDouble() - 0.5) * 0.1, (random.nextDouble() - 0.5) * 0.1, (random.nextDouble() - 0.5) * 0.1);
             }
         }

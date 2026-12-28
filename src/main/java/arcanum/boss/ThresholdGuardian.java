@@ -808,7 +808,7 @@ public class ThresholdGuardian extends Monster implements Construct, Echo, BossS
                 if (age % 2 == 1) {
                     BlockPos at = BlockPos.containing(p);
                     level.playSound(null, at, SoundEvents.POINTED_DRIPSTONE_LAND, SoundSource.HOSTILE, 1.4f, 0.6f + random.nextFloat() * 0.3f);
-                    level.playSound(null, at, SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.HOSTILE, 1f, 0.7f);
+                    level.playSound(null, at, Reg.sfx("fx.shatter"), SoundSource.HOSTILE, 1f, 0.75f);
                 }
             }
             double reach = Math.min(age, f.stop);
@@ -1158,8 +1158,8 @@ public class ThresholdGuardian extends Monster implements Construct, Echo, BossS
                 level.removeBlock(p, false);
                 if (n++ % 3 != 0) continue;
                 double out = d < 0.5 ? 0 : 0.35 / d;
-                level.sendParticles(ParticleTypes.SNOWFLAKE, p.getX() + 0.5, p.getY() + 0.3, p.getZ() + 0.5, 0, dx * out, 0.22, dz * out, 1);
-                level.sendParticles(ParticleTypes.CLOUD, p.getX() + 0.5, p.getY() + 0.2, p.getZ() + 0.5, 0, dx * out, 0.05, dz * out, 0.6);
+                level.sendParticles(Fx.flake(0xDCF2FF, 1f), p.getX() + 0.5, p.getY() + 0.3, p.getZ() + 0.5, 0, dx * out, 0.22, dz * out, 1);
+                level.sendParticles(Fx.puff(0xEEF2F8, 0.7f), p.getX() + 0.5, p.getY() + 0.2, p.getZ() + 0.5, 0, dx * out, 0.05, dz * out, 0.6);
             }
         }
         if (n > 0) level.playSound(null, center, SoundEvents.SNOW_BREAK, SoundSource.HOSTILE, 1.6f, 0.6f);

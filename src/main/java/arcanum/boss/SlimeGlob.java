@@ -5,11 +5,8 @@ import arcanum.core.Fx;
 import arcanum.core.Reg;
 import arcanum.underside.CorruptedOozeBlock;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ItemParticleOption;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
@@ -18,7 +15,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Slime;
 import net.minecraft.world.entity.projectile.ThrowableItemProjectile;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
@@ -66,7 +62,7 @@ public class SlimeGlob extends ThrowableItemProjectile {
     public void tick() {
         super.tick();
         if (level().isClientSide && tickCount % 2 == 0) {
-            level().addParticle(new ItemParticleOption(ParticleTypes.ITEM, new ItemStack(Items.SLIME_BALL)), getX(), getY(), getZ(),
+            level().addParticle(Fx.drop(0xC684E6, 0.8f), getX(), getY(), getZ(),
                     -getDeltaMovement().x * 0.2, -getDeltaMovement().y * 0.2, -getDeltaMovement().z * 0.2);
         }
     }
@@ -100,9 +96,9 @@ public class SlimeGlob extends ThrowableItemProjectile {
         }
         BlockPos at = BlockPos.containing(position().add(0, 0.2, 0));
         if (!CorruptedOozeBlock.place(level, at)) CorruptedOozeBlock.place(level, at.above());
-        level.sendParticles(ParticleTypes.ITEM_SLIME, getX(), getY(), getZ(), 14, 0.3, 0.2, 0.3, 0.12);
-        if (acid) level.sendParticles(ParticleTypes.HAPPY_VILLAGER, getX(), getY() + 0.2, getZ(), 5, 0.3, 0.2, 0.3, 0.02);
-        level.playSound(null, at, SoundEvents.SLIME_SQUISH, SoundSource.HOSTILE, 1f, 0.7f + random.nextFloat() * 0.3f);
+        level.sendParticles(Fx.drop(acid ? SlimeDaughter.Kind.CAUSTIC.color : 0xC684E6, 1f), getX(), getY(), getZ(), 14, 0.3, 0.2, 0.3, 0.12);
+        if (acid) level.sendParticles(Fx.mote(SlimeDaughter.Kind.CAUSTIC.color, 0.9f), getX(), getY() + 0.2, getZ(), 5, 0.3, 0.2, 0.3, 0.02);
+        level.playSound(null, at, Reg.sfx("fx.goo"), SoundSource.HOSTILE, 1f, 0.7f + random.nextFloat() * 0.3f);
         discard();
     }
 

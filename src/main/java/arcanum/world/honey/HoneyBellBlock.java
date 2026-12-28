@@ -2,7 +2,6 @@ package arcanum.world.honey;
 
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.level.Level;
@@ -26,7 +25,7 @@ public class HoneyBellBlock extends FlowerBlock {
     public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
         if (random.nextInt(10) == 0) {
             var off = state.getOffset(level, pos);
-            level.addParticle(ParticleTypes.FALLING_NECTAR, pos.getX() + 0.5 + off.x + (random.nextDouble() - 0.5) * 0.3,
+            level.addParticle(arcanum.core.Fx.drop(0xFFCF5A, 0.7f), pos.getX() + 0.5 + off.x + (random.nextDouble() - 0.5) * 0.3,
                     pos.getY() + 0.45, pos.getZ() + 0.5 + off.z + (random.nextDouble() - 0.5) * 0.3, 0, 0, 0);
         }
     }

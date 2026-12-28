@@ -7,7 +7,6 @@ import arcanum.staff.SparkProjectile;
 import arcanum.staff.WispLight;
 import arcanum.underside.CorruptedOozeBlock;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.network.chat.Component;
@@ -249,7 +248,7 @@ public abstract class SlimeMaiden extends Monster implements ArenaBoss, BossStag
 
     /** Капли, что срываются с кистей и подола (п. 4.84). */
     protected net.minecraft.core.particles.ParticleOptions drip() {
-        return ParticleTypes.ITEM_SLIME;
+        return Fx.drop(fxColor(), 1f);
     }
 
     /** Клиент (п. 4.84): светлячки поднимаются от студня, с кистей и подола срываются капли. */
@@ -364,10 +363,10 @@ public abstract class SlimeMaiden extends Monster implements ArenaBoss, BossStag
                 lashColor(), 1.7f);
         for (int i = 0; i < 10; i++) {
             double a = yaw + (i / 9.0 - 0.5) * Math.toRadians(BossMath.LASH_HALF_ANGLE * 2), r = 1.5 + (i % 3) * 1.1;
-            level.sendParticles(ParticleTypes.ITEM_SLIME, getX() - Math.sin(a) * r, getY() + 1.3, getZ() + Math.cos(a) * r, 3, 0.1, 0.1, 0.1, 0.05);
+            level.sendParticles(drip(), getX() - Math.sin(a) * r, getY() + 1.3, getZ() + Math.cos(a) * r, 3, 0.1, 0.1, 0.1, 0.05);
         }
         level.playSound(null, blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.HOSTILE, 1f, 0.6f);
-        level.playSound(null, blockPosition(), SoundEvents.SLIME_ATTACK, SoundSource.HOSTILE, 1.2f, 0.6f);
+        level.playSound(null, blockPosition(), arcanum.core.Reg.sfx("fx.goo"), SoundSource.HOSTILE, 1.2f, 1f);
         return hit;
     }
 
@@ -383,7 +382,7 @@ public abstract class SlimeMaiden extends Monster implements ArenaBoss, BossStag
             level.addFreshEntity(g);
             out.add(g);
         }
-        level.playSound(null, blockPosition(), SoundEvents.SLIME_JUMP, SoundSource.HOSTILE, 1.2f, 0.5f);
+        level.playSound(null, blockPosition(), arcanum.core.Reg.sfx("fx.goo_small"), SoundSource.HOSTILE, 1.2f, 0.95f);
         level.playSound(null, blockPosition(), SoundEvents.LLAMA_SPIT, SoundSource.HOSTILE, 1f, 0.6f);
         return out;
     }

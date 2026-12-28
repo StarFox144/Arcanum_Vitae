@@ -139,7 +139,7 @@ public class TowerHeartBlockEntity extends BlockEntity {
             }
             shards |= 1 << e;
             stack.consume(1, player);
-            level.playSound(null, worldPosition, SoundEvents.AMETHYST_CLUSTER_PLACE, SoundSource.BLOCKS, 1f, 0.8f + 0.1f * Integer.bitCount(shards));
+            level.playSound(null, worldPosition, Reg.sfx("fx.chime"), SoundSource.BLOCKS, 1f, 0.8f + 0.1f * Integer.bitCount(shards));
             sync();
             describe(player);
             return;
@@ -156,7 +156,7 @@ public class TowerHeartBlockEntity extends BlockEntity {
                 poured += take;
             }
             if (poured + 1e-3f < TowerMath.WAKE_ETHER) {
-                if (take > 0) level.playSound(null, worldPosition, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 1f, 0.7f + 0.6f * poured / TowerMath.WAKE_ETHER);
+                if (take > 0) level.playSound(null, worldPosition, Reg.sfx("fx.chime"), SoundSource.BLOCKS, 1f, 0.7f + 0.6f * poured / TowerMath.WAKE_ETHER);
                 player.displayClientMessage(Component.translatable("message.arcanum.tower_heart.ether", (int) poured, Math.round(TowerMath.WAKE_ETHER)), true);
                 sync();
                 return;
@@ -268,7 +268,7 @@ public class TowerHeartBlockEntity extends BlockEntity {
                         || s.getBlock() instanceof arcanum.decor.MovingBlock && s.hasProperty(BlockStateProperties.LIT)) || s.getValue(BlockStateProperties.LIT)) continue;
                 level.setBlock(p, s.setValue(BlockStateProperties.LIT, true), Block.UPDATE_ALL);
                 level.sendParticles(Fx.mote(0xFFE2A0, 1.4f), p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5, 6, 0.25, 0.25, 0.25, 0.03);
-                level.playSound(null, p, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 0.6f, 0.9f + level.random.nextFloat() * 0.5f);
+                level.playSound(null, p, Reg.sfx("fx.chime"), SoundSource.BLOCKS, 0.6f, 0.9f + level.random.nextFloat() * 0.5f);
             }
     }
 

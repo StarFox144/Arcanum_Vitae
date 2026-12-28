@@ -5,7 +5,6 @@ import arcanum.core.Fx;
 import arcanum.core.Reg;
 import arcanum.underside.Underside;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -239,7 +238,7 @@ public class MireLurker extends Monster implements GeoEntity, BossAnims.Posed {
             Vec3 dir = to.normalize();
             for (double k = 0; k < Math.min(d, TONGUE_MAX + 1); k += 0.35) {
                 Vec3 p = mouth.add(dir.scale(k));
-                level.sendParticles(ParticleTypes.ITEM_SLIME, p.x, p.y, p.z, 1, 0.02, 0.02, 0.02, 0);
+                level.sendParticles(Fx.drop(0x8A9A46, 0.9f), p.x, p.y, p.z, 1, 0.02, 0.02, 0.02, 0);
             }
         }
         if (d > TONGUE_MAX + 1 || !hasLineOfSight(t)) return false;
@@ -301,9 +300,9 @@ public class MireLurker extends Monster implements GeoEntity, BossAnims.Posed {
         super.aiStep();
         if (!level().isClientSide) return;
         if (isSubmerged()) { // пузыри и свет приманки над тиной
-            if (random.nextInt(8) == 0) level().addParticle(ParticleTypes.BUBBLE_POP, getRandomX(0.6), getY() + 0.1, getRandomZ(0.6), 0, 0.02, 0);
+            if (random.nextInt(8) == 0) level().addParticle(Fx.bubble(0xC4CC98, 0.9f), getRandomX(0.6), getY() + 0.1, getRandomZ(0.6), 0, 0.02, 0);
         } else if (random.nextInt(10) == 0) {
-            level().addParticle(ParticleTypes.ITEM_SLIME, getRandomX(0.6), getY() + 0.1, getRandomZ(0.6), 0, 0, 0);
+            level().addParticle(Fx.drop(0x8A9A46, 0.9f), getRandomX(0.6), getY() + 0.1, getRandomZ(0.6), 0, 0, 0);
         }
         if (random.nextInt(12) == 0) { // огонёк приманки
             double a = yBodyRot * Mth.DEG_TO_RAD;

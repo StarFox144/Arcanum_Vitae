@@ -4,7 +4,6 @@ import arcanum.core.Reg;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
@@ -97,7 +96,7 @@ public class UndersidePortalBlock extends Block implements Portal, net.minecraft
                     0.4f, random.nextFloat() * 0.4f + 0.6f, false);
         }
         for (int i = 0; i < 3; i++) {
-            level.addParticle(ParticleTypes.REVERSE_PORTAL, pos.getX() + random.nextDouble(), pos.getY() + random.nextDouble(),
+            level.addParticle(arcanum.core.Fx.mote(0xB478FF, 1f), pos.getX() + random.nextDouble(), pos.getY() + random.nextDouble(),
                     pos.getZ() + random.nextDouble(), (random.nextDouble() - 0.5) * 0.2, (random.nextDouble() - 0.5) * 0.2,
                     (random.nextDouble() - 0.5) * 0.2);
         }

@@ -2700,5 +2700,36 @@
     "sounds": [
       "arcanum:sfx/rod/land1"
     ]
+  },
+  "fx.goo": {
+    "subtitle": "subtitles.arcanum.fx.goo",
+    "sounds": [
+      "arcanum:sfx/fx/goo1",
+      "arcanum:sfx/fx/goo2",
+      "arcanum:sfx/fx/goo3"
+    ]
+  },
+  "fx.goo_small": {
+    "subtitle": "subtitles.arcanum.fx.goo_small",
+    "sounds": [
+      "arcanum:sfx/fx/goo_small1",
+      "arcanum:sfx/fx/goo_small2",
+      "arcanum:sfx/fx/goo_small3"
+    ]
+  },
+  "fx.chime": {
+    "subtitle": "subtitles.arcanum.fx.chime",
+    "sounds": [
+      "arcanum:sfx/fx/chime1",
+      "arcanum:sfx/fx/chime2",
+      "arcanum:sfx/fx/chime3"
+    ]
+  },
+  "fx.toll": {
+    "subtitle": "subtitles.arcanum.fx.toll",
+    "sounds": [
+      "arcanum:sfx/fx/toll1",
+      "arcanum:sfx/fx/toll2"
+    ]
   }
 }

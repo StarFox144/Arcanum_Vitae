@@ -5,7 +5,6 @@ import arcanum.core.Fx;
 import arcanum.core.Reg;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ColorParticleOption;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.tags.DamageTypeTags;
@@ -258,7 +257,7 @@ public class StormWisp extends Monster implements GeoEntity {
         super.aiStep();
         if (!level().isClientSide) return;
         if (random.nextInt(isCharging() ? 2 : 10) == 0) {
-            level().addParticle(arcanum.core.Fx.spark(0xBFE4FF, 1f), getRandomX(0.6), getY() + CORE_Y + (random.nextDouble() - 0.5) * 0.6, getRandomZ(0.6),
+            level().addParticle(Fx.spark(0xBFE4FF, 1f), getRandomX(0.6), getY() + CORE_Y + (random.nextDouble() - 0.5) * 0.6, getRandomZ(0.6),
                     (random.nextDouble() - 0.5) * 0.1, (random.nextDouble() - 0.5) * 0.1, (random.nextDouble() - 0.5) * 0.1);
         }
         if (random.nextInt(isCharging() ? 4 : 40) == 0) { // мелкий разряд из ядра

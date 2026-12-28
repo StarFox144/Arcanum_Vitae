@@ -21,7 +21,6 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ColorParticleOption;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtUtils;
@@ -577,7 +576,7 @@ public class WorldWeaver extends Monster implements ArenaBoss, BossStage.Staged,
         threads.clear();
         Fx.send(level, Fx.Kind.HIT, position().add(0, getBbHeight() * 0.6, 0), GOLD, 2f);
         level.playSound(null, blockPosition(), Reg.sfx("fx.clang"), SoundSource.HOSTILE, 1.2f, 1.15f);
-        level.playSound(null, blockPosition(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.HOSTILE, 2f, 0.5f);
+        level.playSound(null, blockPosition(), Reg.sfx("fx.chime"), SoundSource.HOSTILE, 2f, 0.6f);
         for (ServerPlayer p : bar.getPlayers()) p.displayClientMessage(Component.translatable("message.arcanum.weaver_stagger").withStyle(ChatFormatting.GOLD), true);
     }
 
@@ -689,7 +688,7 @@ public class WorldWeaver extends Monster implements ArenaBoss, BossStage.Staged,
     public Rift openRift(ServerLevel level, Vec3 at) {
         Rift rift = new Rift(at, tickCount + WeaverMath.RIFT_LIFE);
         rifts.add(rift);
-        level.sendParticles(ParticleTypes.REVERSE_PORTAL, at.x, at.y, at.z, 40, 0.4, 0.8, 0.4, 0.1);
+        level.sendParticles(Fx.mote(0xB478FF, 1f), at.x, at.y, at.z, 40, 0.4, 0.8, 0.4, 0.1);
         level.playSound(null, BlockPos.containing(at), SoundEvents.END_PORTAL_FRAME_FILL, SoundSource.HOSTILE, 2f, 0.5f);
         level.playSound(null, BlockPos.containing(at), Reg.sfx("fx.shatter"), SoundSource.HOSTILE, 1.4f, 0.75f);
         return rift;
@@ -701,7 +700,7 @@ public class WorldWeaver extends Monster implements ArenaBoss, BossStage.Staged,
             int left = r.end() - tickCount;
             if (left <= 0) {
                 it.remove();
-                level.sendParticles(ParticleTypes.REVERSE_PORTAL, r.at().x, r.at().y, r.at().z, 30, 0.3, 0.5, 0.3, 0.2);
+                level.sendParticles(Fx.mote(0xB478FF, 1f), r.at().x, r.at().y, r.at().z, 30, 0.3, 0.5, 0.3, 0.2);
                 continue;
             }
             if (left % 3 == 0) Fx.send(level, Fx.Kind.VORTEX, r.at(), new Vec3(1 - left / (double) WeaverMath.RIFT_LIFE, 0, 0), RIFT, 2.2f);
@@ -843,7 +842,7 @@ public class WorldWeaver extends Monster implements ArenaBoss, BossStage.Staged,
         if (n > 0) {
             BossAnims.play(this, "needles");
             level.playSound(null, blockPosition(), SoundEvents.ENCHANTMENT_TABLE_USE, SoundSource.HOSTILE, 2f, 1.18f);
-            level.playSound(null, blockPosition(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.HOSTILE, 2f, 1.13f);
+            level.playSound(null, blockPosition(), Reg.sfx("fx.chime"), SoundSource.HOSTILE, 2f, 1.13f);
         }
         return n;
     }
@@ -860,7 +859,7 @@ public class WorldWeaver extends Monster implements ArenaBoss, BossStage.Staged,
             Vec3 at = c.add(off);
             needles.add(new Needle(at, tickCount + WeaverMath.NEEDLE_DELAY));
             Fx.send(level, Fx.Kind.NEEDLE, at, new Vec3(0, WeaverMath.NEEDLE_HEIGHT, 0), GOLD, (float) -WeaverMath.NEEDLE_RADIUS);
-            level.playSound(null, BlockPos.containing(at), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.HOSTILE, 1.6f, 1.23f);
+            level.playSound(null, BlockPos.containing(at), Reg.sfx("fx.chime"), SoundSource.HOSTILE, 1.6f, 1.23f);
         }
         for (Iterator<Needle> it = needles.iterator(); it.hasNext(); ) {
             Needle n = it.next();
@@ -868,7 +867,7 @@ public class WorldWeaver extends Monster implements ArenaBoss, BossStage.Staged,
             it.remove();
             Fx.send(level, Fx.Kind.NEEDLE, n.at(), new Vec3(0, WeaverMath.NEEDLE_HEIGHT, 0), GOLD, (float) WeaverMath.NEEDLE_RADIUS);
             level.playSound(null, BlockPos.containing(n.at()), SoundEvents.TRIDENT_HIT_GROUND, SoundSource.HOSTILE, 1.6f, 1.16f);
-            level.playSound(null, BlockPos.containing(n.at()), SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.HOSTILE, 1.2f, 1.2f);
+            level.playSound(null, BlockPos.containing(n.at()), Reg.sfx("fx.shatter"), SoundSource.HOSTILE, 1.2f, 1.15f);
             for (LivingEntity e : foesNear(level, n.at(), WeaverMath.NEEDLE_RADIUS + 1)) {
                 if (!WeaverMath.needleHits(e.getX() - n.at().x, e.getZ() - n.at().z, e.getY() - n.at().y)) continue;
                 e.hurt(damageSources().indirectMagic(this, this), WeaverMath.NEEDLE_DAMAGE);
@@ -994,7 +993,7 @@ public class WorldWeaver extends Monster implements ArenaBoss, BossStage.Staged,
             ItemEntity item = new ItemEntity(level, c.x + Math.cos(a) * r, c.y + 2, c.z + Math.sin(a) * r, EssenceCrystalItem.of(ResourceLocation.parse(id)));
             item.setDeltaMovement(0, 0.1, 0);
             level.addFreshEntity(item);
-            level.sendParticles(ParticleTypes.REVERSE_PORTAL, item.getX(), item.getY(), item.getZ(), 12, 0.2, 0.2, 0.2, 0.05);
+            level.sendParticles(Fx.mote(0xB478FF, 1f), item.getX(), item.getY(), item.getZ(), 12, 0.2, 0.2, 0.2, 0.05);
             n++;
         }
         return n;
@@ -1036,7 +1035,7 @@ public class WorldWeaver extends Monster implements ArenaBoss, BossStage.Staged,
             level.addFreshEntity(s);
             out.add(s);
         }
-        for (LivingEntity e : out) level.sendParticles(ParticleTypes.REVERSE_PORTAL, e.getX(), e.getY() + 1, e.getZ(), 60, 0.6, 1, 0.6, 0.1);
+        for (LivingEntity e : out) level.sendParticles(Fx.mote(0xB478FF, 1f), e.getX(), e.getY() + 1, e.getZ(), 60, 0.6, 1, 0.6, 0.1);
         level.playSound(null, blockPosition(), SoundEvents.END_PORTAL_SPAWN, SoundSource.HOSTILE, 1f, 0.7f);
         return out;
     }

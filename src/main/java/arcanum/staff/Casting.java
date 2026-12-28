@@ -321,7 +321,7 @@ public final class Casting {
         WispLight wisp = WispLight.create(level, pos.getX() + 0.5, pos.getY() + 0.3, pos.getZ() + 0.5, power);
         level.addFreshEntity(wisp);
         arcanum.core.Fx.sigil(level, Sigil.LANTERN, arcanum.core.SigilArt.ACT, wisp.position().add(0, wisp.getBbHeight() / 2, 0), Vec3.ZERO, 1f);
-        if (!mods.contains(SigilMod.SILENCE)) level.playSound(null, pos, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.8f, 1.18f);
+        if (!mods.contains(SigilMod.SILENCE)) level.playSound(null, pos, arcanum.core.Reg.sfx("fx.chime"), SoundSource.PLAYERS, 0.8f, 1.18f);
         return true;
     }
 
@@ -386,7 +386,7 @@ public final class Casting {
         if (node.stock().isEmpty() && player.getRandom().nextFloat() < NODE_DEATH_CHANCE) {
             ChunkAura.addCorruption(level, node.blockPosition(), NODE_DEATH_CORRUPTION);
             level.sendParticles(arcanum.core.Reg.CORRUPTION_PARTICLE.get(), node.getX(), node.getY() + 0.4, node.getZ(), 30, 0.4, 0.4, 0.4, 0.1);
-            level.playSound(null, node.blockPosition(), SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.BLOCKS, 1f, 0.5f);
+            level.playSound(null, node.blockPosition(), arcanum.core.Reg.sfx("fx.shatter"), SoundSource.BLOCKS, 1f, 0.75f);
             player.displayClientMessage(Component.translatable("message.arcanum.node_died"), false);
             node.discard();
         }

@@ -278,7 +278,7 @@ public final class BossTrophies {
         }
         Fx.send(level, Fx.Kind.FISSURE, start.add(0, 0.02, 0), dir.scale(Math.max(1, stop)), VIOLET, 1f);
         level.playSound(null, p.blockPosition(), SoundEvents.MACE_SMASH_GROUND, SoundSource.PLAYERS, 1f, 0.6f);
-        level.playSound(null, p.blockPosition(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.2f, 0.7f);
+        level.playSound(null, p.blockPosition(), Reg.sfx("fx.chime"), SoundSource.PLAYERS, 1.2f, 0.7f);
         Set<UUID> hit = new HashSet<>();
         final int length = stop;
         for (int k = 0; k <= length; k++) {
@@ -362,7 +362,7 @@ public final class BossTrophies {
             target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, STICKY_TICKS, 0), attacker);
             if (target.level() instanceof ServerLevel level) {
                 Fx.send(level, Fx.Kind.SPLASH, target.position().add(0, target.getBbHeight() * 0.6, 0), PINK, 0.45f);
-                level.playSound(null, target.blockPosition(), SoundEvents.SLIME_ATTACK, SoundSource.PLAYERS, 0.8f, 1.1f);
+                level.playSound(null, target.blockPosition(), Reg.sfx("fx.goo"), SoundSource.PLAYERS, 0.8f, 1.25f);
             }
         }
 
@@ -396,7 +396,7 @@ public final class BossTrophies {
             target.setDeltaMovement(v.x, Math.max(0.3, v.y + 0.3), v.z);
             target.hurtMarked = true;
             target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 1), p);
-            level.playSound(null, target.blockPosition(), SoundEvents.SLIME_ATTACK, SoundSource.PLAYERS, 1f, 0.8f);
+            level.playSound(null, target.blockPosition(), Reg.sfx("fx.goo"), SoundSource.PLAYERS, 1f, 1.1f);
             result = Lash.PULL;
         } else if (wall.getType() == HitResult.Type.BLOCK) {
             Vec3 d = stop.subtract(p.position());
@@ -405,14 +405,14 @@ public final class BossTrophies {
             p.setDeltaMovement(v.x, v.y + 0.35, v.z);
             p.hurtMarked = true;
             p.resetFallDistance();
-            level.playSound(null, BlockPos.containing(stop), SoundEvents.SLIME_BLOCK_PLACE, SoundSource.PLAYERS, 1f, 0.9f);
+            level.playSound(null, BlockPos.containing(stop), Reg.sfx("fx.goo_small"), SoundSource.PLAYERS, 1f, 1.15f);
             result = Lash.GRAPPLE;
         } else {
             result = Lash.MISS;
         }
         Fx.send(level, Fx.Kind.BEAM, hand, stop.subtract(hand), PINK, 1f);
         if (result != Lash.MISS) Fx.send(level, Fx.Kind.SPLASH, stop, PINK, 0.7f);
-        level.playSound(null, p.blockPosition(), SoundEvents.SLIME_JUMP, SoundSource.PLAYERS, 1f, 1.13f);
+        level.playSound(null, p.blockPosition(), Reg.sfx("fx.goo_small"), SoundSource.PLAYERS, 1f, 1.25f);
         return result;
     }
 
@@ -444,7 +444,7 @@ public final class BossTrophies {
             super.postHurtEnemy(stack, target, attacker);
             target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, DAZE_TICKS, 0), attacker);
             if (target.level() instanceof ServerLevel level) {
-                level.playSound(null, target.blockPosition(), SoundEvents.BELL_BLOCK, SoundSource.PLAYERS, 0.7f, 1.05f + level.random.nextFloat() * 0.3f);
+                level.playSound(null, target.blockPosition(), Reg.sfx("fx.toll"), SoundSource.PLAYERS, 0.7f, 1.05f + level.random.nextFloat() * 0.3f);
             }
         }
 
@@ -482,8 +482,7 @@ public final class BossTrophies {
             final double r = 1.2 + i * 1.15;
             later(level, i * 2, () -> Fx.send(level, Fx.Kind.WAVE, c.add(0, 0.1, 0), new Vec3(r, 0, 0), BELL, 1.2f));
         }
-        level.playSound(null, p.blockPosition(), SoundEvents.BELL_BLOCK, SoundSource.PLAYERS, 2f, 0.55f);
-        level.playSound(null, p.blockPosition(), SoundEvents.BELL_RESONATE, SoundSource.PLAYERS, 1.2f, 0.8f);
+        level.playSound(null, p.blockPosition(), Reg.sfx("fx.toll"), SoundSource.PLAYERS, 2f, 0.83f);
         return n;
     }
 
@@ -592,7 +591,7 @@ public final class BossTrophies {
             target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, STICKY_TICKS, 1), attacker);
             if (target.level() instanceof ServerLevel level) {
                 Fx.send(level, Fx.Kind.SPLASH, target.position().add(0, target.getBbHeight() * 0.6, 0), arcanum.boss.HiveQueen.HONEY, 0.45f);
-                level.playSound(null, target.blockPosition(), SoundEvents.HONEY_BLOCK_HIT, SoundSource.PLAYERS, 1f, 1.1f);
+                level.playSound(null, target.blockPosition(), Reg.sfx("fx.goo_small"), SoundSource.PLAYERS, 1f, 1.25f);
             }
         }
 

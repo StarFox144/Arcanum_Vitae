@@ -10,7 +10,6 @@ import arcanum.hive.HoneyFilmBlock;
 import arcanum.hive.RoyalCellBlockEntity;
 import arcanum.mob.HoneyGlob;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.network.chat.Component;
@@ -22,7 +21,6 @@ import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.Mth;
@@ -217,14 +215,14 @@ public class HiveQueen extends Monster implements ArenaBoss, BossStage.Staged, B
         if (t == 0) level.playSound(null, blockPosition(), Reg.sfx("entity.hive_queen.arise"), SoundSource.HOSTILE, 2.2f, 1f);
         if (t < 18 && t % 3 == 0) { // куколка бьётся под крышечкой
             BossStage.motes(level, position().add(0, 0.4, 0), HONEY, 3, 0.5, 0.02);
-            level.sendParticles(ParticleTypes.FALLING_HONEY, getX(), getY() + 0.9, getZ(), 3, 0.5, 0.1, 0.5, 0);
+            level.sendParticles(Fx.drop(0xF2A62C, 1f), getX(), getY() + 0.9, getZ(), 3, 0.5, 0.1, 0.5, 0);
         }
         if (t == 18) { // крышечка лопнула
             Fx.send(level, Fx.Kind.SPLASH, position().add(0, 0.5, 0), HONEY, 2.2f);
             Fx.send(level, Fx.Kind.GEYSER, position(), HONEY, 3.4f);
-            level.playSound(null, blockPosition(), SoundEvents.HONEY_BLOCK_BREAK, SoundSource.HOSTILE, 2f, 0.6f);
+            level.playSound(null, blockPosition(), Reg.sfx("fx.goo"), SoundSource.HOSTILE, 2f, 1f);
         }
-        if (t > 18 && t < 34) level.sendParticles(ParticleTypes.FALLING_HONEY, getX(), getY() + 1.6, getZ(), 5, 0.5, 0.8, 0.5, 0);
+        if (t > 18 && t < 34) level.sendParticles(Fx.drop(0xF2A62C, 1f), getX(), getY() + 1.6, getZ(), 5, 0.5, 0.8, 0.5, 0);
         if (t == 36) level.playSound(null, blockPosition(), Reg.sfx("entity.hive_queen.wings"), SoundSource.HOSTILE, 1.8f, 0.9f);
         if (t == 44) BossStage.motes(level, position().add(0, 3, 0), 0xFFE9A0, 14, 0.4, 0.05); // венец раскрылся
         if (t == 52) {
@@ -241,8 +239,8 @@ public class HiveQueen extends Monster implements ArenaBoss, BossStage.Staged, B
 
     private void dying(ServerLevel level, int t) {
         if (t == 1) Fx.send(level, Fx.Kind.HIT, position().add(0, 1.6, 0), new Vec3(0, -1, 0), HONEY, 2f);
-        if (t < BossStage.at(1.4) && t % 3 == 0) level.sendParticles(ParticleTypes.FALLING_HONEY, getX(), getY() + 1.4, getZ(), 4, 0.5, 0.8, 0.5, 0);
-        if (t == BossStage.at(0.95)) level.playSound(null, blockPosition(), SoundEvents.AMETHYST_CLUSTER_FALL, SoundSource.HOSTILE, 1.6f, 0.6f);
+        if (t < BossStage.at(1.4) && t % 3 == 0) level.sendParticles(Fx.drop(0xF2A62C, 1f), getX(), getY() + 1.4, getZ(), 4, 0.5, 0.8, 0.5, 0);
+        if (t == BossStage.at(0.95)) level.playSound(null, blockPosition(), Reg.sfx("fx.shatter"), SoundSource.HOSTILE, 1.6f, 0.75f);
         if (t == BossStage.at(1.4)) { // упала
             Fx.send(level, Fx.Kind.SHATTER, position(), Vec3.ZERO, HONEY, 2f);
             level.playSound(null, blockPosition(), Reg.sfx("fx.slam"), SoundSource.HOSTILE, 0.8f, 1.1f);
@@ -308,7 +306,7 @@ public class HiveQueen extends Monster implements ArenaBoss, BossStage.Staged, B
         setNoGravity(!stunned() && !isDeadOrDying());
         if (!level().isClientSide || !isAlive() || arrival() == 2) return;
         if (random.nextInt(4) == 0) level().addParticle(Fx.mote(HONEY, 0.7f), getRandomX(0.6), getY(0.2 + random.nextDouble() * 0.5), getRandomZ(0.6), 0, -0.01, 0);
-        if (random.nextInt(shell() ? 5 : 14) == 0) level().addParticle(ParticleTypes.FALLING_HONEY, getRandomX(0.7), getY(0.3), getRandomZ(0.7), 0, 0, 0);
+        if (random.nextInt(shell() ? 5 : 14) == 0) level().addParticle(Fx.drop(0xF2A62C, 1f), getRandomX(0.7), getY(0.3), getRandomZ(0.7), 0, 0, 0);
     }
 
     /** Один тик боя. Удары, что уже начаты, идут в {@link #tick} и без ИИ. */
@@ -819,7 +817,7 @@ public class HiveQueen extends Monster implements ArenaBoss, BossStage.Staged, B
         if (!shell()) return;
         if (HiveCenserBlock.smoky(level, position())) {
             melt++;
-            if (melt % 3 == 0) level.sendParticles(ParticleTypes.FALLING_HONEY, getX(), getY() + 1.6, getZ(), 8, 0.8, 0.8, 0.8, 0);
+            if (melt % 3 == 0) level.sendParticles(Fx.drop(0xF2A62C, 1f), getX(), getY() + 1.6, getZ(), 8, 0.8, 0.8, 0.8, 0);
             if (melt % 10 == 1) level.playSound(null, blockPosition(), Reg.sfx("entity.hive_queen.melt"), SoundSource.HOSTILE, 1.4f, 0.8f + melt * 0.012f);
             if (melt >= HiveMath.SHELL_MELT) breakShell(level);
         } else if (melt > 0 && tickCount % 5 == 0) melt--;
@@ -849,7 +847,7 @@ public class HiveQueen extends Monster implements ArenaBoss, BossStage.Staged, B
                 amount *= HiveMath.SHELL_FACTOR;
                 if (level() instanceof ServerLevel level && source.getEntity() != null) {
                     level.sendParticles(Fx.spark(WAX, 1.2f), getX(), getY() + 1.7, getZ(), 8, 0.8, 0.8, 0.8, 0.06);
-                    level.playSound(null, blockPosition(), SoundEvents.HONEY_BLOCK_HIT, SoundSource.HOSTILE, 1.4f, 0.6f);
+                    level.playSound(null, blockPosition(), Reg.sfx("fx.goo_small"), SoundSource.HOSTILE, 1.4f, 1f);
                 }
             } else if (stunned()) amount *= HiveMath.STAGGER_FACTOR;
         }

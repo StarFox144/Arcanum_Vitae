@@ -6,7 +6,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -47,7 +46,7 @@ public class ChoirBellItem extends Item {
         }
         boolean home = Underside.is(level);
         UndersideKeyItem.open(server, inside, home ? null : ChoirCathedral.TARGET);
-        server.playSound(null, clicked, SoundEvents.BELL_BLOCK, SoundSource.PLAYERS, 1f, 1.18f);
+        server.playSound(null, clicked, arcanum.core.Reg.sfx("fx.chime"), SoundSource.PLAYERS, 1f, 1.18f);
         if (player != null) {
             player.displayClientMessage(Component.translatable(home ? "message.arcanum.choir_bell_home" : "message.arcanum.choir_bell_portal"), true);
             player.getCooldowns().addCooldown(this, Underside.PORTAL_TICKS);

@@ -2,8 +2,6 @@ package arcanum.mob;
 
 import arcanum.core.Fx;
 import arcanum.core.Reg;
-import net.minecraft.core.particles.ItemParticleOption;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
@@ -11,7 +9,6 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.ThrowableItemProjectile;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
@@ -48,7 +45,7 @@ public class MireSpit extends ThrowableItemProjectile {
     public void tick() {
         super.tick();
         if (level().isClientSide && tickCount % 2 == 0)
-            level().addParticle(new ItemParticleOption(ParticleTypes.ITEM, new ItemStack(Items.SLIME_BALL)), getX(), getY(), getZ(), 0, 0, 0);
+            level().addParticle(Fx.drop(0x8A9A46, 0.8f), getX(), getY(), getZ(), 0, 0, 0);
     }
 
     @Override

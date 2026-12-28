@@ -125,7 +125,7 @@ final class SpellFx {
         if (!thin) spawn(level, Reg.BOLT_FX.get(), lighter(c), at, dir, 0.6f);
         for (int i = 0; i < (thin ? 3 : 9); i++) {
             Vec3 p = at.add(dir.scale(r.nextDouble()));
-            level.addParticle(arcanum.core.Fx.spark(lighter(c), 1f), p.x, p.y, p.z, (r.nextDouble() - 0.5) * 0.4, (r.nextDouble() - 0.5) * 0.4,
+            level.addParticle(Fx.spark(lighter(c), 1f), p.x, p.y, p.z, (r.nextDouble() - 0.5) * 0.4, (r.nextDouble() - 0.5) * 0.4,
                     (r.nextDouble() - 0.5) * 0.4);
         }
         Vec3 end = at.add(dir);
@@ -136,7 +136,7 @@ final class SpellFx {
         FxParticles.flare(level, c, end.x, end.y, end.z, 1.8f);
         for (int i = 0; i < 12; i++) spawn(level, Reg.SPARK_FX.get(), i % 2 == 0 ? 0xFFFFFF : lighter(c), end, jitter(r, 0.3), 1.6f);
         for (int i = 0; i < 6; i++) {
-            level.addParticle(arcanum.core.Fx.spark(lighter(c), 1f), end.x, end.y, end.z, (r.nextDouble() - 0.5) * 0.8, r.nextDouble() * 0.5,
+            level.addParticle(Fx.spark(lighter(c), 1f), end.x, end.y, end.z, (r.nextDouble() - 0.5) * 0.8, r.nextDouble() * 0.5,
                     (r.nextDouble() - 0.5) * 0.8);
         }
         WorldFx.shake(end, 0.3f, 3, 12);
@@ -168,7 +168,7 @@ final class SpellFx {
         }
         for (int i = 0; i < 3; i++) level.addParticle(ParticleTypes.LAVA, at.x, at.y, at.z, 0, 0, 0);
         for (int i = 0; i < 5; i++) {
-            level.addParticle(ParticleTypes.LARGE_SMOKE, at.x + (r.nextDouble() - 0.5) * 0.6, at.y + r.nextDouble() * 0.4,
+            level.addParticle(Fx.puff(0x2E2A34, 0.9f), at.x + (r.nextDouble() - 0.5) * 0.6, at.y + r.nextDouble() * 0.4,
                     at.z + (r.nextDouble() - 0.5) * 0.6, 0, 0.03, 0);
         }
         FxParticles.flare(level, c, at.x, at.y, at.z, 1.1f + 0.5f * s);
@@ -235,7 +235,7 @@ final class SpellFx {
         for (int i = 0; i < 10; i++) {
             double a = r.nextDouble() * Mth.TWO_PI;
             // п. 4.126: Каменная кожа держит не холодом, а камнем — вместо снега крошка
-            level.addParticle(c == arcanum.brew.Brew.STONESKIN.color ? STONE_CRUMB : ParticleTypes.SNOWFLAKE, at.x + Math.cos(a) * rad,
+            level.addParticle(c == arcanum.brew.Brew.STONESKIN.color ? STONE_CRUMB : Fx.flake(0xDCF2FF, 1f), at.x + Math.cos(a) * rad,
                     at.y + r.nextDouble() * h, at.z + Math.sin(a) * rad, -Math.sin(a) * 0.03, 0.0, Math.cos(a) * 0.03);
         }
         for (int i = 0; i < 4; i++) {
@@ -295,7 +295,7 @@ final class SpellFx {
         }
         for (double k = 0.4; k < len - 5.5; k += 0.7) {
             Vec3 p = at.add(n.scale(k));
-            level.addParticle(ParticleTypes.CLOUD, p.x, p.y + 0.1 + r.nextDouble() * 0.2, p.z, n.x * 0.05, 0.01, n.z * 0.05);
+            level.addParticle(Fx.puff(0xEEF2F8, 0.7f), p.x, p.y + 0.1 + r.nextDouble() * 0.2, p.z, n.x * 0.05, 0.01, n.z * 0.05);
         }
         ring(level, at.add(0, 1, 0), n, c, 1.0);
         ring(level, at.add(dir).add(0, 1, 0), n, lighter(c), 0.8);
@@ -308,14 +308,18 @@ final class SpellFx {
         }
     }
 
+    /** Огонёк слетается с off к точке to — вместо частиц портала (п. 4.155). */
+    private static void pull(ClientLevel level, Vec3 to, Vec3 off, int c) {
+        spawn(level, Reg.SPARK_FX.get(), lighter(c), to.add(off), off.scale(-0.15), 1f);
+    }
+
     static void teleport(ClientLevel level, Vec3 at, int c, RandomSource r) {
         // п. 4.74: частицы портала стягиваются к телу, обратный портал поднимается столбом, вспышка
         for (int i = 0; i < 30; i++) {
-            level.addParticle(ParticleTypes.PORTAL, at.x, at.y + 1.0, at.z, (r.nextDouble() - 0.5) * 2.4, (r.nextDouble() - 0.5) * 2.0,
-                    (r.nextDouble() - 0.5) * 2.4);
+            pull(level, at.add(0, 1, 0), new Vec3((r.nextDouble() - 0.5) * 2.4, (r.nextDouble() - 0.5) * 2.0, (r.nextDouble() - 0.5) * 2.4), c);
         }
         for (int i = 0; i < 18; i++) {
-            level.addParticle(ParticleTypes.REVERSE_PORTAL, at.x + (r.nextDouble() - 0.5) * 0.7, at.y + r.nextDouble() * 2, at.z + (r.nextDouble() - 0.5) * 0.7,
+            level.addParticle(Fx.mote(0xB478FF, 1f), at.x + (r.nextDouble() - 0.5) * 0.7, at.y + r.nextDouble() * 2, at.z + (r.nextDouble() - 0.5) * 0.7,
                     0, 0.06, 0);
         }
         FxParticles.flare(level, c, at.x, at.y + 1.0, at.z, 1.8f);
@@ -335,8 +339,8 @@ final class SpellFx {
     static void block(ClientLevel level, Vec3 at, Vec3 face, int c, RandomSource r) {
         Vec3 n = unit(face, new Vec3(0, 1, 0));
         for (int i = 0; i < 8; i++) { // п. 4.74: знаки чар слетаются к блоку, как к столу зачарования
-            level.addParticle(ParticleTypes.ENCHANT, at.x, at.y, at.z, n.x * 1.2 + (r.nextDouble() - 0.5) * 1.4,
-                    n.y * 1.2 + (r.nextDouble() - 0.5) * 1.4, n.z * 1.2 + (r.nextDouble() - 0.5) * 1.4);
+            Vec3 off = n.scale(1.2).add(jitter(r, 0.7));
+            level.addParticle(Fx.glyph(lighter(c), 0.7f), at.x + off.x, at.y + off.y, at.z + off.z, -off.x * 0.09, -off.y * 0.09, -off.z * 0.09);
         }
         ring(level, at.add(n.scale(0.52)), n, c, 0.6);
         for (int i = 0; i < 12; i++) {
@@ -399,9 +403,9 @@ final class SpellFx {
         // п. 4.74: частицы портала стягиваются с края к ядру, у ядра — клубы тьмы
         for (int i = 0; i < 8; i++) {
             double a = r.nextDouble() * Mth.TWO_PI;
-            level.addParticle(ParticleTypes.PORTAL, at.x, at.y, at.z, Math.cos(a) * edge, (r.nextDouble() - 0.5) * 1.6, Math.sin(a) * edge);
+            pull(level, at, new Vec3(Math.cos(a) * edge, (r.nextDouble() - 0.5) * 1.6, Math.sin(a) * edge), c);
         }
-        if (r.nextBoolean()) level.addParticle(ParticleTypes.SQUID_INK, at.x, at.y, at.z, (r.nextDouble() - 0.5) * 0.05, 0.0, (r.nextDouble() - 0.5) * 0.05);
+        if (r.nextBoolean()) level.addParticle(Fx.puff(0x120A1C, 0.6f), at.x, at.y, at.z, (r.nextDouble() - 0.5) * 0.05, 0.0, (r.nextDouble() - 0.5) * 0.05);
         spawn(level, Reg.SPARK_FX.get(), 0x120818, at, Vec3.ZERO, 2.4f);
         spawn(level, Reg.SPARK_FX.get(), lighter(c), at.add(jitter(r, 0.15)), Vec3.ZERO, 1.6f);
         if (r.nextFloat() < 0.5f) {
@@ -433,7 +437,7 @@ final class SpellFx {
             double a = r.nextDouble() * Mth.TWO_PI, d = Math.sqrt(r.nextDouble()) * s;
             Vec3 p = at.add(Math.cos(a) * d, 0.05, Math.sin(a) * d);
             spawn(level, Reg.GLOW_FX.get(), i % 3 == 0 ? lighter(c) : c, p, new Vec3(0, 0.02 + r.nextDouble() * 0.03, 0));
-            if (i % 2 == 0) level.addParticle(ParticleTypes.ITEM_SLIME, p.x, p.y, p.z, 0, 0.15, 0);
+            if (i % 2 == 0) level.addParticle(goo(c), p.x, p.y, p.z, 0, 0.15, 0);
         }
     }
 
@@ -442,12 +446,9 @@ final class SpellFx {
         return c == arcanum.boss.HiveQueen.WAX || c == arcanum.boss.HiveQueen.HONEY ? 0xE8CE94 : stone;
     }
 
-    private static final net.minecraft.core.particles.ParticleOptions HONEY_CRUMB = new net.minecraft.core.particles.ItemParticleOption(ParticleTypes.ITEM,
-            new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.HONEYCOMB));
-
-    /** Брызги всплеска: у мёда — янтарные крошки, у студня — слизь. */
+    /** Брызги всплеска (п. 4.155): капли цвета самого студня; у мёда — янтарные. */
     static net.minecraft.core.particles.ParticleOptions goo(int c) {
-        return dust(c, 0) != 0 ? HONEY_CRUMB : ParticleTypes.ITEM_SLIME;
+        return Fx.drop(dust(c, 0) != 0 ? 0xF2A62C : c, 1.1f);
     }
 
     /** п. 4.88: всплеск студня — капли врассыпную, блёстки трёх цветов (опал), вспышка и кольцо. */
@@ -495,10 +496,10 @@ final class SpellFx {
             double a = spin + Mth.TWO_PI * i / 10;
             Vec3 rim = new Vec3(Math.cos(a) * s, 0.12, Math.sin(a) * s);
             MagicLight.glow(level, i % 2 == 0 ? lighter(c) : c, at.x + rim.x, at.y + rim.y, at.z + rim.z, -Math.sin(a) * 0.05, 0.02, Math.cos(a) * 0.05, 1.1f);
-            level.addParticle(ParticleTypes.PORTAL, at.x + rim.x, at.y + 0.3, at.z + rim.z, -rim.x * 0.9, 0.1, -rim.z * 0.9);
+            pull(level, at.add(0, 0.3, 0), rim, c);
         }
         for (int i = 0; i < 4; i++) {
-            level.addParticle(ParticleTypes.REVERSE_PORTAL, at.x + (r.nextDouble() - 0.5) * s, at.y + 0.1, at.z + (r.nextDouble() - 0.5) * s,
+            level.addParticle(Fx.mote(0xB478FF, 1f), at.x + (r.nextDouble() - 0.5) * s, at.y + 0.1, at.z + (r.nextDouble() - 0.5) * s,
                     0, 0.08 + r.nextDouble() * 0.06, 0);
         }
     }
@@ -568,7 +569,7 @@ final class SpellFx {
             double a = Mth.TWO_PI * i / 8 + r.nextDouble() * 0.4;
             Vec3 out = new Vec3(Math.cos(a), 0, Math.sin(a));
             spawn(level, Reg.PUFF_FX.get(), jelly ? 0xBFE8A0 : dust(c, 0x6A3A8A), at.add(out.scale(0.5)).add(0, 0.1, 0), out.scale(0.08).add(0, 0.02, 0), 0.9f);
-            if (!jelly) level.addParticle(dust(c, 0) != 0 ? ParticleTypes.FALLING_HONEY : ParticleTypes.FALLING_OBSIDIAN_TEAR, at.x + out.x * 1.2, at.y + s * 0.8, at.z + out.z * 1.2, 0, 0, 0);
+            if (!jelly) level.addParticle(goo(c), at.x + out.x * 1.2, at.y + s * 0.8, at.z + out.z * 1.2, 0, 0, 0);
         }
         WorldFx.shake(at, 0.18f, 3, 9);
     }
@@ -652,7 +653,7 @@ final class SpellFx {
             spawn(level, Reg.PUFF_FX.get(), 0x1E2A36, at.add(out.scale(0.6)).add(0, 0.1, 0), out.scale(0.12).add(0, 0.015, 0), 1.1f);
             spawn(level, Reg.SPARK_FX.get(), i % 2 == 0 ? c : 0xFFFFFF, at.add(out.scale(0.4)).add(0, 0.2, 0), out.scale(0.25).add(0, 0.08, 0), 1f);
         }
-        level.addParticle(ParticleTypes.SONIC_BOOM, at.x, at.y + 1.0, at.z, 0, 0, 0);
+        FxParticles.flare(level, c, at.x, at.y + 1, at.z, 1.4f);
         WorldFx.shake(at, 0.3f, 4, 12);
     }
 
@@ -686,7 +687,7 @@ final class SpellFx {
             double rad = -s;
             for (int i = 0; i < 40; i++) {
                 double a = r.nextDouble() * Mth.TWO_PI, v = 0.1 + r.nextDouble() * 0.2;
-                level.addParticle(ParticleTypes.CHERRY_LEAVES, at.x + Math.cos(a) * rad * 0.5, at.y + 0.3, at.z + Math.sin(a) * rad * 0.5,
+                level.addParticle(Fx.petal(0xFF9CC4, 1f), at.x + Math.cos(a) * rad * 0.5, at.y + 0.3, at.z + Math.sin(a) * rad * 0.5,
                         Math.cos(a) * v, 0.15 + r.nextDouble() * 0.2, Math.sin(a) * v);
                 if (i % 3 == 0) spawn(level, Reg.SPARK_FX.get(), i % 2 == 0 ? c : 0xFFFFFF, at.add(0, 0.2, 0),
                         new Vec3(Math.cos(a) * v * 2, 0.1, Math.sin(a) * v * 2), 1f);
@@ -698,7 +699,7 @@ final class SpellFx {
         spawn(level, Reg.RING_FX.get(), lighter(c), at.add(0, 0.07, 0), new Vec3(s * 0.5, 0, 0));
         for (int i = 0; i < 5; i++) {
             double a = r.nextDouble() * Mth.TWO_PI, d = Math.sqrt(r.nextDouble()) * s;
-            level.addParticle(ParticleTypes.CHERRY_LEAVES, at.x + Math.cos(a) * d, at.y + 1.6 + r.nextDouble(), at.z + Math.sin(a) * d, 0, 0, 0);
+            level.addParticle(Fx.petal(0xFF9CC4, 1f), at.x + Math.cos(a) * d, at.y + 1.6 + r.nextDouble(), at.z + Math.sin(a) * d, 0, 0, 0);
             MagicLight.glow(level, i % 2 == 0 ? 0xFFFFFF : c, at.x + Math.cos(a) * d * 0.8, at.y + 0.1, at.z + Math.sin(a) * d * 0.8,
                     0, 0.04 + r.nextDouble() * 0.03, 0, 1f);
         }
@@ -795,7 +796,6 @@ final class SpellFx {
             spawn(level, Reg.GLOW_FX.get(), i % 2 == 0 ? 0xFFFFFF : c, at.add((r.nextDouble() - 0.5) * 1.2, y, (r.nextDouble() - 0.5) * 1.2),
                     new Vec3(0, -0.6, 0), 1.6f);
         }
-        level.addParticle(ParticleTypes.SONIC_BOOM, at.x, at.y + 1, at.z, 0, 0, 0);
         FxParticles.flare(level, c, at.x, at.y + 1, at.z, 1.8f);
         WorldFx.shake(at, 0.9f, rad + 2, rad + 20);
     }
@@ -804,12 +804,11 @@ final class SpellFx {
     static void lament(ClientLevel level, Vec3 at, Vec3 dir, int c, RandomSource r) {
         Vec3 in = dir.lengthSqr() > 1e-4 ? dir.normalize() : new Vec3(0, 0, 0);
         var glass = level.getBlockState(net.minecraft.core.BlockPos.containing(at.subtract(in.scale(0.7))));
-        if (glass.isAir()) glass = net.minecraft.world.level.block.Blocks.GLASS.defaultBlockState();
-        var shards = new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK, glass);
+        int tint = glass.isAir() ? 0xE8F4FF : lighter(c);
         for (int i = 0; i < 40; i++) {
             Vec3 p = at.add(0, (r.nextDouble() - 0.5) * 3, (r.nextDouble() - 0.5) * 2.4);
             Vec3 v = in.scale(0.2 + r.nextDouble() * 0.3).add(jitter(r, 0.12));
-            level.addParticle(shards, p.x, p.y, p.z, v.x, v.y + 0.1, v.z);
+            level.addParticle(Fx.shard(i % 3 == 0 ? 0xFFFFFF : i % 3 == 1 ? tint : c, 1.2f), p.x, p.y, p.z, v.x, v.y + 0.1, v.z);
             if (i % 2 == 0) spawn(level, Reg.GLOW_FX.get(), i % 4 == 0 ? 0xFFFFFF : c, p, v.scale(0.6), 1.3f);
         }
         MagicLight.glow(level, lighter(c), at.x, at.y, at.z, 0, 0, 0, 3f);
@@ -914,11 +913,11 @@ final class SpellFx {
                     -Math.sin(a) * 0.03, 0.05 + r.nextDouble() * 0.04, Math.cos(a) * 0.03, 1.1f);
         }
         for (int i = 0; i < 14 + 4 * s; i++) {
-            level.addParticle(ParticleTypes.CHERRY_LEAVES, at.x + (r.nextDouble() - 0.5) * s * 2, at.y + 1.2 + r.nextDouble() * 1.2,
+            level.addParticle(Fx.petal(0xFF9CC4, 1f), at.x + (r.nextDouble() - 0.5) * s * 2, at.y + 1.2 + r.nextDouble() * 1.2,
                     at.z + (r.nextDouble() - 0.5) * s * 2, 0, 0, 0);
         }
         for (int i = 0; i < 10 + 4 * s; i++) {
-            level.addParticle(ParticleTypes.HAPPY_VILLAGER, at.x + (r.nextDouble() - 0.5) * s * 2, at.y + 0.2 + r.nextDouble() * 0.8,
+            level.addParticle(Fx.petal(i % 2 == 0 ? 0xA8E070 : 0x74C45A, 0.9f), at.x + (r.nextDouble() - 0.5) * s * 2, at.y + 0.2 + r.nextDouble() * 0.8,
                     at.z + (r.nextDouble() - 0.5) * s * 2, 0, 0.02, 0);
         }
         for (int i = 0; i < 6; i++) {

@@ -11,7 +11,6 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.InteractionResult;
@@ -132,7 +131,7 @@ public class TelescopeBlock extends MovingBlock {
         player.displayClientMessage(Component.translatable("message.arcanum.telescope.found",
                 Component.translatable("warp.arcanum.compass." + WarpMath.compass(dx, dz)), (int) Math.round(Math.sqrt(dx * dx + dz * dz) / 10) * 10)
                 .withStyle(ChatFormatting.AQUA), false);
-        level.playSound(null, pos, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 1f, 0.8f);
+        level.playSound(null, pos, arcanum.core.Reg.sfx("fx.chime"), SoundSource.BLOCKS, 1f, 0.8f);
         return found;
     }
 }

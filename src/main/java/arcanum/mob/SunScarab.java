@@ -5,7 +5,6 @@ import arcanum.core.Fx;
 import arcanum.core.Reg;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ColorParticleOption;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -212,7 +211,7 @@ public class SunScarab extends WildAnimal implements BossAnims.Posed {
         if (level() instanceof ServerLevel server) {
             Fx.send(server, Fx.Kind.BURST, eye, SUN, 1.6f);
             Fx.send(server, Fx.Kind.BLOOM, position().add(0, 0.1, 0), SUN, 1.2f);
-            server.sendParticles(ParticleTypes.FLASH, eye.x, eye.y, eye.z, 1, 0, 0, 0, 0);
+            Fx.send(server, Fx.Kind.CRAFT, eye, SUN, 1.4f);
             server.sendParticles(ColorParticleOption.create(Reg.SPARK_FX.get(), 0xE0 << 24 | SUN), eye.x, eye.y, eye.z, 40, 0.6, 0.4, 0.6, 0.3);
         }
         playVoice("flare", 1.6f);

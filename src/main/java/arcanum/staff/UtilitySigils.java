@@ -88,7 +88,7 @@ public final class UtilitySigils {
         Fx.sigil(level, StaffParts.Sigil.GROWTH, SigilArt.ACT, Vec3.atBottomCenterOf(center.above()), Vec3.ZERO, r);
         if (!mods.contains(SigilMod.SILENCE)) {
             level.playSound(null, center, SoundEvents.BONE_MEAL_USE, SoundSource.PLAYERS, 1f, 0.9f);
-            level.playSound(null, center, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1f, 1.16f);
+            level.playSound(null, center, Reg.sfx("fx.chime"), SoundSource.PLAYERS, 1f, 1.16f);
         }
         return 1;
     }
@@ -120,8 +120,7 @@ public final class UtilitySigils {
         player.displayClientMessage(ores.isEmpty() ? Component.translatable("message.arcanum.ore_sense_none")
                 : Component.translatable("message.arcanum.ore_sense_found", ores.size()), true);
         if (!mods.contains(SigilMod.SILENCE)) {
-            level.playSound(null, at, SoundEvents.BELL_RESONATE, SoundSource.PLAYERS, 0.9f, 1.18f);
-            level.playSound(null, at, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1f, 0.8f);
+            level.playSound(null, at, Reg.sfx("fx.chime"), SoundSource.PLAYERS, 1f, 0.8f);
         }
         return 1;
     }
@@ -290,7 +289,7 @@ public final class UtilitySigils {
                 EtherBridgeBlock.schedule(level, p, life);
                 Fx.sigil(level, StaffParts.Sigil.ETHER_BRIDGE, SigilArt.ACT, Vec3.atCenterOf(p), Vec3.ZERO, 1f);
                 if (!silent && next % 2 == 0) {
-                    level.playSound(null, p, SoundEvents.AMETHYST_BLOCK_PLACE, SoundSource.BLOCKS, 0.6f, 0.9f + Mth.clamp(next * 0.04f, 0f, 0.9f));
+                    level.playSound(null, p, Reg.sfx("fx.chime"), SoundSource.BLOCKS, 0.6f, 0.9f + Mth.clamp(next * 0.04f, 0f, 0.9f));
                 }
             }
             return next < cells.size();

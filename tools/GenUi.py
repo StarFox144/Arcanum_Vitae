@@ -1178,8 +1178,129 @@ def particles():
     save(Image.fromarray(img, "RGBA"), "fx/rune_circle")
 
 
+def matter_particles():
+    """Частицы вещества (п. 4.155) вместо ванильных: капля с лужицей, пузырь, лепесток, сердце, льдинка, осколок. Серые, цвет — из игры."""
+    # капля студня или мёда: в полёте — тугой шарик с бликом (штрихом его тянет код), на полу — растекается и тает
+    fr = []
+    for r in (4.6, 4.2):
+        cv = Cv(16, 16, 1)
+        q = np.hypot(cv.X - 8, cv.Y - 8)
+        cv.relief(q - r, (0x464646, 0x808080, 0xB2B2B2, 0xD6D6D6, 0xF6F6F6), bevel=r * 0.95, lo=0.25, hi=1.0, flat=0.6, spec=1.0, steps=0, gloss=22, alpha=0.94)
+        glint = np.hypot((cv.X - 6.5) / 1.25, (cv.Y - 6.2) / 0.95)
+        cv.put(0xFFFFFF, cv.soft(glint - 1, 0.35) * 0.95)
+        fr.append(cv)
+    blots = ((0, 0, 4.4), (-3.2, 1.2, 2.6), (3.0, -0.4, 2.9), (1.4, 2.6, 2.3), (-0.8, -2.4, 2.4), (5.2, 3.4, 0.75), (-5.0, -3.0, 0.7))
+    for i, (g, a) in enumerate(((0.7, 0.94), (0.94, 0.9), (1.06, 0.78))):
+        cv = Cv(16, 16, 1)
+        f = np.zeros(cv.X.shape)
+        for bx, by, r in blots:  # лужица сливается из капель мягко, без острых стыков
+            f = f + np.exp(-(((cv.X - 8 - bx * g) ** 2 + (cv.Y - 8 - by * g) ** 2) / (r * r * 0.8)))
+        d = (0.62 - f) * 3.4
+        cv.relief(d, (0x5C5C5C, 0x8C8C8C, 0xB8B8B8, 0xD8D8D8, 0xF6F6F6), bevel=1.6, lo=0.3, hi=1.0, flat=0.6, spec=0.8, steps=0, alpha=a)
+        fr.append(cv)
+    particle("drop", fr, 14)
+
+    # пузырь: тонкая плёнка с двумя бликами; последние три кадра — лопнул, разлетелись брызги
+    fr = []
+    for r in (5.4, 5.9):
+        cv = Cv(16, 16, 1)
+        X, Y = cv.X, cv.Y
+        q = np.hypot(X - 8, Y - 8)
+        side = 0.5 + 0.5 * np.clip((16 - X - Y) / 9, -1, 1)
+        cv.put(gray(0.95 + 0 * q), np.clip(q / r, 0, 1) ** 3 * (q < r) * 0.3)
+        cv.put(gray(0.72 + 0.28 * side), cv.soft(np.abs(q - r) - 0.42, 0.4) * (0.6 + 0.4 * side))
+        bow = np.maximum(np.abs(q - r * 0.68) - 0.5, np.hypot(X - 4.7, Y - 4.7) - 2.3)
+        cv.put(0xFFFFFF, cv.soft(bow, 0.35))
+        cv.put(0xFFFFFF, cv.soft(np.hypot(X - 10.8, Y - 10.9) - 0.75, 0.4) * 0.6)
+        fr.append(cv)
+    for i, (ro, r, a) in enumerate(((6.0, 1.05, 1.0), (6.7, 0.8, 0.8), (7.1, 0.55, 0.5))):
+        cv = Cv(16, 16, 1)
+        d = np.full(cv.X.shape, 1e9)
+        for j in range(7):
+            t = 2 * math.pi * (j + 0.2 * math.sin(j * 5)) / 7 + 0.3
+            k = ro * (0.86 + 0.14 * math.sin(j * 3.1))
+            d = np.minimum(d, circle(cv.X, cv.Y, 8 + k * math.cos(t), 8 + k * math.sin(t), r * (0.75 + 0.4 * ((j * 3) % 4) / 3)))
+        cv.fill(d, 0xFFFFFF, a, 0.4)
+        fr.append(cv)
+    particle("bubble", fr, 14)
+
+    # лепестки и листочки: четыре изгиба одной дольки, жилка светлее, край в тени
+    fr = []
+    for bend, w, turn_ in ((0.0, 3.5, -35), (0.5, 3.1, 20), (-0.5, 2.9, 70), (0.4, 2.2, 115)):
+        cv = Cv(16, 16, 1)
+        u, v = turn(cv.X, cv.Y, 8, 8, turn_)
+        u, v = u - 8, v - 8
+        v = v - bend * (u * u / 14 - 0.8)
+        L = 5.6
+        half = w * np.sqrt(np.clip(1 - (u / L) ** 2, 0, 1)) * (0.82 + 0.3 * u / L)
+        d = np.where(np.abs(u) < L, np.abs(v) - half, np.hypot(np.abs(u) - L, v))
+        notch = np.hypot(u - L * 0.98, v) - 0.95  # выемка на конце — лепесток, а не капля
+        d = np.maximum(d, -notch)
+        lum = 0.74 + 0.2 * np.clip(-v / 3, -1, 1) + 0.16 * np.exp(-(v / 0.45) ** 2) * (u < 3.4) - 0.16 * np.exp(-np.clip(-d, 0, 9) / 0.7)
+        cv.put(gray(np.clip(lum, 0, 1)), cv.soft(d, 0.3))
+        fr.append(cv)
+    particle("petal", fr, 10)
+
+    # сердце: пухлая карамель с бликом; второй кадр чуть шире — бьётся
+    fr = []
+    for g in (1.0, 1.08):
+        cv = Cv(16, 16, 1)
+        x, y = np.abs(cv.X - 8) / (9.2 * g), (13.6 * 1.0 + (g - 1) * 5 - cv.Y) / (9.2 * g)
+        a = np.hypot(x - 0.25, y - 0.75) - 0.35355
+        t = 0.5 * np.maximum(x + y, 0)
+        low = np.minimum(np.hypot(x, y - 1), np.hypot(x - t, y - t)) * np.sign(x - y)
+        d = np.where(x + y > 1, a, low) * 9.2 * g
+        cv.relief(d, (0x606060, 0x969696, 0xC4C4C4, 0xE2E2E2, 0xFAFAFA), bevel=3.0, lo=0.25, hi=1.0, flat=0.6, spec=0.9, steps=0, gloss=20)
+        cv.put(0xFFFFFF, cv.soft(np.hypot((cv.X - 5.4) / 1.3, (cv.Y - 5.4) / 0.95) - 1, 0.4) * 0.9)
+        fr.append(cv)
+    particle("heart", fr, 14)
+
+    # льдинки: шестигранная пластинка с лепестками-гранями, осколок-ромб и мелкая крупа
+    fr = []
+    for kind in range(4):
+        cv = Cv(16, 16, 1)
+        X, Y = cv.X - 8, cv.Y - 8
+        q, a = np.hypot(X, Y), np.arctan2(Y, X)
+        halo = np.exp(-(q / 4.6) ** 2) * 0.34
+        if kind < 2:
+            s = math.pi / 3
+            f = np.abs((a + kind * 0.26 + s / 2) % s - s / 2)
+            R = (4.9, 3.9)[kind] * (1 - 0.2 * np.clip(f / (s / 2), 0, 1))  # пластинка, а не звезда: лучи читались крестом
+            d = q - R
+            lum = 0.78 + 0.22 * np.cos(np.round((a + kind * 0.26) / s) * s + 2.2) * (q > 1.6)
+        else:
+            u, v = turn(cv.X, cv.Y, 8, 8, (24, -38)[kind - 2])
+            u, v = u - 8, v - 8
+            d = np.abs(u) * (1.0, 0.95)[kind - 2] + np.abs(v) * (0.42, 0.9)[kind - 2] - (2.1, 2.5)[kind - 2]
+            lum = np.where(u + 0.25 * v < 0, 1.0, 0.72)
+        cv.put(0xFFFFFF, halo)
+        cv.put(gray(np.clip(lum, 0, 1)), cv.soft(d, 0.3) * 0.96)
+        fr.append(cv)
+    particle("flake", fr, 12)
+
+    # осколки стекла и кристалла: неровные треугольники и клинья с двумя гранями и светлым ребром
+    fr = []
+    for pts, mid in ((((3, 11.6), (7.4, 2.4), (12.6, 9.4)), (8.2, 8.2)), (((2.6, 6.0), (11.8, 3.6), (9.0, 12.6), (5.2, 11.2)), (7.6, 7.6)),
+                     (((6.2, 1.8), (9.8, 5.2), (8.6, 14.0)), (8.0, 6.4)), (((3.4, 8.8), (9.0, 4.0), (12.4, 6.2), (7.6, 11.4)), (8.4, 7.2))):
+        cv = Cv(16, 16, 1)
+        for j, (x0, y0) in enumerate(pts):
+            x1, y1 = pts[(j + 1) % len(pts)]
+            tri = ((x0, y0), (x1, y1), mid)
+            d = np.full(cv.X.shape, -1e9)
+            area = sum(tri[k][0] * tri[(k + 1) % 3][1] - tri[(k + 1) % 3][0] * tri[k][1] for k in range(3))
+            for k in range(3):
+                (ax, ay), (bx, by) = tri[k], tri[(k + 1) % 3]
+                L = math.hypot(bx - ax, by - ay)
+                d = np.maximum(d, -math.copysign(1, area) * ((bx - ax) * (cv.Y - ay) - (by - ay) * (cv.X - ax)) / L)
+            nx, ny = (y1 - y0), -(x1 - x0)
+            n = math.copysign(1, area) * (nx * -0.52 + ny * -0.62) / math.hypot(nx, ny)
+            cv.put(gray(np.clip(0.72 + 0.3 * n + 0 * d, 0, 1)), cv.soft(d - 0.08, 0.2) * 0.9)
+        fr.append(cv)
+    particle("shard", fr, 10)
+
+
 PARTS = {"paper": paper, "slots": slots, "nodes": nodes, "buttons": buttons, "ribbon": ribbon, "dividers": dividers, "arrow": arrow,
-         "sketches": sketches, "hexes": hexes, "book": book, "bestiary": bestiary, "accessories": accessory_icons, "hud": hud, "particles": particles}
+         "sketches": sketches, "hexes": hexes, "book": book, "bestiary": bestiary, "accessories": accessory_icons, "hud": hud, "particles": particles, "matter": matter_particles}
 
 
 FAMILIARS = {  # поза, секунда, поворот, наклон камеры, высота кадра, низ, середина по ширине, спрятать

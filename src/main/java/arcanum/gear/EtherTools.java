@@ -118,7 +118,7 @@ public final class EtherTools {
                 return InteractionResultHolder.fail(stack);
             }
             player.getCooldowns().addCooldown(this, REVEAL_COOLDOWN);
-            level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1f, 1.2f);
+            level.playSound(null, player.blockPosition(), Reg.sfx("fx.chime"), SoundSource.PLAYERS, 1f, 1.2f);
             if (player instanceof ServerPlayer sp) {
                 Net.send(sp, new Net.OreReveal(player.blockPosition(), REVEAL_RADIUS, REVEAL_TICKS));
             }

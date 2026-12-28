@@ -204,6 +204,41 @@ public final class Fx {
         return own(Reg.PUFF_FX.get(), rgb, size);
     }
 
+    /** Капля студня, мёда или ила (п. 4.155): летит по дуге, на полу растекается лужицей. С нулевой скоростью у пола — сразу лужица. */
+    public static net.minecraft.core.particles.ColorParticleOption drop(int rgb, float size) {
+        return own(Reg.DROP_FX.get(), rgb, size);
+    }
+
+    /** Пузырь (п. 4.155): всплывает и лопается. */
+    public static net.minecraft.core.particles.ColorParticleOption bubble(int rgb, float size) {
+        return own(Reg.BUBBLE_FX.get(), rgb, size);
+    }
+
+    /** Лепесток или листок (п. 4.155): кружит и планирует. */
+    public static net.minecraft.core.particles.ColorParticleOption petal(int rgb, float size) {
+        return own(Reg.PETAL_FX.get(), rgb, size);
+    }
+
+    /** Сердечко (п. 4.155). */
+    public static net.minecraft.core.particles.ColorParticleOption heart(int rgb, float size) {
+        return own(Reg.HEART_FX.get(), rgb, size);
+    }
+
+    /** Льдинка, хлопок пепла или крупинка соли (п. 4.155). */
+    public static net.minecraft.core.particles.ColorParticleOption flake(int rgb, float size) {
+        return own(Reg.FLAKE_FX.get(), rgb, size);
+    }
+
+    /** Осколок стекла, воска или кристалла (п. 4.155): кувыркается и отскакивает. */
+    public static net.minecraft.core.particles.ColorParticleOption shard(int rgb, float size) {
+        return own(Reg.SHARD_FX.get(), rgb, size);
+    }
+
+    /** Знак (п. 4.155): проявляется, всплывает и тает — вместо букв стола чар. */
+    public static net.minecraft.core.particles.ColorParticleOption glyph(int rgb, float size) {
+        return own(Reg.GLYPH_FX.get(), rgb, size);
+    }
+
     private static net.minecraft.core.particles.ColorParticleOption own(
             net.minecraft.core.particles.ParticleType<net.minecraft.core.particles.ColorParticleOption> type, int rgb, float size) {
         int a = Math.max(13, Math.min(255, Math.round(size * 128f)));

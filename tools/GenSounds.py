@@ -1441,6 +1441,41 @@ def s_fx_chain(rng):
     return finish(mix((chain_rattle(0.5, rng, 11), 0, 0.5), (metal(rng.uniform(300, 380), 0.5, rng, 0.18), 0.4, 0.35), (thud(0.14, 190, 80), 0.4, 0.5)), 0.62, 0.15, room=0.6)
 
 
+@sfx("fx.goo", 3)
+def s_goo(rng):
+    """Большая масса студня (п. 4.155): низкое чавканье, долгий хлюп и пузыри, что лопаются следом."""
+    f = rng.uniform(70, 88)
+    return finish(mix((thud(0.34, f * 1.9, f), 0, 0.8), (squelch(0.42, rng, 130, 900, 1.0) * curve(int(0.42 * SR), [(0, 0), (0.12, 1), (0.5, 0.6), (1, 0)]), 0, 0.75),
+                      (squelch(0.26, rng, 180, 1100, 0.6) * curve(int(0.26 * SR), [(0, 0), (0.4, 1), (1, 0)]), 0.2, 0.4),
+                      (bubbles(0.55, rng, 7, 150, 420, (0.05, 0.12), (0.3, 0.8)), 0.12, 0.4)), 0.78, 0.14, room=0.7)
+
+
+@sfx("fx.goo_small", 3)
+def s_goo_small(rng):
+    """Капля студня: короткий мокрый шлепок и один-два пузырька."""
+    return finish(mix((thud(0.11, rng.uniform(210, 260), 95), 0, 0.6), (squelch(0.16, rng, 220, 1300, 0.7) * curve(int(0.16 * SR), [(0, 0), (0.15, 1), (1, 0)]), 0, 0.7),
+                      (bubbles(0.2, rng, 2, 260, 560, (0.04, 0.08), (0.3, 0.7)), 0.05, 0.45)), 0.6, 0.1, room=0.4)
+
+
+@sfx("fx.chime", 3)
+def s_fx_chime(rng):
+    """Кристалл отозвался: мягкий низкий звон двух тонов, без иглы аметиста."""
+    m = 64 + int(rng.integers(0, 3)) * 2
+    return finish(mix((glass(midi(m), 1.5, rng, 0.55, 0.4), 0, 0.6), (glass(midi(m + 7), 1.3, rng, 0.4, 0.3), 0.05, 0.3),
+                      (breath_noise(0.5, rng, 500, 1800, [(0, 0), (0.2, 1), (1, 0)]), 0, 0.05)), 0.6, 0.28, room=1.1)
+
+
+@sfx("fx.toll", 2)
+def s_toll(rng):
+    """Большой колокол: низкий удар, медные призвуки с биением и долгий гул."""
+    f = rng.uniform(146, 156)
+    t = tl(3.4)
+    hum = sum(a * np.sin(2 * np.pi * f * r * d * t + rng.random() * 6) * np.exp(-t / s)
+              for r, a, s in ((0.5, 0.5, 1.5), (1.0, 1.0, 1.1), (1.19, 0.5, 0.8), (1.5, 0.45, 0.8), (2.0, 0.8, 0.8), (2.74, 0.45, 0.5), (4.1, 0.24, 0.28))
+              for d in (1.0, 1.003))
+    return finish(mix((normalize(hum, 1), 0, 0.8), (thud(0.2, 170, 70), 0, 0.5), (breath_noise(0.09, rng, 400, 1600, [(0, 0), (0.1, 1), (1, 0)]), 0, 0.25)), 0.82, 0.3, seed=5, room=1.8)
+
+
 @sfx("fx.wail", 2)
 def s_wail(rng):
     """Вой Хора: несколько голосов сползают на полтона вниз — тревожно, но без визга."""
@@ -5054,6 +5089,10 @@ SUBTITLES = {
     "fx.clang": ("Гудит металл", "Metal resounds"),
     "fx.chain": ("Гремит цепь", "A chain rattles"),
     "fx.wail": ("Воет Хор", "The Choir wails"),
+    "fx.goo": ("Чавкает студень", "Jelly squelches"),
+    "fx.goo_small": ("Шлёпает капля студня", "A blob of jelly splats"),
+    "fx.chime": ("Отзывается кристалл", "A crystal answers"),
+    "fx.toll": ("Бьёт большой колокол", "A great bell tolls"),
     "fx.rush": ("Срывается порыв ветра", "A gust breaks loose"),
     "weapon.swing": None,
     "weapon.swing_heavy": None,

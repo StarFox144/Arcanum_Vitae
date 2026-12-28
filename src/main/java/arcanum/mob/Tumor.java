@@ -8,7 +8,6 @@ import arcanum.core.Reg;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -207,7 +206,7 @@ public class Tumor extends Monster implements GeoEntity, arcanum.boss.BossAnims.
             if (CorruptedMobs.spawn(server, Reg.CREEPING_SLIME.get(), at, 1) instanceof CreepingSlime s) {
                 arcanum.boss.BossAnims.play(this, "spawn"); // масса вздувается и выталкивает слизь
                 server.sendParticles(arcanum.core.Reg.CORRUPTION_PARTICLE.get(), getX(), getY() + 1, getZ(), 12, 0.4, 0.4, 0.4, 0.05);
-                playSound(SoundEvents.SLIME_SQUISH, 1f, 0.5f);
+                playSound(Reg.sfx("fx.goo"), 1f, 0.95f);
                 return s;
             }
         }

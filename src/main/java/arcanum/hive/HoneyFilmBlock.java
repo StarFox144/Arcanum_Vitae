@@ -4,7 +4,6 @@ import arcanum.core.Reg;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.BlockGetter;
@@ -72,7 +71,7 @@ public class HoneyFilmBlock extends Block {
     @Override
     public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
         if (random.nextInt(8) == 0)
-            level.addParticle(ParticleTypes.LANDING_HONEY, pos.getX() + random.nextDouble(), pos.getY() + 0.08, pos.getZ() + random.nextDouble(), 0, 0, 0);
+            level.addParticle(arcanum.core.Fx.drop(0xF2A62C, 1f), pos.getX() + random.nextDouble(), pos.getY() + 0.08, pos.getZ() + random.nextDouble(), 0, 0, 0);
     }
 
     @Override

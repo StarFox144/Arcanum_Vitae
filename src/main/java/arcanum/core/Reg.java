@@ -374,7 +374,7 @@ public final class Reg {
             "fx.slam",
             "fx.impact", "fx.impact_heavy", "fx.impact_pierce",
             // п. 4.129: мягкие замены резким ванильным звукам и взмахи оружия
-            "fx.blast", "fx.shatter", "fx.clang", "fx.chain", "fx.wail", "fx.rush",
+            "fx.blast", "fx.shatter", "fx.clang", "fx.chain", "fx.wail", "fx.rush", "fx.goo", "fx.goo_small", "fx.chime", "fx.toll",
             "weapon.swing", "weapon.swing_heavy", "weapon.swing_pierce", "weapon.whip", "weapon.chain",
             "fx.boss_death",
             "ui.click",
@@ -536,7 +536,9 @@ public final class Reg {
             // п. 4.76: мягкий огонёк, рисуется аддитивно — светится в темноте (устройства, блоки, отклик создания)
             GLOW_FX = colorParticle("glow"),
             // п. 4.80: серп Клинков ветра и камень Звездопада — летят сами от точки на (dx, dy, dz)
-            CRESCENT_FX = colorParticle("crescent"), METEOR_FX = colorParticle("meteor");
+            CRESCENT_FX = colorParticle("crescent"), METEOR_FX = colorParticle("meteor"),
+            // п. 4.155: вещество вместо ванильного — капли, пузыри, лепестки, сердца, льдинки, осколки
+            DROP_FX = colorParticle("drop"), BUBBLE_FX = colorParticle("bubble"), PETAL_FX = colorParticle("petal"), HEART_FX = colorParticle("heart"), FLAKE_FX = colorParticle("flake"), SHARD_FX = colorParticle("shard");
 
     private static Supplier<net.minecraft.core.particles.ParticleType<net.minecraft.core.particles.ColorParticleOption>> colorParticle(String name) {
         return PARTICLES.register(name, () -> new net.minecraft.core.particles.ParticleType<net.minecraft.core.particles.ColorParticleOption>(false) {

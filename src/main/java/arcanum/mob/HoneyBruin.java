@@ -3,7 +3,6 @@ package arcanum.mob;
 import arcanum.boss.BossAnims;
 import arcanum.core.Reg;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ItemParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
@@ -126,7 +125,7 @@ public class HoneyBruin extends WildAnimal {
         startMove("roar", ROAR_TICKS);
         playVoice("roar", 2.0f);
         if (level() instanceof ServerLevel server)
-            server.sendParticles(ParticleTypes.FALLING_HONEY, getX(), getY() + getBbHeight() * 1.3, getZ(), 12, 0.6, 0.3, 0.6, 0);
+            server.sendParticles(arcanum.core.Fx.drop(0xF2A62C, 1f), getX(), getY() + getBbHeight() * 1.3, getZ(), 12, 0.6, 0.3, 0.6, 0);
     }
 
     /** Удар лапой с размаху: анимация, звук, отброс сильнее обычного. */
@@ -198,7 +197,7 @@ public class HoneyBruin extends WildAnimal {
             case "feast" -> {
                 if (t == GIFT_AT) gift();
                 if (t % 10 == 0 && level() instanceof ServerLevel server)
-                    server.sendParticles(ParticleTypes.FALLING_HONEY, getX() + getLookAngle().x * 0.9, getY() + 1.0, getZ() + getLookAngle().z * 0.9,
+                    server.sendParticles(arcanum.core.Fx.drop(0xF2A62C, 1f), getX() + getLookAngle().x * 0.9, getY() + 1.0, getZ() + getLookAngle().z * 0.9,
                             3, 0.2, 0.1, 0.2, 0);
             }
             default -> {
@@ -232,9 +231,9 @@ public class HoneyBruin extends WildAnimal {
         if (!hasHoney(s)) return false;
         level().setBlock(p, s.setValue(BeehiveBlock.HONEY_LEVEL, 0), 3);
         if (level() instanceof ServerLevel server) {
-            server.sendParticles(new ItemParticleOption(ParticleTypes.ITEM, new ItemStack(Items.HONEYCOMB)), p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5,
+            server.sendParticles(arcanum.core.Fx.shard(0xF4C04A, 1f), p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5,
                     16, 0.3, 0.3, 0.3, 0.12);
-            server.sendParticles(ParticleTypes.FALLING_HONEY, p.getX() + 0.5, p.getY() + 0.2, p.getZ() + 0.5, 10, 0.3, 0.1, 0.3, 0);
+            server.sendParticles(arcanum.core.Fx.drop(0xF2A62C, 1f), p.getX() + 0.5, p.getY() + 0.2, p.getZ() + 0.5, 10, 0.3, 0.1, 0.3, 0);
         }
         level().playSound(null, p, net.minecraft.sounds.SoundEvents.BEEHIVE_SHEAR, getSoundSource(), 1f, 0.8f);
         playVoice("lick", 1.0f);
@@ -349,7 +348,7 @@ public class HoneyBruin extends WildAnimal {
         super.aiStep();
         // мёд капает с морды и лап
         if (level().isClientSide && random.nextInt(50) == 0)
-            level().addParticle(ParticleTypes.DRIPPING_HONEY, getX() + getLookAngle().x * getBbWidth() * 0.7, getY() + getBbHeight() * 0.55,
+            level().addParticle(arcanum.core.Fx.drop(0xF2A62C, 1f), getX() + getLookAngle().x * getBbWidth() * 0.7, getY() + getBbHeight() * 0.55,
                     getZ() + getLookAngle().z * getBbWidth() * 0.7, 0, 0, 0);
     }
 

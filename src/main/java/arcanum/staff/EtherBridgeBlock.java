@@ -4,7 +4,6 @@ import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.ItemStack;
@@ -55,7 +54,7 @@ public class EtherBridgeBlock extends TransparentBlock {
             return;
         }
         level.levelEvent(LevelEvent.PARTICLES_DESTROY_BLOCK, pos, Block.getId(state));
-        level.playSound(null, pos, SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.BLOCKS, 0.5f, 1.18f);
+        level.playSound(null, pos, arcanum.core.Reg.sfx("fx.shatter"), SoundSource.BLOCKS, 0.5f, 1.15f);
         level.removeBlock(pos, false);
     }
 

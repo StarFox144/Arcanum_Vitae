@@ -4,7 +4,6 @@ import arcanum.core.Fx;
 import arcanum.core.Reg;
 import net.minecraft.core.particles.ColorParticleOption;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -75,7 +74,7 @@ public class PrismShard extends ThrowableItemProjectile {
         super.onHit(result);
         if (!(level() instanceof ServerLevel level)) return;
         Fx.send(level, Fx.Kind.SHATTER, position(), PrismJelly.GLOW, 0.5f);
-        level.playSound(null, getX(), getY(), getZ(), SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.HOSTILE, 0.8f, 1.03f + random.nextFloat() * 0.3f);
+        level.playSound(null, getX(), getY(), getZ(), Reg.sfx("fx.shatter"), SoundSource.HOSTILE, 0.8f, 1.03f + random.nextFloat() * 0.3f);
         discard();
     }
 }

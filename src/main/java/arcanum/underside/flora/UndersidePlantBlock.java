@@ -5,7 +5,6 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleOptions;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.RandomSource;
@@ -73,8 +72,8 @@ public class UndersidePlantBlock extends BushBlock {
         int chance;
         switch (motes) {
             case "spores" -> { p = arcanum.core.Fx.mote(0x6FD8E8, 0.7f); chance = 14; }
-            case "bubbles" -> { p = ParticleTypes.BUBBLE_POP; chance = 10; }
-            case "ash" -> { p = ParticleTypes.WHITE_ASH; chance = 6; }
+            case "bubbles" -> { p = arcanum.core.Fx.bubble(0xC8F0F4, 0.8f); chance = 10; }
+            case "ash" -> { p = arcanum.core.Fx.flake(0xCFCAC2, 0.6f); chance = 6; }
             default -> { return; }
         }
         if (random.nextInt(chance) != 0) return;

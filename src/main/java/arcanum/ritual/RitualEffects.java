@@ -4,7 +4,6 @@ import arcanum.ArcanumMod;
 import arcanum.aura.Breach;
 import arcanum.aura.ChunkAura;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -86,7 +85,7 @@ public final class RitualEffects {
             }
         }
         level.sendParticles(arcanum.core.Reg.ESSENCE_PARTICLE.get(), center.getX() + 0.5, center.getY() + 1.5, center.getZ() + 0.5, 120, 6, 2, 6, 0.05);
-        level.sendParticles(ParticleTypes.HAPPY_VILLAGER, center.getX() + 0.5, center.getY() + 1, center.getZ() + 0.5, 60, 10, 1, 10, 0);
+        level.sendParticles(arcanum.core.Fx.petal(0xA8E070, 1f), center.getX() + 0.5, center.getY() + 1, center.getZ() + 0.5, 60, 10, 1, 10, 0);
         level.playSound(null, center, SoundEvents.BEACON_POWER_SELECT, SoundSource.BLOCKS, 1.5f, 1.2f);
         return n;
     }

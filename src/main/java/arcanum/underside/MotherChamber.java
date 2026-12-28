@@ -11,7 +11,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
@@ -297,8 +296,8 @@ public final class MotherChamber {
         m.scaleHealth(level);
         level.addFreshEntity(m);
         m.arise(); // п. 4.118: из лужи — столб, из столба — Матерь
-        level.playSound(null, cradle, SoundEvents.SLIME_BLOCK_FALL, SoundSource.HOSTILE, 2f, 0.4f);
-        level.sendParticles(net.minecraft.core.particles.ParticleTypes.ITEM_SLIME, cradle.getX() + 0.5, cradle.getY() + 1, cradle.getZ() + 0.5, 80, 1, 1, 1, 0.2);
+        level.playSound(null, cradle, Reg.sfx("fx.goo"), SoundSource.HOSTILE, 2f, 0.9f);
+        level.sendParticles(arcanum.boss.MotherOfSlime.goo(), cradle.getX() + 0.5, cradle.getY() + 1, cradle.getZ() + 0.5, 80, 1, 1, 1, 0.2);
         for (Player p : level.getEntitiesOfClass(Player.class, new AABB(hall).inflate(32))) {
             p.displayClientMessage(Component.translatable("message.arcanum.mother_wakes"), true);
             if (p instanceof ServerPlayer sp) arcanum.research.ResearchLogic.grant(sp, MotherOfSlime.RESEARCH);

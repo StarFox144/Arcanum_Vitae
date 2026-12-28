@@ -2933,5 +2933,10 @@
 
   "errand.arcanum.wonder_fish": "Рыбный день",
   "errand.arcanum.wonder_fish.text": "Поспорил с коллегой, что звёздная щука вкуснее карпа. Спор без рыбы не решить, а удочку я утопил.",
-  "errand.arcanum.wonder_fish.goal": "дивная рыба любого вида"
+  "errand.arcanum.wonder_fish.goal": "дивная рыба любого вида",
+
+  "subtitles.arcanum.fx.goo": "Чавкает студень",
+  "subtitles.arcanum.fx.goo_small": "Шлёпает капля студня",
+  "subtitles.arcanum.fx.chime": "Отзывается кристалл",
+  "subtitles.arcanum.fx.toll": "Бьёт большой колокол"
 }

@@ -230,7 +230,7 @@ public class WeaverShuttle extends AbstractHurtingProjectile {
     private void burst(ServerLevel level) {
         level.sendParticles(ColorParticleOption.create(Reg.GLOW_FX.get(), (220 << 24) | GOLD), getX(), getY() + 0.3, getZ(), 12, 0.3, 0.3, 0.3, 0.06);
         level.sendParticles(ColorParticleOption.create(Reg.SPARK_FX.get(), 0xE6FFF4C0), getX(), getY() + 0.3, getZ(), 8, 0.1, 0.1, 0.1, 0.1);
-        level.playSound(null, blockPosition(), SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.HOSTILE, 1f, 0.8f);
+        level.playSound(null, blockPosition(), Reg.sfx("fx.shatter"), SoundSource.HOSTILE, 1f, 0.8f);
     }
 
     @Override

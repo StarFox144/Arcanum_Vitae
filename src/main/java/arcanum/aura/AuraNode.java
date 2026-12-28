@@ -14,7 +14,6 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
@@ -361,7 +360,7 @@ public class AuraNode extends Entity {
             spawnAtLocation(new ItemStack(Reg.SILENT_DUST.get()), 0.5f);
             server.playSound(null, blockPosition(), arcanum.core.Reg.sfx("entity.aura_node.drain"), SoundSource.BLOCKS, 0.8f, 0.4f);
             if (random.nextFloat() < SILENT_FADE_CHANCE) {
-                server.sendParticles(ParticleTypes.SMOKE, getX(), getY() + 0.4, getZ(), 20, 0.3, 0.3, 0.3, 0.02);
+                server.sendParticles(arcanum.core.Fx.puff(0x5A5660, 0.6f), getX(), getY() + 0.4, getZ(), 20, 0.3, 0.3, 0.3, 0.02);
                 player.displayClientMessage(Component.translatable("message.arcanum.node_silent_faded"), true);
                 discard();
             }

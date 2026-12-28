@@ -9,7 +9,6 @@ import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -99,7 +98,7 @@ public class BeamEmitterBlockEntity extends BlockEntity {
             setChanged();
             BlockState r = level.getBlockState(beam.receiver());
             level.setBlockAndUpdate(beam.receiver(), r.setValue(BeamReceiverBlock.LIT, true));
-            level.playSound(null, beam.receiver(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.BLOCKS, 1.5f, 1.2f);
+            level.playSound(null, beam.receiver(), Reg.sfx("fx.chime"), SoundSource.BLOCKS, 1.5f, 1.2f);
             Labyrinths.openVault(level, worldPosition);
             for (ServerPlayer p : level.players()) {
                 if (p.distanceToSqr(worldPosition.getCenter()) < 24 * 24) arcanum.research.ResearchLogic.grant(p, Labyrinths.PUZZLES_RESEARCH);

@@ -7,7 +7,6 @@ import arcanum.core.Reg;
 import arcanum.logistics.JarData;
 import arcanum.mob.CreepingSlime;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -151,6 +150,11 @@ public class MotherOfSlime extends SlimeMaiden implements Echo {
     }
 
     /** Светлячки — бледно-зелёные, капли — фиолетовые слёзы; растворённая в полу — без них; у короны — искры. */
+    /** Капли её студня (п. 4.155) — того же лилового, что и подол. */
+    public static net.minecraft.core.particles.ColorParticleOption goo() {
+        return Fx.drop(0xC684E6, 1f);
+    }
+
     @Override
     protected int fxColor() {
         return random.nextBoolean() ? 0xC8FF90 : 0xC888E0;
@@ -163,7 +167,7 @@ public class MotherOfSlime extends SlimeMaiden implements Echo {
 
     @Override
     protected net.minecraft.core.particles.ParticleOptions drip() {
-        return net.minecraft.core.particles.ParticleTypes.FALLING_OBSIDIAN_TEAR;
+        return goo();
     }
 
     @Override
@@ -230,7 +234,7 @@ public class MotherOfSlime extends SlimeMaiden implements Echo {
                 if (t == 14) {
                     entityData.set(MELTED, true);
                     meltTicks = 40;
-                    level.playSound(null, blockPosition(), SoundEvents.HONEY_BLOCK_SLIDE, SoundSource.HOSTILE, 1.5f, 0.5f);
+                    level.playSound(null, blockPosition(), Reg.sfx("fx.goo"), SoundSource.HOSTILE, 1.5f, 0.95f);
                 }
             }
             case RAIN -> {
@@ -244,7 +248,7 @@ public class MotherOfSlime extends SlimeMaiden implements Echo {
                 if (t == 12) blowBubbles(level, target);
             }
             case TENDRIL -> {
-                if (t == 6) level.playSound(null, blockPosition(), SoundEvents.HONEY_BLOCK_SLIDE, SoundSource.HOSTILE, 1.6f, 0.4f);
+                if (t == 6) level.playSound(null, blockPosition(), Reg.sfx("fx.goo"), SoundSource.HOSTILE, 1.6f, 0.9f);
                 if (t == 14) tendrils(level, target);
             }
             case LURE -> {
@@ -308,7 +312,7 @@ public class MotherOfSlime extends SlimeMaiden implements Echo {
         start(Action.PHASE, getTarget());
         tellArena(level, Component.translatable(phase >= 3 ? "message.arcanum.mother_phase3" : "message.arcanum.mother_phase2"));
         level.playSound(null, blockPosition(), arcanum.core.Reg.sfx("entity.mother_of_slime.wail"), SoundSource.HOSTILE, 2f, 1f);
-        level.playSound(null, blockPosition(), SoundEvents.SLIME_SQUISH, SoundSource.HOSTILE, 2f, 0.3f);
+        level.playSound(null, blockPosition(), Reg.sfx("fx.goo"), SoundSource.HOSTILE, 2f, 0.85f);
     }
 
     /** Ударная волна смены фазы: отбрасывает всех в 7 блоках, светится сердце. */
@@ -327,8 +331,8 @@ public class MotherOfSlime extends SlimeMaiden implements Echo {
         }
         Fx.send(level, Fx.Kind.SPLASH, position().add(0, 2.2, 0), Vec3.ZERO, PINK, 2.4f);
         Fx.send(level, Fx.Kind.GEYSER, position(), Vec3.ZERO, JELLY, 3f);
-        level.sendParticles(ParticleTypes.HEART, getX(), getY() + 3.0, getZ(), 3, 0.4, 0.2, 0.4, 0);
-        level.playSound(null, blockPosition(), SoundEvents.SLIME_BLOCK_FALL, SoundSource.HOSTILE, 2f, 0.3f);
+        level.sendParticles(Fx.heart(0xFF6FA8, 1f), getX(), getY() + 3.0, getZ(), 3, 0.4, 0.2, 0.4, 0);
+        level.playSound(null, blockPosition(), Reg.sfx("fx.goo"), SoundSource.HOSTILE, 2f, 0.85f);
         return hit;
     }
 
@@ -356,9 +360,9 @@ public class MotherOfSlime extends SlimeMaiden implements Echo {
         }
         Vec3 mouth = position().add(fwd.scale(0.6)).add(0, 2.8, 0);
         Fx.send(level, Fx.Kind.SPLASH, mouth, Vec3.ZERO, 0xD8A8F8, 0.8f);
-        level.sendParticles(ParticleTypes.BUBBLE_POP, mouth.x, mouth.y, mouth.z, 10, 0.3, 0.2, 0.3, 0.02);
+        level.sendParticles(Fx.bubble(0xF0C8FF, 1.2f), mouth.x, mouth.y, mouth.z, 10, 0.3, 0.2, 0.3, 0.02);
         level.playSound(null, blockPosition(), SoundEvents.BUBBLE_COLUMN_UPWARDS_AMBIENT, SoundSource.HOSTILE, 2f, 0.9f);
-        level.playSound(null, blockPosition(), SoundEvents.SLIME_SQUISH_SMALL, SoundSource.HOSTILE, 1.5f, 1.1f);
+        level.playSound(null, blockPosition(), Reg.sfx("fx.goo_small"), SoundSource.HOSTILE, 1.5f, 1.25f);
         return out;
     }
 
@@ -396,8 +400,8 @@ public class MotherOfSlime extends SlimeMaiden implements Echo {
             out.add(t);
         }
         Fx.send(level, Fx.Kind.MARK, position().add(0, 0.06, 0), Vec3.ZERO, JELLY, 2.2f);
-        level.sendParticles(ParticleTypes.ITEM_SLIME, getX(), getY() + 0.3, getZ(), 30, 1.0, 0.1, 1.0, 0.1);
-        level.playSound(null, blockPosition(), SoundEvents.SLIME_BLOCK_STEP, SoundSource.HOSTILE, 2f, 0.4f);
+        level.sendParticles(goo(), getX(), getY() + 0.3, getZ(), 30, 1.0, 0.1, 1.0, 0.1);
+        level.playSound(null, blockPosition(), Reg.sfx("fx.goo"), SoundSource.HOSTILE, 2f, 0.9f);
         return out;
     }
 
@@ -421,7 +425,7 @@ public class MotherOfSlime extends SlimeMaiden implements Echo {
         lureRings.clear();
         tellArena(level, Component.translatable("message.arcanum.mother_lure"));
         level.playSound(null, blockPosition(), arcanum.core.Reg.sfx("entity.mother_of_slime.call"), SoundSource.HOSTILE, 2.5f, 1f);
-        level.playSound(null, blockPosition(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.HOSTILE, 1.2f, 0.6f);
+        level.playSound(null, blockPosition(), Reg.sfx("fx.chime"), SoundSource.HOSTILE, 1.2f, 0.6f);
     }
 
     /** Идёт ли зов (для тестов и отладки). */
@@ -451,7 +455,7 @@ public class MotherOfSlime extends SlimeMaiden implements Echo {
             }
             if (age % 2 == 0) Fx.send(level, Fx.Kind.WAVE, position().add(0, 0.1, 0), new Vec3(Math.max(0.8, 11 * (1 - age / 24.0)), 0, 0), PINK, 1f);
         }
-        if (lureLeft % 5 == 0) level.sendParticles(ParticleTypes.HEART, getX(), getY() + getBbHeight() * 0.75, getZ(), 1, 0.5, 0.3, 0.5, 0);
+        if (lureLeft % 5 == 0) level.sendParticles(Fx.heart(0xFF6FA8, 1f), getX(), getY() + getBbHeight() * 0.75, getZ(), 1, 0.5, 0.3, 0.5, 0);
         Vec3 heartAt = position().add(0, getBbHeight() * 0.6, 0);
         for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(BossMath.LURE_RANGE, 6, BossMath.LURE_RANGE), this::foe)) {
             if (e.isPassenger() || e.distanceTo(this) > BossMath.LURE_RANGE || !looksAtHer(e)) continue;
@@ -530,8 +534,8 @@ public class MotherOfSlime extends SlimeMaiden implements Echo {
             }
             if (tickCount < g.due()) {
                 if (tickCount > g.warnAt() && (g.due() - tickCount) % 4 == 0) {
-                    level.sendParticles(ParticleTypes.ITEM_SLIME, g.at().x, g.at().y + 0.1, g.at().z, 4, 0.4, 0.05, 0.4, 0.08);
-                    level.sendParticles(ParticleTypes.BUBBLE_POP, g.at().x, g.at().y + 0.15, g.at().z, 3, 0.4, 0.05, 0.4, 0.01);
+                    level.sendParticles(goo(), g.at().x, g.at().y + 0.1, g.at().z, 4, 0.4, 0.05, 0.4, 0.08);
+                    level.sendParticles(Fx.bubble(0xF0C8FF, 1.2f), g.at().x, g.at().y + 0.15, g.at().z, 3, 0.4, 0.05, 0.4, 0.01);
                 }
                 continue;
             }
@@ -553,8 +557,8 @@ public class MotherOfSlime extends SlimeMaiden implements Echo {
         }
         if (g.pool() != null && level.getBlockState(g.pool()).is(Reg.CORRUPTED_OOZE.get())) level.removeBlock(g.pool(), false);
         Fx.send(level, Fx.Kind.GEYSER, c, Vec3.ZERO, JELLY, 3.4f);
-        level.sendParticles(ParticleTypes.ITEM_SLIME, c.x, c.y + 1.2, c.z, 24, 0.35, 1.0, 0.35, 0.15);
-        level.playSound(null, BlockPos.containing(c), SoundEvents.SLIME_BLOCK_BREAK, SoundSource.HOSTILE, 1.6f, 0.5f);
+        level.sendParticles(goo(), c.x, c.y + 1.2, c.z, 24, 0.35, 1.0, 0.35, 0.15);
+        level.playSound(null, BlockPos.containing(c), Reg.sfx("fx.goo"), SoundSource.HOSTILE, 1.6f, 0.95f);
         level.playSound(null, BlockPos.containing(c), SoundEvents.GENERIC_SPLASH, SoundSource.HOSTILE, 1.2f, 0.8f);
         return hit;
     }
@@ -586,7 +590,7 @@ public class MotherOfSlime extends SlimeMaiden implements Echo {
         if (r < BossMath.TIDE_END) {
             tideStart = -1;
             Fx.send(level, Fx.Kind.GEYSER, tideCenter, Vec3.ZERO, JELLY, 4f);
-            level.playSound(null, BlockPos.containing(tideCenter), SoundEvents.SLIME_BLOCK_FALL, SoundSource.HOSTILE, 2f, 0.4f);
+            level.playSound(null, BlockPos.containing(tideCenter), Reg.sfx("fx.goo"), SoundSource.HOSTILE, 2f, 0.9f);
             return;
         }
         if (age % 2 == 0) Fx.send(level, Fx.Kind.TIDE, tideCenter, new Vec3(r, 0, 0), JELLY, 1f);
@@ -628,7 +632,7 @@ public class MotherOfSlime extends SlimeMaiden implements Echo {
     public void columnsGlow(ServerLevel level) {
         for (Vec3 top : columnTops()) {
             Fx.send(level, Fx.Kind.SPLASH, top, Vec3.ZERO, JELLY, 1.6f);
-            level.sendParticles(ParticleTypes.ITEM_SLIME, top.x, top.y, top.z, 8, 0.4, 0.4, 0.4, 0.05);
+            level.sendParticles(goo(), top.x, top.y, top.z, 8, 0.4, 0.4, 0.4, 0.05);
         }
         level.playSound(null, blockPosition(), SoundEvents.BUBBLE_COLUMN_UPWARDS_INSIDE, SoundSource.HOSTILE, 2f, 0.5f);
         tellArena(level, Component.translatable("message.arcanum.mother_columns"));
@@ -655,7 +659,7 @@ public class MotherOfSlime extends SlimeMaiden implements Echo {
             out.add(g);
             Fx.send(level, Fx.Kind.SPLASH, top, Vec3.ZERO, JELLY, 1.2f);
         }
-        level.playSound(null, blockPosition(), SoundEvents.SLIME_ATTACK, SoundSource.HOSTILE, 2f, 0.4f);
+        level.playSound(null, blockPosition(), Reg.sfx("fx.goo"), SoundSource.HOSTILE, 2f, 0.9f);
         return out;
     }
 
@@ -668,8 +672,7 @@ public class MotherOfSlime extends SlimeMaiden implements Echo {
         held = p.getUUID();
         heldTicks = 0;
         heldDamage = 0;
-        level.playSound(null, blockPosition(), SoundEvents.SLIME_SQUISH, SoundSource.HOSTILE, 2f, 0.4f);
-        level.playSound(null, blockPosition(), SoundEvents.HONEY_BLOCK_FALL, SoundSource.HOSTILE, 1.5f, 0.5f);
+        level.playSound(null, blockPosition(), Reg.sfx("fx.goo"), SoundSource.HOSTILE, 2f, 0.9f);
         p.displayClientMessage(Component.translatable("message.arcanum.mother_embrace"), true);
         return true;
     }
@@ -696,7 +699,7 @@ public class MotherOfSlime extends SlimeMaiden implements Echo {
         }
         if (heldTicks % BossMath.EMBRACE_HURT_INTERVAL == 0) {
             p.hurt(damageSources().mobAttack(this), BossMath.EMBRACE_DAMAGE);
-            level.sendParticles(ParticleTypes.ITEM_SLIME, p.getX(), p.getY() + 1, p.getZ(), 8, 0.3, 0.4, 0.3, 0.05);
+            level.sendParticles(goo(), p.getX(), p.getY() + 1, p.getZ(), 8, 0.3, 0.4, 0.3, 0.05);
         }
         if (BossMath.embraceBroken(heldTicks, heldDamage)) release(level);
     }
@@ -715,8 +718,8 @@ public class MotherOfSlime extends SlimeMaiden implements Echo {
         p.setPos(getX() + out.x, getY() + 0.3, getZ() + out.z);
         p.setDeltaMovement(out.x, 0.55, out.z);
         p.hurtMarked = true;
-        level.sendParticles(ParticleTypes.ITEM_SLIME, p.getX(), p.getY() + 1, p.getZ(), 30, 0.5, 0.6, 0.5, 0.15);
-        level.playSound(null, blockPosition(), SoundEvents.SLIME_JUMP, SoundSource.HOSTILE, 1.6f, 0.4f);
+        level.sendParticles(goo(), p.getX(), p.getY() + 1, p.getZ(), 30, 0.5, 0.6, 0.5, 0.15);
+        level.playSound(null, blockPosition(), Reg.sfx("fx.goo_small"), SoundSource.HOSTILE, 1.6f, 0.9f);
     }
 
     /** Пойманный — у неё в груди. */
@@ -768,8 +771,8 @@ public class MotherOfSlime extends SlimeMaiden implements Echo {
             level.addFreshEntity(c);
             out.add(c);
         }
-        level.sendParticles(ParticleTypes.ITEM_SLIME, getX(), getY() + 1, getZ(), 40, 0.8, 0.5, 0.8, 0.12);
-        level.playSound(null, blockPosition(), SoundEvents.SLIME_SQUISH, SoundSource.HOSTILE, 2f, 0.6f);
+        level.sendParticles(goo(), getX(), getY() + 1, getZ(), 40, 0.8, 0.5, 0.8, 0.12);
+        level.playSound(null, blockPosition(), Reg.sfx("fx.goo"), SoundSource.HOSTILE, 2f, 1f);
         tellArena(level, Component.translatable("message.arcanum.mother_brood"));
         return out;
     }
@@ -785,9 +788,9 @@ public class MotherOfSlime extends SlimeMaiden implements Echo {
             if (c.tickCount > 60 && c.distanceTo(this) < 1.9) {
                 c.discard();
                 heal(BossMath.BROOD_HEAL);
-                level.sendParticles(ParticleTypes.HEART, getX(), getY() + 2.4, getZ(), 2, 0.3, 0.2, 0.3, 0);
-                level.sendParticles(ParticleTypes.ITEM_SLIME, getX(), getY() + 1.2, getZ(), 16, 0.4, 0.5, 0.4, 0.05);
-                level.playSound(null, blockPosition(), SoundEvents.SLIME_SQUISH_SMALL, SoundSource.HOSTILE, 1.5f, 0.6f);
+                level.sendParticles(Fx.heart(0xFF6FA8, 1f), getX(), getY() + 2.4, getZ(), 2, 0.3, 0.2, 0.3, 0);
+                level.sendParticles(goo(), getX(), getY() + 1.2, getZ(), 16, 0.4, 0.5, 0.4, 0.05);
+                level.playSound(null, blockPosition(), Reg.sfx("fx.goo_small"), SoundSource.HOSTILE, 1.5f, 1f);
                 continue;
             }
             if (tickCount % 40 == 0 && c.tickCount > 60 && c.onGround()) { // зов: прыжок к матери
@@ -810,7 +813,7 @@ public class MotherOfSlime extends SlimeMaiden implements Echo {
             Vec3 step = to.normalize().scale(Math.min(0.42, to.length()));
             setPos(getX() + step.x, getY(), getZ() + step.z);
             setDeltaMovement(Vec3.ZERO);
-            level.sendParticles(ParticleTypes.ITEM_SLIME, getX(), getY() + 0.1, getZ(), 5, 0.6, 0.02, 0.6, 0.02);
+            level.sendParticles(goo(), getX(), getY() + 0.1, getZ(), 5, 0.6, 0.02, 0.6, 0.02);
             level.sendParticles(Reg.CORRUPTION_PARTICLE.get(), getX(), getY() + 0.1, getZ(), 2, 0.5, 0.02, 0.5, 0.01);
             if (tickCount % 6 == 0) layOoze(level, blockPosition());
             return;
@@ -837,8 +840,8 @@ public class MotherOfSlime extends SlimeMaiden implements Echo {
         }
         Fx.send(level, Fx.Kind.GEYSER, position(), Vec3.ZERO, JELLY, 4f);
         for (double r : new double[]{1.6, 2.6, BossMath.ERUPT_RADIUS}) Fx.send(level, Fx.Kind.WAVE, position().add(0, 0.1, 0), new Vec3(r, 0, 0), PINK, 1.2f);
-        level.sendParticles(ParticleTypes.ITEM_SLIME, getX(), getY() + 1, getZ(), 60, 1.2, 0.8, 1.2, 0.2);
-        level.playSound(null, blockPosition(), SoundEvents.SLIME_BLOCK_FALL, SoundSource.HOSTILE, 2f, 0.4f);
+        level.sendParticles(goo(), getX(), getY() + 1, getZ(), 60, 1.2, 0.8, 1.2, 0.2);
+        level.playSound(null, blockPosition(), Reg.sfx("fx.goo"), SoundSource.HOSTILE, 2f, 0.9f);
         level.playSound(null, blockPosition(), SoundEvents.GENERIC_SPLASH, SoundSource.HOSTILE, 1.5f, 0.6f);
     }
 
@@ -904,7 +907,7 @@ public class MotherOfSlime extends SlimeMaiden implements Echo {
         bar.setProgress(Math.min(1f, (t + 1f) / BossStage.ARISE.get("mother_of_slime")));
         if (t == 0) level.playSound(null, blockPosition(), arcanum.core.Reg.sfx("entity.mother_of_slime.arise"), SoundSource.HOSTILE, 2f, 1f);
         if (t < 24 && t % 3 == 0) {
-            level.sendParticles(ParticleTypes.ITEM_SLIME, getX(), getY() + 0.2, getZ(), 8, 1.0, 0.1, 1.0, 0.1);
+            level.sendParticles(goo(), getX(), getY() + 0.2, getZ(), 8, 1.0, 0.1, 1.0, 0.1);
             Fx.send(level, Fx.Kind.WAVE, position().add(0, 0.1, 0), new Vec3(2.8 - t * 0.09, 0, 0), JELLY, 1f); // студень стягивается к середине
         }
         if (t == 10) Fx.send(level, Fx.Kind.GEYSER, position(), Vec3.ZERO, JELLY, 3f);
@@ -925,11 +928,11 @@ public class MotherOfSlime extends SlimeMaiden implements Echo {
         if (t == 1) Fx.send(level, Fx.Kind.SPLASH, chest, Vec3.ZERO, PINK, 1.6f);
         if (t < fall && t % 3 == 0) {
             BossStage.motes(level, chest, PINK, 3, 0.3, 0.05);
-            level.sendParticles(ParticleTypes.ITEM_SLIME, getX(), getY() + 1.4, getZ(), 5, 0.6, 0.9, 0.6, 0.05);
+            level.sendParticles(goo(), getX(), getY() + 1.4, getZ(), 5, 0.6, 0.9, 0.6, 0.05);
         }
         if (t == BossStage.at(1.2)) {
             Fx.send(level, Fx.Kind.WAVE, position().add(0, 0.1, 0), new Vec3(1.8, 0, 0), JELLY, 1f);
-            level.playSound(null, blockPosition(), SoundEvents.SLIME_SQUISH, SoundSource.HOSTILE, 2f, 0.4f);
+            level.playSound(null, blockPosition(), Reg.sfx("fx.goo"), SoundSource.HOSTILE, 2f, 0.9f);
         }
         if (t == BossStage.at(1.7)) Fx.send(level, Fx.Kind.WAVE, position().add(0, 0.1, 0), new Vec3(2.6, 0, 0), JELLY, 1f);
         if (t == BossStage.at(2.05)) Fx.send(level, Fx.Kind.WAVE, position().add(0, 0.1, 0), new Vec3(3.4, 0, 0), PINK, 1f);

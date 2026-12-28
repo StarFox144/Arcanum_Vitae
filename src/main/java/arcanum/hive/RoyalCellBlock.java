@@ -4,7 +4,6 @@ import arcanum.core.Fx;
 import arcanum.core.Reg;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
@@ -86,7 +85,7 @@ public class RoyalCellBlock extends BaseEntityBlock {
         if (state.getValue(SEALED)) {
             level.addParticle(Fx.mote(0xFFC24A, 0.7f), x, pos.getY() + 1.3, z, 0, 0.02 + random.nextDouble() * 0.02, 0);
             if (random.nextInt(24) == 0) level.playLocalSound(pos, Reg.sfx("block.royal_cell.hum"), SoundSource.BLOCKS, 0.7f, 0.9f + random.nextFloat() * 0.15f, false);
-        } else if (random.nextInt(4) == 0) level.addParticle(ParticleTypes.LANDING_HONEY, x, pos.getY() + 1.1, z, 0, 0, 0);
+        } else if (random.nextInt(4) == 0) level.addParticle(Fx.drop(0xF2A62C, 1f), x, pos.getY() + 1.1, z, 0, 0, 0);
     }
 
     @Override

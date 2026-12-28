@@ -14,7 +14,6 @@ import arcanum.ward.AbsorberTotemItem;
 import arcanum.ward.logic.WardMath;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -363,7 +362,7 @@ public class RitualMatrixBlockEntity extends BlockEntity implements EssenceHandl
                     BlockPos pp = p.getBlockPos();
                     p.setItem(ItemStack.EMPTY);
                     if (level instanceof ServerLevel server) {
-                        server.sendParticles(ParticleTypes.LARGE_SMOKE, pp.getX() + 0.5, pp.getY() + 1.2, pp.getZ() + 0.5, 12, 0.2, 0.2, 0.2, 0.02);
+                        server.sendParticles(arcanum.core.Fx.puff(0x2E2A34, 0.9f), pp.getX() + 0.5, pp.getY() + 1.2, pp.getZ() + 0.5, 12, 0.2, 0.2, 0.2, 0.02);
                     }
                 }
             }
@@ -392,7 +391,7 @@ public class RitualMatrixBlockEntity extends BlockEntity implements EssenceHandl
             double dx = c.getX() - pp.getX(), dz = c.getZ() - pp.getZ();
             server.sendParticles(arcanum.core.Reg.RUNE_PARTICLE.get(), pp.getX() + 0.5, pp.getY() + 1.3, pp.getZ() + 0.5, 0, dx, 0.6, dz, 1);
         }
-        server.sendParticles(ParticleTypes.PORTAL, worldPosition.getX() + 0.5, worldPosition.getY() + 0.5, worldPosition.getZ() + 0.5,
+        server.sendParticles(arcanum.core.Fx.mote(0xB478FF, 0.9f), worldPosition.getX() + 0.5, worldPosition.getY() + 0.5, worldPosition.getZ() + 0.5,
                 3, 0.2, 0.2, 0.2, 0.3);
     }
 

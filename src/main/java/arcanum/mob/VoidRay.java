@@ -10,7 +10,6 @@ import arcanum.familiar.Familiars;
 import arcanum.familiar.logic.BondMath;
 import arcanum.underside.Underside;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -417,7 +416,7 @@ public class VoidRay extends FlyingMob implements GeoEntity, Familiar, BossAnims
         if (pulseAt != null && !level().isClientSide && --pulseTimer <= 0 && level() instanceof net.minecraft.server.level.ServerLevel server) pulse(server);
         if (level().isClientSide && random.nextInt(isDiving() ? 1 : 4) == 0) { // след из искр Пустоты с кончиков крыльев
             double a = getYRot() * Mth.DEG_TO_RAD, s = random.nextBoolean() ? 1.5 : -1.5;
-            level().addParticle(ParticleTypes.REVERSE_PORTAL, getX() + Math.cos(a) * s, getY() + 0.25, getZ() + Math.sin(a) * s, 0, 0, 0);
+            level().addParticle(Fx.mote(0xB478FF, 1f), getX() + Math.cos(a) * s, getY() + 0.25, getZ() + Math.sin(a) * s, 0, 0, 0);
         }
     }
 

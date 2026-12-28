@@ -3,8 +3,6 @@ package arcanum.mob;
 import arcanum.core.Fx;
 import arcanum.core.Reg;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ItemParticleOption;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
@@ -12,7 +10,6 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.ThrowableItemProjectile;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
@@ -54,9 +51,9 @@ public class HoneyGlob extends ThrowableItemProjectile {
     public void tick() {
         super.tick();
         if (level().isClientSide) {
-            level().addParticle(ParticleTypes.FALLING_HONEY, getX(), getY(), getZ(), 0, 0, 0);
+            level().addParticle(Fx.drop(0xF2A62C, 1f), getX(), getY(), getZ(), 0, 0, 0);
             if (tickCount % 2 == 0)
-                level().addParticle(new ItemParticleOption(ParticleTypes.ITEM, new ItemStack(Items.HONEYCOMB)), getX(), getY(), getZ(), 0, 0, 0);
+                level().addParticle(Fx.shard(0xF4C04A, 0.7f), getX(), getY(), getZ(), 0, 0, 0);
         }
     }
 
@@ -91,7 +88,7 @@ public class HoneyGlob extends ThrowableItemProjectile {
                 e -> royal ? arcanum.boss.HiveQueen.foe(e) : !(e instanceof HoneyBruin) && e.isAlive()))
             e.addEffect(Fx.hex(MobEffects.MOVEMENT_SLOWDOWN, SLOW_TICKS / 2, 0));
         Fx.send(level, Fx.Kind.SPLASH, position(), HoneyBruin.HONEY, 0.8f);
-        level.sendParticles(ParticleTypes.FALLING_HONEY, getX(), getY() + 0.3, getZ(), 14, 0.5, 0.2, 0.5, 0);
+        level.sendParticles(Fx.drop(0xF2A62C, 1f), getX(), getY() + 0.3, getZ(), 14, 0.5, 0.2, 0.5, 0);
         level.playSound(null, getX(), getY(), getZ(), Reg.sfx("entity.honey_bruin.splat"), getSoundSource(), 1f, 0.9f + random.nextFloat() * 0.2f);
         discard();
     }

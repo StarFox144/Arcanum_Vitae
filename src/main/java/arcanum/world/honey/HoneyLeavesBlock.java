@@ -2,7 +2,6 @@ package arcanum.world.honey;
 
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.LeavesBlock;
@@ -25,7 +24,7 @@ public class HoneyLeavesBlock extends LeavesBlock {
     public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
         super.animateTick(state, level, pos, random);
         if (random.nextInt(24) == 0 && level.isEmptyBlock(pos.below())) {
-            level.addParticle(ParticleTypes.DRIPPING_HONEY, pos.getX() + 0.15 + random.nextDouble() * 0.7, pos.getY() - 0.05,
+            level.addParticle(arcanum.core.Fx.drop(0xF2A62C, 1f), pos.getX() + 0.15 + random.nextDouble() * 0.7, pos.getY() - 0.05,
                     pos.getZ() + 0.15 + random.nextDouble() * 0.7, 0, 0, 0);
         }
     }

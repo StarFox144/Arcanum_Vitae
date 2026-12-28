@@ -72,7 +72,7 @@ public final class Machines {
         if (take >= 0.5f) {
             if (!free) EtherStore.set(staff, EtherStore.ether(staff) - take);
             be.add(take);
-            player.level().playSound(null, be.getBlockPos(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 1f, 0.7f + 0.5f * be.ether() / MachineMath.CAPACITY);
+            player.level().playSound(null, be.getBlockPos(), Reg.sfx("fx.chime"), SoundSource.BLOCKS, 1f, 0.7f + 0.5f * be.ether() / MachineMath.CAPACITY);
         }
         player.displayClientMessage(Component.translatable("message.arcanum.machine.ether", (int) be.ether(), (int) MachineMath.CAPACITY), true);
     }

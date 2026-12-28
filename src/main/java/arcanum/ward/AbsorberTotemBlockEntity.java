@@ -6,7 +6,6 @@ import arcanum.ward.logic.WardMath;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentMap;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
@@ -67,7 +66,7 @@ public class AbsorberTotemBlockEntity extends BlockEntity {
         if (!(level instanceof ServerLevel server)) return;
         if (WardMath.full(be.stored)) {
             be.fullTicks++;
-            if (be.fullTicks % 40 == 0) server.sendParticles(ParticleTypes.LARGE_SMOKE,
+            if (be.fullTicks % 40 == 0) server.sendParticles(arcanum.core.Fx.puff(0x2E2A34, 0.9f),
                     pos.getX() + 0.5, pos.getY() + 1.1, pos.getZ() + 0.5, 4, 0.2, 0.1, 0.2, 0.01);
             if (be.fullTicks % 200 == 0) level.playSound(null, pos, SoundEvents.RESPAWN_ANCHOR_CHARGE, SoundSource.BLOCKS, 0.6f, 0.6f);
             if (be.fullTicks >= WardMath.BURST_TICKS) be.burst(server);

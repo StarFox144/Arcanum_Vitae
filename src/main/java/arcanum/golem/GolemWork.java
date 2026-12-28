@@ -7,7 +7,6 @@ import arcanum.core.Reg;
 import arcanum.essence.Compositions;
 import arcanum.golem.logic.GolemMath;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -521,7 +520,7 @@ public final class GolemWork {
             int slot = slotOf(golem.getInventory(), s -> s.is(Reg.PURIFYING_SALT.get()));
             if (slot < 0 || !Corruption.cleanse(level, block)) return;
             golem.getInventory().getItem(slot).shrink(1);
-            level.sendParticles(ParticleTypes.WHITE_ASH, block.getX() + 0.5, block.getY() + 1.0, block.getZ() + 0.5, 20, 0.35, 0.2, 0.35, 0.02);
+            level.sendParticles(arcanum.core.Fx.flake(0xFFFFFF, 0.8f), block.getX() + 0.5, block.getY() + 1.0, block.getZ() + 0.5, 20, 0.35, 0.2, 0.35, 0.02);
             level.playSound(null, block, SoundEvents.SAND_PLACE, SoundSource.BLOCKS, 0.8f, 1.13f);
         }
     }
@@ -772,7 +771,7 @@ public final class GolemWork {
             }
             golem.heal(GolemMath.REPAIR_HEAL);
             if (golem.level() instanceof ServerLevel level) {
-                level.sendParticles(ParticleTypes.HAPPY_VILLAGER, golem.getX(), golem.getY() + 1.0, golem.getZ(), 4, 0.3, 0.4, 0.3, 0);
+                level.sendParticles(arcanum.core.Fx.mote(0x9CF07A, 0.9f), golem.getX(), golem.getY() + 1.0, golem.getZ(), 4, 0.3, 0.4, 0.3, 0);
             }
         }
     }

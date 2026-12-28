@@ -3,7 +3,6 @@ package arcanum.content;
 import arcanum.core.Reg;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
@@ -155,7 +154,7 @@ public class CrucibleBlock extends BaseEntityBlock {
         if (!state.getValue(BOILING)) return;
         double surface = pos.getY() + 0.375 + state.getValue(LEVEL) * 0.1875;
         for (int i = 0; i < 2; i++) {
-            level.addParticle(ParticleTypes.BUBBLE_POP, pos.getX() + 0.25 + random.nextDouble() * 0.5, surface,
+            level.addParticle(arcanum.core.Fx.bubble(0xE4F2FF, 0.8f), pos.getX() + 0.25 + random.nextDouble() * 0.5, surface,
                     pos.getZ() + 0.25 + random.nextDouble() * 0.5, 0, 0.02, 0);
         }
         if (random.nextInt(12) == 0) {

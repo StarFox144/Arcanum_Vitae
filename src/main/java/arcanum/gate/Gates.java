@@ -229,7 +229,7 @@ public final class Gates {
         if (take > 0) {
             if (!player.getAbilities().instabuild) EtherStore.set(staff, EtherStore.ether(staff) - take);
             be.add(take);
-            player.level().playSound(null, be.getBlockPos(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 1f, 0.7f + 0.6f * be.ether() / GateMath.CAPACITY);
+            player.level().playSound(null, be.getBlockPos(), Reg.sfx("fx.chime"), SoundSource.BLOCKS, 1f, 0.7f + 0.6f * be.ether() / GateMath.CAPACITY);
         }
         player.displayClientMessage(Component.translatable("message.arcanum.gate.ether", (int) be.ether(), (int) GateMath.CAPACITY), true);
     }
@@ -269,7 +269,7 @@ public final class Gates {
         GateNetwork.refresh(player.server, to);
         ItemStack back = new ItemStack(Reg.PATH_RUNE.get());
         if (!player.getAbilities().instabuild && !player.getInventory().add(back)) player.drop(back, false);
-        player.level().playSound(null, be.getBlockPos(), SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.BLOCKS, 1f, 0.8f);
+        player.level().playSound(null, be.getBlockPos(), Reg.sfx("fx.shatter"), SoundSource.BLOCKS, 1f, 0.8f);
     }
 
     // ---------- открытие ----------

@@ -305,7 +305,7 @@ public class AshRevenant extends Monster implements GeoEntity, BossAnims.Posed {
         clearFire(); // звук — getDeathSound (его играет hurt перед die)
         if (level() instanceof ServerLevel level) {
             Fx.send(level, Fx.Kind.DUST, position(), 0x8A8288, 1.4f);
-            level.sendParticles(ParticleTypes.WHITE_ASH, getX(), getY() + 1, getZ(), 60, 0.6, 0.8, 0.6, 0.05);
+            level.sendParticles(Fx.flake(0xCFCAC2, 0.6f), getX(), getY() + 1, getZ(), 60, 0.6, 0.8, 0.6, 0.05);
         }
     }
 
@@ -338,7 +338,7 @@ public class AshRevenant extends Monster implements GeoEntity, BossAnims.Posed {
             setDeltaMovement(getDeltaMovement().multiply(0, 1, 0));
             if (--ashTicks <= 0) reform();
             else if (ashTicks % 10 == 0 && level() instanceof ServerLevel level) // пепел стягивается обратно
-                level.sendParticles(ParticleTypes.SOUL, getX(), getY() + 0.3, getZ(), 3, 0.5, 0.1, 0.5, 0.02);
+                level.sendParticles(Fx.mote(SOUL, 1.1f), getX(), getY() + 0.3, getZ(), 3, 0.5, 0.1, 0.5, 0.02);
         }
     }
 
@@ -347,10 +347,10 @@ public class AshRevenant extends Monster implements GeoEntity, BossAnims.Posed {
         super.aiStep();
         if (!level().isClientSide) return;
         if (isAsh()) {
-            if (random.nextInt(2) == 0) level().addParticle(ParticleTypes.WHITE_ASH, getRandomX(0.8), getY() + random.nextDouble() * 0.4, getRandomZ(0.8), 0, 0.02, 0);
+            if (random.nextInt(2) == 0) level().addParticle(Fx.flake(0xCFCAC2, 0.6f), getRandomX(0.8), getY() + random.nextDouble() * 0.4, getRandomZ(0.8), 0, 0.02, 0);
         } else if (random.nextInt(12) == 0) {
             // п. 4.104: душа видна только в глазах; искры у ворота и у забрала поднимались над шлемом огоньками
-            level().addParticle(ParticleTypes.ASH, getRandomX(0.5), getRandomY(), getRandomZ(0.5), 0, 0, 0);
+            level().addParticle(Fx.flake(0x6A6560, 0.6f), getRandomX(0.5), getRandomY(), getRandomZ(0.5), 0, 0, 0);
         }
     }
 

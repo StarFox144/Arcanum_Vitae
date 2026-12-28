@@ -3,7 +3,6 @@ package arcanum.underside;
 import arcanum.boss.MotherOfSlime;
 import arcanum.core.Reg;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
@@ -61,7 +60,7 @@ public class MotherCradleBlock extends Block {
     @Override
     public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource r) {
         if (r.nextInt(3) == 0) {
-            level.addParticle(ParticleTypes.ITEM_SLIME, pos.getX() + 0.2 + r.nextDouble() * 0.6, pos.getY() + 0.4 + r.nextDouble() * 0.7,
+            level.addParticle(arcanum.boss.MotherOfSlime.goo(), pos.getX() + 0.2 + r.nextDouble() * 0.6, pos.getY() + 0.4 + r.nextDouble() * 0.7,
                     pos.getZ() + 0.2 + r.nextDouble() * 0.6, 0, 0.02, 0);
         }
         if (r.nextInt(5) == 0) {

@@ -339,8 +339,8 @@ public class MistHeron extends WildAnimal implements BossAnims.Posed, Familiar {
         setDeltaMovement(getDeltaMovement().add(0, 0.55, 0));
         playVoice("takeoff", 1.4f);
         if (level() instanceof ServerLevel server) {
-            server.sendParticles(ParticleTypes.CLOUD, getX(), getY() + 0.3, getZ(), 26, 0.8, 0.15, 0.8, 0.06);
-            server.sendParticles(ParticleTypes.POOF, getX(), getY() + 0.8, getZ(), 10, 0.5, 0.4, 0.5, 0.02);
+            server.sendParticles(Fx.puff(0xEEF2F8, 0.7f), getX(), getY() + 0.3, getZ(), 26, 0.8, 0.15, 0.8, 0.06);
+            server.sendParticles(Fx.puff(0xEEF2F8, 0.6f), getX(), getY() + 0.8, getZ(), 10, 0.5, 0.4, 0.5, 0.02);
             Fx.send(server, Fx.Kind.GUST, position().add(0, 1.2, 0), new Vec3(0, -1.6, 0), MIST, 0.9f);
         }
     }
@@ -391,7 +391,7 @@ public class MistHeron extends WildAnimal implements BossAnims.Posed, Familiar {
         }
         if (flat < 1.2 && (onGround() || getY() - flyTo.y < 0.6 || isInWater()) && !(isBonded() && (deep(blockPosition()) || deep(blockPosition().below())))) land();
         if (level() instanceof ServerLevel server && flightTicks % 3 == 0)
-            server.sendParticles(ParticleTypes.CLOUD, getX(), getY() + 0.6, getZ(), 1, 0.2, 0.1, 0.2, 0.0);
+            server.sendParticles(Fx.puff(0xEEF2F8, 0.7f), getX(), getY() + 0.6, getZ(), 1, 0.2, 0.1, 0.2, 0.0);
     }
 
     private void land() {
@@ -485,7 +485,7 @@ public class MistHeron extends WildAnimal implements BossAnims.Posed, Familiar {
         playVoice("bless", 1.2f);
         if (level() instanceof ServerLevel server) {
             Fx.send(server, Fx.Kind.BLOOM, p.position().add(0, 0.1, 0), 0x9FD8F0, 1.0f);
-            server.sendParticles(ParticleTypes.BUBBLE_POP, p.getX(), p.getY() + 1.0, p.getZ(), 16, 0.4, 0.6, 0.4, 0.02);
+            server.sendParticles(Fx.bubble(0xE4F2FF, 1f), p.getX(), p.getY() + 1.0, p.getZ(), 16, 0.4, 0.6, 0.4, 0.02);
         }
     }
 

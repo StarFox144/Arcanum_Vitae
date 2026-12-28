@@ -3,7 +3,6 @@ package arcanum.boss;
 import arcanum.core.Reg;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
@@ -71,7 +70,7 @@ public class ThresholdCoreBlock extends BaseEntityBlock {
         if (level instanceof ServerLevel server) {
             level.setBlockAndUpdate(pos, state.setValue(DORMANT, false));
             stack.consume(1, player);
-            server.sendParticles(ParticleTypes.REVERSE_PORTAL, pos.getX() + 0.5, pos.getY() + 1.1, pos.getZ() + 0.5, 40, 0.4, 0.4, 0.4, 0.3);
+            server.sendParticles(arcanum.core.Fx.mote(0xB478FF, 1f), pos.getX() + 0.5, pos.getY() + 1.1, pos.getZ() + 0.5, 40, 0.4, 0.4, 0.4, 0.3);
             level.playSound(null, pos, SoundEvents.END_PORTAL_FRAME_FILL, SoundSource.BLOCKS, 1f, 0.6f);
             player.displayClientMessage(Component.translatable("message.arcanum.core_rekindled"), true);
         }
