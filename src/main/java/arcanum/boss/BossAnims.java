@@ -102,7 +102,7 @@ public final class BossAnims {
             Map.entry("hive_guard", new Spec(true, List.of("attack"), List.of("hum"), List.of("sleep"))),
             Map.entry("corrupted_beast", new Spec(true, List.of("attack", "pounce", "claw"), List.of("howl", "sniff", "snarl", "scratch", "shake", "dig"))),
             Map.entry("whisperer", new Spec(true, List.of("attack", "rake", "curse", "appear"), List.of("whisper", "beckon", "twitch", "loom", "scry"))),
-            Map.entry("tumor", new Spec(false, List.of("spawn", "quiver", "lash"), List.of("gulp", "peer", "burp"), List.of("grow"))),
+            Map.entry("tumor", new Spec(false, List.of("spawn", "quiver", "lash"), List.of("gulp", "peer", "burp", "grope"), List.of("grow"))),
             Map.entry("creeping_slime", new Spec(false, List.of("hop", "land", "lunge"), List.of("jiggle", "peek", "burp", "gulp"))),
             // существа мира (п. 4.75); у летунов «ходьба» — полёт с места на место
             Map.entry("ether_moth", new Spec(true, List.of("dust"), List.of("flutter", "loop", "peer"), List.of("perch"))),
@@ -111,11 +111,11 @@ public final class BossAnims {
             Map.entry("grove_keeper", new Spec(true, List.of("slam", "snare", "swipe"), List.of("root", "tend", "listen", "bask", "stroke", "nest"))),
             Map.entry("void_ray", new Spec(true, List.of("dive", "pulse", "rebound"), List.of("roll", "soar"), List.of("hover"))),
             // обитатели Изнанки (п. 4.101): по одному на край
-            Map.entry("mossback", new Spec(true, List.of("graze", "bellow"), List.of("sniff", "shake", "sit", "stomp"))),
+            Map.entry("mossback", new Spec(true, List.of("graze", "bellow"), List.of("sniff", "shake", "sit", "stomp", "dust"))),
             Map.entry("veil_stalker", new Spec(true, List.of("attack", "pounce", "veil"), List.of("twitch", "listen", "whet", "weave", "preen"), List.of("hang"))),
             Map.entry("prism_jelly", new Spec(true, List.of("charge", "shoot", "pulse"), List.of("chime", "spin"))),
             Map.entry("ash_revenant", new Spec(true, List.of("cleave", "sweep", "reform", "roar"), List.of("flare", "salute", "kneel", "inspect"), List.of("ash"))),
-            Map.entry("mire_lurker", new Spec(true, List.of("tongue", "bite", "spit", "emerge"), List.of("croak", "blink"), List.of("submerged"))),
+            Map.entry("mire_lurker", new Spec(true, List.of("tongue", "bite", "spit", "emerge"), List.of("croak", "blink", "snap"), List.of("submerged"))),
             // звери дальних земель (п. 4.102); позы: скарабей спит, цапля летит; фамильяры по приказу «ждать» (п. 4.121)
             // садятся (рысь), ложатся (олень), дремлют на одной ноге (цапля), зависают (скат)
             Map.entry("honey_bruin", new Spec(true, List.of("roar", "swipe", "throw", "raid", "feast"), List.of("scratch", "sniff", "rub", "lookout", "shake"))),
@@ -144,9 +144,9 @@ public final class BossAnims {
     public static final Map<String, Gait> GAITS = Map.ofEntries(
             Map.entry("ash_revenant", new Gait(1.39)), Map.entry("corrupted_beast", new Gait(1.58, 4.40, 3.20)),
             Map.entry("frost_stag", new Gait(1.66, 4.46, 3.40)), Map.entry("grove_keeper", new Gait(0.92, 2.12, 2.0)),
-            Map.entry("honey_bruin", new Gait(1.24, 3.74, 2.80)), Map.entry("mire_lurker", new Gait(0.67)),
+            Map.entry("honey_bruin", new Gait(1.24, 3.74, 2.80)), Map.entry("mire_lurker", new Gait(0.78, 1.92, 1.50)),
             Map.entry("mist_heron", new Gait(1.02, 2.49, 2.1)), Map.entry("moon_lynx", new Gait(1.45, 4.46, 3.40)),
-            Map.entry("mossback", new Gait(0.90, 1.99, 2.00)), Map.entry("shardback", new Gait(0.51)),
+            Map.entry("mossback", new Gait(0.91, 2.79, 2.00)), Map.entry("shardback", new Gait(0.51)),
             Map.entry("threshold_guardian", new Gait(1.72)), Map.entry("threshold_sentinel", new Gait(0.83)),
             Map.entry("wandering_arcanist", new Gait(1.11)), Map.entry("veil_stalker", new Gait(1.51, 4.69, 3.60)), Map.entry("golem_straw", new Gait(0.90)),
             Map.entry("golem_clay", new Gait(0.69)), Map.entry("golem_wood", new Gait(0.68)), Map.entry("golem_stone", new Gait(0.42)),

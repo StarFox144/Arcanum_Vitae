@@ -1465,8 +1465,8 @@ class DataTest {
         }
     }
 
-    /** Звери п. 4.160: ноги считает решатель, стопа едет по земле ровно — мерим её путь, а не размах бедра. */
-    private static final Set<String> SOLVED_LEGS = Set.of("corrupted_beast", "moon_lynx", "frost_stag", "honey_bruin");
+    /** Звери п. 4.160–4.161: ноги считает решатель, стопа едет по земле ровно — мерим её путь, а не размах бедра. */
+    private static final Set<String> SOLVED_LEGS = Set.of("corrupted_beast", "moon_lynx", "frost_stag", "honey_bruin", "mossback", "mire_lurker");
 
     /** Скорость стопы, пока она на земле, блоков в секунду: бедро → голень → стопа (→ пальцы) по кадрам анимации; ниже земли стопа не уходит. */
     private static double groundSpeed(String what, String leg, Map<String, double[]> pivots, JsonObject bones) {
