@@ -687,3 +687,10 @@ libvorbis); он же пишет их записи в `sounds.json` и субт�
 модель на четыре тысячи кубов стоит около 4 мс кадра. Замер по всем боссам — сцена `-PdebugScreen=bench`.
 
 Сцены боссов (п. 4.118): появление, гибель и оглушение — `tools/boss_stages.py` (GenGeo подключает их к `*_anims`), их длина в тиках и кадры со звуком и частицами — `arcanum.boss.BossStage` и `arcanum.boss.logic.BossMotion`; что они совпадают, проверяет `DataTest.bossStagesMatchTicks`. Волосы, подолы, ленты и цепи качаются по инерции на клиенте — `arcanum.client.Sway` (список мягких костей — `BossMotion.PARTS`), парящие боссы ложатся на ход (`BossGeoRenderer.lean`), удар толкает корпус поверх текущей атаки, а не обрывает её. Поза без запуска игры — `python tools/pose_sheet.py КАДР.png world_weaver death 0,0.5,1 yaw=25,115`; в игре — `-PdebugScreen=bossmotion -PdebugArg=guardian:arise+death,weaver:stagger+sway` (боссы: guardian, sentinel, mother, daughters, choir, weaver; показы: arise, death, stagger, hit, sway, swayoff — то же без инерции).
+
+## Лицензия
+
+- **Код** — [GNU LGPL 3.0](LICENSE) (дополняет [GPL 3.0](LICENSE-GPL-3.0)): его можно брать и менять, но изменённая версия тоже должна быть открытой под LGPL.
+- **Текстуры, модели, анимации, звуки, музыка, логотип и скрипты, которые их рисуют,** — все права защищены, подробно в [LICENSE-ASSETS.md](LICENSE-ASSETS.md).
+  Играть и готовить изменения для этого репозитория можно, переносить в другие проекты — только с разрешения автора.
+- Внутри jar лежит [GeckoLib](https://github.com/bernie-g/geckolib) под своей лицензией MIT.

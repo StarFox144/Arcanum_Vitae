@@ -309,6 +309,7 @@ class SqueezeJson extends FilterReader {
 
 tasks.named('jar', Jar).configure {
     filteringCharset = 'UTF-8'
+    from(['LICENSE', 'LICENSE-GPL-3.0', 'LICENSE-ASSETS.md']) { into 'META-INF' } // п. 4.167
     exclude 'assets/arcanum/models/entity/**' // исходники моделей для tools/GenGeo.py: игра читает geo/
     filesMatching(['assets/**/*.json', 'data/**/*.json']) { filter(SqueezeJson) }
 }
