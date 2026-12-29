@@ -410,6 +410,12 @@ public final class AbyssGameTests {
         return level.getEntitiesOfClass(LivingEntity.class, in.inflate(3), e -> !(e instanceof ServerPlayer) && e.getTags().contains(AbyssFoes.TAG));
     }
 
+    /** Случайности самой игры мешают сравнивать: зомби-ребёнок в полтора раза быстрее взрослого, «вожак» — до четырёх раз живучее. */
+    private static void plain(Mob m) {
+        m.setBaby(false);
+        m.getAttribute(Attributes.MAX_HEALTH).removeModifier(net.minecraft.resources.ResourceLocation.withDefaultNamespace("leader_zombie_bonus"));
+    }
+
     /** С глубиной враг крепче, страж печати — втрое живучее, «Ярость» ускоряет. */
     @GameTest(template = "empty", batch = "abyss_foes", timeoutTicks = 200)
     public static void abyssFoesGrowWithDepth(GameTestHelper helper) {
@@ -420,6 +426,8 @@ public final class AbyssGameTests {
                 for (var type : AbyssFoes.kinds(t)) {
                     Mob a = AbyssFoes.spawn(level, type, Vec3.atBottomCenterOf(c), 1, false, false, null), b = AbyssFoes.spawn(level, type, Vec3.atBottomCenterOf(c), 21, false, true, null);
                     helper.assertTrue(a != null && b != null, "живёт на этаже: " + type);
+                    plain(a);
+                    plain(b);
                     boolean cube = a instanceof net.minecraft.world.entity.monster.Slime; // размер случаен, а с ним и здоровье, и скорость
                     helper.assertTrue(cube || b.getMaxHealth() > a.getMaxHealth() * 2, type + ": " + a.getMaxHealth() + " → " + b.getMaxHealth());
                     helper.assertTrue(cube || b.getAttributeValue(Attributes.MOVEMENT_SPEED) > a.getAttributeValue(Attributes.MOVEMENT_SPEED), type + ": «Ярость» ускоряет");

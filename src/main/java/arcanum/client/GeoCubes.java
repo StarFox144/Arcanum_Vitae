@@ -47,6 +47,7 @@ final class GeoCubes {
 
     private final Map<GeoBone, Quads> cache = new IdentityHashMap<>();
     private final Mask mask;
+    private final ResourceLocation texture;
     private final boolean glow, shell;
 
     /**
@@ -55,8 +56,13 @@ final class GeoCubes {
      */
     GeoCubes(ResourceLocation texture, boolean glow, boolean shell) {
         this.mask = Mask.read(texture, glow);
+        this.texture = texture;
         this.glow = glow;
         this.shell = shell && !glow;
+    }
+
+    ResourceLocation texture() {
+        return texture;
     }
 
     /** Есть ли что рисовать в кости или в её детях. */

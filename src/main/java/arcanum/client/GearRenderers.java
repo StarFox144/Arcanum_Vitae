@@ -237,10 +237,43 @@ public final class GearRenderers {
     }
 
     public static final class ArmorRenderer<T extends Item & GeoItem> extends GeoArmorRenderer<T> {
+        /** Вывод костей с мягким светом (п. 4.163): береты, рукава и наплечники сложены из ступеней, и свет шёл по ним полосами. */
+        private final GeoCubes soft, shine;
+        private GeoCubes pass;
+        private boolean triangles;
+
         public ArmorRenderer(String name) {
             super(new Model<>("armor", name));
-            if (hasGlow(name)) addRenderLayer(new Glow<>(this, texture(name + "_glow")));
+            soft = pass = new GeoCubes(texture(name), false, false);
+            shine = hasGlow(name) ? new GeoCubes(texture(name + "_glow"), true, false) : null;
+            if (shine != null) addRenderLayer(new Glow<>(this, texture(name + "_glow")));
             addRenderLayer(new FaceShade<>(this));
+        }
+
+        /**
+         * С шейдерами — треугольниками, как у существ (п. 4.157). Зачарованная броня выводится сразу и в блеск чар, а «Свечение» —
+         * в обводку: у обеих свой вид вывода четырёхугольниками, поэтому им остаётся обычный.
+         */
+        @Override
+        public RenderType getRenderType(T animatable, ResourceLocation texture, MultiBufferSource buffers, float partialTick) {
+            RenderType type = super.getRenderType(animatable, texture, buffers, partialTick);
+            boolean own = Shaders.on() && !Shaders.shadow() && !BossGeoRenderer.plain && !getCurrentStack().hasFoil()
+                    && !Minecraft.getInstance().shouldEntityAppearGlowing(getCurrentEntity());
+            return own ? GeoCubes.Triangles.of(type) : type;
+        }
+
+        @Override
+        public void actuallyRender(PoseStack pose, T animatable, BakedGeoModel model, RenderType type, MultiBufferSource buffers, VertexConsumer buffer,
+                                   boolean isReRender, float partialTick, int light, int overlay, int colour) {
+            pass = isReRender && shine != null && type == RenderType.eyes(shine.texture()) ? shine : soft;
+            triangles = type instanceof GeoCubes.Triangles;
+            super.actuallyRender(pose, animatable, model, type, buffers, buffer, isReRender, partialTick, light, overlay, colour);
+        }
+
+        @Override
+        public void renderCubesOfBone(PoseStack pose, software.bernie.geckolib.cache.object.GeoBone bone, VertexConsumer buffer, int light, int overlay, int colour) {
+            if (BossGeoRenderer.plain) super.renderCubesOfBone(pose, bone, buffer, light, overlay, colour);
+            else if (!bone.isHidden()) pass.render(pose.last(), bone, buffer, light, overlay, colour, 0, triangles);
         }
 
         /**
