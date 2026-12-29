@@ -126,7 +126,7 @@ public class SigilTableScreen extends AbstractContainerScreen<SigilTableMenu> {
         }
         String count = data.sigils().size() + "/" + data.slotCount();
         g.drawString(font, count, SigilTableMenu.CX - font.width(count) / 2, SigilTableMenu.CY + 15, COL_FADED, false);
-        int bottom = SigilTableMenu.SOCKET_Y - 5;
+        int bottom = SigilTableMenu.SOCKET_Y - 8; // край рамки карточки
         ItemStack carried = menu.getCarried();
         if (carried.getItem() instanceof SigilItem) {
             Component why = menu.refusal(carried);
