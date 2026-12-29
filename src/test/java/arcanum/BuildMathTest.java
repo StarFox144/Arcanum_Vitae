@@ -83,4 +83,20 @@ class BuildMathTest {
         for (int x = 0; x < 1000; x++) if (BuildMath.hash01(7, x, 0, 0) < 0.5) low++;
         assertTrue(low > 400 && low < 600, "равномерно: " + low);
     }
+
+    /** Этажи башни любой высоты: от 5 до 7 блоков, верхний пол — на высоте башни; окно не выше потолка (п. 4.162). */
+    @Test
+    void towerStoreysAreTallEnough() {
+        for (int h = 11; h <= 24; h++) {
+            int[] f = BuildMath.towerFloors(h);
+            assertEquals(h, f[f.length - 1]);
+            for (int i = 0; i < f.length; i++) {
+                int low = i == 0 ? 0 : f[i - 1], room = f[i] - low;
+                assertTrue(room >= 5 && room <= 7, "башня " + h + ": этаж " + i + " высотой " + room);
+                int w = BuildMath.windowRow(low, f[i]);
+                assertTrue(w >= low + 1 && w + 1 < f[i], "башня " + h + ": окно этажа " + i + " на " + w);
+            }
+        }
+        assertEquals(-1, BuildMath.windowRow(10, 12), "в щели окон нет");
+    }
 }

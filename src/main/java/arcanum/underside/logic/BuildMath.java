@@ -50,6 +50,20 @@ public final class BuildMath {
         return d > r - 0.6 ? 1 : 2;
     }
 
+    /** Полы круглой башни высотой h (п. 4.162): этажи по 5–7 блоков, последний пол — сама высота h. */
+    public static int[] towerFloors(int h) {
+        int n = Math.max(1, h / 5);
+        int[] out = new int[n];
+        for (int i = 1; i <= n; i++) out[i - 1] = (int) Math.round((double) h * i / n);
+        return out;
+    }
+
+    /** Нижний ряд бойниц этажа (их два подряд): на уровне глаз, но под потолком; −1 — этаж слишком низкий. */
+    public static int windowRow(int floor, int ceiling) {
+        int room = ceiling - floor - 1;
+        return room >= 4 ? floor + 2 : room >= 2 ? floor + 1 : -1;
+    }
+
     /** Псевдослучайное число [0, 1) клетки — одинаковое в любом чанке и при любом порядке постройки. */
     public static double hash01(long seed, int x, int y, int z) {
         long h = seed ^ (x * 0x9E3779B97F4A7C15L) ^ (y * 0xC2B2AE3D27D4EB4FL) ^ (z * 0x165667B19E3779F9L);

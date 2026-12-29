@@ -46,8 +46,8 @@ public final class Builds {
 
     /**
      * Дом хутора: каменный цоколь, стены верхнего материала в каркасе с балкой поверху, двускатная кровля с коньком,
-     * фронтоны с круглым окошком, труба с дымком над очагом; внутри — стол со стульями, полки, сундук, бочка,
-     * лампа под потолком; у крыльца — фонари на столбиках и цветники под окнами.
+     * фронтоны с круглым окошком, труба с дымком над очагом; у крыльца — фонари на столбиках и цветники под окнами.
+     * Внутри — обстановка по краю и ремеслу хозяина ({@link Rooms#house}, п. 4.162).
      */
     public static void house(Kit k, Palette p, RandomSource plan, RandomSource loot, int variant) {
         int hz = houseHalf(variant);
@@ -110,27 +110,11 @@ public final class Builds {
             k.set(3, 5, z, Kit.stairs(p.roofStairs.get(), Direction.WEST, true));
             k.set(-3, 5, z, Kit.stairs(p.roofStairs.get(), Direction.EAST, true));
         }
-        // убранство
-        int back = hz - 1;
-        k.set(-2, 1, back, Blocks.BOOKSHELF);
-        k.set(-2, 2, back, Blocks.BOOKSHELF);
-        k.set(-1, 1, back, Blocks.CRAFTING_TABLE);
-        k.chest(0, 1, back, Direction.NORTH, HOUSE_LOOT, loot);
-        k.barrel(1, 1, back, null, loot);
-        k.set(2, 1, back, Kit.facing(chimney ? Blocks.FURNACE : Blocks.SMOKER, Direction.NORTH));
-        k.set(-2, 1, 0, Kit.slab(p.plankSlab.get(), true)); // стол
-        k.set(-2, 2, 0, Reg.POTTED_GLOWCAP.get());
-        k.set(-2, 1, -1, Kit.stairs(p.plankStairs.get(), Direction.NORTH, false));
-        k.set(-2, 1, 1, Kit.stairs(p.plankStairs.get(), Direction.SOUTH, false));
-        k.set(2, 1, -1, Kit.facing(Blocks.LECTERN, Direction.WEST));
-        k.set(2, 1, 1, Blocks.CARTOGRAPHY_TABLE);
-        for (int z = -hz + 1; z <= back - 1; z++) for (int x = -1; x <= 1; x++) k.set(x, 1, z, d(p.carpet.get()));
-        k.set(0, 4, 0, Kit.hanging(p.lantern.get()));
-        if (hz == 5) k.set(0, 4, -3, Kit.hanging(p.lantern.get()));
-        // труба с дымком над очагом
+        Rooms.house(k, p, loot, variant, hz);
+        // труба с дымком: стоит на угловом очаге
         if (chimney) {
-            for (int y = 2; y <= 10; y++) k.set(2, y, back, masonry);
-            k.set(2, 11, back, Kit.fire(p.fire.get()));
+            for (int y = 4; y <= 10; y++) k.set(2, y, hz - 1, masonry);
+            k.set(2, 11, hz - 1, Kit.fire(p.fire.get()));
         }
         // крыльцо: фонари на столбиках, цветники под окнами
         for (int x : new int[]{-3, 3}) {
@@ -170,11 +154,14 @@ public final class Builds {
                     if (BuildMath.towerCell(x, z, r) == 1 && f < top) k.set(cx + x, f, cz + z, d(p.accent.get()));
         // бойницы
         int rr = (int) Math.round(r);
-        for (int y = 3; y < top - 1; y += 5)
+        for (int i = 0; i <= floors.length; i++) {
+            int y = BuildMath.windowRow(i == 0 ? 0 : floors[i - 1], i == floors.length ? top : floors[i]);
+            if (y < 0) continue;
             for (int[] w : new int[][]{{rr, 0}, {-rr, 0}, {0, rr}, {0, -rr}}) {
                 k.set(cx + w[0], y, cz + w[1], d(p.window.get()));
                 k.set(cx + w[0], y + 1, cz + w[1], d(p.window.get()));
             }
+        }
         // столб и винтовая лестница до последнего пола
         int last = floors.length == 0 ? top - 1 : floors[floors.length - 1];
         for (int y = 1; y <= last; y++) k.set(cx, y, cz, log(p.frame.get(), Direction.Axis.Y));
@@ -246,9 +233,8 @@ public final class Builds {
             }
     }
 
-    /** Знамёна на четырёх сторонах круглой башни на высоте около y (ниже — если там бойница). */
+    /** Знамёна на четырёх сторонах круглой башни: на поясе последнего этажа, между бойницами. */
     static void towerBanners(Kit k, Palette p, int cx, int cz, double r, int y) {
-        while ((y - 3) % 5 == 0 || (y - 3) % 5 == 1) y--;
         int rr = (int) Math.round(r) + 1;
         k.banner(cx + rr, y, cz, p.banner.get(), Direction.EAST);
         k.banner(cx - rr, y, cz, p.banner.get(), Direction.WEST);
@@ -262,43 +248,30 @@ public final class Builds {
     }
 
     /**
-     * Сторожевая башня: круглая, 16–21 блок, винтовая лестница вокруг столба, средний этаж с книгами;
-     * наверху — смотровая площадка с зубцами и жаровней или комната под конической кровлей со шпилем.
+     * Сторожевая башня: круглая, 16–21 блок, винтовая лестница вокруг столба, три-четыре обжитых этажа
+     * ({@link Rooms#tower}); наверху — смотровая площадка с зубцами и жаровней или комната под конической кровлей со шпилем.
      */
     public static void tower(Kit k, Palette p, RandomSource plan, RandomSource loot, int variant) {
         int h = towerHeight(k.seed);
+        int[] floors = BuildMath.towerFloors(h);
         boolean cone = (variant & 1) != 0;
         double r = 4;
-        int mid = h / 2;
         k.clear(-7, 1, -7, 7, h + 12, 7);
         // подножие и фундамент
         for (int x = -6; x <= 6; x++) for (int z = -6; z <= 6; z++) if (x * x + z * z <= 30) k.set(x, 0, z, d(p.soil.get()));
         k.plinth(-5, -5, 5, 5, 14, d(p.base.get()));
-        roundTower(k, p, 0, 0, r, cone ? h + 4 : h, new int[]{mid, h}, true, Direction.NORTH);
+        roundTower(k, p, 0, 0, r, cone ? h + 4 : h, floors, true, Direction.NORTH);
         k.door(0, 1, -4, p.door.get(), Direction.SOUTH);
         skirt(k, p, 0, 0, r, true);
-        towerBanners(k, p, 0, 0, r, h - 3);
-        // низ: склад; середина: книги и пюпитр
-        k.chest(-2, 1, 2, Direction.EAST, TOWER_LOOT, loot);
-        k.barrel(2, 1, 2, null, loot);
-        k.barrel(2, 2, 2, null, loot);
-        k.set(-2, 1, -2, Blocks.GRINDSTONE);
-        k.set(0, mid - 1, -3, Kit.hanging(p.lantern.get()));
-        for (int[] b : new int[][]{{-3, 0}, {3, 0}, {-2, 2}, {2, 2}, {-2, -2}})
-            for (int y = mid + 1; y <= mid + 2; y++) k.set(b[0], y, b[1], Blocks.BOOKSHELF);
-        k.set(2, mid + 1, -2, Kit.facing(Blocks.LECTERN, Direction.WEST));
-        k.set(0, h - 1, 3, Kit.hanging(p.lantern.get()));
+        towerBanners(k, p, 0, 0, r, floors[floors.length - 2] + 1);
         if (cone) {
-            // верхняя комната под конусом: окна, сундук, карта
-            k.chest(-2, h + 1, 2, Direction.EAST, TOWER_LOOT, loot);
-            k.set(2, h + 1, 2, Blocks.CARTOGRAPHY_TABLE);
             k.cone(0, h + 4, 0, r + 1.5, p, true);
             coneLamp(k, p, 0, h + 4, 0, r + 1.5);
         } else {
             crown(k, p, 0, 0, r, h + 1);
             k.set(0, h + 1, 0, Kit.fire(p.fire.get())); // жаровня на столбе
-            k.chest(-2, h + 1, 2, Direction.EAST, TOWER_LOOT, loot);
         }
+        Rooms.tower(k, p, loot, variant, floors, cone);
     }
 
     // ---------- Замок ----------
@@ -308,8 +281,8 @@ public final class Builds {
     /**
      * Замок Изнанки: двойная стена 29×29 с ходом поверху и зубцами, четыре угловые башни под шатрами, ворота с
      * аркой между двумя бастионами и знамёнами, лестницы на стену; двор с дорожкой, фонтаном, садами и фонарями;
-     * донжон 13×11 в три этажа (зал с троном и столом, библиотека, сокровищница), зубцы на крыше и высокая
-     * башня-шпиль над ним.
+     * донжон 13×11 в три этажа (зал с троном и очагом, библиотека, сокровищница и покои), зубцы на крыше и высокая
+     * башня-шпиль над ним. Обстановка — в {@link Rooms} (п. 4.162).
      */
     public static void castle(Kit k, Palette p, RandomSource plan, RandomSource loot, int variant) {
         int s = CASTLE_WALL;
@@ -337,7 +310,8 @@ public final class Builds {
         for (int sx : new int[]{-1, 1})
             for (int sz : new int[]{-1, 1}) {
                 int cx = sx * s, cz = sz * s;
-                roundTower(k, p, cx, cz, 4, 15, new int[]{WALK_Y, 12}, false, Direction.NORTH);
+                int[] floors = {WALK_Y, 12};
+                roundTower(k, p, cx, cz, 4, 15, floors, false, Direction.NORTH);
                 for (int y = WALK_Y + 1; y <= WALK_Y + 2; y++) { // проходы со стены в башню
                     k.set(cx - sx * 4, y, cz, Blocks.AIR.defaultBlockState());
                     k.set(cx - sx * 4, y, cz - sz, Blocks.AIR.defaultBlockState());
@@ -346,6 +320,7 @@ public final class Builds {
                 }
                 k.cone(cx, 15, cz, 5.5, p, true);
                 coneLamp(k, p, cx, 15, cz, 5.5);
+                Rooms.cornerTower(k, p, cx, cz, sx, sz, floors, 15);
             }
         // ворота: арка в стене, бастионы по бокам, знамёна
         for (int z = -s; z <= -s + 1; z++) {
@@ -408,6 +383,7 @@ public final class Builds {
             k.set(lp[0], 2, lp[1], d(p.fence.get()));
             k.set(lp[0], 3, lp[1], d(p.lantern.get()));
         }
+        Rooms.yard(k, p, fz);
         keep(k, p, loot);
     }
 
@@ -448,52 +424,7 @@ public final class Builds {
         flight(k, p, -5, 1);
         flight(k, p, 5, 7);
         flight(k, p, -5, 13);
-        // зал: стол со стульями, трон, знамёна, люстры, ковровая дорожка
-        for (int z = 4; z <= 7; z++) {
-            k.set(0, 1, z, Kit.slab(p.plankSlab.get(), true));
-            k.set(-1, 1, z, Kit.stairs(p.plankStairs.get(), Direction.WEST, false));
-            k.set(1, 1, z, Kit.stairs(p.plankStairs.get(), Direction.EAST, false));
-        }
-        for (int z = 2; z <= 3; z++) for (int x = -1; x <= 1; x++) k.set(x, 1, z, d(p.carpet.get()));
-        for (int x : new int[]{-3, 3}) // колонны зала
-            for (int z : new int[]{3, 8}) {
-                for (int y = 1; y <= 4; y++) k.set(x, y, z, log(p.frame.get(), Direction.Axis.Y));
-                k.set(x, 5, z, d(p.accent.get()));
-            }
-        // помост с троном: ступень, площадка, подлокотники, ковёр
-        for (int x = -1; x <= 1; x++) k.set(x, 1, 8, Kit.stairs(p.stoneStairs.get(), Direction.SOUTH, false));
-        for (int x = -2; x <= 2; x++) for (int z = 9; z <= 10; z++) k.set(x, 1, z, d(p.floor.get()));
-        for (int x = -2; x <= 2; x++) k.set(x, 2, 9, d(p.carpet.get()));
-        k.set(0, 2, 10, Kit.stairs(p.stoneStairs.get(), Direction.SOUTH, false));
-        k.set(-1, 2, 10, Kit.slab(p.stoneSlab.get(), false));
-        k.set(1, 2, 10, Kit.slab(p.stoneSlab.get(), false));
-        k.set(-2, 2, 10, Reg.POTTED_GLOWCAP.get());
-        k.set(2, 2, 10, Reg.POTTED_GLOWCAP.get());
-        for (int x : new int[]{-2, 2}) k.banner(x, 4, 10, p.banner.get(), Direction.NORTH);
-        k.set(0, 4, 10, d(p.accent.get()));
-        for (int z : new int[]{4, 7}) {
-            k.set(0, 5, z, Blocks.CHAIN.defaultBlockState());
-            k.set(0, 4, z, Kit.hanging(p.lantern.get()));
-        }
-        // библиотека
-        for (int x = -4; x <= 4; x++) for (int y = 7; y <= 9; y++) k.set(x, y, 10, Blocks.BOOKSHELF);
-        for (int z = 8; z <= 9; z++) for (int y = 7; y <= 9; y++) {
-            k.set(-5, y, z, Blocks.BOOKSHELF);
-            k.set(5, y, z, Blocks.BOOKSHELF);
-        }
-        k.set(0, 7, 6, Kit.facing(Blocks.LECTERN, Direction.NORTH));
-        k.set(0, 7, 8, Blocks.ENCHANTING_TABLE);
-        k.chest(-3, 7, 2, Direction.SOUTH, CASTLE_LOOT, loot);
-        k.set(0, 11, 4, Kit.hanging(p.lantern.get()));
-        k.set(0, 11, 8, Kit.hanging(p.lantern.get()));
-        // сокровищница
-        k.chest(-2, 13, 10, Direction.NORTH, CASTLE_LOOT, loot);
-        k.chest(2, 13, 10, Direction.NORTH, CASTLE_LOOT, loot);
-        k.set(0, 13, 10, Blocks.GOLD_BLOCK);
-        k.barrel(-4, 13, 10, null, loot);
-        k.barrel(4, 13, 10, null, loot);
-        for (int x : new int[]{-1, 1}) k.banner(x, 15, 10, p.banner.get(), Direction.NORTH);
-        k.set(0, 17, 6, Kit.hanging(p.lantern.get()));
+        Rooms.keep(k, p, loot);
         // башня-шпиль на крыше
         int tz = 6;
         for (int x = -3; x <= 3; x++) for (int z = -3; z <= 3; z++) {
@@ -505,7 +436,7 @@ public final class Builds {
         k.set(0, KEEP_TOP + 1, tz - 3, Blocks.AIR.defaultBlockState());
         k.set(0, KEEP_TOP + 2, tz - 3, Blocks.AIR.defaultBlockState());
         for (int[] w : new int[][]{{3, 0}, {-3, 0}, {0, 3}}) k.set(w[0], KEEP_TOP + 4, tz + w[1], d(p.window.get()));
-        k.chest(0, KEEP_TOP + 1, tz + 2, Direction.NORTH, CASTLE_LOOT, loot);
+        Rooms.spire(k, p, loot, KEEP_TOP, tz);
         k.cone(0, KEEP_TOP + 7, tz, 4.5, p, true);
         coneLamp(k, p, 0, KEEP_TOP + 7, tz, 4.5);
     }
@@ -610,5 +541,6 @@ public final class Builds {
         k.chest(cx, 0, cz, Direction.Plane.HORIZONTAL.getRandomDirection(plan), RUINS_LOOT, loot);
         k.set(cx + 1, 1, cz, Kit.slab(p.stoneSlab.get(), false));
         k.set(cx, 1, cz + 1, d(p.base.get()));
+        Rooms.ruins(k, p, plan, cx, cz);
     }
 }

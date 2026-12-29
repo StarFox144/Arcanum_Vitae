@@ -3692,7 +3692,7 @@ public final class ArcanumGameTests {
                 helper.assertTrue(at(helper, t, s[0], 1 + i, s[1]).getBlock() instanceof net.minecraft.world.level.block.StairBlock, p + ": ступень " + i);
                 helper.assertTrue(at(helper, t, s[0], 2 + i, s[1]).isAir() && at(helper, t, s[0], 3 + i, s[1]).isAir(), p + ": над ступенью " + i + " есть место");
             }
-            helper.assertTrue(chestWith(helper, t, -2, 1, 2, arcanum.underside.build.Builds.TOWER_LOOT), p + ": сундук внизу");
+            helper.assertTrue(chestWith(helper, t, -3, 1, 0, arcanum.underside.build.Builds.TOWER_LOOT), p + ": сундук внизу");
             if (v == 0) helper.assertTrue(at(helper, t, 0, h + 1, 0).getBlock() instanceof net.minecraft.world.level.block.CampfireBlock, p + ": жаровня на площадке");
             else helper.assertTrue(at(helper, t, 0, h + 12, 0).is(Blocks.END_ROD), p + ": шпиль над шатром (в коробке постройки)");
             wipe(helper, t);
@@ -3712,10 +3712,10 @@ public final class ArcanumGameTests {
         helper.assertTrue(!at(helper, c, -9, 6, -13).isAir() && at(helper, c, -9, 7, -13).isAir() && at(helper, c, -9, 8, -13).isAir(), "ход по стене");
         helper.assertTrue(at(helper, c, 1, 0, -6).is(Blocks.WATER), "вода в фонтане");
         helper.assertTrue(at(helper, c, 0, 1, 1).getBlock() instanceof net.minecraft.world.level.block.DoorBlock, "дверь донжона");
-        helper.assertTrue(at(helper, c, 0, 2, 10).getBlock() instanceof net.minecraft.world.level.block.StairBlock && !at(helper, c, 0, 1, 10).isAir(), "трон на помосте");
-        helper.assertTrue(at(helper, c, 0, 1, 6).getBlock() instanceof net.minecraft.world.level.block.SlabBlock && at(helper, c, 0, 2, 6).isAir(), "стол в зале цел");
+        helper.assertTrue(at(helper, c, 0, 2, 10).is(Reg.MAGE_ARMCHAIR.get()) && !at(helper, c, 0, 1, 10).isAir(), "трон на помосте");
+        helper.assertTrue(at(helper, c, 0, 1, 6).equals(at(helper, c, 0, 1, 5)) && !at(helper, c, 0, 1, 6).isAir(), "стол в зале цел");
         helper.assertTrue(chestWith(helper, c, -3, 7, 2, arcanum.underside.build.Builds.CASTLE_LOOT), "сундук в библиотеке");
-        helper.assertTrue(chestWith(helper, c, -2, 13, 10, arcanum.underside.build.Builds.CASTLE_LOOT)
+        helper.assertTrue(chestWith(helper, c, -1, 13, 8, arcanum.underside.build.Builds.CASTLE_LOOT)
                 && chestWith(helper, c, 2, 13, 10, arcanum.underside.build.Builds.CASTLE_LOOT), "два сундука в сокровищнице");
         for (int sx : new int[]{-1, 1})
             for (int sz : new int[]{-1, 1})

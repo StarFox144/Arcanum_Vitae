@@ -172,6 +172,10 @@ public final class DebugShots {
             if (ticks >= 60) DebugHive.tick(mc, ticks - 60);
             return;
         }
+        if (SCREEN.equals("rooms")) {
+            if (ticks >= 60) DebugRooms.tick(mc, ticks - 60);
+            return;
+        }
         if (SCREEN.equals("tower")) {
             if (ticks >= 60) DebugTower.tick(mc, ticks - 60);
             return;
