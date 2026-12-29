@@ -11,7 +11,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
@@ -316,7 +315,7 @@ public final class ChoirCathedral {
             s.arise(s.voice().ordinal() * 10); // п. 4.118: голоса нисходят один за другим
         }
         level.playSound(null, lectern, Reg.sfx("fx.toll"), SoundSource.HOSTILE, 2f, 0.86f);
-        level.playSound(null, hall, SoundEvents.BEACON_ACTIVATE, SoundSource.HOSTILE, 2f, 0.5f);
+        level.playSound(null, hall, Reg.sfx("fx.surge"), SoundSource.HOSTILE, 2f, 0.86f);
         for (Player p : level.getEntitiesOfClass(Player.class, new AABB(hall).inflate(40))) {
             p.displayClientMessage(Component.translatable("message.arcanum.choir_wakes"), true);
             if (p instanceof ServerPlayer sp) arcanum.research.ResearchLogic.grant(sp, ChoirSinger.RESEARCH);

@@ -2938,5 +2938,24 @@
   "subtitles.arcanum.fx.goo": "Чавкает студень",
   "subtitles.arcanum.fx.goo_small": "Шлёпает капля студня",
   "subtitles.arcanum.fx.chime": "Отзывается кристалл",
-  "subtitles.arcanum.fx.toll": "Бьёт большой колокол"
+  "subtitles.arcanum.fx.toll": "Бьёт большой колокол",
+
+  "subtitles.arcanum.fx.surge": "Нарастает сила",
+  "subtitles.arcanum.fx.fade": "Сила угасает",
+  "subtitles.arcanum.fx.hum": "Гудит сила",
+  "subtitles.arcanum.fx.rift": "Рвётся пространство",
+  "subtitles.arcanum.fx.blink": "Хлопок перемещения",
+  "subtitles.arcanum.fx.socket": "Камень встаёт на место",
+  "subtitles.arcanum.fx.gust": "Дует порыв",
+  "subtitles.arcanum.fx.flame": "Вспыхивает пламя",
+  "subtitles.arcanum.fx.hurl": "Летит бросок",
+  "subtitles.arcanum.fx.stick": "Остриё вонзается",
+  "subtitles.arcanum.fx.ratchet": "Щёлкает механизм",
+  "subtitles.arcanum.fx.heart": "Бьётся сердце",
+  "subtitles.arcanum.fx.drone": "Тянется низкая нота",
+  "subtitles.arcanum.fx.horn": "Трубит рог",
+  "subtitles.arcanum.fx.spell": "Шелестят чары",
+  "subtitles.arcanum.fx.splash": "Плеск",
+  "subtitles.arcanum.fx.bubbles": "Бурлят пузыри",
+  "subtitles.arcanum.fx.rubble": "Сыплется камень"
 }

@@ -17,7 +17,6 @@ import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.Containers;
 import net.minecraft.world.item.ItemStack;
@@ -146,7 +145,7 @@ public class LockPedestalBlockEntity extends BlockEntity {
             ItemStack out = be.take();
             Containers.dropItemStack(level, be.worldPosition.getX() + 0.5, be.worldPosition.getY() + 1.2, be.worldPosition.getZ() + 0.5, out);
         }
-        level.playSound(null, worldPosition, SoundEvents.ILLUSIONER_MIRROR_MOVE, SoundSource.BLOCKS, 1f, 0.6f);
+        level.playSound(null, worldPosition, Reg.sfx("fx.blink"), SoundSource.BLOCKS, 1f, 0.9f);
         if (player != null) {
             player.hurt(level.damageSources().magic(), BACKLASH);
             player.displayClientMessage(Component.translatable("message.arcanum.lock_rejects"), true);

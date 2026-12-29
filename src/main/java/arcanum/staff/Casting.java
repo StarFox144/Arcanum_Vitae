@@ -11,7 +11,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.Entity;
@@ -217,7 +216,7 @@ public final class Casting {
         spark.shootFromRotation(player, player.getXRot(), player.getYRot(), 0f, precise ? 2.4f : 1.6f, precise ? 0f : 0.5f);
         player.level().addFreshEntity(spark);
         if (!mods.contains(SigilMod.SILENCE)) {
-            player.level().playSound(null, player.blockPosition(), SoundEvents.BLAZE_SHOOT, SoundSource.PLAYERS, 0.6f, 1.13f);
+            player.level().playSound(null, player.blockPosition(), arcanum.core.Reg.sfx("fx.flame"), SoundSource.PLAYERS, 0.6f, 1.09f);
         }
         return true;
     }
@@ -307,7 +306,7 @@ public final class Casting {
         }
         player.clearFire();
         arcanum.core.Fx.sigil(level, Sigil.GUST, arcanum.core.SigilArt.ACT, eye.add(0, -0.25, 0), look.scale(range), (float) Math.tan(half));
-        if (!mods.contains(SigilMod.SILENCE)) level.playSound(null, player.blockPosition(), SoundEvents.BREEZE_SHOOT, SoundSource.PLAYERS, 0.8f, 1.2f);
+        if (!mods.contains(SigilMod.SILENCE)) level.playSound(null, player.blockPosition(), arcanum.core.Reg.sfx("fx.gust"), SoundSource.PLAYERS, 0.8f, 1.11f);
         return true;
     }
 

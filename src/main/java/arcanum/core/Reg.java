@@ -375,6 +375,9 @@ public final class Reg {
             "fx.impact", "fx.impact_heavy", "fx.impact_pierce",
             // п. 4.129: мягкие замены резким ванильным звукам и взмахи оружия
             "fx.blast", "fx.shatter", "fx.clang", "fx.chain", "fx.wail", "fx.rush", "fx.goo", "fx.goo_small", "fx.chime", "fx.toll",
+            // п. 4.164: свои вместо маяков, порталов, трезубцев и вихревиков самой игры
+            "fx.surge", "fx.fade", "fx.hum", "fx.rift", "fx.blink", "fx.socket", "fx.gust", "fx.flame", "fx.hurl",
+            "fx.stick", "fx.ratchet", "fx.heart", "fx.drone", "fx.horn", "fx.spell", "fx.splash", "fx.bubbles", "fx.rubble",
             "weapon.swing", "weapon.swing_heavy", "weapon.swing_pierce", "weapon.whip", "weapon.chain",
             "fx.boss_death",
             "ui.click",

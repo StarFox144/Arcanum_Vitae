@@ -2938,5 +2938,24 @@
   "subtitles.arcanum.fx.goo": "Jelly squelches",
   "subtitles.arcanum.fx.goo_small": "A blob of jelly splats",
   "subtitles.arcanum.fx.chime": "A crystal answers",
-  "subtitles.arcanum.fx.toll": "A great bell tolls"
+  "subtitles.arcanum.fx.toll": "A great bell tolls",
+
+  "subtitles.arcanum.fx.surge": "Power surges",
+  "subtitles.arcanum.fx.fade": "Power fades",
+  "subtitles.arcanum.fx.hum": "Power hums",
+  "subtitles.arcanum.fx.rift": "Space tears",
+  "subtitles.arcanum.fx.blink": "A blink pops",
+  "subtitles.arcanum.fx.socket": "A stone locks in place",
+  "subtitles.arcanum.fx.gust": "A gust blows",
+  "subtitles.arcanum.fx.flame": "Flame flares",
+  "subtitles.arcanum.fx.hurl": "Something is hurled",
+  "subtitles.arcanum.fx.stick": "A point strikes home",
+  "subtitles.arcanum.fx.ratchet": "A ratchet clicks",
+  "subtitles.arcanum.fx.heart": "A heart beats",
+  "subtitles.arcanum.fx.drone": "A low note drones",
+  "subtitles.arcanum.fx.horn": "A horn sounds",
+  "subtitles.arcanum.fx.spell": "A spell rustles",
+  "subtitles.arcanum.fx.splash": "Splash",
+  "subtitles.arcanum.fx.bubbles": "Bubbles churn",
+  "subtitles.arcanum.fx.rubble": "Stone crumbles"
 }

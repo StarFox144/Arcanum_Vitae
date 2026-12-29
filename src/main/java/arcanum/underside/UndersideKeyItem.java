@@ -7,7 +7,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -112,7 +111,7 @@ public class UndersideKeyItem extends Item {
                 level.scheduleTick(p, Reg.UNDERSIDE_PORTAL.get(), Underside.PORTAL_TICKS);
                 if (level.getBlockEntity(p) instanceof UndersidePortalBlockEntity be) be.setStart(target);
             }
-            level.playSound(null, start, SoundEvents.END_PORTAL_SPAWN, SoundSource.BLOCKS, 0.6f, 1.13f);
+            level.playSound(null, start, Reg.sfx("fx.rift"), SoundSource.BLOCKS, 0.6f, 1.09f);
             return cells.size();
         }
         return 0;

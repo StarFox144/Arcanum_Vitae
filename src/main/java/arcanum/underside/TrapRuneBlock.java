@@ -4,7 +4,6 @@ import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.effect.MobEffects;
@@ -73,6 +72,6 @@ public class TrapRuneBlock extends Block {
             e.addEffect(arcanum.core.Fx.hex(MobEffects.MOVEMENT_SLOWDOWN, 60, 1));
         }
         level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, pos.getX() + 0.5, pos.getY() + 1.1, pos.getZ() + 0.5, 30, 0.6, 0.2, 0.6, 0.02);
-        level.playSound(null, pos, SoundEvents.SOUL_ESCAPE.value(), SoundSource.BLOCKS, 1f, 0.7f);
+        level.playSound(null, pos, arcanum.core.Reg.sfx("fx.fade"), SoundSource.BLOCKS, 1f, 0.93f);
     }
 }

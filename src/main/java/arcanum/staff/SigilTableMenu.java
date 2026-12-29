@@ -235,7 +235,7 @@ public class SigilTableMenu extends AbstractContainerMenu {
     private void feedback(Sigil sigil, boolean in) {
         access.execute((level, pos) -> {
             if (in) {
-                level.playSound(null, pos, SoundEvents.ENCHANTMENT_TABLE_USE, SoundSource.BLOCKS, 0.7f, 1.1f);
+                level.playSound(null, pos, Reg.sfx("fx.spell"), SoundSource.BLOCKS, 0.7f, 1.08f);
                 if (level instanceof ServerLevel sl) {
                     arcanum.core.Fx.circle(sl, Vec3.atCenterOf(pos).add(0, 0.35, 0), new Vec3(0, 1, 0), Casting.sigilColor(sigil), 0.45f);
                 }

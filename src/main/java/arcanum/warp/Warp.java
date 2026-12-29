@@ -14,7 +14,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.TagKey;
 import net.minecraft.core.registries.Registries;
@@ -198,8 +197,8 @@ public final class Warp {
     public static final ResourceLocation CALL_RESEARCH = ArcanumMod.rl("forbidden/call");
 
     public static void call(ServerPlayer player) {
-        player.connection.send(new ClientboundSoundPacket(net.minecraft.core.Holder.direct(SoundEvents.WARDEN_HEARTBEAT), SoundSource.AMBIENT,
-                player.getX(), player.getY(), player.getZ(), 1f, 0.5f, player.getRandom().nextLong()));
+        player.connection.send(new ClientboundSoundPacket(net.minecraft.core.Holder.direct(arcanum.core.Reg.sfx("fx.heart")), SoundSource.AMBIENT,
+                player.getX(), player.getY(), player.getZ(), 1f, 0.86f, player.getRandom().nextLong()));
         player.sendSystemMessage(Component.translatable("warp.arcanum.event.call", player.getName()).withStyle(ChatFormatting.DARK_PURPLE, ChatFormatting.ITALIC));
         arcanum.research.ResearchLogic.grant(player, CALL_RESEARCH);
     }
@@ -262,7 +261,7 @@ public final class Warp {
     /** Откат печати (8.4): небольшой урон и 1 временное Помутнение. */
     public static void backlash(ServerPlayer player) {
         player.hurt(player.damageSources().magic(), WarpMath.BACKLASH_DAMAGE);
-        player.level().playSound(null, BlockPos.containing(player.position()), SoundEvents.ILLUSIONER_MIRROR_MOVE, SoundSource.PLAYERS, 0.7f, 0.6f);
+        player.level().playSound(null, BlockPos.containing(player.position()), arcanum.core.Reg.sfx("fx.blink"), SoundSource.PLAYERS, 0.7f, 0.9f);
         addEvent(player, WarpMath.BACKLASH);
     }
 }

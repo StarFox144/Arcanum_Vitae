@@ -10,7 +10,6 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
@@ -208,7 +207,7 @@ public class WeaverShuttle extends AbstractHurtingProjectile {
         le.hurt(damageSources().indirectMagic(this, w), WeaverMath.SHUTTLE_DAMAGE);
         le.addEffect(Fx.hex(MobEffects.MOVEMENT_SLOWDOWN, WeaverMath.SHUTTLE_SLOW, 1));
         level.sendParticles(ColorParticleOption.create(Reg.SPARK_FX.get(), 0xE6FFF4C0), getX(), getY() + 0.3, getZ(), 6, 0.15, 0.15, 0.15, 0.08);
-        level.playSound(null, blockPosition(), SoundEvents.TRIDENT_HIT, SoundSource.HOSTILE, 1f, 1.1f);
+        level.playSound(null, blockPosition(), Reg.sfx("fx.stick"), SoundSource.HOSTILE, 1f, 1.08f);
         turnBack();
     }
 
@@ -223,7 +222,7 @@ public class WeaverShuttle extends AbstractHurtingProjectile {
         // о стену — назад; на обратном пути челнок идёт сквозь (его тянет нить)
         if (!returning()) {
             turnBack();
-            level.playSound(null, blockPosition(), SoundEvents.TRIDENT_HIT_GROUND, SoundSource.HOSTILE, 1f, 1.2f);
+            level.playSound(null, blockPosition(), Reg.sfx("fx.stick"), SoundSource.HOSTILE, 1f, 1.11f);
         }
     }
 

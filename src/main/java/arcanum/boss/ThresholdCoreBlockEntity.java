@@ -6,7 +6,6 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
@@ -54,7 +53,7 @@ public class ThresholdCoreBlockEntity extends BlockEntity {
         level.addFreshEntity(g);
         guardian = g.getUUID();
         setChanged();
-        level.playSound(null, worldPosition, SoundEvents.RESPAWN_ANCHOR_CHARGE, SoundSource.HOSTILE, 1.4f, 0.6f);
+        level.playSound(null, worldPosition, Reg.sfx("fx.surge"), SoundSource.HOSTILE, 1.4f, 0.9f);
         for (Player p : level.players()) {
             if (p.distanceToSqr(at.getCenter()) < 48 * 48) p.displayClientMessage(Component.translatable("message.arcanum.guardian_wakes"), true);
         }

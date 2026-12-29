@@ -3,7 +3,6 @@ package arcanum.gear;
 import arcanum.ArcanumMod;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
@@ -45,7 +44,7 @@ public final class AshGear {
                     attacker.getBbWidth() * 0.4, attacker.getBbHeight() * 0.3, attacker.getBbWidth() * 0.4, 0.02);
             level.sendParticles(ParticleTypes.SMALL_FLAME, wearer.getX(), wearer.getY(0.6), wearer.getZ(), 4 + pieces,
                     0.35, 0.4, 0.35, 0.01);
-            level.playSound(null, attacker.blockPosition(), SoundEvents.FIRECHARGE_USE, SoundSource.PLAYERS, 0.35f, 1.18f);
+            level.playSound(null, attacker.blockPosition(), arcanum.core.Reg.sfx("fx.flame"), SoundSource.PLAYERS, 0.35f, 1.1f);
         }
     }
 

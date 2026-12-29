@@ -7,7 +7,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -86,7 +85,7 @@ public final class RitualEffects {
         }
         level.sendParticles(arcanum.core.Reg.ESSENCE_PARTICLE.get(), center.getX() + 0.5, center.getY() + 1.5, center.getZ() + 0.5, 120, 6, 2, 6, 0.05);
         level.sendParticles(arcanum.core.Fx.petal(0xA8E070, 1f), center.getX() + 0.5, center.getY() + 1, center.getZ() + 0.5, 60, 10, 1, 10, 0);
-        level.playSound(null, center, SoundEvents.BEACON_POWER_SELECT, SoundSource.BLOCKS, 1.5f, 1.2f);
+        level.playSound(null, center, arcanum.core.Reg.sfx("fx.surge"), SoundSource.BLOCKS, 1.5f, 1.11f);
         return n;
     }
 }

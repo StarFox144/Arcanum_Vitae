@@ -356,7 +356,7 @@ public class SlimeDaughter extends SlimeMaiden {
         Fx.send(level, Fx.Kind.SPLASH, at.add(0, 0.3, 0), Vec3.ZERO, kind().color, 2.2f);
         level.sendParticles(drip(), at.x, at.y + 0.3, at.z, 40, 1.4, 0.3, 1.4, 0.2);
         level.playSound(null, blockPosition(), Reg.sfx("fx.goo"), SoundSource.HOSTILE, 2f, 0.9f);
-        level.playSound(null, blockPosition(), SoundEvents.GENERIC_SPLASH, SoundSource.HOSTILE, 1.4f, 0.6f);
+        level.playSound(null, blockPosition(), Reg.sfx("fx.splash"), SoundSource.HOSTILE, 1.4f, 0.9f);
         layOoze(level, blockPosition());
         leapFrom = null;
         leapTo = null;
@@ -424,7 +424,7 @@ public class SlimeDaughter extends SlimeMaiden {
             zones.add(new Zone(new Vec3(xz[0], getY(), xz[1]), acid, tickCount));
             if (++n >= 4) break;
         }
-        level.playSound(null, blockPosition(), acid ? SoundEvents.POINTED_DRIPSTONE_DRIP_WATER : Reg.sfx("fx.goo"), SoundSource.HOSTILE, 2f, 0.95f);
+        level.playSound(null, blockPosition(), acid ? Reg.sfx("fx.goo_small") : Reg.sfx("fx.goo"), SoundSource.HOSTILE, 2f, 1.02f);
         return n;
     }
 
@@ -486,7 +486,7 @@ public class SlimeDaughter extends SlimeMaiden {
                 at.x, at.y + 1.2, at.z, 16, 0.6, 0.6, 0.6, 0.15);
         Fx.send(level, Fx.Kind.SPLASH, at.add(0, 0.4, 0), Vec3.ZERO, Kind.MIRE.color, 1.8f);
         level.playSound(null, BlockPos.containing(at), Reg.sfx("fx.goo"), SoundSource.HOSTILE, 2f, 0.95f);
-        level.playSound(null, BlockPos.containing(at), SoundEvents.GENERIC_SPLASH, SoundSource.HOSTILE, 1.2f, 0.5f);
+        level.playSound(null, BlockPos.containing(at), Reg.sfx("fx.splash"), SoundSource.HOSTILE, 1.2f, 0.86f);
         return n;
     }
 
@@ -600,7 +600,7 @@ public class SlimeDaughter extends SlimeMaiden {
         for (int k = 0; k < 3; k++) rings.add(new Ring(position(), tickCount - k * 3, BossMath.POLLEN_RADIUS, 0f, false));
         Fx.send(level, Fx.Kind.SPLASH, position().add(0, 1.2, 0), Vec3.ZERO, Kind.BROOD.color, 2.0f);
         level.playSound(null, blockPosition(), SoundEvents.CHERRY_LEAVES_BREAK, SoundSource.HOSTILE, 2f, 0.7f);
-        level.playSound(null, blockPosition(), SoundEvents.ALLAY_THROW, SoundSource.HOSTILE, 1.4f, 0.5f);
+        level.playSound(null, blockPosition(), Reg.sfx("fx.gust"), SoundSource.HOSTILE, 1.4f, 0.86f);
         return n;
     }
 
@@ -623,7 +623,7 @@ public class SlimeDaughter extends SlimeMaiden {
             n++;
         }
         level.playSound(null, blockPosition(), Reg.sfx("fx.goo"), SoundSource.HOSTILE, 1.5f, 0.9f);
-        level.playSound(null, blockPosition(), SoundEvents.FISHING_BOBBER_RETRIEVE, SoundSource.HOSTILE, 1.2f, 0.5f);
+        level.playSound(null, blockPosition(), Reg.sfx("fx.goo_small"), SoundSource.HOSTILE, 1.2f, 0.86f);
         return n;
     }
 

@@ -16,7 +16,6 @@ import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.Containers;
 import net.minecraft.world.entity.player.Player;
@@ -251,7 +250,7 @@ public class TowerHeartBlockEntity extends BlockEntity {
         remember(true);
         server.setBlock(pos, state.setValue(TowerHeartBlock.LIT, true), Block.UPDATE_ALL);
         Fx.send(server, Fx.Kind.RITUAL, at, 0xC9B4FF, 1.4f);
-        server.playSound(null, pos, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 1.4f, 1.2f);
+        server.playSound(null, pos, Reg.sfx("fx.surge"), SoundSource.BLOCKS, 1.4f, 1.11f);
         if (owner != null && server.getPlayerByUUID(owner) instanceof net.minecraft.server.level.ServerPlayer p) Towers.awakened(p, pos);
         sync();
     }

@@ -8,7 +8,6 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
@@ -109,7 +108,7 @@ public final class ElementSigils {
         if (!mods.contains(SigilMod.SILENCE)) {
             level.playSound(null, player.blockPosition(), arcanum.core.Reg.sfx("fx.chime"), SoundSource.PLAYERS, 0.9f, 1.23f);
             level.playSound(null, BlockPos.containing(impact), arcanum.core.Reg.sfx("fx.shatter"), SoundSource.PLAYERS, 0.6f, 1.15f);
-            if (target != null) level.playSound(null, target.blockPosition(), SoundEvents.PLAYER_HURT_FREEZE, SoundSource.PLAYERS, 0.8f, 1.2f);
+            if (target != null) level.playSound(null, target.blockPosition(), arcanum.core.Reg.sfx("fx.chime"), SoundSource.PLAYERS, 0.8f, 1.11f);
         }
         return 1;
     }
@@ -175,7 +174,7 @@ public final class ElementSigils {
         }
         arcanum.core.Fx.sigil(level, StaffParts.Sigil.MEND, arcanum.core.SigilArt.ACT, player.position(), new Vec3(player.getId(), 0, 0), widen ? (float) MEND_RADIUS : 1.2f);
         if (!mods.contains(SigilMod.SILENCE)) {
-            level.playSound(null, player.blockPosition(), SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 0.5f, 1.23f);
+            level.playSound(null, player.blockPosition(), arcanum.core.Reg.sfx("fx.surge"), SoundSource.PLAYERS, 0.5f, 1.12f);
             level.playSound(null, player.blockPosition(), arcanum.core.Reg.sfx("fx.chime"), SoundSource.PLAYERS, 1f, 0.7f);
         }
         return 1;
@@ -219,7 +218,7 @@ public final class ElementSigils {
         }
         SigilFields.add(level, new Spikes(player.getUUID(), origin, lanes, player.getBlockY(), length, SPIKE_DAMAGE * power,
                 mods, power));
-        if (!mods.contains(SigilMod.SILENCE)) level.playSound(null, player.blockPosition(), SoundEvents.ROOTED_DIRT_BREAK, SoundSource.PLAYERS, 1f, 0.6f);
+        if (!mods.contains(SigilMod.SILENCE)) level.playSound(null, player.blockPosition(), arcanum.core.Reg.sfx("fx.rubble"), SoundSource.PLAYERS, 1f, 0.9f);
         return 1;
     }
 
@@ -300,8 +299,7 @@ public final class ElementSigils {
                 e.hurtMarked = true;
             }
             if (!mods.contains(SigilMod.SILENCE) && step % 2 == 1 && lane == 0) {
-                level.playSound(null, p, SoundEvents.POINTED_DRIPSTONE_LAND, SoundSource.PLAYERS, 0.9f, 0.7f + r.nextFloat() * 0.4f);
-                level.playSound(null, p, SoundEvents.BASALT_BREAK, SoundSource.PLAYERS, 0.7f, 0.6f);
+                level.playSound(null, p, arcanum.core.Reg.sfx("fx.rubble"), SoundSource.PLAYERS, 0.9f, 0.92f + r.nextFloat() * 0.14f);
             }
         }
     }
@@ -421,7 +419,7 @@ public final class ElementSigils {
         }
         double radius = VORTEX_RADIUS + (mods.contains(SigilMod.WIDEN) ? 3 : 0);
         SigilFields.add(level, new Vortex(player.getUUID(), center, radius, power, mods));
-        if (!mods.contains(SigilMod.SILENCE)) level.playSound(null, BlockPos.containing(center), SoundEvents.RESPAWN_ANCHOR_CHARGE, SoundSource.PLAYERS, 1f, 0.6f);
+        if (!mods.contains(SigilMod.SILENCE)) level.playSound(null, BlockPos.containing(center), arcanum.core.Reg.sfx("fx.surge"), SoundSource.PLAYERS, 1f, 0.9f);
         return 1;
     }
 
@@ -462,7 +460,7 @@ public final class ElementSigils {
             }
             if (tick % 10 == 0) arcanum.core.Fx.sigil(level, StaffParts.Sigil.VORTEX, arcanum.core.SigilArt.ACT, center, Vec3.ZERO, (float) radius);
             if (tick % 20 == 10 && !mods.contains(SigilMod.SILENCE)) {
-                level.playSound(null, BlockPos.containing(center), SoundEvents.PORTAL_AMBIENT, SoundSource.PLAYERS, 0.35f, 1.18f);
+                level.playSound(null, BlockPos.containing(center), arcanum.core.Reg.sfx("fx.hum"), SoundSource.PLAYERS, 0.35f, 1.1f);
             }
             tick++;
             return true;
@@ -486,7 +484,7 @@ public final class ElementSigils {
             }
             arcanum.core.Fx.sigil(level, StaffParts.Sigil.VORTEX, arcanum.core.SigilArt.END, center, Vec3.ZERO, (float) radius);
             if (!mods.contains(SigilMod.SILENCE)) {
-                level.playSound(null, BlockPos.containing(center), SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1f, 0.5f);
+                level.playSound(null, BlockPos.containing(center), arcanum.core.Reg.sfx("fx.blink"), SoundSource.PLAYERS, 1f, 0.86f);
                 level.playSound(null, BlockPos.containing(center), arcanum.core.Reg.sfx("fx.blast"), SoundSource.PLAYERS, 0.4f, 1.15f);
             }
         }

@@ -11,7 +11,6 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.stats.Stats;
 import net.minecraft.tags.BlockTags;
@@ -180,7 +179,7 @@ public final class Weapons {
             super.postHurtEnemy(stack, target, attacker);
             target.addEffect(new MobEffectInstance(MobEffects.GLOWING, GLOW_TICKS, 0), attacker);
             if (target.level() instanceof ServerLevel level && behind(attacker, target)) { // вспышка удара в спину — FxEvents
-                level.playSound(null, target.blockPosition(), SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.PLAYERS, 0.9f, 1.13f);
+                level.playSound(null, target.blockPosition(), Reg.sfx("fx.impact_pierce"), SoundSource.PLAYERS, 0.9f, 1.09f);
             }
         }
 
@@ -238,7 +237,7 @@ public final class Weapons {
                 spear.shootFromRotation(player, player.getXRot(), player.getYRot(), 0f, 2.6f, 1f);
                 if (player.hasInfiniteMaterials()) spear.pickup = AbstractArrow.Pickup.CREATIVE_ONLY;
                 level.addFreshEntity(spear);
-                level.playSound(null, spear, SoundEvents.TRIDENT_THROW.value(), SoundSource.PLAYERS, 1f, 1.2f);
+                level.playSound(null, spear, Reg.sfx("fx.hurl"), SoundSource.PLAYERS, 1f, 1.11f);
                 if (!player.hasInfiniteMaterials()) player.getInventory().removeItem(stack);
             }
             player.awardStat(Stats.ITEM_USED.get(this));
@@ -310,7 +309,7 @@ public final class Weapons {
             }
         }
         if (p.level() instanceof ServerLevel level) {
-            level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1f, 0.7f);
+            level.playSound(null, p.getX(), p.getY(), p.getZ(), Reg.sfx("weapon.swing_heavy"), SoundSource.PLAYERS, 1f, 0.93f);
         }
         return n;
     }
@@ -437,7 +436,7 @@ public final class Weapons {
         Fx.send(level, Fx.Kind.SLAM, c, EMBER, 1.15f);
         // огонь кольцом вокруг, а не у ног и без дыма: FIREBURST (дым, белая вспышка) закрывал обзор от первого лица
         Fx.send(level, Fx.Kind.EMBERS, c, EMBER, (float) SLAM_FIRE_R);
-        level.playSound(null, p.blockPosition(), SoundEvents.MACE_SMASH_GROUND_HEAVY, SoundSource.PLAYERS, 1f, 0.75f);
+        level.playSound(null, p.blockPosition(), Reg.sfx("fx.slam"), SoundSource.PLAYERS, 1f, 0.95f);
         level.playSound(null, p.blockPosition(), Reg.sfx("fx.slam"), SoundSource.PLAYERS, 0.8f, 1.1f);
         return n;
     }

@@ -207,7 +207,7 @@ public class GroveKeeper extends PathfinderMob implements GeoEntity {
             Vec3 at = position().add(look.scale(1.8 - 0.15 * k * k)).add(side.scale(-0.7 * k)).add(0, 1.4 - 0.12 * k, 0);
             level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, net.minecraft.world.level.block.Blocks.OAK_LEAVES.defaultBlockState()), at.x, at.y, at.z, 6, 0.2, 0.2, 0.2, 0.1);
         }
-        playSound(net.minecraft.sounds.SoundEvents.PLAYER_ATTACK_SWEEP, 1.2f, 0.6f);
+        playSound(Reg.sfx("weapon.swing_heavy"), 1.2f, 0.9f);
         if (t == null || !t.isAlive() || distanceToSqr(t) > (SLAM_RANGE + 1) * (SLAM_RANGE + 1)) return false;
         boolean hit = t.hurt(damageSources().mobAttack(this), SLAM_DAMAGE);
         if (hit) {

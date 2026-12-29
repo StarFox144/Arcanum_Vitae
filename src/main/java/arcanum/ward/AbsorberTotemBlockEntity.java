@@ -12,7 +12,6 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ChunkPos;
@@ -68,7 +67,7 @@ public class AbsorberTotemBlockEntity extends BlockEntity {
             be.fullTicks++;
             if (be.fullTicks % 40 == 0) server.sendParticles(arcanum.core.Fx.puff(0x2E2A34, 0.9f),
                     pos.getX() + 0.5, pos.getY() + 1.1, pos.getZ() + 0.5, 4, 0.2, 0.1, 0.2, 0.01);
-            if (be.fullTicks % 200 == 0) level.playSound(null, pos, SoundEvents.RESPAWN_ANCHOR_CHARGE, SoundSource.BLOCKS, 0.6f, 0.6f);
+            if (be.fullTicks % 200 == 0) level.playSound(null, pos, Reg.sfx("fx.surge"), SoundSource.BLOCKS, 0.6f, 0.9f);
             if (be.fullTicks >= WardMath.BURST_TICKS) be.burst(server);
             else if (be.fullTicks % 20 == 0) be.setChanged();
             return;
@@ -108,7 +107,7 @@ public class AbsorberTotemBlockEntity extends BlockEntity {
         if (!wasFull && WardMath.full(stored)) {
             fullTicks = 0;
             tell(level, Component.translatable("message.arcanum.totem_full", WardMath.BURST_TICKS / 20 / 60));
-            level.playSound(null, worldPosition, SoundEvents.RESPAWN_ANCHOR_CHARGE, SoundSource.BLOCKS, 1f, 0.8f);
+            level.playSound(null, worldPosition, Reg.sfx("fx.surge"), SoundSource.BLOCKS, 1f, 0.97f);
         }
         changed();
         return total;

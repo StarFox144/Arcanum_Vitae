@@ -15,7 +15,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.RandomizableContainer;
 import net.minecraft.world.entity.Entity;
@@ -122,7 +121,7 @@ public class LabyrinthHeartBlockEntity extends BlockEntity {
         idle = 0;
         level.setBlockAndUpdate(worldPosition, getBlockState().setValue(LabyrinthHeartBlock.PHASE, Phase.AWAKE));
         setChanged();
-        level.playSound(null, worldPosition, SoundEvents.WARDEN_EMERGE, SoundSource.HOSTILE, 0.8f, 1.2f);
+        level.playSound(null, worldPosition, Reg.sfx("fx.rift"), SoundSource.HOSTILE, 0.8f, 1.11f);
         String key = boss == Boss.CHOIR ? "message.arcanum.heart_wakes_choir" : "message.arcanum.heart_wakes_daughter";
         var research = boss == Boss.CHOIR ? ChoirSinger.VOICES : SlimeDaughter.RESEARCH;
         for (Player p : playersNear(level, ARENA_RADIUS)) {
@@ -174,7 +173,7 @@ public class LabyrinthHeartBlockEntity extends BlockEntity {
         level.setBlockAndUpdate(chest, Blocks.CHEST.defaultBlockState());
         RandomizableContainer.setBlockEntityLootTable(level, level.random, chest, REWARD);
         LabyrinthData.get(level.getServer()).pass(start, System.currentTimeMillis());
-        level.playSound(null, worldPosition, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 0.8f, 1f);
+        level.playSound(null, worldPosition, Reg.sfx("ritual.success"), SoundSource.PLAYERS, 0.8f, 1.04f);
         for (Player p : playersNear(level, ARENA_RADIUS * 2)) {
             p.displayClientMessage(Component.translatable("message.arcanum.labyrinth_passed"), false);
             arcanum.core.Milestones.award(p, "labyrinth");

@@ -16,7 +16,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.BossEvent;
@@ -260,7 +259,7 @@ public class MotherOfSlime extends SlimeMaiden implements Echo {
             case TIDE -> {
                 if (t == 6) {
                     tellArena(level, Component.translatable("message.arcanum.mother_tide"));
-                    level.playSound(null, blockPosition(), SoundEvents.ELDER_GUARDIAN_AMBIENT, SoundSource.HOSTILE, 2f, 0.6f);
+                    level.playSound(null, blockPosition(), Reg.sfx("fx.hum"), SoundSource.HOSTILE, 2f, 0.9f);
                 }
                 if (t == 21) tide(level);
             }
@@ -361,7 +360,7 @@ public class MotherOfSlime extends SlimeMaiden implements Echo {
         Vec3 mouth = position().add(fwd.scale(0.6)).add(0, 2.8, 0);
         Fx.send(level, Fx.Kind.SPLASH, mouth, Vec3.ZERO, 0xD8A8F8, 0.8f);
         level.sendParticles(Fx.bubble(0xF0C8FF, 1.2f), mouth.x, mouth.y, mouth.z, 10, 0.3, 0.2, 0.3, 0.02);
-        level.playSound(null, blockPosition(), SoundEvents.BUBBLE_COLUMN_UPWARDS_AMBIENT, SoundSource.HOSTILE, 2f, 0.9f);
+        level.playSound(null, blockPosition(), Reg.sfx("fx.bubbles"), SoundSource.HOSTILE, 2f, 1f);
         level.playSound(null, blockPosition(), Reg.sfx("fx.goo_small"), SoundSource.HOSTILE, 1.5f, 1.25f);
         return out;
     }
@@ -511,7 +510,7 @@ public class MotherOfSlime extends SlimeMaiden implements Echo {
             }
         }
         tellArena(level, Component.translatable("message.arcanum.mother_geyser"));
-        level.playSound(null, blockPosition(), SoundEvents.BUBBLE_COLUMN_WHIRLPOOL_INSIDE, SoundSource.HOSTILE, 2f, 0.5f);
+        level.playSound(null, blockPosition(), Reg.sfx("fx.bubbles"), SoundSource.HOSTILE, 2f, 0.86f);
         return n;
     }
 
@@ -530,7 +529,7 @@ public class MotherOfSlime extends SlimeMaiden implements Echo {
             Geyser g = it.next();
             if (tickCount == g.warnAt()) {
                 Fx.send(level, Fx.Kind.MARK, g.at().add(0, 0.07, 0), Vec3.ZERO, JELLY, (float) BossMath.GEYSER_RADIUS);
-                level.playSound(null, BlockPos.containing(g.at()), SoundEvents.BUBBLE_COLUMN_UPWARDS_INSIDE, SoundSource.HOSTILE, 1.2f, 0.6f);
+                level.playSound(null, BlockPos.containing(g.at()), Reg.sfx("fx.bubbles"), SoundSource.HOSTILE, 1.2f, 0.9f);
             }
             if (tickCount < g.due()) {
                 if (tickCount > g.warnAt() && (g.due() - tickCount) % 4 == 0) {
@@ -559,7 +558,7 @@ public class MotherOfSlime extends SlimeMaiden implements Echo {
         Fx.send(level, Fx.Kind.GEYSER, c, Vec3.ZERO, JELLY, 3.4f);
         level.sendParticles(goo(), c.x, c.y + 1.2, c.z, 24, 0.35, 1.0, 0.35, 0.15);
         level.playSound(null, BlockPos.containing(c), Reg.sfx("fx.goo"), SoundSource.HOSTILE, 1.6f, 0.95f);
-        level.playSound(null, BlockPos.containing(c), SoundEvents.GENERIC_SPLASH, SoundSource.HOSTILE, 1.2f, 0.8f);
+        level.playSound(null, BlockPos.containing(c), Reg.sfx("fx.splash"), SoundSource.HOSTILE, 1.2f, 0.97f);
         return hit;
     }
 
@@ -574,8 +573,8 @@ public class MotherOfSlime extends SlimeMaiden implements Echo {
         tideStart = tickCount;
         tideCenter = Vec3.atBottomCenterOf(home());
         tideHit.clear();
-        level.playSound(null, blockPosition(), SoundEvents.GENERIC_SPLASH, SoundSource.HOSTILE, 3f, 0.4f);
-        level.playSound(null, blockPosition(), SoundEvents.BUBBLE_COLUMN_WHIRLPOOL_INSIDE, SoundSource.HOSTILE, 3f, 0.5f);
+        level.playSound(null, blockPosition(), Reg.sfx("fx.splash"), SoundSource.HOSTILE, 3f, 0.82f);
+        level.playSound(null, blockPosition(), Reg.sfx("fx.bubbles"), SoundSource.HOSTILE, 3f, 0.86f);
     }
 
     /** Радиус вала прилива сейчас; −1 — прилива нет. */
@@ -594,7 +593,7 @@ public class MotherOfSlime extends SlimeMaiden implements Echo {
             return;
         }
         if (age % 2 == 0) Fx.send(level, Fx.Kind.TIDE, tideCenter, new Vec3(r, 0, 0), JELLY, 1f);
-        if (age % 6 == 0) level.playSound(null, BlockPos.containing(tideCenter), SoundEvents.GENERIC_SWIM, SoundSource.HOSTILE, 1.6f, 0.5f);
+        if (age % 6 == 0) level.playSound(null, BlockPos.containing(tideCenter), Reg.sfx("fx.splash"), SoundSource.HOSTILE, 1.6f, 0.86f);
         for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(tideCenter, tideCenter).inflate(r + 2, 3, r + 2), this::foe)) {
             if (tideHit.contains(e.getUUID())) continue;
             double d = Math.hypot(e.getX() - tideCenter.x, e.getZ() - tideCenter.z);
@@ -634,7 +633,7 @@ public class MotherOfSlime extends SlimeMaiden implements Echo {
             Fx.send(level, Fx.Kind.SPLASH, top, Vec3.ZERO, JELLY, 1.6f);
             level.sendParticles(goo(), top.x, top.y, top.z, 8, 0.4, 0.4, 0.4, 0.05);
         }
-        level.playSound(null, blockPosition(), SoundEvents.BUBBLE_COLUMN_UPWARDS_INSIDE, SoundSource.HOSTILE, 2f, 0.5f);
+        level.playSound(null, blockPosition(), Reg.sfx("fx.bubbles"), SoundSource.HOSTILE, 2f, 0.86f);
         tellArena(level, Component.translatable("message.arcanum.mother_columns"));
     }
 
@@ -842,7 +841,7 @@ public class MotherOfSlime extends SlimeMaiden implements Echo {
         for (double r : new double[]{1.6, 2.6, BossMath.ERUPT_RADIUS}) Fx.send(level, Fx.Kind.WAVE, position().add(0, 0.1, 0), new Vec3(r, 0, 0), PINK, 1.2f);
         level.sendParticles(goo(), getX(), getY() + 1, getZ(), 60, 1.2, 0.8, 1.2, 0.2);
         level.playSound(null, blockPosition(), Reg.sfx("fx.goo"), SoundSource.HOSTILE, 2f, 0.9f);
-        level.playSound(null, blockPosition(), SoundEvents.GENERIC_SPLASH, SoundSource.HOSTILE, 1.5f, 0.6f);
+        level.playSound(null, blockPosition(), Reg.sfx("fx.splash"), SoundSource.HOSTILE, 1.5f, 0.9f);
     }
 
     // ---------- слизистый дождь ----------

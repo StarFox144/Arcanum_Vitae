@@ -664,7 +664,7 @@ public class MadMage extends Monster implements ArenaBoss, BossStage.Staged, Bos
             case VORTEX -> later(from, l -> {
                 Vec3 at = onFloor(target.position()).add(0, 1.1, 0);
                 pulls.add(new Pull(at, tickCount, tickCount + Spell.VORTEX.warn + 16));
-                l.playSound(null, BlockPos.containing(at), net.minecraft.sounds.SoundEvents.PORTAL_AMBIENT, SoundSource.HOSTILE, 0.6f, 1.18f);
+                l.playSound(null, BlockPos.containing(at), Reg.sfx("fx.hum"), SoundSource.HOSTILE, 0.6f, 1.1f);
             });
         }
         busy(from + spell.warn + 14);
@@ -711,7 +711,7 @@ public class MadMage extends Monster implements ArenaBoss, BossStage.Staged, Bos
                 for (int t = 0; t < Spell.LANCE.warn; t += 4) later(t + 1, s -> Fx.send(s, Fx.Kind.RAY, hand, end.subtract(hand), SigilArt.Element.FROST.color, 0.2f));
                 later(Spell.LANCE.warn, s -> {
                     Fx.sigil(s, Sigil.FROST_LANCE, SigilArt.ACT, hand, end.subtract(hand), 1f);
-                    s.playSound(null, BlockPos.containing(end), net.minecraft.sounds.SoundEvents.GLASS_BREAK, SoundSource.HOSTILE, 0.8f, 0.8f);
+                    s.playSound(null, BlockPos.containing(end), Reg.sfx("fx.shatter"), SoundSource.HOSTILE, 0.8f, 0.97f);
                     for (LivingEntity e : s.getEntitiesOfClass(LivingEntity.class, new AABB(hand, end).inflate(1), MadMage::foe)) {
                         if (e.getBoundingBox().inflate(0.35).clip(hand, end).isEmpty()) continue;
                         if (e.hurt(damageSources().indirectMagic(this, this), Spell.LANCE.damage)) e.addEffect(Fx.hex(MobEffects.MOVEMENT_SLOWDOWN, 60, 1));
@@ -752,7 +752,7 @@ public class MadMage extends Monster implements ArenaBoss, BossStage.Staged, Bos
             Vec3 at = position().add(0, 1.2, 0), d = target.position().subtract(position()).multiply(1, 0, 1);
             Vec3 n = d.lengthSqr() < 1e-4 ? Vec3.directionFromRotation(0, yBodyRot) : d.normalize();
             Fx.sigil(l, Sigil.GUST, SigilArt.ACT, at, n.scale(11), 0.55f);
-            l.playSound(null, blockPosition(), net.minecraft.sounds.SoundEvents.BREEZE_SHOOT, SoundSource.HOSTILE, 1.2f, 0.8f);
+            l.playSound(null, blockPosition(), Reg.sfx("fx.gust"), SoundSource.HOSTILE, 1.2f, 0.97f);
             for (LivingEntity e : foes(l, position(), 11)) {
                 Vec3 to = e.position().subtract(position()).multiply(1, 0, 1);
                 if (to.lengthSqr() > 1 && to.normalize().dot(n) < 0.8 || !sees(at, e)) continue;

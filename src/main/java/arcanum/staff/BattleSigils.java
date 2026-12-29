@@ -7,7 +7,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
@@ -88,8 +87,8 @@ public final class BattleSigils {
         }
         SigilFields.add(level, new Blades(player.getUUID(), start, dirs, lens, BLADE_DAMAGE * power, mods));
         if (!mods.contains(SigilMod.SILENCE)) {
-            level.playSound(null, player.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1f, 1.1f);
-            level.playSound(null, player.blockPosition(), SoundEvents.BREEZE_SHOOT, SoundSource.PLAYERS, 0.8f, 1.2f);
+            level.playSound(null, player.blockPosition(), arcanum.core.Reg.sfx("weapon.swing_heavy"), SoundSource.PLAYERS, 1f, 1.08f);
+            level.playSound(null, player.blockPosition(), arcanum.core.Reg.sfx("fx.gust"), SoundSource.PLAYERS, 0.8f, 1.11f);
         }
         return 1;
     }
@@ -132,7 +131,7 @@ public final class BattleSigils {
                     e.hurt(src, damage);
                     e.knockback(0.45, -d.x, -d.z);
                     Fx.sigil(level, StaffParts.Sigil.WIND_BLADES, SigilArt.SIDE, e.getBoundingBox().getCenter(), Vec3.ZERO, 1f);
-                    if (!mods.contains(SigilMod.SILENCE)) level.playSound(null, e.blockPosition(), SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.PLAYERS, 0.7f, 1.13f);
+                    if (!mods.contains(SigilMod.SILENCE)) level.playSound(null, e.blockPosition(), arcanum.core.Reg.sfx("fx.impact_pierce"), SoundSource.PLAYERS, 0.7f, 1.09f);
                 }
                 if (owner instanceof Player p) cutPlants(level, p, a, b);
             }
@@ -201,7 +200,7 @@ public final class BattleSigils {
             if (t == 0) {
                 Fx.sigil(level, StaffParts.Sigil.QUAKE, SigilArt.ACT, center, Vec3.ZERO, (float) radius); // вал пыли клиент ведёт сам
                 if (!mods.contains(SigilMod.SILENCE)) {
-                    level.playSound(null, BlockPos.containing(center), SoundEvents.MACE_SMASH_GROUND_HEAVY, SoundSource.PLAYERS, 1.2f, 0.7f);
+                    level.playSound(null, BlockPos.containing(center), arcanum.core.Reg.sfx("fx.slam"), SoundSource.PLAYERS, 1.2f, 0.93f);
                     level.playSound(null, BlockPos.containing(center), arcanum.core.Reg.sfx("fx.blast"), SoundSource.PLAYERS, 0.5f, 0.75f);
                 }
             }
@@ -340,8 +339,8 @@ public final class BattleSigils {
         beam.targets = targets;
         beam.until = level.getGameTime() + 25;
         if (!mods.contains(SigilMod.SILENCE)) {
-            level.playSound(null, target.blockPosition(), SoundEvents.WARDEN_HEARTBEAT, SoundSource.PLAYERS, 0.9f, 1.13f);
-            level.playSound(null, player.blockPosition(), SoundEvents.SCULK_BLOCK_CHARGE, SoundSource.PLAYERS, 0.6f, 1.18f);
+            level.playSound(null, target.blockPosition(), arcanum.core.Reg.sfx("fx.heart"), SoundSource.PLAYERS, 0.9f, 1.09f);
+            level.playSound(null, player.blockPosition(), arcanum.core.Reg.sfx("fx.surge"), SoundSource.PLAYERS, 0.6f, 1.1f);
         }
         return 1;
     }
@@ -415,8 +414,8 @@ public final class BattleSigils {
         Fx.sigil(level, StaffParts.Sigil.METEOR, SigilArt.ACT, impact, start.subtract(impact), (float) radius);
         SigilFields.add(level, new Meteor(player.getUUID(), impact, radius, METEOR_DAMAGE * power, mods));
         if (!mods.contains(SigilMod.SILENCE)) {
-            level.playSound(null, player.blockPosition(), SoundEvents.FIRECHARGE_USE, SoundSource.PLAYERS, 1f, 0.6f);
-            level.playSound(null, BlockPos.containing(impact), SoundEvents.BLAZE_SHOOT, SoundSource.PLAYERS, 1.2f, 0.5f);
+            level.playSound(null, player.blockPosition(), arcanum.core.Reg.sfx("fx.flame"), SoundSource.PLAYERS, 1f, 0.9f);
+            level.playSound(null, BlockPos.containing(impact), arcanum.core.Reg.sfx("fx.flame"), SoundSource.PLAYERS, 1.2f, 0.86f);
         }
         return 1;
     }
@@ -465,7 +464,7 @@ public final class BattleSigils {
                 BlockPos at = BlockPos.containing(impact);
                 level.playSound(null, at, arcanum.core.Reg.sfx("fx.blast"), SoundSource.PLAYERS, 1.6f, 0.75f);
                 level.playSound(null, at, arcanum.core.Reg.sfx("fx.blast"), SoundSource.PLAYERS, 1.0f, 0.8f);
-                level.playSound(null, at, SoundEvents.MACE_SMASH_GROUND_HEAVY, SoundSource.PLAYERS, 1.0f, 0.5f);
+                level.playSound(null, at, arcanum.core.Reg.sfx("fx.slam"), SoundSource.PLAYERS, 1.0f, 0.86f);
             }
         }
     }

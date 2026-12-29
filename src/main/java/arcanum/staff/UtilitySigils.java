@@ -189,7 +189,7 @@ public final class UtilitySigils {
             HOVERS.put(player.getUUID(), h);
             SigilFields.add(level, h);
         }
-        if (!mods.contains(SigilMod.SILENCE)) level.playSound(null, player.blockPosition(), SoundEvents.PHANTOM_FLAP, SoundSource.PLAYERS, 0.5f, 1.18f);
+        if (!mods.contains(SigilMod.SILENCE)) level.playSound(null, player.blockPosition(), Reg.sfx("fx.gust"), SoundSource.PLAYERS, 0.5f, 1.1f);
         return 1;
     }
 

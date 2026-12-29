@@ -2731,5 +2731,141 @@
       "arcanum:sfx/fx/toll1",
       "arcanum:sfx/fx/toll2"
     ]
+  },
+  "fx.surge": {
+    "subtitle": "subtitles.arcanum.fx.surge",
+    "sounds": [
+      "arcanum:sfx/fx/surge1",
+      "arcanum:sfx/fx/surge2",
+      "arcanum:sfx/fx/surge3"
+    ]
+  },
+  "fx.fade": {
+    "subtitle": "subtitles.arcanum.fx.fade",
+    "sounds": [
+      "arcanum:sfx/fx/fade1",
+      "arcanum:sfx/fx/fade2"
+    ]
+  },
+  "fx.hum": {
+    "subtitle": "subtitles.arcanum.fx.hum",
+    "sounds": [
+      "arcanum:sfx/fx/hum1",
+      "arcanum:sfx/fx/hum2"
+    ]
+  },
+  "fx.rift": {
+    "subtitle": "subtitles.arcanum.fx.rift",
+    "sounds": [
+      "arcanum:sfx/fx/rift1",
+      "arcanum:sfx/fx/rift2"
+    ]
+  },
+  "fx.blink": {
+    "subtitle": "subtitles.arcanum.fx.blink",
+    "sounds": [
+      "arcanum:sfx/fx/blink1",
+      "arcanum:sfx/fx/blink2",
+      "arcanum:sfx/fx/blink3"
+    ]
+  },
+  "fx.socket": {
+    "subtitle": "subtitles.arcanum.fx.socket",
+    "sounds": [
+      "arcanum:sfx/fx/socket1",
+      "arcanum:sfx/fx/socket2"
+    ]
+  },
+  "fx.gust": {
+    "subtitle": "subtitles.arcanum.fx.gust",
+    "sounds": [
+      "arcanum:sfx/fx/gust1",
+      "arcanum:sfx/fx/gust2",
+      "arcanum:sfx/fx/gust3"
+    ]
+  },
+  "fx.flame": {
+    "subtitle": "subtitles.arcanum.fx.flame",
+    "sounds": [
+      "arcanum:sfx/fx/flame1",
+      "arcanum:sfx/fx/flame2",
+      "arcanum:sfx/fx/flame3"
+    ]
+  },
+  "fx.hurl": {
+    "subtitle": "subtitles.arcanum.fx.hurl",
+    "sounds": [
+      "arcanum:sfx/fx/hurl1",
+      "arcanum:sfx/fx/hurl2",
+      "arcanum:sfx/fx/hurl3"
+    ]
+  },
+  "fx.stick": {
+    "subtitle": "subtitles.arcanum.fx.stick",
+    "sounds": [
+      "arcanum:sfx/fx/stick1",
+      "arcanum:sfx/fx/stick2",
+      "arcanum:sfx/fx/stick3"
+    ]
+  },
+  "fx.ratchet": {
+    "subtitle": "subtitles.arcanum.fx.ratchet",
+    "sounds": [
+      "arcanum:sfx/fx/ratchet1",
+      "arcanum:sfx/fx/ratchet2"
+    ]
+  },
+  "fx.heart": {
+    "subtitle": "subtitles.arcanum.fx.heart",
+    "sounds": [
+      "arcanum:sfx/fx/heart1",
+      "arcanum:sfx/fx/heart2"
+    ]
+  },
+  "fx.drone": {
+    "subtitle": "subtitles.arcanum.fx.drone",
+    "sounds": [
+      "arcanum:sfx/fx/drone1",
+      "arcanum:sfx/fx/drone2",
+      "arcanum:sfx/fx/drone3"
+    ]
+  },
+  "fx.horn": {
+    "subtitle": "subtitles.arcanum.fx.horn",
+    "sounds": [
+      "arcanum:sfx/fx/horn1"
+    ]
+  },
+  "fx.spell": {
+    "subtitle": "subtitles.arcanum.fx.spell",
+    "sounds": [
+      "arcanum:sfx/fx/spell1",
+      "arcanum:sfx/fx/spell2",
+      "arcanum:sfx/fx/spell3"
+    ]
+  },
+  "fx.splash": {
+    "subtitle": "subtitles.arcanum.fx.splash",
+    "sounds": [
+      "arcanum:sfx/fx/splash1",
+      "arcanum:sfx/fx/splash2",
+      "arcanum:sfx/fx/splash3"
+    ]
+  },
+  "fx.bubbles": {
+    "subtitle": "subtitles.arcanum.fx.bubbles",
+    "sounds": [
+      "arcanum:sfx/fx/bubbles1",
+      "arcanum:sfx/fx/bubbles2",
+      "arcanum:sfx/fx/bubbles3"
+    ]
+  },
+  "fx.rubble": {
+    "subtitle": "subtitles.arcanum.fx.rubble",
+    "sounds": [
+      "arcanum:sfx/fx/rubble1",
+      "arcanum:sfx/fx/rubble2",
+      "arcanum:sfx/fx/rubble3"
+    ]
   }
 }

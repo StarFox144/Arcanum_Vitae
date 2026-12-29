@@ -17,7 +17,6 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.stats.Stats;
 import net.minecraft.tags.BlockTags;
@@ -277,7 +276,7 @@ public final class BossTrophies {
             }
         }
         Fx.send(level, Fx.Kind.FISSURE, start.add(0, 0.02, 0), dir.scale(Math.max(1, stop)), VIOLET, 1f);
-        level.playSound(null, p.blockPosition(), SoundEvents.MACE_SMASH_GROUND, SoundSource.PLAYERS, 1f, 0.6f);
+        level.playSound(null, p.blockPosition(), Reg.sfx("fx.slam"), SoundSource.PLAYERS, 1f, 0.9f);
         level.playSound(null, p.blockPosition(), Reg.sfx("fx.chime"), SoundSource.PLAYERS, 1.2f, 0.7f);
         Set<UUID> hit = new HashSet<>();
         final int length = stop;
@@ -301,8 +300,8 @@ public final class BossTrophies {
                 ElementSigils.raiseSpike(level, at.x - dir.z * side, y, at.z + dir.x * side, 0.75f + r.nextFloat() * 0.25f,
                         Blocks.TUFF.defaultBlockState(), Blocks.AMETHYST_BLOCK.defaultBlockState(), 12);
             }
-            if (k % 2 == 1) level.playSound(null, BlockPos.containing(at), SoundEvents.POINTED_DRIPSTONE_LAND, SoundSource.PLAYERS, 1f,
-                    0.7f + r.nextFloat() * 0.3f);
+            if (k % 2 == 1) level.playSound(null, BlockPos.containing(at), Reg.sfx("fx.rubble"), SoundSource.PLAYERS, 1f,
+                    0.92f + r.nextFloat() * 0.12f);
         }
         AABB box = new AABB(at.x - 1.2, y - 0.5, at.z - 1.2, at.x + 1.2, y + 2.4, at.z + 1.2).inflate(RIFT_WIDTH * 0.5, 0, RIFT_WIDTH * 0.5);
         for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box, e -> Weapons.fair(p, e))) {

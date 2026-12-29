@@ -4949,6 +4949,174 @@ def s_rod_land(rng):
     return finish(mix((splash(0.7, rng, 400, 3200, 12), 0, 0.7), (whoosh(0.7, rng, 300, 1200, env=((0, 0), (0.5, 1), (1, 0))), 0, 0.35), *parts), 0.75, 0.3, room=1.2)
 
 
+# ---------- п. 4.164: свои звуки вместо маяков, порталов, трезубцев и вихревиков самой игры ----------
+
+def hum(dur, f0, f1, rng, parts=((0.5, 0.5), (1.0, 1.0), (1.5, 0.4), (2.0, 0.35), (3.0, 0.12)), beat=1.004):
+    """Гул силы: несколько тонов скользят от f0 к f1, каждый с лёгким биением."""
+    t = np.linspace(0, 1, int(dur * SR), endpoint=False)
+    f = f0 * (f1 / f0) ** (t * t * (3 - 2 * t))
+    x = np.zeros(len(t))
+    for r, a in parts:
+        for d in (1.0, beat):
+            x += a * np.sin(2 * np.pi * np.cumsum(f * r * d) / SR + rng.random() * 6)
+    return normalize(x, 1)
+
+
+def body(x, pts):
+    return x * curve(len(x), pts)
+
+
+@sfx("fx.surge", 3)
+def s_surge(rng):
+    """Сила пробуждается: гул поднимается на квинту, за ним тянется воздух, на вершине — тёплый звон."""
+    f = midi(int(rng.integers(45, 49)))
+    return finish(mix((body(hum(1.5, f, f * 1.5, rng), [(0, 0), (0.45, 1), (1, 0)]), 0, 0.8), (whoosh(1.0, rng, 180, 900, 1.0, ((0, 0), (0.7, 1), (1, 0))), 0, 0.3),
+                      (glass(f * 3, 1.3, rng, 0.45, 0.4), 0.55, 0.22)), 0.68, 0.28, room=1.2)
+
+
+@sfx("fx.fade", 2)
+def s_fade(rng):
+    """Сила уходит: тот же гул сползает вниз и глохнет."""
+    f = midi(int(rng.integers(51, 54)))
+    return finish(mix((body(hum(1.4, f, f * 0.56, rng), [(0, 0), (0.06, 1), (0.5, 0.5), (1, 0)]), 0, 0.8), (whoosh(1.1, rng, 800, 160, 1.0, ((0, 0), (0.12, 1), (1, 0))), 0, 0.35),
+                      (thud(0.4, 110, 45), 0, 0.35)), 0.66, 0.25, room=1.1)
+
+
+@sfx("fx.hum", 2)
+def s_fx_hum(rng):
+    """Ровный гул места силы: низкие тоны с медленным дыханием."""
+    f = midi(int(rng.integers(40, 43)))
+    x = hum(2.6, f, f * 1.01, rng, ((1.0, 1.0), (1.5, 0.5), (2.0, 0.45), (3.0, 0.15)), 1.006)
+    return finish(mix((body(x, [(0, 0), (0.3, 1), (0.6, 0.75), (1, 0)]), 0, 0.8), (body(lowpass(noise(int(2.6 * SR), rng), 500), [(0, 0), (0.4, 1), (1, 0)]), 0, 0.12)), 0.55, 0.3, room=1.4)
+
+
+@sfx("fx.rift", 2)
+def s_rift(rng):
+    """Разрыв между мирами: ткань расходится низким треском, внутри гудит пустота."""
+    f = rng.uniform(52, 60)
+    tear = body(squelch(0.7, rng, 160, 900, 0.5), [(0, 0), (0.1, 1), (0.6, 0.5), (1, 0)])
+    return finish(mix((thud(0.6, 120, 34), 0, 0.9), (tear, 0.02, 0.5), (body(hum(2.2, f, f * 1.33, rng), [(0, 0), (0.25, 1), (1, 0)]), 0.05, 0.7),
+                      (whoosh(1.6, rng, 1100, 170, 1.0, ((0, 0), (0.2, 1), (1, 0))), 0.05, 0.4), (crackle(1.0, rng, 18, 600, 2400, 0.4), 0.08, 0.35)), 0.8, 0.32, room=1.8)
+
+
+@sfx("fx.blink", 3)
+def s_blink(rng):
+    """Скачок в пространстве: воздух втянуло, глухой хлопок и короткий отзвук."""
+    f = rng.uniform(300, 380)
+    return finish(mix((whoosh(0.17, rng, f, f * 2.2, 0.8, ((0, 0), (0.9, 1), (1, 0))), 0, 0.6), (thud(0.22, 210, 60), 0.16, 0.8),
+                      (whoosh(0.35, rng, 850, 230, 0.9, ((0, 0), (0.08, 1), (1, 0))), 0.17, 0.4), (glass(midi(int(rng.integers(62, 67))), 0.7, rng, 0.2, 0.4), 0.17, 0.14)), 0.62, 0.22, room=0.8)
+
+
+@sfx("fx.socket", 2)
+def s_socket(rng):
+    """Камень встал в гнездо: два глухих щелчка и гул под ними."""
+    return finish(mix((thud(0.12, 190, 90), 0, 0.6), (thud(0.3, 120, 48), 0.09, 0.9), (breath_noise(0.09, rng, 350, 1100, [(0, 0), (0.2, 1), (1, 0)]), 0.09, 0.3),
+                      (body(hum(1.0, midi(45), midi(47), rng), [(0, 0), (0.2, 1), (1, 0)]), 0.1, 0.3), (crackle(0.35, rng, 8, 450, 1100, 0.12), 0.1, 0.3)), 0.72, 0.2, room=0.8)
+
+
+@sfx("fx.gust", 3)
+def s_gust(rng):
+    """Толчок воздуха: плотный выдох и хвост ветра."""
+    f = rng.uniform(260, 340)
+    return finish(mix((thud(0.16, 130, 55), 0, 0.5), (whoosh(0.55, rng, f * 2.6, f * 0.7, 1.0, ((0, 0), (0.1, 1), (0.45, 0.4), (1, 0))), 0, 0.9),
+                      (whoosh(0.7, rng, 150, 420, 1.0, ((0, 0), (0.35, 1), (1, 0))), 0.05, 0.4)), 0.62, 0.15, room=0.7)
+
+
+@sfx("fx.flame", 3)
+def s_flame(rng):
+    """Пламя вырвалось: мягкое «фух», рокот и потрескивание."""
+    roar = body(lowpass(noise(int(0.9 * SR), rng), 650), [(0, 0), (0.08, 1), (0.4, 0.6), (1, 0)]) * (1 + 0.4 * drift(int(0.9 * SR), rng, 14, 1.0))
+    return finish(mix((normalize(roar, 1), 0, 0.85), (thud(0.2, 140, 60), 0, 0.5), (whoosh(0.4, rng, 380, 1200, 0.9, ((0, 0), (0.25, 1), (1, 0))), 0, 0.35),
+                      (crackle(0.8, rng, 16, 600, 2600, 0.35), 0.05, 0.45)), 0.7, 0.15, room=0.7)
+
+
+@sfx("fx.hurl", 3)
+def s_hurl(rng):
+    """Копьё или челнок ушли вперёд: рывок воздуха и дрожь древка."""
+    f = rng.uniform(280, 360)
+    return finish(mix((whoosh(0.3, rng, f, f * 3, 0.8, ((0, 0), (0.35, 1), (1, 0))), 0, 0.9), (thud(0.1, 200, 90), 0, 0.45),
+                      (body(hum(0.45, f * 0.5, f * 0.47, rng), [(0, 0), (0.1, 1), (1, 0)]), 0.03, 0.22)), 0.55, 0.12, room=0.5)
+
+
+@sfx("fx.stick", 3)
+def s_stick(rng):
+    """Остриё вошло в землю: сухой стук и гаснущая дрожь."""
+    f = rng.uniform(150, 185)
+    n = int(0.6 * SR)
+    shiver = hum(0.6, f, f * 0.97, rng) * np.exp(-tl(0.6) / 0.16) * (0.6 + 0.4 * np.sin(2 * np.pi * 21 * tl(0.6)))[:n]
+    return finish(mix((thud(0.13, 230, 80), 0, 0.9), (breath_noise(0.07, rng, 400, 1100, [(0, 0), (0.2, 1), (1, 0)]), 0, 0.35), (shiver, 0.01, 0.4),
+                      (crackle(0.25, rng, 7, 450, 1100, 0.1), 0.02, 0.28)), 0.68, 0.12, room=0.5)
+
+
+@sfx("fx.ratchet", 2)
+def s_ratchet(rng):
+    """Нить натягивают: деревянные щелчки всё чаще и выше, под ними скрипит волокно."""
+    buf = np.zeros(int(0.9 * SR))
+    at = 0.0
+    for i in range(8):
+        place(buf, thud(0.05, 260 + i * 22, 150) * (0.4 + i * 0.07), at)
+        place(buf, breath_noise(0.03, rng, 400, 1100, [(0, 0), (0.15, 1), (1, 0)]) * 0.2, at)
+        at += 0.13 - i * 0.011
+    creak = body(hum(0.8, 105, 190, rng, ((1, 1), (2.02, 0.5), (3.05, 0.25))), [(0, 0), (0.6, 1), (1, 0)]) * (0.5 + 0.5 * np.sin(2 * np.pi * 27 * tl(0.8)) ** 2)
+    return finish(mix((buf, 0, 0.9), (creak, 0, 0.3)), 0.55, 0.12, room=0.5)
+
+
+@sfx("fx.heart", 2)
+def s_heart(rng):
+    """Сердце чего-то большого: два глухих удара."""
+    f = rng.uniform(60, 68)
+    return finish(mix((thud(0.3, f * 1.5, f * 0.6), 0, 1.0), (thud(0.34, f * 1.25, f * 0.5), 0.24, 0.75), (body(lowpass(noise(int(0.7 * SR), rng), 160), [(0, 0), (0.1, 1), (1, 0)]), 0, 0.25)), 0.85, 0.2, room=1.0)
+
+
+@sfx("fx.drone", 3)
+def s_drone(rng):
+    """Большая труба органа: воздух набирает силу, тон густой и низкий."""
+    f = midi((38, 41, 43)[int(rng.integers(0, 3))])
+    x = hum(1.5, f, f, rng, ((1, 1.0), (2, 0.55), (3, 0.4), (4, 0.18), (5, 0.12), (6, 0.06)), 1.002)
+    return finish(mix((body(x, [(0, 0), (0.1, 1), (0.65, 0.85), (1, 0)]), 0, 0.85), (body(lowpass(noise(int(1.5 * SR), rng), 700), [(0, 0), (0.05, 1), (0.2, 0.3), (1, 0)]), 0, 0.14)), 0.7, 0.34, room=1.8)
+
+
+@sfx("fx.horn", 1)
+def s_horn(rng):
+    """Рог издалека: низкий зов поднимается на кварту и гаснет."""
+    parts = ((1, 1.0), (2, 0.7), (3, 0.42), (4, 0.2), (5, 0.1))
+    a, b = midi(41), midi(46)
+    lo = body(hum(1.0, a * 0.97, a, rng, parts, 1.003), [(0, 0), (0.2, 1), (0.85, 0.9), (1, 0)])
+    hi = body(hum(1.8, b * 0.98, b, rng, parts, 1.003), [(0, 0), (0.1, 1), (0.6, 0.8), (1, 0)])
+    return finish(mix((lo, 0, 0.75), (hi, 0.9, 0.85), (body(lowpass(noise(int(2.7 * SR), rng), 500), [(0, 0), (0.2, 1), (1, 0)]), 0, 0.08)), 0.8, 0.4, room=2.2)
+
+
+@sfx("fx.spell", 3)
+def s_spell(rng):
+    """Заклинание сплелось: мягкий перебор трёх тонов и вздох воздуха."""
+    m = 57 + int(rng.integers(0, 3)) * 2
+    return finish(mix((glass(midi(m), 1.2, rng, 0.4, 0.4), 0, 0.5), (glass(midi(m + 3), 1.1, rng, 0.35, 0.4), 0.08, 0.4), (glass(midi(m + 7), 1.0, rng, 0.3, 0.3), 0.17, 0.2),
+                      (whoosh(0.7, rng, 260, 1100, 1.0, ((0, 0), (0.4, 1), (1, 0))), 0, 0.35), (body(hum(1.0, midi(m - 12), midi(m - 12), rng), [(0, 0), (0.25, 1), (1, 0)]), 0, 0.3)), 0.6, 0.26, room=1.0)
+
+
+@sfx("fx.splash", 3)
+def s_splash(rng):
+    """Волна студня плеснула: тяжёлый всплеск, брызги и пузыри."""
+    return finish(mix((thud(0.3, 120, 48), 0, 0.7), (body(squelch(0.5, rng, 160, 1100, 0.9), [(0, 0), (0.1, 1), (0.5, 0.5), (1, 0)]), 0, 0.7),
+                      (whoosh(0.6, rng, 900, 260, 1.0, ((0, 0), (0.08, 1), (1, 0))), 0, 0.5), (bubbles(0.6, rng, 9, 200, 620, (0.04, 0.1), (0.2, 0.6)), 0.12, 0.4)), 0.76, 0.16, room=0.8)
+
+
+@sfx("fx.bubbles", 3)
+def s_fx_bubbles(rng):
+    """Глубина закипает: пузыри идут снизу, крупные и мелкие вперемежку."""
+    return finish(mix((bubbles(1.1, rng, 16, 130, 520, (0.05, 0.13), (0.3, 0.9)), 0, 0.8), (body(lowpass(noise(int(1.1 * SR), rng), 260), [(0, 0), (0.4, 1), (1, 0)]), 0, 0.3)), 0.6, 0.16, room=0.8)
+
+
+@sfx("fx.rubble", 3)
+def s_rubble(rng):
+    """Камень раскололся и осыпался: удар, хруст и катящиеся обломки."""
+    buf = np.zeros(int(1.2 * SR))
+    for _ in range(9):
+        place(buf, thud(0.09, rng.uniform(150, 290), 70) * rng.uniform(0.25, 0.7), 0.06 + 0.8 * rng.random() ** 1.6)
+    return finish(mix((thud(0.35, 140, 42), 0, 0.9), (body(lowpass(noise(int(0.7 * SR), rng), 900), [(0, 0), (0.03, 1), (0.3, 0.35), (1, 0)]), 0, 0.5), (buf, 0, 0.6),
+                      (crackle(1.0, rng, 34, 450, 1450, 0.4), 0.03, 0.45)), 0.82, 0.18, room=0.9)
+
+
 SUBTITLES = {
     "carpet.unroll": ("Ковёр расстилается", "A carpet unrolls"),
     "carpet.roll": ("Ковёр сворачивают", "A carpet is rolled up"),
@@ -5091,6 +5259,24 @@ SUBTITLES = {
     "fx.wail": ("Воет Хор", "The Choir wails"),
     "fx.goo": ("Чавкает студень", "Jelly squelches"),
     "fx.goo_small": ("Шлёпает капля студня", "A blob of jelly splats"),
+    "fx.surge": ("Нарастает сила", "Power surges"),
+    "fx.fade": ("Сила угасает", "Power fades"),
+    "fx.hum": ("Гудит сила", "Power hums"),
+    "fx.rift": ("Рвётся пространство", "Space tears"),
+    "fx.blink": ("Хлопок перемещения", "A blink pops"),
+    "fx.socket": ("Камень встаёт на место", "A stone locks in place"),
+    "fx.gust": ("Дует порыв", "A gust blows"),
+    "fx.flame": ("Вспыхивает пламя", "Flame flares"),
+    "fx.hurl": ("Летит бросок", "Something is hurled"),
+    "fx.stick": ("Остриё вонзается", "A point strikes home"),
+    "fx.ratchet": ("Щёлкает механизм", "A ratchet clicks"),
+    "fx.heart": ("Бьётся сердце", "A heart beats"),
+    "fx.drone": ("Тянется низкая нота", "A low note drones"),
+    "fx.horn": ("Трубит рог", "A horn sounds"),
+    "fx.spell": ("Шелестят чары", "A spell rustles"),
+    "fx.splash": ("Плеск", "Splash"),
+    "fx.bubbles": ("Бурлят пузыри", "Bubbles churn"),
+    "fx.rubble": ("Сыплется камень", "Stone crumbles"),
     "fx.chime": ("Отзывается кристалл", "A crystal answers"),
     "fx.toll": ("Бьёт большой колокол", "A great bell tolls"),
     "fx.rush": ("Срывается порыв ветра", "A gust breaks loose"),

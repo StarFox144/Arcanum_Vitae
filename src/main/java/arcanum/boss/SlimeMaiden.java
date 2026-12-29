@@ -13,7 +13,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.Mth;
@@ -365,7 +364,7 @@ public abstract class SlimeMaiden extends Monster implements ArenaBoss, BossStag
             double a = yaw + (i / 9.0 - 0.5) * Math.toRadians(BossMath.LASH_HALF_ANGLE * 2), r = 1.5 + (i % 3) * 1.1;
             level.sendParticles(drip(), getX() - Math.sin(a) * r, getY() + 1.3, getZ() + Math.cos(a) * r, 3, 0.1, 0.1, 0.1, 0.05);
         }
-        level.playSound(null, blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.HOSTILE, 1f, 0.6f);
+        level.playSound(null, blockPosition(), arcanum.core.Reg.sfx("weapon.swing_heavy"), SoundSource.HOSTILE, 1f, 0.9f);
         level.playSound(null, blockPosition(), arcanum.core.Reg.sfx("fx.goo"), SoundSource.HOSTILE, 1.2f, 1f);
         return hit;
     }
@@ -383,7 +382,7 @@ public abstract class SlimeMaiden extends Monster implements ArenaBoss, BossStag
             out.add(g);
         }
         level.playSound(null, blockPosition(), arcanum.core.Reg.sfx("fx.goo_small"), SoundSource.HOSTILE, 1.2f, 0.95f);
-        level.playSound(null, blockPosition(), SoundEvents.LLAMA_SPIT, SoundSource.HOSTILE, 1f, 0.6f);
+        level.playSound(null, blockPosition(), arcanum.core.Reg.sfx("fx.goo_small"), SoundSource.HOSTILE, 1f, 0.9f);
         return out;
     }
 

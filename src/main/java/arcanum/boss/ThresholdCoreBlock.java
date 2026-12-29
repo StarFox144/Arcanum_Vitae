@@ -5,7 +5,6 @@ import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.ItemInteractionResult;
@@ -71,7 +70,7 @@ public class ThresholdCoreBlock extends BaseEntityBlock {
             level.setBlockAndUpdate(pos, state.setValue(DORMANT, false));
             stack.consume(1, player);
             server.sendParticles(arcanum.core.Fx.mote(0xB478FF, 1f), pos.getX() + 0.5, pos.getY() + 1.1, pos.getZ() + 0.5, 40, 0.4, 0.4, 0.4, 0.3);
-            level.playSound(null, pos, SoundEvents.END_PORTAL_FRAME_FILL, SoundSource.BLOCKS, 1f, 0.6f);
+            level.playSound(null, pos, Reg.sfx("fx.socket"), SoundSource.BLOCKS, 1f, 0.9f);
             player.displayClientMessage(Component.translatable("message.arcanum.core_rekindled"), true);
         }
         return ItemInteractionResult.sidedSuccess(level.isClientSide);

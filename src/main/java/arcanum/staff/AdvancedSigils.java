@@ -8,7 +8,6 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -174,7 +173,7 @@ public final class AdvancedSigils {
         if (done > 0) arcanum.core.Fx.sigil(level, StaffParts.Sigil.EXCHANGE, arcanum.core.SigilArt.END, Vec3.atCenterOf(hit.getBlockPos()),
                 Vec3.atLowerCornerOf(hit.getDirection().getNormal()), done > 1 ? radius + 0.5f : 0.5f);
         if (done > 0 && !mods.contains(SigilMod.SILENCE)) {
-            level.playSound(null, hit.getBlockPos(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.4f, 1.18f);
+            level.playSound(null, hit.getBlockPos(), Reg.sfx("fx.blink"), SoundSource.PLAYERS, 0.4f, 1.1f);
         }
         return done;
     }
@@ -211,7 +210,7 @@ public final class AdvancedSigils {
         player.teleportTo(best.x, best.y, best.z);
         player.resetFallDistance();
         player.getPersistentData().putLong(WIND_KEY, level.getGameTime() + WIND_GRACE);
-        if (!mods.contains(SigilMod.SILENCE)) level.playSound(null, player.blockPosition(), SoundEvents.BREEZE_WIND_CHARGE_BURST.value(), SoundSource.PLAYERS, 0.7f, 1.1f);
+        if (!mods.contains(SigilMod.SILENCE)) level.playSound(null, player.blockPosition(), Reg.sfx("fx.gust"), SoundSource.PLAYERS, 0.7f, 1.08f);
         return 1;
     }
 
@@ -334,7 +333,7 @@ public final class AdvancedSigils {
         player.teleportTo(target, p.getX() + 0.5, p.getY(), p.getZ() + 0.5, player.getYRot(), player.getXRot());
         player.resetFallDistance();
         arcanum.core.Fx.sigil(target, StaffParts.Sigil.TRANSFER, arcanum.core.SigilArt.ACT, new Vec3(p.getX() + 0.5, p.getY(), p.getZ() + 0.5), new Vec3(1, 0, 0), 1f);
-        if (!mods.contains(SigilMod.SILENCE)) target.playSound(null, p, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1f, 1f);
+        if (!mods.contains(SigilMod.SILENCE)) target.playSound(null, p, Reg.sfx("fx.blink"), SoundSource.PLAYERS, 1f, 1.04f);
         return 1;
     }
 

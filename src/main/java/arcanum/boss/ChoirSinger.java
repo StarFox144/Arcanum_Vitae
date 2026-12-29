@@ -540,8 +540,8 @@ public class ChoirSinger extends Monster implements ArenaBoss, Echo, BossStage.S
     public void hushWave(ServerLevel level) {
         Vec3 c = new Vec3(getX(), home().getY(), getZ());
         rings.add(new Ring(c, tickCount, BossMath.HUSH_SPEED, BossMath.HUSH_RADIUS, BossMath.HUSH_DAMAGE, voice().tint & 0xFFFFFF, true, new HashSet<>()));
-        level.playSound(null, blockPosition(), SoundEvents.SCULK_CLICKING, SoundSource.HOSTILE, 1.6f, 0.5f);
-        level.playSound(null, blockPosition(), SoundEvents.BEACON_DEACTIVATE, SoundSource.HOSTILE, 1.2f, 0.6f);
+        level.playSound(null, blockPosition(), Reg.sfx("fx.surge"), SoundSource.HOSTILE, 1.6f, 0.86f);
+        level.playSound(null, blockPosition(), Reg.sfx("fx.fade"), SoundSource.HOSTILE, 1.2f, 0.9f);
     }
 
     /** Вестник: вопль конусом к цели — урон, отброс, Тьма. Сколько задело. */
@@ -579,7 +579,7 @@ public class ChoirSinger extends Monster implements ArenaBoss, Echo, BossStage.S
         ChoirSinger s = m.get(k);
         s.entityData.set(SHIELD, BossMath.SANCTUARY_TICKS);
         Fx.send(level, Fx.Kind.WARD, s.position().add(0, 1.2, 0), voice().tint & 0xFFFFFF, 1.4f);
-        level.playSound(null, s.blockPosition(), SoundEvents.BEACON_POWER_SELECT, SoundSource.HOSTILE, 1.4f, 1.13f);
+        level.playSound(null, s.blockPosition(), Reg.sfx("fx.surge"), SoundSource.HOSTILE, 1.4f, 1.09f);
         for (ServerPlayer p : playersAtArena(level)) {
             p.displayClientMessage(Component.translatable("message.arcanum.choir_sanctuary", s.getDisplayName()), true);
         }
@@ -621,7 +621,7 @@ public class ChoirSinger extends Monster implements ArenaBoss, Echo, BossStage.S
                 }
             }
         }
-        if (healed > 0) level.playSound(null, blockPosition(), SoundEvents.ALLAY_ITEM_GIVEN, SoundSource.HOSTILE, 1f, 0.6f);
+        if (healed > 0) level.playSound(null, blockPosition(), Reg.sfx("fx.spell"), SoundSource.HOSTILE, 1f, 0.9f);
         if (healed > 0) Fx.send(level, Fx.Kind.CHORD, position(), voice().tint, 1f);
         return healed;
     }
@@ -655,7 +655,7 @@ public class ChoirSinger extends Monster implements ArenaBoss, Echo, BossStage.S
             rings.add(new Ring(c, tickCount + BossMath.CHORUS_LEAD + k * BossMath.CHORUS_GAP, BossMath.CHORUS_SPEED, BossMath.CHORUS_RADIUS,
                     BossMath.CHORUS_DAMAGE, color, false, new HashSet<>()));
         }
-        level.playSound(null, blockPosition(), SoundEvents.BEACON_AMBIENT, SoundSource.HOSTILE, 2f, 0.6f);
+        level.playSound(null, blockPosition(), Reg.sfx("fx.hum"), SoundSource.HOSTILE, 2f, 0.9f);
         level.playSound(null, blockPosition(), Reg.sfx("fx.chime"), SoundSource.HOSTILE, 2f, 0.6f);
         for (ServerPlayer p : playersAtArena(level)) p.displayClientMessage(Component.translatable("message.arcanum.choir_chorus"), true);
     }
@@ -721,7 +721,7 @@ public class ChoirSinger extends Monster implements ArenaBoss, Echo, BossStage.S
         songAt = tickCount + fallIn;
         for (Vec3 s : spots) pillars.add(new Pillar(s, tickCount + fallIn));
         level.playSound(null, blockPosition(), Reg.sfx("fx.wail"), SoundSource.HOSTILE, 1.4f, 0.75f);
-        level.playSound(null, blockPosition(), SoundEvents.WARDEN_HEARTBEAT, SoundSource.HOSTILE, 2f, 0.7f);
+        level.playSound(null, blockPosition(), Reg.sfx("fx.heart"), SoundSource.HOSTILE, 2f, 0.93f);
         return spots;
     }
 
@@ -760,7 +760,7 @@ public class ChoirSinger extends Monster implements ArenaBoss, Echo, BossStage.S
     public void startFanfare(ServerLevel level, int ticks) {
         fanfareAt = tickCount + ticks;
         songAt = fanfareAt;
-        level.playSound(null, blockPosition(), SoundEvents.BEACON_POWER_SELECT, SoundSource.HOSTILE, 2f, 0.5f);
+        level.playSound(null, blockPosition(), Reg.sfx("fx.surge"), SoundSource.HOSTILE, 2f, 0.86f);
         for (ServerPlayer p : playersAtArena(level)) p.displayClientMessage(Component.translatable("message.arcanum.choir_fanfare"), true);
     }
 
@@ -774,8 +774,8 @@ public class ChoirSinger extends Monster implements ArenaBoss, Echo, BossStage.S
         Vec3 horn = getEyePosition().add(getLookAngle().scale(0.8));
         if (left > 0) {
             if (left % 3 == 0) Fx.send(level, Fx.Kind.FANFARE, horn, Vec3.ZERO, voice().tint & 0xFFFFFF, 1f);
-            if (left % 10 == 0) level.playSound(null, blockPosition(), SoundEvents.NOTE_BLOCK_DIDGERIDOO.value(), SoundSource.HOSTILE, 1.4f,
-                    0.5f + (1 - left / 40f) * 0.5f);
+            if (left % 10 == 0) level.playSound(null, blockPosition(), Reg.sfx("fx.drone"), SoundSource.HOSTILE, 1.4f,
+                    0.86f + (1 - left / 40f) * 0.24f);
             return;
         }
         fanfareAt = -1;
@@ -801,7 +801,7 @@ public class ChoirSinger extends Monster implements ArenaBoss, Echo, BossStage.S
         Vec3 floor = new Vec3(getX(), home().getY(), getZ());
         for (int k = 0; k < 2; k++) rings.add(new Ring(floor, tickCount + k * 5, 0.9, BossMath.FANFARE_RANGE, 0f, color, false, new HashSet<>()));
         Fx.send(level, Fx.Kind.FANFARE, eye, new Vec3(BossMath.FANFARE_RANGE, 0, 0), color, 1f);
-        level.playSound(null, blockPosition(), SoundEvents.RAID_HORN.value(), SoundSource.HOSTILE, 3f, 1.1f);
+        level.playSound(null, blockPosition(), Reg.sfx("fx.horn"), SoundSource.HOSTILE, 3f, 1.08f);
         level.playSound(null, blockPosition(), Reg.sfx("fx.wail"), SoundSource.HOSTILE, 1.4f, 1.05f);
         return hit;
     }
@@ -995,8 +995,8 @@ public class ChoirSinger extends Monster implements ArenaBoss, Echo, BossStage.S
         organ.add(new OrganWave(origin, d, length, 0, tickCount, lanes));
         organ.add(new OrganWave(origin, d, length, 1, tickCount + BossMath.ORGAN_GAP, lanes));
         for (ChoirSinger s : members()) BossAnims.play(s, "chorus");
-        level.playSound(null, BlockPos.containing(origin), SoundEvents.NOTE_BLOCK_DIDGERIDOO.value(), SoundSource.HOSTILE, 3f, 0.5f);
-        level.playSound(null, BlockPos.containing(origin), SoundEvents.BEACON_POWER_SELECT, SoundSource.HOSTILE, 2.5f, 0.5f);
+        level.playSound(null, BlockPos.containing(origin), Reg.sfx("fx.drone"), SoundSource.HOSTILE, 3f, 0.86f);
+        level.playSound(null, BlockPos.containing(origin), Reg.sfx("fx.surge"), SoundSource.HOSTILE, 2.5f, 0.86f);
         for (ServerPlayer p : playersAtArena(level)) p.displayClientMessage(Component.translatable("message.arcanum.choir_organ"), true);
     }
 
@@ -1013,12 +1013,12 @@ public class ChoirSinger extends Monster implements ArenaBoss, Echo, BossStage.S
             Vec3 across = new Vec3(w.dir.z, 0, -w.dir.x);
             if (age == BossMath.ORGAN_WARN) {
                 level.playSound(null, BlockPos.containing(w.origin), Reg.sfx("fx.wail"), SoundSource.HOSTILE, 2.5f, 0.84f);
-                level.playSound(null, BlockPos.containing(w.origin), SoundEvents.NOTE_BLOCK_BASS.value(), SoundSource.HOSTILE, 3f, 0.5f);
+                level.playSound(null, BlockPos.containing(w.origin), Reg.sfx("fx.drone"), SoundSource.HOSTILE, 3f, 0.86f);
             }
             if (front >= 0 && age % 3 == 0) {
                 Vec3 at = w.origin.add(w.dir.scale(Math.min(front, w.length)));
-                level.playSound(null, BlockPos.containing(at), SoundEvents.NOTE_BLOCK_DIDGERIDOO.value(), SoundSource.HOSTILE, 2f,
-                        0.5f + (float) (front / w.length) * 0.5f);
+                level.playSound(null, BlockPos.containing(at), Reg.sfx("fx.drone"), SoundSource.HOSTILE, 2f,
+                        0.86f + (float) (front / w.length) * 0.24f);
             }
             for (int lane = 0; lane < w.lanes; lane++) {
                 if (!BossMath.organSounds(lane, w.parity)) continue;
@@ -1248,7 +1248,7 @@ public class ChoirSinger extends Monster implements ArenaBoss, Echo, BossStage.S
             BossAnims.play(this, "rise");
             if (level() instanceof ServerLevel level) {
                 Fx.send(level, Fx.Kind.CHORD, position().add(0, 1, 0), voice().tint & 0xFFFFFF, 1.8f);
-                level.playSound(null, blockPosition(), SoundEvents.EVOKER_CAST_SPELL, SoundSource.HOSTILE, 1.2f, 0.8f);
+                level.playSound(null, blockPosition(), Reg.sfx("fx.spell"), SoundSource.HOSTILE, 1.2f, 0.97f);
                 for (ServerPlayer p : playersAtArena(level)) {
                     p.displayClientMessage(Component.translatable("message.arcanum.choir_resung",
                             Component.translatable("entity.arcanum.choir_singer." + voice().id)), true);

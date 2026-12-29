@@ -12,7 +12,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -73,7 +72,7 @@ public final class Lapse {
         player.displayClientMessage(Component.translatable("warp.arcanum.event.lapse").withStyle(ChatFormatting.DARK_PURPLE), false);
         arcanum.research.ResearchLogic.grant(player, RESEARCH);
         arcanum.core.Milestones.award(player, "lapse");
-        sleep.playSound(null, at, SoundEvents.AMBIENT_SOUL_SAND_VALLEY_MOOD.value(), SoundSource.AMBIENT, 1f, 0.6f);
+        sleep.playSound(null, at, Reg.sfx("fx.hum"), SoundSource.AMBIENT, 1f, 0.9f);
         return true;
     }
 

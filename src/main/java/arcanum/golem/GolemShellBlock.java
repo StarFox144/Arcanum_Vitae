@@ -9,7 +9,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -88,7 +87,7 @@ public class GolemShellBlock extends Block {
             if (!level.isClientSide) {
                 level.setBlockAndUpdate(pos, state.setValue(CORE, item.core.ordinal() + 1));
                 stack.consume(1, player);
-                level.playSound(null, pos, SoundEvents.END_PORTAL_FRAME_FILL, SoundSource.BLOCKS, 0.8f, 1.2f);
+                level.playSound(null, pos, Reg.sfx("fx.socket"), SoundSource.BLOCKS, 0.8f, 1.11f);
             }
             return ItemInteractionResult.sidedSuccess(level.isClientSide);
         }

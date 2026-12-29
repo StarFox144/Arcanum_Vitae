@@ -64,7 +64,7 @@ public final class Labyrinths {
             level.sendParticles(arcanum.core.Fx.mote(0xB478FF, 1f), p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5, 20, 0.3, 0.3, 0.3, 0.05);
             opened++;
         }
-        if (opened > 0) level.playSound(null, solvedAt, net.minecraft.sounds.SoundEvents.IRON_DOOR_OPEN, net.minecraft.sounds.SoundSource.BLOCKS, 1.5f, 0.5f);
+        if (opened > 0) level.playSound(null, solvedAt, Reg.sfx("block.gate.stone"), net.minecraft.sounds.SoundSource.BLOCKS, 1.5f, 0.86f);
         return opened;
     }
 

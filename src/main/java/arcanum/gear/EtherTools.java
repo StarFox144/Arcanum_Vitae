@@ -14,7 +14,6 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.InteractionHand;
@@ -261,7 +260,7 @@ public final class EtherTools {
             }
             // п. 4.130: волна — летящий серп света, а не шесть ванильных взмахов
             arcanum.core.Fx.send(level, arcanum.core.Fx.Kind.BLADE, from.add(dir.scale(0.8)).add(0, -0.25, 0), dir.scale(WAVE_RANGE), 0x7FE0FF, 1.1f);
-            level.playSound(null, player.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1f, 0.7f);
+            level.playSound(null, player.blockPosition(), Reg.sfx("weapon.swing_heavy"), SoundSource.PLAYERS, 1f, 0.93f);
             return hit;
         }
 

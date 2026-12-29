@@ -13,7 +13,6 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -114,7 +113,7 @@ public class GuardianBoulder extends Entity {
         }
         Fx.send(level, Fx.Kind.SHATTER, to, Vec3.ZERO, plate ? ThresholdGuardian.VIOLET : 0x9A8A74, (float) radius);
         BlockPos at = BlockPos.containing(to);
-        level.playSound(null, at, plate ? SoundEvents.DEEPSLATE_TILES_BREAK : SoundEvents.DEEPSLATE_BREAK, SoundSource.HOSTILE, 2f, plate ? 0.9f : 0.55f);
+        level.playSound(null, at, Reg.sfx("fx.rubble"), SoundSource.HOSTILE, 2f, plate ? 1.05f : 0.85f);
         level.playSound(null, at, Reg.sfx("fx.blast"), SoundSource.HOSTILE, plate ? 0.5f : 1f, plate ? 1.13f : 0.8f);
         if (!plate) {
             for (int i = 0; i < 3; i++) {

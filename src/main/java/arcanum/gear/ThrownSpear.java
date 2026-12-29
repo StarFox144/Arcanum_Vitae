@@ -10,7 +10,6 @@ import java.util.Set;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
@@ -102,7 +101,7 @@ public class ThrownSpear extends AbstractArrow {
             }
         }
         setDeltaMovement(getDeltaMovement().multiply(-0.01, -0.1, -0.01));
-        playSound(SoundEvents.TRIDENT_HIT, 1f, 1.2f);
+        playSound(Reg.sfx("fx.stick"), 1f, 1.11f);
     }
 
     /**
@@ -137,7 +136,7 @@ public class ThrownSpear extends AbstractArrow {
 
     @Override
     protected SoundEvent getDefaultHitGroundSoundEvent() {
-        return SoundEvents.TRIDENT_HIT_GROUND;
+        return Reg.sfx("fx.stick");
     }
 
     @Override

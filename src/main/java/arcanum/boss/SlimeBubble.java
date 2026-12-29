@@ -9,7 +9,6 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
@@ -243,7 +242,7 @@ public class SlimeBubble extends Mob implements GeoEntity {
         entityData.set(HOLDING, true);
         e.setDeltaMovement(0, 0.1, 0);
         e.hurtMarked = true;
-        level.playSound(null, blockPosition(), SoundEvents.BUBBLE_COLUMN_UPWARDS_INSIDE, SoundSource.HOSTILE, 1.4f, 0.7f);
+        level.playSound(null, blockPosition(), Reg.sfx("fx.bubbles"), SoundSource.HOSTILE, 1.4f, 0.93f);
         level.playSound(null, blockPosition(), Reg.sfx("fx.goo"), SoundSource.HOSTILE, 1.2f, 1.25f);
         if (e instanceof Player p) p.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.arcanum.mother_bubble"), true);
     }
