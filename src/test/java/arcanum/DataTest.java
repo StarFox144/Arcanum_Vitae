@@ -1432,8 +1432,10 @@ class DataTest {
         for (var e : arcanum.boss.BossAnims.GAITS.entrySet()) {
             String name = e.getKey(), prefix = "animation." + arcanum.boss.BossAnims.animName(name) + ".";
             Map<String, Double> hips = new java.util.HashMap<>();
+            Map<String, double[]> pivots = new java.util.HashMap<>();
             for (JsonElement b : json(ASSETS.resolve("geo/entity/" + name + ".geo.json")).getAsJsonArray("minecraft:geometry").get(0).getAsJsonObject().getAsJsonArray("bones")) {
                 JsonObject bone = b.getAsJsonObject();
+                if (bone.has("pivot")) pivots.put(bone.get("name").getAsString(), new double[]{bone.getAsJsonArray("pivot").get(1).getAsDouble(), bone.getAsJsonArray("pivot").get(2).getAsDouble()});
                 if (bone.get("name").getAsString().startsWith("leg_")) hips.put(bone.get("name").getAsString(), bone.getAsJsonArray("pivot").get(1).getAsDouble() / 16);
             }
             JsonObject anims = json(ASSETS.resolve("animations/entity/" + name + ".animation.json")).getAsJsonObject("animations");
@@ -1442,7 +1444,11 @@ class DataTest {
                 assertTrue(a != null, name + ": нет анимации " + gait);
                 double sum = 0;
                 int n = 0;
-                for (var bone : a.getAsJsonObject("bones").entrySet()) {
+                if (SOLVED_LEGS.contains(name)) for (String leg : hips.keySet()) {
+                    sum += groundSpeed(name + "." + gait, leg.substring(4), pivots, a.getAsJsonObject("bones"));
+                    n++;
+                }
+                else for (var bone : a.getAsJsonObject("bones").entrySet()) {
                     if (!hips.containsKey(bone.getKey()) || !bone.getValue().getAsJsonObject().has("rotation")) continue;
                     double lo = 1e9, hi = -1e9;
                     for (var f : bone.getValue().getAsJsonObject().getAsJsonObject("rotation").entrySet()) {
@@ -1457,6 +1463,37 @@ class DataTest {
                 assertEquals(want, have, want * 0.08, name + "." + gait + ": скорость шага");
             }
         }
+    }
+
+    /** Звери п. 4.160: ноги считает решатель, стопа едет по земле ровно — мерим её путь, а не размах бедра. */
+    private static final Set<String> SOLVED_LEGS = Set.of("corrupted_beast", "moon_lynx", "frost_stag", "honey_bruin");
+
+    /** Скорость стопы, пока она на земле, блоков в секунду: бедро → голень → стопа (→ пальцы) по кадрам анимации; ниже земли стопа не уходит. */
+    private static double groundSpeed(String what, String leg, Map<String, double[]> pivots, JsonObject bones) {
+        List<String> chain = java.util.stream.Stream.of("leg_", "shin_", "paw_", "toe_").map(k -> k + leg).filter(pivots::containsKey).toList();
+        double path = 0, time = 0, lastT = 0, lastY = 9, lastZ = 0;
+        for (var key : bones.getAsJsonObject(chain.get(0)).getAsJsonObject("rotation").keySet().stream().sorted(java.util.Comparator.comparingDouble(Double::parseDouble)).toList()) {
+            var shift = bones.getAsJsonObject(chain.get(0)).getAsJsonObject("position").getAsJsonObject(key).getAsJsonArray("vector");
+            double y = pivots.get(chain.get(0))[0] + shift.get(1).getAsDouble(), z = pivots.get(chain.get(0))[1] + shift.get(2).getAsDouble(), turn = 0;
+            for (int i = 0; i < chain.size(); i++) {
+                double[] from = pivots.get(chain.get(i)), to = i + 1 < chain.size() ? pivots.get(chain.get(i + 1)) : new double[]{0, from[1]};
+                turn += Math.toRadians(bones.getAsJsonObject(chain.get(i)).getAsJsonObject("rotation").getAsJsonObject(key).getAsJsonArray("vector").get(0).getAsDouble());
+                double dy = to[0] - from[0], dz = to[1] - from[1];
+                y += dy * Math.cos(turn) + dz * Math.sin(turn);
+                z += dz * Math.cos(turn) - dy * Math.sin(turn);
+            }
+            assertTrue(y > -0.35, what + ": стопа " + leg + " под землёй на " + key + " с: " + y);
+            double t = Double.parseDouble(key);
+            if (y < 0.05 && lastY < 0.05) {
+                path += z - lastZ;
+                time += t - lastT;
+            }
+            lastT = t;
+            lastY = y;
+            lastZ = z;
+        }
+        assertTrue(time > 0.03, what + ": стопа " + leg + " не касается земли");
+        return path / time / 16;
     }
 
     /** Темп шага: в границах, на пороге бега существо не сбивается с шага на бег и обратно. */

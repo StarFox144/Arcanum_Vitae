@@ -359,35 +359,6 @@ def iron(seed, lo=2, hi=3):
     return t
 
 
-def crystal(seed, pal, name):
-    """Огранка кристалла: в каждой полосе ребро и две чистые грани (свет и тень), наискось перелом граней, к вершине
-    светлее; внутри — косой отсвет и редкие искры. Без зерна: прежний шум читался полосатой тканью."""
-    t = Tex(seed)
-    r, N, K = t.rnd, t.W, t.k
-    S = 4 * K
-    for s in range(N // S):
-        edge = S * r.uniform(0.36, 0.6)
-        cut1, cut2 = r.uniform(0.1, 0.4) * N, r.uniform(0.55, 0.9) * N   # переломы граней
-        for x in range(S):
-            for y in range(N):
-                left = x < edge
-                k = 2.5 + (0.75 if left else -0.75) + 0.9 - 1.7 * y / (N - 1)
-                slope = (x - edge) * (0.9 if left else -1.1)
-                if y < cut1 + slope:
-                    k += 0.75 if left else 0.45
-                elif y > cut2 + slope:
-                    k -= 0.55 if left else 0.35
-                if abs((y - 0.6 * x) % N - (cut1 + cut2) / 2) < 1.6:
-                    k += 0.5                                              # косой отсвет в толще
-                if abs(x + 0.5 - edge) < 0.5:
-                    k += 0.7                                              # ребро ловит свет
-                t.fput(s * S + x, y, pal[int(max(0, min(5, round(k))))])
-    for (x, y) in ((1, 2), (5, 6), (9, 1), (13, 9)):
-        t.fput(x * K, y * K, pal[5])
-    t.save(name)
-    return t
-
-
 # ---------- Модели ----------
 
 class Model:
@@ -4575,103 +4546,6 @@ BONE = [0x2A2418, 0x4A4030, 0x6A5E48, 0x8A7E66, 0xAAA088, 0xD0C8B0]
 
 
 # --- Порченый зверь: четвероногий, хвост из трёх звеньев, челюсть, рёбра, когти; рога двух видов ---
-
-def beast_parts():
-    """Порченый зверь (п. 4.101 — проработан): круглые бруски вместо коробок; загривок горбом, грива клочьями; хребет
-    кристаллов порчи — каждый наклонён назад и ниже предыдущего (не забор); на правом плече — нарост осколков;
-    волчья голова с тремя глазами, клыками и рогами дугой назад; хвост из трёх звеньев с кристаллом на конце."""
-    def paw(x, z):
-        out = dome(x, 0.05, z - 0.2, 2.1, 1.7, "paw", rz=1.8)                                         # п. 4.104: куполом
-        for dx in (-1.3, 0.0, 1.3):
-            out += ball(x + dx, 0.8, z - 2.0, 0.72, "paw")
-            out.append(gbox((x + dx - 0.28, 0.05, z - 3.3), (x + dx + 0.28, 0.7, z - 2.5), "claw"))
-        return out
-    # п. 4.103: лапы сужаются к запястью, локоть и скакательный сустав буграми
-    shin_f = GP("shin_f_r", (-3.5, 5, -5), loft_y([(5.6, -3.5, -5.0, 1.25, 1.2), (3.4, -3.5, -5.05, 1.05, 1.0), (1.5, -3.5, -5.0, 1.15, 1.1)], "leg", k=0.05)
-                + paw(-3.5, -5.0))
-    leg_f = GP("leg_f_r", (-3.5, 10.5, -5), loft_y([(12.2, -3.6, -4.8, 2.0, 2.1), (9.0, -3.55, -4.9, 1.75, 1.8), (5.6, -3.5, -5.0, 1.35, 1.35)], "leg", k=0.06)
-               + sphere(-3.5, 5.4, -4.7, 1.35, "leg"), children=[shin_f])
-    shin_h = GP("shin_h_r", (-3.5, 6.5, 6), loft_y([(7.0, -3.5, 6.9, 1.2, 1.15), (4.2, -3.5, 6.6, 1.05, 1.0), (1.5, -3.5, 6.3, 1.15, 1.1)], "leg", k=0.05)
-                + paw(-3.5, 6.4))
-    leg_h = GP("leg_h_r", (-3.5, 11.5, 6), loft_y([(13.4, -3.6, 5.8, 2.5, 2.7), (10.0, -3.55, 6.3, 2.1, 2.2), (6.8, -3.5, 6.8, 1.4, 1.4)], "thigh", k=0.08)
-               + sphere(-3.5, 6.9, 7.0, 1.35, "leg"), children=[shin_h])
-    # хребет: (z, высота, сдвиг x, основание y) — к хвосту ниже и короче, наклон назад ступенями
-    spines = []
-    # п. 4.103: ниже и шире, сильный наклон назад, кончик без свечения — бледные столбики со светящимся верхом
-    # читались свечами на торте
-    for z, h, x, y0 in ((-6.4, 4.0, 0.4, 18.0), (-3.6, 3.4, -0.5, 18.2), (-0.8, 2.7, 0.3, 17.0), (2.2, 2.0, -0.3, 15.6), (4.8, 1.4, 0.2, 15.4)):
-        spines += [gbox((x - 1.1, y0 - 0.4, z - 1.2), (x + 1.1, y0 + h * 0.45, z + 1.0), "spine"),
-                   gbox((x - 0.75, y0 + h * 0.4, z - 0.2), (x + 0.75, y0 + h * 0.75, z + 1.6), "spine"),
-                   gbox((x - 0.4, y0 + h * 0.7, z + 0.9), (x + 0.4, y0 + h, z + 2.4), "spine_tip")]
-    # нарост на правом плече: три осколка, отклонены наружу (−x) ступенями
-    growth = []
-    for (x, y, z, s, h) in ((-5.0, 15.0, -6.0, 0.85, 3.4), (-5.4, 13.6, -4.0, 0.65, 2.4), (-4.4, 16.2, -3.6, 0.55, 2.0)):
-        growth += [gbox((x - s, y, z - s), (x + s, y + h * 0.55, z + s), "spine"),
-                   gbox((x - s * 0.6 - 0.5, y + h * 0.5, z - s * 0.6), (x + s * 0.6 - 0.5, y + h, z + s * 0.6), "spine_tip")]
-    mane = (round_xy(0, 14.8, -10.8, -8.0, 5.3, 4.6, "mane", st=0.12)
-            + [gbox((-3.4, 8.6, -10.5), (-1.4, 11.2, -9.3), "mane"), gbox((-0.9, 8.0, -10.7), (0.9, 11.0, -9.5), "mane"),
-               gbox((1.5, 9.0, -10.4), (3.3, 11.4, -9.2), "mane")])
-    eyes = []  # п. 4.105: глаза — набор лица (раскосые, щель зрачка, моргают)
-    ears = [gbox((-3.8, 18.6, -14.4), (-2.2, 21.4, -13.2), "ear"), gbox((-3.5, 21.2, -14.1), (-2.6, 22.6, -13.4), "ear")]
-    fangs = [gbox((-1.9, 12.4, -22.4), (-1.3, 13.4, -21.9), "claw")]
-    horn_a = [gbox((-3.6, 18.8, -15.8), (-2.0, 21.0, -14.2), "horn"), gbox((-4.2, 20.6, -15.0), (-2.8, 22.4, -13.0), "horn"),
-              gbox((-4.6, 22.0, -13.2), (-3.6, 23.4, -10.8), "horn"), gbox((-4.8, 22.6, -11.0), (-4.2, 23.2, -9.0), "horn_tip")]
-    horn_b = [gbox((-4.4, 16.6, -15.6), (-3.0, 18.0, -12.8), "horn"), gbox((-4.8, 17.0, -12.9), (-3.6, 18.0, -10.2), "horn"),
-              gbox((-5.0, 17.4, -10.3), (-4.2, 18.0, -8.4), "horn_tip")]
-    head_boxes = (loft_zf([(-12.0, 15.8, 3.0, 2.9), (-14.6, 16.0, 3.7, 3.3), (-17.4, 15.8, 3.6, 3.2), (-19.3, 15.3, 2.9, 2.6)], "skull", k=0.06)
-                  + round_xy(0, 18.6, -19.6, -15.4, 3.9, 0.9, "brow", st=0.06)
-                  + loft_zf([(-19.0, 14.4, 2.4, 1.7), (-21.6, 14.25, 2.05, 1.5), (-24.4, 14.5, 1.5, 1.05)], "snout", k=0.04)
-                  + sphere(0, 15.15, -24.15, 0.85, "nose", ry=0.55) + [gbox((-0.42, 16.9, -19.5), (0.42, 17.6, -19.1), "eye")]
-                  + eyes + mirror_x(eyes) + ears + mirror_x(ears) + fangs + mirror_x(fangs))
-    low_fangs = [gbox((-1.6, 12.3, -21.6), (-1.1, 13.2, -21.1), "claw")]
-    head = GP("head", (0, 15.5, -12), head_boxes,
-              children=[GP("jaw", (0, 13, -14), loft_zf([(-14.0, 11.8, 2.25, 0.95), (-18.0, 11.7, 2.1, 0.9), (-22.0, 11.8, 1.6, 0.8)], "jaw", k=0.04)
-                           + low_fangs + mirror_x(low_fangs)),
-                        GP("horns_a", (0, 19, -15), horn_a + mirror_x(horn_a)), GP("horns_b", (0, 19, -15), horn_b + mirror_x(horn_b))]
-              + eye_pair((-1.9, 16.25, -19.44), 1.3, 0.85, white=False, lash=0.14, flick=False, pupil=(0.22, 0.8), glint=0.3, rot=(0, 0, 12)))
-    neck = GP("neck", (0, 15, -8), loft_zf([(-7.0, 14.6, 3.5, 3.3), (-10.0, 15.0, 3.2, 3.0), (-12.8, 15.4, 2.9, 2.8)], "neck", k=0.06), children=[head])
-    tail = GP("tail1", (0, 15, 8), loft_z([(8.0, 15, 1.6, 1.5), (13.2, 15, 1.3, 1.2)], "tail", k=0.05), rot=(-20, 0, 0), children=[
-        GP("tail2", (0, 15, 13), loft_z([(13.0, 15, 1.3, 1.2), (17.6, 15, 1.0, 0.95)], "tail", k=0.04), children=[
-            GP("tail3", (0, 15, 17.5), loft_z([(17.5, 15, 1.0, 0.95), (20.6, 15, 0.75, 0.7)], "tail", k=0.03)
-               + [gbox((-0.55, 14.5, 20.4), (0.55, 15.5, 22.8), "tailtip"), gbox((-0.35, 15.3, 19.6), (0.35, 16.9, 20.6), "tailtip")])])])
-    body = GP("body", (0, 13, 0), loft_zf([(-10.0, 12.6, 4.6, 4.2), (-7.8, 12.8, 5.6, 5.0), (-4.0, 12.9, 5.5, 4.9), (0.0, 12.5, 4.7, 4.2),
-                                           (4.0, 12.6, 4.9, 4.2), (7.6, 12.8, 4.6, 3.9), (9.6, 13.0, 3.6, 3.1)], "torso", k=0.1)
-              + loft_zf([(-8.4, 16.0, 4.2, 1.8), (-4.4, 16.6, 5.0, 2.4), (-0.6, 15.8, 3.8, 1.7)], "hump", k=0.08)
-              + round4((-3.8, 7.4, -6.0), (3.8, 8.6, 5.6), "belly", st=0.06) + spines + growth + mane, children=[neck, tail])
-    return [GP("root", (0, 0, 0), children=[body] + side(leg_f) + side(leg_h))]
-
-
-def beast_skin(furpal, glow, core, eye):
-    # п. 4.103: шерсть без тени к низу каждой грани, светотень по телу; трещины порчи реже (на многих гранях — неон),
-    # полосы по бокам убраны — на мелких гранях пестрили
-    f = layered(fur(furpal, edge=False), shade3d(lambda X, Y, Z: 1.0 + 0.08 * np.clip((Y - 12.0) / 5.0, 0, 1) - 0.18 * np.clip((6.0 - Y) / 5.0, 0, 1)))
-    g = glow_fill(glow, core)
-    cracked = layered(f, glow_crack(glow, 0.1))
-    dark = [mix(c, 0x000000, 0.35) for c in furpal]
-    return Skin({
-        "*": f, "leg": f, "thigh": cracked, "neck": f, "tail": f,
-        "torso": cracked,
-        "chest": cracked, "hump": layered(fur(dark, edge=False), glow_crack(glow, 0.15)),
-        "mane": fur(dark), "belly": surface(furpal, 2, 3),
-        "claw": surface(BONE, 4, 5), "paw": surface(dark, 1, 3),
-        "spine": facet_crystal(mix(glow, furpal[2], 0.35), 0.35), "spine_tip": facet_crystal(glow, 0.2), "tailtip": g,
-        "skull": f, "eye": glow_fill(eye, 0xFFFFFF), **eye_skin(eye, pupil=0x0A0406, lash=dark[0], glow=True),
-        "brow": surface(dark, 1, 2),
-        "snout": layered(surface(furpal, 1, 2), on_faces(("down",), teeth())),
-        "nose": surface([0x080406, 0x100A0C, 0x181014, 0x20161A, 0x281C22, 0x30222A], 1, 2),
-        "jaw": layered(surface(furpal, 1, 2), on_faces(("up",), teeth())),
-        "horn": surface(HORN), "horn_tip": surface([mix(c, glow, 0.25) for c in HORN], 3, 4), "ear": surface(dark, 1, 3),
-    })
-
-
-def beast():
-    skins = {
-        "corrupted_beast": beast_skin([0x261C30, 0x3A2C48, 0x503E62, 0x6A5280, 0x866C9E, 0xA48ABA], CORRUPT[4], CORRUPT[5], 0xE080FF),
-        "corrupted_beast_ash": beast_skin([0x18181C, 0x2C2C32, 0x44444C, 0x5E5E68, 0x7A7A86, 0x9A9AA6], 0xFF9A40, 0xFFE0A0, 0xFFB050),
-        "corrupted_beast_blight": beast_skin([0x180A0C, 0x2C1216, 0x441C22, 0x5E2830, 0x7A3640, 0x984652], 0x9AE060, 0xE0FFB0, 0xB0FF70),
-    }
-    entity_model("corrupted_beast", [p.epart() for p in beast_parts()], skins, 256, 256)
-
 
 # --- Шепчущий: парящий капюшон, лоскуты подола по отдельности, руки с когтями, венец осколков ---
 
@@ -10161,6 +10035,641 @@ def grove_keeper():
 
 # ---------- конец п. 4.159
 
+# ---------- п. 4.160: порченый зверь, лунная рысь, инеевый олень, медовик заново ----------
+
+def spline(st, sub):
+    """Станции любого размера → сглаженный ряд (Catmull-Rom по каждому числу), sub точек на промежуток."""
+    P, out = [st[0]] + list(st) + [st[-1]], []
+    for k in range(len(st) - 1):
+        a, b, c, d = P[k:k + 4]
+        for j in range(sub):
+            t = j / sub
+            out.append(tuple(0.5 * (2 * q + (r - p) * t + (2 * p - 5 * q + 4 * r - s) * t * t + (3 * q - p - 3 * r + s) * t ** 3) for p, q, r, s in zip(a, b, c, d)))
+    return out + [tuple(st[-1])]
+
+
+def loft_rz(st, role, cx=0.0, sub=3):
+    """Тело зверя вдоль z (п. 4.160): станции (z, cy, rx, ry) по плавной кривой, сечение — овал из шести брусков."""
+    out, q = [], spline(st, sub)
+    for (z0, y0, w0, h0), (z1, y1, w1, h1) in zip(q, q[1:]):
+        for i, a in enumerate((81, 66, 51, 36, 21, 7)):
+            c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
+            w, h, y = (w0 + w1) / 2 * c, (h0 + h1) / 2 * s, (y0 + y1) / 2
+            out.append(gbox((cx - w, y - h, min(z0, z1) - 0.05 - 0.007 * i), (cx + w, y + h, max(z0, z1) + 0.007 * i), role))
+    return out
+
+
+def limb(st, role, sub=2):
+    """Лапа вниз: станции (y, cx, cz, rx, rz) по плавной кривой, круглое сечение."""
+    return loft_rd(spline(st, sub), role)
+
+
+def lock(p, d, L, w, role, seed=0, droop=0.3, flat=0.6, n=4):
+    """Прядь шерсти: n звеньев от точки p по направлению d, к концу сужается и свисает; flat — толщина от ширины."""
+    k = math.sqrt(sum(v * v for v in d))
+    d = [v / k * L for v in d]
+    q = catmull([p, tuple(p[i] + d[i] * 0.52 - (droop * 0.3 if i == 1 else 0) for i in range(3)), tuple(p[i] + d[i] - (droop if i == 1 else 0) for i in range(3))], n + 1)
+    out = []
+    for i, (a, b) in enumerate(zip(q, q[1:])):
+        r = w * (1 - ((i + 0.2) / n) ** 1.5) * (1 + 0.021 * math.sin(i * 2.7 + seed)) + 0.07
+        lo, hi = [min(u, v) for u, v in zip(a, b)], [max(u, v) for u, v in zip(a, b)]
+        out.append(gbox((lo[0] - r, lo[1] - r * flat, lo[2] - r), (hi[0] + r, hi[1] + r * flat, hi[2] + r), role))
+    return out
+
+
+def pelt(st, n, L, w, role, a0=0.0, a1=180.0, z0=None, z1=None, seed=1, back=1.0, fall=0.55, out=0.3, droop=0.5, sink=0.12):
+    """Клочья шерсти по телу loft_rz (п. 4.160): n прядей вразбежку на обоих боках; угол 0 — хребет, 180 — брюхо; шерсть
+    растёт назад (back), вниз (fall) и чуть наружу (out). Симметрия нарочно неполная: ряды читались черепицей."""
+    rnd, res, zs = random.Random(seed), [], sorted(st)
+    at = lambda z, k: float(np.interp(z, [s[0] for s in zs], [s[k] for s in zs]))
+    z0, z1 = zs[0][0] if z0 is None else z0, zs[-1][0] if z1 is None else z1
+    for i in range(n):
+        z = z0 + (z1 - z0) * ((i * 0.61803) % 1.0)
+        a = math.radians(a0 + (a1 - a0) * ((i * 0.41421 + 0.13 * rnd.random()) % 1.0))
+        s = 1 if i % 2 else -1
+        nx, ny = s * math.sin(a), math.cos(a)
+        x, y = nx * (at(z, 2) - sink), at(z, 1) + ny * (at(z, 3) - sink)
+        q = rnd.uniform(0.75, 1.2)
+        res += lock((x, y, z), (nx * out + 0.1 * rnd.uniform(-1, 1), ny * out * 0.6 - fall * abs(nx), back), L * q, w * rnd.uniform(0.85, 1.15), role, seed=seed + i, droop=droop * q)
+    return res
+
+
+def crystal(name, p, rot, L, r, role="spine", tip="spine_tip"):
+    """Осколок порчи: гранёная призма с острием, стоит под своим углом (своя кость) — не столбик со светлым верхом."""
+    x, y, z = p
+    b = [gbox((x - r * q, y - 0.5 + 0.011 * k, z - r * q * 0.84), (x + r * q, y + L * h, z + r * q * 0.84), tip if k > 3 else role) for k, (q, h) in enumerate(((1.0, 0.5), (0.84, 0.62), (0.67, 0.73), (0.5, 0.83), (0.33, 0.92), (0.17, 1.0)))]
+    b.append(gbox((x - r * 0.72, y - 0.4, z - r * 1.04), (x + r * 0.72, y + L * 0.46, z + r * 1.04), role))
+    return GP(name, p, b, rot=rot)
+
+
+def paw_kit(x, z, w, h, role, claw, toes=4, spread=1.0, clen=0.9, seed=1):
+    """Лапа (п. 4.160): подушка куполом, пальцы — вытянутые шары, у каждого коготь дугой вниз."""
+    out = dome(x, 0.04, z, w, h, role, rz=w * 0.95)
+    for k in range(toes):
+        u = (k - (toes - 1) / 2) / max(1, (toes - 1) / 2)
+        tx, tz = x + u * w * 0.72 * spread, z - w * (0.95 - 0.24 * u * u)
+        out += dome(tx, 0.05 + 0.007 * k, tz, w * 0.34, h * 0.78, role, rz=w * 0.5)
+        if claw:
+            out += strand([(tx, h * 0.5, tz - w * 0.38), (tx + u * 0.12, h * 0.42, tz - w * 0.38 - clen * 0.6), (tx + u * 0.16, 0.12, tz - w * 0.38 - clen)], 0.2, 0.08, claw, step=0.25, seed=seed + k)
+    return out
+
+
+def coatz(pal, seed, tone=3.0, amp=0.62, zones=(), shade=None, big=0.35):
+    """Шерсть вдоль тела (растёт к хвосту): coat3d с прядями по z."""
+    return coat3d(pal, seed, tone, amp, hair=(1.25, 0.9, 0.24), size=1.35, zones=zones, shade=shade, big=big)
+
+
+# --- Порченый зверь: горбатый волк, из холки сквозь шерсть прорастают кристаллы порчи; грива клочьями, хвост-метла ---
+
+BEAST_BODY = [(-11.2, 13.4, 3.6, 3.6), (-9.0, 13.6, 4.8, 4.9), (-6.0, 13.9, 5.35, 5.5), (-3.0, 13.7, 5.0, 5.1), (0.0, 13.2, 4.15, 4.1), (3.0, 13.0, 3.75, 3.6), (6.0, 13.1, 4.2, 3.9), (8.6, 13.1, 3.7, 3.4), (10.4, 13.1, 2.2, 2.1)]
+
+
+def beast_parts():
+    """Порченый зверь (п. 4.160): волк с горбом на лопатках — глубокая грудь, поджатый живот; шерсть клочьями по холке, груди и
+    ляжкам; лапы с локтем и скакательным суставом, стопа своей костью (paw_*). Кристаллы порчи — гранёные осколки, каждый под
+    своим углом (cr_*), вокруг них кожа светится трещинами. Морда волка: скулы, надбровья, ряд зубов, нос; третий «глаз» — осколок
+    во лбу. Рога двух видов (рендер берёт один), хвост из трёх звеньев метлой."""
+    # ---------- передняя лапа ----------
+    paw_f = GP("paw_f_r", (-3.6, 1.9, -5.1), paw_kit(-3.6, -5.6, 1.75, 1.7, "paw", "claw", seed=1))
+    shin_f = GP("shin_f_r", (-3.5, 6.4, -4.7), limb([(7.0, -3.55, -4.6, 1.45, 1.55), (5.0, -3.55, -4.8, 1.15, 1.2), (3.0, -3.6, -5.0, 1.0, 1.02), (1.3, -3.6, -5.2, 1.15, 1.2)], "leg", 3)
+                + sphere(-3.55, 6.6, -4.2, 1.35, "leg") + [b for k, (x, y, z) in enumerate(((-3.7, 5.9, -3.4), (-3.2, 4.9, -3.6), (-4.1, 5.2, -3.7))) for b in lock((x, y, z), (0.1 * (k - 1), -0.7, 0.8), 1.7, 0.5, "fur_dark", k)], children=[paw_f])
+    st = [(16.7, -3.5, -5.0, 0.5, 0.8), (16.2, -3.6, -5.0, 1.2, 1.7), (15.2, -3.9, -5.0, 1.8, 2.45), (12.6, -4.1, -5.2, 2.25, 2.75), (10.0, -3.9, -5.0, 1.95, 2.2), (8.0, -3.65, -4.6, 1.6, 1.75), (6.4, -3.55, -4.5, 1.4, 1.5)]
+    leg_f = GP("leg_f_r", (-3.7, 12.0, -5), limb(st, "fur", 3) + [b for k in range(9) for b in lock((-5.4 + 0.25 * (k % 3), 13.6 - 0.75 * k, -4.6 + 1.7 * ((k * 0.618) % 1)), (-0.25, -0.9, 0.55), 2.2, 0.62, "fur" if k % 3 else "fur_dark", k)], children=[shin_f])
+    # ---------- задняя лапа: бедро вперёд, голень назад к скакательному суставу, плюсна вниз ----------
+    paw_h = GP("paw_h_r", (-3.6, 4.7, 8.3), limb([(5.2, -3.6, 8.2, 0.95, 1.1), (3.4, -3.6, 7.8, 0.86, 0.95), (1.4, -3.6, 7.2, 1.05, 1.15)], "leg", 3) + sphere(-3.6, 5.0, 8.5, 1.05, "leg"), children=[GP("toe_h_r", (-3.6, 1.1, 6.9), paw_kit(-3.6, 6.5, 1.65, 1.55, "paw", "claw", seed=5))])
+    shin_h = GP("shin_h_r", (-3.6, 8.0, 4.7), limb([(8.6, -3.65, 4.7, 1.75, 1.95), (7.2, -3.65, 5.9, 1.5, 1.7), (5.9, -3.6, 7.2, 1.15, 1.35), (4.9, -3.6, 8.1, 0.95, 1.1)], "leg", 3)
+                + [b for k in range(4) for b in lock((-3.7 + 0.4 * (k % 2), 7.6 - 0.6 * k, 6.6 + 0.5 * k), (0, -0.8, 0.7), 1.6, 0.48, "fur_dark", k)], children=[paw_h])
+    st = [(16.8, -3.0, 6.5, 0.5, 0.8), (16.4, -3.1, 6.5, 1.2, 1.8), (15.4, -3.4, 6.5, 1.8, 2.6), (13.2, -3.8, 6.3, 2.35, 3.1), (10.8, -3.9, 5.6, 2.35, 2.85), (8.8, -3.75, 4.9, 1.95, 2.2), (7.6, -3.65, 4.6, 1.5, 1.7)]
+    leg_h = GP("leg_h_r", (-3.6, 12.6, 6), limb(st, "fur", 3) + [b for k in range(12) for b in lock((-5.5 + 0.35 * (k % 3), 14.6 - 0.55 * k, 4.4 + 4.2 * ((k * 0.618) % 1)), (-0.22, -0.85, 0.7), 2.1, 0.6, "fur" if k % 3 else "fur_dark", 20 + k)], children=[shin_h])
+
+    # ---------- тело ----------
+    body = loft_rz(BEAST_BODY, "torso", sub=3) + loft_rz([(-8.6, 17.6, 2.4, 1.2), (-6.2, 18.3, 3.0, 1.9), (-3.4, 18.0, 2.6, 1.6), (-0.6, 16.8, 1.6, 0.9)], "hump", sub=3)
+    body += pelt(BEAST_BODY, 34, 2.8, 0.78, "fur", 18, 120, -8.5, 8.8, seed=3) + pelt(BEAST_BODY, 16, 2.4, 0.7, "fur_dark", 0, 40, -3.5, 9.0, seed=5, out=0.5) + pelt(BEAST_BODY, 18, 2.2, 0.62, "belly", 125, 178, -9.0, 5.0, seed=7, fall=1.0, out=0.6, droop=0.9)
+    crystals = [crystal(f"cr_{k}", p, rot, L, r) for k, (p, rot, L, r) in enumerate((
+        ((0.5, 19.2, -7.4), (14, 0, -8), 6.4, 1.0), ((-1.5, 19.0, -6.2), (22, 0, 24), 4.6, 0.76), ((1.9, 18.9, -5.4), (28, 0, -30), 4.0, 0.68), ((-0.3, 19.3, -4.0), (36, 0, 5), 5.4, 0.86),
+        ((-1.5, 18.2, -2.2), (40, 0, 28), 3.2, 0.58), ((1.0, 17.7, -0.8), (42, 0, -16), 3.8, 0.64), ((-0.4, 17.2, 2.0), (48, 0, 10), 3.0, 0.54), ((0.6, 17.0, 5.0), (52, 0, -12), 2.4, 0.46),
+        ((-4.8, 16.6, -6.4), (12, 0, 52), 4.4, 0.78), ((-5.1, 15.2, -4.8), (26, 0, 70), 3.2, 0.6), ((-4.4, 17.4, -4.2), (30, 0, 40), 3.0, 0.52)))]
+    torn = [b for k, (x, y, z, r) in enumerate(((0.3, 19.2, -7.0, 1.9), (-0.4, 19.3, -4.4, 2.1), (0.4, 17.3, -0.6, 1.5), (-4.5, 16.2, -5.4, 1.4))) for b in sphere(x, y, z, r, "wound", ry=r * 0.5)]
+
+    # ---------- хвост ----------
+    def brush(z, y, n, L, w, seed):
+        return [b for k in range(n) for a in (k * 2.39996 + seed,) for b in lock((0.8 * math.sin(a), y + 0.75 * math.cos(a), z + 0.55 * (k % 4)), (0.42 * math.sin(a), 0.42 * math.cos(a) - 0.12, 1), L, w, "fur" if k % 3 else "fur_dark", seed + k, droop=0.25)]
+    tail3 = GP("tail3", (0, 15, 17.0), loft_rz([(16.6, 15, 1.35, 1.3), (19.0, 15, 1.3, 1.25), (21.4, 15, 0.7, 0.7)], "tail", sub=2) + brush(17.0, 15, 10, 3.4, 0.62, 31) + brush(19.6, 15, 8, 3.4, 0.5, 37),
+               children=[crystal("cr_t0", (0.2, 15.6, 18.6), (58, 0, -10), 2.6, 0.5), crystal("cr_t1", (-0.3, 15.3, 20.2), (72, 0, 14), 3.0, 0.42)])
+    tail2 = GP("tail2", (0, 15, 13), loft_rz([(12.4, 15, 1.2, 1.15), (15.0, 15, 1.4, 1.35), (17.4, 15, 1.35, 1.3)], "tail", sub=2) + brush(13.0, 15, 10, 3.2, 0.64, 41) + brush(15.0, 15, 8, 3.2, 0.62, 43), children=[tail3])
+    tail = GP("tail1", (0, 15, 8.8), loft_rz([(8.4, 14.8, 1.5, 1.5), (10.6, 15, 1.15, 1.1), (13.0, 15, 1.2, 1.15)], "tail", sub=2) + brush(9.6, 15, 9, 2.8, 0.58, 47), rot=(-20, 0, 0), children=[tail2])
+
+    # ---------- голова ----------
+    skull = loft_rz([(-12.0, 15.9, 2.8, 2.8), (-14.0, 16.3, 3.55, 3.3), (-16.4, 16.3, 3.6, 3.15), (-18.2, 15.8, 3.0, 2.6), (-19.4, 15.2, 2.3, 2.05)], "skull", sub=4)
+    skull += loft_rz([(-18.6, 14.95, 2.15, 1.75), (-20.4, 14.75, 1.8, 1.45), (-22.6, 14.7, 1.6, 1.22), (-24.4, 14.75, 1.35, 1.08), (-25.0, 14.75, 0.9, 0.75)], "snout", sub=4)
+    skull += loft_rz([(-18.4, 16.6, 0.95, 0.75), (-21.0, 15.85, 0.72, 0.5), (-24.0, 15.6, 0.6, 0.4)], "brow", sub=3)                      # спинка носа
+    skull += sphere(0, 15.35, -24.75, 0.92, "nose", ry=0.66) + [gbox((-0.14, 14.2, -25.5), (0.14, 15.0, -25.16), "nose")]
+    face = []
+    for s in (-1, 1):
+        face += strand([(s * 0.7, 17.35, -19.1), (s * 1.7, 18.05, -18.9), (s * 3.0, 18.1, -17.5), (s * 3.7, 17.4, -15.6)], 0.62, 0.4, "brow", step=0.5, seed=3 + s)            # надбровье
+        face += strand([(s * 1.9, 15.2, -19.2), (s * 3.0, 15.0, -17.6), (s * 3.6, 15.4, -15.4)], 0.55, 0.45, "skull", step=0.5, seed=5 + s)                               # скула
+        face += round_xy(s * 1.95, 16.4, -19.0, -18.2, 1.05, 0.78, "socket", st=0.05)
+        for k, (z, h, r) in enumerate(((-24.0, 1.25, 0.24), (-22.9, 0.5, 0.17), (-22.0, 0.72, 0.2), (-21.0, 0.48, 0.18), (-20.0, 0.62, 0.2))):                    # зубы: клык и неровный ряд за ним
+            x = s * (1.12 + 0.13 * k)
+            face += [gbox((x - r, 13.62 - h * 0.55, z - r), (x + r, 14.0, z + r), "tooth"), gbox((x - r * 0.6, 13.62 - h, z - r * 0.6), (x + r * 0.6, 13.7 - h * 0.4, z + r * 0.6), "tooth")]
+        for k, (x, y, z) in enumerate(((3.3, 15.4, -15.6), (3.4, 14.2, -15.0), (3.2, 16.6, -14.4), (3.0, 13.4, -14.0), (2.4, 12.9, -13.4))):                      # баки
+            face += lock((s * x, y, z), (s * 0.55, -0.5 - 0.1 * k, 0.8), 2.9, 0.7, "fur" if k % 2 else "fur_dark", 60 + k)
+    ear = GP("ear_r", (-2.5, 18.4, -14.0), [gbox((-3.6 + 0.14 * k, 18.2 + 0.62 * k, -14.5 + 0.06 * k), (-1.6 - 0.2 * k, 18.9 + 0.62 * k, -13.7 + 0.05 * k), "ear") for k in range(6)]
+             + [gbox((-3.25 + 0.14 * k, 18.6 + 0.62 * k, -14.62 + 0.06 * k), (-2.05 - 0.17 * k, 19.24 + 0.62 * k, -14.42 + 0.06 * k), "ear_in") for k in range(4)] + lock((-2.6, 21.6, -13.9), (-0.3, 1, 0.5), 1.4, 0.3, "fur_dark", 70, droop=0), rot=(8, 0, 16))
+    horn_a = tube([(-2.5, 18.7, -16.0), (-3.6, 20.4, -15.4), (-4.7, 22.0, -13.4), (-5.0, 22.9, -10.6), (-4.6, 22.8, -8.4)], 0.95, 0.24, "horn", step=0.34, tip="horn_tip", tip_from=0.78, rib=0.07, seed=1)
+    horn_b = tube([(-3.4, 17.4, -15.4), (-4.9, 17.6, -14.0), (-5.7, 16.6, -11.8), (-5.8, 14.8, -11.2), (-5.4, 13.6, -12.6), (-5.2, 13.6, -14.0)], 0.9, 0.24, "horn", step=0.34, tip="horn_tip", tip_from=0.8, rib=0.07, seed=2)
+    jt = [b for s in (-1, 1) for k, (z, h) in enumerate(((-23.2, 0.95), (-22.0, 0.45), (-21.1, 0.55), (-20.1, 0.4))) for b in [gbox((s * (0.98 + 0.12 * k) - 0.17, 12.9, z - 0.17), (s * (0.98 + 0.12 * k) + 0.17, 13.1 + h, z + 0.17), "tooth")]]
+    jaw = GP("jaw", (0, 13.6, -15.4), loft_rz([(-14.8, 12.9, 2.3, 1.0), (-18.0, 12.6, 2.0, 0.85), (-21.4, 12.5, 1.6, 0.72), (-23.8, 12.6, 1.15, 0.55)], "jaw", sub=3) + jt
+             + [b for k in range(4) for b in lock((0.7 * (k - 1.5), 12.1, -17.4 + 0.7 * k), (0.1 * (k - 1.5), -0.8, 0.7), 1.8, 0.45, "fur_dark", 80 + k)],
+             children=[GP("tongue", (0, 13.1, -17.4), loft_rz([(-17.0, 13.12, 0.9, 0.2), (-20.6, 13.15, 0.95, 0.2), (-23.0, 13.0, 0.7, 0.17)], "tongue", sub=3))])
+    brow_gem = crystal("cr_h", (0, 17.7, -18.4), (-24, 0, 6), 2.1, 0.5)
+    head = GP("skull", (0, 15.5, -12), skull + face + [gbox((-1.3, 13.5, -23.6), (1.3, 13.9, -17.6), "maw")],
+              children=[jaw, brow_gem, GP("horns_a", (0, 19, -15), horn_a + mirror_x(horn_a)), GP("horns_b", (0, 19, -15), horn_b + mirror_x(horn_b))] + side(ear)
+              + eye_pair((-1.95, 16.4, -19.12), 1.35, 0.95, white=False, lash=0.12, flick=False, pupil=(0.24, 0.8), glint=0.26, rot=(0, 0, 12)))
+    nk = [(-6.6, 14.6, 3.8, 3.9), (-9.6, 15.2, 3.7, 3.8), (-12.2, 15.7, 3.0, 3.0), (-13.4, 15.9, 2.7, 2.7)]
+    mane = [b for ring, (z, L, w, n) in enumerate(((-12.4, 3.6, 0.85, 13), (-10.6, 4.2, 0.95, 14), (-8.8, 4.2, 0.95, 14))) for k in range(n) for a in (2 * math.pi * (k + 0.5 * (ring % 2)) / n,)
+            for b in lock((3.0 * (1 + 0.16 * ring) * math.sin(a), 15.6 - 0.5 * ring + 3.0 * (1 + 0.16 * ring) * math.cos(a), z + 0.3 * (k % 3)), (0.62 * math.sin(a), 0.5 * math.cos(a) - 0.35, 0.85), L * (1 + 0.16 * math.sin(k * 2.3)), w, "mane" if (k + ring) % 3 else "fur_dark", 100 + 20 * ring + k, droop=0.7)]
+    beard = [b for k in range(9) for b in lock((2.6 * math.sin(k * 0.78 - 3.1), 12.0 - 0.5 * (k % 3), -11.6 + 0.75 * (k % 4)), (0.12 * (k % 3 - 1), -1, 0.32), 3.0 + 0.5 * (k % 2), 0.8, "mane" if k % 2 else "belly", 170 + k)]
+    neck = GP("neck", (0, 15, -8), loft_rz(nk, "neck", sub=3) + mane + beard, children=[GP("head", (0, 15.5, -12), children=[head])])
+    trunk = GP("body", (0, 13, 0), body + torn, children=[neck, tail] + crystals)
+    return [GP("root", (0, 0, 0), children=[trunk] + side(leg_f) + side(leg_h))]
+
+
+def shard3d(color, seed=1, glow=0.55, y0=0.0, span=6.0):
+    """Кристалл порчи (п. 4.160): у основания тёмный и мутный, к острию светлее и ярче; грани отличаются тоном, внутри — жилы."""
+    c = np.array(rgba(color)[:3], float)
+    f = _waves(seed, 1.6)
+
+    def tone(X, Y, Z):
+        return np.clip(0.55 + 0.2 * f(X * 2.2, Y * 0.5, Z * 2.2), 0.2, 1.0)
+
+    def fn(X, Y, Z, face):
+        k = tone(X, Y, Z) * {"up": 1.15, "north": 1.0, "west": 0.8, "east": 1.12, "south": 0.72, "down": 0.6}.get(face, 1.0)
+        k = np.round(k * 6) / 6
+        return np.where((k > 0.95)[..., None], c + (255 - c) * 0.45, c * np.clip(0.34 + 0.72 * k, 0, 1)[..., None])
+    return body_paint(fn, glow_fn=lambda X, Y, Z: glow * tone(X, Y, Z))
+
+
+def tainted3d(pal, vein, seed=1, tone=3.0, where=None):
+    """Шерсть, сквозь которую у кристаллов светятся трещины порчи: where(X, Y, Z) → 0…1, насколько близко рана."""
+    base = {}
+    f, g = _waves(seed + 7, 3.4), _waves(seed + 8, 3.0)
+    Pl = np.array([rgba(v)[:3] for v in pal], float)
+    fine, wide = _waves(seed, 1.35), _waves(seed + 3, 7.0)
+    c = np.array(rgba(vein)[:3], float)
+
+    def crack(X, Y, Z):
+        w = where(X, Y, Z)
+        return np.clip(1 - np.minimum(np.abs(f(X, Y, Z)), np.abs(g(X, Y, Z))) / (0.03 + 0.12 * w), 0, 1) * (w > 0.08)
+
+    def fn(X, Y, Z, face):
+        v = tone + 0.62 * fine(X * 1.25, Y * 0.9, Z * 0.24) + 0.35 * wide(X, Y, Z) - 1.3 * where(X, Y, Z)
+        v = np.clip(np.round(v * 3) / 3, 0, len(Pl) - 1.001)
+        i = v.astype(int)
+        rgb = Pl[i] * (1 - (v - i))[..., None] + Pl[i + 1] * (v - i)[..., None]
+        k = np.round(crack(X, Y, Z) * 3) / 3
+        return rgb * (1 - k[..., None]) + c * k[..., None]
+    return body_paint(fn, glow_fn=lambda X, Y, Z: 0.75 * np.round(crack(X, Y, Z) * 3) / 3)
+
+
+def beast_skin(furpal, glow, core, eye):
+    dark, pale = [mix(c, 0x000000, 0.36) for c in furpal], [mix(c, 0xFFFFFF, 0.14) for c in furpal]
+    lit = lambda X, Y, Z: 0.45 * np.clip((Y - 10) / 7, -1, 1)
+    near = lambda X, Y, Z: np.clip(1 - np.sqrt((X * 0.55) ** 2 + ((Y - 18.6) * 0.62) ** 2 + (np.maximum(np.abs(Z + 4.0) - 4.0, 0) * 0.4) ** 2) / 3.6, 0, 1)
+    side_ = lambda X, Y, Z: np.clip(1 - np.sqrt(((X + 5.0) * 0.6) ** 2 + ((Y - 16.0) * 0.5) ** 2 + ((Z + 5.2) * 0.45) ** 2) / 1.6, 0, 1)
+    return Skin({
+        "*": coatz(furpal, 1601, 2.8, shade=lit), "fur": coatz(furpal, 1602, 3.0, shade=lit), "fur_dark": coatz(dark, 1603, 3.1, shade=lit), "mane": coatz(dark, 1604, 3.6, shade=lit), "neck": coatz(dark, 1605, 2.6), "leg": coatz(dark, 1606, 3.2, shade=lit),
+        "torso": tainted3d(furpal, glow, 1607, 2.7, where=lambda X, Y, Z: np.maximum(near(X, Y, Z), side_(X, Y, Z))), "hump": tainted3d(dark, glow, 1608, 3.0, where=near), "wound": tainted3d([mix(c, 0x000000, 0.45) for c in dark], glow, 1609, 2.4, where=lambda X, Y, Z: 0.6 + 0 * X),
+        "tail": coatz(furpal, 1610, 2.6), "belly": coatz(pale, 1611, 3.2), "paw": coatz(dark, 1612, 2.6), "skull": coatz(furpal, 1613, 3.0, shade=lambda X, Y, Z: 0.35 * np.clip((Y - 15.4) / 2.5, -1, 1)), "snout": coatz(pale, 1614, 2.6), "brow": coatz(dark, 1615, 3.2), "jaw": coatz(pale, 1616, 2.2),
+        "ear": coatz(dark, 1617, 3.0), "ear_in": solid(mix(furpal[2], 0xC07088, 0.45)), "socket": solid(mix(dark[0], 0x000000, 0.45)), "maw": solid(0x2A0E16), "tongue": coat3d([0x4A1826, 0x6A2438, 0x8C3450, 0xAC4A66, 0xC8687E, 0xE08C9C], 1618, 3.0, 0.4),
+        "claw": coat3d([0x1C161A, 0x30262A, 0x4A3C3E, 0x6A5856, 0x8E7A72, 0xB4A090], 1619, 2.6, 0.5), "tooth": coat3d([0x8C7A5E, 0xAA9878, 0xC6B696, 0xDED0B2, 0xF0E6CC, 0xFAF4E2], 1620, 3.4, 0.5), "nose": solid(0x120C12),
+        "spine": shard3d(mix(glow, furpal[3], 0.18), 1621, 0.28), "spine_tip": shard3d(mix(glow, core, 0.35), 1622, 0.6), "horn": coat3d([0x2A2220, 0x40342E, 0x5A4A3E, 0x786452, 0x98826A, 0xB8A486], 1623, 2.6, 0.7, hair=(0.8, 0.8, 0.8), size=1.1), "horn_tip": coat3d([0x5A4A3E, 0x786452, 0x98826A, 0xB8A486, 0xD2C2A4, 0xE8DCC2], 1624, 3.0, 0.5),
+        **eye_skin(eye, pupil=0x0A0406, lash=mix(dark[0], 0x000000, 0.3), glow=True),
+    })
+
+
+def beast():
+    skins = {
+        "corrupted_beast": beast_skin([0x1E1626, 0x30243C, 0x463656, 0x5E4A72, 0x7A6290, 0x9A80AE, 0xB8A2CA], CORRUPT[4], CORRUPT[5], 0xE080FF),
+        "corrupted_beast_ash": beast_skin([0x151519, 0x26262C, 0x3C3C44, 0x55555F, 0x70707C, 0x90909C, 0xB2B2BC], 0xFF9A40, 0xFFE0A0, 0xFFB050),
+        "corrupted_beast_blight": beast_skin([0x170A0C, 0x2A1216, 0x421C22, 0x5C2A32, 0x783C46, 0x96545C, 0xB4747A], 0x9AE060, 0xE0FFB0, 0xB0FF70),
+    }
+    entity_model("corrupted_beast", [p.epart() for p in beast_parts()], skins, 512, 512)
+
+
+# --- Лунная рысь (п. 4.160): длинные лапы-снегоступы, высокий круп, круглая голова в бакенбардах, кисточки на ушах; по хребту
+#     пятна тлеют лунным светом ---
+
+LYNX_BODY = [(-9.4, 10.2, 1.9, 2.1), (-8.0, 10.2, 2.95, 3.05), (-5.6, 10.3, 3.45, 3.4), (-3.0, 10.6, 3.15, 3.05), (0.0, 11.0, 2.85, 2.7), (3.0, 11.3, 3.05, 2.85), (5.6, 11.5, 3.35, 3.1), (7.8, 11.3, 2.7, 2.5), (9.0, 11.1, 1.5, 1.5)]
+
+
+def fluff(c, r, n, L, w, role, seed=1, a0=0, a1=360, d=(0, 0, 0), droop=0.3, flat=0.6, k=3, ry=None):
+    """Пучок прядей вокруг точки c в плоскости xy: от окружности r наружу, d — общий снос (назад, вниз)."""
+    out, ry = [], r if ry is None else ry
+    for i in range(n):
+        a = math.radians(a0 + (a1 - a0) * (i + 0.5 * ((i * 0.618) % 1)) / max(1, n - 1 if a1 - a0 < 360 else n))
+        q = 0.85 + 0.35 * ((i * 0.7548 + seed * 0.31) % 1)
+        out += lock((c[0] + r * math.sin(a), c[1] + ry * math.cos(a), c[2] + 0.35 * ((i * 0.4142) % 1)), (math.sin(a) + d[0], math.cos(a) + d[1], d[2]), L * q, w, role, seed=seed + i, droop=droop, flat=flat, n=k)
+    return out
+
+
+def lynx_parts():
+    """Лунная рысь (п. 4.160): шерсть прядями, лапа с локтем, скакательным суставом и своей стопой (paw_*), пальцы врозь; голова —
+    круглый лоб, короткая морда с подушечками усов, бакенбарды острыми прядями вниз и наружу, уши с кисточками, челюсть с клыками
+    и языком; хвост-обрубок из двух звеньев с чёрным кончиком."""
+    paw_f = GP("paw_f_r", (-2.4, 1.6, -5.8), limb([(2.2, -2.4, -5.8, 0.95, 1.0), (1.1, -2.4, -6.0, 1.1, 1.2)], "leg", 2) + paw_kit(-2.4, -6.2, 1.55, 1.35, "paw", None, toes=4, seed=1))
+    shin_f = GP("shin_f_r", (-2.42, 5.0, -5.4), limb([(5.4, -2.45, -5.4, 1.1, 1.2), (3.8, -2.42, -5.6, 0.95, 1.02), (1.8, -2.4, -5.8, 0.94, 1.0)], "leg", 3)
+                + [b for k in range(3) for b in lock((-2.5 + 0.3 * (k - 1), 5.0 - 0.6 * k, -4.6), (0.1 * (k - 1), -0.8, 0.5), 1.0, 0.36, "fur", k, n=3)], children=[paw_f])
+    leg_f = GP("leg_f_r", (-2.5, 9.6, -5.6), limb([(13.0, -2.3, -5.5, 0.4, 0.7), (12.4, -2.45, -5.5, 1.05, 1.6), (11.0, -2.75, -5.5, 1.55, 2.1), (8.8, -2.75, -5.6, 1.5, 1.75), (6.6, -2.55, -5.45, 1.22, 1.35), (4.9, -2.45, -5.35, 1.1, 1.2)], "fur", 3)
+               + [b for k in range(9) for b in lock((-3.9 + 0.3 * (k % 3), 11.0 - 0.6 * k, -5.6 + 1.5 * ((k * 0.618) % 1)), (-0.12, -0.9, 0.5), 1.4, 0.45, "fur", 10 + k, n=3)], children=[shin_f])
+    paw_b = GP("paw_b_r", (-2.55, 4.4, 7.2), sphere(-2.55, 4.5, 7.25, 0.95, "leg") + limb([(4.8, -2.55, 7.1, 0.82, 0.92), (3.0, -2.5, 6.75, 0.78, 0.84), (1.4, -2.5, 6.2, 0.95, 1.05)], "leg", 3), children=[GP("toe_b_r", (-2.5, 1.0, 6.0), paw_kit(-2.5, 5.7, 1.5, 1.25, "paw", None, toes=4, seed=5))])
+    shin_b = GP("shin_b_r", (-2.7, 7.2, 4.0), limb([(8.0, -2.75, 4.1, 1.4, 1.6), (6.6, -2.7, 4.9, 1.2, 1.4), (5.4, -2.6, 6.2, 0.95, 1.1), (4.5, -2.55, 7.1, 0.82, 0.92)], "fur", 3)
+                + [b for k in range(4) for b in lock((-2.8 + 0.3 * (k % 2), 6.9 - 0.5 * k, 5.4 + 0.5 * k), (0, -0.8, 0.6), 1.1, 0.4, "fur", 20 + k, n=3)], children=[paw_b])
+    leg_b = GP("leg_b_r", (-2.6, 10.8, 5.6), limb([(14.4, -2.0, 5.8, 0.4, 0.8), (13.9, -2.2, 5.8, 1.1, 1.8), (12.4, -2.65, 5.7, 1.75, 2.6), (10.2, -2.9, 5.2, 1.85, 2.45), (8.2, -2.8, 4.4, 1.5, 1.8), (7.0, -2.7, 4.0, 1.2, 1.4)], "fur", 3)
+               + [b for k in range(12) for b in lock((-4.3 + 0.35 * (k % 3), 12.8 - 0.45 * k, 4.4 + 2.8 * ((k * 0.618) % 1)), (-0.12, -0.8, 0.6), 1.5, 0.48, "fur", 30 + k, n=3)], children=[shin_b])
+
+    body = loft_rz(LYNX_BODY, "fur", sub=3) + pelt(LYNX_BODY, 46, 1.7, 0.5, "fur", 8, 125, -8.2, 8.2, seed=3, out=0.16, fall=0.45, droop=0.3, sink=0.2)
+    body += pelt(LYNX_BODY, 22, 1.5, 0.48, "belly", 135, 178, -8.0, 6.0, seed=7, fall=1.0, out=0.5, droop=0.5)
+    body += [b for k in range(16) for b in lock((1.9 * math.sin(k * 0.79 - 3.1), 10.0 - 0.34 * (k % 6), -9.3 + 0.24 * (k % 5)), (0.16 * (k % 3 - 1), -1, 0.1), 1.5, 0.46, "chest", 50 + k, n=3)]              # манишка
+    tip = GP("tail_tip", (0, 11.2, 10.4), sphere(0, 11.2, 11.0, 1.05, "tail_tip") + fluff((0, 11.2, 10.6), 0.6, 9, 1.3, 0.42, "tail_tip", 3, d=(0, 0, 1.4), droop=0.1))
+    tail = GP("tail", (0, 11.2, 8.2), loft_rz([(7.6, 11.2, 1.25, 1.2), (9.2, 11.2, 1.2, 1.15), (10.8, 11.2, 1.05, 1.0)], "fur", sub=2) + fluff((0, 11.2, 8.8), 0.8, 10, 1.4, 0.42, "fur", 5, d=(0, 0, 1.5), droop=0.1), rot=(-28, 0, 0), children=[tip])
+
+    # ---------- голова ----------
+    skull = loft_rz([(-8.6, 12.4, 1.9, 1.9), (-10.0, 12.7, 2.85, 2.55), (-11.8, 12.7, 3.05, 2.65), (-13.3, 12.35, 2.7, 2.35), (-14.4, 11.95, 1.9, 1.75)], "head", sub=4)
+    skull += loft_rz([(-13.6, 11.15, 1.75, 1.2), (-14.8, 10.95, 1.5, 0.98), (-15.7, 10.95, 1.0, 0.68)], "muzzle", sub=3) + loft_rz([(-13.6, 12.5, 0.75, 0.6), (-14.8, 11.85, 0.62, 0.45), (-15.8, 11.5, 0.5, 0.36)], "bridge", sub=3)
+    skull += sphere(-0.72, 10.75, -15.25, 0.8, "muzzle", ry=0.66) + sphere(0.73, 10.76, -15.22, 0.79, "muzzle", ry=0.655)
+    skull += loft_rz([(-15.55, 11.6, 0.62, 0.36), (-16.05, 11.55, 0.42, 0.3)], "nose", sub=2) + [gbox((-0.1, 10.7, -16.12), (0.1, 11.3, -15.8), "nose")]
+    skull += [b for s in (-1, 1) for b in [gbox((s * 0.95 - 0.15, 9.55, -15.35), (s * 0.95 + 0.15, 10.4, -15.05), "fang"), gbox((s * 0.95 - 0.08, 9.2, -15.28), (s * 0.95 + 0.08, 9.7, -15.12), "fang")]]
+    for s in (-1, 1):
+        # бакенбарды: два яруса острых прядей от скулы вниз и наружу, нижние длиннее
+        for k in range(9):
+            u = k / 8
+            skull += lock((s * (2.5 - 0.15 * u), 13.0 - 3.0 * u, -12.2 + 0.7 * (k % 2)), (s * (0.8 - 0.35 * u), -0.55 - 0.6 * u, 0.42), 1.7 + 1.5 * u, 0.42, "ruff" if k % 3 else "ruff_dark", 70 + k + 10 * s, droop=0.35, n=4)
+        for k in range(6):
+            skull += lock((s * (2.7 - 0.1 * k), 12.6 - 0.5 * k, -10.6), (s * 0.7, -0.6, 0.6), 1.7 + 0.2 * k, 0.42, "ruff", 90 + k + 10 * s, droop=0.3, n=3)
+        # усы не рисуем: тонкие палочки у морды читались антеннами
+    ear = GP("ear_r", (-1.9, 14.8, -10.6), [gbox((-2.95 + 0.17 * k, 14.3 + 0.5 * k, -11.1 + 0.05 * k), (-0.85 - 0.15 * k, 14.86 + 0.5 * k, -10.35 + 0.02 * k), "ear") for k in range(6)]
+             + [gbox((-2.6 + 0.16 * k, 14.7 + 0.5 * k, -11.2 + 0.05 * k), (-1.2 - 0.14 * k, 15.22 + 0.5 * k, -11.02 + 0.05 * k), "ear_in") for k in range(4)]
+             + lock((-1.9, 16.95, -10.75), (-0.12, 1, 0.12), 0.95, 0.19, "tuft", 5, droop=0, flat=1.0, n=3) + lock((-1.5, 14.9, -11.1), (0.3, 1, -0.2), 0.9, 0.26, "ear_in", 6, droop=0, n=3), rot=(4, 0, -18))
+    jaw = GP("jaw", (0, 10.5, -12.4), loft_rz([(-12.2, 10.1, 1.6, 0.62), (-13.8, 9.9, 1.3, 0.55), (-15.2, 9.95, 0.85, 0.42)], "muzzle", sub=3) + [gbox((s * 0.68 - 0.1, 10.0, -15.35), (s * 0.68 + 0.1, 10.5, -15.12), "fang") for s in (-1, 1)] + fluff((0, 9.9, -13.6), 0.7, 5, 0.9, 0.34, "chest", 8, a0=130, a1=230, d=(0, 0, 0.5)),
+             children=[GP("tongue", (0, 10.3, -13.0), [gbox((-0.5, 10.25, -14.7), (0.5, 10.42, -12.8), "tongue"), gbox((-0.36, 10.24, -15.05), (0.36, 10.4, -14.6), "tongue")])])
+    face = GP("skull", (0, 11.8, -9.4), skull, children=side(ear) + [jaw] + eye_pair((-1.28, 12.5, -14.62), 1.25, 1.02, white=False, lash=0.12, pupil=(0.28, 0.8), glint=0.26, rot=(0, 0, 5)))
+    head = GP("head", (0, 11.8, -9.4), children=[face])
+    nk = [(-6.0, 10.9, 2.9, 2.9), (-8.0, 11.5, 2.65, 2.65), (-9.8, 12.1, 2.3, 2.3)]
+    neck = GP("neck", (0, 10.8, -6.8), loft_rz(nk, "fur", sub=3) + fluff((0, 11.2, -7.6), 2.4, 18, 1.7, 0.52, "fur", 11, d=(0, -0.15, 1.3), droop=0.3), children=[
+        head, GP("kit_collar", (0, 11.4, -8.9), children=arc_z("cl_", 0, 11.6, 3.0, 2.95, -9.25, -8.45, -180, 180, 14, 0.32, "strap") + arc_z("ce_", 0, 11.6, 3.04, 2.99, -9.0, -8.7, -180, 180, 14, 0.36, "trim") + [pendant("pendant", 0, 8.75, -9.35, 0.56, 0.3)])])
+    trunk = GP("body", (0, 10.0, 0), body, children=[neck, tail])
+    return [GP("root", (0, 0, 0), children=[trunk] + side(leg_f) + side(leg_b))]
+
+
+def moonlit(pal, spot, moon, seed, tone=3.0, thr=1.2, period=2.5, where=None, shade=None, belly=None, low=None, glow=0.5):
+    """Шерсть рыси (п. 4.160): мелкие тёмные пятна по бокам и лапам; ближе к хребту сквозь пятно тлеет лунный свет. belly — светлая
+    палитра низа, low(X, Y, Z) — где она."""
+    base = coatz(pal, seed, tone, 0.6, shade=shade, zones=((low, belly),) if low else ())
+    f = _waves(seed + 40, period)
+    c, m = np.array(rgba(spot)[:3], float), np.array(rgba(moon)[:3], float)
+
+    def k(X, Y, Z):
+        q = np.clip((f(X, Y, Z * 0.8) - thr) / 0.35, 0, 1)
+        return np.round(q * 3) / 3 * (where(X, Y, Z) if where else 1.0)
+
+    def lit(X, Y, Z):
+        return np.clip((Y - 12.2) / 1.4, 0, 1) * (Z > -8.0)
+
+    def over(X, Y, Z, rgb):
+        q = k(X, Y, Z)[..., None]
+        return rgb * (1 - 0.72 * q) + c * 0.72 * q
+    return layered(base, body_brush(over), glow_at(lambda X, Y, Z: np.clip(k(X, Y, Z) * 1.4 - 0.5, 0, 1) * lit(X, Y, Z) * glow, moon))
+
+
+def glow_at(fn, color):
+    """Слой свечения поверх готовой краски: fn(X, Y, Z) → сила 0…1."""
+    c = np.array(rgba(color)[:3], float)
+
+    def brush(face, t, g, x, y, w, h, rnd):
+        if "cube" not in _CUR or _CUR["cube"].box is None:
+            return
+        K = t.k
+        X, Y, Z = face_xyz(face, x, y, w, h, K)
+        k = np.round(np.clip(fn(X, Y, Z), 0, 1) * 4) / 4
+        if not np.any(k > 0):
+            return
+        im = np.concatenate([c * k[..., None], np.where(k > 0, 255.0, 0.0)[..., None]], axis=-1)
+        g.img.paste(Image.fromarray(np.round(im).astype(np.uint8), "RGBA"), (x * K, y * K))
+    return brush
+
+
+def lynx_skin(pal, spot, belly, eye, moon):
+    dark, soft = [mix(c, 0x000000, 0.3) for c in pal], [mix(c, 0xFFFFFF, 0.12) for c in pal]
+    lit = lambda X, Y, Z: -0.55 * np.clip((Y - 11.8) / 2.0, 0, 1) + 0.35 * np.clip((9.5 - Y) / 3.0, 0, 1)
+    f = moonlit(pal, spot, moon, 1701, 3.0, shade=lit, belly=belly, low=lambda X, Y, Z: np.clip((9.4 - Y) / 1.2, 0, 1) * (np.abs(X) < 2.4) * (Z > -9))
+    face_low = lambda X, Y, Z: np.maximum(np.clip((11.5 - Y) / 0.8, 0, 1), np.clip(1 - np.hypot((np.abs(X) - 1.25) / 1.15, (Y - 13.55) / 0.42), 0, 1) * (Z < -13.0))   # светлый низ морды и пятна над глазами
+    return Skin({
+        "*": f, "fur": f, "leg": moonlit(soft, spot, moon, 1703, 2.7, thr=1.35, period=1.9), "belly": coatz(belly, 1704, 3.2), "chest": coatz(belly, 1705, 3.6), "paw": coatz(soft, 1706, 3.4),
+        "head": moonlit(pal, spot, moon, 1707, 3.1, thr=1.45, period=1.7, where=lambda X, Y, Z: (Y > 13.4) * 1.0, belly=belly, low=face_low, glow=0.0), "muzzle": coatz(belly, 1708, 3.8), "bridge": coatz(pal, 1709, 2.7),
+        "ruff": coat3d(belly, 1710, 3.4, 0.6, hair=(0.9, 0.3, 0.9), size=1.3, shade=lambda X, Y, Z: -0.9 * np.clip((9.6 - Y) / 1.8, 0, 1)), "ruff_dark": coat3d([mix(c, spot, 0.45) for c in pal], 1711, 2.2, 0.5, hair=(0.9, 0.3, 0.9)),
+        "ear": coatz(dark, 1712, 2.8), "ear_in": coat3d([mix(c, 0xE0A8B0, 0.4) for c in belly], 1713, 3.0, 0.4), "tuft": coat3d([mix(c, 0x000000, 0.55) for c in dark], 1714, 2.4, 0.4), "tail_tip": coat3d([0x08080C, 0x101018, 0x1A1A24, 0x262632, 0x34343F, 0x44444F], 1715, 2.6, 0.5),
+        "nose": coat3d([0x3A2026, 0x54303A, 0x6E424C, 0x885660, 0xA26C76, 0xBA868E], 1716, 2.8, 0.3), "fang": coat3d([0xB8AC90, 0xCEC4A8, 0xE0D8C0, 0xEEE8D6, 0xF8F4E8, 0xFFFFFF], 1717, 3.4, 0.3), "claw": coat3d([0x2A2622, 0x443E38, 0x5E564E, 0x7A7066, 0x988C80, 0xB6AA9C], 1718, 2.8, 0.3),
+        "tongue": coat3d([0x7A3444, 0x984858, 0xB4606E, 0xCC7C86, 0xE09AA0, 0xEEB6B8], 1719, 3.0, 0.3), **tack_skin(STAG_CLOTH, 0xCFE0FF),
+        **eye_skin(eye, pupil=0x0A0806, lash=mix(spot, 0x000000, 0.45), glow=True, iris_dark=0.12, iris_light=0.25),
+    })
+
+
+def moon_lynx():
+    silver = [0x4E586A, 0x687286, 0x838DA0, 0x9FA9BA, 0xBAC3D0, 0xD3DAE4, 0xE8EDF3]
+    shadow = [0x2A2C3C, 0x3A3C50, 0x4D4F66, 0x62647E, 0x787A96, 0x9092AC, 0xA9ABC0]
+    skins = {"moon_lynx": lynx_skin(silver, 0x3A4256, [0x8E96A8, 0xA8B0BF, 0xC0C8D4, 0xD5DBE4, 0xE6EBF1, 0xF2F5F9, 0xFBFCFE], 0xD8B044, 0xBFD8FF),
+             "moon_lynx_shadow": lynx_skin(shadow, 0x0C0C14, [0x4A4E60, 0x5E6276, 0x74798D, 0x8B90A3, 0xA2A8B9, 0xBAC0CD, 0xD0D5DE], 0x9CD060, 0xA8B8FF)}
+    entity_model("moon_lynx", [p.epart() for p in lynx_parts()], skins, 512, 512)
+
+
+# --- Инеевый олень (п. 4.160): стройный, на тонких ногах с раздвоенными копытами; рога — ветви прозрачного льда с сосульками, белая
+#     грива прядями, иней по холке и крупу ---
+
+STAG_BODY = [(-11.2, 16.0, 2.2, 2.6), (-9.8, 16.0, 3.9, 4.3), (-7.4, 16.0, 4.7, 4.8), (-4.4, 16.1, 4.65, 4.55), (-0.4, 16.35, 4.15, 3.95), (3.4, 16.6, 4.3, 4.0), (6.8, 16.9, 4.55, 4.2), (9.2, 16.8, 3.9, 3.6), (10.8, 16.6, 2.5, 2.4)]
+
+
+def hoof_kit(x, z, seed=1):
+    """Раздвоенное копыто: два клина, сходятся к носку; сверху щётка шерсти, сзади шпоры."""
+    out = []
+    for s in (-1, 1):
+        for k in range(5):
+            h = 0.36 * k
+            out.append(gbox((min(x + s * 0.09, x + s * (1.02 - 0.09 * k)), 0.02 + h + 0.003 * (s + 1), z - 1.45 + 0.24 * k), (max(x + s * 0.09, x + s * (1.02 - 0.09 * k)), 0.44 + h, z + 0.82 - 0.05 * k), "hoof"))
+        out += sphere(x + s * 0.42, 1.95, z + 0.86, 0.3, "hoof")
+    return out + fluff((x, 2.3, z), 0.55, 9, 0.75, 0.26, "sock", seed, d=(0, -1.4, 0), droop=0.1)
+
+
+def ice_branch(pts, r0, r1, seed, twigs=()):
+    """Ветвь рога: сплошной лёд с узлами у развилок; twigs — отростки (точки, толщина)."""
+    out = strand(catmull(pts, 4 * (len(pts) - 1) + 1), r0, r1, "ice", step=0.42, seed=seed)
+    for k, (q, r) in enumerate(twigs):
+        out += strand(catmull(q, 4 * (len(q) - 1) + 1), r, 0.1, "ice_tip", step=0.38, seed=seed + 7 * k + 1) + sphere(*q[0], r * 1.35, "ice")
+    return out
+
+
+def stag_parts():
+    """Инеевый олень (п. 4.160): грудь глубокая, живот поджат; у задней ноги четыре сустава — бедро, голень, плюсна и копыто
+    (toe_b_*), передняя сгибается в запястье; шея с гривой, голова с челюстью, уши-листья; рога лирой, на отростках сосульки."""
+    paw_f = GP("paw_f_r", (-3.0, 2.7, -7.0), hoof_kit(-3.0, -7.1, 1))
+    shin_f = GP("shin_f_r", (-3.0, 7.0, -7.0), limb([(7.6, -3.0, -7.0, 0.95, 1.05), (6.6, -3.0, -7.02, 0.98, 1.08), (5.4, -3.0, -7.0, 0.66, 0.74), (3.6, -3.0, -6.98, 0.6, 0.68), (2.2, -3.0, -6.9, 0.74, 0.86)], "leg", 3), children=[paw_f])
+    leg_f = GP("leg_f_r", (-3.0, 13.4, -7.0), limb([(18.4, -2.6, -6.6, 0.5, 1.0), (17.6, -2.9, -6.6, 1.25, 2.0), (15.8, -3.35, -6.7, 1.75, 2.4), (13.4, -3.3, -6.9, 1.6, 1.95), (11.0, -3.1, -7.05, 1.2, 1.4), (8.8, -3.0, -7.05, 0.92, 1.05), (7.0, -3.0, -7.0, 0.9, 1.0)], "fur", 3)
+               + [b for k in range(8) for b in lock((-4.7 + 0.35 * (k % 3), 15.6 - 0.75 * k, -6.9 + 1.7 * ((k * 0.618) % 1)), (-0.1, -0.95, 0.35), 1.6, 0.44, "fur", 10 + k, n=3, droop=0.1)], children=[shin_f])
+    toe_b = GP("toe_b_r", (-3.0, 2.5, 7.7), hoof_kit(-3.0, 7.6, 5))
+    paw_b = GP("paw_b_r", (-3.0, 7.9, 8.5), sphere(-3.0, 8.0, 8.55, 0.95, "leg") + limb([(8.2, -3.0, 8.45, 0.82, 0.95), (6.4, -3.0, 8.2, 0.64, 0.74), (4.2, -3.0, 7.9, 0.6, 0.68), (2.2, -3.0, 7.75, 0.74, 0.86)], "leg", 3), children=[toe_b])
+    shin_b = GP("shin_b_r", (-3.1, 11.4, 5.6), limb([(12.4, -3.25, 5.6, 1.55, 1.9), (11.0, -3.15, 6.0, 1.3, 1.55), (9.6, -3.05, 7.2, 0.98, 1.2), (8.2, -3.0, 8.3, 0.8, 0.95)], "fur", 3)
+                + [b for k in range(4) for b in lock((-3.3 + 0.3 * (k % 2), 11.0 - 0.6 * k, 6.9 + 0.5 * k), (0, -0.8, 0.5), 1.2, 0.36, "fur", 20 + k, n=3)], children=[paw_b])
+    leg_b = GP("leg_b_r", (-3.1, 15.4, 6.6), limb([(19.6, -2.3, 7.0, 0.5, 1.0), (19.0, -2.7, 7.0, 1.3, 2.2), (17.0, -3.4, 6.9, 2.0, 3.0), (14.6, -3.5, 6.5, 1.95, 2.75), (12.6, -3.35, 5.8, 1.6, 2.1), (11.2, -3.15, 5.5, 1.3, 1.6)], "fur", 3)
+               + [b for k in range(12) for b in lock((-5.2 + 0.4 * (k % 3), 17.6 - 0.5 * k, 5.2 + 3.4 * ((k * 0.618) % 1)), (-0.1, -0.85, 0.5), 1.7, 0.48, "fur", 30 + k, n=3, droop=0.1)], children=[shin_b])
+
+    body = loft_rz(STAG_BODY, "fur", sub=3) + loft_rz([(-9.0, 19.6, 1.5, 0.8), (-6.8, 20.2, 2.0, 1.1), (-4.4, 19.9, 1.6, 0.8)], "fur", sub=3)
+    body += pelt(STAG_BODY, 26, 1.8, 0.5, "fur", 25, 120, -10.4, -5.0, seed=3, out=0.14, droop=0.2, sink=0.2) + pelt(STAG_BODY, 26, 1.8, 0.5, "fur", 25, 120, 5.2, 9.6, seed=4, out=0.14, droop=0.2, sink=0.2)
+    body += pelt(STAG_BODY, 26, 1.5, 0.46, "belly", 140, 178, -8.6, 6.4, seed=7, fall=1.0, out=0.4, droop=0.4)
+    body += pelt(STAG_BODY, 14, 2.0, 0.5, "rime", 0, 38, -10.4, -5.2, seed=9, out=0.5, droop=0.15) + pelt(STAG_BODY, 12, 1.9, 0.48, "rime", 0, 42, 5.2, 9.8, seed=11, out=0.4, droop=0.15)                       # иней на холке и крупе
+    body += loft_rz([(10.0, 16.4, 2.5, 2.3), (11.0, 16.2, 1.7, 1.7)], "belly", sub=2)                                                                                                     # белое «зеркало»
+    chest = [b for row, (y, z, n, L) in enumerate(((18.0, -11.0, 7, 2.6), (16.2, -11.4, 8, 2.8), (14.4, -11.0, 7, 2.8), (12.6, -9.8, 5, 2.4))) for k in range(n) for u in ((k - (n - 1) / 2) / max(1, (n - 1) / 2),)
+             for b in lock((u * (3.0 - 0.45 * row), y - 0.5 * u * u, z + 1.5 * u * u), (0.3 * u, -1, -0.12), L * (1.1 - 0.35 * abs(u)), 0.5, "mane" if (k + row) % 4 else "rime", 50 + 10 * row + k, droop=0.3)]
+    tail = GP("tail", (0, 18.6, 10.2), loft_rz([(9.9, 18.4, 0.9, 0.8), (11.6, 18.1, 0.8, 0.75), (12.8, 17.7, 0.5, 0.5)], "fur", sub=2) + [b for k in range(7) for b in lock((0.35 * (k % 3 - 1), 17.8, 10.8 + 0.25 * k), (0.12 * (k % 3 - 1), -0.7, 0.8), 1.6, 0.36, "belly" if k % 2 else "fur", 80 + k, n=3)], rot=(-28, 0, 0))
+
+    # ---------- голова ----------
+    skull = loft_rz([(-10.6, 25.6, 1.8, 1.9), (-12.0, 25.9, 2.45, 2.4), (-14.0, 25.8, 2.5, 2.35), (-16.0, 25.15, 2.02, 1.95), (-18.0, 24.75, 1.6, 1.5), (-19.6, 24.5, 1.42, 1.25), (-20.6, 24.4, 1.0, 0.92)], "head", sub=4)
+    skull += loft_rz([(-14.0, 27.3, 1.2, 0.55), (-17.0, 26.2, 0.85, 0.42), (-19.8, 25.4, 0.7, 0.34)], "bridge", sub=3) + sphere(0, 24.75, -20.35, 0.92, "nose", ry=0.66) + [gbox((-0.12, 23.7, -20.98), (0.12, 24.4, -20.7), "nose")]
+    for s in (-1, 1):
+        skull += strand([(s * 1.5, 27.1, -15.4), (s * 2.25, 27.15, -14.4), (s * 2.5, 26.7, -13.0)], 0.34, 0.24, "head", step=0.4, seed=3 + s)                                             # надбровье
+        skull += [b for k in range(4) for b in lock((s * 2.0, 24.6 - 0.4 * k, -12.6 + 0.5 * k), (s * 0.3, -0.7, 0.7), 1.5, 0.42, "head" if k % 2 else "mane", 90 + k, n=3)]
+    skull += fluff((0, 27.6, -13.2), 0.6, 7, 1.3, 0.38, "mane", 95, a0=-70, a1=70, d=(0, 0.2, -0.7), droop=0.2)                                                                                 # чёлка
+    jaw = GP("jaw", (0, 23.8, -13.6), loft_rz([(-13.4, 23.6, 1.35, 0.8), (-16.0, 23.3, 1.15, 0.62), (-18.6, 23.35, 0.95, 0.5), (-20.0, 23.45, 0.65, 0.36)], "jaw", sub=3) + fluff((0, 22.9, -16.4), 0.4, 5, 1.0, 0.32, "mane", 97, a0=140, a1=220, d=(0, 0, 0.4)))
+    ear = GP("ear_r", (-2.2, 26.6, -11.8), loft_rx([(-2.0, 26.6, 0.34, 0.5), (-3.4, 26.7, 0.42, 0.95), (-5.0, 26.9, 0.36, 0.95), (-6.4, 27.1, 0.24, 0.55), (-7.0, 27.2, 0.12, 0.2)], -11.7, "ear", sub=2)
+             + loft_rx([(-2.8, 26.75, 0.28, 0.5), (-4.6, 26.95, 0.3, 0.62), (-6.0, 27.1, 0.16, 0.34)], -12.3, "ear_in", sub=2), rot=(0, -14, -10))
+    trunk_ = [(-1.7, 27.4, -12.4), (-3.2, 30.2, -11.4), (-5.2, 33.2, -10.2), (-6.7, 36.4, -10.4), (-6.9, 39.6, -11.8)]
+    twigs = [([(-2.5, 28.9, -11.9), (-3.0, 30.2, -14.2), (-2.8, 32.2, -15.6)], 0.42), ([(-4.4, 32.0, -10.7), (-5.0, 33.4, -13.0), (-4.7, 35.6, -14.2)], 0.38), ([(-6.2, 35.0, -10.2), (-8.0, 36.8, -9.2), (-8.6, 39.0, -9.4)], 0.34),
+             ([(-6.8, 37.8, -10.9), (-5.7, 39.6, -10.4), (-5.4, 41.2, -10.8)], 0.3)]
+    drops = [b for k, (x, y, z, L) in enumerate(((-3.0, 29.9, -13.6, 1.3), (-5.0, 33.1, -12.4, 1.5), (-7.4, 36.0, -9.5, 1.2), (-4.4, 31.7, -10.8, 1.0))) for b in strand([(x, y, z), (x, y - L * 0.6, z), (x, y - L, z)], 0.2, 0.05, "ice_tip", step=0.3, seed=60 + k)]
+    antler = GP("antler_r", (-1.7, 27.2, -12.4), ice_branch(trunk_, 0.62, 0.16, 5, twigs) + drops + dome(-1.7, 27.0, -12.4, 0.9, 0.8, "burr"))
+    face = GP("skull", (0, 24.6, -11.6), skull, children=side(ear) + side(antler) + [jaw] + eye_pair((-2.42, 26.05, -14.7), 1.25, 1.0, axis="x", white=False, lash=0.18, flick=False, lower=True, pupil=(0.62, 0.5), glint=0.34) + [stag_bridle()])
+    head = GP("head", (0, 24.6, -11.6), children=[face])
+    nk = [(26.2, 0, -11.3, 1.5, 1.7), (25.2, 0, -11.2, 1.95, 2.1), (23.0, 0, -10.9, 2.05, 2.3), (20.4, 0, -10.5, 2.4, 2.75), (18.2, 0, -9.9, 2.75, 3.2), (15.8, 0, -9.0, 3.1, 3.4)]
+    mane = [b for row, (y, z, r, n, L) in enumerate(((24.2, -11.4, 1.9, 7, 2.2), (22.4, -11.3, 2.1, 8, 2.6), (20.4, -11.2, 2.4, 8, 2.6))) for k in range(n) for a in (math.radians(-100 + 200 * k / (n - 1)),)
+            for b in lock((r * math.sin(a), y, z - 1.55 * math.cos(a)), (0.4 * math.sin(a), -1, -0.32 * math.cos(a)), L * (0.8 + 0.35 * math.cos(a)), 0.46, "mane" if (k + row) % 4 else "rime", 120 + 10 * row + k, droop=0.25)]
+    crest = [b for k in range(8) for b in lock((0.4 * (k % 3 - 1), 25.6 - 1.05 * k, -9.6 + 0.24 * k), (0.12 * (k % 3 - 1), -0.35, 1), 1.7, 0.42, "rime" if k % 3 == 0 else "fur", 150 + k, n=3)]
+    neck = GP("neck", (0, 18.6, -8.4), limb(nk, "fur", 3) + mane + crest, rot=(14, 0, 0), children=[head, stag_collar()])
+    trunk = GP("body", (0, 15.5, 0), body + chest, children=[neck, tail, stag_saddle()])
+    return [GP("root", (0, 0, 0), children=[trunk] + side(leg_f) + side(leg_b))]
+
+
+def loft_rx(st, cz, role, sub=2):
+    """Лист вдоль x: станции (x, cy, ry, rz) по плавной кривой — ухо оленя, крылышко."""
+    out, q = [], spline(st, sub)
+    for (x0, y0, h0, d0), (x1, y1, h1, d1) in zip(q, q[1:]):
+        for i, a in enumerate((72, 45, 18)):
+            c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
+            h, d, y = (h0 + h1) / 2 * c, (d0 + d1) / 2 * s, (y0 + y1) / 2
+            out.append(gbox((min(x0, x1) - 0.03 - 0.006 * i, y - h, cz - d), (max(x0, x1) + 0.006 * i, y + h, cz + d), role))
+    return out
+
+
+def frost3d(pal, rime, seed, tone=3.0, shade=None, where=None, belly=None, low=None):
+    """Шкура оленя: шерсть вдоль тела, а сверху — налёт инея россыпью; where(X, Y, Z) — сколько инея."""
+    base = coatz(pal, seed, tone, 0.6, shade=shade, zones=((low, belly),) if low else ())
+    f, c = _waves(seed + 30, 1.1), np.array(rgba(rime)[:3], float)
+
+    def over(X, Y, Z, rgb):
+        k = (f(X, Y, Z) > 1.6 - 1.7 * where(X, Y, Z)) * 0.7
+        return rgb * (1 - k[..., None]) + c * k[..., None]
+    return layered(base, body_brush(over)) if where else base
+
+
+def ice3d(color, seed=1, glow=0.35):
+    """Лёд рогов (п. 4.160): прозрачная глубина с пузырьками и белыми трещинками, к верху светлее; светится едва-едва."""
+    f, g = _waves(seed, 2.2), _waves(seed + 1, 1.1)
+    P = np.array([rgba(v)[:3] for v in (mix(color, 0x1A3C66, 0.55), mix(color, 0x2A5A8C, 0.28), color, mix(color, 0xFFFFFF, 0.4), mix(color, 0xFFFFFF, 0.75), 0xFFFFFF)], float)
+
+    def fn(X, Y, Z, face):
+        v = 1.7 + 0.55 * f(X, Y * 0.5, Z) + 0.6 * np.clip((Y - 30) / 9, -1, 1) + 1.5 * (np.abs(g(X, Y * 0.6, Z)) < 0.14)
+        v = np.clip(np.round(v * 2) / 2, 0, len(P) - 1.001)
+        i = v.astype(int)
+        return P[i] * (1 - (v - i))[..., None] + P[i + 1] * (v - i)[..., None]
+    return body_paint(fn, glow_fn=lambda X, Y, Z: glow * np.clip(0.35 + (Y - 28) / 16, 0.2, 1))
+
+
+def stag_skin(fur_pal, mane, ice, eye):
+    dark, pale = [mix(c, 0x000000, 0.2) for c in fur_pal], [mix(c, 0xFFFFFF, 0.38) for c in fur_pal]
+    lit = lambda X, Y, Z: -0.5 * np.clip((Y - 18.0) / 2.5, 0, 1) + 0.4 * np.clip((15.0 - Y) / 3.0, 0, 1)
+    back = lambda X, Y, Z: np.clip((Y - 17.6) / 3.0, 0, 1) * 0.55 + 0.06
+    f = frost3d(fur_pal, 0xF2FAFF, 1801, 3.0, shade=lit, where=back, belly=pale, low=lambda X, Y, Z: np.clip((13.4 - Y) / 1.0, 0, 1) * (np.abs(X) < 3.0) * (Y > 11))
+    muzzle = lambda X, Y, Z: np.clip((-17.6 - Z) / 1.2, 0, 1)
+    ring = lambda X, Y, Z: np.clip(1.25 - np.hypot((Z + 14.7) / 1.15, (Y - 26.05) / 0.95), 0, 1) * (np.abs(X) > 1.5) * 1.0                           # светлое кольцо у глаза
+    return Skin({
+        "*": f, "fur": f, "mane": coat3d(mane, 1802, 3.6, 0.6, hair=(0.9, 0.24, 0.9), size=1.3), "rime": coat3d([mix(c, ice, 0.25) for c in mane[1:]] + [0xFFFFFF], 1803, 3.8, 0.5, hair=(0.9, 0.3, 0.5), size=1.2), "belly": coatz(pale, 1804, 3.6),
+        "leg": coat3d(dark, 1805, 2.6, 0.5, hair=(0.9, 0.3, 0.9), size=1.4, shade=lambda X, Y, Z: -0.5 * np.clip((5.0 - Y) / 3.0, 0, 1)), "sock": coat3d(pale, 1806, 3.4, 0.5, hair=(0.9, 0.3, 0.9)), "hoof": coat3d([0x0E0C10, 0x1A161C, 0x28232A, 0x39323A, 0x4C444C, 0x625962], 1807, 2.6, 0.5, hair=(0.6, 1.2, 0.6)),
+        "head": layered(coatz(fur_pal, 1808, 3.0, 0.5, zones=((lambda X, Y, Z: np.maximum(ring(X, Y, Z), np.clip((24.2 - Y) / 0.8, 0, 1)), pale), (muzzle, dark)))), "bridge": coatz(dark, 1809, 2.8), "jaw": coatz(pale, 1810, 3.4),
+        "nose": coat3d([0x08080E, 0x101018, 0x1A1A24, 0x282834, 0x3A3A48, 0x505060], 1811, 2.4, 0.4), "ear": coat3d(fur_pal, 1812, 2.8, 0.5, hair=(0.3, 0.9, 0.9)), "ear_in": coat3d([mix(c, 0xE8B8BC, 0.35) for c in pale], 1813, 3.2, 0.4),
+        # п. 4.105: тёмный влажный глаз оленя с морозной голубизной; светящийся бледный глаз читался слепым
+        **eye_skin(mix(eye, 0x101828, 0.62), pupil=0x06080C, lash=mix(fur_pal[0], 0x000000, 0.4)),
+        "ice": ice3d(ice, 1814, 0.3), "ice_tip": ice3d(mix(ice, 0xFFFFFF, 0.3), 1815, 0.45), "burr": coat3d(dark, 1816, 2.4, 0.5, size=0.9), **tack_skin(STAG_CLOTH, 0xBFEFFF),
+    })
+
+
+def frost_stag():
+    silver = [0x2E3C4A, 0x455868, 0x5E7484, 0x7990A2, 0x96ADBE, 0xB6CAD8, 0xD6E4EE]
+    mane = [0x8E9EB0, 0xAABAC8, 0xC4D2DE, 0xDAE4ED, 0xEBF1F7, 0xF7FAFD, 0xFFFFFF]
+    dusk = [0x302838, 0x473A4E, 0x5F5068, 0x7A6884, 0x9683A0, 0xB4A2BC, 0xD2C4D8]
+    skins = {"frost_stag": stag_skin(silver, mane, 0x8CDCFF, 0x9CE6FF), "frost_stag_dusk": stag_skin(dusk, mane, 0xC0A8FF, 0xD8C8FF)}
+    entity_model("frost_stag", [p.epart() for p in stag_parts()], skins, 512, 512)
+
+
+def stag_bridle():
+    """Уздечка (п. 4.121, под новую голову в п. 4.160): переносье, затылочный ремень, щёчные ремни с пряжкой."""
+    cheek = strand([(-2.05, 24.7, -16.6), (-2.55, 24.75, -14.6), (-2.6, 24.9, -12.4)], 0.2, 0.2, "strap", step=0.5, seed=1) + sphere(-2.62, 24.8, -13.6, 0.36, "trim")
+    return GP("kit_bridle", (0, 24.6, -11.6), cheek + mirror_x(cheek), children=arc_z("nb_", 0, 24.55, 2.2, 2.2, -17.0, -16.3, -180, 180, 12, 0.3, "strap") + arc_z("pl_", 0, 25.6, 2.66, 2.75, -12.5, -11.95, -122, 122, 9, 0.28, "strap"))
+
+
+# --- Медовик (п. 4.160): лохматый увалень с горбом, на спине и боку приросли соты, мёд стекает нитями, вокруг вьются две пчелы ---
+
+BRUIN_BODY = [(-12.6, 14.8, 4.6, 4.6), (-11.0, 15.0, 7.2, 6.9), (-8.0, 15.5, 8.8, 7.9), (-4.4, 15.9, 9.1, 8.1), (0.0, 15.5, 8.8, 7.7), (5.0, 15.3, 9.0, 7.6), (9.4, 15.3, 8.6, 7.2), (12.4, 15.0, 7.0, 5.9), (14.4, 14.6, 4.0, 3.6)]
+
+
+def honey_drip(x, y, z, L, r=0.42, seed=0):
+    """Потёк мёда: нить, книзу капля."""
+    return strand([(x, y, z), (x + 0.1, y - L * 0.55, z), (x, y - L, z)], r, r * 0.55, "honey", step=0.45, seed=seed) + sphere(x, y - L - 0.1, z, r * 1.15, "honey", ry=r * 1.4)
+
+
+def comb_slab(name, p, rot, w, h, d, seed=1, drips=()):
+    """Кусок сот: восковая плита с округлым неровным краем, сверху ячейки рядами вразбежку — тёмные пустые и полные мёда."""
+    x, y, z = p
+    out = []
+    for k in range(5):
+        q = (k - 2) / 2.35
+        ww, hh = w * math.sqrt(1 - q * q * 0.72) * (1 + 0.05 * math.sin(k * 2.1 + seed)), h * (1 - 0.1 * abs(q))
+        out.append(gbox((x - ww, y - 0.6 + 0.013 * k, z + d * q - d * 0.24), (x + ww, y + hh, z + d * q + d * 0.24), "comb"))
+    for r in range(-4, 5):
+        for c in range(-5, 6):
+            u, v = (c + 0.5 * (r % 2)) * 1.5, r * 1.32
+            if (u / (w * 0.94)) ** 2 + (v / (d * 0.98)) ** 2 > 0.92:
+                continue
+            i = (c * 7 + r * 13 + seed * 5) % 11
+            m, e = ("honey", 0.34) if i in (0, 3, 4, 8) else ("cell", 0.06) if i not in (6,) else ("cap", 0.2)
+            t = y + h * (1 - 0.1 * abs(round(v / d * 2.35)) / 2.35) + 0.004 * ((c * 3 + r) % 5)
+            out += [gbox((x + u - 0.6, t - 0.4, z + v - 0.3), (x + u + 0.6, t + e, z + v + 0.3), m), gbox((x + u - 0.38, t - 0.4, z + v - 0.55), (x + u + 0.38, t + e + 0.013, z + v + 0.55), m)]
+    for k in range(5):  # ячейки по торцам: соты читаются и сбоку
+        q = (k - 2) / 2.35
+        ww, hh = w * math.sqrt(1 - q * q * 0.72) * (1 + 0.05 * math.sin(k * 2.1 + seed)), h * (1 - 0.1 * abs(q))
+        for s_ in (-1, 1):
+            X, m = x + s_ * ww, "honey" if (k * 5 + seed + s_) % 3 == 0 else "cell"
+            for dy, half in ((0.3, 0.32), (0.55, 0.2)):
+                out.append(gbox((X - 0.3, y + hh * 0.42 - (0.78 - dy), z + d * q - half * d / 2.6 - 0.06), (X + 0.05 + 0.011 * dy if s_ > 0 else X + 0.3, y + hh * 0.42 + (0.78 - dy), z + d * q + half * d / 2.6 + 0.06), m) if s_ > 0
+                           else gbox((X - 0.05 - 0.011 * dy, y + hh * 0.42 - (0.78 - dy), z + d * q - half * d / 2.6 - 0.06), (X + 0.3, y + hh * 0.42 + (0.78 - dy), z + d * q + half * d / 2.6 + 0.06), m))
+        if k in (0, 4):
+            Z, e = z + d * q + (d * 0.24 if k else -d * 0.24), 1 if k else -1
+            for c in range(-3, 4):
+                if abs(c * 1.5) + 0.6 < ww:
+                    m = "honey" if (c * 5 + seed + k) % 3 == 0 else "cell"
+                    for a_, b_, o_ in ((0.55, 0.26, 0.05), (0.34, 0.5, 0.061)):
+                        lo, hi = sorted((Z - e * 0.3, Z + e * o_))
+                        out.append(gbox((x + c * 1.5 - a_, y + hh * 0.42 - b_, lo), (x + c * 1.5 + a_, y + hh * 0.42 + b_, hi), m))
+    return GP(name, p, out + [b for k, (dx, dy, dz, L) in enumerate(drips) for b in honey_drip(x + dx, y + dy, z + dz, L, 0.36, seed + k)], rot=rot)
+
+
+def bee(name, p, seed=0):
+    """Пчела: мохнатая грудка, полосатое брюшко, два крыла; кружит вокруг зверя (кость orbit_*)."""
+    x, y, z = p
+    b = sphere(x, y, z, 0.62, "bee", ry=0.56) + sphere(x, y, z - 0.75, 0.42, "bee_dark") + sphere(x, y - 0.06, z + 0.8, 0.6, "bee_tail", ry=0.52) + [gbox((x - 0.05, y - 0.12, z + 1.3), (x + 0.05, y + 0.0, z + 1.65), "bee_dark")]
+    wing = lambda s, n: GP(f"{name}_wing_{n}", (x + s * 0.25, y + 0.5, z), [gbox((x + min(s * 0.2, s * 1.5), y + 0.52, z - 0.3), (x + max(s * 0.2, s * 1.5), y + 0.6, z + 0.5), "bee_wing"), gbox((x + min(s * 1.4, s * 1.75), y + 0.53, z - 0.05), (x + max(s * 1.4, s * 1.75), y + 0.59, z + 0.35), "bee_wing")])
+    return GP(name, p, b, children=[wing(-1, "r"), wing(1, "l")])
+
+
+def bruin_parts():
+    """Медовик (п. 4.160): тело — плавный лофт с горбом, шерсть длинными клочьями; лапы-колонны с локтем и пяткой, пять тёмных
+    когтей; голова широкая, морда светлая, круглые уши, щёки-брыли, челюсть с клыками и языком; соты плитами, мёд, пчёлы."""
+    paw_f = GP("paw_f_r", (-6.2, 2.8, -8.0), limb([(3.2, -6.2, -8.0, 2.35, 2.35), (1.6, -6.2, -8.2, 2.6, 2.6)], "leg", 2) + paw_kit(-6.2, -8.8, 2.9, 2.1, "paw", "claw", toes=5, clen=1.5, seed=1)
+              + [b for k in range(11) for a in (2 * math.pi * k / 11,) for b in lock((-6.2 + 2.3 * math.sin(a), 3.4 - 0.3 * (k % 2), -8.1 + 2.2 * math.cos(a)), (0.35 * math.sin(a), -0.9, 0.35 * math.cos(a)), 1.9, 0.62, "leg", 30 + k, droop=0.1)])
+    shin_f = GP("shin_f_r", (-6.25, 7.4, -7.4), limb([(8.2, -6.3, -7.5, 2.7, 2.7), (6.0, -6.25, -7.8, 2.45, 2.45), (3.6, -6.2, -8.0, 2.3, 2.3)], "leg", 3)
+                + [b for k in range(9) for b in lock((-6.3 + 2.1 * math.sin(k * 0.8 - 1.2), 7.4 - 0.45 * (k % 5), -6.0 + 0.3 * (k % 3)), (0.2 * math.sin(k * 0.8 - 1.2), -0.9, 0.55), 2.2, 0.62, "fur_dark" if k % 3 else "fur", k, droop=0.4)], children=[paw_f])
+    leg_f = GP("leg_f_r", (-6.3, 14.0, -8.0), limb([(20.4, -4.6, -7.6, 0.8, 1.4), (19.4, -5.3, -7.6, 2.0, 2.9), (17.2, -6.3, -7.7, 3.2, 3.9), (14.0, -6.7, -7.9, 3.4, 3.7), (10.8, -6.45, -7.7, 3.0, 3.1), (8.2, -6.3, -7.4, 2.7, 2.7), (7.2, -6.25, -7.4, 2.4, 2.4)], "fur", 3)
+               + [b for k in range(16) for b in lock((-9.6 + 0.5 * (k % 4), 18.0 - 0.62 * k, -8.6 + 3.4 * ((k * 0.618) % 1)), (-0.2, -0.95, 0.45), 2.7, 0.72, "fur" if k % 4 else "fur_dark", 10 + k, droop=0.4)], children=[shin_f])
+    paw_b = GP("paw_b_r", (-6.4, 3.0, 9.2), sphere(-6.4, 2.7, 9.0, 2.1, "leg", ry=2.0) + loft_rz([(10.4, 1.6, 1.7, 1.4), (8.2, 1.65, 2.35, 1.6), (6.4, 1.4, 2.6, 1.4)], "leg", cx=-6.4, sub=2) + paw_kit(-6.4, 5.8, 2.75, 1.95, "paw", "claw", toes=5, clen=1.3, seed=5)
+              + [b for k in range(9) for a in (2 * math.pi * k / 9,) for b in lock((-6.4 + 2.0 * math.sin(a), 3.6 - 0.3 * (k % 2), 9.0 + 1.9 * math.cos(a)), (0.35 * math.sin(a), -0.9, 0.35 * math.cos(a)), 1.9, 0.6, "leg", 60 + k, droop=0.1)])
+    shin_b = GP("shin_b_r", (-6.45, 8.8, 6.8), limb([(9.8, -6.5, 6.9, 3.0, 3.1), (7.4, -6.45, 7.6, 2.6, 2.7), (5.0, -6.4, 8.5, 2.3, 2.35), (3.2, -6.4, 9.0, 2.1, 2.2)], "leg", 3)
+                + [b for k in range(9) for b in lock((-6.4 + 2.2 * math.sin(k * 0.8 - 1.2), 8.6 - 0.5 * (k % 5), 8.6 + 0.3 * (k % 3)), (0.2 * math.sin(k * 0.8 - 1.2), -0.9, 0.5), 2.2, 0.62, "fur_dark" if k % 3 else "fur", 40 + k, droop=0.4)], children=[paw_b])
+    leg_b = GP("leg_b_r", (-6.3, 14.2, 8.0), limb([(20.0, -4.4, 8.2, 0.8, 1.6), (19.0, -5.2, 8.2, 2.2, 3.3), (16.8, -6.5, 8.0, 3.6, 4.5), (13.6, -6.9, 7.6, 3.7, 4.2), (10.8, -6.6, 7.0, 3.2, 3.4), (8.8, -6.5, 6.8, 2.8, 2.9)], "fur", 3)
+               + [b for k in range(18) for b in lock((-10.0 + 0.55 * (k % 4), 18.0 - 0.6 * k, 6.0 + 4.2 * ((k * 0.618) % 1)), (-0.2, -0.95, 0.5), 2.8, 0.74, "fur" if k % 4 else "fur_dark", 50 + k, droop=0.4)], children=[shin_b])
+
+    body = loft_rz(BRUIN_BODY, "fur", sub=3) + loft_rz([(-11.0, 21.2, 3.0, 1.4), (-8.6, 22.4, 4.8, 2.4), (-5.6, 22.8, 5.0, 2.5), (-2.6, 22.0, 4.2, 1.9), (0.4, 21.0, 2.4, 1.2)], "fur_dark", sub=3)                  # горб
+    body += pelt(BRUIN_BODY, 70, 3.2, 0.86, "fur", 25, 128, -11.0, 12.6, seed=3, out=0.24, fall=0.7, droop=0.6, sink=0.25) + pelt(BRUIN_BODY, 26, 3.0, 0.8, "fur_dark", 0, 34, 0.0, 13.0, seed=5, out=0.35, droop=0.4, sink=0.25)
+    body += pelt(BRUIN_BODY, 44, 2.8, 0.78, "belly", 132, 178, -10.6, 9.4, seed=7, fall=1.0, out=0.5, droop=0.9, sink=0.2)
+    body += [b for k in range(26) for a in (math.radians(-75 + 150 * ((k * 0.618) % 1)),) for b in lock((4.6 * math.sin(a), 22.4 + 2.2 * math.cos(a), -10.0 + 0.38 * k), (0.5 * math.sin(a), 0.45, 0.9), 2.8, 0.76, "fur_dark", 80 + k, droop=0.5)]   # холка дыбом
+    tail = GP("tail", (0, 16.8, 13.6), sphere(0, 16.6, 14.8, 1.5, "fur_dark") + fluff((0, 16.6, 14.4), 0.9, 11, 1.8, 0.58, "fur_dark", 9, d=(0, -0.2, 1.1), droop=0.4))
+    combs = [comb_slab("comb_0", (-1.0, 24.4, -6.4), (-10, 14, 6), 4.0, 2.0, 3.4, 1, ((-3.4, 0.9, -1.0, 2.6), (-1.2, 0.8, -2.9, 2.2), (2.2, 0.8, -2.8, 3.2))), comb_slab("comb_1", (2.4, 23.8, -3.4), (14, -20, -16), 2.7, 1.7, 2.4, 4, ((2.3, 0.6, 0.4, 2.4),)),
+             comb_slab("comb_2", (0.6, 22.4, 3.0), (6, 30, 4), 3.4, 1.7, 2.7, 7, ((-2.9, 0.6, 0.8, 2.2), (3.0, 0.6, -0.4, 2.9))), comb_slab("comb_3", (-1.9, 22.4, 6.6), (18, -12, 14), 2.0, 1.4, 1.8, 11), comb_slab("comb_4", (-8.6, 18.0, 4.0), (0, 0, 74), 2.6, 1.5, 2.9, 13)]
+    body += honey_drip(-9.8, 16.2, 3.0, 2.8, 0.4, 21) + honey_drip(-9.7, 16.0, 5.2, 1.9, 0.36, 22)
+
+    # ---------- голова ----------
+    skull = loft_rz([(-13.6, 17.4, 4.4, 4.2), (-15.6, 17.8, 5.2, 4.7), (-18.4, 17.9, 5.35, 4.6), (-20.6, 17.4, 4.6, 4.0), (-22.0, 16.8, 3.5, 3.1)], "head", sub=4)
+    skull += loft_rz([(-20.8, 15.9, 3.1, 2.3), (-23.0, 15.7, 2.75, 2.0), (-25.0, 15.7, 2.3, 1.75), (-26.2, 15.75, 1.55, 1.25)], "muzzle", sub=4) + loft_rz([(-21.4, 18.2, 1.9, 1.0), (-23.4, 17.2, 1.45, 0.75), (-25.6, 16.7, 1.2, 0.6)], "bridge", sub=3)
+    skull += loft_rz([(-25.5, 16.85, 1.35, 0.85), (-26.6, 16.75, 1.05, 0.72)], "nose", sub=3) + [gbox((-0.16, 14.8, -26.62), (0.16, 16.2, -26.1), "nose")]
+    skull += [gbox((-1.9, 13.75, -25.3), (1.9, 14.3, -20.8), "maw")]
+    for s in (-1, 1):
+        skull += [gbox((s * 1.4 - 0.3, 13.2, -25.4), (s * 1.4 + 0.3, 14.2, -24.8), "tooth"), gbox((s * 1.4 - 0.17, 12.6, -25.28), (s * 1.4 + 0.17, 13.4, -24.92), "tooth")] + [gbox((s * 1.65 - 0.2, 13.4, z - 0.2), (s * 1.65 + 0.2, 14.1, z + 0.2), "tooth") for z in (-24.1, -23.3, -22.5)]
+        skull += strand([(s * 1.3, 20.2, -21.6), (s * 2.6, 20.5, -21.3), (s * 4.0, 19.9, -20.4)], 0.66, 0.46, "brow", step=0.5, seed=3 + s)
+        for k in range(13):                                                                                                                                                      # щёки-брыли
+            u = k / 12
+            skull += lock((s * (4.7 - 0.9 * u), 17.6 - 3.6 * u, -19.4 + 1.6 * ((k * 0.618) % 1)), (s * (0.6 - 0.3 * u), -0.8, 0.5), 2.4 + 0.5 * u, 0.72, "ruff" if k % 3 else "fur", 120 + k + 20 * s, droop=0.5)
+    skull += [b for k in range(12) for a in (math.radians(-60 + 120 * ((k * 0.618) % 1)),) for b in lock((3.6 * math.sin(a), 17.8 + 4.2 * math.cos(a), -20.4 + 0.42 * k), (0.4 * math.sin(a), 0.6, 0.8), 1.8, 0.62, "head" if k % 3 else "fur_dark", 160 + k, droop=0.3)]
+    ear = GP("ear_r", (-3.9, 21.2, -16.2), sphere(-4.5, 22.2, -16.2, 1.75, "ear") + round_xy(-4.55, 22.2, -18.0, -17.4, 1.0, 0.95, "ear_in", st=0.04) + fluff((-4.5, 22.2, -16.4), 1.35, 9, 0.9, 0.4, "ear", 7, a0=-110, a1=70, d=(0, 0, 0.3), droop=0.05))
+    jt = [gbox((s * 1.1 - 0.24, 13.3, -24.9), (s * 1.1 + 0.24, 14.3, -24.4), "tooth") for s in (-1, 1)]
+    jaw = GP("jaw", (0, 14.2, -18.4), loft_rz([(-17.8, 13.4, 2.9, 1.3), (-20.6, 13.0, 2.5, 1.1), (-23.4, 12.95, 2.1, 0.9), (-25.4, 13.1, 1.4, 0.65)], "jaw", sub=3) + jt + fluff((0, 12.7, -21.4), 1.2, 7, 1.7, 0.56, "ruff", 190, a0=120, a1=240, d=(0, 0, 0.4), droop=0.4)
+             + honey_drip(0.9, 12.6, -24.4, 1.3, 0.24, 31), children=[GP("tongue", (0, 13.7, -19.4), loft_rz([(-19.0, 13.85, 1.3, 0.28), (-22.6, 13.9, 1.35, 0.28), (-24.7, 13.75, 0.95, 0.22)], "tongue", sub=3))])
+    face = GP("skull", (0, 17, -14.6), skull, children=side(ear) + [jaw] + eye_pair((-2.35, 18.85, -21.95), 1.15, 1.05, white=False, lash=0.16, flick=False, pupil=(0.5, 0.62), glint=0.34))
+    head = GP("head", (0, 17, -14.6), children=[face])
+    nk = [(-9.0, 16.6, 6.6, 6.0), (-11.6, 17.0, 6.0, 5.5), (-14.4, 17.3, 5.0, 4.7)]
+    ruff = [b for ring, (z, r, L) in enumerate(((-13.4, 4.6, 2.9), (-11.4, 5.4, 3.1))) for k in range(18) for a in (2 * math.pi * (k + 0.5 * ring) / 18,)
+            for b in lock((r * math.sin(a), 17.0 + r * 0.92 * math.cos(a), z + 0.4 * (k % 3)), (0.42 * math.sin(a), 0.35 * math.cos(a) - 0.4, 0.9), L * (1 + 0.15 * math.sin(k * 2.3)), 0.8, "fur" if (k + ring) % 4 else "fur_dark", 200 + 20 * ring + k, droop=0.6)]
+    neck = GP("neck", (0, 16.6, -10.0), loft_rz(nk, "fur", sub=3) + ruff, children=[head])
+    trunk = GP("body", (0, 13.0, 4.0), body, children=[neck, tail] + combs)
+    bees = [GP(f"orbit_{k}", (0, y, z), children=[bee(f"bee_{k}", (x, y, z), k)], floating=True) for k, (x, y, z) in enumerate(((-9.5, 27.0, -4.0), (8.0, 29.0, 3.0)))]
+    return [GP("root", (0, 0, 0), children=[trunk] + side(leg_f) + side(leg_b) + bees)]
+
+
+def honey3d(seed=1):
+    """Мёд: янтарная глубина, к краю капли светлее; светится слабо."""
+    f = _waves(seed, 1.8)
+    P = np.array([rgba(v)[:3] for v in (0x8A4A08, 0xB86C10, 0xDC9220, 0xF2B43A, 0xFFD870)], float)
+
+    def fn(X, Y, Z, face):
+        v = np.clip(np.round((2.1 + 0.8 * f(X * 1.3, Y * 0.5, Z * 1.3)) * 2) / 2, 0, 3.999)
+        i = v.astype(int)
+        return P[i] * (1 - (v - i))[..., None] + P[i + 1] * (v - i)[..., None]
+    return body_paint(fn, glow_fn=lambda X, Y, Z: 0.22 + 0 * X)
+
+
+def bruin_skin(pal, belly, muzzle):
+    dark, light = [mix(c, 0x000000, 0.3) for c in pal], [mix(c, 0xFFF0D0, 0.14) for c in pal]
+    lit = lambda X, Y, Z: 0.45 * np.clip((Y - 13) / 8, -1, 1)
+    hairy = lambda p, seed, tone, amp=0.7: coat3d(p, seed, tone, amp, hair=(0.9, 0.42, 0.3), size=1.6, shade=lit, big=0.45)
+    B = [0x3A2408, 0x6A4410, 0xA87018, 0xD89A28, 0xF2BE44, 0xFFE088]
+    return Skin({
+        "*": hairy(pal, 1901, 2.8), "fur": hairy(pal, 1902, 3.0), "fur_dark": hairy(dark, 1903, 3.2), "ruff": hairy(light, 1904, 3.3), "belly": hairy(belly, 1905, 3.0), "head": coat3d(pal, 1906, 3.2, 0.55, hair=(0.9, 0.5, 0.35), size=1.4, zones=((lambda X, Y, Z: np.clip((15.2 - Y) / 1.4, 0, 1), light),)),
+        "leg": coat3d(dark, 1907, 2.9, 0.6, hair=(0.9, 0.35, 0.9), size=1.5), "paw": coat3d(dark, 1908, 2.3, 0.5, size=1.2), "muzzle": coat3d(muzzle, 1909, 3.3, 0.45, hair=(0.9, 0.5, 0.3), size=1.2), "bridge": coat3d([mix(a, b, 0.5) for a, b in zip(muzzle, pal)], 1910, 2.8, 0.45), "jaw": coat3d(muzzle, 1911, 2.6, 0.45), "brow": coat3d(dark, 1912, 3.0, 0.5),
+        "nose": coat3d([0x0A0604, 0x140C08, 0x20140E, 0x2E1E16, 0x423026, 0x5A443A], 1913, 2.2, 0.4), "ear": hairy(dark, 1914, 3.0), "ear_in": coat3d([mix(a, b, 0.55) for a, b in zip(muzzle, dark)], 1915, 2.2, 0.4), "claw": coat3d([0x120E0A, 0x221A14, 0x362C22, 0x4E4234, 0x6A5C4A, 0x8A7A64], 1916, 2.8, 0.5, hair=(1, 1, 0.4)),
+        "tooth": coat3d([0x9A8A6A, 0xB8A884, 0xD0C4A0, 0xE4DABC, 0xF2ECD6, 0xFBF8EC], 1917, 3.4, 0.4), "maw": solid(0x2C0E10), "tongue": coat3d([0x5E2430, 0x7C3442, 0x9C4A58, 0xB86472, 0xCE828C, 0xE2A2A8], 1918, 3.0, 0.4),
+        "comb": coat3d([0x8A4E10, 0xA86A18, 0xC48424, 0xDA9C34, 0xEAB450, 0xF6CE78], 1919, 2.5, 0.7, size=1.0), "cell": coat3d([0x3A1C04, 0x52290A, 0x6C3A10, 0x844C18, 0x9A5E22, 0xB07230], 1923, 1.6, 0.6, size=0.8), "cap": coat3d([0xC89038, 0xD8A448, 0xE6BA60, 0xF0CC7C, 0xF8DE9C, 0xFFF0C4], 1924, 3.0, 0.4), "honey": honey3d(1920), **eye_skin(0x5A3414, pupil=0x0A0604, lash=dark[0], iris_light=0.16),
+        "bee": coat3d(B, 1921, 3.4, 0.7, size=0.8), "bee_dark": solid(0x1C1208), "bee_tail": body_paint(lambda X, Y, Z, face: np.where((np.mod(Z * 1.15, 1.0) < 0.45)[..., None], np.array(rgba(0x22160A)[:3], float), np.array(rgba(0xE8AC34)[:3], float))), "bee_wing": coat3d([0xA8BCC8, 0xBCCED8, 0xD0DEE6, 0xE2ECF2, 0xF2F8FB], 1922, 2.6, 0.5),
+    })
+
+
+def honey_bruin():
+    amber = [0x2E1A08, 0x4C2C0E, 0x6E4418, 0x926024, 0xB47E34, 0xD29E4C, 0xEABF74]
+    pale = [0x4E3A20, 0x705632, 0x94764A, 0xB69766, 0xD2B684, 0xE8D2A6, 0xF6E8C8]
+    dark = [0x160C06, 0x26160C, 0x3A2414, 0x52341E, 0x6C482A, 0x88603A, 0xA67C50]
+    skins = {"honey_bruin": bruin_skin(amber, [mix(c, 0xFFE0A0, 0.3) for c in amber], [0x6A4A26, 0x94703E, 0xBC9658, 0xD8B676, 0xEED296, 0xFAE8BC]),
+             "honey_bruin_dark": bruin_skin(dark, [mix(c, 0xC08040, 0.25) for c in dark], [0x4A3220, 0x6A4A2E, 0x8C6640, 0xAA8254, 0xC49E6C, 0xDAB888]),
+             "honey_bruin_pale": bruin_skin(pale, [mix(c, 0xFFFFFF, 0.2) for c in pale], [0x7A6040, 0xA08460, 0xC0A47E, 0xD8C09C, 0xECD8B8, 0xFAEED6])}
+    entity_model("honey_bruin", [p.epart() for p in bruin_parts()], skins, 512, 512)
+
+
+# ---------- конец п. 4.160
+
+
 
 # --- Хранитель рощи: ходячее дерево — ноги-корни, ветви-руки с пальцами-сучьями, лицо с дуплами-глазами, крона ---
 
@@ -10827,90 +11336,6 @@ HONEY_FUR = [0x3A230C, 0x5C3812, 0x80521C, 0xA46E28, 0xC89038, 0xE6B45A]
 HONEY_COMB = [0x5A3204, 0x8A520A, 0xB87612, 0xDA9A20, 0xF2BE3C, 0xFFE08A]
 
 
-def bruin_parts():
-    """Медовик (п. 4.102, проработан в п. 4.103): тело — горб над лопатками, широкая грудь, круп; лохматая бахрома
-    по низу и на локтях; лапы — толстые колонны «в штанах», широкая ступня с подушками и янтарными когтями;
-    голова — широкий лоб с тёмными надбровьями, щёки-брыли, сужающаяся морда, круглые уши; на спине — соты
-    комьями и потёки мёда."""
-    def paw(x, z, w=2.9):
-        return (dome(x, 0.05, z - 0.05 * w, w, 1.95, "paw", rz=w * 0.95)                                  # п. 4.104: куполом
-                + ball(x - 1.5, 1.0, z - w + 0.1, 0.95, "paw") + ball(x, 1.05, z - w - 0.1, 1.0, "paw") + ball(x + 1.5, 1.0, z - w + 0.1, 0.95, "paw")
-                + claws(x, 0.05, z - w - 0.6, 3, w, dz=0, spread=1.5, length=1.1))
-    shin_f = GP("shin_f_r", (-6.2, 6.5, -8), loft_y([(7.4, -6.2, -8.0, 2.55, 2.45), (4.2, -6.2, -8.05, 2.35, 2.25), (1.8, -6.2, -8.1, 2.45, 2.35)], "fur", k=0.08)
-                + paw(-6.2, -8.0))
-    leg_f = GP("leg_f_r", (-6.2, 13.5, -8), loft_y([(16.0, -6.4, -7.8, 3.3, 3.4), (12.6, -6.3, -8.0, 3.0, 3.0), (9.4, -6.2, -8.0, 2.75, 2.7),
-                                                  (6.8, -6.2, -8.0, 2.6, 2.5)], "fur", k=0.12)
-               + ball(-6.2, 13.8, -8.0, 3.2, "fur") + [gbox((-7.6, 8.6, -6.2), (-4.8, 11.4, -4.8), "fur_dark")], children=[shin_f])  # бахрома на локте
-    shin_b = GP("shin_b_r", (-6.4, 6.8, 8.6), loft_y([(7.6, -6.4, 8.6, 2.55, 2.45), (4.4, -6.4, 8.5, 2.35, 2.25), (1.8, -6.4, 8.4, 2.45, 2.4)], "fur", k=0.08)
-                + paw(-6.4, 8.4, 3.0))
-    leg_b = GP("leg_b_r", (-6.4, 14.0, 8.0), loft_y([(17.4, -6.6, 7.6, 3.7, 4.2), (13.4, -6.5, 8.0, 3.3, 3.6), (10.0, -6.4, 8.4, 2.8, 2.8),
-                                                   (7.2, -6.4, 8.6, 2.55, 2.5)], "fur", k=0.14)
-               + ball(-6.4, 14.2, 8.2, 3.6, "fur"), children=[shin_b])
-    # п. 4.105: глаз был утоплен в голове за мордой и надбровьем — спереди его не было видно совсем; теперь маленькие
-    # тёмные медвежьи глаза с бликом над мордой (набор лица, моргают)
-    eye = []
-    ear = sphere(-4.6, 21.9, -16.4, 1.7, "ear", ry=1.55) + round_xy(-4.6, 22.1, -18.15, -17.6, 0.85, 0.8, "ear_in", st=0.03)
-    head_boxes = (loft_z([(-14.0, 17.6, 4.6, 4.2), (-17.0, 17.9, 5.4, 4.6), (-20.0, 17.5, 5.0, 4.3), (-21.8, 16.9, 4.1, 3.7)], "fur", k=0.12, fine=True)
-                  + round_xy(0, 21.0, -20.2, -15.2, 4.0, 1.1, "fur_dark", st=0.06)
-                  + ball(-4.0, 15.4, -18.6, 2.5, "ruff") + ball(4.0, 15.4, -18.6, 2.5, "ruff")
-                  + loft_z([(-20.6, 15.8, 3.1, 2.5), (-23.8, 15.6, 2.8, 2.2), (-25.8, 15.6, 2.3, 1.9)], "muzzle", k=0.08)
-                  + sphere(0, 16.7, -25.5, 1.25, "nose", ry=0.95) + [gbox((-0.18, 15.2, -26.0), (0.18, 16.0, -25.6), "nose")]
-                  # п. 4.114: сплошная полоса мёда в пасти на рёве светилась по углам морды парой «глаз» — теперь тёмное
-                  # нёбо, клыки и одна нить мёда сбоку
-                  + [gbox((-1.83, 13.77, -25.1), (1.83, 14.43, -21.0), "maw")]
-                  + [gbox((sx * 1.45 - 0.27, 13.05, -25.33), (sx * 1.45 + 0.27, 14.2, -24.79), "claw") for sx in (-1, 1)]
-                  + [gbox((0.37, 13.33, -24.57), (0.73, 14.1, -24.21), "honey")]
-                  + eye + mirror_x(eye) + ear + mirror_x(ear))
-    jaw = GP("jaw", (0, 14.2, -17), round_xy(0, 13.4, -24.6, -17.0, 2.6, 1.0, "muzzle", st=0.06)
-             + [gbox((-0.14, 11.9, -23.72), (0.14, 12.5, -23.44), "honey")] + ball(0, 11.62, -23.58, 0.36, "honey"))
-    head = GP("head", (0, 17, -15), head_boxes, children=[jaw] + eye_pair((-2.3, 19.15, -22.02), 1.0, 0.96, white=False, lash=0.16,
-                                                                            flick=False, pupil=(0.46, 0.6), glint=0.32))
-    neck = GP("neck", (0, 17, -10.5), loft_z([(-9.4, 17.0, 6.3, 5.7), (-12.8, 17.2, 5.7, 5.3), (-16.0, 17.2, 5.0, 4.7)], "fur", k=0.12, fine=True)
-              + round_xy(0, 12.6, -15.0, -10.0, 3.6, 1.2, "ruff", st=0.06), children=[head])
-    # соты комьями по спине, с потёками мёда
-    combs = (round4((-4.2, 23.6, -8.6), (3.6, 25.4, -2.0), "comb", st=0.08) + ball(-3.4, 24.0, -3.0, 1.6, "comb")
-             + round4((-2.6, 22.8, 1.0), (3.2, 24.4, 5.2), "comb", st=0.06) + ball(2.2, 23.6, 6.0, 1.3, "comb")
-             + round4((-9.4, 15.0, 5.0), (-7.8, 19.4, 9.6), "comb", st=0.06)
-             + [gbox((-0.4, 21.6, -8.9), (0.4, 23.8, -8.4), "honey"), gbox((-0.25, 20.4, -8.85), (0.25, 21.8, -8.45), "honey"),
-                gbox((-9.7, 13.6, 6.6), (-9.2, 15.2, 7.2), "honey"), gbox((3.0, 21.2, 4.0), (3.5, 23.0, 4.5), "honey")])
-    # п. 4.114: пять длинных брусков бахромы на вставшем медведе читались решёткой — теперь круглое светлое брюхо
-    # и клочья шерсти вразбежку по его краям
-    tufts = [(-6.1, 8.5, -5.6, 1.5), (-6.6, 8.3, -1.9, 1.7), (-6.3, 8.4, 2.3, 1.45), (-5.6, 8.6, 5.7, 1.6)]
-    fringe = (loft_z([(-8.6, 9.1, 4.9, 1.5), (-5.0, 8.7, 6.1, 1.9), (0.0, 8.45, 6.5, 2.0), (4.6, 8.65, 6.0, 1.85), (8.4, 9.2, 4.7, 1.4)],
-                     "belly", k=0.13, sub=2, fine=True)
-              + [b for i, (x, y, z, r) in enumerate(tufts) for b in ball(x, y, z, r, "fur") + ball(-x + 0.17, y + 0.13, z + 0.9 - 0.31 * i, r * 0.96, "fur")])
-    body_boxes = (loft_z([(-11.6, 14.6, 7.0, 6.6), (-9.0, 15.4, 8.8, 7.8), (-5.0, 16.0, 9.2, 8.3), (0.0, 15.5, 8.8, 7.7),
-                          (5.0, 15.3, 9.0, 7.5), (9.4, 15.3, 8.7, 7.1), (12.6, 15.1, 7.5, 6.3), (14.0, 14.9, 5.6, 5.0)], "fur", k=0.2, sub=2, fine=True)
-                  + round_xy(0, 22.0, -10.4, -1.0, 6.2, 1.9, "fur_dark", st=0.12)                      # горб
-                  + fringe
-                  + ball(0, 17.6, 14.4, 1.7, "fur_dark") + combs)
-    body = GP("body", (0, 12.5, 8), body_boxes, children=[neck] + side(leg_f))
-    return [GP("root", (0, 0, 0), children=[body] + side(leg_b))]
-
-
-def bruin_skin(fur_pal, belly, muzzle):
-    f = layered(fur(fur_pal, edge=False), shade3d(lambda X, Y, Z: 1.0 + 0.1 * np.clip((Y - 9.0) / 12.0, 0, 1) - 0.18 * np.clip((7.0 - Y) / 6.0, 0, 1)))
-    dark = [mix(c, 0x000000, 0.28) for c in fur_pal]
-    return Skin({
-        "*": f, "fur": f, "fur_dark": fur(dark), "ruff": fur([mix(c, 0xFFFFFF, 0.08) for c in fur_pal]),
-        "belly": surface(belly, 2, 3), "muzzle": surface(muzzle, 2, 3), "paw": surface(dark, 1, 3),
-        "claw": surface(HORN, 2, 4), "nose": surface([0x0A0604, 0x140C08, 0x20140C, 0x2C1C12, 0x3A2618, 0x4A3220], 2, 4),
-        "eye": beast_eye(0x2A1608, 0xFFF4D8), "ear": fur(dark), "ear_in": surface(muzzle, 1, 2),
-        "maw": surface([0x1E0A0A, 0x301212, 0x461C1A, 0x5E2824, 0x763630, 0x8C463C], 1, 2),
-        **eye_skin(0x5A3414, pupil=0x0A0604, lash=dark[0], iris_light=0.16),
-        "comb": comb_brush(HONEY_COMB), "honey": glow_fill(0xF0A41C, 0xFFD060),
-    })
-
-
-def honey_bruin():
-    pale = [0x5A4426, 0x80663C, 0xA48A58, 0xC4AA76, 0xDECA98, 0xF2E4BE]
-    dark = [0x1E120A, 0x301C10, 0x462A18, 0x5E3C22, 0x7A522E, 0x986A3E]
-    skins = {"honey_bruin": bruin_skin(HONEY_FUR, [mix(c, 0xFFE0A0, 0.3) for c in HONEY_FUR], [0x6A4A26, 0x94703E, 0xBC9658, 0xD8B676, 0xEED296, 0xFAE8BC]),
-             "honey_bruin_dark": bruin_skin(dark, [mix(c, 0xC08040, 0.25) for c in dark], [0x4A3220, 0x6A4A2E, 0x8C6640, 0xAA8254, 0xC49E6C, 0xDAB888]),
-             "honey_bruin_pale": bruin_skin(pale, [mix(c, 0xFFFFFF, 0.2) for c in pale], [0x7A6040, 0xA08460, 0xC0A47E, 0xD8C09C, 0xECD8B8, 0xFAEED6])}
-    entity_model("honey_bruin", [p.epart() for p in bruin_parts()], skins, 256, 256)
-
-
 # --- Солнечный скарабей: грудной щит-купол, надкрылья половинками (раскрываются), под ними сложенные крылья, голова
 #     с лопатой и изогнутым рогом, усики с булавой, шесть ног; перед мордой — светящийся солнечный шар (катится) ---
 
@@ -11001,15 +11426,6 @@ def stag_saddle():
               children=blanket + cantle + [c for f in flap for c in (f, mirror_gp(f, f.name.replace("_r", "_l")))] + side(stirrup))
 
 
-def stag_bridle():
-    """Уздечка: переносье, затылочный ремень, щёчные ремни с пряжкой."""
-    cheek = [gbox((-3.02, 24.3, -16.5), (-2.72, 24.74, -10.4), "strap")] + ball(-2.98, 24.52, -13.4, 0.4, "trim")
-    # ремни — дугами, а не срезом: плоский диск за ушами читался шапкой
-    return GP("kit_bridle", (0, 24.6, -11.6), cheek + mirror_x(cheek),
-              children=arc_z("nb_", 0, 24.72, 2.32, 2.2, -17.0, -16.3, -180, 180, 12, 0.3, "strap")
-              + arc_z("pl_", 0, 25.55, 2.72, 2.84, -10.95, -10.4, -128, 128, 9, 0.28, "strap"))
-
-
 def stag_collar():
     return GP("kit_collar", (0, 18.6, -10.6), loft_y([(18.95, 0, -10.72, 2.82, 3.5), (18.05, 0, -10.6, 2.92, 3.56)], "strap", k=0.03)
               + loft_y([(18.75, 0, -10.7, 2.92, 3.6), (18.25, 0, -10.62, 2.98, 3.62)], "trim", k=0.02), children=[pendant("pendant", 0, 18.1, -14.5, 0.72, 0.36)])
@@ -11030,191 +11446,12 @@ def ray_harness():
     return GP("kit_harness", (0, 6, 0), straps + cloth + hem + seat + bedroll, children=grip)
 
 
-def stag_parts():
-    """Инеевый олень (п. 4.102, проработан в п. 4.103): тело — глубокая грудь, поджарый живот, круп; лопатки и бёдра
-    буграми, белое «зеркало» на крупе; на груди и горле — инеевая грива прядями вниз; ноги стройные — плечо, колено,
-    тонкая пясть, раздвоенное копыто; голова — лоб, сужающаяся морда, тёмный нос, глаза в тёмной обводке, уши-листья
-    со светлой серединой; рога — ветви изо льда (лирой, п. 4.102)."""
-    def hoof(x, z):
-        return (round4((x - 1.0, 0.0, z - 1.25), (x - 0.08, 1.25, z + 0.8), "hoof", st=0.05)
-                + round4((x + 0.08, 0.0, z - 1.25), (x + 1.0, 1.25, z + 0.8), "hoof", st=0.05)
-                + round4((x - 0.95, 1.2, z - 0.95), (x + 0.95, 1.8, z + 0.75), "leg", st=0.03)
-                + [gbox((x - 0.3, 1.6, z + 0.6), (x + 0.3, 2.1, z + 1.0), "hoof")])          # шпора
-    shin_f = GP("shin_f_r", (-3.0, 6.4, -7.0), loft_y([(6.9, -3.0, -7.0, 0.75, 0.8), (4.0, -3.0, -7.05, 0.62, 0.66), (1.7, -3.0, -7.1, 0.66, 0.7)], "leg")
-                + ball(-3.0, 6.6, -7.0, 0.85, "leg") + hoof(-3.0, -7.0))
-    leg_f = GP("leg_f_r", (-3.0, 12.6, -7.0), loft_y([(14.6, -3.15, -6.8, 1.85, 2.1), (11.4, -3.1, -7.0, 1.45, 1.6), (8.8, -3.05, -7.1, 1.05, 1.15),
-                                                    (6.6, -3.0, -7.05, 0.85, 0.9)], "fur"), children=[shin_f])
-    shin_b = GP("shin_b_r", (-3.0, 7.4, 7.8), loft_y([(7.9, -3.0, 8.0, 0.75, 0.85), (4.4, -3.0, 7.85, 0.62, 0.66), (1.7, -3.0, 7.7, 0.66, 0.7)], "leg")
-                + ball(-3.0, 7.6, 8.1, 0.9, "leg") + hoof(-3.0, 7.7))
-    leg_b = GP("leg_b_r", (-3.1, 14.2, 6.4), loft_y([(16.4, -3.3, 5.6, 2.15, 2.9), (13.0, -3.2, 6.2, 1.85, 2.3), (10.2, -3.1, 7.0, 1.3, 1.5),
-                                                   (7.6, -3.0, 7.9, 0.85, 0.95)], "fur"), children=[shin_b])
-
-    def antler():
-        # ствол: три звена, каждое своя кость (изгиб назад и наружу накапливается); отростки — свои кости, вперёд.
-        # п. 4.102: у правого рога (x < 0) наклон z < 0 уводит верх НАРУЖУ — лира; при z > 0 рога сходились и в анфас давали «X»
-        t1 = GP("tine_r1", (-1.7, 29.6, -12.4), stick(-1.7, 30.8, -12.4, 0.36, 1.2, "ice_tip", st=0.03), rot=(62, 0, 10))
-        t2 = GP("tine_r2", (-1.7, 32.8, -12.4), stick(-1.7, 34.0, -12.4, 0.34, 1.3, "ice_tip", st=0.03), rot=(48, 0, -8))
-        t3 = GP("tine_r3", (-1.7, 35.4, -12.4), stick(-1.7, 36.4, -12.4, 0.3, 1.0, "ice_tip", st=0.03), rot=(30, 0, 12))
-        top = GP("antler_r3", (-1.7, 34.6, -12.4), stick(-1.7, 36.0, -12.4, 0.42, 1.5, "ice", st=0.03)
-                 + stick(-1.7, 37.9, -12.4, 0.28, 0.5, "ice_tip"), rot=(-16, 0, 16), children=[t3])
-        mid = GP("antler_r2", (-1.7, 31.2, -12.4), stick(-1.7, 33.0, -12.4, 0.5, 1.9, "ice", st=0.04), rot=(-22, 0, -10), children=[t2, top])
-        return GP("antler_r", (-2.0, 27.4, -12.4), stick(-2.0, 29.4, -12.4, 0.62, 2.1, "ice", st=0.05) + ball(-2.0, 27.6, -12.4, 0.8, "burr"),
-                  rot=(-10, 0, -26), children=[t1, mid])
-    # уши-листья: узкие у основания, широкие в середине, кончик клином; светлая середина
-    ear = GP("ear_r", (-2.4, 26.6, -11.6), [gbox((-3.6, 26.25, -12.2), (-2.4, 26.95, -11.2), "ear"), gbox((-5.6, 26.15, -12.5), (-3.4, 27.05, -10.9), "ear"),
-                                           gbox((-6.6, 26.3, -12.2), (-5.4, 26.9, -11.2), "ear"), gbox((-5.4, 26.95, -12.25), (-3.6, 27.1, -11.15), "belly")],
-             rot=(0, 0, -12))
-    eye = []  # п. 4.105: глаз — деталь набора лица сбоку головы (eye_kit axis="x")
-    head_boxes = (loft_zf([(-10.4, 25.7, 2.3, 2.3), (-12.4, 25.9, 2.9, 2.6), (-14.6, 25.6, 2.75, 2.4), (-16.2, 25.0, 2.2, 2.0)], "fur", k=0.06)
-                  + loft_zf([(-15.8, 24.5, 2.05, 1.8), (-18.4, 24.3, 1.8, 1.55), (-20.0, 24.05, 1.45, 1.3)], "muzzle", k=0.05)
-                  + sphere(0, 24.6, -19.95, 1.0, "nose", ry=0.78) + round_xy(0, 23.0, -19.2, -15.0, 1.55, 0.6, "belly", st=0.04)
-                  + round_xy(0, 27.6, -14.2, -10.8, 1.9, 0.5, "fur", st=0.04)                          # лоб
-                  + eye + mirror_x(eye))
-    head = GP("head", (0, 24.6, -11.6), children=[GP("skull", (0, 24.6, -11.6), head_boxes, children=side(ear) + side(antler())
-                                                     + eye_pair((-2.76, 26.0, -14.6), 1.25, 1.0, axis="x", white=False, lash=0.18,
-                                                                flick=False, lower=True, pupil=(0.62, 0.5), glint=0.34) + [stag_bridle()])])
-    mane_fringe = [gbox((-2.0, 16.2, -13.9), (2.0, 23.0, -12.4), "mane"), gbox((-1.4, 14.8, -13.6), (1.4, 16.6, -12.6), "mane"),
-                   gbox((-0.7, 13.9, -13.3), (0.7, 15.0, -12.7), "mane")]
-    neck = GP("neck", (0, 18.6, -8.4), loft_y([(16.6, 0, -9.8, 2.75, 2.9), (20.6, 0, -10.6, 2.35, 2.45), (25.2, 0, -11.2, 1.95, 2.05)], "fur", k=0.08)
-              + mane_fringe, rot=(14, 0, 0), children=[head, stag_collar()])
-    # грива на груди: пряди ярусами вниз, клином к середине
-    chest_mane = (round_xy(0, 13.8, -12.2, -8.6, 3.7, 3.3, "mane", st=0.1)
-                  + [gbox((-2.8, 11.0, -11.9), (2.8, 13.0, -9.4), "mane"), gbox((-1.9, 9.9, -11.5), (1.9, 11.2, -9.8), "mane"),
-                     gbox((-0.9, 9.1, -11.1), (0.9, 10.1, -10.2), "mane")])
-    body_boxes = (loft_zf([(-10.8, 15.6, 3.8, 4.0), (-8.4, 15.8, 4.75, 4.85), (-4.6, 16.0, 4.8, 4.6), (-0.4, 16.35, 4.15, 3.95),
-                          (3.4, 16.55, 4.35, 4.05), (7.2, 16.7, 4.6, 4.25), (10.0, 16.6, 3.9, 3.6), (11.0, 16.4, 2.9, 2.7)], "fur", k=0.14)
-                  + round4((-3.4, 11.2, -8.2), (3.4, 12.2, 5.0), "belly", st=0.06)
-                  + round_xy(0, 16.5, 10.6, 11.3, 2.5, 2.4, "belly", st=0.04)                            # белое «зеркало»
-                  + ball(-3.6, 19.6, -6.8, 1.9, "fur") + ball(3.6, 19.6, -6.8, 1.9, "fur")              # лопатки
-                  + ball(-3.9, 17.2, 6.4, 2.4, "fur") + ball(3.9, 17.2, 6.4, 2.4, "fur")                # бёдра
-                  + chest_mane)
-    tail = GP("tail", (0, 18.4, 10.0), ball(0, 17.6, 10.9, 1.4, "fur") + round_xy(0, 17.0, 11.0, 12.1, 1.0, 1.0, "belly", st=0.03), rot=(20, 0, 0))
-    body = GP("body", (0, 15.5, 0), body_boxes, children=[neck, tail, stag_saddle()])
-    return [GP("root", (0, 0, 0), children=[body] + side(leg_f) + side(leg_b))]
-
-
-def stag_skin(fur_pal, mane, ice, eye):
-    # п. 4.103: спина темнее, бока к низу светлее — по телу целиком
-    f = layered(fur(fur_pal, edge=False), shade3d(lambda X, Y, Z: 1.0 + 0.1 * np.clip((15.0 - Y) / 3.0, 0, 1) - 0.12 * np.clip((Y - 19.5) / 1.5, 0, 1)))
-    return Skin({
-        "*": f, "fur": f, "mane": fur(mane), "belly": surface([mix(c, 0xFFFFFF, 0.3) for c in fur_pal], 2, 3),
-        "leg": surface([mix(c, 0x000000, 0.12) for c in fur_pal], 2, 3), "hoof": surface([0x100C0C, 0x1C1616, 0x2A2222, 0x3A3030, 0x4A3E3E, 0x5C5050], 2, 4),
-        "muzzle": surface([mix(c, 0x000000, 0.2) for c in fur_pal], 2, 3), "nose": surface([0x0A0A10, 0x14141C, 0x1E1E28, 0x2A2A36, 0x363644, 0x444454], 2, 4),
-        "ear": surface(fur_pal, 2, 3), "eye": beast_eye(eye, 0xFFFFFF, glow=True),
-        # п. 4.105: тёмный влажный глаз оленя с морозной голубизной; светящийся бледный глаз читался слепым
-        **eye_skin(mix(eye, 0x101828, 0.62), pupil=0x06080C, lash=mix(fur_pal[0], 0x000000, 0.4)),
-        "ice": facet_crystal(ice, 0.4), "ice_tip": facet_crystal(mix(ice, 0xFFFFFF, 0.35), 0.55), "burr": surface(fur_pal, 1, 2),
-        **tack_skin(STAG_CLOTH, 0xBFEFFF),
-    })
-
-
-def frost_stag():
-    silver = [0x3A4A58, 0x546878, 0x70869A, 0x8EA6BA, 0xAEC4D6, 0xD2E2EE]
-    mane = [0x9AAABA, 0xB4C4D2, 0xCCD8E4, 0xE0EAF2, 0xF0F6FA, 0xFFFFFF]
-    dusk = [0x3A3040, 0x54465C, 0x6E6078, 0x8A7A94, 0xA698B0, 0xC6BAD0]
-    skins = {"frost_stag": stag_skin(silver, mane, 0x9CE6FF, 0x9CE6FF),
-             "frost_stag_dusk": stag_skin(dusk, mane, 0xC8B4FF, 0xD8C8FF)}
-    entity_model("frost_stag", [p.epart() for p in stag_parts()], skins, 256, 256)
-
-
 # --- Туманная цапля: тело-капля, шея S-изгибом из двух звеньев, клюв-кинжал, хохолок из двух длинных перьев назад;
 #     на спине — туманные перья шлейфом (полупрозрачные, к концу тают); сложенные крылья вдоль боков и раскрытые
 #     (видны только в полёте — рендер прячет одни или другие); длинные ноги с коленом назад, пальцы врастопырку ---
 
 # --- Лунная рысь: поджарое кошачье тело, высокий круп, толстые лапы с большими «снегоступами», короткий хвост с чёрным
 #     кончиком; голова с бакенбардами-ершом, уши с кисточками; глаза — светлые полумесяцы (светятся) ---
-
-def lynx_parts():
-    """Лунная рысь (п. 4.102, проработана в п. 4.103): тело сужается от глубокой груди к поджатой талии и снова
-    раздаётся к крупу, лопатки и бёдра буграми; длинные лапы — плечо, локоть, предплечье, широкая лапа-«снегоступ»
-    с четырьмя пальцами; голова круглая, короткая морда с подушечками усов, по щекам — бакенбарды ступенями вниз
-    и наружу (главная примета рыси), миндальные глаза с тёмной обводкой и слёзной полоской; хвост короткий."""
-    def paw(x, z):
-        toes = [b for dx in (-1.05, -0.36, 0.36, 1.05) for b in ball(x + dx, 0.5, z - 1.95, 0.44, "paw")]
-        return (dome(x, 0.0, z - 0.45, 1.55, 1.3, "paw", rz=1.5)                                     # п. 4.104: лапа куполом
-                + round4((x - 1.15, 1.1, z - 1.2), (x + 1.15, 1.7, z + 0.8), "fur", st=0.04) + toes)
-    shin_f = GP("shin_f_r", (-2.4, 4.0, -5.6), loft_y([(4.6, -2.45, -5.75, 1.15, 1.25), (2.6, -2.4, -5.9, 1.0, 1.1),
-                                                     (1.1, -2.4, -6.0, 1.05, 1.15)], "fur") + paw(-2.4, -5.8))
-    leg_f = GP("leg_f_r", (-2.4, 8.6, -5.6), loft_y([(11.2, -2.7, -5.4, 1.7, 1.9), (8.6, -2.6, -5.5, 1.55, 1.6),
-                                                   (6.2, -2.5, -5.7, 1.3, 1.4), (4.2, -2.45, -5.75, 1.2, 1.3)], "fur")
-               + ball(-2.5, 5.0, -5.2, 1.05, "fur"), children=[shin_f])  # локоть
-    shin_b = GP("shin_b_r", (-2.5, 4.4, 6.2), loft_y([(5.2, -2.55, 7.0, 0.95, 1.05), (3.07, -2.5, 6.7, 0.9, 1.0),
-                                                     (1.1, -2.5, 6.4, 0.95, 1.05)], "fur", k=0.055) + ball(-2.55, 4.9, 7.1, 0.95, "fur")
-                + paw(-2.5, 6.4))
-    leg_b = GP("leg_b_r", (-2.5, 9.6, 5.4), loft_y([(12.0, -2.75, 5.0, 2.0, 2.4), (9.4, -2.75, 5.5, 1.85, 2.2),
-                                                   (7.2, -2.65, 6.2, 1.45, 1.6), (5.0, -2.55, 6.9, 1.05, 1.15)], "fur"),
-                children=[shin_b])
-    # ухо — треугольник ступенями, светлая внутренняя сторона, короткая кисточка (п. 4.102)
-    ear = GP("ear_r", (-1.9, 14.2, -10.6), [gbox((-3.0, 14.0, -11.2), (-0.8, 14.9, -10.3), "ear"), gbox((-2.7, 14.9, -11.05), (-1.1, 15.6, -10.4), "ear"),
-                                           # п. 4.103: кисточка — тёмный кончик уха, а не тонкий штырь сверху (читался антенной)
-                                           gbox((-2.3, 15.6, -10.95), (-1.5, 16.1, -10.5), "tuft"),
-                                           gbox((-2.1, 16.1, -10.88), (-1.7, 16.45, -10.57), "tuft"),
-                                           gbox((-2.6, 14.1, -11.28), (-1.2, 15.3, -11.2), "ear_in")], rot=(0, 0, -20))
-    # бакенбарды (п. 4.103): круглый пучок шерсти вниз и наружу, сужается к острому кончику — четыре плоских бруска
-    # спереди читались щеками робота; тёмные пряди по пучку рисует кисть
-    ruff = loft_y([(12.6, -2.9, -11.4, 0.95, 1.25), (11.0, -3.7, -11.3, 1.05, 1.1), (9.4, -4.45, -11.1, 0.8, 0.85),
-                   (8.2, -4.95, -10.95, 0.5, 0.55), (7.3, -5.2, -10.85, 0.22, 0.25)], "ruff", k=0.035)
-    # глаза крупнее и вперёд (п. 4.103): в тени брови узкие глаза пропадали — морда спереди читалась маской
-    # п. 4.105: глаз — деталь набора лица: миндалина с вертикальным зрачком, тёмная обводка со «стрелкой» к виску,
-    # наружный уголок чуть выше; брусок брови над глазом убран — с ним морда смотрела исподлобья
-    eye = [gbox((-0.82, 11.6, -13.58), (-0.64, 12.3, -13.38), "nose")]          # слёзная полоска
-    jaw = GP("jaw", (0, 10.4, -12.0), round_xy(0, 9.9, -14.7, -12.0, 1.25, 0.55, "muzzle", st=0.04)
-             + round_xy(0, 9.55, -14.1, -12.2, 0.9, 0.35, "belly", st=0.02)
-             + [gbox((-0.75, 10.1, -14.55), (-0.45, 10.6, -14.25), "fang"), gbox((0.45, 10.1, -14.55), (0.75, 10.6, -14.25), "fang")])
-    head_boxes = (loft_zf([(-8.7, 12.4, 2.4, 2.2), (-10.4, 12.5, 3.0, 2.6), (-12.4, 12.2, 2.9, 2.4), (-13.6, 11.8, 2.3, 1.95)], "fur", k=0.05)
-                  + round_xy(0, 14.3, -12.6, -9.4, 2.1, 0.75, "fur", st=0.04)                       # лоб куполом
-                  + round_xy(0, 10.95, -15.2, -13.0, 1.7, 1.2, "muzzle", st=0.05)
-                  + ball(-0.78, 10.75, -14.95, 0.66, "muzzle") + ball(0.78, 10.75, -14.95, 0.66, "muzzle")  # подушечки усов
-                  + [gbox((-0.6, 11.75, -15.45), (0.6, 12.25, -15.08), "nose"), gbox((-0.3, 11.5, -15.4), (0.3, 11.8, -15.1), "nose")]
-                  + ruff + mirror_x(ruff) + eye + mirror_x(eye))
-    head = GP("head", (0, 11.6, -9.2), head_boxes, children=side(ear) + [jaw]
-              + eye_pair((-1.32, 12.72, -13.72), 1.2, 1.05, white=False, lash=0.1, pupil=(0.3, 0.82), glint=0.24, rot=(0, 0, 3)))
-    neck = GP("neck", (0, 10.6, -6.6), loft_zf([(-5.8, 10.9, 2.9, 2.8), (-8.2, 11.5, 2.6, 2.55), (-9.8, 11.9, 2.35, 2.3)], "fur", k=0.06)
-              + round_xy(0, 9.6, -9.6, -6.6, 1.9, 1.2, "belly", st=0.04),
-              children=[head, GP("kit_collar", (0, 11.0, -8.9), children=arc_z("cl_", 0, 11.0, 2.98, 2.86, -9.4, -8.55, -180, 180, 14, 0.32, "strap")
-                                 + arc_z("ce_", 0, 11.0, 3.02, 2.9, -9.12, -8.83, -180, 180, 14, 0.36, "trim")
-                                 + [pendant("pendant", 0, 8.35, -9.75, 0.56, 0.3)])])
-    tail = GP("tail", (0, 11.2, 7.6), loft_z([(7.6, 11.2, 1.35, 1.3), (9.2, 11.25, 1.3, 1.25), (10.4, 11.2, 1.1, 1.05)], "fur", k=0.04)
-              + round_xy(0, 11.2, 10.4, 11.7, 0.95, 0.9, "tail_tip", st=0.04), rot=(-28, 0, 0))
-    body_boxes = (loft_zf([(-8.9, 9.9, 2.8, 2.7), (-7.0, 9.85, 3.55, 3.4), (-4.4, 10.0, 3.6, 3.3), (-1.4, 10.35, 3.15, 2.75),
-                          (1.6, 10.5, 3.2, 2.8), (4.6, 10.6, 3.65, 3.1), (7.0, 10.6, 3.6, 3.0), (8.8, 10.65, 2.8, 2.5)], "fur", k=0.1)
-                  + round_xy(0, 9.3, -9.5, -8.4, 2.3, 2.3, "belly", st=0.04)                         # светлая грудка
-                  + round4((-2.3, 6.55, -7.4), (2.3, 7.3, -1.2), "belly", st=0.04)                    # брюхо
-                  + ball(-2.6, 12.45, -5.4, 1.35, "fur") + ball(2.6, 12.45, -5.4, 1.35, "fur")        # лопатки
-                  + ball(-2.9, 11.3, 5.4, 1.85, "fur") + ball(2.9, 11.3, 5.4, 1.85, "fur"))           # бёдра
-    body = GP("body", (0, 9.5, 0), body_boxes, children=[neck, tail])
-    return [GP("root", (0, 0, 0), children=[body] + side(leg_f) + side(leg_b))]
-
-
-def lynx_skin(pal, spot, belly, eye):
-    # п. 4.103: светотень и пятна по телу целиком — хребет темнее, низ светлее, мелкие пятна на боках и лапах идут
-    # через стыки брусков (раньше каждый брусок получал свои случайные квадраты — шерсть читалась камуфляжем)
-    shade = shade3d(lambda X, Y, Z: 1.0 + 0.08 * np.clip((9.0 - Y) / 2.5, 0, 1) - 0.2 * np.clip((Y - 11.6) / 1.8, 0, 1)
-                    - 0.16 * np.clip((4.0 - Y) / 3.0, 0, 1))
-    dots = spots3d(mix(spot[0], pal[2], 0.45), period=2.6, thr=1.3, seed=31, soft=0.5, mask=lambda X, Y, Z: ((Z > -8.6) & (Y > 5.5)).astype(float))
-    f = layered(fur(pal, edge=False), shade, dots)
-    return Skin({
-        "*": f, "fur": f, "belly": surface(belly, 2, 3), "paw": surface([mix(c, 0x000000, 0.15) for c in pal], 2, 3),
-        "ruff": layered(fur([mix(c, 0xFFFFFF, 0.2) for c in pal], edge=False),
-                        shade3d(lambda X, Y, Z: 1.0 - 0.22 * np.clip((9.2 - Y) / 1.8, 0, 1)),
-                        spots3d(mix(spot[0], pal[1], 0.3), period=1.6, thr=1.45, seed=47, soft=0.4)),
-        "muzzle": surface(belly, 2, 3),
-        "nose": surface([0x281418, 0x3A2026, 0x4C2C34, 0x5E3A42, 0x704852, 0x845862], 2, 4), "fang": surface(BONE, 4, 5),
-        "ear": surface([mix(c, 0x000000, 0.2) for c in pal], 2, 3), "ear_in": surface([mix(c, 0xE8B4B8, 0.35) for c in belly], 2, 3), "tuft": surface([mix(c, 0x000000, 0.45) for c in pal], 2, 3),
-        "tail_tip": surface([0x08080C, 0x101018, 0x181822, 0x22222E, 0x2C2C3A, 0x383848], 2, 3),
-        "eye": beast_eye(eye, 0xFFFFFF, glow=True, slit=True), **tack_skin(STAG_CLOTH, 0xCFE0FF),
-        **eye_skin(eye, pupil=0x0A0806, lash=mix(spot[0], 0x000000, 0.3), glow=True, iris_dark=0.12, iris_light=0.25),
-    })
-
-
-def moon_lynx():
-    silver = [0x606A7C, 0x7A8496, 0x949EB0, 0xAEB6C6, 0xC6CED8, 0xDCE1EA]  # п. 4.102: была почти чёрной; п. 4.103: на ступень темнее — белой не читалась форма
-    shadow = [0x3A3C4E, 0x4A4C60, 0x5C5E74, 0x70728A, 0x8486A0, 0x9A9CB6]
-    # п. 4.105: глаза золотые и зелёные, как у рыси; бледно-голубые на серой морде читались пустыми «очками»
-    skins = {"moon_lynx": lynx_skin(silver, [0x3A4050, 0xF4F6FA], [0x9CA4B4, 0xB4BCCA, 0xCAD0DC, 0xDCE2EA, 0xEAEEF4, 0xF6F8FC], 0xD8B044),
-             "moon_lynx_shadow": lynx_skin(shadow, [0x0A0A10, 0x8A96C8], [0x4A4E60, 0x5E6276, 0x72788C, 0x8890A2, 0x9EA6B8, 0xB6BCCC], 0x9CD060)}
-    entity_model("moon_lynx", [p.epart() for p in lynx_parts()], skins, 256, 256)
-
 
 def wild_fauna():
     honey_bruin()

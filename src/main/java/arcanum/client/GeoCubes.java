@@ -252,14 +252,14 @@ final class GeoCubes {
         return out;
     }
 
-    /** Шаг сетки, по которой сглаживаются нормали, — один пиксель модели. */
+    /** Клетка над моделью при сглаживании нормалей — один пиксель модели. */
     private static final float CELL = 1f / 16f;
     /** Доля сглаженной нормали: у ступеней округлых деталей свет почти ровный, но грани остаются различимы. */
     private static final float SOFT = 0.86f;
 
     /**
-     * Нормали для света: площади граней раскладываются по сетке отдельно для шести сторон, размываются на пиксель, и каждая
-     * грань берёт среднее вокруг себя. Ступени округлой детали получают нормаль той поверхности, которую они изображают, а у
+     * Нормали для света: площади граней вокруг складываются отдельно для шести сторон, и каждая грань берёт среднее
+     * ({@link Points}). Ступени округлой детали получают нормаль той поверхности, которую они изображают, а у
      * большой плоской грани рядом только она сама, поэтому камни и ящики остаются гранёными. Считается по всей модели в
      * исходной позе: внутри одной кости торцы звеньев (лепесток юбки — три кости) давали полосу на каждом стыке.
      * <p>В счёт идут только открытые участки: бруски головы проходят её насквозь, наружу торчит край в треть пикселя, и по
@@ -294,14 +294,14 @@ final class GeoCubes {
             lo[a] -= 1.5f * cell;
             d[a] = Mth.ceil((hi[a] - lo[a]) / cell) + 3;
         }
-        Grid grid = new Grid(d, lo, cell, new float[6][d[0] * d[1] * d[2]]);
+        Grid grid = new Grid(d, lo, cell);
         Solid solid = new Solid(grid);
+        Points near = new Points(grid);
         for (int k = 0; k < all; k++) for (Box b : parts.get(k).boxes) solid.add(new Matrix4f(rest.get(k)).mul(b.at), b.lo, b.hi);
-        // 1: разложить открытые участки
+        // 1: собрать точки открытых участков
         for (int k = 0; k < all; k++) {
-            for (int i = 0; i < parts.get(k).n; i++) if (parts.get(k).flat[i] == 0) open[k][i] = grid.patch(where[k], look[k], i, solid, null);
+            for (int i = 0; i < parts.get(k).n; i++) if (parts.get(k).flat[i] == 0) open[k][i] = near.patch(where[k], look[k], i, solid, null);
         }
-        for (float[] g : grid.sides) for (int a = 0; a < 3; a++) blur(g, d, a);
         // 2: собрать среднее вокруг грани и вокруг каждого её угла
         float[] whole = new float[6], corner = new float[6];
         Vector3f flat = new Vector3f();
@@ -312,7 +312,7 @@ final class GeoCubes {
                 if (q.flat[i] != 0) continue;
                 float nx = look[k][i * 3], ny = look[k][i * 3 + 1], nz = look[k][i * 3 + 2];
                 Arrays.fill(whole, 0f);
-                if (open[k][i] > 0f) grid.patch(where[k], look[k], i, solid, whole);
+                if (open[k][i] > 0f) near.patch(where[k], look[k], i, solid, whole);
                 boolean seen = mean(whole, nx, ny, nz, flat);
                 float own = 1f - Mth.clamp((open[k][i] - 0.4f) / 0.3f, 0f, 1f); // грань почти вся внутри — нормаль у каждого угла своя
                 for (int v = 0; v < 4; v++) {
@@ -320,7 +320,7 @@ final class GeoCubes {
                     if (own > 0f) {
                         Arrays.fill(corner, 0f);
                         int p = i * 12 + v * 3;
-                        grid.take(where[k][p], where[k][p + 1], where[k][p + 2], corner);
+                        near.take(where[k][p], where[k][p + 1], where[k][p + 2], 1f, corner);
                         Vector3f c = new Vector3f();
                         if (mean(corner, nx, ny, nz, c)) t.lerp(c, seen ? own : 1f);
                         else if (!seen) continue;
@@ -339,7 +339,8 @@ final class GeoCubes {
 
     /** Направление по суммам шести сторон; встречные грани не в счёт: у тонкой пластины лицо и спина иначе гасили бы друг друга. */
     private static boolean mean(float[] sum, float nx, float ny, float nz, Vector3f to) {
-        to.set(around(sum, 0, nx), around(sum, 1, ny), around(sum, 2, nz));
+        float under = LOW + (1f - LOW) * Mth.clamp(-2f * ny, 0f, 1f); // подошва лапы не должна темнить её бока
+        to.set(around(sum, 0, nx, 1f), around(sum, 1, ny, under), around(sum, 2, nz, 1f));
         float len = to.length();
         if (len < 1e-7f) {
             to.set(nx, ny, nz);
@@ -349,14 +350,50 @@ final class GeoCubes {
         return true;
     }
 
-    private static float around(float[] sum, int axis, float n) {
-        return sum[axis * 2] * Mth.clamp(1f + 2f * n, 0f, 1f) - sum[axis * 2 + 1] * Mth.clamp(1f - 2f * n, 0f, 1f);
+    private static float around(float[] sum, int axis, float n, float minus) {
+        return sum[axis * 2] * Mth.clamp(1f + 2f * n, 0f, 1f) - minus * sum[axis * 2 + 1] * Mth.clamp(1f - 2f * n, 0f, 1f);
     }
 
-    /** Сетка с площадями граней, отдельно по шести сторонам. */
-    private record Grid(int[] d, float[] lo, float cell, float[][] sides) {
+    /** Докуда грань берёт соседей и насколько глубоко за спиной соседа ещё можно быть, чтобы он шёл в счёт (в блоках). */
+    private static final float REACH = 2.1f / 16f, NEAR = 0.4f / 16f, DEEP = 1.1f / 16f;
+    /** Доля нижних граней в свете боковых. */
+    private static final float LOW = 0.2f;
+
+    /** Клетки над моделью. */
+    private record Grid(int[] d, float[] lo, float cell) {
+        int size() {
+            return d[0] * d[1] * d[2];
+        }
+
+        int at(float v, int axis) {
+            return Mth.clamp(Mth.floor((v - lo[axis]) / cell), 0, d[axis] - 1);
+        }
+    }
+
+    /**
+     * Точки открытых участков граней (п. 4.160). Раньше площади складывались в сетку с шагом в пиксель, и у тонких деталей
+     * противоположные бока гасили друг друга: верх каждой ступени на пальцах и рогах оставался ярким, бок тёмным — лапа рыси
+     * выглядела контурной картой. Здесь у точки спрашивают соседей: те, за чьей спиной она глубоко, — это другая сторона
+     * детали, их свет её не касается.
+     */
+    private static final class Points {
+        private final Grid grid;
+        private final int[] head;
+        /** По 7 чисел: место, нормаль, площадь. */
+        private float[] item = new float[7 << 13];
+        private int[] next = new int[1 << 13];
+        private int count;
+
+        Points(Grid grid) {
+            this.grid = grid;
+            head = new int[grid.size()];
+            Arrays.fill(head, -1);
+        }
+
         /**
-         * Обойти открытые точки грани (не реже половины клетки): раздать их площадь сетке или, если дан {@code sum}, собрать с сетки.
+         * Обойти открытые точки грани (не реже чем через полпикселя): запомнить их или, если дан {@code sum}, собрать свет соседей.
+         * Открыта ли точка, проверяется у каждой, а в счёт идут группы два на два: соседей у каждой сотни, и без групп босс
+         * считался три-четыре секунды.
          *
          * @return какая доля грани открыта
          */
@@ -365,44 +402,63 @@ final class GeoCubes {
             float ux = pos[p + 3] - pos[p], uy = pos[p + 4] - pos[p + 1], uz = pos[p + 5] - pos[p + 2];
             float vx = pos[p + 9] - pos[p], vy = pos[p + 10] - pos[p + 1], vz = pos[p + 11] - pos[p + 2];
             float lu = Mth.sqrt(ux * ux + uy * uy + uz * uz), lv = Mth.sqrt(vx * vx + vy * vy + vz * vz);
-            int nu = Mth.clamp(Mth.ceil(lu / cell * 2f), 1, 48), nv = Mth.clamp(Mth.ceil(lv / cell * 2f), 1, 48);
+            int nu = Mth.clamp(Mth.ceil(lu / grid.cell * 2f), 1, 48), nv = Mth.clamp(Mth.ceil(lv / grid.cell * 2f), 1, 48);
             float area = lu * lv / (nu * nv), nx = normal[i * 3], ny = normal[i * 3 + 1], nz = normal[i * 3 + 2];
             int open = 0;
-            for (int a = 0; a < nu; a++) for (int b = 0; b < nv; b++) {
-                float s = (a + 0.5f) / nu, t = (b + 0.5f) / nv;
-                float x = pos[p] + ux * s + vx * t, y = pos[p + 1] + uy * s + vy * t, z = pos[p + 2] + uz * s + vz * t;
-                if (solid.inside(x + nx * PEEK, y + ny * PEEK, z + nz * PEEK)) continue;
-                open++;
-                if (sum != null) take(x, y, z, sum);
-                else put(x, y, z, nx, ny, nz, area);
+            for (int a0 = 0; a0 < nu; a0 += 2) for (int b0 = 0; b0 < nv; b0 += 2) {
+                int seen = 0;
+                float gx = 0f, gy = 0f, gz = 0f;
+                for (int a = a0; a < Math.min(nu, a0 + 2); a++) for (int b = b0; b < Math.min(nv, b0 + 2); b++) {
+                    float s = (a + 0.5f) / nu, t = (b + 0.5f) / nv;
+                    float x = pos[p] + ux * s + vx * t, y = pos[p + 1] + uy * s + vy * t, z = pos[p + 2] + uz * s + vz * t;
+                    if (solid.inside(x + nx * PEEK, y + ny * PEEK, z + nz * PEEK)) continue;
+                    seen++;
+                    gx += x;
+                    gy += y;
+                    gz += z;
+                }
+                if (seen == 0) continue;
+                open += seen;
+                if (sum != null) take(gx / seen, gy / seen, gz / seen, seen, sum);
+                else put(gx / seen, gy / seen, gz / seen, nx, ny, nz, area * seen);
             }
             return (float) open / (nu * nv);
         }
 
         private void put(float px, float py, float pz, float nx, float ny, float nz, float area) {
-            float gx = (px - lo[0]) / cell, gy = (py - lo[1]) / cell, gz = (pz - lo[2]) / cell;
-            int x = (int) gx, y = (int) gy, z = (int) gz;
-            for (int c = 0; c < 8; c++) {
-                float w = weight(c, gx - x, gy - y, gz - z) * area;
-                int at = ((x + (c & 1)) * d[1] + y + (c >> 1 & 1)) * d[2] + z + (c >> 2);
-                if (nx != 0f) sides[nx > 0f ? 0 : 1][at] += Math.abs(nx) * w;
-                if (ny != 0f) sides[ny > 0f ? 2 : 3][at] += Math.abs(ny) * w;
-                if (nz != 0f) sides[nz > 0f ? 4 : 5][at] += Math.abs(nz) * w;
+            if (count == next.length) {
+                next = Arrays.copyOf(next, count * 2);
+                item = Arrays.copyOf(item, count * 14);
             }
+            int at = count * 7, cell = (grid.at(px, 0) * grid.d[1] + grid.at(py, 1)) * grid.d[2] + grid.at(pz, 2);
+            item[at] = px;
+            item[at + 1] = py;
+            item[at + 2] = pz;
+            item[at + 3] = nx;
+            item[at + 4] = ny;
+            item[at + 5] = nz;
+            item[at + 6] = area;
+            next[count] = head[cell];
+            head[cell] = count++;
         }
 
-        void take(float px, float py, float pz, float[] sum) {
-            float gx = (px - lo[0]) / cell, gy = (py - lo[1]) / cell, gz = (pz - lo[2]) / cell;
-            int x = (int) gx, y = (int) gy, z = (int) gz;
-            for (int c = 0; c < 8; c++) {
-                float w = weight(c, gx - x, gy - y, gz - z);
-                int at = ((x + (c & 1)) * d[1] + y + (c >> 1 & 1)) * d[2] + z + (c >> 2);
-                for (int k = 0; k < 6; k++) sum[k] += sides[k][at] * w;
+        void take(float px, float py, float pz, float weight, float[] sum) {
+            int x1 = grid.at(px + REACH, 0), y1 = grid.at(py + REACH, 1), z0 = grid.at(pz - REACH, 2), z1 = grid.at(pz + REACH, 2);
+            for (int x = grid.at(px - REACH, 0); x <= x1; x++) for (int y = grid.at(py - REACH, 1); y <= y1; y++) for (int z = z0; z <= z1; z++) {
+                for (int l = head[(x * grid.d[1] + y) * grid.d[2] + z]; l >= 0; l = next[l]) {
+                    int at = l * 7;
+                    float dx = item[at] - px, dy = item[at + 1] - py, dz = item[at + 2] - pz;
+                    float k = 1f - (dx * dx + dy * dy + dz * dz) / (REACH * REACH);
+                    if (k <= 0f) continue;
+                    float nx = item[at + 3], ny = item[at + 4], nz = item[at + 5];
+                    float behind = (DEEP - (dx * nx + dy * ny + dz * nz)) / (DEEP - NEAR);
+                    if (behind <= 0f) continue;
+                    float w = k * k * item[at + 6] * Math.min(1f, behind) * weight;
+                    if (nx != 0f) sum[nx > 0f ? 0 : 1] += Math.abs(nx) * w;
+                    if (ny != 0f) sum[ny > 0f ? 2 : 3] += Math.abs(ny) * w;
+                    if (nz != 0f) sum[nz > 0f ? 4 : 5] += Math.abs(nz) * w;
+                }
             }
-        }
-
-        private static float weight(int c, float fx, float fy, float fz) {
-            return ((c & 1) != 0 ? fx : 1 - fx) * ((c >> 1 & 1) != 0 ? fy : 1 - fy) * (c >> 2 != 0 ? fz : 1 - fz);
         }
     }
 
@@ -421,7 +477,7 @@ final class GeoCubes {
 
         Solid(Grid grid) {
             this.grid = grid;
-            head = new int[grid.sides[0].length];
+            head = new int[grid.size()];
             Arrays.fill(head, -1);
         }
 
@@ -467,20 +523,6 @@ final class GeoCubes {
                 if (w > box[b + 14] && w < box[b + 17]) return true;
             }
             return false;
-        }
-    }
-
-    /** Размыть сетку вдоль оси: 1-2-1. */
-    private static void blur(float[] g, int[] d, int axis) {
-        int step = axis == 0 ? d[1] * d[2] : axis == 1 ? d[2] : 1, len = d[axis];
-        for (int start = 0; start < g.length; start++) {
-            if (start / step % len != 0) continue;
-            float before = 0f;
-            for (int k = 0, at = start; k < len; k++, at += step) {
-                float now = g[at], next = k + 1 < len ? g[at + step] : 0f;
-                g[at] = before * 0.25f + now * 0.5f + next * 0.25f;
-                before = now;
-            }
         }
     }
 

@@ -100,7 +100,7 @@ public final class BossAnims {
             Map.entry("mage_double", new Spec(false, List.of("pages", "cast", "blink", "runes", "doubles", "roar", "snatch"),
                     List.of("mutter", "leaf", "twitch"), List.of("steal", "dance", "dazed"))),
             Map.entry("hive_guard", new Spec(true, List.of("attack"), List.of("hum"), List.of("sleep"))),
-            Map.entry("corrupted_beast", new Spec(true, List.of("attack", "pounce", "claw"), List.of("howl", "sniff", "snarl", "scratch"))),
+            Map.entry("corrupted_beast", new Spec(true, List.of("attack", "pounce", "claw"), List.of("howl", "sniff", "snarl", "scratch", "shake", "dig"))),
             Map.entry("whisperer", new Spec(true, List.of("attack", "rake", "curse", "appear"), List.of("whisper", "beckon", "twitch", "loom", "scry"))),
             Map.entry("tumor", new Spec(false, List.of("spawn", "quiver", "lash"), List.of("gulp", "peer", "burp"), List.of("grow"))),
             Map.entry("creeping_slime", new Spec(false, List.of("hop", "land", "lunge"), List.of("jiggle", "peek", "burp", "gulp"))),
@@ -118,11 +118,11 @@ public final class BossAnims {
             Map.entry("mire_lurker", new Spec(true, List.of("tongue", "bite", "spit", "emerge"), List.of("croak", "blink"), List.of("submerged"))),
             // звери дальних земель (п. 4.102); позы: скарабей спит, цапля летит; фамильяры по приказу «ждать» (п. 4.121)
             // садятся (рысь), ложатся (олень), дремлют на одной ноге (цапля), зависают (скат)
-            Map.entry("honey_bruin", new Spec(true, List.of("roar", "swipe", "throw", "raid", "feast"), List.of("scratch", "sniff", "rub"))),
+            Map.entry("honey_bruin", new Spec(true, List.of("roar", "swipe", "throw", "raid", "feast"), List.of("scratch", "sniff", "rub", "lookout", "shake"))),
             Map.entry("sun_scarab", new Spec(true, List.of("flare", "ram", "jab"), List.of("polish", "wiggle", "balance"), List.of("sleep"))),
-            Map.entry("frost_stag", new Spec(true, List.of("breath", "ram", "toss", "charge"), List.of("bugle", "paw", "shake", "graze"), List.of("rest"))),
+            Map.entry("frost_stag", new Spec(true, List.of("breath", "ram", "toss", "charge"), List.of("bugle", "paw", "shake", "graze", "rear"), List.of("rest"))),
             Map.entry("mist_heron", new Spec(true, List.of("fish", "bow"), List.of("preen", "stretch", "dance", "clack", "ruffle"), List.of("fly", "rest"))),
-            Map.entry("moon_lynx", new Spec(true, List.of("swipe", "maul", "pounce", "hiss"), List.of("groom", "stalk", "stretch", "knead"), List.of("sit"))),
+            Map.entry("moon_lynx", new Spec(true, List.of("swipe", "maul", "pounce", "hiss"), List.of("groom", "stalk", "stretch", "knead", "tap"), List.of("sit"))),
             // Башня мага (п. 4.123): арканист и ожившая книга; книга спит захлопнутой
             Map.entry("wandering_arcanist", new Spec(true, List.of("greet", "talk", "yes", "no", "present", "vanish", "arrive"),
                     List.of("beard", "stargaze", "shrug_pack", "tap"))),
@@ -132,7 +132,7 @@ public final class BossAnims {
 
     /**
      * Походка (п. 4.114): скорость в блоках в секунду, на которой ступни в «walk» и «run» не скользят по земле
-     * (4·высота бедра·sin(размах) / длина цикла — сверяет DataTest), и скорость, с которой существо переходит на бег
+     * (4·высота бедра·sin(размах) / длина цикла, у зверей с опорой — путь стопы по земле; сверяет DataTest), и скорость, с которой существо переходит на бег
      * (0 — не умеет). Темп шага подгоняется под настоящую скорость: медленно — переступает, быстро — частит.
      */
     public record Gait(double walk, double run, double runAt) {
@@ -142,10 +142,10 @@ public final class BossAnims {
     }
 
     public static final Map<String, Gait> GAITS = Map.ofEntries(
-            Map.entry("ash_revenant", new Gait(1.39)), Map.entry("corrupted_beast", new Gait(1.61, 4.00, 3.20)),
-            Map.entry("frost_stag", new Gait(1.65, 4.39, 3.40)), Map.entry("grove_keeper", new Gait(0.92, 2.12, 2.0)),
-            Map.entry("honey_bruin", new Gait(1.23, 3.44, 2.80)), Map.entry("mire_lurker", new Gait(0.67)),
-            Map.entry("mist_heron", new Gait(1.02, 2.49, 2.1)), Map.entry("moon_lynx", new Gait(1.46, 3.95, 3.40)),
+            Map.entry("ash_revenant", new Gait(1.39)), Map.entry("corrupted_beast", new Gait(1.58, 4.40, 3.20)),
+            Map.entry("frost_stag", new Gait(1.66, 4.46, 3.40)), Map.entry("grove_keeper", new Gait(0.92, 2.12, 2.0)),
+            Map.entry("honey_bruin", new Gait(1.24, 3.74, 2.80)), Map.entry("mire_lurker", new Gait(0.67)),
+            Map.entry("mist_heron", new Gait(1.02, 2.49, 2.1)), Map.entry("moon_lynx", new Gait(1.45, 4.46, 3.40)),
             Map.entry("mossback", new Gait(0.90, 1.99, 2.00)), Map.entry("shardback", new Gait(0.51)),
             Map.entry("threshold_guardian", new Gait(1.72)), Map.entry("threshold_sentinel", new Gait(0.83)),
             Map.entry("wandering_arcanist", new Gait(1.11)), Map.entry("veil_stalker", new Gait(1.51, 4.69, 3.60)), Map.entry("golem_straw", new Gait(0.90)),

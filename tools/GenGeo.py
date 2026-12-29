@@ -73,6 +73,8 @@ def geo(entity, source, rig, src_dir=RES / "models" / "entity", kind="entity"):
         cubes = []
         for c in part.get("cubes", []):
             (ox, oy, oz), (sx, sy, sz) = c["origin"], c["size"]
+            if min(sx, sy, sz) < 0:  # крошечный шарик: крайний слой вывернут наизнанку, снаружи его не видно
+                continue
             cube = {"origin": [ax + ox, 24 - (ay + oy + sy), az + oz], "size": [sx, sy, sz], "uv": face_uv(c["uv"], (sx, sy, sz))}
             if c.get("inflate"):
                 cube["inflate"] = c["inflate"]
@@ -176,7 +178,7 @@ ENTITIES = {
     "choir_herald": ("choir_herald", False, ["cast", "note", "call", "chorus", "rise", "volley", "song", "toll"], ["hymn"]),
     "choir_healer": ("choir_healer", False, ["cast", "note", "call", "chorus", "rise", "volley", "song", "toll"], ["hymn"]),
     "world_weaver": ("world_weaver", False, ["whip", "weave", "throw", "snare", "warp", "rend", "roar", "reel", "canopy", "needles", "stagger"], ["spin"]),
-    "corrupted_beast": ("corrupted_beast", True, ["attack", "pounce", "claw", "run"], ["howl", "sniff", "snarl", "scratch"]),
+    "corrupted_beast": ("corrupted_beast", True, ["attack", "pounce", "claw", "run"], ["howl", "sniff", "snarl", "scratch", "shake", "dig"]),
     "whisperer": ("whisperer", True, ["attack", "rake", "curse", "appear"], ["whisper", "beckon", "twitch", "loom", "scry"]),
     "tumor": ("tumor", False, ["spawn", "quiver", "lash", "grow_in", "grow"], ["gulp", "peer", "burp"]),
     "creeping_slime": ("creeping_slime", False, ["hop", "land", "lunge"], ["jiggle", "peek", "burp", "gulp"]),
@@ -193,11 +195,11 @@ ENTITIES = {
     "ash_revenant": ("ash_revenant", True, ["cleave", "sweep", "reform", "roar", "ash_in", "ash"], ["flare", "salute", "kneel", "inspect"]),
     "mire_lurker": ("mire_lurker", True, ["tongue", "bite", "spit", "emerge", "submerged_in", "submerged"], ["croak", "blink"]),
     # п. 4.102: звери дальних земель; позы — скарабей спит, цапля летит
-    "honey_bruin": ("honey_bruin", True, ["roar", "swipe", "throw", "raid", "feast", "run"], ["scratch", "sniff", "rub"]),
+    "honey_bruin": ("honey_bruin", True, ["roar", "swipe", "throw", "raid", "feast", "run"], ["scratch", "sniff", "rub", "lookout", "shake"]),
     "sun_scarab": ("sun_scarab", True, ["flare", "ram", "jab", "sleep_in", "sleep"], ["polish", "wiggle", "balance"]),
-    "frost_stag": ("frost_stag", True, ["breath", "ram", "toss", "charge", "rest_in", "rest", "run"], ["bugle", "paw", "shake", "graze"]),
+    "frost_stag": ("frost_stag", True, ["breath", "ram", "toss", "charge", "rest_in", "rest", "run"], ["bugle", "paw", "shake", "graze", "rear"]),
     "mist_heron": ("mist_heron", True, ["fish", "bow", "fly_in", "fly", "rest_in", "rest", "run"], ["preen", "stretch", "dance", "clack", "ruffle"]),
-    "moon_lynx": ("moon_lynx", True, ["swipe", "maul", "pounce", "hiss", "sit_in", "sit", "run"], ["groom", "stalk", "stretch", "knead"]),
+    "moon_lynx": ("moon_lynx", True, ["swipe", "maul", "pounce", "hiss", "sit_in", "sit", "run"], ["groom", "stalk", "stretch", "knead", "tap"]),
     # п. 4.123: странник — разговоры, торг, вихрь ухода и прихода
     "wandering_arcanist": ("wandering_arcanist", True, ["greet", "talk", "yes", "no", "present", "vanish", "arrive"],
                            ["beard", "stargaze", "shrug_pack", "tap"]),
@@ -4202,6 +4204,590 @@ def plus_grove(a):
 # ---------- конец п. 4.159 ----------
 
 
+# ---------- п. 4.160: движения зверей на четырёх лапах ----------
+# --- п. 4.160: звери на четырёх лапах — лапа стоит на земле, колени и пятки считает решатель ---
+
+class Quad:
+    """Скелет четвероногого (п. 4.160): по высоте и наклону тела и по месту подушек находит углы бедра, голени и стопы.
+    body — точка вращения тела (y, z); f/h — передняя и задняя нога: бедро, колено, пятка, [сустав пальцев,] носок, все (y, z).
+    С суставом пальцев плюсна наклоняется сама (пятый член лапы), а пальцы лежат на земле плоско.
+    Поза: {"body": (вверх, назад), "pitch": нос вниз, "roll", "yaw", "fr"/"fl"/"hr"/"hl": (назад, вверх, пятка вверх[, вбок])};
+    лапа без записи стоит там, где нарисована. «sf»/«sh» — куда сгибается колено: −1 вперёд, 1 назад."""
+    def __init__(self, body, f, h, x=3.6, sf=1, sh=-1, hind="h", lean=0.0):
+        self.BONES = {"f": ("leg_f", "shin_f", "paw_f"), "h": tuple(f"{n}_{hind}" for n in ("leg", "shin", "paw", "toe")[:len(h)])}
+        self.body, self.leg, self.x, self.bend = body, {"f": f, "h": h}, x, {"f": sf, "h": sh}
+        self.miss, self.lean = 0.0, lean
+
+    @staticmethod
+    def turn(d, v):
+        c, s = math.cos(math.radians(d)), math.sin(math.radians(d))
+        return v[0] * c + v[1] * s, -v[0] * s + v[1] * c
+
+    def solve(self, kind, side, pose):
+        J = self.leg[kind]
+        H, K, A, T = J[0], J[1], J[2], J[-1]
+        up, back = pose.get("body", (0, 0))[:2]
+        rel = (H[0] - self.body[0], H[1] - self.body[1])
+        q = self.turn(pose.get("pitch", 0), rel)
+        sx = -self.x if side == "r" else self.x
+        hip = (up + q[0] - rel[0] - sx * math.sin(math.radians(pose.get("roll", 0))), back + q[1] - rel[1])
+        foot = tuple(pose.get(kind + side, (0, 0, 0))) + (0, 0, 0)
+        dz, dy, p, out = foot[:4]
+        toe = 0.0
+        if len(J) == 5:  # плюсна отдельно от пальцев: p — её наклон, пальцы плоско, пока лапа на земле
+            F = J[3]
+            toe = foot[5] if len(foot) > 8 else p * min(1.0, max(0.0, dy) / 1.5)
+            p += self.lean * dz + foot[4]
+            b0, b1 = self.turn(toe, (F[0] - T[0], F[1] - T[1])), self.turn(p, (A[0] - F[0], A[1] - F[1]))
+            a = (b0[0] + b1[0], b0[1] + b1[1])
+        else:
+            a = self.turn(p, (A[0] - T[0], A[1] - T[1]))
+        v = (T[0] + dy + a[0] - H[0] - hip[0], T[1] + dz + a[1] - H[1] - hip[1])
+        ang = lambda w: math.degrees(math.atan2(w[1], -w[0]))
+        u, w = (K[0] - H[0], K[1] - H[1]), (A[0] - K[0], A[1] - K[1])
+        l1, l2, d0 = math.hypot(*u), math.hypot(*w), math.hypot(*v)
+        d = min(max(d0, abs(l1 - l2) + 0.05), l1 + l2 - 0.004)
+        self.miss = max(self.miss, abs(d - d0))
+        b1 = math.degrees(math.acos(max(-1, min(1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d)))))
+        b2 = math.degrees(math.acos(max(-1, min(1, (l2 * l2 + d * d - l1 * l1) / (2 * l2 * d)))))
+        s = pose.get("s" + kind, self.bend[kind])
+        t1, t2 = ang(v) + s * b1 - ang(u), ang(v) - s * b2 - ang(w)
+        wrap = lambda g: (g + 180) % 360 - 180
+        t1, t2 = wrap(t1), wrap(t2)
+        A1, A2, A3 = t1, wrap(t2 - t1), wrap(p - t2)
+        free = pose.get(f"free_{kind}{side}")
+        spread = 0.0
+        if free:  # лапа в воздухе: (вес, бедро от тела, голень, кисть, вбок[, развод — поворот вокруг оси тела]) — углы, а не место подушек
+            w, *q = (*free, 0, 0, 0, 0, 0)[:6]
+            spread = q[4] * w
+            A1, A2, A3, out = (x * (1 - w) + y * w for x, y in zip((A1, A2, A3, out), (pose.get("pitch", 0) + q[0], q[1], q[2], q[3])))
+        return (A1, spread * (1 if side == "r" else -1), out * (1 if side == "r" else -1)), (A2, 0, 0), (A3, 0, 0), (0, -hip[0], hip[1]), *(((wrap(toe - p), 0, 0),) if len(J) == 5 else ())
+
+    def play(self, L, fn, times=None, n=24, loop=False, bones=None):
+        """Анимация из позы fn(t): дорожки тела и ног через равные кадры (или в times); bones — прочие кости."""
+        ts = sorted({round(t, 3) for t in (times or [L * i / n for i in range(n + 1)])})
+        tr = {}
+        for t in ts:
+            P = fn(t)
+            up, back = P.get("body", (0, 0))[:2]
+            tr.setdefault("body", {}).setdefault("rotation", {})[t] = (P.get("pitch", 0), P.get("yaw", 0), P.get("roll", 0))
+            tr["body"].setdefault("position", {})[t] = (P.get("x", 0), -up, back)
+            for k, names in self.BONES.items():
+                for side in "rl":
+                    a, b, c, m, *q = self.solve(k, side, P)
+                    for name, v in zip(names, (a, b, c, *q)):
+                        tr.setdefault(f"{name}_{side}", {}).setdefault("rotation", {})[t] = v
+                    tr[f"{names[0]}_{side}"].setdefault("position", {})[t] = m
+        out = {b: {k: (lin if k == "rotation" else lambda q: pos(q, "linear"))({t: tuple(round(x, 2) for x in v) for t, v in f.items()}) for k, f in ch.items()} for b, ch in tr.items()}
+        out.update(bones or {})
+        return anim(L, out, loop)
+
+    def step(self, u, S, duty, lift, curl=42, heel=26, land=-10, mid=0.0):
+        """Лапа в шаге: u — доля цикла от касания; опора едет назад ровно со скоростью земли, перенос — дугой, пальцы вниз."""
+        u %= 1.0
+        if u < duty:
+            k = u / duty
+            return mid - S / 2 + S * k, 0.0, heel * max(0.0, (k - 0.7) / 0.3) ** 1.6
+        k = (u - duty) / (1 - duty)
+        e = k * k * (3 - 2 * k)
+        p = heel + (curl - heel) * math.sin(math.pi * min(1, k * 1.6) / 2) if k < 0.62 else curl + (land - curl) * ((k - 0.62) / 0.38) ** 0.9
+        return mid + S / 2 - S * e, lift * math.sin(math.pi * k) ** 0.9, p if k < 0.985 else land
+
+    def walk(self, L, S, lift, duty=0.64, bob=0.35, roll=1.6, pitch=1.0, bones=None, n=24, mids=(0, 0), low=0.0, trot=False):
+        """Шаг в четыре такта (задняя правая, передняя правая, задняя левая, передняя левая) или рысь — диагональными парами."""
+        ph = {"hr": 0.0, "fr": 0.5, "hl": 0.5, "fl": 0.03} if trot else {"hr": 0.0, "fr": 0.25, "hl": 0.5, "fl": 0.75}
+
+        def fn(t):
+            u = t / L
+            P = {k: self.step(u - v, S, duty, lift, mid=mids[0 if k[0] == "f" else 1]) for k, v in ph.items()}
+            P.update(body=(-low + bob * math.cos(4 * math.pi * (u - 0.1)), 0), roll=roll * math.sin(2 * math.pi * (u + 0.06)), pitch=pitch * math.sin(4 * math.pi * (u + 0.08)), sf=-1)
+            return P
+        return self.play(L, fn, n=n, loop=True, bones=bones)
+
+    def run_pose(self, u, S, lift, leap, duty=0.3, rock=6.0, lag=0.09, low=0.3, reach=0.0, curl=70):
+        """Поза галопа в доле цикла u: задние толкают одна за другой, полёт, передние принимают; тело качается."""
+        ph = {"hl": 0.0, "hr": lag, "fl": 0.46, "fr": 0.46 + lag}
+        fly = max(0.0, math.sin(2 * math.pi * (u - 0.12))) * 0.8 + 0.35 * max(0.0, math.sin(2 * math.pi * (u - 0.62)))
+        P = {k: self.step(u - v, S, duty, lift, curl=curl if k[0] == "f" else curl * 0.7, heel=38, land=-14, mid=-reach if k[0] == "f" else reach * 0.4) for k, v in ph.items()}
+        P.update(body=(leap * fly - low, 0), pitch=-rock * math.sin(2 * math.pi * (u + 0.02)), sf=-1)
+        for k in ("fl", "fr", "hl", "hr"):
+            z, y, p = P[k]
+            P[k] = (z, y + (leap * fly * 0.75 if y > 0.01 else 0), p)
+        return P
+
+    def run(self, L, S, lift, leap, bones=None, n=20, **kw):
+        """Галоп петлёй."""
+        return self.play(L, lambda t: self.run_pose(t / L, S, lift, leap, **kw), n=n, loop=True, bones=bones)
+
+
+def ground_speed(S, duty, L):
+    """Скорость земли под шагом, блоков в секунду — для BossAnims.GAITS."""
+    return round(S / (duty * L) / 16, 2)
+
+
+def blend_poses(*keys):
+    """((t, поза), …) → fn(t): поза между ключами, плавный вход и выход; числа и кортежи смешиваются покомпонентно."""
+    def fn(t):
+        if t <= keys[0][0]:
+            return dict(keys[0][1])
+        for (ta, a), (tb, b) in zip(keys, keys[1:]):
+            if t <= tb:
+                k = (t - ta) / (tb - ta)
+                k = k * k * (3 - 2 * k)
+                out = {}
+                for name in set(a) | set(b):
+                    u, v = a.get(name), b.get(name)
+                    if name in ("sf", "sh"):
+                        rest = 1 if name == "sf" else -1
+                        out[name] = (rest if u is None else u) * (1 - k) + (rest if v is None else v) * k
+                        continue
+                    if name.startswith("free_"):
+                        u, v = u or (0, *v[1:]), v or (0, *u[1:])
+                    n = max(len(q) for q in (u, v) if isinstance(q, tuple)) if isinstance(u, tuple) or isinstance(v, tuple) else 0
+                    if n:
+                        u, v = (tuple(q or ()) + (0,) * n for q in (u, v))
+                        out[name] = tuple(u[i] * (1 - k) + v[i] * k for i in range(n))
+                    else:
+                        out[name] = (u or 0) * (1 - k) + (v or 0) * k
+                return out
+        return dict(keys[-1][1])
+    return fn
+
+
+def curve(*frames, fn=None):
+    """(t, x, y, z), … → плавная дорожка поворота."""
+    return {"rotation": (fn or rot)(seq(*frames))}
+
+
+def tail_wave(L, names, amp, base=(0, 0, 0), cycles=1, lag=0.12, phase=0.0, grow=1.15):
+    """Хвост волной: каждое звено отстаёт от предыдущего."""
+    return {b: {"rotation": lin(osc(L, tuple(v * grow ** i for v in amp), base=base if i == 0 else tuple(v * 0.4 for v in base), cycles=cycles, phase=phase - lag * i))} for i, b in enumerate(names)}
+
+
+def ears(L, *flicks, at=(0, 0, 0)):
+    """Уши: покой at, рывки (время, сторона «r»/«l»/«b», угол x, угол z)."""
+    out = {}
+    for s in "rl":
+        m = 1 if s == "r" else -1
+        k = {0: (at[0], at[1] * m, at[2] * m), L: (at[0], at[1] * m, at[2] * m)}
+        for t, side, x, z in flicks:
+            if side in (s, "b"):
+                for q, w in ((-0.09, 0.0), (0.0, 1.0), (0.09, 0.15), (0.17, 0.7), (0.3, 0.0)):
+                    if 0 < t + q < L:
+                        k[round(t + q, 3)] = (at[0] + x * w, at[1] * m, (at[2] + z * w) * m)
+        out[f"ear_{s}"] = {"rotation": lin(dict(sorted(k.items())))}
+    return out
+
+
+def ears_hold(k, x=-42, z=20):
+    """Уши прижаты: (к t0, до t1, длина)."""
+    a, b, L = k
+    f = lambda m: curve((0, 0, 0, 0), (a, x, 0, z * m), (b, x, 0, z * m), *(() if b >= L else ((L, 0, 0, 0),)))
+    return {"ear_r": f(1), "ear_l": f(-1)}
+
+
+def fall_over(L, legs, h, dx, bones, side=1):
+    """Гибель четвероногого (п. 4.160): ноги подломились, зверь валится на бок, верхние лапы опадают чуть позже нижних; h — на
+    сколько поднять повёрнутое тело, чтобы бок лёг на землю, dx — сдвиг к середине."""
+    b = {"root": {"rotation": rot(seq((0, 0, 0, 0), (0.3 * L, 4, 0, 12 * side), (0.72 * L, 0, 0, 88 * side), (0.82 * L, 0, 0, 83 * side), (L, 0, 0, 87 * side)), "easeInQuad"),
+                  "position": pos(seq((0, 0, 0, 0), (0.3 * L, 0, 0.9, 0), (0.72 * L, -dx * side, -h, 0), (0.82 * L, -dx * side, -h - 0.5, 0), (L, -dx * side, -h, 0)), "easeInQuad")}}
+    for i, n in enumerate(legs):
+        for j, s in enumerate("rl"):
+            m, q = (1 if s == "r" else -1), (1.0, 0.7)[j]
+            v = ((-24, 34, 30), (28, 30, -40))[i // 3][i % 3] * q
+            hang = 0 if i % 3 else (14 if j else -4)
+            b[f"{n}_{s}"] = {"rotation": rot(seq((0, 0, 0, 0), (0.3 * L, v * 0.8, 0, 0), (0.72 * L, v * 0.4, 0, 0), (0.86 * L, v * 1.15, 0, hang * side), (L, v, 0, hang * side)))}
+    b.update(bones)
+    return anim(L, b, "hold_on_last_frame")
+
+
+# --- порченый зверь ---
+BEAST_Q = Quad((13, 0), ((12.0, -5.0), (6.4, -4.7), (1.9, -5.1), (0.3, -7.5)), ((12.6, 6.0), (8.0, 4.7), (4.7, 8.3), (1.1, 6.9), (0.3, 4.8)), x=3.65)
+BEAST_TAIL = ("tail1", "tail2", "tail3")
+
+
+def wild_beast(a):
+    """Порченый зверь (п. 4.160): рысь и галоп с настоящей опорой, бросок с приседа, осколки на холке дышат светом."""
+    Q, B = BEAST_Q, blend_poses
+    cr = {f"cr_{k}": {"scale": scl({t: (1 + 0.035 * s, 1 + 0.09 * s, 1 + 0.035 * s) for i in range(9) for t, s in ((round(0.4 * i, 2), math.sin(2 * math.pi * (i / 8 + 0.13 * k))),)})} for k in range(11)}
+    a["ambient"] = anim(3.2, {**cr, "cr_h": {"scale": scl({0: (1, 1, 1), 1.6: (1.06, 1.14, 1.06), 3.2: (1, 1, 1)})}}, True)
+    # стоит: дышит всем телом, переносит вес, голова ниже плеч — принюхивается; уши ходят врозь
+    a["idle"] = Q.play(4.8, lambda t: {"body": (-0.45 + 0.28 * math.sin(2 * math.pi * t / 2.4), 0.15 * math.sin(2 * math.pi * t / 4.8)), "pitch": 0.7 * math.sin(2 * math.pi * (t / 2.4 + 0.2)), "roll": 0.8 * math.sin(2 * math.pi * t / 4.8)}, n=24, loop=True, bones={
+        "neck": curve((0, 9, 0, 0), (0.9, 7, 11, 2), (1.9, 10, 9, 0), (2.7, 5, -10, -3), (3.8, 11, -8, 0), (4.8, 9, 0, 0)), "skull": curve((0, -5, 0, 0), (1.2, -3, 4, 5), (2.6, -6, 0, 0), (3.3, -2, -4, -5), (4.8, -5, 0, 0)),
+        "jaw": curve((0, 2, 0, 0), (1.3, 2, 0, 0), (1.6, 10, 0, 0), (2.0, 3, 0, 0), (3.6, 3, 0, 0), (3.9, 8, 0, 0), (4.8, 2, 0, 0)), "tongue": curve((0, 0, 0, 0), (1.6, 6, 0, 0), (2.0, 0, 0, 0), (4.8, 0, 0, 0)),
+        **ears(4.8, (0.8, "r", -26, 18), (2.4, "l", -28, 20), (2.62, "l", -18, 12), (3.9, "b", 14, -8)), **tail_wave(4.8, BEAST_TAIL, (3, 9, 0), (-6, 0, 0), cycles=2)})
+    a["walk"] = Q.walk(0.64, 8.6, 2.6, duty=0.53, bob=0.42, roll=1.6, pitch=0.9, low=0.95, trot=True, bones={
+        "neck": {"rotation": lin(osc(0.64, (2.4, 0, 0), base=(10, 0, 0), phase=0.15, cycles=2))}, "skull": {"rotation": lin(osc(0.64, (2.0, 0, 1.5), base=(-7, 0, 0), phase=0.4, cycles=2))}, "jaw": {"rotation": lin(osc(0.64, (2.5, 0, 0), base=(6, 0, 0), cycles=2))},
+        "ear_r": {"rotation": lin(osc(0.64, (6, 0, 4), base=(-14, 0, 8), cycles=2, phase=0.6))}, "ear_l": {"rotation": lin(osc(0.64, (6, 0, -4), base=(-14, 0, -8), cycles=2, phase=0.6))}, **tail_wave(0.64, BEAST_TAIL, (4, 9, 0), (2, 0, 0))})
+    a["run"] = Q.run(0.48, 11.5, 4.6, 3.0, duty=0.34, rock=7, low=0.9, reach=1.5, bones={
+        "neck": {"rotation": lin(osc(0.48, (8, 0, 0), base=(3, 0, 0), phase=0.1))}, "skull": {"rotation": lin(osc(0.48, (6, 0, 0), base=(-4, 0, 0), phase=0.55))}, "jaw": {"rotation": lin(osc(0.48, (7, 0, 0), base=(16, 0, 0), phase=0.3))}, "tongue": {"rotation": lin(osc(0.48, (9, 6, 0), base=(6, 0, 0), phase=0.1))},
+        "ear_r": {"rotation": lin(osc(0.48, (8, 0, 5), base=(-38, 0, 16), phase=0.3))}, "ear_l": {"rotation": lin(osc(0.48, (8, 0, -5), base=(-38, 0, -16), phase=0.3))}, **tail_wave(0.48, BEAST_TAIL, (14, 4, 0), (12, 0, 0), lag=0.14)})
+    flat = lambda *k: ears_hold(k)
+    # укус: присел назад, рывок с шагом правой, пасть захлопнулась на 0.28 с, мотнул головой
+    a["attack"] = Q.play(0.6, B((0, {}), (0.14, {"body": (-2.0, 2.4), "pitch": -3}), (0.28, {"body": (-1.4, -4.0), "pitch": 6, "fr": (-5.0, 0, 0), "hl": (0, 0, 24), "hr": (0, 0, 30)}), (0.42, {"body": (-1.0, -2.6), "pitch": 3, "fr": (-5.0, 0, 0), "hr": (-1.5, 0.6, 20)}), (0.6, {})), n=15, bones={
+        "neck": curve((0, 0, 0, 0), (0.14, -24, 0, 0), (0.28, 20, 0, 0), (0.38, 16, 14, 8), (0.48, 12, -10, -8), (0.6, 0, 0, 0)), "skull": curve((0, 0, 0, 0), (0.14, -12, 0, 0), (0.28, 4, 0, 0), (0.38, 0, 8, 12), (0.48, 0, -8, -10), (0.6, 0, 0, 0)),
+        "jaw": curve((0, 0, 0, 0), (0.14, 46, 0, 0), (0.22, 44, 0, 0), (0.28, 0, 0, 0), (0.6, 0, 0, 0)), "tongue": curve((0, 0, 0, 0), (0.14, 14, 0, 0), (0.28, 0, 0, 0), (0.6, 0, 0, 0)), **flat(0.1, 0.4, 0.6),
+        "tail1": curve((0, 0, 0, 0), (0.14, 18, 0, 0), (0.3, -14, 10, 0), (0.6, 0, 0, 0)), "tail2": curve((0, 0, 0, 0), (0.18, 14, 0, 0), (0.36, -12, 10, 0), (0.6, 0, 0, 0)), "tail3": curve((0, 0, 0, 0), (0.22, 14, 0, 0), (0.42, -12, 10, 0), (0.6, 0, 0, 0))})
+    # прыжок (сервер — CorruptedBeast.POUNCE_LEAP = 6 тиков): вжался, задние выстрелили на 0.3 с, полёт струной, приземлился на передние
+    a["pounce"] = Q.play(1.0, B((0, {}), (0.26, {"body": (-4.4, 2.6), "pitch": 4, "sf": 1, "hr": (0, 0, -8), "hl": (0, 0, -8)}), (0.36, {"body": (0.6, -2.4), "pitch": -15, "sf": -1, "fr": (-7, 7, 30), "fl": (-6, 6, 34), "hr": (2, 0.6, 52), "hl": (2.4, 0.4, 50)}),
+                                (0.5, {"body": (1.8, -2.0), "pitch": -5, "sf": -1, "fr": (-9, 8.5, 20), "fl": (-8.4, 7.6, 24), "hr": (10, 5, 84), "hl": (9.4, 4.4, 84)}), (0.66, {"body": (0.6, -1.0), "pitch": 9, "sf": -1, "fr": (-6, 2.6, -10), "fl": (-5.2, 2.2, -10), "hr": (8, 5.4, 74), "hl": (7.6, 5, 74)}),
+                                (0.76, {"body": (-3.0, -1.0), "pitch": 10, "sf": 1, "fr": (-3, 0, 0), "fl": (-2.4, 0, 0), "hr": (1, 2.2, 46), "hl": (0.6, 1.8, 40)}), (0.86, {"body": (-2.6, 0), "pitch": 2, "fr": (-3, 0, 0), "fl": (-2.4, 0, 0), "hr": (-3, 0, 0), "hl": (-2.6, 0, 0)}), (1.0, {})), n=28, bones={
+        "neck": curve((0, 0, 0, 0), (0.26, 18, 0, 0), (0.38, -22, 0, 0), (0.6, -6, 0, 0), (0.76, 16, 0, 0), (1.0, 0, 0, 0)), "skull": curve((0, 0, 0, 0), (0.26, -16, 0, 0), (0.4, -4, 0, 0), (0.7, -14, 0, 0), (0.78, 8, 0, 0), (1.0, 0, 0, 0)),
+        "jaw": curve((0, 0, 0, 0), (0.26, 8, 0, 0), (0.42, 50, 0, 0), (0.68, 46, 0, 0), (0.76, 0, 0, 0), (1.0, 0, 0, 0)), "tongue": curve((0, 0, 0, 0), (0.42, 16, 0, 0), (0.68, 10, 0, 0), (0.76, 0, 0, 0), (1.0, 0, 0, 0)), **flat(0.2, 0.8, 1.0),
+        "tail1": curve((0, 0, 0, 0), (0.26, 16, 0, 0), (0.42, -20, 0, 0), (0.62, 6, 0, 0), (0.8, 26, 0, 0), (1.0, 0, 0, 0)), "tail2": curve((0, 0, 0, 0), (0.3, 12, 0, 0), (0.48, -18, 0, 0), (0.68, 8, 0, 0), (0.86, 20, 0, 0), (1.0, 0, 0, 0)), "tail3": curve((0, 0, 0, 0), (0.34, 10, 0, 0), (0.54, -16, 0, 0), (0.74, 10, 0, 0), (0.9, 16, 0, 0), (1.0, 0, 0, 0))})
+    # лапа: привстал на задних, правая наискось сверху
+    a["claw"] = Q.play(0.6, B((0, {}), (0.18, {"body": (0.8, 1.6), "pitch": -17, "sf": -1, "fr": (-7, 14, 40, 3), "fl": (-2, 5.5, 55), "hr": (0, 0, 0), "hl": (0, 0, 0)}), (0.32, {"body": (-1.6, -2.6), "pitch": 6, "fr": (-7, 0.6, 4, -10), "fl": (-1, 0, 0), "hr": (0, 0, 26)}), (0.42, {"body": (-1.4, -1.6), "pitch": 4, "fr": (-3, 0, 0, -8), "fl": (-1, 0, 0)}), (0.6, {})), n=15, bones={
+        "neck": curve((0, 0, 0, 0), (0.18, -6, -14, 0), (0.32, 14, 16, 0), (0.6, 0, 0, 0)), "skull": curve((0, 0, 0, 0), (0.18, 8, 0, -8), (0.32, -4, 0, 10), (0.6, 0, 0, 0)), "jaw": curve((0, 0, 0, 0), (0.18, 32, 0, 0), (0.4, 16, 0, 0), (0.6, 0, 0, 0)), **flat(0.12, 0.42, 0.6),
+        "tail1": curve((0, 0, 0, 0), (0.18, 8, 22, 0), (0.34, 10, -22, 0), (0.6, 0, 0, 0)), "tail2": curve((0, 0, 0, 0), (0.22, 6, 18, 0), (0.4, 6, -20, 0), (0.6, 0, 0, 0)), "tail3": curve((0, 0, 0, 0), (0.26, 4, 16, 0), (0.44, 4, -20, 0), (0.6, 0, 0, 0))})
+    # вой: осел на задние, морда к небу, горло дрожит, уши прижаты, хвост стелется
+    up = {"body": (-1.6, 1.0), "pitch": -15, "hr": (-1.6, 0, 0), "hl": (-1.6, 0, 0)}
+    a["howl"] = Q.play(2.4, B((0, {}), (0.5, up), (1.2, {**up, "body": (-1.2, 1.0), "pitch": -17}), (1.9, up), (2.4, {})), n=24, bones={
+        "neck": curve((0, 0, 0, 0), (0.25, 16, 0, 0), (0.55, -40, 0, 0), (1.2, -44, 5, 0), (1.9, -40, -4, 0), (2.4, 0, 0, 0)), "skull": curve((0, 0, 0, 0), (0.55, -14, 0, 0), (1.9, -15, 0, 0), (2.4, 0, 0, 0)),
+        "jaw": {"rotation": lin(seq((0, 0, 0, 0), (0.55, 30, 0, 0), *((round(0.6 + 0.08 * k, 2), 30 + 4 * math.sin(k * 0.6) + (1.6 if k % 2 else -1.6), 0, 0) for k in range(17)), (2.1, 8, 0, 0), (2.4, 0, 0, 0)))}, "tongue": curve((0, 0, 0, 0), (0.6, 12, 0, 0), (1.9, 12, 0, 0), (2.4, 0, 0, 0)), **flat(0.45, 1.9, 2.4),
+        "tail1": curve((0, 0, 0, 0), (0.5, 2, 0, 0), (1.2, 4, 8, 0), (1.9, 2, -6, 0), (2.4, 0, 0, 0)), "tail2": curve((0, 0, 0, 0), (0.5, 10, 0, 0), (1.9, 10, 0, 0), (2.4, 0, 0, 0))})
+    # берёт след: шаг передней, нос у земли водит влево-вправо
+    low = {"body": (-1.8, -1.2), "pitch": 7, "fr": (-3.0, 0, 0), "fl": (1.0, 0, 6)}
+    a["sniff"] = Q.play(2.2, B((0, {}), (0.2, {"body": (-0.8, -0.4), "pitch": 3, "sf": -1, "fr": (-1.5, 1.6, 30)}), (0.4, low), (1.6, {**low, "body": (-2.0, -1.4)}), (1.85, {"body": (-0.8, -0.6), "pitch": 3, "sf": -1, "fr": (-1.5, 1.4, 26)}), (2.2, {})), n=24, bones={
+        "neck": curve((0, 0, 0, 0), (0.4, 27, -12, 0), (0.8, 30, 12, 0), (1.2, 28, -10, 0), (1.6, 25, 8, 0), (2.2, 0, 0, 0)), "skull": {"rotation": lin(seq((0, 0, 0, 0), (0.4, -8, 0, 0), *((round(0.46 + 0.07 * k, 2), -5 if k % 2 else -10, 0, 0) for k in range(16)), (1.7, -6, 0, 0), (2.2, 0, 0, 0)))},
+        "jaw": curve((0, 0, 0, 0), (0.5, 6, 0, 0), (0.7, 0, 0, 0), (1.3, 6, 0, 0), (1.5, 0, 0, 0), (2.2, 0, 0, 0)), **ears(2.2, (0.6, "b", 18, -6), (1.3, "r", 20, -8), (1.7, "l", -20, 14)), **tail_wave(2.2, BEAST_TAIL, (0, 13, 0), cycles=3)})
+    # оскал: припал на локти, холка дыбом, челюсть дрожит, хвост палкой; шажок назад
+    dn = {"body": (-3.4, 1.2), "pitch": 6, "sf": 1, "fr": (-2.0, 0, 0, 2), "fl": (-1.0, 0, 0, 2)}
+    a["snarl"] = Q.play(2.1, B((0, {}), (0.35, dn), (0.95, {**dn, "roll": 2}), (1.1, {**dn, "body": (-3.2, 1.9), "hr": (1.0, 1.0, 20)}), (1.25, {**dn, "body": (-3.4, 2.4), "hr": (1.6, 0, 0)}), (1.7, {**dn, "body": (-3.4, 2.4), "hr": (1.6, 0, 0)}), (2.1, {})), n=24, bones={
+        "neck": curve((0, 0, 0, 0), (0.35, 6, 0, 0), (0.8, 7, 9, 0), (1.3, 6, -9, 0), (1.7, 6, 0, 0), (2.1, 0, 0, 0)), "skull": curve((0, 0, 0, 0), (0.35, -4, 0, 0), (0.8, -5, 0, 5), (1.3, -5, 0, -5), (1.7, -4, 0, 0), (2.1, 0, 0, 0)),
+        "jaw": {"rotation": lin(seq((0, 0, 0, 0), (0.35, 16, 0, 0), *((round(0.35 + 0.09 * k, 2), 13 if k % 2 else 19, 0, 0) for k in range(1, 15)), (1.75, 14, 0, 0), (2.1, 0, 0, 0)))}, **flat(0.3, 1.75, 2.1),
+        **{f"cr_{k}": {"rotation": lin(seq((0, 0, 0, 0), (0.35, -4, 0, 0), *((round(0.41 + 0.06 * i, 2), -4, 0, 2.4 if (i + k) % 2 else -2.4) for i in range(21)), (1.75, -3, 0, 0), (2.1, 0, 0, 0)))} for k in range(8)},
+        "tail1": curve((0, 0, 0, 0), (0.35, 30, 0, 0), (1.7, 30, 0, 0), (2.1, 0, 0, 0)), "tail2": curve((0, 0, 0, 0), (0.35, 8, 0, 0), (1.0, 8, 8, 0), (1.4, 8, -8, 0), (1.7, 8, 0, 0), (2.1, 0, 0, 0))})
+    # чешется задней лапой за ухом: сел на левый бок
+    sit = {"body": (-3.0, 1.6), "pitch": -13, "roll": 4, "hl": (-3.4, 0, -34)}
+
+    def scratch(t):
+        P = B((0, {}), (0.35, sit), (1.5, sit), (1.9, {}))(t)
+        k = max(0.0, min(1.0, (t - 0.1) / 0.3, (1.8 - t) / 0.3))
+        k = k * k * (3 - 2 * k)
+        beat_ = 1.5 * math.sin(2 * math.pi * 5.5 * t)
+        P["hr"] = (-10.5 * k, (12.5 + beat_) * k, (30 - 8 * beat_) * k, 1.5 * k)
+        return P
+    a["scratch"] = Q.play(1.9, scratch, n=57, bones={"neck": curve((0, 0, 0, 0), (0.35, 16, 24, -18), (1.5, 16, 24, -18), (1.9, 0, 0, 0)), "skull": {"rotation": lin(seq((0, 0, 0, 0), (0.35, 0, 8, -16), *((round(0.4 + 0.09 * k, 2), 2 if k % 2 else -2, 8, -14 if k % 2 else -19) for k in range(12)), (1.55, 0, 8, -14), (1.9, 0, 0, 0)))},
+                                                  "jaw": curve((0, 0, 0, 0), (0.5, 12, 0, 0), (1.4, 12, 0, 0), (1.9, 0, 0, 0)), "ear_r": curve((0, 0, 0, 0), (0.35, -20, 0, 24), (1.5, -20, 0, 24), (1.9, 0, 0, 0)), **tail_wave(1.9, BEAST_TAIL, (0, 8, 0), cycles=3)})
+    # отряхивается: волна от носа к хвосту, осколки звенят
+    w = lambda t, d, z: (z * math.sin(2 * math.pi * 5 * (t - d)) * max(0.0, min(1.0, (t - d - 0.1) / 0.2, (1.25 - t + d) / 0.3)))
+    tt = [round(0.04 * k, 2) for k in range(41)]
+    a["shake"] = Q.play(1.6, lambda t: {"body": (-1.2 * min(1, t / 0.2, (1.6 - t) / 0.3), 0), "roll": w(t, 0.12, 6), "fr": (-0.6 * min(1, t / 0.2, (1.6 - t) / 0.3), 0, 0, 0), "fl": (-0.6 * min(1, t / 0.2, (1.6 - t) / 0.3), 0, 0, 0)}, times=tt, bones={
+        "neck": {"rotation": lin({t: (12 * min(1, t / 0.2, (1.6 - t) / 0.3), 0, w(t, 0.04, 13)) for t in tt})}, "skull": {"rotation": lin({t: (0, w(t, 0.02, 6), w(t, 0, 16)) for t in tt})}, "jaw": curve((0, 0, 0, 0), (0.3, 10, 0, 0), (1.2, 8, 0, 0), (1.6, 0, 0, 0)),
+        "ear_r": {"rotation": lin({t: (-10 * min(1, t / 0.2, (1.6 - t) / 0.3), 0, w(t, 0.06, 30)) for t in tt})}, "ear_l": {"rotation": lin({t: (-10 * min(1, t / 0.2, (1.6 - t) / 0.3), 0, w(t, 0.06, 30)) for t in tt})},
+        **{f"cr_{k}": {"rotation": lin({t: (0, 0, w(t, 0.12 + 0.02 * k, 5)) for t in tt})} for k in range(11)}, **{b: {"rotation": lin({t: (6 * min(1, t / 0.2, (1.6 - t) / 0.3), w(t, 0.2 + 0.06 * i, 12), w(t, 0.2 + 0.06 * i, 10)) for t in tt})} for i, b in enumerate(BEAST_TAIL)}})
+    # роет: передние по очереди гребут землю назад, нос между лапами
+    def dig(t):
+        k = min(1.0, t / 0.3, (2.2 - t) / 0.35)
+        k = k * k * (3 - 2 * k)
+        P = {"body": (-2.6 * k, 1.4 * k), "pitch": 8 * k, "hr": (0.8 * k, 0, 0, 1.5 * k), "hl": (0.8 * k, 0, 0, 1.5 * k)}
+        for i, s in enumerate(("fr", "fl")):
+            u = (t / 0.34 + 0.5 * i) % 1
+            z, y, p = (-4.5 + 6.5 * (u / 0.45), 0.0, 10) if u < 0.45 else (2.0 - 6.5 * (u - 0.45) / 0.55, 2.6 * math.sin(math.pi * (u - 0.45) / 0.55), 46 * math.sin(math.pi * (u - 0.45) / 0.55))
+            P[s] = (z * k, y * k, p * k)
+        return P
+    a["dig"] = Q.play(2.2, dig, n=66, bones={"neck": curve((0, 0, 0, 0), (0.35, 20, 0, 0), (0.9, 23, 10, 0), (1.4, 21, -10, 0), (1.85, 20, 0, 0), (2.2, 0, 0, 0)), "skull": curve((0, 0, 0, 0), (0.35, 6, 0, 0), (0.9, 8, 0, 8), (1.4, 8, 0, -8), (1.85, 6, 0, 0), (2.2, 0, 0, 0)), "jaw": curve((0, 0, 0, 0), (0.5, 12, 0, 0), (1.8, 12, 0, 0), (2.2, 0, 0, 0)),
+                                              **ears(2.2, (0.7, "b", -20, 10), (1.5, "b", -20, 10)), **tail_wave(2.2, BEAST_TAIL, (2, 14, 0), (14, 0, 0), cycles=4)})
+    a["hurt"] = Q.play(0.35, B((0, {}), (0.1, {"body": (-1.6, 1.8), "pitch": -5, "roll": 4}), (0.35, {})), n=10, bones={"neck": curve((0, 0, 0, 0), (0.1, -14, 12, 0), (0.35, 0, 0, 0)), "jaw": curve((0, 0, 0, 0), (0.1, 26, 0, 0), (0.35, 0, 0, 0)), **flat(0.08, 0.2, 0.35), "tail1": curve((0, 0, 0, 0), (0.1, -20, 0, 0), (0.35, 0, 0, 0))})
+    a["death"] = fall_over(1.0, ("leg_f", "shin_f", "paw_f", "leg_h", "shin_h", "paw_h"), 5.3, 5.5, {"neck": curve((0, 0, 0, 0), (0.3, -20, 0, 0), (0.75, 12, 0, 0), (1.0, 14, 8, 6)), "skull": curve((0, 0, 0, 0), (0.75, 10, 0, 0), (1.0, 6, 6, 8)), "jaw": curve((0, 0, 0, 0), (0.3, 36, 0, 0), (1.0, 24, 0, 0)), "tongue": curve((0, 0, 0, 0), (0.7, 0, 0, 0), (1.0, 10, 24, 0)), **ears_hold((0.2, 1.0, 1.0)),
+                                                                                        "tail1": curve((0, 0, 0, 0), (0.4, 24, 0, 0), (1.0, -18, 12, 0)), "tail2": curve((0, 0, 0, 0), (0.5, 20, 0, 0), (1.0, -8, 14, 0)), "tail3": curve((0, 0, 0, 0), (0.6, 16, 0, 0), (1.0, -4, 14, 0))})
+    return a
+
+
+# --- лунная рысь ---
+LYNX_Q = Quad((10, 0), ((9.6, -5.6), (5.0, -5.4), (1.6, -5.8), (0.3, -8.0)), ((10.8, 5.6), (7.2, 4.0), (4.4, 7.2), (1.0, 6.0), (0.3, 4.0)), x=2.5, hind="b")
+LYNX_TAIL = ("tail", "tail_tip")
+
+
+def ease(t, t_in, t_out, L):
+    """0 → 1 к t_in, держится до t_out, 0 к L; плавно."""
+    k = max(0.0, min(1.0, t / t_in, (L - t) / max(1e-6, L - t_out)))
+    return k * k * (3 - 2 * k)
+
+
+def settle(Q, a, name, P, t, L, breathe, bones_in, bones, mid=None):
+    """Поза фамильяра (п. 4.160): <name>_in — опускается в позу P (через mid), <name> — петля с дыханием breathe(t) → добавка к телу."""
+    a[f"{name}_in"] = Q.play(t, blend_poses((0, {}), *([(t * 0.5, mid)] if mid else []), (t, P)), n=max(10, int(t * 24)), bones=bones_in)
+
+    def fn(q):
+        up, back = P["body"]
+        return {**P, "body": (up + breathe(q), back)}
+    a[name] = Q.play(L, fn, n=24, loop=True, bones=bones)
+
+
+def moon_cat(a):
+    """Лунная рысь (п. 4.160): кошачий шаг след в след, галоп с выгибом, прыжок с приседа, садится на хвост-обрубок."""
+    Q, B, T = LYNX_Q, blend_poses, LYNX_TAIL
+    a["ambient"] = anim(2.5, {"pendant": a["ambient"]["bones"]["pendant"]}, True)
+    a["idle"] = Q.play(5.0, lambda t: {"body": (-0.35 + 0.16 * math.sin(2 * math.pi * t / 2.5), 0.1 * math.sin(2 * math.pi * t / 5)), "pitch": 0.5 * math.sin(2 * math.pi * (t / 2.5 + 0.2)), "roll": 0.7 * math.sin(2 * math.pi * t / 5)}, n=24, loop=True, bones={
+        "neck": curve((0, 0, 0, 0), (0.7, -2, 12, 0), (1.9, -1, 14, 0), (2.4, 2, -4, 0), (3.2, -2, -15, 0), (4.2, 0, -12, 0), (5.0, 0, 0, 0)), "skull": curve((0, 0, 0, 0), (1.2, 2, 4, 7), (2.0, 0, 0, 0), (3.5, 3, -4, -6), (5.0, 0, 0, 0)), "jaw": curve((0, 0, 0, 0), (5.0, 0, 0, 0)),
+        **ears(5.0, (0.6, "r", 6, 22), (0.84, "r", 4, 16), (2.6, "l", 6, 22), (3.9, "b", -16, 12)), **tail_wave(5.0, T, (5, 15, 0), cycles=3, lag=0.1)})
+    a["walk"] = Q.walk(0.64, 8.6, 2.1, duty=0.58, bob=0.22, roll=1.8, pitch=0.7, low=0.75, bones={
+        "neck": {"rotation": lin(osc(0.64, (1.6, 0, 0), base=(5, 0, 0), phase=0.3, cycles=2))}, "skull": {"rotation": lin(osc(0.64, (1.6, 0, -1.4), base=(-5, 0, 0), phase=0.75, cycles=2))}, **tail_wave(0.64, T, (4, 12, 0), (4, 0, 0))})
+    a["run"] = Q.run(0.44, 11.0, 3.8, 2.8, duty=0.35, rock=7.5, low=0.7, reach=1.4, curl=78, bones={
+        "neck": {"rotation": lin(osc(0.44, (8, 0, 0), base=(4, 0, 0), phase=0.1))}, "skull": {"rotation": lin(osc(0.44, (6, 0, 0), base=(-5, 0, 0), phase=0.55))}, **ears_hold((0.05, 0.44, 0.44), -20, 8), **tail_wave(0.44, T, (16, 6, 0), (12, 0, 0))})
+    a["run"]["bones"].update({f"ear_{s}": {"rotation": lin(osc(0.44, (6, 0, 0), base=(-24, 0, 12 if s == "r" else -12), phase=0.3))} for s in "rl"})
+    flat = lambda *k: ears_hold(k, -38, 26)
+    # лапа: быстрый замах правой, корпус следом
+    a["swipe"] = Q.play(0.5, B((0, {}), (0.15, {"body": (0.0, 1.4), "pitch": -11, "sf": -1, "fr": (-4.6, 10.5, 60, 4), "fl": (-0.6, 0, 0)}), (0.28, {"body": (-1.0, -2.0), "pitch": 4, "sf": -1, "fr": (-6.5, 2.4, 10, -14), "hr": (0, 0, 22)}), (0.38, {"body": (-0.8, -1.2), "pitch": 2, "fr": (-3, 0, 0, -8)}), (0.5, {})), n=15, bones={
+        "neck": curve((0, 0, 0, 0), (0.15, -6, -12, 0), (0.28, 10, 14, 0), (0.5, 0, 0, 0)), "skull": curve((0, 0, 0, 0), (0.15, 6, 0, -8), (0.28, -2, 0, 10), (0.5, 0, 0, 0)), "jaw": curve((0, 0, 0, 0), (0.15, 28, 0, 0), (0.35, 8, 0, 0), (0.5, 0, 0, 0)), **flat(0.1, 0.34, 0.5),
+        "tail": curve((0, 0, 0, 0), (0.15, 24, 18, 0), (0.3, 20, -22, 0), (0.5, 0, 0, 0))})
+    # трёпка: на задних, обе лапы сверху
+    a["maul"] = Q.play(0.7, B((0, {}), (0.1, {"body": (-1.6, 1.2), "pitch": 2}), (0.24, {"body": (0.2, 2.6), "pitch": -32, "sf": -1, "fr": (-6, 15, 30, 10), "fl": (-5.4, 14.2, 34, 10), "hr": (0, 0, 4), "hl": (0, 0, 4)}), (0.38, {"body": (-1.6, -3.0), "pitch": 8, "sf": -1, "fr": (-7, 1.6, 0, -4), "fl": (-6.4, 1.2, 0, -4), "hr": (0, 0, 28), "hl": (0, 0, 28)}), (0.5, {"body": (-1.4, -1.8), "pitch": 5, "fr": (-3, 0, 0), "fl": (-2.6, 0, 0)}), (0.7, {})), n=18, bones={
+        "neck": curve((0, 0, 0, 0), (0.24, 8, 0, 0), (0.38, 12, 0, 0), (0.7, 0, 0, 0)), "skull": curve((0, 0, 0, 0), (0.24, 14, 0, 0), (0.4, -6, 0, 10), (0.52, -4, 0, -10), (0.7, 0, 0, 0)), "jaw": curve((0, 0, 0, 0), (0.2, 44, 0, 0), (0.36, 38, 0, 0), (0.44, 4, 0, 0), (0.7, 0, 0, 0)), **flat(0.12, 0.5, 0.7), "tail": curve((0, 0, 0, 0), (0.24, -16, 0, 0), (0.44, 32, 0, 0), (0.7, 0, 0, 0))})
+    # прыжок: вжалась и повиляла крупом, распрямилась, летит вытянувшись, приземлилась на передние
+    a["pounce"] = Q.play(1.2, B((0, {}), (0.14, {"body": (-3.4, 1.8), "pitch": 3}), (0.24, {"body": (0.4, -2.0), "pitch": -18, "sf": -1, "fr": (-6, 7, 34), "fl": (-5.2, 6, 38), "hr": (1.6, 0.6, 46), "hl": (2.0, 0.4, 46)}), (0.42, {"body": (1.8, -1.6), "pitch": -6, "sf": -1, "fr": (-8.4, 9, 16), "fl": (-7.8, 8.2, 20), "hr": (9, 5, 80), "hl": (8.4, 4.4, 80)}),
+                                (0.72, {"body": (1.0, -1.0), "pitch": 9, "sf": -1, "fr": (-6, 3.2, -6), "fl": (-5.2, 2.8, -6), "hr": (7, 5.4, 72), "hl": (6.6, 5, 72)}), (0.86, {"body": (-2.6, -1.0), "pitch": 10, "fr": (-3, 0, 0), "fl": (-2.4, 0, 0), "hr": (0, 2.2, 40), "hl": (-0.4, 1.8, 36)}), (0.98, {"body": (-2.2, 0), "pitch": 1, "fr": (-3, 0, 0), "fl": (-2.4, 0, 0), "hr": (-3, 0, 0), "hl": (-2.6, 0, 0)}), (1.2, {})), n=30, bones={
+        "neck": curve((0, 0, 0, 0), (0.14, 8, 0, 0), (0.28, -14, 0, 0), (0.7, 0, 0, 0), (0.86, 12, 0, 0), (1.2, 0, 0, 0)), "skull": curve((0, 0, 0, 0), (0.14, -10, 0, 0), (0.3, 6, 0, 0), (0.7, -8, 0, 0), (1.2, 0, 0, 0)), "jaw": curve((0, 0, 0, 0), (0.3, 36, 0, 0), (0.78, 32, 0, 0), (0.88, 0, 0, 0), (1.2, 0, 0, 0)), **flat(0.2, 0.9, 1.2),
+        "tail": curve((0, 0, 0, 0), (0.14, 12, 0, 0), (0.34, -12, 0, 0), (0.7, 30, 0, 0), (0.9, 40, 0, 0), (1.2, 0, 0, 0))})
+    # шипит дугой: спина горбом, лапы собраны под живот, уши назад, хвост ежом
+    arch = {"body": (0.5, 0.6), "pitch": 2, "roll": 3, "fr": (2.0, 0, 8), "fl": (1.4, 0, 8), "hr": (-2.6, 0, 14), "hl": (-3.2, 0, 14)}
+    a["hiss"] = Q.play(1.0, B((0, {}), (0.22, arch), (0.8, {**arch, "body": (0.6, 1.4)}), (1.0, {})), n=20, bones={
+        "neck": curve((0, 0, 0, 0), (0.22, 20, 0, 0), (0.8, 18, 0, 0), (1.0, 0, 0, 0)), "skull": curve((0, 0, 0, 0), (0.22, -18, 0, 0), (0.5, -18, 0, 5), (0.8, -18, 0, 0), (1.0, 0, 0, 0)), "jaw": {"rotation": lin(seq((0, 0, 0, 0), (0.22, 38, 0, 0), *((round(0.26 + 0.06 * k, 2), 36 if k % 2 else 40, 0, 0) for k in range(9)), (0.82, 30, 0, 0), (1.0, 0, 0, 0)))},
+        "tongue": curve((0, 0, 0, 0), (0.24, 16, 0, 0), (0.8, 16, 0, 0), (1.0, 0, 0, 0)), **ears_hold((0.16, 0.8, 1.0), -58, 34), "tail": curve((0, 0, 0, 0), (0.22, 58, 0, 0), (0.8, 58, 0, 0), (1.0, 0, 0, 0)), "tail_tip": {"scale": scl({0: (1, 1, 1), 0.22: (1.35, 1.35, 1.2), 0.8: (1.35, 1.35, 1.2), 1.0: (1, 1, 1)})}})
+    # умывается: сидит на трёх лапах, лижет правую и проводит ею по морде
+    SIT = {"body": (-3.2, 1.0), "pitch": -31, "fr": (1.2, 0, 0), "fl": (1.2, 0, 0), "hr": (-3.0, 0, -52, 3), "hl": (-3.0, 0, -52, 3)}
+
+    def wash(t):
+        P = B((0, {}), (0.45, SIT), (2.3, SIT), (2.8, {}))(t)
+        k = ease(t, 0.7, 2.1, 2.6) if t > 0.25 else 0.0
+        u = max(0.0, min(1.0, (t - 0.7) / 1.4)) * 3
+        rub = math.sin(2 * math.pi * u)
+        P["sf"] = 1 - 2 * k
+        P["fr"] = (1.2 * ease(t, 0.45, 2.3, 2.8) - 3.4 * k, (10.6 + 1.6 * rub) * k, (56 + 16 * rub) * k, -10 * k)
+        return P
+    a["groom"] = Q.play(2.8, wash, n=56, bones={"neck": curve((0, 0, 0, 0), (0.45, 18, 0, 0), (0.75, 34, -10, 0), (2.1, 34, -10, 0), (2.4, 18, 0, 0), (2.8, 0, 0, 0)), "skull": {"rotation": lin(seq((0, 0, 0, 0), (0.45, 6, 0, 0), *((round(0.72 + 0.117 * k, 2), 14 + (7 if k % 2 else -5), 0, -12 if k % 4 < 2 else -4) for k in range(12)), (2.3, 6, 0, 0), (2.8, 0, 0, 0)))},
+                                                "jaw": curve((0, 0, 0, 0), (0.8, 10, 0, 0), (2.0, 10, 0, 0), (2.8, 0, 0, 0)), "tongue": {"rotation": lin(seq((0, 0, 0, 0), *((round(0.75 + 0.117 * k, 2), 14 if k % 2 else -4, 0, 0) for k in range(12)), (2.3, 0, 0, 0), (2.8, 0, 0, 0)))}, **ears(2.8, (1.2, "r", -10, 22), (1.9, "r", -10, 22)), "tail": curve((0, 0, 0, 0), (0.45, 34, 26, 0), (1.4, 34, 40, 0), (2.3, 34, 26, 0), (2.8, 0, 0, 0))})
+    # крадётся: брюхо у земли, лопатки ходят, лапа зависает; в конце виляет крупом
+
+    def creep(t):
+        k = ease(t, 0.4, 2.0, 2.4)
+        u = t / 1.2
+        P = {"body": (-3.3 * k, 0.5 * math.sin(2 * math.pi * u) * k), "pitch": 2 * k, "roll": (2.0 * math.sin(2 * math.pi * u) + (3 * math.sin(2 * math.pi * 4 * t) if t > 1.45 else 0)) * k}
+        for i, s in enumerate(("fr", "hl", "fl", "hr")):
+            q = (u - 0.25 * i) % 1.0
+            lift = math.sin(math.pi * min(1, q / 0.3)) if q < 0.3 else 0.0
+            P[s] = ((-1.6 + 3.2 * (q - 0.3) / 0.7 if q >= 0.3 else 1.6 - 3.2 * q / 0.3) * k, 1.7 * lift * k, 34 * lift * k)
+        return P
+    a["stalk"] = Q.play(2.4, creep, n=48, bones={"neck": curve((0, 0, 0, 0), (0.4, 9, 0, 0), (2.0, 9, 0, 0), (2.4, 0, 0, 0)), "skull": curve((0, 0, 0, 0), (0.4, -11, 0, 0), (1.0, -11, 5, 0), (1.6, -11, -5, 0), (2.0, -11, 0, 0), (2.4, 0, 0, 0)), **ears_hold((0.4, 2.0, 2.4), 14, -8), "tail": {"rotation": lin(seq((0, 0, 0, 0), (0.4, 16, 0, 0), *((round(0.5 + 0.15 * k, 2), 16, 16 if k % 2 else -16, 0) for k in range(11)), (2.4, 0, 0, 0)))}})
+    # потягивается: передние вперёд, грудь к земле, круп вверх, зевок
+    low = {"body": (-2.4, 2.6), "pitch": 19, "fr": (-3.6, 0, 0, 1), "fl": (-3.0, 0, 0, 1), "hr": (0.6, 0, 0), "hl": (0.6, 0, 0)}
+    a["stretch"] = Q.play(2.4, B((0, {}), (0.7, low), (1.5, {**low, "body": (-2.7, 3.0), "pitch": 21}), (1.85, {"body": (-0.4, -1.6), "pitch": -2, "fr": (-3.6, 0, 0), "fl": (-3.0, 0, 0), "hr": (0, 0, 20), "hl": (0, 0, 16)}), (2.4, {})), n=30, bones={
+        "neck": curve((0, 0, 0, 0), (0.7, -26, 0, 0), (1.5, -30, 0, 0), (2.4, 0, 0, 0)), "skull": curve((0, 0, 0, 0), (0.8, -8, 0, 0), (1.2, -16, 0, 0), (1.6, -4, 0, 0), (2.4, 0, 0, 0)), "jaw": curve((0, 0, 0, 0), (0.75, 4, 0, 0), (1.1, 46, 0, 0), (1.4, 42, 0, 0), (1.65, 0, 0, 0), (2.4, 0, 0, 0)), "tongue": curve((0, 0, 0, 0), (0.8, 0, 0, 0), (1.15, 22, 0, 0), (1.4, 12, 0, 0), (1.65, 0, 0, 0), (2.4, 0, 0, 0)),
+        **ears_hold((0.95, 1.4, 1.8), -30, 26), "tail": curve((0, 0, 0, 0), (0.7, 52, 0, 0), (1.5, 58, 0, 0), (2.4, 0, 0, 0))})
+    a["stretch"]["bones"].update(ears_hold((0.95, 1.4, 2.4), -30, 26))
+    # точит когти: лапы скребут по очереди
+
+    def knead(t):
+        k = ease(t, 0.35, 1.5, 1.9)
+        P = {"body": (-1.4 * k, 1.6 * k), "pitch": 6 * k, "sf": 1 - 2 * k}
+        for i, s in enumerate(("fr", "fl")):
+            u = (t / 0.38 + 0.5 * i) % 1
+            z, y = (-4.4 + 3.4 * u / 0.6, 0.0) if u < 0.6 else (-1.0 - 3.4 * (u - 0.6) / 0.4, 1.8 * math.sin(math.pi * (u - 0.6) / 0.4))
+            P[s] = (z * k, y * k, (10 if y == 0 else 30) * k)
+        return P
+    a["knead"] = Q.play(1.9, knead, n=50, bones={"neck": curve((0, 0, 0, 0), (0.35, 6, 0, 0), (1.5, 6, 0, 0), (1.9, 0, 0, 0)), "skull": curve((0, 0, 0, 0), (0.35, 4, 0, 6), (0.95, 4, 0, -6), (1.5, 4, 0, 6), (1.9, 0, 0, 0)), **ears_hold((0.35, 1.5, 1.9), -14, 16), "tail": {"rotation": lin(osc(1.9, (0, 24, 0), base=(12, 0, 0), cycles=3))}})
+    # трогает лапкой: приглядывается к земле и трижды шлёпает
+
+    def tap(t):
+        k = ease(t, 0.35, 1.7, 2.1)
+        hit = sum(math.sin(math.pi * (t - q) / 0.26) for q in (0.55, 0.95, 1.3) if q < t < q + 0.26)
+        return {"body": (-1.0 * k, 0.8 * k), "pitch": 3 * k, "sf": 1 - 2 * k, "fr": (-3.6 * k, (0.5 + 4.2 * max(0, hit)) * k, (14 + 26 * max(0, hit)) * k, -4 * k)}
+    a["tap"] = Q.play(2.1, tap, n=52, bones={"neck": curve((0, 0, 0, 0), (0.35, 20, 5, 0), (1.7, 22, 5, 0), (2.1, 0, 0, 0)), "skull": curve((0, 0, 0, 0), (0.4, 6, 0, 12), (0.85, 6, 0, 12), (0.95, 6, 0, -10), (1.7, 6, 0, -10), (2.1, 0, 0, 0)), **ears_hold((0.3, 1.7, 2.1), 18, -8), "tail": {"rotation": lin(osc(2.1, (0, 20, 0), base=(6, 0, 0), cycles=4))}})
+    settle(Q, a, "sit", SIT, 0.5, 6.0, lambda q: 0.14 * math.sin(2 * math.pi * q / 3), {
+        "neck": curve((0, 0, 0, 0), (0.5, 22, 0, 0)), "skull": curve((0, 0, 0, 0), (0.5, 8, 0, 0)), "tail": curve((0, 0, 0, 0), (0.5, 34, 30, 0))}, {
+        "neck": curve((0, 22, 0, 0), (1.0, 20, 20, 0), (2.4, 20, 22, 0), (3.0, 24, 0, 0), (4.4, 22, -20, 0), (5.4, 22, -18, 0), (6.0, 22, 0, 0)), "skull": curve((0, 8, 0, 0), (1.6, 8, 0, 6), (3.0, 10, 0, 12), (3.9, 10, 0, 12), (4.6, 8, 0, -4), (6.0, 8, 0, 0)), **ears(6.0, (1.3, "r", 4, 20), (3.2, "l", 4, 22), (5.0, "b", -14, 12)),
+        "tail": {"rotation": lin(osc(6.0, (3, 14, 0), base=(34, 30, 0), cycles=3))}, "tail_tip": {"rotation": lin(osc(6.0, (0, 16, 0), cycles=3, phase=-0.12))}})
+    a["hurt"] = Q.play(0.3, B((0, {}), (0.1, {"body": (-1.2, 1.4), "pitch": -5, "roll": 4}), (0.3, {})), n=9, bones={"neck": curve((0, 0, 0, 0), (0.1, -14, 10, 0), (0.3, 0, 0, 0)), "jaw": curve((0, 0, 0, 0), (0.1, 24, 0, 0), (0.3, 0, 0, 0)), **flat(0.07, 0.18, 0.3)})
+    a["death"] = fall_over(1.0, ("leg_f", "shin_f", "paw_f", "leg_b", "shin_b", "paw_b"), 3.5, 4.2, {"neck": curve((0, 0, 0, 0), (0.3, -16, 0, 0), (0.75, 8, 0, 0), (1.0, 10, 6, 4)), "skull": curve((0, 0, 0, 0), (0.75, 8, 0, 0), (1.0, 6, 4, 8)), "jaw": curve((0, 0, 0, 0), (0.3, 22, 0, 0), (1.0, 12, 0, 0)), **ears_hold((0.2, 1.0, 1.0), -30, 20), "tail": curve((0, 0, 0, 0), (0.4, 24, 0, 0), (1.0, -14, 10, 0))})
+    return a
+
+
+# --- инеевый олень ---
+STAG_Q = Quad((15.5, 0), ((13.4, -7.0), (7.0, -7.0), (2.7, -7.0), (0.05, -8.5)), ((15.4, 6.6), (11.4, 5.6), (7.9, 8.5), (2.5, 7.7), (0.05, 6.2)), x=3.0, sf=-1, hind="b", lean=4.5)
+
+
+def frost_deer(a):
+    """Инеевый олень (п. 4.160): копыта стоят на земле, запястья гнутся вперёд; таран — разбег из роющего копыта, встаёт на
+    дыбы, трубит с раскрытой пастью, ложится, подогнув ноги."""
+    Q, B, L0 = STAG_Q, blend_poses, (0, {})
+    a["ambient"] = anim(3.0, {"pendant": a["ambient"]["bones"]["pendant"]}, True)
+    chew = lambda t0, n, k=7: tuple(q for i in range(n) for q in ((round(t0 + 0.32 * i, 2), 0, 0, 0), (round(t0 + 0.12 + 0.32 * i, 2), k, 2.5, 0), (round(t0 + 0.22 + 0.32 * i, 2), k * 0.6, -2.5, 0)))
+    flick = lambda L, *ts: {"rotation": rot(seq((0, 0, 0, 0), *(q for t in ts for q in ((t, 0, 0, 0), (round(t + 0.08, 2), 46, 0, 0), (round(t + 0.2, 2), 10, 0, 0), (round(t + 0.3, 2), 40, 0, 0), (round(t + 0.48, 2), 0, 0, 0))), (L, 0, 0, 0)))}
+    a["idle"] = Q.play(6.0, lambda t: {"body": (-0.3 + 0.16 * math.sin(2 * math.pi * t / 3), 0.12 * math.sin(2 * math.pi * t / 6)), "pitch": 0.5 * math.sin(2 * math.pi * (t / 3 + 0.2)), "roll": 0.8 * math.sin(2 * math.pi * t / 6), "hl": (-0.9, 0, 12)}, n=24, loop=True, bones={
+        "neck": curve((0, 0, 0, 0), (0.9, -3, 12, 0), (2.1, -2, 14, 0), (2.8, 3, 0, 0), (3.7, -4, -14, 0), (5.0, -2, -12, 0), (6.0, 0, 0, 0)), "skull": curve((0, 0, 0, 0), (1.3, 3, 5, 4), (2.6, 0, 0, 0), (4.0, 2, -5, -4), (6.0, 0, 0, 0)),
+        "jaw": curve((0, 0, 0, 0), *chew(2.9, 5), (4.6, 0, 0, 0), (6.0, 0, 0, 0)), **ears(6.0, (0.7, "r", 8, 26), (1.6, "l", 8, 24), (3.6, "b", -10, 16), (5.1, "r", 8, 26)), "tail": flick(6.0, 1.9, 4.7)})
+    a["walk"] = Q.walk(0.72, 11.5, 2.6, duty=0.6, bob=0.3, roll=1.3, pitch=0.8, low=0.75, bones={
+        "neck": {"rotation": lin(osc(0.72, (3.4, 0, 0), base=(3, 0, 0), phase=0.3, cycles=2))}, "skull": {"rotation": lin(osc(0.72, (3.0, 0, 0), base=(-3, 0, 0), phase=0.8, cycles=2))}, "ear_r": {"rotation": lin(osc(0.72, (3, 0, 5), cycles=2, phase=0.5))}, "ear_l": {"rotation": lin(osc(0.72, (3, 0, -5), cycles=2, phase=0.5))}, "tail": {"rotation": lin(osc(0.72, (6, 8, 0), base=(4, 0, 0)))}})
+    a["run"] = Q.run(0.52, 13.0, 5.0, 3.6, duty=0.35, rock=5.5, low=0.9, reach=1.5, curl=74, bones={
+        "neck": {"rotation": lin(osc(0.52, (7, 0, 0), base=(12, 0, 0), phase=0.1))}, "skull": {"rotation": lin(osc(0.52, (6, 0, 0), base=(-8, 0, 0), phase=0.55))}, "jaw": {"rotation": lin(osc(0.52, (3, 0, 0), base=(5, 0, 0), phase=0.3))},
+        "ear_r": {"rotation": lin(osc(0.52, (6, 0, 3), base=(-16, 0, 8), phase=0.3))}, "ear_l": {"rotation": lin(osc(0.52, (6, 0, -3), base=(-16, 0, -8), phase=0.3))}, "tail": {"rotation": lin(osc(0.52, (14, 0, 0), base=(44, 0, 0), phase=0.2))}})
+    # иней (сервер — выдох с 0.6 по 1.4 с): вдох — грудь вверх, шея назад; выдох — упёрся передними и ведёт мордой
+    brace = {"body": (-1.4, 0.8), "pitch": 3, "fr": (-3.0, 0, -4, 1.5), "fl": (-2.2, 0, -4, 1.5)}
+    a["breath"] = Q.play(1.8, B(L0, (0.45, {"body": (-0.4, 1.4), "pitch": -5}), (0.6, brace), (1.0, {**brace, "roll": 1.5}), (1.4, {**brace, "roll": -1.5}), (1.8, {})), n=27, bones={
+        "neck": curve((0, 0, 0, 0), (0.45, -24, 0, 0), (0.6, 24, 0, 0), (1.0, 26, -13, 0), (1.4, 26, 13, 0), (1.8, 0, 0, 0)), "skull": curve((0, 0, 0, 0), (0.45, 10, 0, 0), (0.6, -28, 0, 0), (1.0, -28, -6, 0), (1.4, -28, 6, 0), (1.8, 0, 0, 0)),
+        "jaw": {"rotation": lin(seq((0, 0, 0, 0), (0.45, 6, 0, 0), (0.6, 26, 0, 0), *((round(0.64 + 0.06 * k, 2), 25 if k % 2 else 29, 0, 0) for k in range(13)), (1.5, 6, 0, 0), (1.8, 0, 0, 0)))}, **ears_hold((0.5, 1.4, 1.8), -24, 16), "tail": curve((0, 0, 0, 0), (0.6, 50, 0, 0), (1.4, 50, 0, 0), (1.8, 0, 0, 0))})
+
+    # таран (0.6 с — роет копытом с опущенными рогами, потом 0.7 с разбега галопом)
+    def ram(t):
+        k = ease(t, 0.3, 1.18, 1.3)
+        if t < 0.6:
+            u = max(0.0, t - 0.1) / 0.25
+            q = u % 1
+            z, y, p = (-4.0 + 7.0 * (q - 0.45) / 0.55, 0.0, 6) if q >= 0.45 else (3.0 - 7.0 * q / 0.45, 4.2 * math.sin(math.pi * q / 0.45), 60 * math.sin(math.pi * q / 0.45))
+            m = min(1.0, t / 0.12, (0.6 - t) / 0.06)
+            return {"body": (-1.2 * k, 1.6 * k), "pitch": 5 * k, "fr": (z * m, y * m, p * m), "fl": (-1.0 * k, 0, 0), "hr": (1.2 * k, 0, 0), "hl": (-0.4 * k, 0, 0)}
+        G = Q.run_pose((t - 0.6) / 0.35, 13.0, 4.6, 2.6, duty=0.36, rock=4.5, low=1.4, reach=1.5, curl=70)
+        w = min(1.0, (t - 0.6) / 0.06, (1.3 - t) / 0.12)
+        G = {n: tuple(v * w for v in q) if isinstance(q, tuple) else q * w for n, q in G.items() if n != "sf"}
+        G["pitch"] = G.get("pitch", 0) + 5 * k
+        return G
+    a["ram"] = Q.play(1.3, ram, n=52, bones={"neck": curve((0, 0, 0, 0), (0.28, 50, 0, 0), (0.55, 52, 5, 0), (0.75, 46, 0, 0), (1.15, 46, 0, 0), (1.3, 0, 0, 0)), "skull": curve((0, 0, 0, 0), (0.28, 26, 0, 0), (1.15, 26, 0, 0), (1.3, 0, 0, 0)), "jaw": curve((0, 0, 0, 0), (0.7, 0, 0, 0), (0.85, 12, 0, 0), (1.3, 0, 0, 0)),
+                                             **ears_hold((0.2, 1.1, 1.3), -30, 14), "tail": curve((0, 0, 0, 0), (0.3, 20, 0, 0), (0.7, 56, 0, 0), (1.15, 50, 0, 0), (1.3, 0, 0, 0))})
+    a["charge"] = anim(0.8, {"neck": curve((0, 0, 0, 0), (0.14, 38, 0, 0), (0.6, 36, 0, 0), (0.8, 0, 0, 0)), "skull": curve((0, 0, 0, 0), (0.14, 24, 0, 0), (0.6, 24, 0, 0), (0.8, 0, 0, 0)), **ears_hold((0.12, 0.6, 0.8), -28, 12)})
+    # подброс: рога под низ, рывок всей шеей и плечами вверх
+    a["toss"] = Q.play(0.6, B(L0, (0.18, {"body": (-2.4, 0.6), "pitch": 9, "fr": (-1.6, 0, 0), "fl": (-1.0, 0, 0)}), (0.34, {"body": (-0.2, -1.6), "pitch": -10, "fr": (-2.0, 2.6, 34), "fl": (-1.4, 1.8, 30), "hr": (0, 0, 10), "hl": (0, 0, 10)}), (0.44, {"body": (-0.8, -0.8), "pitch": -4, "fr": (-1.6, 0.4, 8), "fl": (-1.0, 0, 0)}), (0.6, {})), n=18, bones={
+        "neck": curve((0, 0, 0, 0), (0.18, 48, 0, 0), (0.34, -28, 10, 0), (0.44, -18, -4, 0), (0.6, 0, 0, 0)), "skull": curve((0, 0, 0, 0), (0.18, 26, 0, 0), (0.34, -16, 0, -8), (0.6, 0, 0, 0)), "jaw": curve((0, 0, 0, 0), (0.3, 18, 0, 0), (0.6, 0, 0, 0)), **ears_hold((0.12, 0.4, 0.6), -26, 14)})
+    # трубит: шея вперёд и вверх, рога легли на спину, пасть дрожит
+    a["bugle"] = Q.play(2.4, B(L0, (0.5, {"body": (-0.7, 0.8), "pitch": -4, "fr": (-1.4, 0, 0), "hr": (1.2, 0, 0)}), (1.2, {"body": (-0.4, 0.6), "pitch": -5, "fr": (-1.4, 0, 0), "hr": (1.2, 0, 0)}), (1.9, {"body": (-0.8, 0.8), "pitch": -4, "fr": (-1.4, 0, 0), "hr": (1.2, 0, 0)}), (2.4, {})), n=24, bones={
+        "neck": curve((0, 0, 0, 0), (0.25, 10, 0, 0), (0.55, -14, 0, 0), (1.2, -18, 6, 0), (1.9, -14, -5, 0), (2.4, 0, 0, 0)), "skull": curve((0, 0, 0, 0), (0.25, 8, 0, 0), (0.55, -40, 0, 0), (1.9, -40, 0, 0), (2.4, 0, 0, 0)),
+        "jaw": {"rotation": lin(seq((0, 0, 0, 0), (0.55, 24, 0, 0), *((round(0.6 + 0.08 * k, 2), 23 + 3 * math.sin(k * 0.5) + (1.4 if k % 2 else -1.4), 0, 0) for k in range(17)), (2.1, 6, 0, 0), (2.4, 0, 0, 0)))}, **ears_hold((0.45, 1.9, 2.4), -26, 18), "tail": curve((0, 0, 0, 0), (0.5, 40, 0, 0), (1.9, 40, 0, 0), (2.4, 0, 0, 0))})
+
+    # бьёт копытом: трижды скребёт снег правой
+    def scrape(t):
+        k, u = ease(t, 0.25, 1.3, 1.6), max(0.0, t - 0.2) / 0.36
+        q = u % 1
+        z, y, p = (3.0 - 7.5 * q / 0.42, 5.2 * math.sin(math.pi * q / 0.42), 66 * math.sin(math.pi * q / 0.42)) if q < 0.42 else (-4.5 + 7.5 * (q - 0.42) / 0.58, 0.0, 8)
+        m = 0.0 if t < 0.2 or t > 1.28 else 1.0
+        return {"body": (-0.8 * k, 1.0 * k), "pitch": 2 * k, "fr": (z * m, y * m, p * m), "fl": (-0.4 * k, 0, 0)}
+    a["paw"] = Q.play(1.6, scrape, n=48, bones={"neck": curve((0, 0, 0, 0), (0.35, 26, 0, 0), (0.9, 30, 7, 0), (1.3, 26, 0, 0), (1.6, 0, 0, 0)), "skull": curve((0, 0, 0, 0), (0.35, 8, 0, 0), (1.3, 8, 0, 0), (1.6, 0, 0, 0)), **ears(1.6, (0.5, "b", 12, -8), (1.1, "l", 6, 22)), "tail": flick(1.6, 0.6)})
+    # отряхивается от инея: волна от рогов к хвосту
+    w = lambda t, d, z: (z * math.sin(2 * math.pi * 4.6 * (t - d)) * max(0.0, min(1.0, (t - d - 0.1) / 0.2, (1.1 - t + d) / 0.3)))
+    tt, h = [round(0.04 * k, 2) for k in range(36)], lambda t: min(1.0, t / 0.2, (1.4 - t) / 0.3)
+    a["shake"] = Q.play(1.4, lambda t: {"body": (-0.9 * h(t), 0), "roll": w(t, 0.14, 4.5), "fr": (0, 0, 0, 1.2 * h(t)), "fl": (0, 0, 0, 1.2 * h(t))}, times=tt, bones={
+        "neck": {"rotation": lin({t: (16 * h(t), 0, w(t, 0.05, 12)) for t in tt})}, "skull": {"rotation": lin({t: (4 * h(t), w(t, 0.02, 6), w(t, 0, 13)) for t in tt})}, "ear_r": {"rotation": lin({t: (-8 * h(t), 0, w(t, 0.06, 34)) for t in tt})}, "ear_l": {"rotation": lin({t: (-8 * h(t), 0, w(t, 0.06, 34)) for t in tt})}, "tail": {"rotation": lin({t: (24 * h(t), w(t, 0.24, 26), 0) for t in tt})}})
+    # щиплет: ноги врозь, морда в траве, рвёт и жуёт с поднятой головой
+    gz = {"body": (-2.6, -0.6), "pitch": 9, "fr": (-3.4, 0, 0, 2.5), "fl": (2.0, 0, 16, 2.5)}
+    a["graze"] = Q.play(3.2, B(L0, (0.6, gz), (1.5, {**gz, "body": (-2.8, -1.0)}), (2.05, {}), (3.2, {})), n=32, bones={
+        "neck": curve((0, 0, 0, 0), (0.6, 76, 0, 0), (0.85, 80, 8, 0), (1.05, 73, 0, 0), (1.3, 80, -8, 0), (1.5, 74, 0, 0), (2.05, -4, 0, 0), (2.5, -4, 16, 0), (2.9, -3, 14, 0), (3.2, 0, 0, 0)), "skull": curve((0, 0, 0, 0), (0.6, -4, 0, 0), (0.95, -2, 0, 7), (1.05, -14, 0, 0), (1.35, -2, 0, -7), (1.5, -14, 0, 0), (2.05, 0, 0, 0), (3.2, 0, 0, 0)),
+        "jaw": curve((0, 0, 0, 0), (0.6, 12, 0, 0), (0.85, 0, 0, 0), (1.1, 12, 0, 0), (1.3, 0, 0, 0), *chew(2.0, 3, 9), (3.0, 0, 0, 0), (3.2, 0, 0, 0)), **ears(3.2, (0.9, "b", 14, -10), (2.4, "r", 8, 26)), "tail": flick(3.2, 0.7, 2.2)})
+
+    # встаёт на дыбы: передние копыта по очереди бьют воздух, опускается с приседом
+    def rear(t):
+        k, beat_ = ease(t, 0.5, 1.15, 1.6), 24 * math.sin(2 * math.pi * 2.4 * (t - 0.35))
+        P = {"body": (1.6 * k - (2.0 * math.sin(math.pi * max(0.0, min(1.0, t / 0.28))) if t < 0.28 else 1.8 * math.sin(math.pi * max(0.0, min(1.0, (t - 1.5) / 0.4)))), 3.4 * k), "pitch": -46 * k, "hr": (1.4 * k, 0, 0, 0.8 * k), "hl": (-1.0 * k, 0, 0, 0.8 * k)}
+        f = max(0.0, min(1.0, (t - 0.16) / 0.22, (1.58 - t) / 0.2))
+        for s, m in (("r", 1), ("l", -1)):
+            P[f"free_f{s}"] = (f * f * (3 - 2 * f), -26 + m * beat_ * 0.7, 76 - m * beat_, 40, 3)
+        return P
+    a["rear"] = Q.play(2.0, rear, n=50, bones={"neck": curve((0, 0, 0, 0), (0.2, 14, 0, 0), (0.55, 16, 0, 0), (1.0, 22, 6, 0), (1.5, 8, 0, 0), (2.0, 0, 0, 0)), "skull": curve((0, 0, 0, 0), (0.5, 14, 0, 0), (1.1, 12, 0, 0), (2.0, 0, 0, 0)), "jaw": curve((0, 0, 0, 0), (0.5, 18, 0, 0), (1.1, 14, 0, 0), (1.5, 0, 0, 0), (2.0, 0, 0, 0)), **ears_hold((0.3, 1.3, 2.0), -26, 14), "tail": curve((0, 0, 0, 0), (0.5, 48, 0, 0), (1.2, 40, 0, 0), (2.0, 0, 0, 0))})
+    # лёжка: сперва на запястья, потом круп; ноги подогнуты, голова высоко, жуёт и дремлет
+    LIE = {"body": (-10.3, 0.4), "pitch": 0, "roll": 3, "fr": (2.8, 0.25, 100, 0.6), "fl": (3.4, 0.25, 100, 0.6), "hr": (-5.2, 0.35, -49, 2.0, 0, -50), "hl": (-6.0, 0.35, -46, 1.0, 0, -50)}
+    MID = {"body": (-6.8, -0.6), "pitch": 16, "fr": (2.6, 0.3, 92, 0.6), "fl": (3.2, 0.3, 92, 0.6), "hr": (-1.0, 0, 0), "hl": (-1.4, 0, 0)}
+    settle(Q, a, "rest", LIE, 1.1, 6.0, lambda q: 0.18 * math.sin(2 * math.pi * q / 3), {
+        "neck": curve((0, 0, 0, 0), (0.5, 8, 0, 0), (1.1, -4, 0, 0)), "skull": curve((0, 0, 0, 0), (0.5, 4, 0, 0), (1.1, 0, 0, 0)), "tail": curve((0, 0, 0, 0), (1.1, 6, 0, 0))}, {
+        "neck": curve((0, -4, 0, 0), (1.2, -2, 18, 0), (2.6, -2, 20, 0), (3.4, 2, -4, 0), (4.6, 10, -14, 0), (5.3, 12, -12, 0), (6.0, -4, 0, 0)), "skull": curve((0, 0, 0, 0), (1.4, 2, 4, 4), (3.2, 0, 0, 0), (4.7, 12, -4, -4), (5.3, 14, -4, -4), (6.0, 0, 0, 0)), "jaw": curve((0, 0, 0, 0), *chew(1.0, 7), (3.4, 0, 0, 0), (6.0, 0, 0, 0)),
+        **ears(6.0, (0.8, "l", 8, 24), (2.9, "r", 8, 26), (5.5, "b", -10, 16)), "tail": curve((0, 6, 0, 0), (2.0, 6, 0, 0), (2.1, 40, 0, 0), (2.25, 8, 0, 0), (2.35, 34, 0, 0), (2.55, 6, 0, 0), (6.0, 6, 0, 0))}, mid=MID)
+    a["hurt"] = Q.play(0.3, B(L0, (0.1, {"body": (-1.4, 1.6), "pitch": -5, "roll": 3}), (0.3, {})), n=9, bones={"neck": curve((0, 0, 0, 0), (0.1, -14, 9, 0), (0.3, 0, 0, 0)), "jaw": curve((0, 0, 0, 0), (0.1, 16, 0, 0), (0.3, 0, 0, 0)), **ears_hold((0.07, 0.18, 0.3), -26, 14)})
+    a["death"] = fall_over(1.0, ("leg_f", "shin_f", "paw_f", "leg_b", "shin_b", "paw_b"), 4.6, 9.0, {"neck": curve((0, 0, 0, 0), (0.3, -18, 0, 0), (0.75, 8, 0, -14), (1.0, 14, 0, -20)), "skull": curve((0, 0, 0, 0), (0.75, 8, 0, -10), (1.0, 10, 0, -16)), "jaw": curve((0, 0, 0, 0), (0.3, 20, 0, 0), (1.0, 10, 0, 0)), **ears_hold((0.2, 1.0, 1.0), -20, 16), "tail": curve((0, 0, 0, 0), (0.4, 40, 0, 0), (1.0, -8, 10, 0))})
+    return a
+
+
+# --- медовик ---
+BRUIN_Q = Quad((13, 4), ((14.0, -8.0), (7.4, -7.4), (2.8, -8.0), (0.3, -11.2)), ((14.2, 8.0), (8.8, 6.8), (3.0, 9.2), (0.3, 4.0)), x=6.3, hind="b")
+
+
+def honey_bear(a):
+    """Медовик (п. 4.160): шаг вразвалку, галоп с подскоком крупа, встаёт на дыбы от задних лап — передние в воздухе свои;
+    сидит с сотами в лапах, трётся спиной, озирается стоя; вокруг вечно вьются две пчелы."""
+    Q, B, L0 = BRUIN_Q, blend_poses, (0, {})
+    bees = {}
+    for k, (r0, cyc) in enumerate(((0, 1), (0, 1))):
+        bees[f"orbit_{k}"] = {"rotation": lin({0: (0, 0, 0), 4.8: (0, 360, 0)}), "position": pos(osc(4.8, (0, 1.6, 0), phase=0.4 * k, cycles=2 + k), "linear")}
+        bees[f"bee_{k}"] = {"rotation": lin(osc(4.8, (8, 10, 14), phase=0.3 * k, cycles=3 + k))}
+        for s in "rl":
+            m = 1 if s == "r" else -1
+            bees[f"bee_{k}_wing_{s}"] = {"rotation": lin({round(4.8 * i / 60, 2): (0, 0, (38 if i % 2 else -16) * m) for i in range(61)})}
+    a["ambient"] = anim(4.8, bees, True)
+    lick = lambda t0, n, dt=0.24, k=20: tuple(q for i in range(n) for q in ((round(t0 + dt * i, 2), k, 0, 0), (round(t0 + dt * (i + 0.5), 2), 3, 0, 0)))
+    a["idle"] = Q.play(5.0, lambda t: {"body": (-0.4 + 0.24 * math.sin(2 * math.pi * t / 2.5), 0.2 * math.sin(2 * math.pi * t / 5)), "pitch": 0.6 * math.sin(2 * math.pi * (t / 2.5 + 0.2)), "roll": 1.2 * math.sin(2 * math.pi * t / 5)}, n=24, loop=True, bones={
+        "neck": curve((0, 4, 0, 0), (0.9, 2, 11, 2), (2.0, 6, 9, 0), (2.8, 3, -9, -2), (4.0, 7, -8, 0), (5.0, 4, 0, 0)), "skull": curve((0, -2, 0, 0), (1.2, 0, 4, 5), (2.4, -4, 0, 0), (3.4, 0, -4, -5), (5.0, -2, 0, 0)), "jaw": curve((0, 1, 0, 0), (1.4, 1, 0, 0), (1.6, 12, 0, 0), (1.8, 3, 0, 0), (2.0, 12, 0, 0), (2.3, 1, 0, 0), (5.0, 1, 0, 0)), "tongue": curve((0, 0, 0, 0), (1.5, 0, 0, 0), (1.65, -10, 0, 0), (1.9, 12, 0, 0), (2.3, 0, 0, 0), (5.0, 0, 0, 0)),
+        **ears(5.0, (0.7, "r", 4, 20), (2.6, "l", 4, 20), (4.2, "b", -8, 14)), "tail": curve((0, 0, 0, 0), (3.0, 0, 0, 0), (3.12, 0, 18, 0), (3.24, 0, -18, 0), (3.36, 0, 14, 0), (3.5, 0, 0, 0), (5.0, 0, 0, 0))})
+    a["walk"] = Q.walk(0.88, 10.5, 2.4, duty=0.6, bob=0.34, roll=3.2, pitch=1.0, low=0.95, bones={
+        "neck": {"rotation": lin(osc(0.88, (3.0, 0, 0), base=(9, 0, 0), phase=0.3, cycles=2))}, "skull": {"rotation": lin(osc(0.88, (2.0, 0, -3), base=(-6, 0, 0), phase=0.1))}, "jaw": {"rotation": lin(osc(0.88, (2, 0, 0), base=(4, 0, 0), cycles=2))}, "tail": {"rotation": lin(osc(0.88, (0, 10, 0)))}})
+    a["run"] = Q.run(0.58, 12.5, 3.8, 2.2, duty=0.36, rock=8, low=1.1, reach=1.2, curl=60, bones={
+        "neck": {"rotation": lin(osc(0.58, (8, 0, 0), base=(6, 0, 0), phase=0.1))}, "skull": {"rotation": lin(osc(0.58, (6, 0, 0), base=(-6, 0, 0), phase=0.55))}, "jaw": {"rotation": lin(osc(0.58, (8, 0, 0), base=(16, 0, 0), phase=0.3))}, "tongue": {"rotation": lin(osc(0.58, (8, 8, 0), base=(4, 0, 0), phase=0.1))},
+        "ear_r": {"rotation": lin(osc(0.58, (8, 0, 0), base=(-18, 0, 0), phase=0.3))}, "ear_l": {"rotation": lin(osc(0.58, (8, 0, 0), base=(-18, 0, 0), phase=0.3))}, "tail": {"rotation": lin(osc(0.58, (16, 0, 0), base=(10, 0, 0)))}})
+    # стойка на задних: тело от бёдер, ступни на земле; f(лапы) — углы передних относительно тела
+    up = lambda pitch, r, l, **kw: {"body": (2.9, 2.2), "pitch": pitch, "hr": (-1.0, 0, 0, 2.0), "hl": (-1.0, 0, 0, 2.0), "free_fr": (1, *r), "free_fl": (1, *l), **kw}
+    dip = {"body": (-2.4, 1.6), "pitch": 3}
+    big = lambda t0, t1, L: ears_hold((t0, t1, L), -26, 8)
+    # рёв на дыбах: лапы вразлёт когтями, голова трясётся
+    a["roar"] = Q.play(1.5, B(L0, (0.14, dip), (0.42, up(-58, (-40, -26, 26, 14, 40), (-36, -28, 26, 14, 40))), (0.75, up(-61, (-58, -22, 34, 18, 48), (-52, -24, 34, 18, 48), roll=3)), (1.05, up(-58, (-44, -28, 28, 14, 42), (-42, -30, 28, 14, 42), roll=-3)), (1.32, {"body": (-1.8, -0.6), "pitch": 6}), (1.5, {})), n=36, bones={
+        "neck": curve((0, 0, 0, 0), (0.14, 10, 0, 0), (0.42, 26, 0, 0), (0.6, 30, 9, 0), (0.8, 28, -9, 0), (1.0, 30, 6, 0), (1.3, 8, 0, 0), (1.5, 0, 0, 0)), "skull": curve((0, 0, 0, 0), (0.42, 4, 0, 0), (0.6, 2, 0, 8), (0.8, 2, 0, -8), (1.0, 4, 0, 5), (1.5, 0, 0, 0)),
+        "jaw": {"rotation": lin(seq((0, 0, 0, 0), (0.2, 6, 0, 0), (0.4, 40, 0, 0), *((round(0.46 + 0.07 * k, 2), 38 if k % 2 else 43, 0, 0) for k in range(9)), (1.12, 30, 0, 0), (1.5, 0, 0, 0)))}, "tongue": curve((0, 0, 0, 0), (0.42, 14, 0, 0), (1.05, 14, 0, 0), (1.5, 0, 0, 0)), **big(0.3, 1.1, 1.5)})
+    # лапа с размаху: приподнялся, правая из-за плеча рушится наискось
+    a["swipe"] = Q.play(0.6, B(L0, (0.2, {"body": (0.8, 2.0), "pitch": -22, "roll": -4, "free_fr": (1, -84, -24, -20, 22), "fl": (-1.0, 0, 0), "hr": (-0.6, 0, 0, 1), "hl": (-0.6, 0, 0, 1)}), (0.34, {"body": (-1.6, -2.4), "pitch": 6, "roll": 4, "free_fr": (1, -22, -6, 10, -24), "fl": (-1.0, 0, 0), "hr": (0, 0, 14)}), (0.44, {"body": (-1.2, -1.2), "pitch": 4, "free_fr": (0.3, 4, 0, 0, -16), "fr": (-1.0, 0, 0, -4)}), (0.6, {})), n=18, bones={
+        "neck": curve((0, 0, 0, 0), (0.2, 8, -14, 0), (0.34, 10, 16, 0), (0.6, 0, 0, 0)), "skull": curve((0, 0, 0, 0), (0.2, 4, 0, -8), (0.34, 0, 0, 10), (0.6, 0, 0, 0)), "jaw": curve((0, 0, 0, 0), (0.2, 34, 0, 0), (0.42, 14, 0, 0), (0.6, 0, 0, 0)), **big(0.12, 0.42, 0.6)})
+    # ком мёда (бросок на 0.6 с): зачерпнул с загривка, встал, метнул из-за головы
+    a["throw"] = Q.play(1.1, B(L0, (0.22, {**dip, "free_fr": (0.6, -20, -20, 0, 6)}), (0.46, up(-50, (-116, -56, -20, 12), (-10, -40, 0, 10), roll=-3)), (0.54, up(-52, (-124, -50, -30, 12), (-6, -40, 0, 10), roll=-4)), (0.64, up(-36, (-30, -8, 24, -6), (-16, -30, 0, 12), roll=4)), (0.9, {"body": (-1.4, -0.8), "pitch": 5, "free_fr": (0.0, 0, 0, 0, 0)}), (1.1, {})), n=33, bones={
+        "neck": curve((0, 0, 0, 0), (0.22, 10, 0, 0), (0.5, 22, -12, 0), (0.64, 30, 10, 0), (0.9, 6, 0, 0), (1.1, 0, 0, 0)), "skull": curve((0, 0, 0, 0), (0.5, 6, 0, -6), (0.64, 0, 0, 6), (1.1, 0, 0, 0)), "jaw": curve((0, 0, 0, 0), (0.46, 16, 0, 0), (0.62, 34, 0, 0), (0.86, 10, 0, 0), (1.1, 0, 0, 0)), **big(0.3, 0.7, 1.1)})
+
+    # набег: встал к улью, три удара по сотам (мёд выеден на 1.2 с), слизывает с лап
+    def raid(t):
+        P = B(L0, (0.14, dip), (0.5, up(-62, (-50, -34, 0, 8, 14), (-22, -44, 0, 12, 24))), (1.35, up(-62, (-50, -34, 0, 8, 14), (-22, -44, 0, 12, 24))), (1.55, up(-58, (10, -86, 38, 0, -34), (14, -86, 38, 0, -34))), (2.12, up(-56, (8, -84, 38, 0, -34), (12, -84, 38, 0, -34))), (2.36, {"body": (-1.8, -0.4), "pitch": 5}), (2.5, {}))(t)
+        for t0 in (0.52, 0.82, 1.12):
+            if t0 < t < t0 + 0.3 and "free_fr" in P:
+                q = (t - t0) / 0.3
+                w, x, b, c, *o = P["free_fr"]
+                P["free_fr"] = (w, x - 44 * math.sin(math.pi * min(1, q / 0.5) / 2) * (1 if q < 0.5 else 0) - (44 * (1 - (q - 0.5) / 0.22) if 0.5 <= q < 0.72 else 0) + (16 * math.sin(math.pi * (q - 0.72) / 0.28) if q >= 0.72 else 0), b, c, *o)
+        return P
+    a["raid"] = Q.play(2.5, raid, n=75, bones={"neck": curve((0, 0, 0, 0), (0.5, 20, 0, 0), (1.3, 24, 6, 0), (1.55, 44, 0, 0), (2.1, 42, 0, 0), (2.5, 0, 0, 0)), "skull": curve((0, 0, 0, 0), (0.5, 0, 0, 0), (1.55, 14, 0, 6), (1.85, 14, 0, -6), (2.1, 14, 0, 4), (2.5, 0, 0, 0)), "jaw": curve((0, 0, 0, 0), (0.7, 10, 0, 0), (1.4, 8, 0, 0), *lick(1.55, 3, 0.2, 22), (2.2, 0, 0, 0), (2.5, 0, 0, 0)), "tongue": curve((0, 0, 0, 0), (1.5, 0, 0, 0), *lick(1.55, 3, 0.2, 14), (2.2, 0, 0, 0), (2.5, 0, 0, 0)), **ears(2.5, (0.9, "r", 0, 20), (1.7, "b", -10, 10))})
+    # лакомится: плюхнулся на зад, соты в лапах у морды, облизывается
+    SIT = {"body": (-3.6, 2.6), "pitch": -44, "hr": (-6.0, 3.6, -52, 5.0), "hl": (-6.0, 3.6, -52, 5.0)}
+    eat = lambda k: {**SIT, "roll": 2 * k, "free_fr": (1, 12 + 3 * k, -84, 40, 0, -34), "free_fl": (1, 12 - 3 * k, -84, 40, 0, -34)}
+    a["feast"] = Q.play(2.5, B(L0, (0.18, {"body": (-1.2, 2.0), "pitch": -10, "hr": (-1.6, 0.6, -10, 1), "hl": (-1.6, 0.6, -10, 1)}), (0.46, eat(0)), (0.9, eat(1)), (1.4, eat(-1)), (1.9, eat(1)), (2.1, eat(0)), (2.34, {"body": (-1.4, 1.0), "pitch": -8, "hr": (-1.6, 0.6, -10, 1), "hl": (-1.6, 0.6, -10, 1)}), (2.5, {})), n=60, bones={
+        "neck": curve((0, 0, 0, 0), (0.46, 34, 0, 0), (0.9, 38, 5, 0), (1.4, 36, -5, 0), (2.1, 34, 0, 0), (2.5, 0, 0, 0)), "skull": curve((0, 0, 0, 0), (0.46, 10, 0, 0), (0.9, 14, 0, 8), (1.4, 14, 0, -8), (2.1, 10, 0, 0), (2.5, 0, 0, 0)), "jaw": curve((0, 0, 0, 0), (0.46, 0, 0, 0), *lick(0.55, 6, 0.25), (2.15, 0, 0, 0), (2.5, 0, 0, 0)), "tongue": curve((0, 0, 0, 0), (0.46, 0, 0, 0), *lick(0.55, 6, 0.25, 12), (2.15, 0, 0, 0), (2.5, 0, 0, 0)), **ears(2.5, (0.8, "r", 0, 18), (1.6, "l", 0, 18))})
+
+    # чешет бок задней лапой, привалившись
+    def scratch(t):
+        k = ease(t, 0.35, 1.6, 2.0)
+        P = {"body": (-2.6 * k, 1.8 * k), "pitch": -14 * k, "roll": 7 * k, "hl": (-2.4 * k, 0, -20 * k, 2 * k)}
+        q = ease(t, 0.45, 1.5, 1.85) if t > 0.12 else 0.0
+        P["hr"] = (-8.0 * q, (8.0 + 1.4 * math.sin(2 * math.pi * 4.5 * t)) * q, (24 - 8 * math.sin(2 * math.pi * 4.5 * t)) * q, 3.0 * q)
+        return P
+    a["scratch"] = Q.play(2.0, scratch, n=60, bones={"neck": curve((0, 0, 0, 0), (0.35, 14, 20, -12), (1.6, 14, 20, -12), (2.0, 0, 0, 0)), "skull": {"rotation": lin(seq((0, 0, 0, 0), (0.35, 0, 6, -12), *((round(0.45 + 0.11 * k, 2), 2 if k % 2 else -2, 6, -10 if k % 2 else -14) for k in range(11)), (1.65, 0, 6, -10), (2.0, 0, 0, 0)))}, "jaw": curve((0, 0, 0, 0), (0.5, 14, 0, 0), (1.5, 12, 0, 0), (2.0, 0, 0, 0)), "tongue": curve((0, 0, 0, 0), (0.6, 10, 8, 0), (1.5, 10, 8, 0), (2.0, 0, 0, 0))})
+    # принюхивается: нос по дуге, шаг лапой
+    sn = {"body": (-1.4, -1.0), "pitch": 4, "fr": (-2.6, 0, 0)}
+    a["sniff"] = Q.play(1.8, B(L0, (0.2, {"body": (-0.8, -0.4), "pitch": 2, "sf": -1, "fr": (-1.4, 1.4, 24)}), (0.4, sn), (1.3, {**sn, "body": (-1.6, -1.2)}), (1.55, {"body": (-0.6, -0.4), "pitch": 1, "sf": -1, "fr": (-1.2, 1.2, 20)}), (1.8, {})), n=24, bones={
+        "neck": curve((0, 0, 0, 0), (0.4, 24, -14, 0), (0.85, 27, 12, 0), (1.3, 20, -6, 0), (1.8, 0, 0, 0)), "skull": {"rotation": lin(seq((0, 0, 0, 0), (0.4, -10, 0, 0), *((round(0.46 + 0.08 * k, 2), -7 if k % 2 else -13, 0, 0) for k in range(10)), (1.35, -8, 0, 0), (1.8, 0, 0, 0)))}, "jaw": curve((0, 0, 0, 0), (0.5, 7, 0, 0), (0.7, 0, 0, 0), (1.0, 7, 0, 0), (1.2, 0, 0, 0), (1.8, 0, 0, 0)), **ears(1.8, (0.6, "b", 12, 0), (1.2, "l", 6, 18))})
+    # трётся спиной о дерево: стоит на задних, приседает и поднимается, глаза к небу
+
+    def rub(t):
+        P = B(L0, (0.2, dip), (0.6, up(-68, (22, -40, 10, 6), (22, -40, 10, 6))), (2.4, up(-68, (22, -40, 10, 6), (22, -40, 10, 6))), (2.75, {"body": (-1.6, 0), "pitch": 4}), (3.0, {}))(t)
+        k = ease(t, 0.75, 2.2, 2.4) if t > 0.6 else 0.0
+        y, z = P.get("body", (0, 0))
+        P["body"] = (y - 1.4 * k * (1 - math.cos(2 * math.pi * (t - 0.6) / 0.6)), z)
+        P["roll"] = P.get("roll", 0) + 6 * k * math.sin(2 * math.pi * (t - 0.6) / 1.2)
+        return P
+    a["rub"] = Q.play(3.0, rub, n=60, bones={"neck": curve((0, 0, 0, 0), (0.6, 14, 0, 0), (1.2, 8, 0, 14), (1.8, 8, 0, -14), (2.4, 14, 0, 0), (3.0, 0, 0, 0)), "skull": curve((0, 0, 0, 0), (0.6, -4, 0, 0), (1.2, -10, 0, 8), (1.8, -10, 0, -8), (2.4, 0, 0, 0), (3.0, 0, 0, 0)), "jaw": curve((0, 0, 0, 0), (0.8, 16, 0, 0), (2.2, 16, 0, 0), (3.0, 0, 0, 0)), "tongue": curve((0, 0, 0, 0), (0.9, 10, 10, 0), (2.2, 10, -10, 0), (3.0, 0, 0, 0)), **ears(3.0, (1.0, "b", -14, 14), (1.7, "b", -14, 14))})
+    # озирается стоя: поднялся столбиком, лапы на груди, голова влево-вправо
+    a["lookout"] = Q.play(3.0, B(L0, (0.2, dip), (0.62, up(-70, (36, -70, 44, 0, -20), (36, -70, 44, 0, -20))), (1.4, up(-71, (34, -74, 44, 0, -20), (36, -68, 44, 0, -20), roll=2)), (2.3, up(-70, (36, -68, 44, 0, -20), (34, -74, 44, 0, -20), roll=-2)), (2.72, {"body": (-1.8, 0), "pitch": 4}), (3.0, {})), n=45, bones={
+        "neck": curve((0, 0, 0, 0), (0.62, 40, 0, 0), (0.95, 38, 26, 0), (1.45, 38, 28, 0), (1.8, 40, -24, 0), (2.25, 38, -26, 0), (2.7, 8, 0, 0), (3.0, 0, 0, 0)), "skull": {"rotation": lin(seq((0, 0, 0, 0), (0.62, 12, 0, 0), *((round(0.7 + 0.1 * k, 2), 14 if k % 2 else 8, 0, 0) for k in range(16)), (2.4, 10, 0, 0), (3.0, 0, 0, 0)))}, **ears(3.0, (0.9, "r", 0, 20), (1.7, "l", 0, 20), (2.2, "b", -8, 12))})
+    # отряхивается: волна от носа к хвосту, шкура ходит
+    w = lambda t, d, z: (z * math.sin(2 * math.pi * 4.4 * (t - d)) * max(0.0, min(1.0, (t - d - 0.1) / 0.2, (1.3 - t + d) / 0.3)))
+    tt, h = [round(0.04 * k, 2) for k in range(43)], lambda t: min(1.0, t / 0.2, (1.68 - t) / 0.3)
+    a["shake"] = Q.play(1.68, lambda t: {"body": (-1.4 * h(t), 0), "roll": w(t, 0.12, 7), "fr": (0, 0, 0, 1.0 * h(t)), "fl": (0, 0, 0, 1.0 * h(t))}, times=tt, bones={
+        "neck": {"rotation": lin({t: (10 * h(t), 0, w(t, 0.05, 13)) for t in tt})}, "skull": {"rotation": lin({t: (0, w(t, 0.02, 6), w(t, 0, 16)) for t in tt})}, "jaw": curve((0, 0, 0, 0), (0.3, 12, 0, 0), (1.2, 10, 0, 0), (1.68, 0, 0, 0)), "tongue": {"rotation": lin({t: (6 * h(t), w(t, 0.04, 20), 0) for t in tt})},
+        "ear_r": {"rotation": lin({t: (0, 0, w(t, 0.06, 24)) for t in tt})}, "ear_l": {"rotation": lin({t: (0, 0, w(t, 0.06, 24)) for t in tt})}, "tail": {"rotation": lin({t: (0, w(t, 0.26, 26), 0) for t in tt})}, **{f"comb_{k}": {"rotation": lin({t: (0, 0, w(t, 0.14 + 0.03 * k, 5)) for t in tt})} for k in range(5)}})
+    a["hurt"] = Q.play(0.35, B(L0, (0.1, {"body": (-1.4, 1.4), "pitch": -5, "roll": 4}), (0.35, {})), n=10, bones={"neck": curve((0, 0, 0, 0), (0.1, -10, 10, 0), (0.35, 0, 0, 0)), "jaw": curve((0, 0, 0, 0), (0.1, 28, 0, 0), (0.35, 0, 0, 0)), **big(0.08, 0.2, 0.35)})
+    a["death"] = fall_over(1.0, ("leg_f", "shin_f", "paw_f", "leg_b", "shin_b", "paw_b"), 9.4, 8.0, {"neck": curve((0, 0, 0, 0), (0.3, -14, 0, 0), (0.75, 10, 0, 0), (1.0, 12, 0, 10)), "skull": curve((0, 0, 0, 0), (0.75, 8, 0, 0), (1.0, 6, 0, 12)), "jaw": curve((0, 0, 0, 0), (0.3, 34, 0, 0), (1.0, 20, 0, 0)), "tongue": curve((0, 0, 0, 0), (0.7, 0, 0, 0), (1.0, 8, 22, 0)), **big(0.2, 1.0, 1.0)})
+    return a
+
+
+# ---------- конец п. 4.160 ----------
+
+
 # п. 4.118: гибель, появление и оглушение боссов — большие сцены в tools/boss_stages.py (длины — arcanum.boss.BossStage)
 ANIMS = {"threshold_guardian": lambda: boss_stages.guardian_life(boss_stages.guardian(boss_stages.guardian_moves(guardian_anims()))),
          "threshold_sentinel": lambda: boss_stages.sentinel_life(boss_stages.sentinel(plus_sentinel(sentinel_anims()), SENTINEL_REST), SENTINEL_REST),
@@ -4209,13 +4795,13 @@ ANIMS = {"threshold_guardian": lambda: boss_stages.guardian_life(boss_stages.gua
          "choir_herald": lambda: staged_voice("herald"), "choir_healer": lambda: staged_voice("healer"),
          "slime_daughter_caustic": lambda: staged_daughter("caustic"), "slime_daughter_mire": lambda: staged_daughter("mire"),
          "slime_daughter_brood": lambda: staged_daughter("brood"), "world_weaver": lambda: boss_stages.weaver(boss_stages.weaver_moves(weaver_anims(), WEAVER_REST), WEAVER_REST),
-         "corrupted_beast": lambda: plus_beast(beast_anims()), "whisperer": lambda: plus_shade(plus_whisperer(whisperer_anims())), "tumor": lambda: plus_tumor(tumor_anims()),
+         "corrupted_beast": lambda: wild_beast(plus_beast(beast_anims())), "whisperer": lambda: plus_shade(plus_whisperer(whisperer_anims())), "tumor": lambda: plus_tumor(tumor_anims()),
          "creeping_slime": lambda: plus_blob(slime_anims_114()), "slime_bubble": bubble_anims, "slime_tendril": tendril_anims,
          "ether_moth": lambda: plus_flit(moth_anims_114()), "shardback": lambda: plus_druse(plus_shardback(shardback_anims())), "storm_wisp": lambda: plus_djinn(plus_storm_wisp(storm_wisp_anims())),
          "grove_keeper": lambda: plus_grove(plus_keeper(keeper_anims())),
          "void_ray": ray_anims_114, "mossback": lambda: plus_mossback(mossback_anims()), "veil_stalker": lambda: plus_veil(plus_stalker(stalker_anims())), "prism_jelly": lambda: plus_prism(prism_anims()),
-         "ash_revenant": lambda: plus_knight(revenant_anims()), "mire_lurker": lambda: stride(lurker_anims(), 1.5), "honey_bruin": lambda: plus_bruin(bruin_anims()), "sun_scarab": lambda: plus_dung(scarab_anims()),
-         "frost_stag": lambda: plus_stag(stag_anims()), "mist_heron": lambda: plus_wader(plus_heron(heron_anims())), "moon_lynx": lambda: plus_lynx(lynx_anims()),
+         "ash_revenant": lambda: plus_knight(revenant_anims()), "mire_lurker": lambda: stride(lurker_anims(), 1.5), "honey_bruin": lambda: honey_bear(plus_bruin(bruin_anims())), "sun_scarab": lambda: plus_dung(scarab_anims()),
+         "frost_stag": lambda: frost_deer(plus_stag(stag_anims())), "mist_heron": lambda: plus_wader(plus_heron(heron_anims())), "moon_lynx": lambda: moon_cat(plus_lynx(lynx_anims())),
          "wandering_arcanist": wanderer_anims, "living_tome": lambda: plus_folio(tome_anims()), "path_gate": gate_anims,
          "rune_millstones": gate_anims, "ether_furnace": gate_anims, "assembly_stand": gate_anims, "thread_reel": gate_anims, "ore_caller": gate_anims, "rune_reaper": gate_anims}
 for _m in GOLEM_MATS:   # п. 4.113: семь тел голема, ключи анимаций общие — «animation.golem.*»
@@ -4619,7 +5205,7 @@ def separate_coplanar(name, bones):
     """Разводит совпадающие грани; возвращает, сколько граней сдвинуто."""
     moved = 0
     touching, cache = set(), {}  # копится за все проходы
-    for _ in range(40):  # до п. 4.113 хватало шести
+    for turn_no in range(40):  # до п. 4.113 хватало шести
         pairs = coplanar_pairs(bones, cache)
         if not pairs:
             return moved
@@ -4641,6 +5227,8 @@ def separate_coplanar(name, bones):
             step = -COPLANAR_EPS if inner else COPLANAR_EPS
             if (facing or (id(c), k, side) in touching) and c["size"][k] > 4 * COPLANAR_EPS:
                 step = -COPLANAR_EPS  # спина к лицу: грань отходит на 0,02 — зазор не виден, мерцание пропадает
+            if turn_no > 9:
+                step *= 1.0 + 0.45 * (turn_no % 3)  # п. 4.160: равные шаги гоняли пару граней по кругу
             o, s = list(c["origin"]), list(c["size"])
             if side > 0:
                 s[k] = round(s[k] + step, 4)
