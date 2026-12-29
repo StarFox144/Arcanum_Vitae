@@ -89,12 +89,19 @@ def find_ffmpeg():
     sys.exit("ffmpeg не найден: установите его (winget install Gyan.FFmpeg) или задайте FFMPEG")
 
 
-def encode(ffmpeg, data, target, quality):
+# Запись файлов (п. 4.166): после мастеринга выше 10 кГц в звуках почти пусто, поэтому хватает 24 кГц с качеством 4 — это на 40 % легче.
+# Кольца (.loop и ветер ковра) остаются на 44,1 кГц: пересчёт частоты смял бы края, и на стыке был бы щелчок.
+SFX_Q = MUSIC_Q = 4
+RATE = 24000
+RINGS = (".loop", "carpet.wind")
+
+
+def encode(ffmpeg, data, target, quality, rate=RATE):
     target.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
         wav = Path(tmp) / "in.wav"
         write_wav(wav, data)
-        subprocess.run([ffmpeg, "-y", "-loglevel", "error", "-i", str(wav), "-c:a", "libvorbis", "-q:a", str(quality),
+        subprocess.run([ffmpeg, "-y", "-loglevel", "error", "-i", str(wav), "-ar", str(rate), "-c:a", "libvorbis", "-q:a", str(quality),
                         str(target)], check=True)
     print(f"{target}  {target.stat().st_size // 1024} КБ")
 
@@ -825,9 +832,9 @@ def songs(ffmpeg, names=SONGS):
     for name in names:
         data = SONGS[name]()
         if name != "wanderer":  # её в мире не слышно — только с пластинки
-            encode(ffmpeg, data, OUT / "music" / f"{name}.ogg", 4)
+            encode(ffmpeg, data, OUT / "music" / f"{name}.ogg", MUSIC_Q)
         # пластинка — моно: стереозвук игра не ослабляет с расстоянием от проигрывателя
-        encode(ffmpeg, normalize(np.stack([data.mean(1)] * 2, 1), 0.6)[:, 0], OUT / "records" / f"{name}.ogg", 4)
+        encode(ffmpeg, normalize(np.stack([data.mean(1)] * 2, 1), 0.6)[:, 0], OUT / "records" / f"{name}.ogg", MUSIC_Q)
 
 
 def whisper(seed):
@@ -5528,7 +5535,8 @@ def bake(job):
         y = master(np.tile(x, 3), name)[len(x):2 * len(x)]
     else:
         y = master(x, name)
-    encode(ffmpeg, y, OUT / (sfx_file(name, v) + ".ogg"), 5)
+    ring = name.endswith(RINGS)
+    encode(ffmpeg, y, OUT / (sfx_file(name, v) + ".ogg"), 5 if ring else SFX_Q, SR if ring else RATE)
 
 
 def sfx_sounds(ffmpeg, only=()):
@@ -5576,18 +5584,18 @@ def main():
     if only:
         sfx_sounds(ffmpeg, only)
         return
-    encode(ffmpeg, wasteland_music(), OUT / "music" / "blight_wasteland.ogg", 4)
-    encode(ffmpeg, guardian_music(), OUT / "music" / "threshold_guardian.ogg", 4)
-    encode(ffmpeg, mother_music(), OUT / "music" / "mother_of_slime.ogg", 4)
-    encode(ffmpeg, choir_music(), OUT / "music" / "silent_choir.ogg", 4)
-    encode(ffmpeg, weaver_music(), OUT / "music" / "world_weaver.ogg", 4)
-    encode(ffmpeg, hive_music(), OUT / "music" / "hive_queen.ogg", 4)
-    encode(ffmpeg, mage_music(), OUT / "music" / "mad_mage.ogg", 4)
+    encode(ffmpeg, wasteland_music(), OUT / "music" / "blight_wasteland.ogg", MUSIC_Q)
+    encode(ffmpeg, guardian_music(), OUT / "music" / "threshold_guardian.ogg", MUSIC_Q)
+    encode(ffmpeg, mother_music(), OUT / "music" / "mother_of_slime.ogg", MUSIC_Q)
+    encode(ffmpeg, choir_music(), OUT / "music" / "silent_choir.ogg", MUSIC_Q)
+    encode(ffmpeg, weaver_music(), OUT / "music" / "world_weaver.ogg", MUSIC_Q)
+    encode(ffmpeg, hive_music(), OUT / "music" / "hive_queen.ogg", MUSIC_Q)
+    encode(ffmpeg, mage_music(), OUT / "music" / "mad_mage.ogg", MUSIC_Q)
     songs(ffmpeg)
     for i in range(3):
-        encode(ffmpeg, master(whisper(1740 + i * 7), "entity.whisperer.whisper"), OUT / "entity" / "whisperer" / f"whisper{i + 1}.ogg", 5)
+        encode(ffmpeg, master(whisper(1740 + i * 7), "entity.whisperer.whisper"), OUT / "entity" / "whisperer" / f"whisper{i + 1}.ogg", SFX_Q)
     for i, pitch in enumerate((1.0, 0.85)):
-        encode(ffmpeg, master(heartbeat(1760 + i * 7, pitch), "entity.tumor.pulse"), OUT / "entity" / "tumor" / f"pulse{i + 1}.ogg", 5)
+        encode(ffmpeg, master(heartbeat(1760 + i * 7, pitch), "entity.tumor.pulse"), OUT / "entity" / "tumor" / f"pulse{i + 1}.ogg", SFX_Q)
     sfx_sounds(ffmpeg)
 
 

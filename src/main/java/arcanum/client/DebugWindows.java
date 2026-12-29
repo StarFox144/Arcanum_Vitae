@@ -77,6 +77,13 @@ final class DebugWindows {
                 if (mc.screen instanceof GuideScreen gs) gs.show(g[1].length() == 1 ? Integer.parseInt(g[1]) : gs.spreadOf(g[1]));
             }, 2500));
         }
+        p.add(new Step("modlist", () -> { // п. 4.166: логотип и описание в списке модов
+            var list = new net.neoforged.neoforge.client.gui.ModListScreen(null);
+            mc.setScreen(list);
+            for (var w : list.children())
+                if (w instanceof net.neoforged.neoforge.client.gui.widget.ModListWidget mods)
+                    mods.children().stream().filter(e -> e.getInfo().getModId().equals(ArcanumMod.ID)).findFirst().ifPresent(list::setSelected);
+        }, 2500));
         p.add(new Step("-accessories", () -> {
             mc.setScreen(null);
             DebugShots.accessoriesSetup(mc);

@@ -284,6 +284,35 @@ publishing {
     }
 }
 
+// п. 4.166: в jar файлы JSON идут без отступов и переносов — у моделей это половина размера. В исходниках остаются читаемыми.
+@groovy.transform.CompileStatic
+class SqueezeJson extends FilterReader {
+    SqueezeJson(Reader r) { super(new StringReader(squeeze(r.text))) }
+
+    static String squeeze(String s) {
+        StringBuilder out = new StringBuilder(s.length())
+        boolean text = false
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i)
+            if (text) {
+                out.append(c)
+                if (c == (char) '\\') out.append(s.charAt(++i))
+                else if (c == (char) '"') text = false
+            } else if (c > (char) ' ') {
+                out.append(c)
+                text = c == (char) '"'
+            }
+        }
+        return out.toString()
+    }
+}
+
+tasks.named('jar', Jar).configure {
+    filteringCharset = 'UTF-8'
+    exclude 'assets/arcanum/models/entity/**' // исходники моделей для tools/GenGeo.py: игра читает geo/
+    filesMatching(['assets/**/*.json', 'data/**/*.json']) { filter(SqueezeJson) }
+}
+
 tasks.named("test", Test).configure {
     useJUnitPlatform()
     testLogging { events "passed", "skipped", "failed" }
